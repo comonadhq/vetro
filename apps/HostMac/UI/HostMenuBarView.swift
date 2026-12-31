@@ -81,7 +81,7 @@ struct HostMenuBarView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 KitTint.caution.color.opacity(0.14),
-                in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous)
+                in: .rect(cornerRadius: KitRadius.outer, style: .continuous)
             )
         }
     }
@@ -144,6 +144,7 @@ struct HostMenuBarView: View {
             Button { showsNotifications.toggle() } label: {
                 NotificationsLabel(history: controller.history).labelStyle(.iconOnly)
             }
+            .buttonStyle(.kit())
             .accessibilityIdentifier("notifications.open")
             .popover(isPresented: $showsNotifications) {
                 VStack(alignment: .leading, spacing: 8) {

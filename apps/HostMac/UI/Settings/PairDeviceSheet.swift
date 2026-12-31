@@ -239,6 +239,10 @@ struct PairDeviceSheet: View {
         }
     }
 
+    private var asksForConsent: Bool {
+        !controller.pendingPairingApprovals.isEmpty
+    }
+
     private var footer: some View {
         HStack {
             switch offer?.isUsed == true ? nil : offer?.mode {
@@ -260,8 +264,8 @@ struct PairDeviceSheet: View {
                 controller.dismissPairingOffer()
                 dismiss()
             }
-            .buttonStyle(.kit(.prominent))
-            .keyboardShortcut(.defaultAction)
+            .buttonStyle(.kit(asksForConsent ? .standard : .prominent))
+            .keyboardShortcut(asksForConsent ? nil : .defaultAction)
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 16)
@@ -304,7 +308,7 @@ private struct PairingPracticeField: View {
             .scrollContentBackground(.hidden)
             .padding(10)
             .frame(height: 190)
-            .background(palette.card.color, in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
+            .background(palette.card.color, in: .rect(cornerRadius: KitRadius.outer, style: .continuous))
             .focused($isFocused)
             .accessibilityLabel("Practice Field")
             .accessibilityIdentifier("host.practiceField")

@@ -2,6 +2,8 @@ import AskEngine
 import CoreProtocol
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct DesktopOverview {
     let isQuestion: Bool
     let isPartial: Bool
@@ -56,11 +58,11 @@ struct DesktopOverviewView: View {
             }
             if overview.isPartial {
                 Text("Vetro could only read part of this window. Some controls may be missing.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary.color)
             }
             if question.isEmpty, overview.switchesOn + overview.switchesOff > 0 {
                 Text("Switches on \(overview.switchesOn) · Off \(overview.switchesOff)")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary.color)
             }
             Picker("Show", selection: $kind) {
                 Text("All controls").tag(AskTargetKind?.none)
@@ -86,7 +88,8 @@ struct DesktopOverviewView: View {
                     .accessibilityIdentifier("desktopAsk.read")
                 }
                 if answer.unknownStates > 0 {
-                    Text("Switches with unknown state: \(answer.unknownStates)").foregroundStyle(.secondary)
+                    Text("Switches with unknown state: \(answer.unknownStates)")
+                        .foregroundStyle(palette.textSecondary.color)
                 }
             }
         }
@@ -113,7 +116,7 @@ struct DesktopAnswerNext: View {
     var body: some View {
         HStack {
             Label("Next, review “\(request)”", systemImage: "arrow.turn.down.right")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.textSecondary.color)
             Spacer()
             Button("Continue", action: review)
                 .buttonStyle(.kit())
@@ -156,19 +159,21 @@ struct DesktopControlChoices: View {
 
     var body: some View {
         if DesktopPlan.asksForField(desktop.words) {
-            Text("Choose a text field. Check the draft before you approve it.").foregroundStyle(.secondary)
+            Text("Choose a text field. Check the draft before you approve it.")
+                .foregroundStyle(palette.textSecondary.color)
         }
         if desktop.request?.visualSearch == true {
             Label("Controls in this row", systemImage: "rectangle.split.3x1").font(.headline)
             if let label = desktop.request?.label {
-                Text(verbatim: label.value.text).font(.callout).foregroundStyle(.secondary)
+                Text(verbatim: label.value.text).font(.callout).foregroundStyle(palette.textSecondary.color)
             }
-            Text("Choose a control to see its location and review the next step.").foregroundStyle(.secondary)
+            Text("Choose a control to see its location and review the next step.")
+                .foregroundStyle(palette.textSecondary.color)
         } else if let moved = desktop.request?.movedControl, controls == [moved] {
             Label("\(moved.name) moved", systemImage: "arrow.up.and.down.and.arrow.left.and.right")
                 .font(.headline)
             Text("Check the new location. Select the control to review it again.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.textSecondary.color)
         } else if !desktop.words.isEmpty {
             Text(verbatim: desktop.words).font(.headline)
         }
@@ -176,7 +181,7 @@ struct DesktopControlChoices: View {
             let matches = DesktopAsk.matchingControls(controls, filter: filter)
             let fields = !AskFinder.canNameButton(request.words)
             HStack {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                Image(systemName: "magnifyingglass").foregroundStyle(palette.textSecondary.color)
                 TextField(fields ? "Filter text fields" : "Filter controls by name", text: $filter)
                     .textFieldStyle(.plain)
                     .accessibilityIdentifier("desktopAsk.filterControls")
@@ -185,15 +190,16 @@ struct DesktopControlChoices: View {
                         .buttonStyle(.plain).labelStyle(.iconOnly)
                 }
                 Text("\(matches.count) of \(controls.count)").font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary.color)
             }
             .padding(9)
-            .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 9))
+            .background(palette.badge.color.opacity(0.6), in: .rect(cornerRadius: KitRadius.inner))
             if request.look?.reading.isComplete == false {
-                Text("Vetro could only read part of this window.").foregroundStyle(.secondary)
+                Text("Vetro could only read part of this window.").foregroundStyle(palette.textSecondary.color)
             }
             if matches.isEmpty {
-                Text("No matches. Try part of the name or clear the filter.").foregroundStyle(.secondary)
+                Text("No matches. Try part of the name or clear the filter.")
+                    .foregroundStyle(palette.textSecondary.color)
             }
             DesktopControlRows(mac: mac, desktop: desktop, shown: matches)
         } else {
@@ -208,7 +214,7 @@ struct DesktopControlChoices: View {
 extension DesktopAskView {
     @ViewBuilder func source(_ method: AskMethod) -> some View {
         if method == .model {
-            Text("AI suggestion. Check the highlighted control.").foregroundStyle(.secondary)
+            Text("AI suggestion. Check the highlighted control.").foregroundStyle(palette.textSecondary.color)
         }
     }
 }
@@ -231,26 +237,28 @@ struct DesktopControlRows: View {
                     Task { await desktop.proceed(on: mac) }
                 } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: control.symbol).foregroundStyle(.tint).frame(width: 22)
+                        Image(systemName: control.symbol).foregroundStyle(palette.textAction.color).frame(width: 22)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(verbatim: control.name).font(.body.weight(.medium))
-                            Text(verbatim: desktop.details(control)).font(.caption).foregroundStyle(.secondary)
+                            Text(verbatim: desktop.details(control)).font(.caption)
+                                .foregroundStyle(palette.textSecondary.color)
                         }
                         Spacer()
                         if let index = shown.firstIndex(of: control), spoken.indices.contains(index) {
                             HStack(spacing: 5) {
-                                Image(systemName: "waveform").foregroundStyle(.tint).accessibilityHidden(true)
+                                Image(systemName: "waveform").foregroundStyle(palette.textAction.color)
+                                    .accessibilityHidden(true)
                                 Text(verbatim: spoken[index]).font(.callout.weight(.semibold))
                             }
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
-                            .background(.tint.opacity(0.1), in: Capsule())
+                            .background(palette.textAction.color.opacity(0.1), in: Capsule())
                         }
                         if let place = desktop.place(of: control) { ControlPlaceMap(place: place) }
                         Image(systemName: "chevron.right").font(.caption)
                     }
                     .padding(10)
-                    .background(.quaternary.opacity(0.55), in: .rect(cornerRadius: 9))
+                    .background(palette.badge.color.opacity(0.55), in: .rect(cornerRadius: KitRadius.inner))
                 }
                 .buttonStyle(.plain)
                 .focused(focus, equals: control.id)

@@ -1,6 +1,8 @@
 import AppKit
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct DesktopFilingView: View {
     let mac: HostSessionController
     let job: DesktopFilingSession
@@ -11,11 +13,11 @@ struct DesktopFilingView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(verbatim: desktop.words).font(.title3.weight(.semibold)).textSelection(.enabled)
+            Text(verbatim: desktop.words).kitType(.question).textSelection(.enabled)
             FilingProgress(stage: job.stage, operation: job.request.operation)
             bodyForStage
         }
-        .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: job.stage)
+        .animation(KitMotion.quick.animation(reduceMotion: reduceMotion), value: job.stage)
     }
 
     @ViewBuilder private var bodyForStage: some View {
@@ -89,16 +91,16 @@ struct DesktopFilingView: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 Image(systemName: plan.request.original == nil ? "folder.badge.plus" : "folder")
-                    .font(.title).foregroundStyle(.tint)
+                    .font(.title).foregroundStyle(palette.textAction.color)
                 VStack(alignment: .leading, spacing: 4) {
                     if let original = plan.request.original {
-                        Text(verbatim: original).foregroundStyle(.secondary)
+                        Text(verbatim: original).foregroundStyle(palette.textSecondary.color)
                         Label(plan.request.folder, systemImage: "arrow.turn.down.right").font(.headline)
                     } else {
                         Text(verbatim: plan.request.folder).font(.headline)
                     }
                     Text(verbatim: plan.parent.path).font(.callout)
-                        .foregroundStyle(.secondary).textSelection(.enabled)
+                        .foregroundStyle(palette.textSecondary.color).textSelection(.enabled)
                 }
                 Spacer()
                 if !plan.request.isSelectedFiles {
@@ -114,7 +116,7 @@ struct DesktopFilingView: View {
                             set: { job.include(item, $0) }
                         )) {
                             HStack(spacing: 8) {
-                                Image(systemName: "doc.text").foregroundStyle(.tint)
+                                Image(systemName: "doc.text").foregroundStyle(palette.textAction.color)
                                 Text(verbatim: item.name).font(.body.weight(.medium))
                             }
                             .padding(.vertical, 2)
@@ -124,7 +126,7 @@ struct DesktopFilingView: View {
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 12))
+                .background(palette.badge.color.opacity(0.5), in: .rect(cornerRadius: KitRadius.outer))
             }
             HStack {
                 let create = plan.items.isEmpty ? "Create Folder" : "Create & Move \(count)"
@@ -160,7 +162,7 @@ struct DesktopFilingView: View {
             if let problem { Text(problem.message) }
             if problem == nil, let next = desktop.remaining.first {
                 Label("Next, review “\(next.value)”", systemImage: "arrow.turn.down.right")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary.color)
             }
             HStack {
                 if problem == nil, !desktop.remaining.isEmpty {
@@ -183,13 +185,13 @@ struct DesktopFilingView: View {
             }
             if problem == nil, !desktop.remaining.isEmpty {
                 Text("Continue keeps the changes. Undo reverses this step and ends the request.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(palette.textSecondary.color)
             } else if plan.request.original != nil {
                 Text("Undo restores the original name if it’s still available and the folder hasn’t changed.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(palette.textSecondary.color)
             } else {
                 Text("Undo is available while this request stays open and the files are unchanged.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(palette.textSecondary.color)
             }
         }
     }
@@ -239,12 +241,13 @@ private struct FilingProgress: View {
         HStack(spacing: 6) {
             ForEach(names.indices, id: \.self) { number in
                 let complete = number < index
-                let color: Color = complete ? .green : number == index ? KitTint.blue.color : .secondary
+                let state: KitStepState = complete ? .done : number == index ? .now : .next
                 VStack(alignment: .leading, spacing: 7) {
-                    Capsule().fill(color.opacity(number <= index ? 1 : 0.18)).frame(height: 4)
-                    Label(names[number], systemImage: complete ? "checkmark.circle.fill" : "\(number + 1).circle")
-                        .font(.callout.weight(.medium))
-                        .foregroundStyle(color)
+                    Capsule().fill(state.color.opacity(state == .next ? 0.18 : 1)).frame(height: 4)
+                    HStack(spacing: 6) {
+                        KitStepIndex(place: KitStepPlace(number: number + 1, count: names.count), state: state)
+                        Text(verbatim: names[number]).font(.callout.weight(.medium)).foregroundStyle(state.color)
+                    }
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityValue(complete ? "Complete" : number == index ? "Current" : "Next")

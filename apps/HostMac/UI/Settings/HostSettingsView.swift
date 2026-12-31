@@ -45,6 +45,7 @@ struct HostSettingsView: View {
         .environment(\.shownHostFunction, $route.shown)
         .frame(minWidth: 820, minHeight: 560)
         .tint(KitTint.blue.color)
+        .modifier(VetroOptics())
     }
 
     private var settings: some View {
@@ -166,7 +167,7 @@ private struct PaneRow: View {
             .padding(.vertical, 6)
             .background(
                 isSelected ? palette.card.color : .clear,
-                in: .rect(cornerRadius: 8, style: .continuous)
+                in: .rect(cornerRadius: KitRadius.inner, style: .continuous)
             )
             .contentShape(.rect)
         }

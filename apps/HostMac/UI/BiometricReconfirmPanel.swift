@@ -109,7 +109,7 @@ struct BiometricReconfirmPromptView: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background(Self.palette.canvas.color, in: .rect(cornerRadius: 8, style: .continuous))
+            .background(Self.palette.card.color, in: .rect(cornerRadius: KitRadius.inner, style: .continuous))
             HStack(spacing: 8) {
                 Spacer()
                 Button("Not Now", action: onDeny)
@@ -120,6 +120,6 @@ struct BiometricReconfirmPromptView: View {
         }
         .padding(20)
         .frame(width: 360, alignment: .leading)
-        .background(Self.palette.card.color)
+        .background(Self.palette.canvas.color)
     }
 }

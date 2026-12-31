@@ -1,6 +1,8 @@
 import NetworkAdapters
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct PairingCodeTile: View {
     private static let codeSide: CGFloat = 248
     private static let markSide = codeSide * 0.24
@@ -47,20 +49,20 @@ struct PairingTicketRing: View {
             HStack(spacing: 8) {
                 ZStack {
                     Circle()
-                        .stroke(.quaternary, lineWidth: 3)
+                        .stroke(palette.badge.color, lineWidth: 3)
                     Circle()
                         .trim(
                             from: 0,
                             to: pairingTicketFractionRemaining(secondsLeft: secondsLeft)
                         )
-                        .stroke(.tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .stroke(palette.textAction.color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                 }
                 .frame(width: 16, height: 16)
                 Text("New code in \(secondsLeft) s")
                     .font(.callout)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary.color)
             }
         }
     }

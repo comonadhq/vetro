@@ -3,9 +3,10 @@ import SwiftUI
 private let palette = KitPalette.standard
 
 enum KitMetrics {
-    static let cardRadius: CGFloat = 12
+    static let cardRadius = KitRadius.outer
     static let rowInset: CGFloat = 14
     static let tileGap: CGFloat = 10
+    static let pageInset: CGFloat = 24
     static let pageWidth: CGFloat = 640
 }
 
@@ -29,7 +30,7 @@ struct KitPage<Content: View>: View {
                     content
                 }
                 .frame(maxWidth: KitMetrics.pageWidth, alignment: .leading)
-                .padding(24)
+                .padding(KitMetrics.pageInset)
                 .frame(maxWidth: .infinity)
             }
             .task(id: shown.wrappedValue) {
@@ -40,6 +41,16 @@ struct KitPage<Content: View>: View {
             }
         }
         .background(palette.canvas.color)
+    }
+}
+
+extension View {
+    func kitWindow(width: CGFloat, height: CGFloat? = nil) -> some View {
+        padding(KitMetrics.pageInset)
+            .frame(width: width, height: height, alignment: .topLeading)
+            .foregroundStyle(palette.textPrimary.color)
+            .background(palette.canvas.color)
+            .tint(KitTint.blue.color)
     }
 }
 
@@ -70,7 +81,7 @@ struct KitCard<Content: View>: View {
                 }
             }
         }
-        .background(palette.card.color, in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
+        .background(palette.card.color, in: .rect(cornerRadius: KitRadius.outer, style: .continuous))
         .modifier(KitCardRim(enabled: reflectsPointer))
         .padding(.bottom, 12)
     }
@@ -85,7 +96,7 @@ private struct KitCardRim: ViewModifier {
         if enabled {
             content.overlay {
                 if optics.glass, optics.motion == .full, let pointer {
-                    VetroOpticalEdge(outline: RoundedRectangle(cornerRadius: KitMetrics.cardRadius), highlight: pointer)
+                    VetroOpticalEdge(outline: RoundedRectangle(cornerRadius: KitRadius.outer), highlight: pointer)
                 }
             }
             .onContinuousHover { phase in
@@ -106,10 +117,11 @@ struct KitSectionHeader: View {
 
     var body: some View {
         Text(title)
-            .font(.headline)
+            .kitType(.section)
             .foregroundStyle(palette.textPrimary.color)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, KitMetrics.rowInset)
+            .padding(.top, 8)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -119,7 +131,7 @@ struct KitFooter: View {
 
     var body: some View {
         Text(text)
-            .font(.callout)
+            .kitType(.note)
             .foregroundStyle(palette.textSecondary.color)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -133,7 +145,7 @@ struct KitErrorText: View {
 
     var body: some View {
         Label(text, systemImage: "exclamationmark.triangle.fill")
-            .font(.callout)
+            .kitType(.note)
             .foregroundStyle(palette.textDestructive.color)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)

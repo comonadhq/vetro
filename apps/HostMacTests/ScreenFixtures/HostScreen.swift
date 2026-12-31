@@ -74,7 +74,10 @@ enum HostScreen: String, CaseIterable, Sendable {
         case .menuBarShortcutWarning: MenuBarFixture.shortcutWarning
         case .kitSteps: KitPartsGallery.steps.frame(width: 480)
         case .kitWays: KitPartsGallery.ways.frame(width: 480)
-        case .kitMoment: KitPartsGallery.moment.frame(width: 480, height: 300)
+        case .kitMoment:
+            KitPartsGallery.moment
+                .frame(width: 480, height: 300)
+                .environment(\.vetroOptics, VetroOpticalPolicy(reduceMotion: true))
         }
     }
 }

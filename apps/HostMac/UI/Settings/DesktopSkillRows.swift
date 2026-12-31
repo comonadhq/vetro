@@ -3,6 +3,8 @@ import Commander
 import SwiftUI
 import UniformTypeIdentifiers
 
+private let palette = KitPalette.standard
+
 struct DesktopSkillRows: View {
     struct Candidate: Identifiable {
         let skill: Skill
@@ -44,7 +46,7 @@ struct DesktopSkillRows: View {
                 }
                 .disabled(!mac.ask.isOn || mac.activeSessionID != nil)
             }
-            if let failure = skills.failure { Text(failure).foregroundStyle(.red) }
+            if let failure = skills.failure { Text(failure).foregroundStyle(palette.textDestructive.color) }
         } header: {
             Text("Added by you")
         } footer: {
@@ -69,7 +71,7 @@ struct DesktopSkillRows: View {
                 DesktopSkillIcon(skill: skill)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: skill.name)
-                    Text(verbatim: skill.summary).font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: skill.summary).font(.caption).foregroundStyle(palette.textSecondary.color)
                 }
                 Spacer()
                 Toggle(skill.name, isOn: Binding(
@@ -110,7 +112,7 @@ struct DesktopSkillIcon: View {
             Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 26, height: 26)
         } else {
             Image(systemName: skill.sites.isEmpty ? "puzzlepiece.extension" : "globe")
-                .foregroundStyle(.tint).frame(width: 26, height: 26)
+                .foregroundStyle(palette.textAction.color).frame(width: 26, height: 26)
         }
     }
 }
@@ -121,14 +123,14 @@ struct DesktopSkillDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("It can ask to").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+                Text("It can ask to").font(.callout.weight(.semibold)).foregroundStyle(palette.textSecondary.color)
                 ForEach(Capability.allCases.filter(skill.capabilities.contains), id: \.self) { item in
                     Label(item.title, systemImage: item.symbol).font(.callout)
                 }
             }
             if !skill.apps.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Only in").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+                    Text("Only in").font(.callout.weight(.semibold)).foregroundStyle(palette.textSecondary.color)
                     ForEach(skill.apps, id: \.bundleID) { DesktopSkillApp(name: SkillAppName($0)) }
                 }
             }
@@ -136,7 +138,7 @@ struct DesktopSkillDetails: View {
                 Text(verbatim: "Sites that get your words: " + skill.sites.joined(separator: ", ")).font(.callout)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text("Say").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+                Text("Say").font(.callout.weight(.semibold)).foregroundStyle(palette.textSecondary.color)
                 ForEach(skill.tasks) { task in
                     Text(verbatim: "“\(task.example)”").font(.callout)
                 }
@@ -177,13 +179,13 @@ struct DesktopSkillReview: View {
                 DesktopSkillIcon(skill: skill)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Add the “\(skill.name)” Skill?").font(.headline)
-                    Text(verbatim: skill.summary).font(.callout).foregroundStyle(.secondary)
+                    Text(verbatim: skill.summary).font(.callout).foregroundStyle(palette.textSecondary.color)
                 }
             }
             ScrollView { DesktopSkillDetails(skill: skill) }
                 .frame(maxHeight: 300).scrollBounceBehavior(.basedOnSize)
             Text("Its steps follow your approval setting. If the file changes later, Vetro stops using it.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(palette.textSecondary.color)
             HStack {
                 Spacer()
                 Button("Cancel", action: cancel).buttonStyle(.kit()).keyboardShortcut(.cancelAction)
@@ -191,8 +193,7 @@ struct DesktopSkillReview: View {
                     .disabled(skill.apps.contains { SkillAppName($0).isWrong })
             }
         }
-        .padding(20)
-        .frame(width: 440)
+        .kitWindow(width: 440)
     }
 }
 

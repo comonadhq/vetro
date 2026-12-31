@@ -1,5 +1,7 @@
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct DesktopApprovalRow: View {
     let mac: HostSessionController
     @Bindable var options: DesktopPreferences
@@ -67,7 +69,8 @@ struct DesktopApprovalConsent: View {
             Text("Ask Only Before Destructive Steps?").font(.headline)
             ForEach(Self.facts, id: \.0) { symbol, text in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Image(systemName: symbol).foregroundStyle(.tint).frame(width: 20).accessibilityHidden(true)
+                    Image(systemName: symbol).foregroundStyle(palette.textAction.color).frame(width: 20)
+                        .accessibilityHidden(true)
                     Text(verbatim: text).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -83,7 +86,6 @@ struct DesktopApprovalConsent: View {
                     .accessibilityIdentifier("ask.approval.confirm")
             }
         }
-        .padding(22)
-        .frame(width: 450)
+        .kitWindow(width: 450)
     }
 }

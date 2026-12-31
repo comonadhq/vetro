@@ -253,7 +253,7 @@ private struct HostFunctionHome: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay {
-                RoundedRectangle(cornerRadius: KitMetrics.cardRadius)
+                RoundedRectangle(cornerRadius: KitRadius.outer)
                     .fill(KitTint.blue.color.opacity(isMarked ? 0.18 : 0))
                     .allowsHitTesting(false)
             }
@@ -275,7 +275,7 @@ private struct HostFunctionHome: ViewModifier {
     }
 
     private func mark(_ isOn: Bool) {
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
+        withAnimation(KitMotion.quick.animation(reduceMotion: reduceMotion)) {
             isMarked = isOn
         }
     }

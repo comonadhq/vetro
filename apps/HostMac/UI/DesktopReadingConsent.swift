@@ -111,7 +111,7 @@ struct DesktopReadingConsent: View {
                             .fixedSize(horizontal: true, vertical: false)
                     }
                     .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
-                    .background(KitTint.blue.color.opacity(active ? 0.11 : 0), in: .rect(cornerRadius: 8))
+                    .background(KitTint.blue.color.opacity(active ? 0.11 : 0), in: .rect(cornerRadius: KitRadius.inner))
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)

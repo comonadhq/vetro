@@ -1,6 +1,8 @@
 import AppKit
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 @MainActor
 @Observable
 final class DesktopBar {
@@ -67,7 +69,7 @@ struct DesktopMark: View {
 
     var body: some View {
         VetroMark(open: open, onDark: true)
-            .animation(optics.motion == .full ? .easeInOut(duration: 0.32) : nil, value: open)
+            .kitAnimation(.settle, value: open)
             .padding(side * 0.2)
             .frame(width: side, height: side)
             .background(KitRGB(hex: 0x0A0A0A).color, in: .circle)
@@ -128,13 +130,14 @@ struct DesktopCommandBar: View {
                 Button { desktop.picture.clear() } label: {
                     Image(decorative: preview, scale: 2).resizable().scaledToFit()
                         .frame(maxWidth: 70, maxHeight: 38)
-                        .clipShape(.rect(cornerRadius: 5))
-                        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.primary.opacity(0.1)))
+                        .clipShape(.rect(cornerRadius: KitRadius.small))
+                        .overlay(RoundedRectangle(cornerRadius: KitRadius.small).strokeBorder(.primary.opacity(0.1)))
                 }
                 .buttonStyle(.plain).help("Dismiss this snapshot")
                 .accessibilityLabel("Dismiss window snapshot")
             } else if desktop.picture.failed {
-                Label("No preview", systemImage: "eye.slash").font(.caption).foregroundStyle(.secondary)
+                Label("No preview", systemImage: "eye.slash").font(.caption)
+                    .foregroundStyle(palette.textSecondary.color)
                     .help("Vetro needs an unchanged window with no editable fields or dialogs.")
             }
             if let target = desktop.appName ?? target {
@@ -165,7 +168,7 @@ struct DesktopCommandBar: View {
             }
             if mac.ask.services.link.connected {
                 Button { mac.ask.services.link.disconnect() } label: {
-                    Image(systemName: "link.circle.fill").font(.title2).foregroundStyle(.tint)
+                    Image(systemName: "link.circle.fill").font(.title2).foregroundStyle(palette.textAction.color)
                 }.buttonStyle(.plain).help("Disconnect local tool").accessibilityLabel("Disconnect local tool")
             }
             options
@@ -175,7 +178,7 @@ struct DesktopCommandBar: View {
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, minHeight: 60)
         .background {
-            let shape = RoundedRectangle(cornerRadius: 25)
+            let shape = RoundedRectangle(cornerRadius: KitRadius.panel)
             let light = desktop.voiceEdge(hoveringApproval: hoveringApproval)
             if optics.glass {
                 shape.fill(KitPalette.standard.card.color.opacity(0.42))
@@ -186,30 +189,31 @@ struct DesktopCommandBar: View {
                     .overlay(shape.strokeBorder(light == .unlit ? .primary.opacity(0.25) : light.color, lineWidth: 1))
             }
         }
-        .pillHighlight(in: RoundedRectangle(cornerRadius: 25))
+        .pillHighlight(in: RoundedRectangle(cornerRadius: KitRadius.panel))
     }
 
     private func targetChip(_ name: String, canChoose: Bool = false) -> some View {
         HStack(spacing: 5) {
             if desktop.filing != nil {
-                Image(systemName: "folder.fill").foregroundStyle(.tint)
+                Image(systemName: "folder.fill").foregroundStyle(palette.textAction.color)
                 Text("Files")
             } else {
                 if let icon = desktop.appIcon ?? icon {
                     Image(decorative: icon, scale: 2).resizable().frame(width: 21, height: 21)
                 } else {
-                    Image(systemName: "macwindow").foregroundStyle(.secondary)
+                    Image(systemName: "macwindow").foregroundStyle(palette.textSecondary.color)
                 }
                 Text(verbatim: name).lineLimit(1).truncationMode(.tail)
                 if canChoose {
-                    Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.down").font(.caption2.weight(.bold))
+                        .foregroundStyle(palette.textSecondary.color)
                 }
             }
         }
         .font(.callout.weight(.medium))
         .padding(.horizontal, 9)
         .frame(height: 32)
-        .background(.quaternary.opacity(0.65), in: .capsule)
+        .background(palette.badge.color.opacity(0.65), in: .capsule)
         .frame(maxWidth: 146, alignment: .trailing)
         .fixedSize(horizontal: true, vertical: false)
         .layoutPriority(1)
@@ -218,7 +222,7 @@ struct DesktopCommandBar: View {
 
     @ViewBuilder private var editor: some View {
         if desktop.draft.isRecording {
-            Image(systemName: "mic.fill").foregroundStyle(.red)
+            Image(systemName: "mic.fill").foregroundStyle(palette.textDestructive.color)
             Text(verbatim: desktop.audioInput?.name ?? "Microphone").lineLimit(1)
             if let input = desktop.audioInput, desktop.draft.phase == .listening {
                 DesktopVoiceMeter(input: input).id(ObjectIdentifier(input))
@@ -256,9 +260,12 @@ struct DesktopCommandBar: View {
             if !desktop.draft.isRecording {
                 Button(action: run) {
                     Image(systemName: "arrow.up").font(.headline)
-                        .foregroundStyle(canRun ? .white : .secondary)
+                        .foregroundStyle(canRun ? .white : palette.textSecondary.color)
                         .frame(width: 32, height: 32)
-                        .background(canRun ? KitTint.blue.color : Color.secondary.opacity(0.14), in: .circle)
+                        .background(
+                            canRun ? KitTint.blue.color : palette.textSecondary.color.opacity(0.14),
+                            in: .circle
+                        )
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Start request")
@@ -312,7 +319,7 @@ struct DesktopCommandBar: View {
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     let seconds = max(0, Int(request.started.duration(to: .now).components.seconds))
                     Text(verbatim: String(format: "%d:%02d", seconds / 60, seconds % 60))
-                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        .font(.caption.monospacedDigit()).foregroundStyle(palette.textSecondary.color)
                         .accessibilityLabel("\(seconds) seconds elapsed")
                 }
             }
