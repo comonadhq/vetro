@@ -144,6 +144,7 @@ final class DesktopLanguageSetup {
     private var checkedLocale: Locale?
     private var transfer: Task<Void, Never>?
     private var generation = UUID()
+    @ObservationIgnored private var running: Check?
     var busy: Bool { transfer != nil }
 
     static var sample: DesktopLanguageSetup {
@@ -173,13 +174,30 @@ final class DesktopLanguageSetup {
         using source: (@MainActor (Locale) async -> Status)? = nil
     ) async {
         guard !busy, !Task.isCancelled else { return }
-        let id = UUID()
-        generation = id
-        if checkedLocale != locale { status = .checking }
-        let result = await (source ?? availability)(locale)
-        guard generation == id, !Task.isCancelled else { return }
+        let check = joined(locale, source) ?? begin(locale, source ?? availability)
+        let result = await check.answer.value
+        if running?.id == check.id { running = nil }
+        guard generation == check.id, !Task.isCancelled else { return }
         checkedLocale = locale
         status = result
+    }
+
+    private struct Check {
+        let id = UUID()
+        let locale: Locale
+        let answer: Task<Status, Never>
+    }
+
+    private func joined(_ locale: Locale, _ source: (@MainActor (Locale) async -> Status)?) -> Check? {
+        guard source == nil, let running, running.locale == locale, running.id == generation else { return nil }
+        return running
+    }
+
+    private func begin(_ locale: Locale, _ source: @escaping @MainActor (Locale) async -> Status) -> Check {
+        let check = Check(locale: locale, answer: Task { await source(locale) })
+        (generation, running) = (check.id, check)
+        if checkedLocale != locale { status = .checking }
+        return check
     }
 
     func checkOnce(_ locale: Locale) async {

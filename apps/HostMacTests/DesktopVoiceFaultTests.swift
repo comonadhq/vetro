@@ -155,8 +155,16 @@ struct DesktopVoiceFaultTests {
     func turnOnInSettings() async throws {
         let backend = FakeDictationBackend()
         let mac = try makeMac(backend)
-        await mac.ask.services.desktop.turnOn(on: mac)
-        #expect(mac.ask.isOn && mac.ask.services.desktop.talk.notice == nil)
+        let options = mac.ask.services.preferences
+        options.speech.language.availability = { _ in
+            try? await Task.sleep(for: .milliseconds(60))
+            return .missing("en-GB")
+        }
+        let turnsOn = Task { await mac.ask.services.desktop.turnOn(on: mac) }
+        try await suite.waitUntil { mac.ask.isOn }
+        await options.speech.language.checkOnce(options.locale)
+        await turnsOn.value
+        #expect(mac.ask.services.desktop.talk.notice == nil)
         try await suite.waitUntil { backend.assets.state.withLock { $0.downloads == ["en-GB"] } }
         backend.assets.finish()
         try await suite.waitUntil { mac.ask.services.preferences.speech.language.status == .ready("en-GB") }
