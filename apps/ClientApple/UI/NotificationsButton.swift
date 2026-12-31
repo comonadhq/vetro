@@ -1,13 +1,12 @@
 import SwiftUI
 
 struct NotificationsButton: View {
-    private static let sheetSpace = "notifications.sheet"
-
     let store: WorkspaceStore
     @State private var isPresented = false
     @State private var stripFrame: CGRect?
 
     var body: some View {
+        let sheetSpace = "notifications.sheet"
         Button { isPresented = true } label: {
             NotificationsLabel(history: store.history)
                 .labelStyle(.iconOnly)
@@ -23,7 +22,7 @@ struct NotificationsButton: View {
                             if let card = store.approvalCard, card.phase == .asking {
                                 ApprovalStripView(store: store, card: card, closesPage: true)
                                     .onGeometryChange(for: CGRect.self) {
-                                        $0.frame(in: .named(Self.sheetSpace))
+                                        $0.frame(in: .named(sheetSpace))
                                     } action: { stripFrame = $0 }
                                     .onDisappear { stripFrame = nil }
                             }
@@ -34,7 +33,7 @@ struct NotificationsButton: View {
                                 frame: store.approvalCard?.phase == .asking ? stripFrame : nil
                             )
                         }
-                        .coordinateSpace(name: Self.sheetSpace)
+                        .coordinateSpace(name: sheetSpace)
                         .navigationTitle("Notifications")
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
