@@ -250,4 +250,35 @@ extension DesktopOpenMicrophoneTests {
         #expect(desktop.noticeLine(on: mac)?.text == "Finish this step, then talk.")
         #expect(desktop.phase == card && backend.openedMicrophoneCount == 1)
     }
+
+    @Test("While a connected tool waits, a closed microphone is not red [control:desktop-mic-tool]")
+    func toolWaits() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let (desktop, link) = (mac.ask.services.desktop, mac.ask.services.link)
+        let folder = URL(filePath: "/private/tmp/\(UUID().uuidString)")
+        defer {
+            link.disconnect()
+            desktop.endTalk()
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let app = try #require(suite.front.front)
+        link.connect(on: mac, to: app, readOnly: false, path: folder.appending(path: "test.sock").path)
+        let backend = FakeDictationBackend()
+        desktop.beginTalk(on: mac) { _ in backend }
+        try await suite.waitUntil { desktop.talk.ear.phase == .listening }
+        let look = Task { await link.handle(.look("Preview"), from: Data([1]), on: mac) }
+        defer { look.cancel() }
+        try await suite.waitUntil { if case .share = desktop.phase { true } else { false } }
+        #expect(desktop.microphone == .open)
+        #expect(desktop.liveHint(on: mac) == "Answer the connected tool first, or say “Stop”")
+        try #require(backend.latestSession).emit(.finalized("Good morning"))
+        try await suite.waitUntil { !desktop.talk.ear.isRecording }
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(desktop.talk.isOn && desktop.microphone == .waiting)
+        #expect(desktop.liveHint(on: mac) == "Answer the connected tool first" && desktop.liveWords == nil)
+        await link.share(on: mac)
+        _ = await look.value
+        try await suite.waitUntil { desktop.microphone == .open }
+    }
 }

@@ -51,7 +51,9 @@ extension DesktopAsk {
             if holdsEar, talk.heard.isEmpty { return talk.ear.cancel() }
             if hasLeftEar(on: mac) { return dropWords() }
             await tendEar(on: mac)
-        } else if !holdsEar, !mac.ask.services.link.isPending {
+        } else if mac.ask.services.link.isPending {
+            (talk.hasListened, talk.heard) = (false, "")
+        } else if !holdsEar {
             await openEar(on: mac, using: input)
         }
     }

@@ -36,6 +36,10 @@ extension DesktopAsk {
     func liveHint(on mac: HostSessionController) -> String {
         if let message = audioInput?.silentMessage, microphone == .open { return message }
         let locale = mac.ask.services.preferences.locale
+        if mac.ask.services.link.isPending, talk.isOn {
+            let stop = DesktopVoiceCommands(locale).stop
+            return "Answer the connected tool first" + (microphone == .open ? ", or say “\(stop)”" : "")
+        }
         if commands.isRecording {
             let phrases = DesktopVoiceCommands(locale)
             return "Say “\(isPaused ? phrases.resume : phrases.pause)” or “\(phrases.stop)”"
