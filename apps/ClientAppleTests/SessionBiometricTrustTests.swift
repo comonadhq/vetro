@@ -95,6 +95,7 @@ struct SessionBiometricTrustTests {
             subject: .macPrompt(promptApproval)
         )
         store.applyApprovalControl(.approvalRequest(request))
+        store.approvalStripAppeared(at: .now - .seconds(1))
         store.approveInline(request.id)
         try await waitForCondition {
             await fixture.transport.sentControlMessages.contains {
@@ -212,6 +213,7 @@ struct SessionBiometricTrustTests {
             ))
         )
         store.applyApprovalControl(.approvalRequest(promptRequest))
+        store.approvalStripAppeared(at: .now - .seconds(1))
         await store.denyInline(promptRequest.id)
         try await waitForCondition {
             await fixture.transport.sentControlMessages.contains {

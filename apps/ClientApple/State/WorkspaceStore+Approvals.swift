@@ -18,6 +18,7 @@ struct ClientApprovals {
     var openID: UUID?
     var lastOpenedID: UUID?
     var answersFrom: ContinuousClock.Instant?
+    var stripAnswersFrom: ContinuousClock.Instant?
     var resultRest = TapRest()
     var problem: LocalizedStringResource?
     var canApprove = true
@@ -138,6 +139,10 @@ extension WorkspaceStore {
         approvals.answersFrom = now + ClientApprovals.settlingTime
     }
 
+    func approvalStripAppeared(at now: ContinuousClock.Instant = .now) {
+        approvals.stripAnswersFrom = now + ClientApprovals.settlingTime
+    }
+
     func approvalEndWasSeen(_ id: UUID) {
         if isApprovalPanelOpen {
             approvals.inbox.noteEndWasSeen(of: id)
@@ -171,9 +176,7 @@ extension WorkspaceStore {
     }
 
     func approveInline(_ id: UUID) {
-        guard approvalCard?.id == id,
-              approvalCard?.request.subject.isMacPrompt == true,
-              approvalCard?.phase == .asking,
+        guard takesInlineApprovalAnswer(for: id),
               isSceneActive,
               !macUnlockState.isInProgress,
               !passwordFillState.isInProgress,
@@ -195,10 +198,7 @@ extension WorkspaceStore {
     }
 
     func denyInline(_ id: UUID) async {
-        guard approvalCard?.id == id,
-              approvalCard?.request.subject.isMacPrompt == true,
-              approvalCard?.phase == .asking
-        else {
+        guard takesInlineApprovalAnswer(for: id) else {
             return
         }
         stopApprovalCheck()
@@ -352,7 +352,10 @@ extension WorkspaceStore {
         change(&approvals.inbox)
         updateSessionNotice(after: question)
         let now = approvals.inbox.shown
-        if earlier?.id != now?.id { approvals.finish = nil }
+        if earlier?.id != now?.id {
+            approvals.finish = nil
+            approvals.stripAnswersFrom = now?.phase == .asking ? .now + ClientApprovals.settlingTime : nil
+        }
         if let earlier, let now, earlier.id == now.id, !earlier.phase.isOver, now.phase.isOver {
             approvals.resultRest.start()
             let sent: ApprovalDecision? = if case let .waitingForMac(answer) = earlier.phase { answer } else { nil }
@@ -390,6 +393,17 @@ extension WorkspaceStore {
 
     private func takesApprovalAnswer(for id: UUID) -> Bool {
         guard isApprovalPanelOpen, approvals.openID == id, let start = approvals.answersFrom else {
+            return false
+        }
+        return start <= .now
+    }
+
+    private func takesInlineApprovalAnswer(for id: UUID) -> Bool {
+        guard approvalCard?.id == id,
+              approvalCard?.request.subject.isMacPrompt == true,
+              approvalCard?.phase == .asking,
+              let start = approvals.stripAnswersFrom
+        else {
             return false
         }
         return start <= .now

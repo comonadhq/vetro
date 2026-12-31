@@ -13,9 +13,22 @@ struct ApprovalStripView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private static let shortResultTime = Duration.seconds(6)
+    static let maxInlineTitleLength = 90
+    static let maxInlineMessageLength = 180
+
+    static func showsFullTextInline(_ prompt: MacPromptApproval) -> Bool {
+        prompt.title.count <= maxInlineTitleLength
+            && prompt.message.count <= maxInlineMessageLength
+            && !prompt.title.contains("\n")
+            && !prompt.message.contains("\n")
+    }
 
     private var inlineMacPrompt: MacPromptApproval? {
-        guard card.isAsking, case let .macPrompt(prompt) = card.request.subject else {
+        guard card.isAsking,
+              !dynamicTypeSize.isAccessibilitySize,
+              case let .macPrompt(prompt) = card.request.subject,
+              Self.showsFullTextInline(prompt)
+        else {
             return nil
         }
         return prompt
@@ -51,6 +64,8 @@ struct ApprovalStripView: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("approval.strip")
+        .onAppear { store.approvalStripAppeared() }
+        .onChange(of: card.id) { store.approvalStripAppeared() }
         .task(id: card.phase) {
             guard card.closesByItself else {
                 return
@@ -94,7 +109,6 @@ struct ApprovalStripView: View {
                     Text(verbatim: prompt.title)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(palette.textPrimary.color)
-                        .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 6) {
                         Text(verbatim: store.approvals.macName)
@@ -120,11 +134,10 @@ struct ApprovalStripView: View {
                 .accessibilityIdentifier("approval.review")
             }
 
-            if !prompt.message.isEmpty, !dynamicTypeSize.isAccessibilitySize {
+            if !prompt.message.isEmpty {
                 Text(verbatim: prompt.message)
                     .font(.caption)
                     .foregroundStyle(palette.textSecondary.color)
-                    .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
 

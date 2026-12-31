@@ -93,6 +93,7 @@ struct ClientDeltaSecurityAuditTests {
             ))
         )
         offFixture.store.applyApprovalControl(.approvalRequest(promptRequest))
+        offFixture.store.approvalStripAppeared(at: .now - .seconds(1))
         offFixture.store.approveInline(promptRequest.id)
         try await waitForCondition { offTokens.verifyCount == 1 && offFixture.store.pairingBiometrics == .changed }
         #expect(!offTokens.hasValidToken(forHostPublicKeyHex: offFixture.hostKeyHex))
@@ -321,5 +322,79 @@ struct ClientDeltaSecurityAuditTests {
             try await Task.sleep(for: .milliseconds(10))
         }
         Issue.record("Timed out waiting for ClientDeltaSecurityAuditTests condition")
+    }
+}
+
+extension ClientDeltaSecurityAuditTests {
+    @Test("Inline macPrompt strip enforces settling time and requires full visible text")
+    func inlineMacPromptEnforcesSettlingAndFullText() async throws {
+        let fixture = try await makeConnectedStore(
+            tokenStore: InMemoryPairingBiometricTokenStore(),
+            readBiometricState: { self.initialHash }
+        )
+        let store = fixture.store
+        defer { Task { await store.disconnect(reason: "test complete") } }
+        store.setMacActionBiometricPolicy(.off)
+
+        let shortRequest = try makePromptRequest(title: "Camera Access", message: "Allow camera?", nonceByte: 0x73)
+        store.applyApprovalControl(.approvalRequest(shortRequest))
+        store.approveInline(shortRequest.id)
+        await store.denyInline(shortRequest.id)
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(await !fixture.transport.sentControlMessages.contains {
+            if case let .approvalAnswer(answer) = $0 { answer.id == shortRequest.id } else { false }
+        })
+
+        let shortCard = try #require(store.approvalCard)
+        let largeText = try await renderStripText(
+            ApprovalStripView(store: store, card: shortCard).environment(\.dynamicTypeSize, .accessibility1)
+        )
+        #expect(largeText.contains("Review") && !largeText.contains("Don't Allow"), "\(largeText)")
+
+        store.approvalStripAppeared(at: .now - .seconds(1))
+        store.approveInline(shortRequest.id)
+        try await waitForCondition {
+            await fixture.transport.sentControlMessages.contains {
+                if case let .approvalAnswer(answer) = $0 {
+                    answer.id == shortRequest.id && answer.decision == .approved
+                } else { false }
+            }
+        }
+
+        let longMessage = String(repeating: "Allow installing a background network filter for all apps. ", count: 4)
+        let longRequest = try makePromptRequest(
+            title: "System Extension Permission Request",
+            message: longMessage,
+            nonceByte: 0x74
+        )
+        store.endApprovalsOfSession()
+        store.applyApprovalControl(.approvalRequest(longRequest))
+        let longCard = try #require(store.approvalCard)
+        let longText = try await renderStripText(ApprovalStripView(store: store, card: longCard))
+        #expect(longText.contains("Review") && !longText.contains("Don't Allow"), "\(longText)")
+    }
+
+    private func makePromptRequest(title: String, message: String, nonceByte: UInt8) throws -> ApprovalRequest {
+        let prompt = try MacPromptApproval(
+            prompt: .permission,
+            title: title,
+            message: message,
+            allowLabel: "Allow",
+            denyLabel: "Don't Allow"
+        )
+        return try ApprovalRequest(
+            id: UUID(),
+            nonce: Data(repeating: nonceByte, count: ApprovalRequest.nonceByteCount),
+            secondsLeft: 60,
+            subject: .macPrompt(prompt)
+        )
+    }
+
+    private func renderStripText(_ view: some View) async throws -> String {
+        try await recognizeRenderedLines(
+            in: view,
+            size: CGSize(width: 390, height: 180),
+            style: .light
+        ).map(\.text).joined(separator: " ")
     }
 }
