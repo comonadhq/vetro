@@ -176,7 +176,7 @@ extension DesktopAsk {
                 self?.wakePrefix = nil
                 self?.waitingForWake = style == .wake
                 self?.lastPhrase = nil
-                self?.talk.heardDuringSpeech = false
+                if self?.draft.text.isEmpty == true { self?.talk.heardDuringSpeech = false }
                 self?.audioInput?.clearSpeechSamples()
                 self?.talk.clearGrounding()
             },

@@ -158,7 +158,12 @@ extension DesktopAsk {
             with: backend,
             locale: mac.ask.services.preferences.locale,
             transcript: { [weak self, weak mac] words, final in
-                if final, let self, let mac, self.commandID == scope {
+                guard let self, let mac, self.commandID == scope else { return "" }
+                if !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                   self.isWithinUntrustedSpeechWindow {
+                    self.talk.heardDuringSpeech = true
+                }
+                if final {
                     self.handleCommand(words, on: mac, audio: audio)
                 }
                 return ""

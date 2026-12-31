@@ -216,7 +216,9 @@ struct HostDeltaSecurityAuditTests {
         )
         #expect(handled && !desktop.talk.recorder.isRecording && desktop.talk.notice == .approveByHand)
     }
+}
 
+extension HostDeltaSecurityAuditTests {
     @Test("Utterances during or right after TTS require hand approval unless voiceprint verifies owner")
     func utteranceDuringOrRightAfterTTSCannotRunUnasked() async throws {
         let mac = try suite.makeFreeMac()
@@ -309,7 +311,12 @@ struct HostDeltaSecurityAuditTests {
         let cmdBackend = FakeDictationBackend()
         desktop.listenForCommands(on: mac, using: cmdBackend)
         try await suite.waitUntil { desktop.commands.phase == .listening }
-        try #require(cmdBackend.latestSession).emit(.finalized("Choose one"))
+        let cmdSession = try #require(cmdBackend.latestSession)
+        cmdSession.emit(.volatile("Choose"))
+        try await suite.waitUntil { desktop.talk.heardDuringSpeech }
+        desktop.talk.lastSpeechEndedAt = .now - .seconds(4)
+        desktop.talk.recentSpeech = nil
+        cmdSession.emit(.finalized("Choose one"))
         try await suite.waitUntil { desktop.awaitsApproval }
         #expect(suite.windows.pressed.isEmpty && !desktop.talk.isTrusted)
     }
