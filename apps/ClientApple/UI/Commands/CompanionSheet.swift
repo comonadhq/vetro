@@ -24,7 +24,7 @@ struct CompanionSheet: View {
             if editingShortcut {
                 recorder
             } else {
-                KitSheet(title: "Skydive", onBack: onBack, onClose: store.closeMenuSearch) {
+                KitSheet(title: "Dictate to a Mac App", onBack: onBack, onClose: store.closeMenuSearch) {
                     KitScrollPage {
                         launch
                         if let result = store.companion.result {
@@ -36,10 +36,11 @@ struct CompanionSheet: View {
                         } else {
                             KitFooter(
                                 text: store.canUseCompanion
-                                    ? "Tap the Skydive text box on the Mac screen, then return here to dictate."
+                                    ? "Tap the Skydive text box on the Mac screen, then return here to speak."
                                     : "Share a display and allow input to use Skydive."
                             )
                         }
+                        KitFooter(text: "Vetro is not made by OpenAI.")
                     }
                 }
             }
@@ -64,7 +65,7 @@ struct CompanionSheet: View {
         KitSection(footer: "Match the shortcut in ChatGPT → Settings → Integrations → Skydive.") {
             KitRow(
                 glyph: store.companionGlyph,
-                title: "Open Skydive",
+                title: "Open the Text Box",
                 verbatimSubtitle: key.shown?.legend,
                 action: { store.openCompanion(then: key) },
                 trailing: { if pending { ProgressView() } }
@@ -78,7 +79,7 @@ struct CompanionSheet: View {
             )
             KitRow(
                 glyph: store.artwork(name: "ChatGPT", bundle: CompanionCommand.applicationID).glyph,
-                title: "Open ChatGPT",
+                title: "Open the App",
                 action: { store.openCompanion(then: nil) },
                 trailing: { Image(systemName: "arrow.up.forward.app") }
             )
@@ -104,7 +105,7 @@ struct CompanionSheet: View {
                 KitFooter(text: "Use one short line for your command.")
             }
             KitRow(
-                title: "Type in ChatGPT",
+                title: "Type It on the Mac",
                 action: { store.insertCompanionDraft(request, field: field) },
                 trailing: { Image(systemName: "keyboard") }
             )
@@ -144,7 +145,7 @@ private extension CompanionResult {
         case .inserted: "Check the text in ChatGPT."
         case .notInstalled: "Install the latest ChatGPT desktop app on this Mac first."
         case .blocked: "Share a display and allow input to use Skydive."
-        case .needsField: "Tap the Skydive text box on the Mac screen, then return here to dictate."
+        case .needsField: "Tap the Skydive text box on the Mac screen, then return here to speak."
         case .failed: "Check that ChatGPT is up to date and Skydive is available for your account."
         case .unconfirmed: "Check the Mac before trying again. Vetro received no confirmation."
         }

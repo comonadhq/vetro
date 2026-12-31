@@ -116,12 +116,12 @@ Choose **Connect Local Tool** from the Ask bar. Review the location and the Vetr
 
 The optional **Reported app** filter only narrows access. The name comes from the client. It grants no rights. A different helper process cannot continue the connection, even with the same name.
 
-### Dictate to Skydive
+### Dictate to a Mac app
 
 1. Enable Skydive in ChatGPT on the Mac. Check the shortcut in Settings → Integrations → Skydive.
-2. Share a display with the paired phone. Open Commands and choose Skydive. Use Change Shortcut to match the Mac. The phone saves the shortcut for that Mac.
-3. Choose Open Skydive. The Mac checks the signature of ChatGPT and opens it. After the reply the phone asks for the shortcut. Check the Mac screen to see if Skydive opened.
-4. Tap the Skydive text box in the picture. Return to the same page in Commands. Tap Start Dictation and then Stop Dictation. Check the text and choose Type in ChatGPT.
+2. Share a display with the paired phone. Open Commands and choose Dictate to a Mac App. Use Change Shortcut to match the Mac. The phone saves the shortcut for that Mac.
+3. Choose Open the Text Box. The Mac checks the signature of ChatGPT and opens it. After the reply the phone asks for the shortcut. Check the Mac screen to see if Skydive opened.
+4. Tap the Skydive text box in the picture. Return to the same page in Commands. Tap the microphone, speak and tap it again. Check the text and choose Type It on the Mac.
 5. Check the text in the Mac app and send it there. Vetro appends one line to the selected field. It never presses Return.
 
 Speech recognition runs on the phone. Only the text you choose to type goes to the Mac. The Mac checks the app and the field again. The person must check that the field belongs to Skydive. Availability depends on the account and the version of ChatGPT.

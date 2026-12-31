@@ -12,8 +12,9 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 - The background, App Lock and the end of the Session stop the start.
 - After a refusal, one sentence and Open Settings show. Typing always works.
 
-## Words of the ChatGPT page
+## Page for the ChatGPT app
 
+- The title is Dictate to a Mac App, and no title or button has a brand. The last line is: "Vetro is not made by OpenAI."
 - Another text field on the Mac, another Session and App Lock clear the words. An inactive moment keeps them.
 
 ## Voice and an approval card
