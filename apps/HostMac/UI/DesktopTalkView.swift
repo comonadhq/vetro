@@ -94,7 +94,9 @@ struct DesktopTalkView: View {
             if talk.isOn { DesktopStageStrip(stage: desktop.stage) }
             if !shown.isEmpty {
                 VStack(alignment: .leading, spacing: 9) {
-                    ForEach(shown) { DesktopTurnRow(turn: $0) }
+                    ForEach(shown) { turn in
+                        DesktopTurnRow(turn: turn, undo: turn.id == undoable ? { undo() } : nil)
+                    }
                 }
             }
             if talk.notice == .noPicture {
@@ -104,6 +106,18 @@ struct DesktopTalkView: View {
             }
             if talk.isOn, desktop.phase == .idle, shown.isEmpty { DesktopTalkIdeas(mac: mac, desktop: desktop) }
         }
+    }
+}
+
+extension DesktopTalkView {
+    private var undoable: Conversation.Turn.ID? {
+        if case .window(_, true) = desktop.phase { return nil }
+        return desktop.isBusy ? nil : talk.undoableTurn
+    }
+
+    private func undo() {
+        let hand = DesktopHand()
+        Task { await desktop.undoLastAction(on: mac, hand: hand) }
     }
 }
 
@@ -161,6 +175,7 @@ struct DesktopTalkLine: View {
 
 struct DesktopTurnRow: View {
     let turn: Conversation.Turn
+    var undo: (() -> Void)?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -181,8 +196,15 @@ struct DesktopTurnRow: View {
                     .foregroundStyle(result == .unconfirmed ? palette.textCaution.color : palette.textSecondary.color)
                     .fixedSize()
             }
+            if let undo {
+                Button("Undo", action: undo)
+                    .buttonStyle(.kit())
+                    .help("⌃⌥Z")
+                    .accessibilityHint("Or press Control Option Z")
+                    .accessibilityIdentifier("desktopAsk.undo")
+            }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 }
 

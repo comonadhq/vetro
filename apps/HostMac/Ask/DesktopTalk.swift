@@ -103,7 +103,8 @@ final class DesktopTalk {
     let recorder = DesktopSkillRecorder()
     var conversation = Conversation() { didSet { forgetLater() } }
     var undo = UndoLedger()
-    private(set) var undoTargets: [UndoTarget] = []
+    private var undoSteps: [(target: UndoTarget, turn: Conversation.Turn.ID?)] = []
+    var undoTargets: [UndoTarget] { undoSteps.map(\.target) }
     @ObservationIgnored let textEditCounter = TextEditEpoch()
     @ObservationIgnored var textEditMonitor: Any?
     var recentSpeech: SpeechEchoFilter.RecentSpeech?
@@ -185,9 +186,9 @@ final class DesktopTalk {
 
     func recordUndoEntry(_ entry: UndoLedger.Entry, target: UndoTarget, on mac: HostSessionController) {
         undo.record(entry)
-        undoTargets.append(target)
-        if undoTargets.count > UndoLedger.maximum {
-            undoTargets.removeFirst(undoTargets.count - UndoLedger.maximum)
+        undoSteps.append((target, conversation.turns.last?.id))
+        if undoSteps.count > UndoLedger.maximum {
+            undoSteps.removeFirst(undoSteps.count - UndoLedger.maximum)
         }
         syncTextEditMonitor()
         watchSecurityBoundaries(on: mac)
@@ -208,8 +209,14 @@ final class DesktopTalk {
     func commitUndoEntry() {
         pendingUndoCommit = false
         _ = undo.commitUndo()
-        if !undoTargets.isEmpty { undoTargets.removeLast() }
+        if !undoSteps.isEmpty { undoSteps.removeLast() }
         syncTextEditMonitor()
+    }
+
+    var undoableTurn: Conversation.Turn.ID? {
+        guard !undo.isEmpty, let last = conversation.turns.last, last.result == .done,
+              undoSteps.last?.turn == last.id else { return nil }
+        return last.id
     }
 
     func discardUndoEntry() {
@@ -220,7 +227,7 @@ final class DesktopTalk {
         pendingUndoCommit = false
         isUndoing = false
         undo.clear()
-        undoTargets.removeAll()
+        undoSteps.removeAll()
         syncTextEditMonitor()
         if conversation.turns.isEmpty {
             securityWatch?.cancel()
@@ -243,7 +250,8 @@ final class DesktopTalk {
     }
 
     var hasNews: Bool {
-        isOn || notice != nil || conversation.turns.count > 1 || conversation.turns.last?.understood != nil
+        isOn || notice != nil || undoableTurn != nil || conversation.turns.count > 1
+            || conversation.turns.last?.understood != nil
     }
 
     func refreshNames(from running: [OpenAppProcess]) async {

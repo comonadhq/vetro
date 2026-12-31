@@ -1,0 +1,128 @@
+import Commander
+import CoreProtocol
+import Foundation
+import SwiftUI
+import Testing
+@testable import AccessibilityReader
+@testable import VetroHost
+
+@MainActor
+@Suite("The last finished row offers Undo", .serialized, .timeLimit(.minutes(1)))
+struct DesktopUndoButtonTests {
+    private let suite = DesktopAskTests()
+
+    enum Kind: CaseIterable {
+        case app, window, scroll, toggle, text
+
+        var request: String {
+            switch self {
+            case .app: "Open Notes"
+            case .window: "Tile this window left"
+            case .scroll: "scroll down"
+            case .toggle: "Turn on Grid"
+            case .text: "Type tea in Search"
+            }
+        }
+    }
+
+    private func makeMac(for kind: Kind, _ fixture: DesktopAskTests.ScreenFixture) throws -> HostSessionController {
+        let field = FakePart(role: "AXTextField", title: "Search", frame: CGRect(x: 100, y: 240, width: 90, height: 20))
+        let bar = FakePart(role: "AXScrollBar", number: 0.5, frame: CGRect(x: 0, y: 10, width: 15, height: 360))
+        suite.windows.show([FakePart(
+            role: "AXWindow",
+            title: "Letter",
+            frame: CGRect(x: 0, y: 0, width: 600, height: 400),
+            parts: [.box("Grid", 0).placed(x: 100, y: 100), .button("Preview").placed(x: 200, y: 100), field, bar]
+        )])
+        suite.windows.state.withLock { state in
+            state.afterPress = { [windows = suite.windows] in
+                windows.edit("AXCheckBox") { $0.number = $0.number == 1 ? 0 : 1 }
+            }
+        }
+        let windowServices = HostWindowServices(port: fixture.port, displays: fixture.areas)
+        let notes = try FrontApp(
+            processID: 71,
+            app: MenuApp(bundleID: FrontmostAppBundleID("com.apple.Notes"), name: "Notes"),
+            opensWebPages: false
+        )
+        let running = suite.withNotes.running
+        let mac = try suite.makeMac(windowServices: windowServices, applications: DesktopApplications(
+            running: running,
+            activate: { [front = suite.front] _, _ in
+                Task { @MainActor in front.front = notes }
+                return true
+            },
+            isFrontmost: { _ in true }
+        ))
+        if kind == .window {
+            let window = try #require(fixture.port.windows(of: FakeJobWindows.processID).first)
+            suite.windows.state.withLock { $0.focused = window.element }
+        }
+        mac.turnAsk(true)
+        return mac
+    }
+
+    @Test(
+        "Each kind of step that Vetro can take back has the button [control:desktop-undo-button]",
+        arguments: Kind.allCases
+    )
+    func eachKind(_ kind: Kind) async throws {
+        defer { suite.windows.state.withLock { $0.afterPress = nil } }
+        let mac = try makeMac(for: kind, DesktopAskTests.ScreenFixture(id: 4, title: "Letter"))
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        await desktop.take(utterance: kind.request, on: mac)
+        #expect(desktop.awaitsApproval && desktop.talk.undoableTurn == nil, "\(desktop.phase)")
+        await desktop.approveShown(on: mac)
+        #expect(desktop.talk.undo.count == 1, "\(desktop.phase)")
+        #expect(desktop.talk.undoableTurn == desktop.talk.conversation.turns.last?.id)
+        #expect(desktop.talk.hasNews)
+    }
+
+    @Test("A later step with nothing to take back has no button for the earlier one [control:desktop-undo-row]")
+    func laterStep() async throws {
+        defer { suite.windows.state.withLock { $0.afterPress = nil } }
+        let mac = try makeMac(for: .toggle, DesktopAskTests.ScreenFixture(id: 4, title: "Letter"))
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        await desktop.take(utterance: "Turn on Grid", on: mac)
+        await desktop.approveShown(on: mac)
+        #expect(desktop.talk.undoableTurn != nil)
+        desktop.reset()
+        await desktop.take(utterance: "Click Preview", on: mac)
+        await desktop.approveShown(on: mac)
+        #expect(suite.windows.pressed == ["Grid", "Preview"])
+        #expect(!desktop.talk.undo.isEmpty && desktop.talk.undoableTurn == nil)
+    }
+
+    @Test("A click on Undo is the hand of the person, and it opens the way back [control:desktop-undo-hand]")
+    func click() async throws {
+        defer { suite.windows.state.withLock { $0.afterPress = nil } }
+        let mac = try makeMac(for: .toggle, DesktopAskTests.ScreenFixture(id: 4, title: "Letter"))
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        await desktop.take(utterance: "Turn on Grid", on: mac)
+        await desktop.approveShown(on: mac)
+        desktop.reset()
+        await desktop.undoLastAction(on: mac, hand: DesktopHand(.program))
+        #expect(!desktop.awaitsApproval && desktop.talk.notice == .notByHand)
+        await desktop.undoLastAction(on: mac, hand: DesktopHand(.hardware))
+        #expect(desktop.awaitsApproval && suite.windows.pressed == ["Grid"])
+        await desktop.approveShown(on: mac)
+        #expect(suite.windows.pressed == ["Grid", "Grid"] && desktop.talk.undoableTurn == nil)
+    }
+
+    @Test("The row says Done with the button Undo")
+    func row() async throws {
+        defer { suite.windows.state.withLock { $0.afterPress = nil } }
+        let mac = try makeMac(for: .toggle, DesktopAskTests.ScreenFixture(id: 4, title: "Letter"))
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        await desktop.take(utterance: "Turn on Grid", on: mac)
+        await desktop.approveShown(on: mac)
+        desktop.reset()
+        let view = VStack { DesktopTalkView(mac: mac, desktop: desktop) }.padding(16).frame(width: 560)
+        let text = try visibleText(of: view, expecting: ["Grid", "Done", "Undo"])
+        #expect(text.showsAll, "\(text)")
+    }
+}
