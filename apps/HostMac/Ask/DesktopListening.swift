@@ -437,4 +437,24 @@ extension DesktopAsk {
         talk.heard = ""
         if isBusy || !remaining.isEmpty, filing?.stopAfterCurrentFile() != true { cancel() }
     }
+
+    static func withoutFillers(_ words: String) -> String {
+        let text = words.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacing(/^(?:(?:um|uh|hmm|er|erm)[, .!]+)+/.ignoresCase(), with: "")
+            .replacing(/^(?:hey[, ]+)?vetro[,.!]*[ ]+/.ignoresCase(), with: "")
+        return text
+            .wholeMatch(of: /(?:um|uh|hmm|er|erm|ok|okay|thank you|thanks)[.?!]*/.ignoresCase()) == nil ? text : ""
+    }
+
+    static func isConsent(_ phrase: String) -> Bool {
+        let words = phrase.lowercased().split { !$0.isLetter }.map(String.init)
+        let one = ["yes", "yeah", "yep", "sure", "approve", "approved", "confirm", "confirmed", "agreed", "accept"]
+        let two = ["do it", "go ahead", "go for it", "approve step", "approve it", "approve plan", "yes please"]
+        return words.count == 1 && one.contains(words[0]) || two.contains(words.joined(separator: " "))
+    }
+
+    static func isGoingOn(_ phrase: String) -> Bool {
+        let words = phrase.lowercased().split { !$0.isLetter }.joined(separator: " ")
+        return ["continue", "next step", "go on", "carry on", "keep going"].contains(words)
+    }
 }

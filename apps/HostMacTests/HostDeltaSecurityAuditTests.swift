@@ -191,4 +191,64 @@ struct HostDeltaSecurityAuditTests {
         )
         #expect(handled && !desktop.talk.recorder.isRecording && desktop.talk.notice == .approveByHand)
     }
+
+    @Test("Utterances during or right after TTS require hand approval unless voiceprint verifies owner")
+    func utteranceDuringOrRightAfterTTSCannotRunUnasked() async throws {
+        let mac = try suite.makeFreeMac()
+        let grid = FakePart(role: "AXCheckBox", title: "Grid", number: 0).placed(x: 100, y: 100)
+        suite.windows.show([.window("Canvas", [grid])])
+        let desktop = mac.ask.services.desktop
+        defer {
+            desktop.stopSpeaking()
+            desktop.talk.recorder.cancel()
+            desktop.reset()
+        }
+        let voice = SilentSpeechDouble()
+
+        desktop.beginSpeaking("You can review this canvas first.", using: voice)
+        await desktop.take(utterance: "turn on Grid", on: mac)
+        #expect(desktop.awaitsApproval && suite.windows.pressed.isEmpty && !desktop.talk.isTrusted)
+        desktop.reset()
+
+        desktop.beginSpeaking("You can review this canvas first.", using: voice)
+        desktop.stopSpeaking()
+        await desktop.take(utterance: "turn on Grid", on: mac)
+        #expect(desktop.awaitsApproval && suite.windows.pressed.isEmpty && !desktop.talk.isTrusted)
+        desktop.reset()
+
+        await desktop.take(utterance: "Watch me and learn", on: mac)
+        #expect(!desktop.talk.recorder.isRecording && desktop.talk.notice == .approveByHand)
+
+        try await enrollOwnerVoice(mac)
+        let input = MacAudioInput(uid: "", echo: false, captureAudio: true)
+        desktop.audioInput = input
+        desktop.beginSpeaking("You can review this canvas first.", using: voice)
+        desktop.stopSpeaking()
+        try feedVoice(voiceSamples(f0Hz: 184, formantsHz: [780, 2150, 3400]), into: input)
+        await desktop.take(utterance: "turn on Grid", on: mac)
+        #expect(desktop.awaitsApproval && suite.windows.pressed.isEmpty && !desktop.talk.isTrusted)
+        desktop.reset()
+
+        desktop.beginSpeaking("You can review this canvas first.", using: voice)
+        desktop.stopSpeaking()
+        desktop.audioInput = input
+        try feedVoice(voiceSamples(f0Hz: 180, formantsHz: [520, 1450, 2650]), into: input)
+        await desktop.take(utterance: "turn on Grid", on: mac)
+        #expect(!desktop.awaitsApproval && suite.windows.pressed == ["Grid"] && desktop.talk.isTrusted)
+        desktop.reset()
+
+        #expect(mac.ask.services.voiceprint.setEnabled(false, hand: DesktopHand(.hardware)))
+        suite.windows.show([.window("Canvas", [grid])])
+        desktop.talk.lastSpeechEndedAt = .now - .seconds(4)
+        desktop.talk.recentSpeech = nil
+        await desktop.take(utterance: "turn on Grid", on: mac)
+        #expect(!desktop.awaitsApproval && suite.windows.pressed == ["Grid", "Grid"])
+    }
+}
+
+@MainActor
+private final class SilentSpeechDouble: AnswerSpeech {
+    private(set) var isSpeaking = false
+    func read(_: String) { isSpeaking = true }
+    func stop() { isSpeaking = false }
 }

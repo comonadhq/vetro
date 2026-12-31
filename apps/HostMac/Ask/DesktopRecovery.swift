@@ -77,8 +77,21 @@ extension DesktopAsk {
         await start(words, on: mac)
     }
 
+    var isWithinUntrustedSpeechWindow: Bool {
+        if readingAnswer { return true }
+        if let endedAt = talk.lastSpeechEndedAt, endedAt.duration(to: .now) < DesktopTalk.speechUntrustedTail {
+            return true
+        }
+        if let recent = talk.recentSpeech,
+           recent.isSpeaking || recent.spokeAt.duration(to: .now) < DesktopTalk.speechUntrustedTail {
+            return true
+        }
+        return false
+    }
+
     func beginSpeaking(_ text: String, using voice: any AnswerSpeech) {
         speech = voice
+        talk.lastSpeechEndedAt = nil
         talk.suppressedEchoReply = nil
         talk.recentSpeech = SpeechEchoFilter.RecentSpeech(text: text, spokeAt: .now, isSpeaking: true)
         voice.read(text)
@@ -95,6 +108,8 @@ extension DesktopAsk {
     }
 
     func stopSpeaking() {
+        let wasSpeaking = speech != nil || talk.recentSpeech?.isSpeaking == true
+        if wasSpeaking { talk.lastSpeechEndedAt = .now }
         if let previous = talk.recentSpeech, previous.isSpeaking {
             talk.recentSpeech = SpeechEchoFilter.RecentSpeech(
                 text: previous.text, spokeAt: .now, isSpeaking: false
