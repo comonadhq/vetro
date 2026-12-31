@@ -1,4 +1,3 @@
-import AVFoundation
 import SwiftUI
 
 private let palette = KitPalette.standard
@@ -30,7 +29,10 @@ struct AskSection: View {
                 }
             }
             if controller.ask.isOn {
-                KitRow(title: "Set Up Ask on This Mac", subtitle: "Check access, choose a model and try a request.") {
+                KitRow(
+                    title: "Set Up Ask on This Mac",
+                    subtitle: "Check access, the speech file and the key to talk."
+                ) {
                     Button("Show Guide") { isAsking = true }.buttonStyle(.kit())
                 }
                 modelPicker
@@ -81,7 +83,7 @@ struct AskSection: View {
         }
     }
 
-    @ViewBuilder fileprivate var confidence: some View {
+    @ViewBuilder private var confidence: some View {
         let value = Binding<Int>(get: { assistant.confidence }, set: { number in
             guard number != assistant.confidence else { return }
             controller.interruptAsk(.stopped)
@@ -161,7 +163,7 @@ struct AskSection: View {
         }
     }
 
-    fileprivate var modelPicker: some View {
+    private var modelPicker: some View {
         KitRow(
             glyph: KitRowGlyph(systemImage: "scope", tint: .blue),
             title: "Command Model",
@@ -193,7 +195,7 @@ struct AskSection: View {
         }
     }
 
-    fileprivate var download: some View {
+    private var download: some View {
         KitRow(
             glyph: KitRowGlyph(systemImage: "cpu", tint: .indigo),
             title: AskProvider.downloaded.title,
@@ -237,230 +239,5 @@ struct AskSection: View {
                 : "Remove the incomplete file and download it again."
         }
         return "Optional · \(AskAssistant.downloadSize) from Hugging Face · Apache 2.0"
-    }
-}
-
-struct AskConsentSheet: View {
-    let controller: HostSessionController
-    @Environment(\.dismiss) private var dismiss
-
-    private static let facts = [
-        (
-            "eye",
-            "When you ask here or on your phone, this Mac reads the names of buttons, links, tabs, switches and "
-                + "fields in the front window. It also reads the text of an open question."
-        ),
-        (
-            "eye.slash",
-            "Reading document text or a window image needs separate permission each time on the Mac. "
-                + "Ask skips password fields."
-        ),
-        (
-            "desktopcomputer",
-            "Exact names work offline. If you choose a model, it compares your request with names on this Mac."
-        ),
-        (
-            "folder",
-            "On this Mac you can ask to open or switch apps, move a window or organize files. You choose the folder "
-                + "and review the filenames before Vetro moves them. It skips subfolders."
-        ),
-        (
-            "clock.arrow.circlepath",
-            "The Mac remembers your last 12 requests for up to five quiet minutes, so you can say “put it on the "
-                + "right”. A lock or a closed bar removes them."
-        ),
-        ("iphone", "A phone sees matches for its own request. A connected tool sees only what you choose to share."),
-        (
-            "hand.raised",
-            "This Mac does only steps that it knows, such as a tab, a menu, a switch or Next Page. For each other "
-                + "button, Vetro shows the place and you click or tap it."
-        ),
-        (
-            "nosign",
-            "Ask never works in System Settings and in the terminals and password apps that Vetro knows."
-        ),
-        (
-            "exclamationmark.triangle",
-            "The name of a button can hide what it does. Look at each step before you approve it."
-        )
-    ]
-
-    var body: some View {
-        if controller.ask.isOn {
-            AskSetupGuide(mac: controller)
-        } else {
-            consent
-        }
-    }
-
-    private var consent: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Let Vetro Read the Screen for Ask?")
-                .font(.headline)
-            ForEach(Self.facts, id: \.0) { symbol, text in
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Image(systemName: symbol)
-                        .foregroundStyle(palette.textSecondary.color)
-                        .frame(width: 20)
-                    Text(text)
-                        .kitType(.detail)
-                        .foregroundStyle(palette.textPrimary.color)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .combine)
-            }
-            HStack {
-                Spacer()
-                Button("Cancel") { dismiss() }
-                    .buttonStyle(.kit())
-                    .keyboardShortcut(.cancelAction)
-                Button("Turn On") {
-                    Task { await controller.ask.services.desktop.turnOn(on: controller) }
-                }
-                .buttonStyle(.kit(.consent))
-            }
-        }
-        .kitWindow(width: 520)
-    }
-}
-
-struct AskSetupGuide: View {
-    enum Step: String, CaseIterable {
-        case access = "Access", model = "Local model", practice = "Try it"
-
-        var title: String {
-            switch self {
-            case .access: "Choose what Vetro can see"
-            case .model: "Choose how Vetro finds a step"
-            case .practice: "Start with a highlight"
-            }
-        }
-    }
-
-    let mac: HostSessionController
-    @State var step = Step.access
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var access = false
-    @State private var screen = false
-    @State private var microphone = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 12) {
-                DesktopMark(side: 42)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Ask Vetro on This Mac").foregroundStyle(palette.textSecondary.color)
-                    Text(verbatim: step.title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                }
-                Spacer()
-                Button("Done") { dismiss() }.buttonStyle(.kit()).keyboardShortcut(.cancelAction)
-            }
-            Picker("Setup step", selection: $step) {
-                ForEach(Step.allCases, id: \.self) { item in Text(verbatim: item.rawValue).tag(item) }
-            }
-            .labelsHidden().pickerStyle(.segmented)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    switch step {
-                    case .access: permissions
-                    case .model: models
-                    case .practice: practice
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(2)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .id(step)
-            .animation(KitMotion.quick.animation(reduceMotion: reduceMotion), value: step)
-            actions
-        }
-        .kitWindow(width: 560, height: 484)
-        .task {
-            repeat {
-                await mac.lookAtPermissions(alsoInANewStart: false)
-                access = mac.accessibilityPermission == .allowed
-                screen = mac.screenRecordingPermission == .allowed
-                microphone = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
-            } while await (try? Task.sleep(for: .seconds(1))) != nil
-        }
-    }
-
-    private var permissions: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("You can use Ask without a phone. Start with Accessibility and add other access when you need it.")
-            KitCard {
-                permission(.accessibility, allowed: access, detail: "Find controls and review actions in allowed apps.")
-                permission(.screenRecording, allowed: screen, detail: "Optional for picture search and previews.")
-                KitRow(title: "Microphone", subtitle: "Optional. Click the mic in Ask to start dictation.") {
-                    Text(microphone ? "Allowed" : "Set up later").foregroundStyle(palette.textSecondary.color)
-                }
-            }
-            Text("After a change of the screen permission, macOS can ask you to reopen Vetro.")
-                .foregroundStyle(palette.textSecondary.color).font(.callout)
-        }
-    }
-
-    private func permission(_ permission: HostPermission, allowed: Bool, detail: String) -> some View {
-        KitRow(glyph: permission.glyph, title: permission.function.title, subtitle: detail) {
-            if allowed {
-                Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(palette.textReady.color)
-            } else {
-                Button(mac.permissionStep(permission).title) { mac.openSystemSettings(for: permission) }
-                    .buttonStyle(.kit())
-            }
-        }
-    }
-
-    private var models: some View {
-        let settings = AskSection(controller: mac)
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("Exact names work immediately. A model can suggest related controls, steps or rows of text.")
-            KitCard {
-                settings.modelPicker
-                settings.download
-                DesktopVisionRow(mac: mac)
-                DesktopSpeechRows(mac: mac)
-                if mac.ask.services.assistant.provider == .downloaded { settings.confidence }
-            }
-            Text(mac.ask.services.assistant.failure ?? mac.ask.services.assistant.availability)
-                .font(.callout).foregroundStyle(palette.textSecondary.color)
-        }
-    }
-
-    private var practice: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Try Explore in a familiar app. Vetro can point to a control without pressing it.")
-            Label("Open the bar below and bring a window to the front.", systemImage: "macwindow.on.rectangle")
-            Label("Ask “Where is Search?” or choose Try Explore.", systemImage: "text.magnifyingglass")
-            Label("Select a name to see its location. Press Escape to stop.", systemImage: "scope")
-            Label("Click the microphone and say “Open Notes and put it on the left”.", systemImage: "mic")
-            Text("Use Review & Act to make a change. Every action needs your approval.")
-                .foregroundStyle(palette.textSecondary.color).font(.callout)
-        }
-        .padding(16).background(palette.textAction.color.opacity(0.07), in: .rect(cornerRadius: KitRadius.outer))
-    }
-
-    private var actions: some View {
-        HStack {
-            if step != .access {
-                Button("Back") { step = step == .practice ? .model : .access }.buttonStyle(.kit())
-            }
-            Spacer()
-            if step == .practice {
-                Button("Open Ask Vetro") {
-                    dismiss()
-                    mac.ask.services.panel.show(mac)
-                    mac.ask.services.panel.bar.options = true
-                }
-                .buttonStyle(.kit(.prominent))
-                .disabled(!mac.ask.isOn || mac.activeSessionID != nil)
-            } else {
-                Button(step == .access ? "Choose a Model" : "Try It") {
-                    step = step == .access ? .model : .practice
-                }.buttonStyle(.kit(.prominent))
-            }
-        }
     }
 }

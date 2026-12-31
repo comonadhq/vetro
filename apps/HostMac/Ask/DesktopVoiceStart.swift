@@ -3,7 +3,11 @@ import Foundation
 extension DesktopAsk {
     func turnOnAndTalk(on mac: HostSessionController) async {
         mac.turnAsk(true)
-        guard await prepareSpeech(on: mac) else { return }
+        await talkNow(on: mac)
+    }
+
+    func talkNow(on mac: HostSessionController) async {
+        guard !talk.isOn, await prepareSpeech(on: mac), !talk.isOn else { return }
         await pressMicrophone(on: mac)
     }
 

@@ -366,28 +366,41 @@ private struct EntryFixture: View {
 }
 
 extension DesktopAskTests {
-    @Test("The Mac setup guide explains access, offline use and a first read-only request")
-    func setup() throws {
+    @Test("The setup of Ask has three rows: access, speech and a key that is off [control:desktop-setup-guide]")
+    func setup() async throws {
         let mac = try makeMac()
         mac.turnAsk(true)
-        let screens: [(AskSetupGuide.Step, String)] = [
-            (.access, "Microphone"), (.model, "Exact names"), (.practice, "Open Ask Vetro")
-        ]
-        for (step, label) in screens {
-            let name = String(describing: step)
-            let view = AskSetupGuide(mac: mac, step: step)
-            let text = try visibleText(of: view, expecting: [label, "Done"])
-            #expect(text.showsAll, "\(text)")
-            if let folder = ProcessInfo.processInfo.environment["VETRO_ASK_SCREENS_OUT"] {
-                let root = URL(filePath: folder, directoryHint: .isDirectory)
-                for (style, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-                    let data = try hostPNG(of: view, in: appearance)
-                    try data.write(to: root.appending(path: "mac-\(name)-\(style).png"))
-                }
-            }
-        }
+        await mac.recheckPermissions()
+        let options = mac.ask.services.preferences
+        await options.speech.language.check(options.locale)
+        let shortcut = mac.ask.services.shortcut
+        #expect(shortcut.selection == .off)
+        try guide(mac, "setup", ["Ask is on", "Accessibility", "Speech", "is ready", "code editors", "Talk to Vetro"])
         #expect(windows.pressed.isEmpty)
-        #expect(!mac.ask.services.desktop.draft.isRecording)
+        #expect(!mac.ask.services.desktop.isListening)
+    }
+
+    private func guide(_ mac: HostSessionController, _ name: String, _ words: [String]) throws {
+        let view = AskSetupGuide(mac: mac)
+        let text = try visibleText(of: view, expecting: words)
+        #expect(text.showsAll, "\(text)")
+        guard let folder = ProcessInfo.processInfo.environment["VETRO_ASK_SCREENS_OUT"] else { return }
+        let root = URL(filePath: folder, directoryHint: .isDirectory)
+        for (style, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            try hostPNG(of: view, in: appearance).write(to: root.appending(path: "mac-\(name)-\(style).png"))
+        }
+    }
+
+    @Test("Before Ask is on, the card shows nine facts in three groups and one way to talk [control:desktop-turn-on]")
+    func turnOnCard() throws {
+        let mac = try makeMac()
+        #expect(AskFacts.groups.map(\.title) == ["What Vetro reads", "What stays on this Mac", "What you decide"])
+        #expect(AskFacts.groups.flatMap(\.facts).count == 9)
+        try requestImage(mac, name: "turn-on", height: 620, expected: [
+            "Talk to your Mac", "What Vetro reads", "What stays on this Mac", "What you decide", "Not Now",
+            "Turn On and Talk"
+        ])
+        #expect(!mac.ask.isOn)
     }
 }
 

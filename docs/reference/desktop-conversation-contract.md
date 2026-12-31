@@ -4,9 +4,9 @@ This document gives the rules for a conversation with Ask on the Mac. `docs/adr/
 
 ## Use it
 
-1. Open **Ask Vetro on This Mac** and click the microphone one time. Say “Open Notes and put it on the left”.
-2. Check the card. It shows your words and what Vetro understood. Click **Do It** or press Return. In a different app, press ⌃⇧↩.
-3. The next card opens alone. Approve it, or say “no, the right side”.
+1. Open **Ask Vetro on This Mac** and click the microphone one time. Say “Open Notes”.
+2. Check the card. It shows what Vetro understood, and your words below. Click **Do It** or press Return. In a different app, press ⌃⇧↩.
+3. Say “put it on the left”. Approve the card, or say “no, the right side”.
 4. Go on with “now open Calendar”, “the same for Safari” or “do that again”. Say “stop” to end the work.
 
 You can also type each request in the bar. A typed request starts no microphone, and typing in the empty bar holds the microphone back.
@@ -139,7 +139,7 @@ An unclear subject gives a question and no lookup. An app name with one wrong le
 - When the words name one control or field in the front window, the short pause is sufficient. Vetro reads the names for this, and the final words decide.
 - Speech adds a full stop. For a value with fewer than four words, Vetro leaves it out. Longer text stays as heard. One click adds or removes it.
 - “Feel the location field” counts as “fill” only when the window has that exact field.
-- **Use names in the front window** in **Customize** → **Voice** starts off. With it, Apple Speech gets up to 40 names of controls, and Whisper gets the first 13. A name with a digit or a sign stays out, and so does each name from a web page.
+- **Use names in the front window** starts off. It is in the group **Advanced** of **Customize** → **Voice**. With it, Apple Speech gets up to 40 names of controls, and Whisper gets the first 13. A name with a digit or a sign stays out, and so does each name from a web page.
 
 ## Skills
 
@@ -220,6 +220,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 - Given a microphone that arrives or leaves, then the open list shows it. Given a lost choice, then Vetro keeps the choice and takes a different microphone only after a click [criterion:TALK-13].
 - Given Return while the Ask bar has the keyboard, then one press approves one card, 0.7 seconds after it came. A held key, a second fast press, a text field and a program approve nothing [criterion:TALK-14].
 - Given a finished step that Vetro can take back, then its row has the button **Undo**. A later step with nothing to take back has no button for the earlier one [criterion:TALK-15].
+- Given Ask turned off, then the card shows the nine facts before **Turn On and Talk**. Given the setup, then the key ⌃⇧Space stays off until one click [criterion:TALK-16].
 
 ## Controls
 
@@ -254,6 +255,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-13 | `desktop-mic-list`, `desktop-mic-lost`, `desktop-mic-follows`, `desktop-mic-steps` | `apps/HostMacTests/DesktopMicrophoneListTests.swift` |
 | TALK-14 | `desktop-return-twice`, `desktop-return-held`, `desktop-return-place`, `desktop-return-rest`, `desktop-return-card` | `apps/HostMacTests/DesktopReturnTests.swift` |
 | TALK-15 | `desktop-undo-button`, `desktop-undo-row`, `desktop-undo-hand` | `apps/HostMacTests/DesktopUndoButtonTests.swift` |
+| TALK-16 | `desktop-turn-on`, `desktop-setup-guide` | `apps/HostMacTests/DesktopAskGalleryTests.swift` |
 
 ## Measurements
 

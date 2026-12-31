@@ -33,7 +33,8 @@ struct ConsentButtonTests {
         Row(file: "HostMac/UI/DesktopWindowPreview.swift", label: "Button(\"Move Window\""),
         Row(file: "HostMac/UI/PairingApprovalRow.swift", label: "Button(accept)"),
         Row(file: "HostMac/UI/Settings/AgentHookSection.swift", label: "Button(\"Turn On\")"),
-        Row(file: "HostMac/UI/Settings/AskSection.swift", label: "Button(\"Turn On\")"),
+        Row(file: "HostMac/UI/Settings/AskConsent.swift", label: "Button(\"Turn On and Talk\")"),
+        Row(file: "HostMac/UI/Settings/AskConsent.swift", label: "Button(\"Turn On\")"),
         Row(file: "HostMac/UI/Settings/DesktopApprovalRow.swift", label: "Button(\"Ask Less Often\")"),
         Row(file: "HostMac/UI/Settings/DesktopSkillRows.swift", label: "Button(\"Add Skill\""),
         Row(file: "HostMac/UI/Settings/RemoteUnlockSection.swift", label: "Button(\"Save Password\")"),
@@ -43,7 +44,7 @@ struct ConsentButtonTests {
     private static let navigation = [
         Row(file: "ClientApple/UI/Approvals/ApprovalPanelView.swift", label: "title: \"Confirm on Mac\""),
         Row(file: "ClientApple/UI/Approvals/ApprovalStripView.swift", label: "requestBiometricReconfirm()"),
-        Row(file: "HostMac/UI/DesktopAskView.swift", label: "Button(\"Turn On Ask…\")"),
+        Row(file: "HostMac/UI/Settings/AskSection.swift", label: "Button(\"Turn On...\")"),
         Row(file: "HostMac/UI/Setup/SetupCodePages.swift", label: "Button(\"Show the Code\")")
     ]
 

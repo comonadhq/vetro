@@ -699,6 +699,7 @@
     "apps/HostMacTests/DesktopMicrophoneListTests.swift",
     "apps/HostMacTests/DesktopReturnTests.swift",
     "apps/HostMacTests/DesktopUndoButtonTests.swift",
+    "apps/HostMacTests/DesktopAskGalleryTests.swift",
     "apps/HostMacTests/HostSetupLookTests.swift"
   ],
   "links": [
@@ -5553,6 +5554,13 @@
         "desktop-undo-button",
         "desktop-undo-row",
         "desktop-undo-hand"
+      ]
+    },
+    {
+      "criterion": "TALK-16",
+      "controls": [
+        "desktop-turn-on",
+        "desktop-setup-guide"
       ]
     },
     {

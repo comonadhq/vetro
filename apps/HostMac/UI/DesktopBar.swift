@@ -15,7 +15,7 @@ final class DesktopBar {
             switch self {
             case .folded: return CGSize(width: 52, height: 52)
             case .entry: return CGSize(width: width, height: 64)
-            case .card: return CGSize(width: width, height: min(height, 546, maxHeight))
+            case .card: return CGSize(width: width, height: min(height, 620, maxHeight))
             }
         }
 

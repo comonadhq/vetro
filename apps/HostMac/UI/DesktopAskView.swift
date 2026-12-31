@@ -8,7 +8,6 @@ private let palette = KitPalette.standard
 struct DesktopAskView: View {
     let mac: HostSessionController
     @Bindable var desktop: DesktopAsk
-    @State private var consent = false
     @State private var hoveringApproval = false
     @State private var markOpen: CGFloat = 1
     @State private var work: Task<Void, Never>?
@@ -19,7 +18,8 @@ struct DesktopAskView: View {
     @State private var frontPID: Int32?
     @State private var bodyHeight: CGFloat = 406
     @State private var headerHeight: CGFloat = 58
-    private var height: CGFloat { ceil(headerHeight + bodyHeight) + 76 }
+    @State private var footerHeight: CGFloat = 0
+    private var height: CGFloat { ceil(headerHeight + bodyHeight + (isOffer ? footerHeight : 0)) + 76 }
 
     @Environment(\.vetroOptics) private var optics
     private var reduceMotion: Bool { optics.motion != .full }
@@ -76,7 +76,6 @@ struct DesktopAskView: View {
         }
         .onChange(of: bar.focus) { if !desktop.isBusy { editing = true } }
         .onExitCommand { escape() }
-        .sheet(isPresented: $consent) { AskConsentSheet(controller: mac) }
         .sheet(item: Bindable(bar).page) { page in
             DesktopPreferencesView(mac: mac, options: mac.ask.services.preferences, tab: page.rawValue)
         }
@@ -179,19 +178,32 @@ struct DesktopAskView: View {
         }
     }
 
+    private var isOffer: Bool { !mac.ask.isOn && mac.activeSessionID == nil }
+
     private var card: some View {
         VStack(spacing: 0) {
-            DesktopAskHeader(mac: mac, desktop: desktop, frontName: frontName, frontIcon: frontIcon, stop: escape)
-                .padding(.horizontal, 18).padding(.vertical, 10)
-                .onGeometryChange(for: CGFloat.self, of: \.size.height) { headerHeight = $0 }
-            Divider()
+            Group {
+                if isOffer {
+                    Color.clear.frame(height: 1)
+                } else {
+                    DesktopAskHeader(
+                        mac: mac,
+                        desktop: desktop,
+                        frontName: frontName,
+                        frontIcon: frontIcon,
+                        stop: escape
+                    )
+                    .padding(.horizontal, 18).padding(.vertical, 10)
+                }
+            }
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { headerHeight = $0 }
+            if !isOffer { Divider() }
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if mac.activeSessionID != nil {
                         Text("Use Ask in Commands on the connected device, or end the session to ask on this Mac.")
-                    } else if !mac.ask.isOn {
-                        Text("Find controls in the front window and review each step on this Mac. No phone is needed.")
-                        Button("Turn On Ask…") { consent = true }.buttonStyle(.kit(.prominent))
+                    } else if isOffer {
+                        DesktopTurnOnCard(mac: mac)
                     } else {
                         content
                         if desktop.talk.isOn { DesktopTalkLine(desktop: desktop) }
@@ -202,6 +214,12 @@ struct DesktopAskView: View {
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { bodyHeight = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
+            if isOffer {
+                Divider()
+                DesktopTurnOnButtons(mac: mac)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { footerHeight = $0 }
+            }
         }
         .frame(maxHeight: max(100, height - 74))
         .background(palette.card.color, in: .rect(cornerRadius: KitRadius.panel))
