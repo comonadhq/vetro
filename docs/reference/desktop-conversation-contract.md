@@ -280,7 +280,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-14 | `desktop-return-twice`, `desktop-return-held`, `desktop-return-place`, `desktop-return-rest`, `desktop-return-card` | `apps/HostMacTests/DesktopReturnTests.swift` |
 | TALK-15 | `desktop-undo-button`, `desktop-undo-row`, `desktop-undo-hand`, `desktop-undo-tool`, `desktop-undo-show`, `desktop-undo-mode`, `desktop-undo-refused`, `desktop-undo-waits` | `apps/HostMacTests/DesktopUndoButtonTests.swift` |
 | TALK-16 | `desktop-turn-on`, `desktop-setup-guide` | `apps/HostMacTests/DesktopAskGalleryTests.swift` |
-| TALK-17 | `desktop-mic-menu`, `desktop-mic-card`, `desktop-mic-finish`, `desktop-escape-hint`, `desktop-mic-again`, `desktop-mic-tool`, `desktop-mic-point`, `desktop-mic-voice`, `desktop-mic-waits`, `desktop-escape-tool` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
+| TALK-17 | `desktop-mic-menu`, `desktop-mic-card`, `desktop-mic-finish`, `desktop-escape-hint`, `desktop-mic-again`, `desktop-mic-tool`, `desktop-mic-point`, `desktop-mic-voice`, `desktop-mic-red`, `desktop-mic-waits`, `desktop-escape-tool` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
 | TALK-18 | `desktop-voice-states`, `desktop-voice-choices` | `apps/HostMacTests/DesktopVoiceGalleryTests.swift` |
 | TALK-19 | `voice-examples-english`, `voice-examples-limit`, `voice-examples-work`, `voice-examples-none` | `apps/HostMacTests/SpokenExamplesTests.swift` |
 | TALK-14 | `desktop-files-rest` | `apps/HostMacTests/DesktopFilingTests.swift` |

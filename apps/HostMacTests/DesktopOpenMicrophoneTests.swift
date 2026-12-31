@@ -379,6 +379,25 @@ extension DesktopOpenMicrophoneTests {
         #expect(desktop.phase == .ended(.changed) && suite.windows.pressed.isEmpty)
     }
 
+    @Test("Watch and Learn shows nothing red, because it opens no microphone [control:desktop-mic-red]")
+    func recorderIsNotRed() throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.talk.recorder.cancel() }
+        #expect(desktop.talk.recorder.start(on: mac))
+        let card = DesktopSkillRecorderView(mac: mac, desktop: desktop).frame(width: 560).padding(16)
+        let image = try #require(NSBitmapImageRep(data: hostPNG(of: card, in: .aqua)))
+        var red = 0
+        for x in 0 ..< image.pixelsWide {
+            for y in 0 ..< image.pixelsHigh {
+                guard let color = image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                if color.redComponent - max(color.greenComponent, color.blueComponent) > 0.4 { red += 1 }
+            }
+        }
+        #expect(red == 0 && !desktop.isListening, "\(red) red points")
+    }
+
     @Test("Stop also ends the voice of Vetro [control:desktop-mic-voice]")
     func stopsTheVoice() throws {
         let mac = try suite.makeMac()
