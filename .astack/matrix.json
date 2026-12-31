@@ -696,6 +696,7 @@
     "apps/HostMacTests/DesktopTargetTests.swift",
     "apps/HostMacTests/DesktopVoiceFaultTests.swift",
     "apps/HostMacTests/DesktopVoiceEndTests.swift",
+    "apps/HostMacTests/DesktopMicrophoneListTests.swift",
     "apps/HostMacTests/HostSetupLookTests.swift"
   ],
   "links": [
@@ -5523,6 +5524,15 @@
         "desktop-end-dictation",
         "desktop-end-time",
         "desktop-end-old"
+      ]
+    },
+    {
+      "criterion": "TALK-13",
+      "controls": [
+        "desktop-mic-list",
+        "desktop-mic-lost",
+        "desktop-mic-follows",
+        "desktop-mic-steps"
       ]
     },
     {

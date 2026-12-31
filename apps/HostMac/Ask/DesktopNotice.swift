@@ -35,7 +35,7 @@ extension DesktopTalk {
             case .approveByHand: "hand.tap"
             case .ready: "checkmark.circle"
             case .fault(.speechFile), .fault(.unknownLanguage(true)): "arrow.down.circle"
-            case .fault(.refused), .fault(.noMicrophone), .fault(.microphoneFailed), .ended: "mic.slash"
+            case .fault(.refused), .fault(.noMicrophone), .fault(.microphoneFailed), .fault(.lost), .ended: "mic.slash"
             case .question, .missed, .notByHand, .noPicture, .blocked, .fault, .sayAgain, .toolWaits, .afterStep:
                 "exclamationmark.bubble"
             }

@@ -49,6 +49,8 @@ final class DesktopPreferences {
     var voice: String { didSet { save(voice, "voice") } }
     var speed: Double { didSet { save(speed, "speed") } }
     var input: String { didSet { save(input, "input") } }
+    var inputName: String { didSet { save(inputName, "inputName") } }
+    var inputIsPhone: Bool { didSet { save(inputIsPhone, "inputIsPhone") } }
     var echo: Bool { didSet { save(echo, "echo") } }
     var listening: Listening { didSet { save(listening.rawValue, "listening") } }
     var hearNames: Bool { didSet { save(hearNames, "hearNames") } }
@@ -91,6 +93,8 @@ final class DesktopPreferences {
         language = key("language")
         voice = key("voice")
         input = key("input")
+        inputName = key("inputName")
+        inputIsPhone = defaults?.bool(forKey: base + "inputIsPhone") ?? false
         echo = defaults?.bool(forKey: base + "echo") ?? false
         listening = Listening(rawValue: key("listening")) ?? .conversation
         hearNames = defaults?.bool(forKey: base + "hearNames") ?? false
@@ -215,8 +219,8 @@ final class MacAudioInput: Sendable {
     }
 
     init(uid: String, echo: Bool, hints: [String] = [], names: [String] = [], captureAudio: Bool = false) {
-        let device = uid.isEmpty ? nil : DictationMicrophone.available.first { $0.id == uid }
-        name = uid.isEmpty ? "System input" : device?.name ?? "Selected microphone"
+        let device = uid.isEmpty ? DictationMicrophone.automatic : DictationMicrophone.available.first { $0.id == uid }
+        name = device?.name ?? "the microphone"
         isPhone = device?.isPhone ?? false
         self.hints = hints + names
         self.names = names

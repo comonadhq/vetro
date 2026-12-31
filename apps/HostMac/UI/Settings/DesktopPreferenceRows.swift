@@ -28,7 +28,6 @@ struct DesktopPreferencesView: View {
     let mac: HostSessionController
     @Bindable var options: DesktopPreferences
     @Environment(\.dismiss) private var dismiss
-    @State private var microphones: [DictationMicrophone] = []
     @State private var languages: [String] = []
     @State private var voices: [AVSpeechSynthesisVoice] = []
     @State private var sample: (any AnswerSpeech)?
@@ -66,7 +65,6 @@ struct DesktopPreferencesView: View {
         }
         .kitWindow(width: 535, height: max(400, min(710, (NSScreen.main?.visibleFrame.height ?? 820) - 100)))
         .task {
-            microphones = DictationMicrophone.available
             voices = AVSpeechSynthesisVoice.speechVoices().sorted { $0.name < $1.name }
             languages = await SpeechAnalyzerDictationBackend().catalog().supported.sorted()
         }
@@ -95,13 +93,7 @@ struct DesktopPreferencesView: View {
                     Text(verbatim: mode.title).tag(mode)
                 }
             }
-            Picker("Microphone", selection: $options.input) {
-                Text("System input").tag("")
-                ForEach(microphones) { mic in Text(verbatim: mic.title).tag(mic.id) }
-                if !options.input.isEmpty, !microphones.contains(where: { $0.id == options.input }) {
-                    Text("Disconnected").tag(options.input)
-                }
-            }
+            DesktopMicrophonePicker(options: options)
             Toggle("Preview requests after dictation", isOn: $options.previewSpeech)
                 .help("Find a step when dictation ends. " + options.approval.promise)
             Toggle("Use names in the front window", isOn: $options.hearNames)
@@ -126,17 +118,7 @@ struct DesktopPreferencesView: View {
         } footer: {
             Text(verbatim: listeningHelp).foregroundStyle(palette.textSecondary.color)
         }
-        Section {
-            Text("Unlock the iPhone, keep it near this Mac and choose it above. macOS connects it through Continuity.")
-                .font(.callout).foregroundStyle(palette.textSecondary.color)
-        } header: {
-            Text("Use an iPhone as the microphone")
-        } footer: {
-            Text(
-                "During a session, talk to Ask on the paired phone. It hears and approves on its own screen."
-            )
-            .foregroundStyle(palette.textSecondary.color)
-        }
+        DesktopPhoneMicrophoneSteps { Task { await mac.ask.services.desktop.take(.sound, on: mac) } }
         DesktopSpokenNames(options: options)
         DesktopVoiceCalibrationView(mac: mac, options: options)
         Section("Spoken replies") {

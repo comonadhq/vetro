@@ -25,7 +25,7 @@ extension DesktopAskTests {
         #expect(ask.voiceEdge(hoveringApproval: false) == .listening)
         input.prepareForSpeech(audio)
         try requestImage(mac, name: "mic-silent", height: 307, expected: [
-            "No microphone signal", "System input", "Stop Dictation"
+            "No microphone signal", input.name, "Stop Dictation"
         ])
         samples[50] = 0.3
         input.prepareForSpeech(audio)

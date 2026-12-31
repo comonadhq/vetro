@@ -35,7 +35,7 @@ extension DesktopAsk {
     func fail(_ error: DictationBackendError?, on mac: HostSessionController) {
         let options = mac.ask.services.preferences
         guard let error, let fault = DesktopVoiceFault(
-            error, locale: options.locale, microphones: options.microphones.available()
+            error, locale: options.locale, microphones: options.microphoneChoices
         ) else { return }
         talk.notice = .fault(fault)
         if case .speechFile = fault { Task { await options.speech.language.check(options.locale) } }

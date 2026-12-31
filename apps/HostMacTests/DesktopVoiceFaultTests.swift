@@ -81,6 +81,7 @@ struct DesktopVoiceFaultTests {
         let mac = try makeMac(backend, listening: listening)
         mac.ask.services.preferences.language = fault.language
         mac.ask.services.preferences.microphones.available = { fault.microphones }
+        mac.ask.services.preferences.microphones.automatic = { fault.microphones.first }
         mac.turnAsk(true)
         let desktop = mac.ask.services.desktop
         defer { desktop.endTalk() }
@@ -122,9 +123,9 @@ struct DesktopVoiceFaultTests {
         progress(40)
         var line = try #require(desktop.noticeLine(on: mac))
         #expect(line.text == "Getting English (United Kingdom) speech from Apple. You can type in the meantime.")
-        #expect(line.percent == 40 && line.ways == [.cancelSpeechFile])
+        #expect(line.percent == 40 && line.ways == [.cancelDownload])
 
-        await desktop.take(.cancelSpeechFile, on: mac)
+        await desktop.take(.cancelDownload, on: mac)
         line = try #require(desktop.noticeLine(on: mac))
         #expect(line.ways.map(\.title) == ["Download"] && line.percent == nil)
         assets.finish()

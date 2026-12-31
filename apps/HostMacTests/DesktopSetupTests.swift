@@ -221,8 +221,6 @@ extension DesktopAskTests {
         #expect(DictationMicrophone.isPhone(kAudioDeviceTransportTypeContinuityCaptureWireless))
         #expect(DictationMicrophone.isPhone(kAudioDeviceTransportTypeContinuityCaptureWired))
         #expect(!DictationMicrophone.isPhone(kAudioDeviceTransportTypeBuiltIn) && !DictationMicrophone.isPhone(nil))
-        let phone = DictationMicrophone(id: "a", name: "Pocket", device: 0, isPhone: true)
-        #expect(phone.title == "Pocket · iPhone microphone")
     }
 
     @Test("Offline speech reads the words early in a pause, one time")

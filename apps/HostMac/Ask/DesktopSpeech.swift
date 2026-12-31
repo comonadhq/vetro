@@ -182,6 +182,10 @@ final class DesktopLanguageSetup {
         status = result
     }
 
+    func checkOnce(_ locale: Locale) async {
+        if status == .checking { await check(locale) }
+    }
+
     func download(using source: (any OnDeviceDictationBackend)? = nil) {
         guard !busy, let backend = source ?? backend else { return }
         let name: String

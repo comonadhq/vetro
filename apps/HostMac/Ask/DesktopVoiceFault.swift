@@ -7,10 +7,11 @@ enum DesktopVoiceFault: Equatable {
     case speechNotReady
     case refused
     case noMicrophone
+    case lost(MicrophoneChoices.Missing, instead: String?)
     case microphoneFailed
     case broke
 
-    init?(_ error: DictationBackendError, locale: Locale, microphones: [DictationMicrophone]) {
+    init?(_ error: DictationBackendError, locale: Locale, microphones: MicrophoneChoices) {
         switch error {
         case .cancelled: return nil
         case .permissionDenied: self = .refused
@@ -19,7 +20,9 @@ enum DesktopVoiceFault: Equatable {
             self = .unknownLanguage(knownToWhisper: OfflineSpeech.supports(code))
         case let .needsDownload(name): self = .speechFile(name)
         case .onDeviceAssetUnavailable: self = .speechNotReady
-        case .audioEngineFailed: self = microphones.isEmpty ? .noMicrophone : .microphoneFailed
+        case .audioEngineFailed where microphones.isEmpty: self = .noMicrophone
+        case .audioEngineFailed:
+            self = microphones.missing.map { .lost($0, instead: microphones.automatic) } ?? .microphoneFailed
         case .analyzerFailed: self = .broke
         }
     }
@@ -48,6 +51,11 @@ extension DesktopVoiceFault {
                     + "Mac.",
                 ways: [.talk("Try Again")]
             )
+        case let .lost(missing, instead):
+            DesktopNoticeLine(
+                text: missing.title + (missing.isPhone ? ". Lock it and keep it near this Mac." : "."),
+                ways: (instead.map { [.automaticMicrophone($0)] } ?? []) + [.talk("Try Again")]
+            )
         case .microphoneFailed:
             DesktopNoticeLine(text: "The microphone did not start. Check it in Sound settings.", ways: [.sound])
         case .broke:
@@ -61,7 +69,7 @@ extension DesktopVoiceFault {
         case let .downloading(_, percent):
             DesktopNoticeLine(
                 text: "Getting \(title) speech from Apple. You can type in the meantime.",
-                ways: [.cancelSpeechFile],
+                ways: [.cancelDownload],
                 percent: percent
             )
         case .ready: DesktopNoticeLine(text: "Ready.", ways: [.talk("Talk")])
@@ -87,7 +95,7 @@ extension DesktopVoiceFault {
             )
         case let .downloading(percent):
             DesktopNoticeLine(
-                text: "Getting Whisper Base. You can type in the meantime.", ways: [.cancelWhisper], percent: percent
+                text: "Getting Whisper Base. You can type in the meantime.", ways: [.cancelDownload], percent: percent
             )
         case .ready: DesktopNoticeLine(text: "Ready.", ways: [.talkWithWhisper])
         case let .failed(reason): DesktopNoticeLine(text: reason, ways: [.whisperFile("Try Again")])

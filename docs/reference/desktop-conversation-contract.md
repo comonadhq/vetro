@@ -99,6 +99,13 @@ The person ends voice with the microphone button, with “stop”, with **Stop**
 - VoiceOver reads each line when it comes.
 - Between two sentences of one conversation, the card stays at “Listening”.
 
+## Microphones
+
+- The list has **Automatic** with the name of the device that macOS uses now, then the microphones of this Mac, then an iPhone. It follows Core Audio while it is open. A right-click on the microphone button opens the same list.
+- When the chosen microphone is not here, the card names it. The buttons are **Use** with the name of the automatic one, and **Try Again**. Vetro does not change by itself, because a different microphone can hear a different room.
+- An iPhone is a microphone of the Mac through macOS. It must be locked, still and near, with the same Apple Account, Wi-Fi and Bluetooth, and with Personal Hotspot off. When a person unlocks it, macOS stops its sound ([Apple](https://support.apple.com/en-us/102546)).
+- The row **For calls and other Mac apps** says that macOS gives the same iPhone to each app. The audio plug-in of ADR 0029 is not in version 1.0.
+
 ## Follow-ups
 
 | You say | Vetro does |
@@ -163,12 +170,12 @@ Vetro compares the action that waits for approval with the permissions, not only
 ## Limits
 
 - The follow-ups know English. Exact names, menus and the present commands work in the other languages.
-- Vetro does not listen while it speaks.
+- Vetro listens while it speaks, and it drops its own words. Nobody tested this with speakers in a room.
 - The Mac cannot see if a skill does what its title says. The person looks at each step.
 - When the person changes a step of a skill, that step becomes their own request, and it follows **Ask for Approval**. The steps that they leave as they are keep the limits of the skill.
 - A misheard value can look correct. The person reads the exact text.
 - The names in the Safari and Finder skills are English, except where the table of the skill has more.
-- A paired phone uses its own dictation and its own approval. The microphone of an iPhone can also be an input of the Mac through Continuity. Nobody tested that with real devices.
+- A paired phone uses its own dictation and its own approval. Nobody tested an iPhone as the microphone of the Mac with real devices.
 
 ## Coverage
 
@@ -201,6 +208,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 - Given a click on the microphone in a place where Vetro cannot listen, then no microphone opens, and the card says the reason. It has one button when a person can change the reason in Vetro or in macOS [criterion:TALK-10].
 - Given a failure of speech or of the microphone, then the microphone closes, and the card shows one text and one button. Given Ask turned on with a missing speech file, then the download starts, and 0 microphones open before a click [criterion:TALK-11].
 - Given an end of listening that the person did not ask for, then the card says why and offers one way back. Close, a new opening and a new request remove an old reason [criterion:TALK-12].
+- Given a microphone that arrives or leaves, then the open list shows it. Given a lost choice, then Vetro keeps the choice and takes a different microphone only after a click [criterion:TALK-13].
 
 ## Controls
 
@@ -232,6 +240,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-11 | `desktop-voice-fault`, `desktop-voice-first`, `desktop-voice-file`, `desktop-voice-settings`, `desktop-voice-question` | `apps/HostMacTests/DesktopVoiceFaultTests.swift` |
 | TALK-12 | `desktop-end-quiet`, `desktop-end-silent`, `desktop-end-iphone`, `desktop-end-closed`, `desktop-end-app`, `desktop-end-dictation`, `desktop-end-time`, `desktop-end-old` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
 | TALK-1 | `desktop-talk-between` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
+| TALK-13 | `desktop-mic-list`, `desktop-mic-lost`, `desktop-mic-follows`, `desktop-mic-steps` | `apps/HostMacTests/DesktopMicrophoneListTests.swift` |
 
 ## Measurements
 
