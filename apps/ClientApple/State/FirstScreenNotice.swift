@@ -6,6 +6,7 @@ enum FirstScreenNotice: CaseIterable, Sendable {
     case reconnection
     case ended
     case planWait
+    case localNetworkOff
     case problem
     case unfinishedFile
     case returnToMac
@@ -74,9 +75,11 @@ extension WorkspaceStore {
         case .reconnection:
             failoverStatus.isVisible ? page(of: failoverTargetHost?.publicKeyHex) : .nowhere
         case .ended:
-            endedSession.map { page(of: $0.hostPublicKeyHex) } ?? .nowhere
+            endedSession.map { isToldByAwayCard($0) ? .nowhere : page(of: $0.hostPublicKeyHex) } ?? .nowhere
         case .planWait:
             isWaitingForPlan ? .anyPage : .nowhere
+        case .localNetworkOff:
+            missesLocalNetwork ? .anyPage : .nowhere
         case .problem:
             lastErrorMessage == nil ? .nowhere : .anyPage
         case .unfinishedFile:
@@ -84,6 +87,15 @@ extension WorkspaceStore {
         case .returnToMac:
             returnMac == nil ? .nowhere : .anyPage
         }
+    }
+
+    func isToldByAwayCard(_ ended: EndedSession) -> Bool {
+        guard case .notConnected = ended.end,
+              let mac = pairedHosts.first(where: { $0.publicKeyHex == ended.hostPublicKeyHex })
+        else {
+            return false
+        }
+        return awayCard(of: mac) == .away
     }
 
     private func page(of publicKeyHex: String?) -> FirstScreenNoticePlace {

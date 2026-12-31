@@ -3,6 +3,7 @@ import Observation
 
 enum PairingAuthRetrySource: Equatable, Sendable {
     case qrURI(String)
+    case link(String)
     case manual(ManualPairingInput)
 }
 
@@ -92,16 +93,38 @@ enum PairingScan: Equatable, Sendable {
     case waitingForTap
 }
 
+enum PairingNotice: Equatable, Sendable {
+    case failure(LocalizedStringResource)
+    case progress(LocalizedStringResource)
+    case localNetworkOff
+}
+
 @MainActor
 @Observable
 final class PairingAttempt {
     private(set) var isRunning = false
-    private(set) var errorMessage: LocalizedStringResource?
+    private(set) var notice: PairingNotice?
+    private(set) var foundMac: String?
+    private(set) var isPaired = false
+    private(set) var isFromCamera: Bool
     private(set) var updateNotice: LocalizedStringResource?
     private(set) var scan = PairingScan.looking
     var auth = PairingCloudflareAuthState()
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var deadCodes: Set<String> = []
+    @ObservationIgnored private var sourceForLater: PairingAuthRetrySource?
+    private let successTime: Duration
+
+    init(successTime: Duration = .zero, foundMac: String? = nil, isPaired: Bool = false) {
+        self.successTime = successTime
+        self.foundMac = foundMac
+        self.isPaired = isPaired
+        isFromCamera = foundMac != nil
+    }
+
+    var errorMessage: LocalizedStringResource? {
+        if case let .failure(message) = notice { message } else { nil }
+    }
 
     func scanned(
         _ code: String,
@@ -122,13 +145,21 @@ final class PairingAttempt {
         guard !isRunning else {
             return
         }
-        errorMessage = nil
+        notice = nil
         updateNotice = nil
+        sourceForLater = nil
         auth.clearAll()
         scan = .stopped
         isRunning = true
+        isPaired = false
+        foundMac = source.macName(at: store.clock())
+        isFromCamera = source.isFromCamera
         task = Task {
             let result = await Self.pair(source, in: store)
+            if case .success = result, foundMac != nil, !Task.isCancelled {
+                isPaired = true
+                try? await Task.sleep(for: successTime)
+            }
             isRunning = false
             guard !Task.isCancelled else {
                 return
@@ -146,14 +177,23 @@ final class PairingAttempt {
         task = nil
     }
 
-    func askForNewCode(after deadCode: String, because message: LocalizedStringResource) {
+    func tryAgainWithLocalNetwork(
+        in store: WorkspaceStore,
+        onPaired: @escaping @MainActor (PairedHostRecord) -> Void
+    ) {
+        if let sourceForLater {
+            start(sourceForLater, in: store, onPaired: onPaired)
+        }
+    }
+
+    func askForNewCode(after deadCode: String, because notice: PairingNotice) {
         deadCodes.insert(deadCode)
-        errorMessage = message
+        self.notice = notice
         scan = .looking
     }
 
     func showCameraError(_ message: LocalizedStringResource) {
-        errorMessage = message
+        notice = .failure(message)
     }
 
     func needsTap(in store: WorkspaceStore) -> Bool {
@@ -166,21 +206,19 @@ final class PairingAttempt {
 
     func lookAgain(in store: WorkspaceStore) {
         store.pendingTailnetPairing = nil
-        errorMessage = nil
+        notice = nil
+        sourceForLater = nil
         if !isRunning {
             scan = .looking
         }
     }
 
     func changePage() {
-        errorMessage = nil
+        notice = nil
     }
 
-    func notice(on page: PairingSheetPage, waiting: PendingTailnetPairing?) -> LocalizedStringResource? {
-        switch page {
-        case .scanner: waiting?.reason.userMessage ?? errorMessage
-        case .manual: errorMessage ?? waiting?.reason.userMessage
-        }
+    func notice(on page: PairingSheetPage, isWaitingForTailscale: Bool) -> PairingNotice? {
+        page == .scanner && isWaitingForTailscale && notice != .localNetworkOff ? nil : notice
     }
 
     private static func pair(
@@ -190,6 +228,7 @@ final class PairingAttempt {
         do throws(ClientPairingError) {
             return switch source {
             case let .qrURI(uri): try await .success(store.pairWithQRURI(uri))
+            case let .link(uri): try await .success(store.pairWithQRURI(uri, isPasted: true))
             case let .manual(input): try await .success(store.pairWithManualInput(input))
             }
         } catch {
@@ -199,6 +238,7 @@ final class PairingAttempt {
 
     private func show(_ error: ClientPairingError, after source: PairingAuthRetrySource) {
         scan = .waitingForTap
+        foundMac = nil
         guard error != .hostAppOutdated, error != .clientAppOutdated else {
             updateNotice = error.userMessage
             return
@@ -206,13 +246,36 @@ final class PairingAttempt {
         if case let .cloudflareAccessRequired(hostname, _) = error {
             auth.recordAuthRequired(hostname: hostname, retrySource: source)
         }
+        guard error != .localNetworkOff else {
+            sourceForLater = source
+            notice = .localNetworkOff
+            return
+        }
         switch source {
         case let .qrURI(code) where error.isDeadCode:
-            askForNewCode(after: code, because: error.userMessage)
+            askForNewCode(after: code, because: .failure(error.userMessage))
         case .qrURI:
-            errorMessage = error.userMessage
+            notice = .failure(error.userMessage)
+        case .link:
+            notice = .failure(error.linkSentence)
         case .manual:
-            errorMessage = error.sentence(forTypedDetails: true)
+            notice = .failure(error.sentence(forTypedDetails: true))
+        }
+    }
+}
+
+private extension PairingAuthRetrySource {
+    var isFromCamera: Bool {
+        if case .qrURI = self { true } else { false }
+    }
+
+    func macName(at now: Int64) -> String? {
+        switch self {
+        case let .qrURI(code), let .link(code):
+            return try? QRScannerAdapter.parseQRURI(code, nowUnixSeconds: now).hostName
+        case let .manual(input):
+            let name = input.hostName.trimmingCharacters(in: .whitespacesAndNewlines)
+            return name.isEmpty ? String(localized: "Mac") : name
         }
     }
 }

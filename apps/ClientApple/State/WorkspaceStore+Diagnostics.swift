@@ -237,6 +237,9 @@ extension WorkspaceStore {
                 await MainActor.run {
                     self?.activeSessionToken == token && self?.activeConnectToken == token
                 }
+            },
+            onDial: { [weak self] route in
+                await MainActor.run { self?.noteDial(over: route, token: token) }
             }
         )
         let dialTask = Task<(sas: String, route: TransportRoute), Error> {

@@ -206,8 +206,8 @@ function buildSteps(choices: PlateChoices, release: MacRelease): readonly PlateS
     rawSteps.push({
       title: "Sign in to Tailscale on both devices",
       detail:
-        "Open Settings → Remote Access in Vetro for Mac and click Sign in to your tailnet. On your " +
-        `${deviceTitles[choices.device]}, open Tailscale in Vetro and tap Sign in to your tailnet (or Sign In Here when a connected local Mac offers sign-in approval). Neither device needs the Tailscale app.`,
+        "Open Settings → Remote Access in Vetro for Mac and click Sign In to Tailscale. On your " +
+        `${deviceTitles[choices.device]}, open Tailscale in Vetro and tap Sign In to Tailscale (or Sign In Here when a connected local Mac offers sign-in approval). Neither device needs the Tailscale app.`,
     });
   } else if (choices.route === "cloudflare") {
     rawSteps.push({

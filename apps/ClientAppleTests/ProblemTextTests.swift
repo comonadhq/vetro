@@ -355,8 +355,7 @@ enum InternalWords {
     static let allowedTexts: Set = [
         "Client ID", "Service Token", "Save Service Token", "CF-Access-Client-Id", "CF-Access-Client-Secret",
         "Recommended. This device keeps the Service Token safe.", "The Service Token is saved on this device.",
-        "This device could not save the Service Token. Unlock this device, then try again.",
-        "Sign in to your tailnet"
+        "This device could not save the Service Token. Unlock this device, then try again."
     ]
 
     static func found(in text: String, language: String = "en") -> String? {

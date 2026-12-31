@@ -11,6 +11,7 @@ struct PendingTailnetPairing: Equatable, Sendable {
     let signerLoginName: String?
     let expiresAtUnixSeconds: Int64
     let deniedNodeLoginName: String?
+    var isPasted = false
 }
 
 enum TailnetSignInPhase: Equatable, Sendable {
@@ -21,7 +22,7 @@ enum TailnetSignInPhase: Equatable, Sendable {
 }
 
 enum TailnetSignInSheet: Equatable, Sendable {
-    case signIn
+    case signIn(mac: String?)
     case renew
 }
 
@@ -151,12 +152,13 @@ extension WorkspaceStore {
     func pendingTailnetPairing(
         after error: ClientPairingError,
         uri: String,
-        payload: PairingPayload
+        payload: PairingPayload,
+        isPasted: Bool = false
     ) -> PendingTailnetPairing? {
         let deniedNodeLoginName: String?
         if case .tailnetPeerDenied = error, case let .running(node) = tailnetNodeState {
             deniedNodeLoginName = node.account.loginName
-        } else if error == .unreached {
+        } else if error == .unreached || error == .localNetworkOff {
             deniedNodeLoginName = nil
         } else {
             return nil
@@ -173,7 +175,8 @@ extension WorkspaceStore {
             route: route,
             signerLoginName: payload.signerLoginName,
             expiresAtUnixSeconds: payload.expiresAtUnixSeconds,
-            deniedNodeLoginName: deniedNodeLoginName
+            deniedNodeLoginName: deniedNodeLoginName,
+            isPasted: isPasted
         )
         guard case .waitForReach = pendingTailnetPairingStep(for: pending, now: Date()) else {
             return nil

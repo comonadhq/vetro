@@ -7,7 +7,7 @@ struct PendingConnectAttempt: Equatable, Sendable {
     let hostPublicKeyHex: String
     let hostName: String
     let macSeenAtUnixSeconds: Int64?
-    let way: MacWay
+    var way: MacWay
     var hasPlan = false
 }
 
@@ -25,6 +25,7 @@ extension WorkspaceStore {
         operationState = .connecting
         activeConnectToken = token
         useUpStart()
+        payment.macAfterPlan = nil
         pendingConnectAttempt = PendingConnectAttempt(
             token: token,
             hostPublicKeyHex: record.publicKeyHex,
@@ -37,5 +38,11 @@ extension WorkspaceStore {
             )
         )
         firstScreen.chosenMac = record.publicKeyHex
+    }
+
+    func noteDial(over route: TransportRoute, token: UUID) {
+        if pendingConnectAttempt?.token == token {
+            pendingConnectAttempt?.way = MacWay(route)
+        }
     }
 }

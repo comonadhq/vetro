@@ -25,8 +25,9 @@ The first open message of this list shows:
 16. The notices of the menus and the files, then an open microphone, then the notices of the dictation, the clipboard, the power and the update
 17. The offer to use a controller
 18. A followed window that works
-19. The guide
-20. The badge of `Draw With Pencil` or `Simulator Fingers`
+19. The last step to use the Mac away from home
+20. The guide
+21. The badge of `Draw With Pencil` or `Simulator Fingers`
 
 The first screen has its own card for a lost connection, and that card speaks. So the list has no message for it.
 

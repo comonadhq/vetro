@@ -121,7 +121,7 @@ struct TailnetPageStatus: Equatable, Sendable {
 
     private static let signedOut = TailnetPageStatus(
         word: "Signed out",
-        title: "Sign in to your tailnet",
+        title: "Sign In to Tailscale",
         line: "Sign in once on this device. Vetro then reaches your paired Macs from anywhere.",
         action: .signIn,
         showsProgress: false
@@ -170,18 +170,18 @@ struct TailnetAccountChangeConfirmation: Equatable, Sendable {
 
     var message: LocalizedStringResource {
         guard !hostNames.isEmpty else {
-            return "No paired Mac uses remote access. Each Mac stays paired and still connects on the same Wi-Fi."
+            return "No paired Mac uses Tailscale. Each Mac stays paired and still connects on the same Wi-Fi."
         }
         let names = hostNames.formatted(.list(type: .and))
         switch change {
         case .signOut:
             return """
-            This device loses remote access to \(names). \
+            This device no longer reaches \(names) through Tailscale. \
             Each Mac stays paired and still connects on the same Wi-Fi.
             """
         case .useAnotherAccount:
             return """
-            This device loses remote access to \(names) until each Mac uses the new Tailscale account. Each \
+            This device does not reach \(names) through Tailscale until each Mac uses the new account. Each \
             Mac stays paired and still connects on the same Wi-Fi.
             """
         }

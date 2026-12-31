@@ -60,7 +60,7 @@ Add a function in three steps:
 
 - Vetro for Mac is in English only.
 - A function that cannot work now keeps its row, and the row gives the next step. The three rows that need Tailscale are the exception. `remoteSetupNextStep` gives the step for the rows that need Tailscale. It agrees with the row of the Tailscale Account. The Mac has no list of reasons, because it has no Session of its own.
-- The sign-in button says "Sign In to Tailscale" as plain text with no logo. The line "Vetro is not made by Tailscale." is near it.
+- The sign-in button says `Sign In to Tailscale` on both apps, as plain text with no logo (`docs/plans/first-day-journey.md` D16). The line "Vetro is not made by Tailscale." is near it.
 - No person who does not know Vetro used the new places yet.
 
 ## Acceptance criteria

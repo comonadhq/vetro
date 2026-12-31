@@ -50,7 +50,10 @@ extension WorkspaceStore {
         }
         let hasPlan = await hasPlanToStart { activeConnectToken == token }
         guard activeConnectToken == token else { return }
-        guard hasPlan else { throw ClientPairingError.needsPlan }
+        guard hasPlan else {
+            rememberMacAfterPlan(record, token: token)
+            throw ClientPairingError.needsPlan
+        }
         pendingConnectAttempt?.hasPlan = true
         noteReturnMac()
         let routeSelection = InitialRouteSelectionSnapshot(

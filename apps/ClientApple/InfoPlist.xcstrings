@@ -125,55 +125,55 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro sucht nach gekoppelten Macs in deinem lokalen Netzwerk und verbindet sich mit ihnen."
+            "value" : "Vetro nutzt dein WLAN, um deinen Mac zu finden und sich direkt mit ihm zu verbinden."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro discovers and connects to paired Macs on your local network."
+            "value" : "Vetro uses your Wi-Fi to find your Mac and to connect to it directly."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro descubre y se conecta a Macs enlazados en tu red local."
+            "value" : "Vetro usa tu red Wi-Fi para encontrar tu Mac y conectarse directamente a él."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro détecte les Mac jumelés sur votre réseau local et s’y connecte."
+            "value" : "Vetro utilise votre Wi-Fi pour trouver votre Mac et s’y connecter directement."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro rileva e si connette ai Mac abbinati sulla tua rete locale."
+            "value" : "Vetro usa la tua rete Wi-Fi per trovare il tuo Mac e collegarsi direttamente."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetroはローカルネットワーク上のペアリング済みMacを検出して接続します。"
+            "value" : "VetroはWi-Fiを使ってMacを見つけ、直接接続します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro는 로컬 네트워크에서 페어링된 Mac을 찾고 연결합니다."
+            "value" : "Vetro는 Wi-Fi를 사용해 Mac을 찾고 직접 연결합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Vetro descobre e se conecta a Macs emparelhados na sua rede local."
+            "value" : "O Vetro usa seu Wi-Fi para encontrar seu Mac e se conectar diretamente a ele."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro 用于发现并连接本地网络中已配对的 Mac。"
+            "value" : "Vetro 使用你的 Wi-Fi 查找 Mac 并直接连接。"
           }
         }
       }

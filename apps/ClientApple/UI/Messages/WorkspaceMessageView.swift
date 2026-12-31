@@ -19,7 +19,6 @@ struct WorkspaceMessageView: View {
     let values: MessageValues
     var closesPage = false
     var sideInset: CGFloat = 12
-
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -29,7 +28,7 @@ struct WorkspaceMessageView: View {
             strip
         case .unlock, .inputBlock, .passwordField, .fileTransfer, .openMicrophone, .dictation, .guide:
             stateMessage
-        case .microphoneAsks, .controllerOffer, .pictureMode:
+        case .microphoneAsks, .controllerOffer, .pictureMode, .awayAccess:
             deviceMessage
         case .surfaceNotice, .unlockNotice, .passwordFillNotice, .biometricReconfirm, .macPrompt, .menuNotice,
              .clipboard, .hostClipboard, .power, .hostUpdate:
@@ -62,6 +61,8 @@ struct WorkspaceMessageView: View {
             }
         case .controllerOffer:
             GamepadOffer(store: store)
+        case .awayAccess:
+            AwayMessage(store: store)
         default:
             switch values.pictureTool {
             case .pencil:
@@ -272,7 +273,7 @@ struct WorkspaceMessageView: View {
                     KitBannerButton(title: "Speak") { Task { await store.toggleDictation() } }
                 }
                 if store.isMicrophoneRefused {
-                    KitBannerButton(title: "Open Settings") { openVetroSettings(with: openURL) }
+                    KitBannerButton(title: "Open Settings") { AppSettings.url.map { openURL($0) } }
                 }
                 KitBannerButton(title: "Dismiss", action: store.dismissDictationBanner)
             }

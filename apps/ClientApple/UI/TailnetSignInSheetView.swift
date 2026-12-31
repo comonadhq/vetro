@@ -4,6 +4,30 @@ import TransportCore
 
 private let palette = KitPalette.standard
 
+enum TailnetSignInPage: Equatable, Sendable {
+    case signingIn
+    case checking
+    case solve(TailnetReach)
+    case macIsMissing
+    case done
+
+    init(node: TailnetNodeState, reach: TailnetReach?, hasCloudflare: Bool = false) {
+        switch node {
+        case .stopped, .starting, .signedOut, .awaitingLogin, .failed:
+            self = .signingIn
+        case .awaitingApproval:
+            self = .solve(.awaitingApproval)
+        case .running:
+            self = switch reach {
+            case nil, .ready, .connected: .done
+            case .lanOnly: hasCloudflare ? .done : .macIsMissing
+            case .findingRoute, .contactingTailscale: .checking
+            case let reach?: .solve(reach)
+            }
+        }
+    }
+}
+
 struct TailnetSignInSheetView: View {
     private struct StallKey: Equatable {
         let state: TailnetNodeState
@@ -11,22 +35,19 @@ struct TailnetSignInSheetView: View {
     }
 
     let store: WorkspaceStore
+    let mac: PairedHostRecord?
+    let isRenewing: Bool
     @Environment(\.dismiss) private var dismiss
-    @State private var deviceName: String
-    @State private var hasStarted: Bool
     @State private var closedSignInURL: URL?
     @State private var signInHereURL: URL?
     @State private var attempt = 0
     @State private var stalledKey: StallKey?
+    @State private var hasSucceeded = false
 
-    init(store: WorkspaceStore, hasStarted: Bool = false) {
+    init(store: WorkspaceStore, mac: PairedHostRecord? = nil, isRenewing: Bool = false) {
         self.store = store
-        _deviceName = State(initialValue: store.clientDeviceName)
-        _hasStarted = State(initialValue: hasStarted)
-    }
-
-    private var nodeName: TailnetNodeName {
-        TailnetNodeName.vetroNode(deviceName: deviceName)
+        self.mac = mac
+        self.isRenewing = isRenewing
     }
 
     private var stallKey: StallKey {
@@ -41,7 +62,7 @@ struct TailnetSignInSheetView: View {
     }
 
     private var browserPrompt: SafariSignInPrompt? {
-        guard hasStarted, let url = awaitingSignInURL, url != closedSignInURL,
+        guard let url = awaitingSignInURL, url != closedSignInURL,
               store.signInApprovalOffer == nil || signInHereURL == url
         else {
             return nil
@@ -49,40 +70,45 @@ struct TailnetSignInSheetView: View {
         return SafariSignInPrompt(url: url)
     }
 
+    private var page: TailnetSignInPage {
+        guard !hasSucceeded else {
+            return .done
+        }
+        let current = mac.flatMap { mac in store.pairedHosts.first { $0.publicKeyHex == mac.publicKeyHex } }
+        return TailnetSignInPage(
+            node: store.signInSheetNodeState,
+            reach: current.map { store.tailnetReach(for: $0) },
+            hasCloudflare: current?.cloudflareNamedRoute != nil
+        )
+    }
+
     var body: some View {
         KitSheet(
-            title: "Tailscale",
-            subtitle: "Sign in one time, and Vetro reaches your Macs from anywhere.",
+            title: mac.map { "Use \($0.hostName) from anywhere" } ?? "Tailscale",
             onClose: { dismiss() },
             content: {
                 KitScrollPage {
-                    KitSection(header: "Name in Tailscale", footer: "This device joins as \(nodeName.rawValue).") {
-                        KitFieldRow(title: "Device Name") {
-                            TextField("Device name", text: $deviceName)
-                                .textInputAutocapitalization(.words)
-                                .autocorrectionDisabled()
-                                .disabled(hasStarted)
-                        }
+                    if page != .done {
+                        WayDiagram(way: .tailscale, state: page == .checking ? .looking : .notSetUp)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityHidden(true)
                     }
-                    if hasStarted, let offer = store.signInApprovalOffer {
-                        SignInApprovalSection(store: store, offer: offer)
-                    }
-                    VStack(alignment: .leading, spacing: 8) {
-                        if hasStarted {
-                            startedRow
-                        } else {
-                            KitPrimaryButton(title: "Sign in to your tailnet") {
-                                start()
-                            }
-                        }
-                        KitFooter(text: "The Tailscale sign-in page opens here. Vetro is not made by Tailscale.")
-                    }
+                    content
+                    KitFooter(text: """
+                    This device joins as \(nodeName). Tailscale carries the data, but it cannot read it. \
+                    Vetro is not made by Tailscale.
+                    """)
                 }
             }
         )
         .sheet(item: signInPrompt) { prompt in
             SafariSignInView(prompt: prompt)
                 .ignoresSafeArea()
+        }
+        .task {
+            if !isRenewing, page == .signingIn, awaitingSignInURL == nil {
+                start()
+            }
         }
         .task(id: stallKey) {
             let waited = stallKey
@@ -91,38 +117,85 @@ struct TailnetSignInSheetView: View {
             }
             stalledKey = waited
         }
-        .onChange(of: store.tailnetNodeState) { _, state in
-            guard hasStarted else {
-                return
-            }
-            switch state {
-            case .running, .awaitingApproval:
-                dismiss()
-            case .stopped, .starting, .signedOut, .awaitingLogin, .failed:
-                break
-            }
+        .onChange(of: page == .done, initial: true) { _, isDone in
+            if isDone { hasSucceeded = true }
         }
+        .sensoryFeedback(.success, trigger: hasSucceeded) { !$0 && $1 }
         .onDisappear {
             store.endTailnetSignIn()
         }
     }
 
+    private var nodeName: String {
+        TailnetNodeName.vetroNode(deviceName: store.clientDeviceName).rawValue
+    }
+
     @ViewBuilder
-    private var startedRow: some View {
+    private var content: some View {
+        switch page {
+        case .signingIn:
+            if let offer = store.signInApprovalOffer {
+                SignInApprovalSection(store: store, offer: offer, isForChosenMac: offer.isFor(mac))
+            } else if let mac, let account = mac.signerLoginName {
+                KitCard {
+                    KitRow(
+                        glyph: KitRowGlyph(systemImage: "person.crop.circle", tint: .blue),
+                        verbatimTitle: String(localized: "\(mac.hostName) uses \(account).")
+                    )
+                }
+            }
+            signInRow
+        case .checking:
+            KitCard {
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "checkmark", tint: .green),
+                    title: "Signed in to Tailscale",
+                    subtitle: stalledKey == stallKey
+                        ? "The Mac does not answer through Tailscale yet. Make sure that it is awake."
+                        : "Vetro looks for the Mac now."
+                ) {
+                    if stalledKey != stallKey { ProgressView() }
+                }
+            }
+            if stalledKey == stallKey {
+                KitPrimaryButton(title: "Done") { dismiss() }
+            }
+        case .macIsMissing:
+            KitCard {
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "checkmark", tint: .green),
+                    title: "Signed in to Tailscale",
+                    subtitle: "Now sign in on the Mac too. Open Settings in Vetro there, then Remote Access."
+                )
+            }
+            KitPrimaryButton(title: "Done") { dismiss() }
+        case let .solve(reach):
+            TailnetJoinCardView(store: store, reach: reach, hostName: mac?.hostName ?? "Mac", retryHost: mac)
+        case .done:
+            VetroMoment(
+                title: Text(mac.map { "\($0.hostName) now works from anywhere" } ?? "Signed in to Tailscale"),
+                detail: Text("Your Mac must be awake to answer.")
+            ) {
+                KitPrimaryButton(title: "Done") { dismiss() }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var signInRow: some View {
         switch TailnetSignInLine(
             state: store.signInSheetNodeState,
             isStalled: stalledKey == stallKey,
             isBrowserClosed: awaitingSignInURL != nil && browserPrompt == nil
         ) {
         case .continueSignIn:
-            KitPrimaryButton(title: store.signInApprovalOffer == nil ? "Continue Sign-In" : "Sign In Here") {
-                closedSignInURL = nil
-                signInHereURL = awaitingSignInURL
+            if store.signInApprovalOffer == nil {
+                KitPrimaryButton(title: "Continue Sign-In", action: signInHere)
+            } else {
+                KitCard { KitActionRow(title: "Sign In Here", action: signInHere) }
             }
         case .signIn:
-            KitPrimaryButton(title: TailnetJoinAction.signIn.title) {
-                start()
-            }
+            KitPrimaryButton(title: TailnetJoinAction.signIn.title) { start() }
         case let .progress(line):
             HStack(spacing: 10) {
                 ProgressView()
@@ -131,15 +204,11 @@ struct TailnetSignInSheetView: View {
             }
             .frame(maxWidth: .infinity, minHeight: 44)
         case let .blocked(reason):
-            blockedRow(reason: reason, action: .retry) {
-                start()
-            }
+            blockedRow(reason: reason, action: .retry) { start() }
         case let .signInAgain(reason):
             blockedRow(reason: reason, action: .signInAgain) {
                 Task {
-                    if await store.resetTailnetState() {
-                        start()
-                    }
+                    if await store.resetTailnetState() { start() }
                 }
             }
         case nil:
@@ -169,11 +238,15 @@ struct TailnetSignInSheetView: View {
         )
     }
 
+    private func signInHere() {
+        closedSignInURL = nil
+        signInHereURL = awaitingSignInURL
+    }
+
     private func start() {
-        hasStarted = true
         attempt &+= 1
         closedSignInURL = nil
-        let name = deviceName
+        let name = store.clientDeviceName
         Task { await store.signInToTailnet(deviceName: name) }
     }
 }

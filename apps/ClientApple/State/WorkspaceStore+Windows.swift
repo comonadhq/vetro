@@ -6,6 +6,7 @@ enum MacTarget: Equatable, Sendable {
     case window(RecentWindow)
     case function(VetroFunction)
     case menus(word: String)
+    case thisDeviceSignIn
 }
 
 struct WantedPlace: Equatable, Sendable {
@@ -68,10 +69,15 @@ extension WorkspaceStore {
                 openMenuSearch()
                 setMenuSearchWord(word)
             }
+        case .thisDeviceSignIn:
+            firstScreen.wanted = nil
+            if !hasOpenPage {
+                openSignInOfThisDevice()
+            }
         }
     }
 
-    private var hasOpenPage: Bool {
+    var hasOpenPage: Bool {
         openPage != nil || pairingEntry != nil || tailnetSignInSheet != nil || isPlanPagePresented
     }
 

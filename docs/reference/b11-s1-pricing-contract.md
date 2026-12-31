@@ -34,7 +34,7 @@ The B10/S2 contract in `docs/reference/b10-s2-remote-setup-contract.md` gives th
 - `reachHost` gives `renew` for `signedOut(.keyExpired)` and for `awaitingLogin` with the `keyExpired` reason (`Sources/TransportCore/TailnetReach.swift`).
 - `reachHost` gives `signIn` for `stopped` and for `signedOut(.notSignedIn)`. It gives `finishSignIn` for `awaitingLogin` with the `notSignedIn` reason.
 - The lobby card and the Tailscale page read the same renew words from `TailnetReachSummary.renew` (`apps/ClientApple/State/TailnetReachSummary.swift`).
-- For an expired key, the Host row shows "Expired". The card line says "Renew sign-in to keep remote access. This device keeps its name and its pairings."
+- For an expired key, the Host row shows "Expired". The card line says "Renew sign-in to keep Tailscale. This device keeps its name and its pairings."
 - The card button is Renew Sign-In. It runs `renewTailnetSignIn` on the same node state (`apps/ClientApple/UI/TailnetJoinCardView.swift`).
 
 ## Website and docs

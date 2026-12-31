@@ -308,35 +308,56 @@ struct SidebarTests {
 @MainActor
 @Suite("Mac navigation on both phone screens", .serialized)
 struct MacNavigationTests {
-    @Test("Navigation stays clear of the fold and follows the chosen hand")
+    @Test("The list has the left half beside a fold, and the lower part of a flat one [control:ipad-list-fold]")
     func navigationClearsTheFold() throws {
-        func layout(_ size: CGSize, crease: CGRect? = nil, left: Bool = false) -> MacNavigation? {
+        func layout(_ size: CGSize, crease: CGRect? = nil) -> MacNavigation? {
             MacNavigation(
                 size: size,
                 bottomInset: 0,
                 division: crease.map { FoldDivisionRegion(frame: $0, isActive: true) },
                 isPad: false,
                 isRegular: true,
-                largeText: false,
-                leftHanded: left
+                largeText: false
             )
         }
         #expect(layout(CGSize(width: 678, height: 466)) == nil)
         #expect(layout(CGSize(width: 874, height: 402)) == nil)
         let open = CGSize(width: 951, height: 669)
         let fold = CGRect(x: 450, y: 0, width: 21, height: 669)
-        let right = try #require(layout(open, crease: fold))
-        let left = try #require(layout(open, crease: fold, left: true))
-        #expect(!right.isLeading)
-        #expect(left.isLeading)
-        #expect(right.width == 474)
-        #expect(left.width == 444)
-        #expect(right.gap == 33)
+        let beside = try #require(layout(open, crease: fold))
+        #expect(beside.width == 444)
+        #expect(beside.height == nil)
+        #expect(beside.gap == 33)
         let across = CGRect(x: 0, y: 465, width: 669, height: 21)
         let lower = try #require(layout(CGSize(width: 669, height: 951), crease: across))
         #expect(lower.height == 459)
+        #expect(lower.width == nil)
         #expect(lower.gap == 33)
-        #expect(!lower.isLeading)
+    }
+
+    @Test("The list stands left of the page of the Mac, for each hand [control:ipad-list-left]", arguments: [
+        CGSize(width: 1032, height: 1376), CGSize(width: 1376, height: 1032), CGSize(width: 1194, height: 834)
+    ], [false, true])
+    func listStandsLeftOfThePage(size: CGSize, isLeftHanded: Bool) async throws {
+        let phone = try await SessionPhone.start()
+        phone.store.setLeftHanded(isLeftHanded)
+        phone.store.showMac(phone.studio)
+        let screen = WorkspaceRootView(store: phone.store, isPadOverride: true)
+            .environment(\.horizontalSizeClass, .regular)
+
+        let lines = try await recognizeRenderedLines(in: screen, size: size, style: .light) {
+            phone.store.firstScreen.hasSidebar
+        }
+        let list = try #require(lines.first { $0.text.contains("MacBook Pro") }, "\(lines)")
+        let button = try #require(lines.first { $0.text == "Connect" }, "\(lines)")
+        let name = try #require(
+            lines.filter { $0.text.contains("Studio Mac") }.max { $0.height < $1.height },
+            "\(lines)"
+        )
+        #expect(list.midX * size.width < 320)
+        #expect(name.midX * size.width > 320)
+        #expect(button.midX > 0.85)
+        #expect(abs(button.midYFromTop - name.midYFromTop) * size.height < 24)
     }
 
     @Test("An open phone shows the selected Mac beside navigation and the cover keeps the selection")

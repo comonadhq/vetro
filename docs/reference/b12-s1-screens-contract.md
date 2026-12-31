@@ -46,8 +46,12 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `workspace-mac-panel-simulator` | `#163` | This Mac with a mode that is on: a filled tile with a check mark. |
 | Client | `workspace-locked` | `#238` | The banner names a locked Mac and the setting Unlock With iPhone. |
 | Client | `pair-mac` | P5, M1 | The scanner fills the sheet, with a rounded viewfinder and "Enter Details Instead". |
-| Client | `pair-mac-manual` | P5 | The manual page with grouped fields and footnotes. |
-| Client | `tailnet-sign-in` | P5 | A name card, the approval reach card, a progress line and one primary button. |
+| Client | `pair-mac-found`, `pair-mac-digits`, `pair-mac-paired` | `PF-11` | The square after a read code: the name of the Mac, its 6 digits and the end. |
+| Client | `pair-mac-camera-off`, `pair-mac-no-camera` | `PF-7` | The square with no camera, with one button that helps. |
+| Client | `pair-mac-manual` | P5 | The page for a pasted link, with the typed values in a closed group. |
+| Client | `tailnet-sign-in` | P5, `PF-9` | The sheet asks the Mac by itself and names the one click there. |
+| Client | `tailnet-signed-in` | `RE-11` | The end of the sign-in for a ready way. |
+| Client | `away-access`, `away-access-here` | `PF-1` | The page with both ways, away from the Mac and at the Mac. |
 | Client | `display-focus` | P1, P3 | Grouped cards for Vetro Display, the displays and the Focus Window rows. |
 | Client | `cloudflare-access` | P3 | Grouped cards with short titles and footnotes. |
 | Client | `privacy-lock` | P1 | The blurred screen with a small card: one title, one line and one button. |
@@ -64,6 +68,8 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `tailscale-page` | P3 | The Tailscale page with signed-in card, the switch Use Tailscale, device name, Connection, Paired Macs and Sign Out. |
 | Client | `tailnet-join-card` | P5 | The reach cards for Sign In, account mismatch and Ready states. |
 | Client | `upgrade` | P1, `#267` | The payment page with the 3 free days, both prices, the first payment date and one button. |
+| Client | `upgrade-after-pairing` | `PF-2` | The page after a pairing: the Mac is paired, and its answer shows. |
+| Client | `workspace-connecting-slow` | `PF-15` | A connection that takes 4 seconds asks if the Mac is awake. |
 | Client | `upgrade-no-free-days` | `#267` | The same page for a person who used the free days. |
 | Client | `upgrade-ended` | `#267` | The same page after the end of a plan, with its date. |
 | Client | `upgrade-cancel` | `#267` | The page after a one-time purchase while a subscription still renews. |
@@ -83,6 +89,10 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `lobby-waiting` | `#238` | The first screen while this device has no network. |
 | Client | `lobby-reconnecting` | `#238` | The first screen while the phone connects again after a lost Session. |
 | Client | `lobby-empty` | P2 | The first screen with two steps and the Scan the Code button. |
+| Client | `lobby-sent` | `PF-8` | The first screen after Send to Mac, while iOS asks for the network. |
+| Client | `lobby-same-wifi` | `PF-1` | A Mac with only a local address: the quiet line and the one offer of the device. |
+| Client | `lobby-away`, `lobby-back` | `PF-4` | The card away from the Wi-Fi of the Mac, and the reminder back at the Mac. |
+| Client | `lobby-network-off` | `PF-6` | The first screen after a refusal of Local Network. |
 | Client | `workspace-ipad-keyboard` | W4 | The full-screen iPad workspace with a hardware keyboard, hidden deck and floating More button. |
 | Client | `kit-steps` | S3 | The shared plate with 3 numbered steps, and the 7 text roles. |
 | Client | `kit-ways` | S3 | The shared drawing for Wi-Fi, Tailscale and Cloudflare in different states. |
@@ -155,7 +165,7 @@ The references are input only. This document uses a neutral key for each referen
 ## Client sheets and banners
 
 - Pair Mac opens on the scanner. "Enter Details Instead" opens the manual page (`apps/ClientApple/UI/PairingSheetView.swift`).
-- `QRCameraScannerView.manualEntryButtonTitle` holds that button title. The camera texts name the same button (`apps/ClientApple/Pairing/QRCameraScannerView.swift`).
+- `CameraAccess` gives the state of the camera, and `PairingScannerView` gives the text and the button for a camera that is off or missing (`apps/ClientApple/UI/PairingScannerView.swift`).
 - The tailnet sign-in, Windows and Cloudflare Sign-In sheets use the kit cards (`apps/ClientApple/UI/`).
 - `PrivacyLockOverlayView` shows the blurred screen. After a failed check, a small card has one title, one line and one button (`apps/ClientApple/UI/PrivacyLockOverlayView.swift`). The Vetro mark shows only at a cold launch, when there is no screen to blur.
 - Each message on the Mac picture is a `KitBanner`: rounded glass, all lines of its text and buttons of 44 points. Only the live text of a dictation stops at 2 lines (`apps/ClientApple/UI/Kit/KitBanner.swift`).
@@ -240,6 +250,7 @@ The references are input only. This document uses a neutral key for each referen
 | WAY-2 | `way-diagram-places` | `apps/SharedTests/MacWayTests.swift` | "The Mac is at the left, and only the Wi-Fi house holds the phone" |
 | WAY-2 | `way-diagram-gap` | `apps/SharedTests/MacWayTests.swift` | "Only a broken way has a gap, and the gap is between the sign and the phone" |
 | WAY-3 | `connecting-way` | `apps/ClientAppleTests/ConnectingWayTests.swift` | "The page draws the way that Vetro dials, also on cellular" |
+| WAY-3 | `connecting-way-follows` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` | "The connecting page follows each address that Vetro dials" |
 | PANES-1 | `settings-pane-search` | `apps/HostMacTests/HostSettingsPaneTests.swift` | "The search keeps each pane and each function whose name holds the query" |
 | KEYS-1 | `keyboard-unique-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "Only the two Space keys of the halves send the same key" |
 | KEYS-1 | `keyboard-arrow-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "The arrows move the cursor, and with fn they move by page" |

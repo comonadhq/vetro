@@ -12,21 +12,16 @@ struct LobbyMacCard: View {
     let onOpenTailnetSignIn: (TailnetSignInSheet) -> Void
 
     var body: some View {
-        let reach = store.tailnetReach(for: host)
-        TailnetStallScope(phase: reach) { isStalled, onRetry in
+        TailnetStallScope(phase: store.tailnetReach(for: host)) { isStalled, onRetry in
             VStack(spacing: 12) {
                 macAndWindows
-                if let card = TailnetJoinCard(reach: reach, hostName: host.hostName, isStalled: isStalled),
-                   card.action != nil {
-                    TailnetActionScope(
-                        store: store,
-                        retryHost: host,
-                        onRetry: onRetry,
-                        onOpenSignIn: onOpenTailnetSignIn
-                    ) { perform in
-                        TailnetJoinCardContent(card: card, onAction: perform)
-                    }
-                }
+                AwayCardView(
+                    store: store,
+                    host: host,
+                    isStalled: isStalled,
+                    onRetry: onRetry,
+                    onOpenSignIn: onOpenTailnetSignIn
+                )
             }
         }
     }
@@ -72,7 +67,11 @@ struct LobbyMacCard: View {
                 .accessibilityIdentifier("lobby.window")
                 .disabled(store.isWaitingForNetwork(of: host))
             }
-            if isReconnecting { ReconnectionCardView(store: store).cancel }
+            if isReconnecting {
+                ReconnectionCardView(store: store).cancel
+            } else if store.offersAway(host) {
+                AwayLine(store: store, host: host)
+            }
         }
     }
 }
@@ -247,6 +246,8 @@ extension MacState {
         case .known(.asleep, _): "Asleep"
         case .checking: "Checking"
         case .missed(.noAnswer): "No answer. It possibly sleeps."
+        case .missed(.noAnswerHere): "No answer. It sleeps, or this is not its Wi-Fi."
+        case .missed(.awayFromItsWiFi): "Away from its Wi-Fi"
         case .missed(.outOfReach): "Out of reach from here."
         case .missed(.noNetwork): "This device has no network."
         case .missed(.refused): "Cloudflare refuses this device."

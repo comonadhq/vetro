@@ -21,6 +21,7 @@
         case workspaceShortcutEditor = "workspace-shortcut-editor"
         case workspaceMacChoices = "workspace-mac-choices"
         case workspaceConnecting = "workspace-connecting"
+        case workspaceConnectingSlow = "workspace-connecting-slow"
         case workspaceTabletop = "workspace-tabletop"
         case surfaceNotice = "surface-notice"
         case workspaceBlocked = "workspace-blocked"
@@ -77,8 +78,16 @@
         case askComposeDownload = "ask-compose-download"
         case askComposeRefused = "ask-compose-refused"
         case pairMac = "pair-mac"
+        case pairMacFound = "pair-mac-found"
+        case pairMacDigits = "pair-mac-digits"
+        case pairMacPaired = "pair-mac-paired"
+        case pairMacCameraOff = "pair-mac-camera-off"
+        case pairMacNoCamera = "pair-mac-no-camera"
         case pairMacManual = "pair-mac-manual"
         case tailnetSignIn = "tailnet-sign-in"
+        case tailnetSignedIn = "tailnet-signed-in"
+        case awayAccess = "away-access"
+        case awayAccessHere = "away-access-here"
         case dictationLanguages = "dictation-languages"
         case dictationKey = "dictation-key"
         case dictationListening = "dictation-listening"
@@ -133,6 +142,7 @@
         case tailscalePage = "tailscale-page"
         case tailnetJoinCard = "tailnet-join-card"
         case upgrade
+        case upgradeAfterPairing = "upgrade-after-pairing"
         case upgradeNoFreeDays = "upgrade-no-free-days"
         case upgradeEnded = "upgrade-ended"
         case upgradeCancel = "upgrade-cancel"
@@ -141,6 +151,11 @@
         case lobby
         case lobbyEmpty = "lobby-empty"
         case lobbyFound = "lobby-found"
+        case lobbySent = "lobby-sent"
+        case lobbyNetworkOff = "lobby-network-off"
+        case lobbySameWiFi = "lobby-same-wifi"
+        case lobbyAway = "lobby-away"
+        case lobbyBack = "lobby-back"
         case lobbySearch = "lobby-search"
         case lobbySearchEmpty = "lobby-search-empty"
         case lobbyAsleep = "lobby-asleep"
@@ -245,6 +260,7 @@
             case .workspaceShortcutEditor: WorkspaceFixture.shortcutEditor
             case .workspaceMacChoices: MacSwitchFixture(step: .choices)
             case .workspaceConnecting: MacSwitchFixture(step: .connecting)
+            case .workspaceConnectingSlow: MacSwitchFixture(step: .slow)
             case .workspaceTabletop: WorkspaceFixture.tabletop
             case .surfaceNotice: WorkspaceFixture.surfaceNotice
             case .workspaceBlocked: WorkspaceFixture.blocked
@@ -301,8 +317,16 @@
             case .askComposeDownload: AskComposeFixture(step: .download)
             case .askComposeRefused: AskComposeFixture(step: .refused)
             case .pairMac: SheetFixture.pairMac
+            case .pairMacFound: SheetFixture.pairMacFound
+            case .pairMacDigits: SheetFixture.pairMacDigits
+            case .pairMacPaired: SheetFixture.pairMacPaired
+            case .pairMacCameraOff: SheetFixture.pairMacCameraOff
+            case .pairMacNoCamera: SheetFixture.pairMacNoCamera
             case .pairMacManual: SheetFixture.pairMacManual
             case .tailnetSignIn: SheetFixture.tailnetSignIn
+            case .tailnetSignedIn: LobbyFixture.signedIn
+            case .awayAccess: LobbyFixture.awayPage
+            case .awayAccessHere: LobbyFixture.awayPageHere
             case .dictationLanguages: DictationFixture(step: .sheet)
             case .dictationKey: DictationFixture(step: .key)
             case .dictationListening: DictationFixture(step: .listening)
@@ -357,6 +381,7 @@
             case .tailscalePage: TailnetFixture.page
             case .tailnetJoinCard: TailnetFixture.joinCard
             case .upgrade: TailnetFixture.upgrade(.freeDays)
+            case .upgradeAfterPairing: TailnetFixture.upgradeAfterPairing
             case .upgradeNoFreeDays: TailnetFixture.upgrade(.noFreeDays)
             case .upgradeEnded: TailnetFixture.upgrade(.ended)
             case .upgradeCancel: TailnetFixture.upgrade(.cancel)
@@ -365,6 +390,11 @@
             case .lobby: LobbyFixture.populated
             case .lobbyEmpty: LobbyFixture.empty
             case .lobbyFound: LobbyFixture.found
+            case .lobbySent: LobbyFixture.sent
+            case .lobbyNetworkOff: LobbyFixture.networkOff
+            case .lobbySameWiFi: LobbyFixture.sameWiFi
+            case .lobbyAway: LobbyFixture.away
+            case .lobbyBack: LobbyFixture.back
             case .lobbySearch: LobbyFixture.search
             case .lobbySearchEmpty: LobbyFixture.searchEmpty
             case .lobbyAsleep: LobbyFixture.asleep

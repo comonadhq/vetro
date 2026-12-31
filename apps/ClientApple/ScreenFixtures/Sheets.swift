@@ -5,6 +5,11 @@
 
     enum SheetFixture: View {
         case pairMac
+        case pairMacFound
+        case pairMacDigits
+        case pairMacPaired
+        case pairMacCameraOff
+        case pairMacNoCamera
         case pairMacManual
         case tailnetSignIn
         case displayFocus
@@ -29,6 +34,15 @@
             DisplayDescriptor(id: 3, name: "Display 3", width: 960, height: 514, scaleFactor: 2)
         ]
 
+        private static let studio = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: String(repeating: "a", count: 64),
+            endpoints: ["lan://192.168.1.24:47800", "ts://studio-vetro.tail1a2b3.ts.net"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: 2000,
+            signerLoginName: "alex@example.com"
+        )
+
         let fixture: SheetFixture
         @State private var store: WorkspaceStore
 
@@ -40,11 +54,23 @@
         var body: some View {
             switch fixture {
             case .pairMac:
-                PairingSheetView(store: store) { _ in }
+                PairingSheetView(store: store, camera: .ready) { _ in }
+            case .pairMacFound, .pairMacDigits:
+                PairingSheetView(
+                    store: store, camera: .ready, attempt: PairingAttempt(foundMac: "Studio Mac")
+                ) { _ in }
+            case .pairMacPaired:
+                PairingSheetView(
+                    store: store, camera: .ready, attempt: PairingAttempt(foundMac: "Studio Mac", isPaired: true)
+                ) { _ in }
+            case .pairMacCameraOff:
+                PairingSheetView(store: store, camera: .off) { _ in }
+            case .pairMacNoCamera:
+                PairingSheetView(store: store, camera: .missing) { _ in }
             case .pairMacManual:
                 PairingSheetView(store: store, startPage: .manual) { _ in }
             case .tailnetSignIn:
-                TailnetSignInSheetView(store: store, hasStarted: true)
+                TailnetSignInSheetView(store: store, mac: Self.studio)
             case .displayFocus, .displayFocusTwo, .displayFocusRefused, .displayFocusViewOnly, .displayFocusOldMac,
                  .displayFocusBlackScreens:
                 DisplayFocusSheetView(store: store, displays: Self.displays) {}
@@ -80,6 +106,8 @@
             switch fixture {
             case .tailnetSignIn:
                 connect(store)
+                store.activeTransport = QuietTransport()
+                store.activeConnectedHostPublicKeyHex = studio.publicKeyHex
                 if let signInURL = URL(string: "https://login.tailscale.com/a/1a2b3c4d5e") {
                     store.tailnetNodeState = .awaitingLogin(signInURL, reason: .notSignedIn)
                 }
@@ -91,7 +119,12 @@
             case .toolbarEditor:
                 store.setToolbarHoldAction(.systemAction(.spotlight), forKeyID: "esc")
                 store.setToolbarHoldAction(.shortcut(.copy), forKeyID: "system-\(SystemAction.missionControl.rawValue)")
-            case .pairMac, .pairMacManual, .gestureList, .cloudflareAccess:
+            case .pairMacFound:
+                store.connectionState = .pairing(provisionalSAS: nil)
+            case .pairMacDigits:
+                store.connectionState = .pairing(provisionalSAS: "482913")
+            case .pairMac, .pairMacPaired, .pairMacCameraOff, .pairMacNoCamera, .pairMacManual, .gestureList,
+                 .cloudflareAccess:
                 break
             }
             return store

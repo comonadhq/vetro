@@ -27,8 +27,7 @@ struct WorkspaceLobbyView: View {
                 division: FoldGeometryAdapter.activeDivisionRegion(in: proxy),
                 isPad: isPad,
                 isRegular: width == .regular,
-                largeText: textSize.isAccessibilitySize,
-                leftHanded: store.isLeftHanded
+                largeText: textSize.isAccessibilitySize
             )
             Group {
                 if let navigation, !store.pairedHosts.isEmpty {
@@ -56,6 +55,9 @@ struct WorkspaceLobbyView: View {
             .onChange(of: navigation != nil && !store.pairedHosts.isEmpty, initial: true) { store.useSidebar($1) }
         }
         .kitSpeaking(store.isWaitingForPlan ? [PlanWait.text] : [])
+        .onChange(of: store.isSceneActive) { _, isActive in
+            if isActive { store.searchAgainAfterRefusal() }
+        }
         .task(id: store.macCheckReason) {
             await store.followMacs()
         }
@@ -73,7 +75,11 @@ struct WorkspaceLobbyView: View {
     private var list: some View {
         Group {
             if store.pairedHosts.isEmpty {
-                page.safeAreaBar(edge: .bottom, spacing: 0) { scanButton }
+                let isWide = isPad && width == .regular && !textSize.isAccessibilitySize
+                FirstMacPage(store: store, isWide: isWide, onScan: onOpenPairing)
+                    .safeAreaBar(edge: .bottom, spacing: 0) {
+                        if !isWide { scanButton }
+                    }
             } else {
                 page.modifier(FirstScreenSearchBar(query: $query))
             }
@@ -105,32 +111,22 @@ struct WorkspaceLobbyView: View {
     }
 
     private var scanButton: some View {
-        KitPrimaryButton(title: "Scan the Code", systemImage: "qrcode.viewfinder") {
-            onOpenPairing(nil)
-        }
-        .accessibilityIdentifier("lobby.scanButton")
-        .frame(maxWidth: KitMetrics.sheetWidth)
-        .padding(.horizontal, KitMetrics.rowInset)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity)
-        .background { KitBottomEdge() }
+        FirstMacScanButton(onScan: onOpenPairing)
+            .frame(maxWidth: KitMetrics.sheetWidth)
+            .padding(.horizontal, KitMetrics.rowInset)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .background { KitBottomEdge() }
     }
 
     @ViewBuilder
     private var macs: some View {
-        if store.pairedHosts.isEmpty {
-            FirstMacView()
-        } else {
-            if !store.deviceGroups.isEmpty {
-                DeviceGroupFilter(store: store)
-            }
-            pairedMacsCard
+        if !store.deviceGroups.isEmpty {
+            DeviceGroupFilter(store: store)
         }
+        pairedMacsCard
         if !store.newNearbyMacs.isEmpty {
             NearbyMacsSection(macs: store.newNearbyMacs, onPair: onOpenPairing)
-        }
-        if store.pairedHosts.isEmpty {
-            MacSetupCard()
         }
     }
 
@@ -156,6 +152,7 @@ struct WorkspaceLobbyView: View {
                         onOpenTailnetSignIn: onOpenTailnetSignIn
                     )
                 }
+                DeviceReachCard(store: store, onOpenSignIn: onOpenTailnetSignIn)
             }
         }
     }
@@ -192,7 +189,7 @@ struct FirstScreenBar: View {
                 .glassEffect(.regular.interactive(), in: .capsule)
                 .frame(maxWidth: vertical ? nil : .infinity, alignment: .trailing)
             } else {
-                Spacer(minLength: 44)
+                Color.clear.frame(maxWidth: vertical ? nil : .infinity, maxHeight: 44)
             }
         }
         .buttonStyle(.plain)

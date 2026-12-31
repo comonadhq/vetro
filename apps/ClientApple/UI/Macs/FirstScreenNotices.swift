@@ -32,8 +32,18 @@ struct FirstScreenNotices: View {
                 let isBesideConnect = mac != nil && mac?.publicKeyHex == ended.hostPublicKeyHex
                 SessionEndCardView(store: store, ended: ended, isBesideConnect: isBesideConnect)
             }
+        case .planWait, .localNetworkOff, .problem, .unfinishedFile, .returnToMac:
+            deviceCard(of: notice)
+        }
+    }
+
+    @ViewBuilder
+    private func deviceCard(of notice: FirstScreenNotice) -> some View {
+        switch notice {
         case .planWait:
             PlanWaitCard(store: store)
+        case .localNetworkOff:
+            LocalNetworkOffCard()
         case .problem:
             problemCard
         case .unfinishedFile:
@@ -46,6 +56,8 @@ struct FirstScreenNotices: View {
                     }
                 }
             }
+        case .waking, .connecting, .reconnection, .ended:
+            EmptyView()
         }
     }
 

@@ -704,7 +704,14 @@
     "apps/ClientAppleTests/MicrophoneHoldTests.swift",
     "apps/ClientAppleUITests/AskVoiceUITests.swift",
     "apps/ClientAppleTests/SampleMacTests.swift",
-    "apps/ClientAppleTests/SampleMacPictureTests.swift"
+    "apps/ClientAppleTests/SampleMacPictureTests.swift",
+    "Tests/NetworkAdaptersTests/BonjourAccessTests.swift",
+    "apps/ClientAppleTests/AwayAccessTests+Pages.swift",
+    "apps/ClientAppleTests/AwayAccessTests.swift",
+    "apps/ClientAppleTests/FirstMacPageTests.swift",
+    "apps/ClientAppleTests/LocalNetworkTests.swift",
+    "apps/ClientAppleTests/MacAfterPlanTests.swift",
+    "apps/ClientAppleUITests/FirstRunUITests.swift"
   ],
   "links": [
     {
@@ -1400,7 +1407,8 @@
     {
       "criterion": "WAY-3",
       "controls": [
-        "connecting-way"
+        "connecting-way",
+        "connecting-way-follows"
       ]
     },
     {
@@ -3126,7 +3134,9 @@
     {
       "criterion": "FIRST-DIGITS-1",
       "controls": [
-        "client-code-only-when-asked"
+        "client-code-only-when-asked",
+        "client-pair-paste",
+        "client-pair-paste-waits"
       ]
     },
     {
@@ -3163,7 +3173,9 @@
         "host-pair-refused-code",
         "host-pair-hides-used",
         "host-pair-used-code",
-        "pairing-events"
+        "pairing-events",
+        "client-pair-signed-in",
+        "client-pair-network-tailscale"
       ]
     },
     {
@@ -5787,7 +5799,9 @@
         "ipad-group",
         "ipad-icon",
         "ipad-widget-mac",
-        "ipad-selected-row"
+        "ipad-selected-row",
+        "ipad-list-left",
+        "ipad-list-fold"
       ]
     },
     {
@@ -7202,6 +7216,92 @@
         "sample-mac-picture",
         "sample-mac-picture-old",
         "sample-mac-picture-time"
+      ]
+    },
+    {
+      "criterion": "PAGE-7",
+      "controls": [
+        "plan-opens-mac",
+        "plan-wish-ends",
+        "plan-mac-after-page"
+      ]
+    },
+    {
+      "criterion": "PAGE-8",
+      "controls": [
+        "plan-page-intro",
+        "plan-page-paired"
+      ]
+    },
+    {
+      "criterion": "FIRST-PAGE-1",
+      "controls": [
+        "first-page-title",
+        "first-page-steps",
+        "first-page-found",
+        "first-page-sent",
+        "first-page-share",
+        "first-page-ipad",
+        "first-run-voiceover",
+        "first-run-large-text"
+      ]
+    },
+    {
+      "criterion": "FIRST-NETWORK-1",
+      "controls": [
+        "client-network-after-tap",
+        "client-network-refused",
+        "client-network-pairing",
+        "local-network-state"
+      ]
+    },
+    {
+      "criterion": "FIRST-SCAN-1",
+      "controls": [
+        "scanner-face",
+        "client-pair-no-camera",
+        "client-pair-found",
+        "client-pair-back"
+      ]
+    },
+    {
+      "criterion": "FIRST-WAIT-1",
+      "controls": [
+        "connecting-help"
+      ]
+    },
+    {
+      "criterion": "MACS-9",
+      "controls": [
+        "away-name",
+        "away-asks-first",
+        "away-tap",
+        "away-card",
+        "away-one-card",
+        "away-network-card"
+      ]
+    },
+    {
+      "criterion": "MACS-10",
+      "controls": [
+        "away-reminder",
+        "away-offer",
+        "away-vpn",
+        "away-offer-cloudflare"
+      ]
+    },
+    {
+      "criterion": "MACS-11",
+      "controls": [
+        "away-step",
+        "away-in-session",
+        "away-connect",
+        "away-page",
+        "away-page-words",
+        "away-details",
+        "tailnet-sheet-page",
+        "tailnet-sheet-asks",
+        "no-tailnet-word"
       ]
     }
   ],

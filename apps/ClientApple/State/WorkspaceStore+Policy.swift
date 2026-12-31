@@ -66,6 +66,7 @@ extension WorkspaceStore {
         }
         startRenewalCheck()
         await endSessionWithoutPlan()
+        openMacAfterPlan()
     }
 
     private func endSessionWithoutPlan() async {
@@ -146,7 +147,10 @@ extension WorkspaceStore {
         }
     }
 
-    func performPairing(request: PairingRequest) async throws(ClientPairingError) -> PairedHostRecord {
+    func performPairing(
+        request: PairingRequest,
+        isPasted: Bool = false
+    ) async throws(ClientPairingError) -> PairedHostRecord {
         guard operationState == .idle else {
             throw .busyWithAnotherConnection
         }
@@ -167,6 +171,7 @@ extension WorkspaceStore {
         do {
             let record = try await pairingAdapter.pairHost(
                 request: request,
+                isPasted: isPasted,
                 context: context,
                 onProvisionalSAS: { [weak self] sas in
                     Task { @MainActor in
@@ -175,18 +180,20 @@ extension WorkspaceStore {
                 }
             )
             await dials.end()
+            noteAddressSent(false)
             await loadPairedHosts()
             await syncWidgetSnapshotsSerialized()
             connectionState = .disconnected
             return record
         } catch {
             await dials.end()
-            if Task.isCancelled {
+            let failure = error.named(for: request, with: nearby.access)
+            guard !Task.isCancelled, failure != .localNetworkOff else {
                 connectionState = .disconnected
-                throw error
+                throw failure
             }
-            showPairingFailure(error.sentence(forTypedDetails: request.isTyped))
-            throw error
+            showPairingFailure(isPasted ? failure.linkSentence : failure.sentence(forTypedDetails: request.isTyped))
+            throw failure
         }
     }
 

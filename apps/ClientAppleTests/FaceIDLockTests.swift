@@ -339,7 +339,7 @@ struct FaceIDLockTests {
             }
             #expect(dismissed)
 
-            store.tailnetSignInSheet = .signIn
+            store.tailnetSignInSheet = .signIn(mac: nil)
             store.isPlanPagePresented = true
             let latePresented = await pollUntil(timeout: .milliseconds(50)) {
                 window.layoutIfNeeded()

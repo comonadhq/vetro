@@ -50,7 +50,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.trackpad,
-            "Tap the Vetro button. Choose Pointer to use the trackpad or Touch to tap the Mac picture. To reconnect on an open iPhone Duo, choose a Mac on the right and tap Connect. On the cover or another iPhone, tap the Mac in the list.",
+            "Tap the Vetro button. Choose Pointer to use the trackpad or Touch to tap the Mac picture. To reconnect on an open iPhone Duo, choose a Mac on the left and tap Connect. On the cover or another iPhone, tap the Mac in the list.",
           ),
         ],
       },
@@ -169,7 +169,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.remoteSignIn,
-            "To connect away from home, sign in under Settings → Remote Access on the Mac. On your iPhone or iPad, open the Tailscale sign-in from the prompt on your paired Mac card. Finish with the same account.",
+            "To connect away from home, sign in under Settings → Remote Access on the Mac. On your iPhone or iPad, tap Use It Anywhere on the card of your Mac, or Sign In to Tailscale on its page on an iPad. With a Session open on the same Wi-Fi, click Open Sign-In Page on the Mac. Otherwise, sign in on this device with the same account. If you paired before the Mac signed in, first open the Mac one time on its Wi-Fi.",
           ),
           illustratedStep(
             guideScreens.tailscale,
@@ -226,7 +226,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.ipad,
-            "Tap the Vetro button and choose iPad Keyboard. If you see Mac keys, tap the globe above the Vetro button. Tap the keyboard icon to switch back. A physical keyboard works directly. To reconnect in a wide window, select a Mac on the right and tap Connect.",
+            "Tap the Vetro button and choose iPad Keyboard. If you see Mac keys, tap the globe above the Vetro button. Tap the keyboard icon to switch back. A physical keyboard works directly. To reconnect in a wide window, select a Mac on the left and tap Connect.",
           ),
         ],
       },
@@ -374,14 +374,14 @@ export const guides: readonly Guide[] = [
           illustratedStep(
             {
               ...guideScreens.hosting,
-              alt: "Remote Access settings in Vetro for Mac with a Sign in to your tailnet button",
-              caption: "Sign in to your tailnet under Remote Access on the Mac.",
+              alt: "Remote Access settings in Vetro for Mac with a Sign In to Tailscale button",
+              caption: "Sign In to Tailscale under Remote Access on the Mac.",
             },
-            "In Vetro for Mac, open Settings → Remote Access. Click Sign in to your tailnet and finish in your browser. Pair your device if you have not already.",
+            "In Vetro for Mac, open Settings → Remote Access. Click Sign In to Tailscale and finish in your browser. Pair your device if you have not already.",
           ),
           illustratedStep(
             guideScreens.remoteSignIn,
-            "On your iPhone or iPad, choose Sign in to your tailnet from the prompt on your paired Mac card. Sign in with the same Tailscale account.",
+            "On your iPhone or iPad, tap Use It Anywhere on the card of your Mac, or Sign In to Tailscale on its page on an iPad. With a Session open on the same Wi-Fi, click Open Sign-In Page on the Mac. Otherwise, sign in on this device with the same account. If you paired before the Mac signed in, first open the Mac one time on its Wi-Fi. Your Mac must be awake to answer from away.",
           ),
           illustratedStep(
             guideScreens.remote,
@@ -521,7 +521,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.manualPairing,
-            "To enter details by hand, click Show Manual Details on the Mac and tap Enter Details Instead in Vetro. Enter the details, then check that the six digits match and approve on the Mac.",
+            "To enter details by hand, click Show Manual Details on the Mac and tap Enter Details Instead in Vetro, then Type Each Value. Enter the details, then check that the six digits match and approve on the Mac.",
           ),
           [text(`Your Mac opens right after the pairing. ${planBeforeFirstSession} Next time, just tap it in Vetro.`)],
         ],
@@ -693,7 +693,7 @@ export const guides: readonly Guide[] = [
           ],
           illustratedStep(
             guideScreens.connection,
-            "After you build both apps from the same revision, open Vetro for Mac and pair them on Wi-Fi. Open Connection Check for the paired Mac and check that Local Network is reachable.",
+            "After you build both apps from the same revision, open Vetro for Mac and pair them on Wi-Fi. Open Connection Check for the paired Mac and check that Wi-Fi is reachable.",
           ),
         ],
       },

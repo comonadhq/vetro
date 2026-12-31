@@ -9,9 +9,7 @@ import TransportCore
 import UIKit
 @testable import VetroClient
 
-private let unreached = """
-This device did not reach the Mac. Use the same Wi-Fi network, and allow Local Network for Vetro in the Settings app.
-"""
+private let unreached = "This device did not reach the Mac. Join the Wi-Fi network of the Mac, then try again."
 
 private let internalNames = [
     "noise", "base64url", "x25519", "lan", "quic", "handshake", "keychain", "host", "tailnet"
@@ -64,7 +62,8 @@ struct FirstRunPairingTests {
     @Test("The other setup texts are plain in each language [control:client-setup-plain-texts]")
     func setupTextsUsePlainWords() throws {
         for error in [
-            ClientPairingError.cameraPermissionDenied, .invalidQRCode("no endpoints in payload"), .expiredPayload,
+            ClientPairingError.cameraFailed, .localNetworkOff, .invalidQRCode("no endpoints in payload"),
+            .expiredPayload,
             .persistenceFailed("errSecInteractionNotAllowed"), .tailnetPeerDenied, .busyWithAnotherConnection
         ] {
             #expect(!String(localized: error.userMessage).contains("errSec"))
@@ -75,7 +74,13 @@ struct FirstRunPairingTests {
 
     @Test(
         "Each language names a control of the Mac app as the Mac shows it [control:client-mac-button-name]",
-        arguments: [("Pair Device", 7), ("Unlock With iPhone", 3), ("Mac Key", 2), ("One-Time Key", 4)]
+        arguments: [
+            ("Pair Device", 6), ("Unlock With iPhone", 3), ("Mac Key", 2), ("One-Time Key", 4), (
+                "Copy Pairing Link",
+                2
+            ),
+            ("Open Sign-In Page", 2)
+        ]
     )
     func eachLanguageNamesTheControlOfTheMac(name: String, count: Int) throws {
         let entries = try Self.loadTexts().strings.filter {

@@ -67,7 +67,7 @@ test("the guides show the controls on each screen and the route to both keyboard
   const pad = visibleText(guideMarkup("control-mac-from-ipad"));
   const keys = visibleText(guideMarkup("use-iphone-as-mac-trackpad-and-keyboard"));
   const displays = visibleText(guideMarkup("vetro-display-and-windows"));
-  assert.match(phone, /iPhone Duo, choose a Mac on the right/);
+  assert.match(phone, /iPhone Duo, choose a Mac on the left/);
   assert.match(pad, /iPad Keyboard/);
   assert.match(pad, /physical keyboard/);
   assert.match(pad, /globe/);
@@ -108,8 +108,8 @@ test("the Tailscale setup step on the mounted home page shows the sign-in action
     .map((match) => match[1] ?? "")
     .find((item) => item.includes("Sign in to Tailscale on both devices"));
   assert.ok(step, "the mounted home page needs a Tailscale setup step");
-  assert.match(step, /click Sign in to your tailnet/);
-  assert.match(step, /tap Sign in to your tailnet/);
+  assert.match(step, /click Sign In to Tailscale/);
+  assert.match(step, /tap Sign In to Tailscale/);
   assert.match(step, /Sign In Here when a connected local Mac offers sign-in approval/);
   assert.doesNotMatch(step, /Optional/);
 });

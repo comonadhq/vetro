@@ -14,6 +14,7 @@ struct MacPageStateTests {
         (.missed(.needsSignIn), "Ready", true),
         (.missed(.outOfReach), "Signed in to Tailscale", false),
         (.missed(.noAnswer), "Signed in to Tailscale", false),
+        (.missed(.noAnswerHere), "Signed in to Tailscale", false),
         (.missed(.noNetwork), "No Network", false)
     ])
     func readyFollowsTheState(state: MacState, title: String, isReady: Bool) throws {

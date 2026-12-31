@@ -28,6 +28,7 @@ enum MessageKind: Int, CaseIterable, Comparable, Sendable {
     case hostUpdate
     case controllerOffer
     case jobRuns
+    case awayAccess
     case guide
     case pictureMode
 

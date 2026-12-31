@@ -5,7 +5,7 @@ struct TailnetReachSummary: Equatable, Sendable {
     static let stallSeconds = 15
     static let renew = TailnetReachSummary(
         word: "Expired",
-        line: "Renew sign-in to keep remote access. This device keeps its name and its pairings.",
+        line: "Renew sign-in to keep Tailscale. This device keeps its name and its pairings.",
         action: .renew
     )
 
@@ -35,7 +35,7 @@ struct TailnetReachSummary: Equatable, Sendable {
         case .signIn:
             self.init(
                 word: "Sign in",
-                line: "Sign in one time on this device to use the Tailscale network of \(hostName).",
+                line: "Sign in to Tailscale to reach \(hostName) from here.",
                 action: .signIn
             )
         case .renew:
@@ -67,15 +67,9 @@ struct TailnetReachSummary: Equatable, Sendable {
 
     private init(wrongAccount mismatch: TailnetAccountMismatch, hostName: String) {
         let line: LocalizedStringResource = if let hostSigner = mismatch.hostSignerLoginName {
-            """
-            This device uses \(mismatch.nodeLoginName) on \(mismatch.nodeTailnet). \
-            \(hostName) uses \(hostSigner) on \(mismatch.hostTailnet).
-            """
+            "This device uses \(mismatch.nodeLoginName). \(hostName) uses \(hostSigner)."
         } else {
-            """
-            This device uses \(mismatch.nodeLoginName) on \(mismatch.nodeTailnet). \
-            \(hostName) is on \(mismatch.hostTailnet).
-            """
+            "This device uses \(mismatch.nodeLoginName). \(hostName) uses another Tailscale network."
         }
         self.init(word: "Sign in", line: line, action: .useAnotherAccount)
     }

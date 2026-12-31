@@ -119,7 +119,7 @@ It also maps the criteria of B10/S1 to automated controls.
 - The Use Tailscale switch also gives `stop` when it is off (`ClientTailnet.apply` in `Sources/NetworkAdapters/ClientTailnet.swift`).
 - With `run`, the node starts at launch or at foreground return only when the device has a stored sign-in (`hasStoredSignIn` in `apps/ClientApple/State/ClientTailnetSettings.swift`).
 - With no stored sign-in, the node starts only when the user starts the join flow. So the device contacts Tailscale only after the user asks.
-- The Host follows the same rule at hosting start (`hasStoredSignIn` in `apps/HostMac/State/HostTailnetSettings.swift`). Its node starts on Sign in to your tailnet.
+- The Host follows the same rule at hosting start (`hasStoredSignIn` in `apps/HostMac/State/HostTailnetSettings.swift`). Its node starts on Sign In to Tailscale.
 - Each app sets the stored sign-in when its node runs. The Client clears it before Use another account signs the node out (`useAnotherTailnetAccount` in `apps/ClientApple/State/WorkspaceStore+Tailnet.swift`).
 
 ## Remote Setup and Client join

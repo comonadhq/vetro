@@ -13,6 +13,7 @@ struct InitialDialContext: Sendable {
     let preferRemoteOverLocalNetwork: Bool
     var hasTailscaleSignIn = true
     let isActive: @Sendable () async -> Bool
+    var onDial: @Sendable (TransportRoute) async -> Void = { _ in }
 
     var probe: ProbeContext {
         ProbeContext(identityKey: identityKey, hostKey: hostKey, isValid: isActive)
@@ -62,7 +63,8 @@ extension ClientRouteDialer {
         _ route: TransportRoute,
         context: InitialDialContext
     ) async throws -> (sas: String, route: TransportRoute) {
-        switch try await resolveActiveDialTarget(route, context: context) {
+        await context.onDial(route)
+        return switch try await resolveActiveDialTarget(route, context: context) {
         case let .unresolvable(effectiveRoute):
             throw ClientPairingError.transportFailed(ConnectionProblem.noAnswer(at: effectiveRoute))
         case let .ready(target):
@@ -73,6 +75,7 @@ extension ClientRouteDialer {
     }
 
     func attempt(_ address: SavedAddress, context: InitialDialContext) async throws -> RecordedDialOutcome {
+        await context.onDial(address.route)
         switch address {
         case let .found(host):
             do throws(NetworkAdapterError) {
