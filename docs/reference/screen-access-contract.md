@@ -30,7 +30,7 @@ This document gives the rules for the access of Vetro for Mac to the screen. ADR
 
 - The first picture of a Session has 2 seconds. After that, the welcome goes out with no picture. The Mac takes no input until the picture is there. The display list and the picture follow when macOS gives them.
 - A phone can ask for a display or a window during this wait, and it drops the number of its request after 5 seconds. For this reason, the Host sends the first answer after a late start also with no number (`apps/HostMac/State/HostSessionController+FirstPicture.swift`).
-- A choice of the phone wins over a first picture that still waits, but only when the Host can show it. Black Screens start only after the first picture.
+- A choice of the phone wins over a first picture that still waits, but only when the Host can show it. Black Screens start with the first picture that works, also when the phone chose it.
 - The end of a Session also ends the state `question open` when its picture returns.
 - A picture of a Session and a picture of Ask change the same state as the check. A list of windows is no picture, so it proves nothing.
 - When macOS asks, Ask says so. When macOS refused, Ask says so and gives Ask Again. It then does not say that it found nothing, and it takes no picture of the next button.
@@ -63,7 +63,7 @@ This document gives the rules for the access of Vetro for Mac to the screen. ADR
 | SCREEN-SETUP-1 | `host-setup-screen-check`, `host-setup-skipped-check` | `apps/HostMacTests/HostSetupTests.swift` |
 | SCREEN-SETUP-1 | `host-setup-look` | `apps/HostMacTests/HostSetupLookTests.swift` |
 | SCREEN-SETUP-1 | `host-screen-due` | `apps/HostMacTests/HostScreenAccessTests.swift` |
-| SCREEN-WELCOME-1 | `host-first-picture-limit`, `host-first-picture-time`, `host-first-picture-owed`, `host-first-picture-choice`, `host-first-picture-displays`, `host-first-picture-question`, `host-first-picture-black`, `host-first-picture-window` | `apps/HostMacTests/HostFirstPictureTests.swift` |
+| SCREEN-WELCOME-1 | `host-first-picture-limit`, `host-first-picture-time`, `host-first-picture-owed`, `host-first-picture-choice`, `host-first-picture-displays`, `host-first-picture-question`, `host-first-picture-black`, `host-first-picture-black-choice`, `host-first-picture-black-off`, `host-first-picture-window` | `apps/HostMacTests/HostFirstPictureTests.swift` |
 | SCREEN-WELCOME-1 | `host-display-set-welcome` | `apps/HostMacTests/HostDisplaySetTests.swift` |
 | SCREEN-ASK-1 | `host-ask-screen`, `host-ask-proof`, `host-ask-question` | `apps/HostMacTests/AskScreenTests.swift` |
 | SCREEN-ASK-1 | `host-ask-label-refusal`, `host-ask-label-model` | `apps/HostMacTests/DesktopButtonLabelsTests.swift` |

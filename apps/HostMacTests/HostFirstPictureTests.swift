@@ -207,6 +207,51 @@ struct HostFirstPictureTests {
         #expect(rig.helper.log == ["start 0", "show"])
     }
 
+    @Test(
+        "A picture that the phone chose in the wait starts Black Screens [control:host-first-picture-black-choice]"
+    )
+    func chosenPictureStartsBlackScreens() async throws {
+        var choice: Task<Void, any Error>?
+        let rig = try await BlackScreensRig.start { rig in
+            let controller = rig.harness.controller
+            controller.firstPictureTime = .milliseconds(50)
+            await rig.harness.captureSource.holdNextStart()
+            choice = Task {
+                try await waitUntilMain { controller.activeSessionWelcomeSent }
+                try await rig.harness.send(.selectDisplay(requestID: UUID(), displayID: 2))
+            }
+        }
+        defer { rig.stop() }
+        try await choice?.value
+        #expect(try await rig.nextMessage() == .state(isOn: true))
+        #expect(rig.helper.log == ["start 0", "show"])
+
+        await rig.harness.captureSource.releaseHeldStart()
+        _ = try await rig.harness.awaitMessage(displayList)
+        #expect(try await rig.messagesUntilPong().isEmpty)
+        #expect(rig.helper.log == ["start 0", "show"])
+    }
+
+    @Test("A phone that turns Black Screens off in the wait keeps them off [control:host-first-picture-black-off]")
+    func offInTheWaitStaysOff() async throws {
+        var choice: Task<Void, any Error>?
+        let rig = try await BlackScreensRig.start { rig in
+            let controller = rig.harness.controller
+            controller.firstPictureTime = .milliseconds(50)
+            await rig.harness.captureSource.holdNextStart()
+            choice = Task {
+                try await waitUntilMain { controller.activeSessionWelcomeSent }
+                try await rig.harness.send(.blackScreens(.set(requestID: UUID(), isOn: false)))
+                try await waitUntilMain { !controller.surfaceState.owesBlackScreens }
+                await rig.harness.captureSource.releaseHeldStart()
+            }
+        }
+        defer { rig.stop() }
+        try await choice?.value
+        #expect(try await !rig.messagesUntilPong().contains(.state(isOn: true)))
+        #expect(rig.helper.log.isEmpty)
+    }
+
     private func displayList(in message: ControlMessage) -> [UInt32]? {
         guard case let .displaysUpdated(displays) = message else {
             return nil

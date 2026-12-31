@@ -2887,6 +2887,8 @@
         "host-first-picture-displays",
         "host-first-picture-question",
         "host-first-picture-black",
+        "host-first-picture-black-choice",
+        "host-first-picture-black-off",
         "host-first-picture-window",
         "host-display-set-welcome"
       ]

@@ -51,6 +51,7 @@ extension HostSessionController {
         let first = await start.picture(within: firstPictureTime)
         if activeSessionID == sessionID {
             surfaceState.owesFirstOutcome = first == nil
+            surfaceState.owesBlackScreens = true
         }
         return first
     }
@@ -64,8 +65,16 @@ extension HostSessionController {
         if first == nil {
             Task { await sendLateFirstPicture(from: start, sessionID: sessionID, on: host) }
         } else {
-            startWithBlackScreens(sessionID: sessionID, on: host)
+            startOwedBlackScreens(sessionID: sessionID, on: host)
         }
+    }
+
+    func startOwedBlackScreens(sessionID: UUID, on host: HostSessionArbiter) {
+        guard surfaceState.owesBlackScreens else {
+            return
+        }
+        surfaceState.owesBlackScreens = false
+        startWithBlackScreens(sessionID: sessionID, on: host)
     }
 
     func sendOwedOutcome(before answer: SurfaceOutcome, sessionID: UUID, on host: HostSessionArbiter) async {
@@ -98,6 +107,6 @@ extension HostSessionController {
         guard isHosting, activeSessionID == sessionID else {
             return
         }
-        startWithBlackScreens(sessionID: sessionID, on: host)
+        startOwedBlackScreens(sessionID: sessionID, on: host)
     }
 }

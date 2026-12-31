@@ -56,6 +56,7 @@ extension HostSessionController {
         guard let blackScreens, case let .set(requestID, isOn) = message else {
             return
         }
+        surfaceState.owesBlackScreens = false
         guard isOn else {
             surfaceState.blackScreensWish = nil
             blackScreens.turnOff()
