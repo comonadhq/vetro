@@ -186,20 +186,31 @@ extension DesktopSkillRecorder {
 }
 
 private extension DesktopSkillRecorder {
+    func validateMouseDownForEnqueue(
+        source: Int64,
+        point: CGPoint,
+        on mac: HostSessionController
+    ) -> QueuedInput? {
+        guard source == 0 else {
+            noteSyntheticInput()
+            return nil
+        }
+        if isInsideAskPanel(point, on: mac) { return nil }
+        guard let front = mac.frontmostAppObserver.frontApp() else { return nil }
+        guard front.canAsk, mac.ask.services.preferences.permits(front.app.bundleID.value) else {
+            return .rejectedProtected
+        }
+        return switch mac.accessibilityReader.immediateClickCheck(at: point, in: front) {
+        case let .target(target): .mouseDown(front: front, point: point, target: target)
+        case .unavailable: .mouseDown(front: front, point: point, target: nil)
+        case .rejected: nil
+        }
+    }
+
     func validateForEnqueue(_ input: HardwareInput, on mac: HostSessionController) -> QueuedInput? {
         switch input {
         case let .mouseDown(source, point):
-            guard source == 0 else {
-                noteSyntheticInput()
-                return nil
-            }
-            if isInsideAskPanel(point, on: mac) { return nil }
-            guard let front = mac.frontmostAppObserver.frontApp() else { return nil }
-            guard front.canAsk, mac.ask.services.preferences.permits(front.app.bundleID.value) else {
-                return .rejectedProtected
-            }
-            let target = mac.accessibilityReader.immediateClickTarget(at: point, in: front)
-            return .mouseDown(front: front, point: point, target: target)
+            return validateMouseDownForEnqueue(source: source, point: point, on: mac)
         case let .mouseUp(source, point):
             guard source == 0, let front = mac.frontmostAppObserver.frontApp(), front.canAsk,
                   mac.ask.services.preferences.permits(front.app.bundleID.value) else { return nil }

@@ -42,6 +42,31 @@ struct HostDeltaSecurityAuditTests {
         #expect(valid?.name == "Allow" && valid?.kind == .button)
     }
 
+    @Test("Watch-and-Learn drops clicks on overlapping foreign-PID elements without coordinate fallback")
+    func skillRecorderRejectsForeignOverlayWithoutCoordinateFallback() async throws {
+        let recorderSuite = DesktopSkillRecorderTests()
+        try await recorderSuite.withHost { mac, _, _ in
+            let recorder = mac.ask.services.desktop.talk.recorder
+            #expect(recorder.start(on: mac))
+
+            recorderSuite.windows.show([.window("Letter", [.button("Preview").placed(x: 100, y: 100)])])
+            let buttonEl = try #require(recorderSuite.windows.state.withLock {
+                $0.parts.first { $0.value.title == "Preview" }?.key
+            })
+            recorderSuite.windows.state.withLock {
+                $0.elementPIDs[buttonEl] = FakeJobWindows.processID + 200
+            }
+            recorder.enqueueHardwareInput(.mouseDown(source: 0, point: CGPoint(x: 120, y: 110)), on: mac)
+            #expect(await !recorder.finishForReview(named: "Blocked Overlay", on: mac))
+
+            recorderSuite.windows.state.withLock { $0.elementPIDs.removeAll() }
+            #expect(recorder.start(on: mac))
+            recorder.enqueueHardwareInput(.mouseDown(source: 0, point: CGPoint(x: 120, y: 110)), on: mac)
+            #expect(await recorder.finishForReview(named: "Native Click", on: mac))
+            #expect(recorder.draft?.steps.map(\.action).contains(.press(name: "Preview")) == true)
+        }
+    }
+
     private func focusTextField(in recorderSuite: DesktopSkillRecorderTests, parts: [FakePart]) throws {
         recorderSuite.windows.show([.window("Letter", parts)])
         let element = try #require(recorderSuite.windows.state.withLock {

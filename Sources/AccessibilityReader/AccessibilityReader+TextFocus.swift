@@ -9,16 +9,22 @@ public extension AccessibilityReader {
         public let isOn: Bool?
     }
 
-    nonisolated func immediateClickTarget(at point: CGPoint, in front: FrontApp) -> ImmediateClickTarget? {
-        guard front.canAsk, (try? port.isFrontmost(front.processID)) == true,
-              var current = try? port.element(at: point),
-              port.processID(of: current) == front.processID else { return nil }
+    enum ImmediateClickCheck: Sendable {
+        case target(ImmediateClickTarget)
+        case unavailable
+        case rejected
+    }
+
+    nonisolated func immediateClickCheck(at point: CGPoint, in front: FrontApp) -> ImmediateClickCheck {
+        guard front.canAsk, (try? port.isFrontmost(front.processID)) == true else { return .rejected }
+        guard var current = try? port.element(at: point) else { return .unavailable }
+        guard port.processID(of: current) == front.processID else { return .rejected }
         var matched: ImmediateClickTarget?
         var reachedWindow = false
         for depth in 0 ..< 32 {
             guard port.processID(of: current) == front.processID,
-                  let part = try? port.windowPart(current) else { return nil }
-            if part.role == "AXWebArea" || WindowRules.isQuestion(part) { return nil }
+                  let part = try? port.windowPart(current) else { return .rejected }
+            if part.role == "AXWebArea" || WindowRules.isQuestion(part) { return .rejected }
             if matched == nil, depth < 4, part.isEnabled,
                let kind = Self.immediateKind(for: part) {
                 let isOn: Bool? = kind == .onOffSwitch
@@ -38,7 +44,15 @@ public extension AccessibilityReader {
             guard let parent = try? port.parent(of: current) else { break }
             current = parent
         }
-        return reachedWindow ? matched : nil
+        guard reachedWindow else { return .rejected }
+        return matched.map(ImmediateClickCheck.target) ?? .unavailable
+    }
+
+    nonisolated func immediateClickTarget(at point: CGPoint, in front: FrontApp) -> ImmediateClickTarget? {
+        guard case let .target(target) = immediateClickCheck(at: point, in: front) else {
+            return nil
+        }
+        return target
     }
 
     enum ImmediateFieldCheck: Equatable, Sendable {
