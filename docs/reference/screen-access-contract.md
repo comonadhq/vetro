@@ -20,7 +20,8 @@ This document gives the rules for the access of Vetro for Mac to the screen. ADR
 ## Check
 
 - `ScreenAccessCheck` takes one picture of 2 by 2 pixels. It reads, saves and sends nothing of it (`apps/HostMac/Security/ScreenAccessCheck.swift`).
-- It runs at Check Now and at Ask Again. The setup starts it by itself one time, after the click on Allow Screen Recording and the restart. There is no check each day.
+- It runs at Check Now and at Ask Again. The setup starts it by itself one time, after the click on Allow Screen Recording and the restart.
+- It also runs when a person opens the menu of Vetro, but only after the setup and with no Session. The switch must be on, with no picture from this day. A question of macOS then comes while a person is at the Mac. There is no other check each day.
 - One check runs at a time. With the switch off, none starts.
 - A check that fails says so in Permissions and in the setup, and only a click starts the next one. A check with no answer and no open question ends after 10 seconds, also when its question closed.
 - A check, the first picture of a Session and a look of Ask also look for a question. After 2 seconds with a new open question, the state says so. A later picture of a Session changes the state only when it works or macOS refuses it. Only a window of `UserNotificationCenter` that was not there before counts, also behind a password window. Vetro cannot read what it asks, so each text says "if it asks about Vetro and this screen".
@@ -32,6 +33,8 @@ This document gives the rules for the access of Vetro for Mac to the screen. ADR
 - A phone can ask for a display or a window during this wait, and it drops the number of its request after 5 seconds. For this reason, the Host sends the first answer after a late start also with no number (`apps/HostMac/State/HostSessionController+FirstPicture.swift`).
 - A choice of the phone wins over a first picture that still waits, but only when the Host can show it. Black Screens start with the first picture that works, also when the phone chose it. With no picture, the screens of the Mac stay normal.
 - The end of a Session also ends the state `question open` when its picture returns.
+- A Session with a refused picture stays open. When a check or a look of Ask then works, the Host sends the displays and starts the picture of this Session.
+- A phone that dropped the number of its request still follows a late answer with a newer picture, when it waits for no other answer.
 - A picture of a Session and a picture of Ask change the same state as the check. A list of windows is no picture, so it proves nothing.
 - When macOS asks, Ask says so. When macOS refused, Ask says so and gives Ask Again. It then does not say that it found nothing, and it takes no picture of the next button.
 
@@ -58,14 +61,16 @@ This document gives the rules for the access of Vetro for Mac to the screen. ADR
 | SCREEN-STATE-1 | `screen-access-law`, `screen-access-refusal`, `screen-access-switch`, `screen-access-saved`, `screen-check-line`, `screen-check-error` | `apps/HostMacTests/HostScreenAccessTests.swift` |
 | SCREEN-STATE-1 | `host-screen-refused`, `host-screen-proof`, `host-screen-saved`, `host-screen-failed`, `host-screen-silent`, `host-menu-sign` | `apps/HostMacTests/HostScreenAccessTests.swift` |
 | SCREEN-STATE-1 | `host-screen-question`, `host-screen-other`, `host-screen-gone`, `host-screen-beside`, `host-screen-no-check` | `apps/HostMacTests/HostScreenAccessTests.swift` |
+| SCREEN-STATE-1 | `host-screen-menu` | `apps/HostMacTests/HostSetupAfterwardsTests.swift` |
 | SCREEN-STATE-1 | `host-permissions-check` | `apps/HostMacTests/HostPermissionsPaneTests.swift` |
 | SCREEN-STATE-1 | `mac-prompt-screen-question` | `apps/HostMacTests/HostMacPromptTests.swift` |
 | SCREEN-STATE-1 | `host-window-screen` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
 | SCREEN-SETUP-1 | `host-setup-screen-check`, `host-setup-skipped-check` | `apps/HostMacTests/HostSetupTests.swift` |
 | SCREEN-SETUP-1 | `host-setup-look` | `apps/HostMacTests/HostSetupLookTests.swift` |
-| SCREEN-SETUP-1 | `host-screen-due` | `apps/HostMacTests/HostScreenAccessTests.swift` |
+| SCREEN-SETUP-1 | `host-screen-due`, `screen-check-picture` | `apps/HostMacTests/HostScreenAccessTests.swift` |
 | SCREEN-WELCOME-1 | `host-first-picture-limit`, `host-first-picture-time`, `host-first-picture-owed`, `host-first-picture-choice`, `host-first-picture-displays`, `host-first-picture-question`, `host-first-picture-black`, `host-first-picture-black-choice`, `host-first-picture-black-off`, `host-first-picture-window` | `apps/HostMacTests/HostFirstPictureTests.swift` |
-| SCREEN-WELCOME-1 | `host-first-picture-black-on`, `host-first-picture-black-none` | `apps/HostMacTests/HostFirstPictureTests.swift` |
+| SCREEN-WELCOME-1 | `host-first-picture-black-on`, `host-first-picture-black-none`, `host-first-picture-again` | `apps/HostMacTests/HostFirstPictureTests.swift` |
+| SCREEN-WELCOME-1 | `client-late-surface` | `apps/ClientAppleTests/ClientLateSurfaceTests.swift` |
 | SCREEN-WELCOME-1 | `host-display-set-welcome` | `apps/HostMacTests/HostDisplaySetTests.swift` |
 | SCREEN-ASK-1 | `host-ask-screen`, `host-ask-proof`, `host-ask-question` | `apps/HostMacTests/AskScreenTests.swift` |
 | SCREEN-ASK-1 | `host-ask-label-refusal`, `host-ask-label-model`, `host-ask-label-again` | `apps/HostMacTests/DesktopButtonLabelsTests.swift` |

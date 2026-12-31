@@ -395,7 +395,8 @@ func makeRemoteSetupHost(
     cloudflareConfigStore: HostCloudflareConfigStore? = nil,
     accessibilityChecker: any AccessibilityPermissionChecking = StubAccessibilityChecker(trusted: true),
     screenRecordingChecker: any ScreenRecordingPermissionChecking = StubScreenRecordingChecker(granted: true),
-    agentHookServices: HostAgentHookServices = .temporary()
+    agentHookServices: HostAgentHookServices = .temporary(),
+    lanAddressResolver: @escaping @Sendable () -> String? = { "192.168.1.42" }
 ) -> HostSessionController {
     HostSessionController(
         hostStaticKey: NoisePrivateKey(),
@@ -404,7 +405,7 @@ func makeRemoteSetupHost(
         peerStore: peerStore,
         accessibilityChecker: accessibilityChecker,
         screenRecordingChecker: screenRecordingChecker,
-        lanAddressResolver: { "192.168.1.42" },
+        lanAddressResolver: lanAddressResolver,
         hostTailnet: hostTailnet,
         tailnetSettings: tailnetSettings,
         sharingSettings: sharingSettings,

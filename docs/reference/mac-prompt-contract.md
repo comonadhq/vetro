@@ -44,6 +44,7 @@ This document gives the rules for the prompts of macOS during a Session and whil
 |---|---|---|
 | PROMPT-1 | `host-mac-prompt`, `host-mac-prompt-approval` | `apps/HostMacTests/HostMacPromptTests.swift`, `apps/HostMacTests/HostMacPromptApprovalTests.swift` |
 | PROMPT-2 | `mac-prompt-owner`, `mac-prompt-signature`, `mac-prompt-limit`, `mac-prompt-limit-below`, `mac-prompt-protected`, `mac-prompt-own` | `apps/HostMacTests/HostMacPromptTests.swift` |
+| PROMPT-2 | `mac-prompt-behind` | `apps/HostMacTests/HostMacPromptReturnTests.swift` |
 | PROMPT-3 | `client-mac-prompt`, `client-mac-prompt-order`, `client-mac-prompt-spoken` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |
 | PROMPT-4 | `mac-prompt-wire`, `password-fill-protocol` | `Tests/CoreProtocolTests/InputBlockReasonTests.swift`, `Tests/CoreProtocolTests/PasswordFillProtocolTests.swift` |
 

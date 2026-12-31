@@ -379,7 +379,7 @@ struct AskSetupGuide: View {
         .kitWindow(width: 560, height: 484)
         .task {
             repeat {
-                await mac.lookAtPermissions(alsoInANewStart: false)
+                await mac.lookAtPermissions(alsoInANewStart: true)
                 access = mac.accessibilityPermission == .allowed
                 screen = mac.screenRecordingPermission == .allowed
                 microphone = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized

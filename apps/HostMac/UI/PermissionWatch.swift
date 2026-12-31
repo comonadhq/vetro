@@ -7,7 +7,7 @@ private struct PermissionWatch: ViewModifier {
         content.task {
             await controller.recheckPermissions()
             while await (try? Task.sleep(for: .seconds(1))) != nil {
-                await controller.lookAtPermissions(alsoInANewStart: false)
+                await controller.lookAtPermissions(alsoInANewStart: true)
             }
         }
     }

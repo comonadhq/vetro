@@ -304,6 +304,7 @@ struct HostRemoteSetupState {
     var status: TailnetNodeStatus?
     var visiblePages = 0
     var hasStalled = false
+    var isStoppedByTheOwner = false
     var signInPage: TailnetSignInPage = .notAsked
     var lastJoin: TailnetJoin?
     var signOutConfirmation: TailnetSignOutConfirmation?

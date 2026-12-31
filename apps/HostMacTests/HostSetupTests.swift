@@ -227,16 +227,6 @@ struct HostSetupTests {
         await host.stopHosting()
     }
 
-    @Test("The window goes to the right edge while System Settings is open [control:host-setup-place]")
-    func windowStaysBesideSystemSettings() {
-        let visible = NSRect(x: 0, y: 40, width: 1470, height: 880)
-        let window = NSSize(width: 780, height: 560)
-        #expect(setupWindowOrigin(window: window, visible: visible, isBesideSettings: false) == NSPoint(x: 345, y: 200))
-        #expect(setupWindowOrigin(window: window, visible: visible, isBesideSettings: true) == NSPoint(x: 690, y: 200))
-        let small = NSRect(x: 100, y: 0, width: 700, height: 500)
-        #expect(setupWindowOrigin(window: window, visible: small, isBesideSettings: true) == NSPoint(x: 100, y: 0))
-    }
-
     @Test("A closed setup window ends the code and its listener, and the setup stays open [control:host-setup-close]")
     func closedWindowEndsTheCode() async {
         let host = makeSetupHost(settings: .inMemory())
@@ -286,9 +276,14 @@ struct HostSetupTests {
         let host = makeSetupHost(settings: .inMemory())
         let store = makeTestLifecycleStore()
         let delegate = HostApplicationDelegate()
+        delegate.environment = [:]
+        delegate.signInFolderParent = FileManager.default.temporaryDirectory
+            .appending(path: "vetro-launch-\(UUID().uuidString)")
+        delegate.lifecycleStore = store
         delegate.controller = host
+        #expect(window(isSetup) == nil)
 
-        delegate.setupWindow.follow(host, lifecycleStore: store)
+        delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
         #expect(window(isSetup) != nil)
         #expect(host.sharing.settings.setupProgress == .open)
         #expect(NSApplication.shared.activationPolicy() == .regular)
@@ -304,7 +299,7 @@ struct HostSetupTests {
         #expect(window(isSetup) == nil)
         try await waitUntilMain { window(isSettings) != nil }
         window(isSettings)?.close()
-        await host.stopHosting()
+        await host.shutdownForTermination()
     }
 
     @Test("An open setup comes back by itself, and Settings stays closed [control:host-setup-return]")
@@ -351,5 +346,17 @@ struct HostSetupTests {
         )
         host.sharing.devices = .loaded(count: 0)
         return host
+    }
+}
+
+extension HostSetupTests {
+    @Test("The window goes to the right edge while System Settings is open [control:host-setup-place]")
+    func windowStaysBesideSystemSettings() {
+        let visible = NSRect(x: 0, y: 40, width: 1470, height: 880)
+        let window = NSSize(width: 780, height: 560)
+        #expect(setupWindowOrigin(window: window, visible: visible, isBesideSettings: false) == NSPoint(x: 345, y: 200))
+        #expect(setupWindowOrigin(window: window, visible: visible, isBesideSettings: true) == NSPoint(x: 690, y: 200))
+        let small = NSRect(x: 100, y: 0, width: 700, height: 500)
+        #expect(setupWindowOrigin(window: window, visible: small, isBesideSettings: true) == NSPoint(x: 100, y: 0))
     }
 }

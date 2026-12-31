@@ -80,6 +80,7 @@ Add a function in three steps:
 | MACHOME-2 | `host-function-search` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-3 | `host-menu-links` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-3 | `host-setup-view-only` | `apps/HostMacTests/HostSetupTests.swift` |
+| MACHOME-3 | `host-function-shown-row` | `apps/HostMacTests/HostSetupAfterwardsTests.swift` |
 | MACHOME-4 | `host-pair-route` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-5 | `host-problem-text`, `host-internal-names` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-5 | `host-tunnel-causes`, `host-tunnel-address`, `host-tunnel-token`, `host-tunnel-command`, `host-tunnel-stop` | `apps/HostMacTests/HostErrorPlacementTests.swift` |

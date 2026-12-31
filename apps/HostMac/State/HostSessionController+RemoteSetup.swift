@@ -147,7 +147,8 @@ extension HostSessionController {
 
     func followTailscaleWait() {
         let isOnTheWay = switch remoteSetup.nodeState {
-        case .stopped, .starting: true
+        case .stopped: !remoteSetup.isStoppedByTheOwner
+        case .starting: true
         case .signedOut, .awaitingLogin, .awaitingApproval, .running, .failed: false
         }
         guard isHosting, tailnetSettings.hasStoredSignIn, isOnTheWay else {
@@ -226,6 +227,7 @@ extension HostSessionController {
             await resetTailnetAndSignIn()
         case .cancel:
             remoteSetup.signInPage = .notAsked
+            remoteSetup.isStoppedByTheOwner = true
             await stopTailnetServing()
         case .openAdminConsole:
             if let adminConsole = tailnetDeviceAdminURL {
@@ -317,6 +319,7 @@ extension HostSessionController {
         guard let tailnet = hostTailnet, let arbiter = sessionArbiter, tailnetRelayServer == nil else {
             return
         }
+        remoteSetup.isStoppedByTheOwner = false
         let relayServer = HostQuicServer(arbiter: arbiter, tailnetRelay: tailnet)
         tailnetRelayServer = relayServer
         let relayPort: UInt16

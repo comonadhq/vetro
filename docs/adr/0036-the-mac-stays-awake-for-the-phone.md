@@ -48,7 +48,7 @@ law  L3 AP1 no hold runs for nobody   check: tla AwakeOnPower.NoHoldForNobody
 
 - A Mac with the switch on uses more energy.
 - The Session Hold does not change. Both holds can be active together.
-- Each text about the way from outside says that the Mac must be awake.
+- The last page of the setup and Remote Access say that the Mac must be awake.
 
 ## Alternatives considered
 

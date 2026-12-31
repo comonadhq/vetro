@@ -48,7 +48,9 @@ enum AskScreen {
 extension HostSessionController {
     func noteAskLook(_ result: ScreenCheckResult, isPicture: Bool) {
         switch result {
-        case .worked where isPicture: noteScreenWorked()
+        case .worked where isPicture:
+            noteScreenWorked()
+            Task { await showThePictureInTheSession() }
         case .refused: noteScreenRefused()
         case .worked, .failed: noteScreen(.captureEnded)
         }

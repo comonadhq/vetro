@@ -91,7 +91,7 @@ func hostSetupPage(for facts: HostSetupFacts) -> HostSetupPage? {
     if pairedDevices == 0 {
         return facts.isSharing ? .scan : .explainCode
     }
-    let canTry = facts.hasSession && facts.control == .allowed && !facts.isViewOnly
+    let canTry = facts.hasSession && facts.screen.proof != nil && facts.control == .allowed && !facts.isViewOnly
     return canTry && !facts.hasPracticed && !facts.hasActedOnWays ? .tryIt : .homeAndAway
 }
 

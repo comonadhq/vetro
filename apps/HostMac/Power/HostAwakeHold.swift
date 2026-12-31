@@ -41,7 +41,11 @@ final class SystemPowerSourceObserver: HostPowerSourceObserving {
         else {
             return false
         }
-        return kind == kIOPMACPowerKey
+        return Self.isMains(kind)
+    }
+
+    nonisolated static func isMains(_ kind: String) -> Bool {
+        kind == kIOPMACPowerKey
     }
 
     func startObserving(onChange: @escaping @MainActor () -> Void) {

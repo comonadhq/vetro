@@ -50,6 +50,12 @@ struct HostMacPromptApprovalTests {
         #expect(inspected.denyButtonTitle == "Don’t Allow")
 
         #expect(SystemMacPromptInspector.buildApproval(open: open, texts: [], buttons: []) == nil)
+        for texts in [[], [" ", ""]] {
+            #expect(SystemMacPromptInspector.buildApproval(open: open, texts: texts, buttons: [
+                PromptButtonCandidate(title: "Allow", frame: nil, isDefault: true, isCancel: false),
+                PromptButtonCandidate(title: "Don’t Allow", frame: nil, isDefault: false, isCancel: true)
+            ]) == nil)
+        }
         #expect(SystemMacPromptInspector.buildApproval(
             open: open,
             texts: ["Ambiguous"],
@@ -427,7 +433,7 @@ private final class LivePromptFinder: MacPromptFinding {
     func openPrompt() -> OpenMacPrompt? { current.withLock { $0 } }
 }
 
-private final class FakePromptInspector: MacPromptInspecting {
+final class FakePromptInspector: MacPromptInspecting {
     private struct State {
         var decisions: [ApprovalDecision] = []
         var inspectCount = 0

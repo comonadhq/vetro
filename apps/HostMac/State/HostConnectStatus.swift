@@ -379,6 +379,8 @@ extension HostSessionController {
             return .unreadable
         case .awaitingApproval:
             return .waitsForTheOwner
+        case .stopped where remoteSetup.isStoppedByTheOwner:
+            return .stopped
         case .stopped, .starting:
             return remoteSetup.hasStalled ? .noAnswer : .none
         case .signedOut(.notSignedIn), .awaitingLogin(_, reason: .notSignedIn):

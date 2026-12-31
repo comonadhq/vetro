@@ -91,6 +91,14 @@ extension HostSessionController {
         }
     }
 
+    func showThePictureInTheSession() async {
+        guard isScreenRecordingUnavailable, let sessionID = activeSessionID, let host = sessionArbiter else {
+            return
+        }
+        await pushLatestDisplays(sessionID: sessionID, on: host)
+        await restartCaptureAfterUnlock(sessionID: sessionID, on: host)
+    }
+
     private func sendLateFirstPicture(
         from start: HostFirstPictureStart,
         sessionID: UUID,

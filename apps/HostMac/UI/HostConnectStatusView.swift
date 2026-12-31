@@ -40,18 +40,7 @@ struct HostConnectStatusView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("host.connectStatus")
-        .confirmationDialog(
-            "Start again with a new key?",
-            isPresented: $isAskingToStartAgain,
-            titleVisibility: .visible
-        ) {
-            Button("Start Again", role: .destructive) {
-                Task { await controller.startAgainWithANewKey() }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Each device that you paired with this Mac must pair again.")
-        }
+        .asksToStartAgain(controller, isPresented: $isAskingToStartAgain)
         .task {
             await refresh()
         }
@@ -66,6 +55,7 @@ struct HostConnectStatusView: View {
     private func refresh() async {
         lifecycleStore.refreshLaunchAtStartupStatus()
         await controller.recheckPermissions()
+        await controller.lookAtPermissions(alsoInANewStart: true)
     }
 
     private func signIn(with action: RemoteSetupAction) {
@@ -96,6 +86,19 @@ struct HostConnectStatusView: View {
         case .openNetworkSettings, .openLocalNetwork, .allowScreenRecording, .openScreenRecording, .checkScreen,
              .askForScreenAgain, .restartVetro, .openAccessibility, .openLoginItems:
             controller.takePermissionStep(step)
+        }
+    }
+}
+
+extension View {
+    func asksToStartAgain(_ controller: HostSessionController, isPresented: Binding<Bool>) -> some View {
+        confirmationDialog("Start again with a new key?", isPresented: isPresented, titleVisibility: .visible) {
+            Button("Start Again", role: .destructive) {
+                Task { await controller.startAgainWithANewKey() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Each device that you paired with this Mac must pair again.")
         }
     }
 }

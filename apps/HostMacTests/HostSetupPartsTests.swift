@@ -106,6 +106,43 @@ struct HostSetupPartsTests {
         #expect(ContinuousClock.now - start < .seconds(3))
         let missing = URL(filePath: "/nonexistent/VetroKeeper")
         #expect(await HostKeeperCall(executableURL: missing).status(of: .readScreenAccess) == nil)
+        let source = try #require(HostSources.load(from: "HostKeeper").files["main.swift"])
+        #expect(source.contains("exit(CGPreflightScreenCaptureAccess() ? EXIT_SUCCESS : EXIT_FAILURE)"))
+        #expect(!source.contains("CGRequestScreenCaptureAccess"))
+    }
+
+    @Test("A move opens only a copy with the own signature, also one that the person made [control:host-app-mover]")
+    func moveOpensOnlyAnOwnCopy() async {
+        let app = URL(filePath: "/Applications/VetroHost.app", directoryHint: .isDirectory)
+        struct Row {
+            let move: HostAppMove
+            let isOwn: Bool
+            let canCopy: Bool
+            let steps: [String]
+        }
+        let rows = [
+            Row(move: .openInstalled(app), isOwn: true, canCopy: false, steps: ["open"]),
+            Row(move: .openInstalled(app), isOwn: false, canCopy: true, steps: []),
+            Row(move: .copy(to: app), isOwn: false, canCopy: true, steps: ["copy", "open"]),
+            Row(move: .copy(to: app), isOwn: false, canCopy: false, steps: ["copy"]),
+            Row(move: .copy(to: app), isOwn: true, canCopy: false, steps: ["open"])
+        ]
+        for row in rows {
+            var steps: [String] = []
+            let mover = HostAppMover(
+                isOwn: { $0 == app && row.isOwn },
+                copy: { _ in
+                    steps.append("copy")
+                    return row.canCopy
+                },
+                open: { opened in
+                    steps.append(opened == app ? "open" : "other")
+                    return true
+                }
+            )
+            #expect(await mover.perform(row.move) == (row.steps.last == "open"), "\(row)")
+            #expect(steps == row.steps, "\(row)")
+        }
     }
 
     @Test("A copy with a wrong signature stays nowhere, and a good one loses the download mark [control:host-app-copy]")
@@ -176,6 +213,33 @@ struct HostSetupPartsTests {
         #expect(host.tailscaleReach == .stopped)
     }
 
+    @Test(
+        "A sign-in that the owner stopped shows no green line and blames no network [control:host-tailscale-cancelled]"
+    )
+    func cancelledTailscaleSaysThatItStopped() async throws {
+        let page = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
+        let clock = HostManualClock()
+        let settings = makePrivateHostTailnetSettings()
+        settings.setHasStoredSignIn(true)
+        let host = makeRemoteSetupHost(
+            hostTailnet: nil,
+            tailnetSettings: settings,
+            sharingSettings: .inMemory(wish: .on),
+            remoteSetupClock: clock
+        )
+        try await host.startHosting(port: 0)
+        defer { Task { await host.stopHosting() } }
+        host.applyTailnetNodeState(.awaitingLogin(page, reason: .keyExpired))
+        #expect(host.tailscaleReach == .ended)
+
+        await host.performRemoteSetupAction(.cancel)
+        host.applyTailnetNodeState(.stopped)
+
+        #expect(host.tailscaleReach == .stopped)
+        #expect(host.needsOwnerInTheMenuBar)
+        #expect(host.tailscaleWaitTask == nil)
+    }
+
     @Test("Only a saved protection ends the warning of a tunnel, not a typed one [control:host-tunnel-warning]")
     func typedValuesDoNotProtectATunnel() async throws {
         let host = makeRemoteSetupHost(hostTailnet: nil)
@@ -211,6 +275,20 @@ struct HostSetupPartsTests {
         #expect(host.sharing.setup.isOpen)
         #expect(host.sharing.setup.isLoginItemRefused)
         await host.finishSetup(with: store)
+        #expect(!host.sharing.setup.isOpen)
+    }
+
+    @Test("After a refusal and a yes, Done still follows the switch [control:host-setup-login-off]")
+    func doneFollowsTheSwitchAfterARefusal() async {
+        let host = makeRemoteSetupHost(hostTailnet: nil)
+        await host.finishSetup(with: makeTestLifecycleStore(startsWithMac: RefusingStartupManager()))
+        #expect(host.sharing.setup.isLoginItemRefused)
+
+        let item = InertLaunchAtStartupManager(status: .enabled)
+        host.sharing.setup.startsAtSignIn = false
+        await host.finishSetup(with: makeTestLifecycleStore(startsWithMac: item))
+
+        #expect(!item.status.isEnabled)
         #expect(!host.sharing.setup.isOpen)
     }
 

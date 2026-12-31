@@ -87,11 +87,13 @@ This document gives the rules for the setup, the start, the sharing and the stat
 |---|---|---|
 | SELF-SETUP-1 | `host-setup-page`, `host-setup-rail`, `host-setup-open`, `host-app-place`, `host-app-move` | `apps/HostMacTests/HostSetupPageTests.swift` |
 | SELF-SETUP-1 | `host-setup-code`, `host-setup-done`, `host-setup-skip`, `host-setup-texts`, `host-setup-close` | `apps/HostMacTests/HostSetupTests.swift` |
-| SELF-SETUP-1 | `host-setup-tailscale`, `host-remote-pages`, `host-local-network`, `host-local-network-news`, `host-setup-login-item` | `apps/HostMacTests/HostSetupPartsTests.swift` |
+| SELF-SETUP-1 | `host-setup-tailscale`, `host-remote-pages`, `host-local-network`, `host-local-network-news`, `host-setup-login-item`, `host-setup-login-off`, `host-tailscale-cancelled` | `apps/HostMacTests/HostSetupPartsTests.swift` |
+| SELF-SETUP-1 | `host-setup-one-primary`, `host-setup-other-code`, `host-setup-no-listener`, `host-pair-network-back` | `apps/HostMacTests/HostSetupAfterwardsTests.swift` |
+| SELF-SETUP-2 | `host-setup-later-restart` | `apps/HostMacTests/HostSetupAfterwardsTests.swift` |
 | SELF-SETUP-2 | `host-setup-return`, `host-setup-live-check`, `host-setup-place`, `host-setup-window` | `apps/HostMacTests/HostSetupTests.swift` |
 | SELF-SETUP-2 | `host-keeper-jobs`, `host-keeper-reopen`, `host-keeper-screen` | `apps/HostMacTests/HostSetupPartsTests.swift` |
-| SELF-MOVE-1 | `host-app-copy`, `host-app-own` | `apps/HostMacTests/HostSetupPartsTests.swift` |
-| SELF-AWAKE-1 | `host-awake-rule`, `host-awake-hold`, `host-awake-offer` | `apps/HostMacTests/HostAwakeHoldTests.swift` |
+| SELF-MOVE-1 | `host-app-copy`, `host-app-own`, `host-app-mover` | `apps/HostMacTests/HostSetupPartsTests.swift` |
+| SELF-AWAKE-1 | `host-awake-rule`, `host-awake-hold`, `host-awake-offer`, `host-awake-power` | `apps/HostMacTests/HostAwakeHoldTests.swift` |
 | SELF-SHARE-1 | `host-share-goal`, `host-share-launch`, `host-share-owner-stop`, `host-share-read-retry`, `host-share-view-only`, `host-view-only-returns` | `apps/HostMacTests/HostSharingTests.swift` |
 | SELF-SHARE-1 | `host-share-failed-update` | `apps/HostMacTests/HostRemoteUpdateRelaunchTests.swift` |
 | SELF-SHARE-1 | `host-cf-network-return`, `host-cf-tunnel-stays-off` | `apps/HostMacTests/HostCloudflareTeardownTests.swift` |

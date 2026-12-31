@@ -155,7 +155,7 @@ extension HostSessionController {
                     return await self.executeMacPromptDecision(.approved, inspected: inspected, isInTime: isInTime)
                 }
             )
-            if Self.marksMacPromptDelivered(outcome) {
+            if !Task.isCancelled, Self.marksMacPromptDelivered(outcome) {
                 self.deliveredMacPromptWindow = open.window
             }
         }

@@ -1,6 +1,28 @@
 import AppKit
 import Foundation
 
+struct HostAppMover {
+    let isOwn: (URL) async -> Bool
+    let copy: (URL) async -> Bool
+    let open: @MainActor (URL) -> Bool
+
+    @MainActor
+    func perform(_ move: HostAppMove) async -> Bool {
+        switch move {
+        case let .openInstalled(app):
+            guard await isOwn(app) else {
+                return false
+            }
+            return open(app)
+        case let .copy(app):
+            if await !isOwn(app), await !copy(app) {
+                return false
+            }
+            return open(app)
+        }
+    }
+}
+
 struct HostSetupServices {
     var place = HostAppPlace.applications
     var readScreenAccessInANewStart: @Sendable () async -> Bool = { false }
@@ -30,18 +52,12 @@ struct HostSetupServices {
             readScreenAccessInANewStart: { await call.status(of: .readScreenAccess) == EXIT_SUCCESS },
             reopen: { quit(after: call, opening: bundle.bundleURL) },
             move: { move in
-                switch move {
-                case let .openInstalled(copy):
-                    guard await HostAppCopy.isOwn(copy) else {
-                        return false
-                    }
-                    return quit(after: call, opening: copy)
-                case let .copy(target):
-                    guard await HostAppCopy.make(of: bundle.bundleURL, at: target) else {
-                        return false
-                    }
-                    return quit(after: call, opening: target)
-                }
+                let mover = HostAppMover(
+                    isOwn: { await HostAppCopy.isOwn($0) },
+                    copy: { await HostAppCopy.make(of: bundle.bundleURL, at: $0) },
+                    open: { quit(after: call, opening: $0) }
+                )
+                return await mover.perform(move)
             }
         )
     }

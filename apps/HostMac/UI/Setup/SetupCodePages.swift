@@ -34,14 +34,21 @@ struct SetupScanPage: View {
     let controller: HostSessionController
     @State private var request = PairingCodeRequest()
     @State private var hasWaitedForTheAnswer = false
+    @State private var isAskingToStartAgain = false
 
     var body: some View {
         SetupStage(title: HostSetupPage.scan.title) {
             SetupSkippedLines(controller: controller)
-            if controller.shownDevices.isReadable {
-                PairingCodeColumns(controller: controller, request: $request, networkQuestion: question)
-            } else {
+            if !controller.shownDevices.isReadable {
                 KitErrorText(text: controller.emptyDevicesLine)
+                if controller.shownDevices == .keyMissing {
+                    Button(HostConnectStep.startAgain.title) { isAskingToStartAgain = true }
+                        .buttonStyle(.kit())
+                }
+            } else if !controller.isHosting, let reason = controller.errorMessage(in: .hosting) {
+                KitErrorText(text: reason)
+            } else {
+                PairingCodeColumns(controller: controller, request: $request, networkQuestion: question)
             }
         } quiet: {
             EmptyView()
@@ -49,6 +56,7 @@ struct SetupScanPage: View {
             EmptyView()
         }
         .keepsPairingCode(of: controller, request: $request)
+        .asksToStartAgain(controller, isPresented: $isAskingToStartAgain)
         .onDisappear {
             Task { await controller.endSharingSetupWork(.pairing) }
         }

@@ -93,13 +93,12 @@ extension HostSessionController {
     }
 
     func finishSetup(with lifecycleStore: HostAppLifecycleStore) async {
-        if !sharing.setup.isLoginItemRefused {
-            lifecycleStore.setLaunchAtStartup(sharing.setup.startsAtSignIn)
-            let isWanted = sharing.setup.startsAtSignIn
-            sharing.setup.isLoginItemRefused = isWanted && !lifecycleStore.isLaunchAtStartupEnabled
-            guard !sharing.setup.isLoginItemRefused else {
-                return
-            }
+        let wasRefused = sharing.setup.isLoginItemRefused
+        let isWanted = sharing.setup.startsAtSignIn
+        lifecycleStore.setLaunchAtStartup(isWanted)
+        sharing.setup.isLoginItemRefused = isWanted && !lifecycleStore.isLaunchAtStartupEnabled
+        guard wasRefused || !sharing.setup.isLoginItemRefused else {
+            return
         }
         await finishSetup()
     }
@@ -120,6 +119,9 @@ extension HostSessionController {
     }
 
     func setupWindowDidClose() async {
+        guard setupOwnsPairing else {
+            return
+        }
         dismissPairingOffer()
         await endSharingSetupWork(.pairing)
     }
@@ -140,7 +142,10 @@ extension HostSessionController {
         if readControlPermission() != accessibilityPermission {
             await recheckPermissions()
         }
-        guard alsoInANewStart, setupPage == .showScreen(.switchOff(.asked)) else {
+        let isWaiting = sharing.setup.isOpen
+            ? setupPage == .showScreen(.switchOff(.asked))
+            : sharing.screen == .switchOff(.asked)
+        guard alsoInANewStart, isWaiting else {
             return
         }
         let isGranted = await sharing.setup.services.readScreenAccessInANewStart()

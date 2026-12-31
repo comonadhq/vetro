@@ -32,6 +32,7 @@ private struct PairingCodeWork: ViewModifier {
         content
             .task(id: key) {
                 request.isMaking = true
+                request.failure = nil
                 do {
                     try await controller.keepPairingOfferFresh(preferredMode: request.mode)
                 } catch {
@@ -59,6 +60,7 @@ private struct PairingCodeWork: ViewModifier {
     private var key: String {
         [
             "\(controller.isHosting)",
+            "\(controller.sharing.hasNetwork)",
             "\(controller.pairingOfferRenewalCount)",
             controller.busyPairingLine == nil ? "free" : "busy",
             request.mode.map(String.init(describing:)) ?? "initial",

@@ -43,6 +43,7 @@ struct HostMenuBarView: View {
         .background(palette.canvas.color)
         .tint(KitTint.blue.color)
         .modifier(VetroOptics())
+        .task { await controller.checkScreenFromTheMenu() }
     }
 
     private var showsControls: Bool {

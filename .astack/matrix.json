@@ -692,7 +692,10 @@
     "apps/HostMacTests/HostFirstPictureTests.swift",
     "apps/HostMacTests/AskScreenTests.swift",
     "apps/HostMacTests/DesktopButtonLabelsTests.swift",
-    "apps/HostMacTests/HostSetupLookTests.swift"
+    "apps/HostMacTests/HostSetupLookTests.swift",
+    "apps/HostMacTests/HostSetupAfterwardsTests.swift",
+    "apps/HostMacTests/HostMacPromptReturnTests.swift",
+    "apps/ClientAppleTests/ClientLateSurfaceTests.swift"
   ],
   "links": [
     {
@@ -2875,7 +2878,13 @@
         "host-local-network-news",
         "host-setup-login-item",
         "local-network-news",
-        "local-network-handler"
+        "local-network-handler",
+        "host-setup-login-off",
+        "host-tailscale-cancelled",
+        "host-setup-one-primary",
+        "host-setup-other-code",
+        "host-setup-no-listener",
+        "host-pair-network-back"
       ]
     },
     {
@@ -3655,7 +3664,12 @@
         "host-black-late-view-only",
         "host-black-no-screen",
         "host-black-setting",
-        "host-black-last-choice"
+        "host-black-last-choice",
+        "host-first-picture-black",
+        "host-first-picture-black-choice",
+        "host-first-picture-black-off",
+        "host-first-picture-black-on",
+        "host-first-picture-black-none"
       ]
     },
     {
@@ -5593,7 +5607,8 @@
         "mac-prompt-limit",
         "mac-prompt-limit-below",
         "mac-prompt-protected",
-        "mac-prompt-own"
+        "mac-prompt-own",
+        "mac-prompt-behind"
       ]
     },
     {
@@ -5724,7 +5739,8 @@
       "criterion": "MACHOME-3",
       "controls": [
         "host-menu-links",
-        "host-setup-view-only"
+        "host-setup-view-only",
+        "host-function-shown-row"
       ]
     },
     {
@@ -6977,14 +6993,16 @@
         "host-setup-window",
         "host-keeper-jobs",
         "host-keeper-reopen",
-        "host-keeper-screen"
+        "host-keeper-screen",
+        "host-setup-later-restart"
       ]
     },
     {
       "criterion": "SELF-MOVE-1",
       "controls": [
         "host-app-copy",
-        "host-app-own"
+        "host-app-own",
+        "host-app-mover"
       ]
     },
     {
@@ -6992,7 +7010,8 @@
       "controls": [
         "host-awake-rule",
         "host-awake-hold",
-        "host-awake-offer"
+        "host-awake-offer",
+        "host-awake-power"
       ]
     },
     {
@@ -7017,7 +7036,8 @@
         "host-screen-gone",
         "host-window-screen",
         "host-screen-beside",
-        "mac-prompt-screen-question"
+        "mac-prompt-screen-question",
+        "host-screen-menu"
       ]
     },
     {
@@ -7026,7 +7046,8 @@
         "host-setup-screen-check",
         "host-setup-skipped-check",
         "host-screen-due",
-        "host-setup-look"
+        "host-setup-look",
+        "screen-check-picture"
       ]
     },
     {
@@ -7044,7 +7065,9 @@
         "host-first-picture-black-on",
         "host-first-picture-black-none",
         "host-first-picture-window",
-        "host-display-set-welcome"
+        "host-display-set-welcome",
+        "host-first-picture-again",
+        "client-late-surface"
       ]
     },
     {

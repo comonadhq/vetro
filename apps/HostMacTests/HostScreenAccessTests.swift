@@ -106,6 +106,18 @@ struct HostScreenAccessTests {
         #expect(ScreenAccessCheck.result(of: CocoaError(.userCancelled)) == .failed)
         #expect(ScreenAccessCheck.result(of: NSError(domain: "other", code: refused.code)) == .failed)
     }
+
+    @Test("A list of displays proves nothing, only a picture does [control:screen-check-picture]")
+    func checkNeedsAPictureAfterTheList() async {
+        let refused = NSError(domain: SCStreamErrorDomain, code: SCStreamError.userDeclined.rawValue)
+        #expect(await ScreenAccessCheck(display: { 1 }, picture: { _ in }).take() == .worked)
+        #expect(await ScreenAccessCheck(display: { 1 }, picture: { _ in throw refused }).take() == .refused)
+        #expect(await ScreenAccessCheck(display: { 1 }, picture: { _ in throw CocoaError(.userCancelled) }).take()
+            == .failed)
+        #expect(await ScreenAccessCheck(display: { Int?.none }, picture: { _ in }).take() == .failed)
+        #expect(await ScreenAccessCheck(display: { () -> Int? in throw refused }, picture: { _ in }).take()
+            == .refused)
+    }
 }
 
 @Suite("Screen check of the Mac app", .timeLimit(.minutes(1)))

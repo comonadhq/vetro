@@ -9,9 +9,30 @@ enum ScreenCheckResult: Equatable, Sendable {
 }
 
 struct ScreenAccessCheck: Sendable {
-    static let live = Self(take: takeSmallPicture)
+    static let live = Self(display: firstDisplay, picture: takeSmallPicture)
 
     let take: @Sendable () async -> ScreenCheckResult
+
+    init(take: @escaping @Sendable () async -> ScreenCheckResult) {
+        self.take = take
+    }
+
+    init<Display>(
+        display: @escaping @Sendable () async throws -> sending Display?,
+        picture: @escaping @Sendable (sending Display) async throws -> Void
+    ) {
+        take = {
+            do {
+                guard let display = try await display() else {
+                    return .failed
+                }
+                try await picture(display)
+                return .worked
+            } catch {
+                return Self.result(of: error)
+            }
+        }
+    }
 
     static func result(of error: any Error) -> ScreenCheckResult {
         let error = error as NSError
@@ -20,24 +41,20 @@ struct ScreenAccessCheck: Sendable {
     }
 
     @concurrent
-    private static func takeSmallPicture() async -> ScreenCheckResult {
-        do {
-            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-            guard let display = content.displays.first else {
-                return .failed
-            }
-            let size = SCStreamConfiguration()
-            size.width = 2
-            size.height = 2
-            size.showsCursor = false
-            _ = try await SCScreenshotManager.captureImage(
-                contentFilter: SCContentFilter(display: display, excludingWindows: []),
-                configuration: size
-            )
-            return .worked
-        } catch {
-            return result(of: error)
-        }
+    private static func firstDisplay() async throws -> sending SCDisplay? {
+        try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true).displays.first
+    }
+
+    @concurrent
+    private static func takeSmallPicture(of display: sending SCDisplay) async throws {
+        let size = SCStreamConfiguration()
+        size.width = 2
+        size.height = 2
+        size.showsCursor = false
+        _ = try await SCScreenshotManager.captureImage(
+            contentFilter: SCContentFilter(display: display, excludingWindows: []),
+            configuration: size
+        )
     }
 }
 

@@ -33,7 +33,7 @@ This replaces the setup screen of ADR 0016 D1. The button tells the person that 
 
 ### D4. Only a click asks macOS
 
-The first click for Screen Recording only asks. A later click asks and opens the list. After that click and the restart, Vetro takes one tiny picture one time, because the person started this step. The step ends only when the picture worked (`docs/reference/screen-access-contract.md`). The click for control asks and opens the list together, because macOS shows no question there. A look at a switch never opens a question. A picture can open one, so each other picture check needs its own click.
+The first click for Screen Recording only asks. A later click asks and opens the list. After that click and the restart, Vetro takes one tiny picture one time, because the person started this step. The step ends only when the picture worked (`docs/reference/screen-access-contract.md`). The click for control asks and opens the list together, because macOS shows no question there. A look at a switch never opens a question. A picture can open one, so each other picture check needs its own click. A click on the menu bar icon counts as this click when no picture worked on this day. The person is then at the Mac.
 
 While the list is open, the window of Vetro moves to the right edge of the screen. It never comes in front of System Settings by itself.
 
@@ -43,7 +43,7 @@ Vetro says that a strong warning comes and what Vetro does with the access. It d
 
 ### D6. Two short jobs of `VetroKeeper` help with the restart
 
-- `screen-access` reads if a new start of Vetro has the screen, and it ends. Vetro starts it each second, but only on the page that waits for this answer.
+- `screen-access` reads if a new start of Vetro has the screen, and it ends. Vetro starts it each second, but only on a visible page that waits for this answer. After the setup, these pages are Permissions, the guide of Ask and the menu.
 - `reopen <path>` waits until its own Mac app has ended. Then it opens the app in front. It does nothing when another copy of Vetro runs already.
 
 ### D7. An app outside Applications moves itself only after a check of its signature

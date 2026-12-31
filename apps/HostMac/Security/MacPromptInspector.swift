@@ -138,12 +138,13 @@ final class SystemMacPromptInspector: MacPromptInspecting {
         texts: [String],
         buttons: [PromptButtonCandidate]
     ) -> InspectedMacPrompt? {
-        guard open.supportsRemoteDialogAction, !OwnNames.areIn(texts),
+        let cleanedTexts = deduplicatedNonEmpty(texts)
+        guard open.supportsRemoteDialogAction,
+              let firstText = cleanedTexts.first,
+              !OwnNames.areIn(texts),
               let selection = selectButtons(from: buttons)
         else { return nil }
-        let cleanedTexts = deduplicatedNonEmpty(texts)
-        let defaultTitle = open.prompt == .permission ? "macOS asks for permission." : "macOS shows a dialog."
-        let title = truncateUTF8(cleanedTexts.first ?? defaultTitle, maxBytes: MacPromptApproval.maxTitleBytes)
+        let title = truncateUTF8(firstText, maxBytes: MacPromptApproval.maxTitleBytes)
         let message = truncateUTF8(
             cleanedTexts.dropFirst().joined(separator: "\n"),
             maxBytes: MacPromptApproval.maxMessageBytes

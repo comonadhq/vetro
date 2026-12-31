@@ -167,12 +167,13 @@ extension WorkspaceStore {
         var answersDisplayRequest = false
         var refusesWantedWindow = false
         var wasOnlyThisDisplayRefused = false
-        if let requestID = outcome.requestID {
-            guard !retiredSurfaceRequestIDs.contains(requestID),
-                  displayFocusState.pendingRequestID == requestID
+        if let requestID = outcome.requestID, !answersPendingRequest(requestID) {
+            guard displayFocusState.pendingRequestID == nil,
+                  outcome.surfaceRevision > displayFocusState.lastNonZeroRevision ?? 0
             else {
                 return
             }
+        } else if outcome.requestID != nil {
             if case .configureVirtualDisplay(.some) = displayFocusState.pendingRequestKind {
                 answersDisplayRequest = true
             }
@@ -215,6 +216,10 @@ extension WorkspaceStore {
         }
         settleDeviceDisplay()
         performPendingAlertActionIfReady()
+    }
+
+    private func answersPendingRequest(_ requestID: UUID) -> Bool {
+        !retiredSurfaceRequestIDs.contains(requestID) && displayFocusState.pendingRequestID == requestID
     }
 
     func handleUnreadableAnswer(_ error: ProtocolError, token: UUID) async {

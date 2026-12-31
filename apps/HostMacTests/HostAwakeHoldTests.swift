@@ -55,6 +55,14 @@ struct HostAwakeHoldTests {
         #expect(mac.port.names.isEmpty)
     }
 
+    @Test("Only the power of a wall keeps the Mac awake [control:host-awake-power]")
+    func onlyMainsPowerCounts() {
+        #expect(["AC Power", "Battery Power", "UPS Power", "Off Line", ""].map(SystemPowerSourceObserver.isMains)
+            == [true, false, false, false, false])
+        #expect(HostPowerState(enableBonjour: true).source is SystemPowerSourceObserver)
+        #expect(HostPowerState(enableBonjour: false).source is InertPowerSourceObserver)
+    }
+
     @Test("The choice is off until a yes, and Vetro offers it one time [control:host-awake-offer]")
     func offerComesOneTime() async throws {
         let settings = HostSharingSettings.inMemory(wish: .on)

@@ -13,7 +13,7 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 ## What a person gets
 
 - Settings, General has the toggle Black Screens in a Session. It is off at first, and the choice stays.
-- With the toggle on, each Session that can control the Mac starts with black screens. A phone with an older app gets no message, and its Session also starts with black screens.
+- With the toggle on, the screens go black with the first picture of each Session that can control the Mac. With no picture, they stay normal (`docs/reference/screen-access-contract.md`). A phone with an older app gets no message, but its Session gets black screens in the same way.
 - The home on the phone is a switch in Windows, below `Only This Display`. Windows holds each function that changes what the displays of the Mac show.
 - While the screens are black, This Mac shows one line with the button Show Picture. The line is a state with a next step, so it is not a second home.
 - The light of the display stays on. The toggle and the switch say this.
@@ -89,7 +89,7 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 - Given a start, a change or a refusal, then 0 black pictures reach the phone [criterion:DARK-PICTURE-1].
 - Given an end of the Session, of the Mac app or of the helper, then the picture comes back [criterion:DARK-RETURN-1].
 - Given a person at the Mac, then the picture comes back at once and the Session continues [criterion:DARK-PERSON-1].
-- Given the toggle on, then each Session that can control the Mac starts with black screens, and View-Only changes nothing [criterion:DARK-START-1].
+- Given the toggle on, then the screens go black with the first picture of each controlling Session. View-Only changes nothing [criterion:DARK-START-1].
 - Given a Mac with no key or an older app, then 0 messages go out, and no control shows [criterion:DARK-OFFER-1].
 - Given a change on the Mac, then the line, the switch and the message on the phone follow it [criterion:DARK-PHONE-1].
 - Given black screens, then a click on one window, a finger on the picture and each window list ignore the helper [criterion:DARK-WINDOWS-1].
@@ -111,6 +111,7 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 | DARK-RETURN-1 | `host-black-crash` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
 | DARK-PERSON-1 | `host-black-person`, `host-black-person-wins`, `person-at-once`, `person-moves` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
 | DARK-START-1 | `host-black-view-only`, `host-black-late-view-only`, `host-black-no-screen`, `host-black-setting`, `host-black-last-choice` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
+| DARK-START-1 | `host-first-picture-black`, `host-first-picture-black-choice`, `host-first-picture-black-off`, `host-first-picture-black-on`, `host-first-picture-black-none` | `apps/HostMacTests/HostFirstPictureTests.swift` |
 | DARK-OFFER-1 | `black-screens-bytes`, `black-screens-direction` | `Tests/CoreProtocolTests/BlackScreensProtocolTests.swift` |
 | DARK-OFFER-1 | `host-black-gate`, `host-black-older-phone` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
 | DARK-OFFER-1 | `client-black-offer` | `apps/ClientAppleTests/ClientBlackScreensTests.swift` |
@@ -125,7 +126,7 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 - Nobody measured the function on a real Mac yet. No test makes a real window, changes a real picture or reads a real event.
 - The light of the display stays on, so the function saves almost no power.
 - The pointer of the Mac shows on the black screen.
-- The screens show the picture for a moment at the start of a Session, until the helper is ready. The same is true when `Only This Display` changes the screens.
+- The screens show the picture at the start of a Session, until the first picture is on the way and the helper is ready. With no answer to a question of macOS, this has no time limit. The same is true when `Only This Display` changes the screens.
 - The black window also covers the message Vetro Sharing Active on the Mac.
 - macOS can keep the window of a dead helper for a moment. Step 5 of the probe measures this time.
 - When Vetro for Mac hangs, the screens stay black until the person ends it or restarts the Mac. Control-Command-Q still shows the Lock Screen.

@@ -234,6 +234,27 @@ struct HostFirstPictureTests {
 }
 
 extension HostFirstPictureTests {
+    @Test("Ask Again gives an open Session its picture [control:host-first-picture-again]")
+    func laterCheckGivesTheSessionItsPicture() async throws {
+        let harness = try await start([Self.builtIn])
+        defer { Task { await harness.stop() } }
+        let controller = harness.controller
+        await harness.captureSource.holdNextStart(throwing: .screenRecordingPermissionDenied)
+        _ = try await sayHello(on: harness)
+        await harness.captureSource.releaseHeldStart()
+        #expect(try await harness.awaitNextSurfaceOutcome().surface == .unavailable(.screenRecordingDenied))
+        #expect(controller.sharing.screen == .refused)
+        #expect(try await !takesInput(harness))
+
+        controller.sharing.screenServices.check = ScreenAccessCheck { .worked }
+        await controller.checkScreen()
+
+        let picture = try await harness.awaitNextSurfaceOutcome()
+        #expect(picture.requestID == nil)
+        #expect(shownDisplay(picture)?.displayID == 1)
+        #expect(try await takesInput(harness))
+    }
+
     @Test("Black Screens wait for a late first picture [control:host-first-picture-black]")
     func blackScreensWaitForThePicture() async throws {
         var release: Task<Void, any Error>?

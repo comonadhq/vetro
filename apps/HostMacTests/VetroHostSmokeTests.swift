@@ -113,6 +113,7 @@ struct VetroHostSmokeTests {
         #expect(liveController.identityStore != nil)
         #expect(AskScreen.owner.mac === liveController)
         #expect(liveController.sharing.screenServices.check != nil)
+        #expect(liveController.sharing.setup.services.place != .applications)
         #expect((liveController.peerStore as? KeychainPeerStore) === livePeerStore)
         #expect((liveController.revokeMarkStore as? HostRevokeMarks) === liveRevokeStore)
         #expect(liveController.hostPublicKey == nil)

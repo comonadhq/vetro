@@ -95,7 +95,9 @@ extension HostSessionController {
             sharing.screenCheck = result == .failed ? .failed : .idle
         }
         switch result {
-        case .worked: noteScreenWorked()
+        case .worked:
+            noteScreenWorked()
+            await showThePictureInTheSession()
         case .refused: noteScreenRefused()
         case .failed: if isCurrent { noteScreen(.captureEnded) }
         }
@@ -111,6 +113,21 @@ extension HostSessionController {
         }
         sharing.settings.setIsScreenCheckDue(false)
         await checkScreen()
+    }
+
+    func checkScreenFromTheMenu() async {
+        guard !sharing.setup.isOpen, activeSessionID == nil, needsACheckToday else {
+            return
+        }
+        await checkScreen()
+    }
+
+    private var needsACheckToday: Bool {
+        switch sharing.screen {
+        case .switchOn: true
+        case let .works(proof): !Calendar.current.isDate(proof.takenAt, inSameDayAs: sharing.screenServices.now())
+        case .notChecked, .switchOff, .asking, .refused: false
+        }
     }
 
     func watchForTheScreenQuestion() -> Task<Void, Never> {

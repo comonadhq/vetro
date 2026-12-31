@@ -64,6 +64,12 @@ struct HostSetupPageTests {
             $0.hasSession = true
             $0.isViewOnly = true
         },
+        Row(testDescription: "a Session with no picture gets no practice", page: .homeAndAway) {
+            $0.pairedDevices = 1
+            $0.hasSession = true
+            $0.screen = .switchOff(.asked)
+            $0.skipped = [.screenRecording]
+        },
         Row(testDescription: "nobody read the devices yet", page: .readingDevices) { $0.pairedDevices = nil },
         Row(testDescription: "nobody read the devices yet, and sharing is on", page: .readingDevices) {
             $0.pairedDevices = nil
