@@ -96,6 +96,7 @@ extension WorkspaceStore {
         let wasLocked = macUnlockState.hostLockState?.isScreenLocked == true
         macUnlockState.hostLockState = state
         if state.isScreenLocked {
+            closeMicrophoneIfBlocked()
             cancelWindowCheck()
             cancelPendingPasswordFillFlow(clearNotice: false)
             clearPendingBiometricReconfirm(clearNotice: false)

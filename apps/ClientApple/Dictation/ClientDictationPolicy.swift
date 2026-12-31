@@ -4,6 +4,8 @@ import Foundation
 enum DictationCancellationReason: Equatable, Sendable {
     case userStopped
     case viewOnly
+    case blocked
+    case passwordField
     case backgrounded
     case privacyLocked
     case unfocused
@@ -23,7 +25,8 @@ enum DictationCancellationReason: Equatable, Sendable {
             case .assetUnavailable: DictationBackendError.onDeviceAssetUnavailable.userMessage
             case .unsupportedLocale: DictationBackendError.unsupportedLocale.userMessage
             case .audioUnavailable: DictationBackendError.analyzerFailed("").userMessage
-            case .userStopped, .backgrounded, .privacyLocked, .unfocused, .disconnected: ""
+            case .passwordField: "Vetro does not listen in a password field. Type it instead."
+            case .userStopped, .blocked, .backgrounded, .privacyLocked, .unfocused, .disconnected: ""
             }
         }
     }
@@ -48,6 +51,10 @@ enum ClientDictationState: Equatable, Sendable {
         case .idle, .failed:
             false
         }
+    }
+
+    var isMicrophoneOpen: Bool {
+        if case .listening = self { true } else { false }
     }
 
     var banner: ClientDictationBanner? {
@@ -87,6 +94,8 @@ struct ClientDictationPolicy: Equatable, Sendable {
     let isSceneActive: Bool
     let isPrivacyLocked: Bool
     let isWorkspaceFocused: Bool
+    let block: InputBlockReason?
+    let isPasswordField: Bool
 
     var blockingReason: DictationCancellationReason? {
         if !isConnected {
@@ -100,6 +109,12 @@ struct ClientDictationPolicy: Equatable, Sendable {
         }
         if !isEffectiveInputEnabled {
             return .viewOnly
+        }
+        if block != nil {
+            return .blocked
+        }
+        if isPasswordField {
+            return .passwordField
         }
         if !isWorkspaceFocused {
             return .unfocused

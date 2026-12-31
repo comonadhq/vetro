@@ -106142,6 +106142,65 @@
           }
         }
       }
+    },
+    "Vetro does not listen in a password field. Type it instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In einem Passwortfeld hört Vetro nicht zu. Gib es stattdessen ein."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro does not listen in a password field. Type it instead."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro no escucha en un campo de contraseña. Escríbela."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro n’écoute pas dans un champ de mot de passe. Saisissez-le."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro non ascolta in un campo password. Scrivila a mano."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パスワード入力欄では聞き取りません。文字で入力してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "암호 입력란에서는 듣지 않습니다. 직접 입력하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Vetro não ouve em um campo de senha. Digite a senha."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro 不会在密码输入框中聆听。请改为键入。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

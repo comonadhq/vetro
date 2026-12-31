@@ -29,11 +29,21 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 - With no open work, each longer phrase is a request, for example "Pause the music".
 - Vetro tests the full text and not one part of it.
 
+## A Mac that takes no input
+
+- The microphone closes when the Mac locks, when View-Only goes on, and at each other `InputBlockReason`. The message of the block says why and gives the next step.
+- A tap on the microphone during a block opens no microphone. It shows the same message.
+- In a password field, the microphone closes. The message is: "Vetro does not listen in a password field. Type it instead." It goes away with the field.
+- `sendDictatedInput` checks the block and the password field again, as typed text does. So no spoken word goes into a password field.
+- The message of an open microphone has its own kind, `openMicrophone`. It stays in reach below each other message, with Stop.
+- Red shows an open microphone and no other thing about the microphone. The key and the symbol are blue while the microphone starts or finishes.
+
 ## Acceptance criteria
 
 - Given a first tap on a microphone and Allow, then Vetro listens one time and only in an active app. Given the background or a refusal, then it opens no microphone [criterion:VOICE-ASK-1].
 - Given a card, then no voice approves it. The sentence about the card goes away with the card [criterion:VOICE-CARD-1].
 - Given a stop word and open work, then the work stops one time. Given no open work, then "Pause the music" is one request and "Stop" is none [criterion:VOICE-HALT-1].
+- Given a block, a locked Mac or a password field, then the microphone closes and 0 later words go out. The phone says why [criterion:VOICE-BLOCK-1].
 
 ## Controls
 
@@ -44,6 +54,7 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 | VOICE-ASK-1 | `voice-question-companion`, `voice-words-companion` | `apps/ClientAppleTests/CompanionTests.swift` |
 | VOICE-CARD-1 | `voice-card-notice` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 | VOICE-HALT-1 | `voice-halt-request`, `voice-halt-only`, `voice-halt-stops`, `voice-halt-microphone` | `apps/ClientAppleTests/AskVoiceTests.swift` |
+| VOICE-BLOCK-1 | `voice-block-closes`, `voice-block-password`, `voice-block-lock`, `voice-in-reach` | `apps/ClientAppleTests/DictationSwitchTests+Microphone.swift` |
 
 ## Limits
 

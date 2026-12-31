@@ -4,7 +4,8 @@ EXTENDS Integers, FiniteSets
 (*
  * Finite safety model for Vetro B05/S3:
  * 1) On-device dictation runs and emits chunks only while connected,
- *    interactive, foreground, unlocked, and microphone-permitted, with zero
+ *    interactive, foreground, unlocked, and microphone-permitted, and while
+ *    the Mac takes input (no lock and no password field), with zero
  *    cloud fallback (UTF-8 chunk size and no-Return rules are checked by
  *    Swift protocol and Client tests).
  * 2) Host clipboard auto-sync tracks NSPasteboard changeCount without echoing
@@ -38,6 +39,7 @@ PresetForBundle(b) ==
 VARIABLES
     activeSession,
     viewOnly,
+    inputBlocked,
     clientActivity,
     micPermission,
     onDeviceAssetReady,
@@ -72,6 +74,7 @@ VARIABLES
 vars == <<
     activeSession,
     viewOnly,
+    inputBlocked,
     clientActivity,
     micPermission,
     onDeviceAssetReady,
@@ -107,6 +110,7 @@ vars == <<
 TypeOK ==
     /\ activeSession \in ({0} \cup SessionIDs)
     /\ viewOnly \in BOOLEAN
+    /\ inputBlocked \in BOOLEAN
     /\ clientActivity \in ClientActivities
     /\ micPermission \in BOOLEAN
     /\ onDeviceAssetReady \in BOOLEAN
@@ -141,6 +145,7 @@ TypeOK ==
 Init ==
     /\ activeSession = 0
     /\ viewOnly = FALSE
+    /\ inputBlocked = FALSE
     /\ clientActivity = "foreground"
     /\ micPermission = TRUE
     /\ onDeviceAssetReady = TRUE
@@ -175,6 +180,7 @@ Init ==
 DictationAllowed ==
     /\ activeSession # 0
     /\ ~viewOnly
+    /\ ~inputBlocked
     /\ clientActivity = "foreground"
     /\ micPermission
 
@@ -201,7 +207,7 @@ ConnectSession(s) ==
     /\ frontmostBundle' = "none"
     /\ activePreset' = "universal"
     /\ UNCHANGED <<
-        viewOnly, clientActivity, micPermission, onDeviceAssetReady,
+        viewOnly, inputBlocked, clientActivity, micPermission, onDeviceAssetReady,
         usedCloudFallback, emittedDictationWhileBlocked,
         hostEchoedOwnWrite, hostSentDuringLocked, clientAppliedLockedOrQueued,
         wrotePushInViewOnly, appliedDuplicatePush, sentWindowTitle, injectedShortcutInvalid
@@ -229,7 +235,7 @@ DisconnectSession ==
     /\ frontmostBundle' = "none"
     /\ activePreset' = "universal"
     /\ UNCHANGED <<
-        viewOnly, clientActivity, micPermission, onDeviceAssetReady,
+        viewOnly, inputBlocked, clientActivity, micPermission, onDeviceAssetReady,
         usedCloudFallback, emittedDictationWhileBlocked,
         hostEchoedOwnWrite, hostSentDuringLocked, clientAppliedLockedOrQueued,
         wrotePushInViewOnly, appliedDuplicatePush, sentWindowTitle, injectedShortcutInvalid
@@ -239,7 +245,22 @@ ToggleViewOnly ==
     /\ viewOnly' = ~viewOnly
     /\ IF ~viewOnly THEN dictationState' = "idle" ELSE UNCHANGED dictationState
     /\ UNCHANGED <<
-        activeSession, clientActivity, micPermission, onDeviceAssetReady,
+        activeSession, inputBlocked, clientActivity, micPermission, onDeviceAssetReady,
+        usedCloudFallback, emittedDictationWhileBlocked,
+        clipboardSyncEnabled, clientClipGen, clientActiveClipGen, hostClipGen, hostClipGenReady,
+        hostChangeCount, hostLastWrittenCount, hostBaselineCount, lockedCopyPending,
+        hostEchoedOwnWrite, hostSentDuringLocked, inFlightClipGen, inFlightClipStale,
+        clientAppliedLockedOrQueued, clientQueuedLockedItems, appliedPushIDs,
+        wrotePushInViewOnly, appliedDuplicatePush,
+        hostSurfaceRev, readySurfaceRev, frontmostBundle, activePreset,
+        sentWindowTitle, injectedShortcutInvalid
+        >>
+
+ToggleInputBlock ==
+    /\ inputBlocked' = ~inputBlocked
+    /\ IF ~inputBlocked THEN dictationState' = "idle" ELSE UNCHANGED dictationState
+    /\ UNCHANGED <<
+        activeSession, viewOnly, clientActivity, micPermission, onDeviceAssetReady,
         usedCloudFallback, emittedDictationWhileBlocked,
         clipboardSyncEnabled, clientClipGen, clientActiveClipGen, hostClipGen, hostClipGenReady,
         hostChangeCount, hostLastWrittenCount, hostBaselineCount, lockedCopyPending,
@@ -269,7 +290,7 @@ ChangeClientActivity(nextAct) ==
                ELSE UNCHANGED <<clientClipGen, clientActiveClipGen>>
             /\ UNCHANGED <<hostClipGenReady, hostBaselineCount, inFlightClipStale, clientQueuedLockedItems>>
     /\ UNCHANGED <<
-        activeSession, viewOnly, micPermission, onDeviceAssetReady,
+        activeSession, viewOnly, inputBlocked, micPermission, onDeviceAssetReady,
         usedCloudFallback, emittedDictationWhileBlocked,
         clipboardSyncEnabled, hostClipGen,
         hostChangeCount, hostLastWrittenCount, lockedCopyPending,
@@ -283,7 +304,7 @@ ToggleMicPermission ==
     /\ micPermission' = ~micPermission
     /\ IF micPermission THEN dictationState' = "idle" ELSE UNCHANGED dictationState
     /\ UNCHANGED <<
-        activeSession, viewOnly, clientActivity, onDeviceAssetReady,
+        activeSession, viewOnly, inputBlocked, clientActivity, onDeviceAssetReady,
         usedCloudFallback, emittedDictationWhileBlocked,
         clipboardSyncEnabled, clientClipGen, clientActiveClipGen, hostClipGen, hostClipGenReady,
         hostChangeCount, hostLastWrittenCount, hostBaselineCount, lockedCopyPending,
@@ -297,7 +318,7 @@ ToggleMicPermission ==
 ToggleOnDeviceAsset ==
     /\ onDeviceAssetReady' = ~onDeviceAssetReady
     /\ UNCHANGED <<
-        activeSession, viewOnly, clientActivity, micPermission, dictationState,
+        activeSession, viewOnly, inputBlocked, clientActivity, micPermission, dictationState,
         usedCloudFallback, emittedDictationWhileBlocked,
         clipboardSyncEnabled, clientClipGen, clientActiveClipGen, hostClipGen, hostClipGenReady,
         hostChangeCount, hostLastWrittenCount, hostBaselineCount, lockedCopyPending,
@@ -317,7 +338,7 @@ StartDictation ==
        ELSE /\ dictationState' = "idle"
             /\ UNCHANGED usedCloudFallback
     /\ UNCHANGED <<
-        activeSession, viewOnly, clientActivity, micPermission, onDeviceAssetReady,
+        activeSession, viewOnly, inputBlocked, clientActivity, micPermission, onDeviceAssetReady,
         emittedDictationWhileBlocked,
         clipboardSyncEnabled, clientClipGen, clientActiveClipGen, hostClipGen, hostClipGenReady,
         hostChangeCount, hostLastWrittenCount, hostBaselineCount, lockedCopyPending,
@@ -332,7 +353,7 @@ StopDictation ==
     /\ dictationState = "listening"
     /\ dictationState' = "idle"
     /\ UNCHANGED <<
-        activeSession, viewOnly, clientActivity, micPermission, onDeviceAssetReady,
+        activeSession, viewOnly, inputBlocked, clientActivity, micPermission, onDeviceAssetReady,
         usedCloudFallback, emittedDictationWhileBlocked,
         clipboardSyncEnabled, clientClipGen, clientActiveClipGen, hostClipGen, hostClipGenReady,
         hostChangeCount, hostLastWrittenCount, hostBaselineCount, lockedCopyPending,
@@ -348,7 +369,7 @@ EmitDictationChunk ==
     /\ readySurfaceRev = hostSurfaceRev
     /\ emittedDictationWhileBlocked' = (emittedDictationWhileBlocked \/ ~DictationAllowed)
     /\ UNCHANGED <<
-        activeSession, viewOnly, clientActivity, micPermission, onDeviceAssetReady,
+        activeSession, viewOnly, inputBlocked, clientActivity, micPermission, onDeviceAssetReady,
         dictationState, usedCloudFallback,
         clipboardSyncEnabled, clientClipGen, clientActiveClipGen, hostClipGen, hostClipGenReady,
         hostChangeCount, hostLastWrittenCount, hostBaselineCount, lockedCopyPending,
@@ -370,7 +391,7 @@ EnableClipboardSync ==
        ELSE /\ UNCHANGED clientClipGen
             /\ clientActiveClipGen' = 0
     /\ UNCHANGED <<
-        activeSession, viewOnly, clientActivity, micPermission, onDeviceAssetReady,
+        activeSession, viewOnly, inputBlocked, clientActivity, micPermission, onDeviceAssetReady,
         dictationState, usedCloudFallback, emittedDictationWhileBlocked,
         hostClipGen, hostClipGenReady,
         hostChangeCount, hostLastWrittenCount, hostBaselineCount, lockedCopyPending,
@@ -389,7 +410,7 @@ DisableClipboardSync ==
     /\ hostClipGenReady' = FALSE
     /\ hostBaselineCount' = hostChangeCount
     /\ UNCHANGED <<
-        activeSession, viewOnly, clientActivity, micPermission, onDeviceAssetReady,
+        activeSession, viewOnly, inputBlocked, clientActivity, micPermission, onDeviceAssetReady,
         dictationState, usedCloudFallback, emittedDictationWhileBlocked,
         clientClipGen, hostClipGen,
         hostChangeCount, hostLastWrittenCount, lockedCopyPending,
@@ -409,7 +430,7 @@ HostAckClipboardGeneration ==
     /\ hostClipGenReady' = TRUE
     /\ hostBaselineCount' = hostChangeCount
     /\ UNCHANGED <<
-        activeSession, viewOnly, clientActivity, micPermission, onDeviceAssetReady,
+        activeSession, viewOnly, inputBlocked, clientActivity, micPermission, onDeviceAssetReady,
         dictationState, usedCloudFallback, emittedDictationWhileBlocked,
         clipboardSyncEnabled, clientClipGen, clientActiveClipGen,
         hostChangeCount, hostLastWrittenCount, lockedCopyPending,
@@ -426,7 +447,7 @@ HostLocalCopy ==
     /\ hostChangeCount' = hostChangeCount + 1
     /\ lockedCopyPending' = (clientActivity = "privacyLocked")
     /\ UNCHANGED <<
-        activeSession, viewOnly, clientActivity, micPermission, onDeviceAssetReady,
+        activeSession, viewOnly, inputBlocked, clientActivity, micPermission, onDeviceAssetReady,
         dictationState, usedCloudFallback, emittedDictationWhileBlocked,
         clipboardSyncEnabled, clientClipGen, clientActiveClipGen, hostClipGen, hostClipGenReady,
         hostLastWrittenCount, hostBaselineCount,
@@ -451,7 +472,7 @@ HostPollClipboard ==
     /\ hostEchoedOwnWrite' = (hostEchoedOwnWrite \/ (hostChangeCount = hostLastWrittenCount /\ hostLastWrittenCount # 0))
     /\ hostSentDuringLocked' = (hostSentDuringLocked \/ (clientActivity # "foreground") \/ lockedCopyPending)
     /\ UNCHANGED <<
-        activeSession, viewOnly, clientActivity, micPermission, onDeviceAssetReady,
+        activeSession, viewOnly, inputBlocked, clientActivity, micPermission, onDeviceAssetReady,
         dictationState, usedCloudFallback, emittedDictationWhileBlocked,
         clipboardSyncEnabled, clientClipGen, clientActiveClipGen, hostClipGen, hostClipGenReady,
         hostChangeCount, hostLastWrittenCount, lockedCopyPending,
@@ -477,7 +498,7 @@ DeliverClipboardToClient ==
     /\ inFlightClipGen' = 0
     /\ inFlightClipStale' = FALSE
     /\ UNCHANGED <<
-        activeSession, viewOnly, clientActivity, micPermission, onDeviceAssetReady,
+        activeSession, viewOnly, inputBlocked, clientActivity, micPermission, onDeviceAssetReady,
         dictationState, usedCloudFallback, emittedDictationWhileBlocked,
         clipboardSyncEnabled, clientClipGen, clientActiveClipGen, hostClipGen, hostClipGenReady,
         hostChangeCount, hostLastWrittenCount, hostBaselineCount, lockedCopyPending,
@@ -509,7 +530,7 @@ ClientPushClipboard(pid) ==
                  /\ wrotePushInViewOnly' = (wrotePushInViewOnly \/ viewOnly)
                  /\ appliedDuplicatePush' = (appliedDuplicatePush \/ (pid \in appliedPushIDs))
     /\ UNCHANGED <<
-        activeSession, viewOnly, clientActivity, micPermission, onDeviceAssetReady,
+        activeSession, viewOnly, inputBlocked, clientActivity, micPermission, onDeviceAssetReady,
         dictationState, usedCloudFallback, emittedDictationWhileBlocked,
         clipboardSyncEnabled, clientClipGen, clientActiveClipGen, hostClipGen, hostClipGenReady,
         hostBaselineCount, hostEchoedOwnWrite, hostSentDuringLocked,
@@ -523,7 +544,7 @@ SwitchSurfaceRevision ==
     /\ hostSurfaceRev = 1
     /\ hostSurfaceRev' = 2
     /\ UNCHANGED <<
-        activeSession, viewOnly, clientActivity, micPermission, onDeviceAssetReady,
+        activeSession, viewOnly, inputBlocked, clientActivity, micPermission, onDeviceAssetReady,
         dictationState, usedCloudFallback, emittedDictationWhileBlocked,
         clipboardSyncEnabled, clientClipGen, clientActiveClipGen, hostClipGen, hostClipGenReady,
         hostChangeCount, hostLastWrittenCount, hostBaselineCount, lockedCopyPending,
@@ -539,7 +560,7 @@ MarkSurfaceReady ==
     /\ readySurfaceRev # hostSurfaceRev
     /\ readySurfaceRev' = hostSurfaceRev
     /\ UNCHANGED <<
-        activeSession, viewOnly, clientActivity, micPermission, onDeviceAssetReady,
+        activeSession, viewOnly, inputBlocked, clientActivity, micPermission, onDeviceAssetReady,
         dictationState, usedCloudFallback, emittedDictationWhileBlocked,
         clipboardSyncEnabled, clientClipGen, clientActiveClipGen, hostClipGen, hostClipGenReady,
         hostChangeCount, hostLastWrittenCount, hostBaselineCount, lockedCopyPending,
@@ -559,7 +580,7 @@ FrontmostAppChanged(bundle) ==
     /\ activePreset' = PresetForBundle(bundle)
     /\ sentWindowTitle' = sentWindowTitle
     /\ UNCHANGED <<
-        activeSession, viewOnly, clientActivity, micPermission, onDeviceAssetReady,
+        activeSession, viewOnly, inputBlocked, clientActivity, micPermission, onDeviceAssetReady,
         dictationState, usedCloudFallback, emittedDictationWhileBlocked,
         clipboardSyncEnabled, clientClipGen, clientActiveClipGen, hostClipGen, hostClipGenReady,
         hostChangeCount, hostLastWrittenCount, hostBaselineCount, lockedCopyPending,
@@ -579,7 +600,7 @@ TriggerShortcut(rev) ==
     /\ injectedShortcutInvalid' =
         (injectedShortcutInvalid \/ viewOnly \/ rev # hostSurfaceRev \/ rev # readySurfaceRev)
     /\ UNCHANGED <<
-        activeSession, viewOnly, clientActivity, micPermission, onDeviceAssetReady,
+        activeSession, viewOnly, inputBlocked, clientActivity, micPermission, onDeviceAssetReady,
         dictationState, usedCloudFallback, emittedDictationWhileBlocked,
         clipboardSyncEnabled, clientClipGen, clientActiveClipGen, hostClipGen, hostClipGenReady,
         hostChangeCount, hostLastWrittenCount, hostBaselineCount, lockedCopyPending,
@@ -593,6 +614,7 @@ Next ==
     \/ \E s \in SessionIDs : ConnectSession(s)
     \/ DisconnectSession
     \/ ToggleViewOnly
+    \/ ToggleInputBlock
     \/ \E act \in ClientActivities : ChangeClientActivity(act)
     \/ ToggleMicPermission
     \/ ToggleOnDeviceAsset

@@ -27,7 +27,7 @@ struct WorkspaceMessageView: View {
         case .approvalAsks, .approvalWaits, .approvalResult, .fingerStep, .askRuns, .askEnded, .jobAsks, .jobEnded,
              .jobRuns:
             strip
-        case .unlock, .inputBlock, .passwordField, .fileTransfer, .dictation, .guide:
+        case .unlock, .inputBlock, .passwordField, .fileTransfer, .openMicrophone, .dictation, .guide:
             stateMessage
         case .microphoneAsks, .controllerOffer, .pictureMode:
             deviceMessage
@@ -86,7 +86,7 @@ struct WorkspaceMessageView: View {
             if let text = store.fileTransferText {
                 fileTransferBanner(text)
             }
-        case .dictation:
+        case .openMicrophone, .dictation:
             if let banner = store.dictationBanner {
                 dictationBannerView(banner)
             }
@@ -238,7 +238,7 @@ struct WorkspaceMessageView: View {
 
     private var dictationGlyph: (name: String, tint: KitTint) {
         guard !store.dictationState.isActive else {
-            return ("mic.fill", .blue)
+            return ("mic.fill", store.dictationState.isMicrophoneOpen ? .red : .blue)
         }
         guard !store.hasDictationFailed else {
             return ("mic.slash", .caution)

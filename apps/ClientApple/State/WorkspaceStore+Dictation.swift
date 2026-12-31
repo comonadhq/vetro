@@ -20,7 +20,9 @@ extension WorkspaceStore {
             isEffectiveInputEnabled: isEffectiveInputEnabled,
             isSceneActive: isActiveOrAsking,
             isPrivacyLocked: faceIDLockController.shouldBlockVideoFrames,
-            isWorkspaceFocused: isWorkspaceFocused || isMicrophoneQuestionOpen
+            isWorkspaceFocused: isWorkspaceFocused || isMicrophoneQuestionOpen,
+            block: inputBlockReason,
+            isPasswordField: textFocus?.isPassword == true
         )
     }
 
@@ -39,7 +41,8 @@ extension WorkspaceStore {
             return
         }
         if let blockingReason = currentDictationPolicy.blockingReason {
-            productivity.dictationState = Self.blockedDictationState(for: blockingReason)
+            showInputBlockNotice()
+            productivity.dictationState = blockedDictationState(for: blockingReason)
             return
         }
 
@@ -180,10 +183,25 @@ extension WorkspaceStore {
         detachedStartTask?.cancel()
         detachedTask?.cancel()
         productivity.dictationState = Self.cancelledDictationState(for: reason)
+        if reason == .viewOnly || reason == .blocked {
+            showInputBlockNotice()
+        }
         if let detachedSession {
             Task {
                 await detachedSession.cancelImmediately()
             }
+        }
+    }
+
+    func closeMicrophoneIfBlocked() {
+        switch currentDictationPolicy.blockingReason {
+        case let reason? where reason == .viewOnly || reason == .blocked || reason == .passwordField:
+            cancelDictationSynchronously(reason: reason)
+        default:
+            break
+        }
+        if !canAsk {
+            voiceRemote.stopForBoundary()
         }
     }
 
@@ -275,17 +293,19 @@ extension WorkspaceStore {
         }
     }
 
-    private static func blockedDictationState(for reason: DictationCancellationReason) -> ClientDictationState {
+    private func blockedDictationState(for reason: DictationCancellationReason) -> ClientDictationState {
         switch reason {
         case .viewOnly:
-            .failed(.ended(.viewOnly))
+            inputBlockReason == nil ? .failed(.ended(.viewOnly)) : .idle
+        case .passwordField:
+            .failed(.ended(.passwordField))
         case .permissionLost:
             .failed(.permissionDenied)
         case .assetUnavailable:
             .failed(.onDeviceAssetUnavailable)
         case .unsupportedLocale:
             .failed(.unsupportedLocale)
-        case .userStopped, .backgrounded, .privacyLocked, .unfocused, .disconnected, .audioUnavailable:
+        case .userStopped, .blocked, .backgrounded, .privacyLocked, .unfocused, .disconnected, .audioUnavailable:
             .idle
         }
     }
@@ -298,9 +318,9 @@ extension WorkspaceStore {
             .failed(.onDeviceAssetUnavailable)
         case .unsupportedLocale:
             .failed(.unsupportedLocale)
-        case .audioUnavailable:
-            .failed(.ended(.audioUnavailable))
-        case .userStopped, .viewOnly, .backgrounded, .privacyLocked, .unfocused, .disconnected:
+        case .audioUnavailable, .passwordField:
+            .failed(.ended(reason))
+        case .userStopped, .viewOnly, .blocked, .backgrounded, .privacyLocked, .unfocused, .disconnected:
             .idle
         }
     }

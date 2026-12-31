@@ -72,6 +72,68 @@ extension DictationSwitchTests {
             }
         }
     }
+
+    @Test(
+        "Each block of the Mac closes the microphone, and no later word goes out [control:voice-block-closes]",
+        arguments: InputBlockReason.allCases
+    )
+    func eachBlockClosesTheMicrophone(reason: InputBlockReason) async throws {
+        try await withDictation { phone in
+            await phone.store.startDictation()
+            let session = try #require(phone.backend.latestSession)
+            phone.store.handleIncomingInputBlock(reason)
+            #expect(!phone.store.dictationState.isActive)
+            #expect(phone.store.visibleInputBlock == reason)
+            session.emit(.finalized("a secret"))
+            await phone.store.startDictation()
+            try await Task.sleep(for: .milliseconds(60))
+            #expect(phone.backend.openedMicrophoneCount == 1)
+            #expect(session.cancelledCount == 1)
+            #expect(await phone.sentWords.isEmpty)
+        }
+    }
+
+    @Test("Vetro does not listen in a password field [control:voice-block-password]")
+    func passwordFieldClosesTheMicrophone() async throws {
+        try await withDictation { phone in
+            await phone.store.startDictation()
+            let session = try #require(phone.backend.latestSession)
+            session.emit(.volatile("hunter two"))
+            try await waitForClientCondition { phone.store.dictationState == .listening(volatileText: "hunter two") }
+            phone.store.handleIncomingTextFocus(TextFocus(field: 4, isOneLine: true, isPassword: true, cursor: nil))
+            #expect(phone.sentence == "Vetro does not listen in a password field. Type it instead.")
+            await phone.store.startDictation()
+            #expect(phone.backend.openedMicrophoneCount == 1)
+            phone.store.handleIncomingTextFocus(TextFocus(field: 5, isOneLine: true, cursor: nil))
+            #expect(phone.sentence == nil)
+        }
+    }
+
+    @Test("The lock of the Mac closes the microphone [control:voice-block-lock]")
+    func lockedMacClosesTheMicrophone() async throws {
+        try await withDictation { phone in
+            await phone.store.startDictation()
+            let session = try #require(phone.backend.latestSession)
+            let locked = HostLockStatePayload(
+                isScreenLocked: true, isRemoteUnlockEnabled: false, isRemoteUnlockConfigured: false
+            )
+            phone.store.handleIncomingHostLockState(locked, token: phone.store.activeSessionToken)
+            #expect(!phone.store.dictationState.isActive)
+            #expect(phone.store.visibleInputBlock == .screenLocked)
+            try await waitForClientCondition(label: "the closed microphone") { session.cancelledCount == 1 }
+        }
+    }
+
+    @Test("An open microphone stays in reach below each other message [control:voice-in-reach]")
+    func openMicrophoneStaysInReach() async throws {
+        try await withDictation { phone in
+            phone.store.productivity.fileTransferProgress = .unconfirmed(fileName: "trip.pdf")
+            await phone.store.startDictation()
+            #expect(phone.store.shownKinds == [.fileTransfer, .openMicrophone])
+            await phone.store.stopDictation()
+            #expect(phone.store.shownKinds == [.fileTransfer])
+        }
+    }
 }
 
 extension DictationSwitchTests.Phone {

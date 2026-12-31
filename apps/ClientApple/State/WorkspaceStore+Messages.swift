@@ -246,7 +246,7 @@ extension WorkspaceStore {
             },
             dictationBanner.map { banner in
                 OpenMessage(
-                    .dictation,
+                    dictationState.isActive ? .openMicrophone : .dictation,
                     key: "\(isDictationBannerRunning)",
                     words: isDictationBannerRunning || spokenDownloadEnd != nil ? nil : banner.words
                 )

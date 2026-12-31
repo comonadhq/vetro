@@ -6959,6 +6959,15 @@
         "voice-halt-stops",
         "voice-halt-microphone"
       ]
+    },
+    {
+      "criterion": "VOICE-BLOCK-1",
+      "controls": [
+        "voice-block-closes",
+        "voice-block-password",
+        "voice-block-lock",
+        "voice-in-reach"
+      ]
     }
   ],
   "exemptions": []

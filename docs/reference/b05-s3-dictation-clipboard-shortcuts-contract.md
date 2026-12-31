@@ -25,7 +25,7 @@ The plan in `docs/plans/vetro-v1/B05.md` records the decisions of this change.
 
 ## Client on-device dictation, clipboard sync, and shortcut bar
 
-- `ClientDictationPolicy` permits dictation only while connected, interactive, active, unlocked, and focused (`apps/ClientApple/Dictation/ClientDictationPolicy.swift`).
+- `ClientDictationPolicy` permits dictation only while connected, interactive, active, unlocked, and focused, and while the Mac takes input. `voice-phone-contract.md` has the rules for a locked Mac and a password field (`apps/ClientApple/Dictation/ClientDictationPolicy.swift`).
 - `SpeechAnalyzerDictationBackend` uses `DictationTranscriber`, `SpeechAnalyzer`, and `AssetInventory` with zero cloud fallback and shares `ClientAudioSessionCoordinator` with Mac Audio playback (`apps/ClientApple/Dictation/OnDeviceDictationEngine.swift`, `apps/ClientApple/Audio/ClientAudioSessionCoordinator.swift`).
 - `WorkspaceStore+Dictation` sends UTF-8-safe 4096-byte `dictatedText` chunks without Return, cancels in-flight startup before opening the microphone, and checks generation in the send queue (`apps/ClientApple/State/WorkspaceStore+Dictation.swift`, `apps/ClientApple/State/WorkspaceStore+Outbound.swift`).
 - `WorkspaceStore+Clipboard` applies Host clipboard items only for the active generation and pushes only on tap. It drops locked and stale items with zero queue (`apps/ClientApple/State/WorkspaceStore+Clipboard.swift`, `apps/ClientApple/Clipboard/ClientPasteboard.swift`).
@@ -69,12 +69,13 @@ These tests also guard the criteria, with no marker:
 
 - `formal/ProductivitySessionSafety.tla` and `formal/ProductivitySessionSafety.cfg` model dictation authorization, echo guards, and Privacy Lock generation drops. They also model View-Only push checks, bundle-ID updates, and `SurfaceToken` gates.
 - Swift unit and integration controls test UTF-8 4096-byte chunking, surrogate-pair boundaries, and no-Return stripping outside the model.
-- Six domain safety invariants and `TypeOK` pass TLC with one worker across 218,844 distinct states.
+- Six domain safety invariants and `TypeOK` pass TLC with one worker across 413,508 distinct states.
 - Each negative control fails TLC on its target invariant:
 
 | Invariant | Injected defect | Observed TLC failure |
 |---|---|---|
 | `NoDictationWhenBlocked` | Leave `dictationState` unchanged in `ToggleViewOnly` | `Error: Invariant NoDictationWhenBlocked is violated.` |
+| `NoDictationWhenBlocked` | Leave `dictationState` unchanged in `ToggleInputBlock` | `Error: Invariant NoDictationWhenBlocked is violated.` |
 | `NoClipboardEchoLoop` | Remove `hostChangeCount # hostLastWrittenCount` in `HostPollClipboard` | `Error: Invariant NoClipboardEchoLoop is violated.` |
 | `NoViewOnlyOrDuplicateClipboardPush` | Replace `IF viewOnly` with `IF FALSE` in `ClientPushClipboard` | `Error: Invariant NoViewOnlyOrDuplicateClipboardPush is violated.` |
 | `NoClipboardLeakUnderPrivacyLock` | Leave `hostBaselineCount` unchanged in `HostAckClipboardGeneration` | `Error: Invariant NoClipboardLeakUnderPrivacyLock is violated.` |
