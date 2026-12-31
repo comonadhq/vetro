@@ -77,7 +77,7 @@ extension WorkspaceStore {
             return nil
         }
         switch state {
-        case .same: return nil
+        case .same, .needsTokenVerification: return nil
         case .unavailable: return faceIDLockController.biometryProblem
         case .changed, .neverSaved: return Self.pairMacAgainNotice
         }
@@ -151,36 +151,60 @@ extension WorkspaceStore {
         let promptToken = faceIDLockController.beginExternalBiometricPrompt()
         macUnlockRuntime.promptTask?.cancel()
         macUnlockRuntime.externalPromptToken = promptToken
+        let request = MacUnlockPromptRequest(
+            challenge: challenge,
+            hostName: hostName,
+            hostPublicKeyHex: hostPublicKeyHex,
+            binding: binding,
+            token: token,
+            startLockGeneration: startLockGeneration,
+            promptToken: promptToken
+        )
         macUnlockRuntime.promptTask = Task<Void, Never> { @MainActor [weak self] in
-            guard let self else { return }
-            let result = await self.macUnlockAuthenticator.buildApproval(
-                for: challenge,
-                hostName: hostName,
-                hostPublicKeyHex: hostPublicKeyHex,
-                binding: binding
-            )
-            let approval = result.payload
-            let answer = self.answerMacUnlockChallenge(
-                challenge,
-                approval: approval,
-                token: token,
-                startLockGeneration: startLockGeneration
-            )
-            self.endBiometricPrompt(promptToken, ownerApproved: answer?.biometricOutcome == .authenticated)
-            if self.macUnlockRuntime.externalPromptToken == promptToken {
-                self.macUnlockRuntime.externalPromptToken = nil
-            }
-            if result.outcome == .biometricsChanged, self.activeSessionToken == token {
-                self.cancelPendingMacUnlockFlow(clearNotice: false)
-                self.macUnlockState.noticeMessage = Self.pairMacAgainNotice
-                self.macUnlockState.isFailureNotice = true
-            }
-            if let answer {
-                await self.sendControlMessage(.submitUnlockApproval(answer), while: { [weak self] in
-                    answer.biometricOutcome != .authenticated
-                        || self?.macUnlockState.activeRequestID == answer.requestID
-                })
-            }
+            await self?.runBiometricMacUnlockPrompt(request)
+        }
+    }
+
+    private struct MacUnlockPromptRequest {
+        let challenge: UnlockChallengePayload
+        let hostName: String
+        let hostPublicKeyHex: String?
+        let binding: PairingBiometricBinding
+        let token: UUID
+        let startLockGeneration: UInt64
+        let promptToken: UUID?
+    }
+
+    private func runBiometricMacUnlockPrompt(_ request: MacUnlockPromptRequest) async {
+        let result = await macUnlockAuthenticator.buildApproval(
+            for: request.challenge,
+            hostName: request.hostName,
+            hostPublicKeyHex: request.hostPublicKeyHex,
+            binding: request.binding
+        )
+        if result.outcome == .authenticated {
+            await refreshVerifiedBiometricStateHashIfNeeded(forHostPublicKeyHex: request.hostPublicKeyHex)
+        }
+        let answer = answerMacUnlockChallenge(
+            request.challenge,
+            approval: result.payload,
+            token: request.token,
+            startLockGeneration: request.startLockGeneration
+        )
+        endBiometricPrompt(request.promptToken, ownerApproved: answer?.biometricOutcome == .authenticated)
+        if macUnlockRuntime.externalPromptToken == request.promptToken {
+            macUnlockRuntime.externalPromptToken = nil
+        }
+        if result.outcome == .biometricsChanged, activeSessionToken == request.token {
+            cancelPendingMacUnlockFlow(clearNotice: false)
+            macUnlockState.noticeMessage = Self.pairMacAgainNotice
+            macUnlockState.isFailureNotice = true
+        }
+        if let answer {
+            await sendControlMessage(.submitUnlockApproval(answer), while: { [weak self] in
+                answer.biometricOutcome != .authenticated
+                    || self?.macUnlockState.activeRequestID == answer.requestID
+            })
         }
     }
 

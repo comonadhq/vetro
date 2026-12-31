@@ -32,13 +32,14 @@ struct ClientApprovals {
 
 enum PairingBiometrics {
     case same
+    case needsTokenVerification
     case changed
     case unavailable
     case neverSaved
 
     var approvalRefusal: LocalizedStringResource? {
         switch self {
-        case .same:
+        case .same, .needsTokenVerification:
             nil
         case .changed:
             "Pair this Mac again to approve here. Vetro needs the Face ID or Touch ID of that pairing. You can deny."
@@ -54,13 +55,14 @@ extension WorkspaceStore {
             return .neverSaved
         }
         switch record.biometricBinding {
-        case .currentSetToken:
-            guard macUnlockAuthenticator.isBiometryAvailable else {
+        case let .currentSetToken(savedHash):
+            guard let current = macUnlockAuthenticator.biometricState() else {
                 return .unavailable
             }
-            return macUnlockAuthenticator.hasValidBiometricToken(forHostPublicKeyHex: record.publicKeyHex)
-                ? .same
-                : .changed
+            guard macUnlockAuthenticator.hasValidBiometricToken(forHostPublicKeyHex: record.publicKeyHex) else {
+                return .changed
+            }
+            return savedHash == current ? .same : .needsTokenVerification
         case let .legacyStateHash(paired):
             guard let current = macUnlockAuthenticator.biometricState() else {
                 return .unavailable
@@ -223,6 +225,9 @@ extension WorkspaceStore {
                   let self, !Task.isCancelled
             else {
                 return
+            }
+            if outcome == .authenticated {
+                await self.refreshVerifiedBiometricStateHashIfNeeded(forHostPublicKeyHex: hostPublicKeyHex)
             }
             let isOwner = outcome == .authenticated && self.faceIDLockController.lockGeneration == lockGeneration
             self.endApprovalPrompt(ownerApproved: isOwner)

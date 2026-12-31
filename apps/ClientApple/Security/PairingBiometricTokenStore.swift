@@ -7,7 +7,14 @@ import Security
 enum PairingBiometricBinding: Equatable, Hashable, Sendable {
     case none
     case legacyStateHash(Data)
-    case currentSetToken
+    case currentSetToken(stateHash: Data?)
+
+    var isCurrentSetToken: Bool {
+        if case .currentSetToken = self {
+            return true
+        }
+        return false
+    }
 
     var legacyStateHashData: Data? {
         if case let .legacyStateHash(data) = self {
@@ -133,7 +140,7 @@ struct SystemPairingBiometricTokenStore: PairingBiometricTokenStoring {
         }
         let contextBox = SendableTokenLAContextBox(context)
         let serviceName = service
-        return await withTaskCancellationHandler {
+        let outcome = await withTaskCancellationHandler {
             await Task.detached(priority: .userInitiated) {
                 Self.readProtectedToken(
                     service: serviceName,
@@ -144,6 +151,10 @@ struct SystemPairingBiometricTokenStore: PairingBiometricTokenStoring {
         } onCancel: {
             contextBox.context.invalidate()
         }
+        if outcome == .biometricsChanged {
+            deleteToken(forHostPublicKeyHex: hostPublicKeyHex)
+        }
+        return outcome
     }
 
     private static func readProtectedToken(

@@ -70,18 +70,22 @@ struct SessionBiometricTrust: Equatable, Sendable {
         pairingBiometrics: PairingBiometrics,
         currentLockGeneration: UInt64
     ) -> SessionBiometricDecision {
-        guard pairingBiometrics == .same else {
-            return .refused(pairingBiometrics)
-        }
-        switch policy {
-        case .off:
-            return .proceedWithoutPrompt
-        case .oncePerSession:
-            return hasForegroundTrust(for: currentLockGeneration)
-                ? .proceedWithoutPrompt
-                : .requireFreshPrompt
-        case .everyAction:
-            return .requireFreshPrompt
+        switch pairingBiometrics {
+        case .same:
+            switch policy {
+            case .off:
+                .proceedWithoutPrompt
+            case .oncePerSession:
+                hasForegroundTrust(for: currentLockGeneration)
+                    ? .proceedWithoutPrompt
+                    : .requireFreshPrompt
+            case .everyAction:
+                .requireFreshPrompt
+            }
+        case .needsTokenVerification:
+            .requireFreshPrompt
+        case .changed, .unavailable, .neverSaved:
+            .refused(pairingBiometrics)
         }
     }
 }

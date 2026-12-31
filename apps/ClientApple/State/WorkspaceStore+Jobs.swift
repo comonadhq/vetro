@@ -215,7 +215,7 @@ struct WindowButtonConfirmation {
     private let preferences: any ClientPreferenceBackend
     private(set) var isOn: Bool
     var attempt: UUID?
-    var task: Task<BiometricUnlockClientOutcome, Never>?
+    var task: Task<PairingBiometricCheckOutcome, Never>?
     var promptToken: UUID?
     var problem: LocalizedStringResource?
 
@@ -277,11 +277,14 @@ extension WorkspaceStore {
                 forHostPublicKeyHex: hostPublicKeyHex,
                 binding: binding,
                 reason: reason
-            ).unlockOutcome
+            )
         }
         jobs.confirmation.task = task
         let outcome = await task.value
         guard jobs.confirmation.attempt == attempt else { return false }
+        if outcome == .authenticated {
+            await refreshVerifiedBiometricStateHashIfNeeded(forHostPublicKeyHex: hostPublicKeyHex)
+        }
         let approved = outcome == .authenticated && context == askContext && pairingBiometrics == .same
         if approved, !isSceneActive {
             let end = ContinuousClock.now + .seconds(1)
@@ -294,7 +297,11 @@ extension WorkspaceStore {
         guard approved, !Task.isCancelled, isSceneActive, isEffectiveInputEnabled,
               askContext == context, jobs.board.dialog == dialog, !needsActionOnMac,
               inputBlockReason == nil, pairingBiometrics == .same else {
-            jobs.confirmation.problem = "Nothing was pressed. Check the question and try again."
+            if case let .refused(state) = biometricDecisionForMacAction {
+                jobs.confirmation.problem = state.approvalRefusal
+            } else {
+                jobs.confirmation.problem = "Nothing was pressed. Check the question and try again."
+            }
             jobPanelAppeared()
             return false
         }

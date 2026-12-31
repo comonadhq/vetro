@@ -53,13 +53,30 @@ extension WorkspaceStore {
         }
         let updated = try? await hostStore.updateBiometricBinding(
             publicKeyHex: record.publicKeyHex,
-            binding: .currentSetToken
+            binding: .currentSetToken(stateHash: current)
         )
         guard updated != nil else {
             macUnlockAuthenticator.deleteBiometricToken(forHostPublicKeyHex: record.publicKeyHex)
             return
         }
         await loadPairedHosts()
+    }
+
+    func refreshVerifiedBiometricStateHashIfNeeded(forHostPublicKeyHex hostPublicKeyHex: String?) async {
+        guard let hostPublicKeyHex,
+              let record = pairedHosts.first(where: { $0.publicKeyHex == hostPublicKeyHex }),
+              case let .currentSetToken(savedHash) = record.biometricBinding,
+              let currentHash = macUnlockAuthenticator.biometricState(),
+              savedHash != currentHash,
+              let updated = try? await hostStore.updateBiometricBinding(
+                  publicKeyHex: hostPublicKeyHex,
+                  binding: .currentSetToken(stateHash: currentHash)
+              ) else {
+            return
+        }
+        if let index = pairedHosts.firstIndex(where: { $0.publicKeyHex == hostPublicKeyHex }) {
+            pairedHosts[index] = updated
+        }
     }
 
     @discardableResult
@@ -154,10 +171,12 @@ extension WorkspaceStore {
         }
         let nextBinding: PairingBiometricBinding
         if macUnlockAuthenticator.usesBiometricTokenStore {
-            guard macUnlockAuthenticator.enrollBiometricToken(forHostPublicKeyHex: hostPublicKeyHex) else {
+            guard let stateHash = macUnlockAuthenticator.biometricState(),
+                  macUnlockAuthenticator.enrollBiometricToken(forHostPublicKeyHex: hostPublicKeyHex)
+            else {
                 return false
             }
-            nextBinding = .currentSetToken
+            nextBinding = .currentSetToken(stateHash: stateHash)
         } else {
             guard let stateHash = macUnlockAuthenticator.biometricState() else {
                 return false
@@ -169,7 +188,7 @@ extension WorkspaceStore {
             binding: nextBinding
         )
         guard updated != nil else {
-            if nextBinding == .currentSetToken {
+            if nextBinding.isCurrentSetToken {
                 macUnlockAuthenticator.deleteBiometricToken(forHostPublicKeyHex: hostPublicKeyHex)
             }
             return false

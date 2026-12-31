@@ -107,7 +107,7 @@ extension WorkspaceStore {
             return nil
         }
         switch state {
-        case .same: return nil
+        case .same, .needsTokenVerification: return nil
         case .unavailable: return faceIDLockController.biometryProblem
         case .changed, .neverSaved: return Self.pairMacAgainForPasswordFillNotice
         }
@@ -213,6 +213,9 @@ extension WorkspaceStore {
             binding: request.binding,
             reason: reason
         )
+        if checkOutcome == .authenticated {
+            await refreshVerifiedBiometricStateHashIfNeeded(forHostPublicKeyHex: request.hostPublicKeyHex)
+        }
         let approval = try? PasswordFillApprovalPayload(
             requestID: request.challenge.requestID,
             challengeID: request.challenge.challengeID,

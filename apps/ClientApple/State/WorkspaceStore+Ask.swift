@@ -177,13 +177,14 @@ extension WorkspaceStore {
             else {
                 return
             }
+            if outcome == .authenticated {
+                await self.refreshVerifiedBiometricStateHashIfNeeded(forHostPublicKeyHex: hostPublicKeyHex)
+            }
             let isOwner = outcome == .authenticated && self.faceIDLockController.lockGeneration == context.lock
             let isMacReady = self.canAsk && self.askContext == context
             self.endAskCheck(ownerApproved: isOwner)
             guard isOwner, isMacReady else {
-                self.ask.problem = isOwner
-                    ? Self.macNotReady
-                    : "Ask did not start, because the check did not finish."
+                self.ask.problem = self.askCheckFailureMessage(isOwner: isOwner)
                 return
             }
             self.ask.isGuidance = guidance
@@ -191,6 +192,16 @@ extension WorkspaceStore {
             self.ask.context = self.askContext
             await self.sendAskStart(text, macName: macName, checkedAt: .now)
         }
+    }
+
+    private func askCheckFailureMessage(isOwner: Bool) -> LocalizedStringResource {
+        if isOwner {
+            return Self.macNotReady
+        }
+        if case let .refused(state) = biometricDecisionForMacAction, let refusal = state.askRefusal {
+            return refusal
+        }
+        return "Ask did not start, because the check did not finish."
     }
 
     func chooseAskTarget(_ index: Int) async {
@@ -379,7 +390,7 @@ private extension InputEvent {
 private extension PairingBiometrics {
     var askRefusal: LocalizedStringResource? {
         switch self {
-        case .same:
+        case .same, .needsTokenVerification:
             nil
         case .changed:
             "Pair this Mac again to use Ask. Vetro needs the Face ID or Touch ID of that pairing."
