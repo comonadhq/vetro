@@ -6,6 +6,22 @@
     <description>Signed releases for Vetro for Mac on macOS 27.</description>
     <language>en</language>
     <item>
+      <title>Version 1.0.0-rc.12</title>
+      <pubDate>Thu, 31 Dec 2026 00:04:56 GMT</pubDate>
+      <sparkle:version>10000512</sparkle:version>
+      <sparkle:shortVersionString>1.0.0-rc.12</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <description sparkle:format="plain-text">Fill Mac password prompts and unlocked password fields with Face ID or Touch ID on your iPhone or iPad. Turn this on in Vetro for Mac Settings. Your Mac password stays on your Mac. You can also type or paste into any Mac password field using your iPhone or iPad password manager.
+
+Receive private alerts on your iPhone or iPad when macOS asks for permission or a password even outside an active session. Tap Allow, Don’t Allow, or Show Mac directly from the notification.
+
+Ask Vetro on This Mac now includes live hands-free conversation with echo filtering, Watch-and-Learn skills, interactive Show Me guides, speaker verification, desktop undo, and virtual HID mouse and keyboard input.
+
+Requires Apple silicon and macOS 27 or later. Updating restarts Vetro and ends the current session.</description>
+      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0-rc.12/VetroHost-1.0.0-rc.12.zip" length="28972500" type="application/octet-stream" sparkle:edSignature="GENo4C7C14oUhwbyxfZzSjJs5y1EY6JYLfE47LjF9pRjGO/Ke/zv3rDfY8LVmdya2mSOPQyWAjtcSOTv2dAhAA==" />
+    </item>
+    <item>
       <title>Version 1.0.0-rc.11</title>
       <pubDate>Tue, 29 Dec 2026 13:26:07 GMT</pubDate>
       <sparkle:version>10000511</sparkle:version>
@@ -120,18 +136,6 @@ The picture returns automatically when the Mac unlocks.</description>
       <sparkle:channel>beta</sparkle:channel>
       <description sparkle:format="plain-text">Three- and four-finger swipes work again on macOS 27. Swipe directly on the Mac picture to open Mission Control.</description>
       <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0-rc.3/VetroHost-1.0.0-rc.3.zip" length="21875382" type="application/octet-stream" sparkle:edSignature="r4oCpIGvPStqpLIQfg5NiBpZoC3EN1ISCgQlhErbda6kQAZId8xzDi9NB9GLw/iF5aIwdWueL1FXAWayZ8w8Cg==" />
-    </item>
-    <item>
-      <title>Version 1.0.0-rc.2</title>
-      <pubDate>Tue, 15 Dec 2026 06:59:19 GMT</pubDate>
-      <sparkle:version>10000502</sparkle:version>
-      <sparkle:shortVersionString>1.0.0-rc.2</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <sparkle:channel>beta</sparkle:channel>
-      <description sparkle:format="plain-text">Check for Mac updates and install them from your iPhone or iPad during a session.
-
-Vetro now checks a new address for updates. If you have an earlier version, install the latest Mac app manually once.</description>
-      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0-rc.2/VetroHost-1.0.0-rc.2.zip" length="21935200" type="application/octet-stream" sparkle:edSignature="Z51yBbjJm5FqMGjUtYsM9CsEBPdMNYOGVUBmWl4TDfjIK15F63jpPCRbis4GUp7cAlNpLykHeor2PBW5lc5HAw==" />
     </item>
   </channel>
 </rss>
