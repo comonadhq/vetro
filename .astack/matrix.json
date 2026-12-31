@@ -3011,7 +3011,9 @@
         "first-page-steps",
         "first-page-found",
         "first-page-sent",
-        "first-page-ipad"
+        "first-page-ipad",
+        "first-run-voiceover",
+        "first-run-large-text"
       ]
     },
     {
