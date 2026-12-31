@@ -284,6 +284,14 @@ extension HostSessionController {
     }
 
     private func synthesizedSecureTextFocus(on surface: InputSurfaceState) -> TextFocus? {
+        guard !surfaceState.isCaptureSuppressedByUserStop,
+              !isScreenRecordingUnavailable,
+              screenRecordingChecker.isScreenRecordingGranted(),
+              hasReadySurface
+        else {
+            productivity.textFocus.clearField()
+            return nil
+        }
         if case let .ready(geometry) = surface, case .window = geometry {
             guard let processID = productivity.textFocus.watchedProcessID,
                   geometry.shows(windowOf: processID, at: nil)

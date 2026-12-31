@@ -272,11 +272,7 @@ extension HostPasswordFillTests {
         #expect(try await requestPromptFillRefusal(requestID: UUID(), target: .secureField, on: harness) ==
             .refusedNotReady)
 
-        try harness.controller.textFocusMayHaveChanged(
-            sessionID: #require(harness.controller.activeSessionID),
-            on: #require(harness.controller.sessionArbiter)
-        )
-        try await Task.sleep(for: .milliseconds(150))
+        try await refreshTextFocus(on: harness)
         #expect(harness.controller.productivity.textFocus.sent == nil)
 
         recipientBox.set(FocusedPasswordRecipient(
@@ -284,6 +280,15 @@ extension HostPasswordFillTests {
             window: .synthetic("notes-win"),
             field: .synthetic("notes-field")
         ))
+        observer.frontmostProcessID = 42
+        harness.screenRecordingChecker.setGranted(false)
+        #expect(harness.controller.hasReadySurface)
+        #expect(try await requestPromptFillRefusal(requestID: UUID(), target: .secureField, on: harness) ==
+            .refusedViewOnly)
+        try await refreshTextFocus(on: harness)
+        #expect(harness.controller.productivity.textFocus.sent == nil)
+
+        harness.screenRecordingChecker.setGranted(true)
         harness.controller.surfaceState.activeOutcome = try SurfaceOutcome(
             requestID: nil,
             surfaceRevision: 0,
@@ -291,6 +296,14 @@ extension HostPasswordFillTests {
         )
         #expect(try await requestPromptFillRefusal(requestID: UUID(), target: .secureField, on: harness) ==
             .refusedViewOnly)
+    }
+
+    private func refreshTextFocus(on harness: BiometricUnlockTestHarness) async throws {
+        try harness.controller.textFocusMayHaveChanged(
+            sessionID: #require(harness.controller.activeSessionID),
+            on: #require(harness.controller.sessionArbiter)
+        )
+        try await Task.sleep(for: .milliseconds(150))
     }
 
     @Test("Focused password recipient reader rejects Accessibility elements belonging to another PID")

@@ -342,6 +342,7 @@ extension HostSessionController {
             isAccessibilityTrusted: accessibilityTrusted ?? canControlAllMacApps,
             isCaptureSuppressed: surfaceState.isCaptureSuppressedByUserStop
                 || isScreenRecordingUnavailable
+                || !screenRecordingChecker.isScreenRecordingGranted()
                 || !hasReadySurface,
             isScreenLockedForInput: locked,
             unlockSessionState: power.powerControlPort.unlockSessionState(),

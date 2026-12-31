@@ -93,10 +93,19 @@ final class MutableAccessibilityChecker: AccessibilityPermissionChecking, @unche
     }
 }
 
+final class MutableScreenRecordingChecker: ScreenRecordingPermissionChecking {
+    private let granted: Mutex<Bool>
+    init(granted: Bool) { self.granted = Mutex(granted) }
+    func setGranted(_ value: Bool) { granted.withLock { $0 = value } }
+    func isScreenRecordingGranted() -> Bool { granted.withLock { $0 } }
+    func requestScreenRecording() {}
+}
+
 private struct HarnessControllerDeps {
     let captureSource: CountingDisplayCaptureSource
     let injector: UnlockVerifyingHIDInjector
     let accessibilityChecker: MutableAccessibilityChecker
+    let screenRecordingChecker: MutableScreenRecordingChecker
     let powerPort: UnlockTestPowerPort
     let auditLog: HostAuditLog
     let passwordStore: InMemoryHostUnlockPasswordStore
@@ -120,6 +129,7 @@ private struct BiometricUnlockHarnessParts {
     let injector: UnlockVerifyingHIDInjector
     let captureSource: CountingDisplayCaptureSource
     let accessibilityChecker: MutableAccessibilityChecker
+    let screenRecordingChecker: MutableScreenRecordingChecker
     let passwordStore: InMemoryHostUnlockPasswordStore
     let auditLog: HostAuditLog
     let auditDir: URL
@@ -137,6 +147,7 @@ final class BiometricUnlockTestHarness {
     let injector: UnlockVerifyingHIDInjector
     let captureSource: CountingDisplayCaptureSource
     let accessibilityChecker: MutableAccessibilityChecker
+    let screenRecordingChecker: MutableScreenRecordingChecker
     let passwordStore: InMemoryHostUnlockPasswordStore
     let auditLog: HostAuditLog
     let auditDir: URL
@@ -155,6 +166,7 @@ final class BiometricUnlockTestHarness {
         injector = parts.injector
         captureSource = parts.captureSource
         accessibilityChecker = parts.accessibilityChecker
+        screenRecordingChecker = parts.screenRecordingChecker
         passwordStore = parts.passwordStore
         auditLog = parts.auditLog
         auditDir = parts.auditDir
@@ -180,16 +192,15 @@ final class BiometricUnlockTestHarness {
         blackScreens: HostBlackScreensServices? = nil,
         chosenApps: Set<String>? = nil
     ) async throws -> BiometricUnlockTestHarness {
-        let hostKey = NoisePrivateKey()
-        let clientKey = NoisePrivateKey()
-        let clockBox = MutableTestClockBox()
-        let powerPort = UnlockTestPowerPort(initialLocked: initialScreenLocked)
+        let (hostKey, clientKey) = (NoisePrivateKey(), NoisePrivateKey())
+        let (clockBox, powerPort) = (MutableTestClockBox(), UnlockTestPowerPort(initialLocked: initialScreenLocked))
         let injector = UnlockVerifyingHIDInjector(expectedPassword: expectedPasswordToUnlock) {
             powerPort.setScreenLocked(false)
         }
         let captureSource = CountingDisplayCaptureSource(displays: displays, windows: windows)
         let virtualDisplays = StubVirtualDisplayProvider(captureDouble: captureSource)
         let accessibilityChecker = MutableAccessibilityChecker(trusted: true, chosenApps: chosenApps)
+        let screenRecordingChecker = MutableScreenRecordingChecker(granted: true)
         let passwordStore = InMemoryHostUnlockPasswordStore()
         let auditDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("vetro-unlock-audit-\(UUID().uuidString)", isDirectory: true)
@@ -201,6 +212,7 @@ final class BiometricUnlockTestHarness {
                 captureSource: captureSource,
                 injector: injector,
                 accessibilityChecker: accessibilityChecker,
+                screenRecordingChecker: screenRecordingChecker,
                 powerPort: powerPort,
                 auditLog: auditLog,
                 passwordStore: passwordStore,
@@ -228,6 +240,7 @@ final class BiometricUnlockTestHarness {
             injector: injector,
             captureSource: captureSource,
             accessibilityChecker: accessibilityChecker,
+            screenRecordingChecker: screenRecordingChecker,
             passwordStore: passwordStore,
             auditLog: auditLog,
             auditDir: auditDir,
@@ -288,7 +301,7 @@ final class BiometricUnlockTestHarness {
             audioSource: parts.audioSource,
             inputInjector: parts.injector,
             accessibilityChecker: parts.accessibilityChecker,
-            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            screenRecordingChecker: parts.screenRecordingChecker,
             displayBoundsResolver: { _ in displayBounds.value },
             virtualDisplayManager: makeDisplays(parts),
             tailnetSettings: makeIsolatedHostTailnetSettings(),
