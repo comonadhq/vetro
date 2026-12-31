@@ -186,13 +186,7 @@ struct MacPanelView: View {
         if let reason = store.inputBlockReason {
             return reason.title
         }
-        return switch store.activeTransportRoute {
-        case .localNetwork: "Connected on this network"
-        case .tailnet: "Connected with Tailscale"
-        case .cloudflareNamedTunnel: "Connected with Cloudflare"
-        case .cloudflareQuickTunnel: "Connected with a Quick Tunnel"
-        case nil: "Connected"
-        }
+        return store.activeTransportRoute.map { MacWay($0).connectedLine } ?? "Connected"
     }
 
     @ViewBuilder

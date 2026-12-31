@@ -7,6 +7,10 @@ struct PairingCodeTile: View {
 
     let qrURI: String
 
+    private var outline: RoundedRectangle {
+        RoundedRectangle(cornerRadius: KitRadius.panel, style: .continuous)
+    }
+
     static func codeImage(for qrURI: String) -> CGImage? {
         QRCodeRenderer.renderCGImage(from: qrURI, correctionLevel: .high)
     }
@@ -26,11 +30,9 @@ struct PairingCodeTile: View {
         }
         .frame(width: Self.codeSide, height: Self.codeSide)
         .padding(20)
-        .background(Color.white, in: .rect(cornerRadius: 20, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.black.opacity(0.08))
-        )
+        .background(Color.white, in: outline)
+        .overlay(outline.strokeBorder(Color.black.opacity(0.08)))
+        .overlay(alignment: .top) { VetroPrismEdge(outline: outline) }
         .accessibilityElement()
         .accessibilityLabel("Pairing code")
     }

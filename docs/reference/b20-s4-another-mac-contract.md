@@ -15,12 +15,12 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 |---|---|---|---|
 | The Mac of this Session | Its route | Connected, with a check mark | No |
 | It refused this device | It refused the connection | Refused | No |
-| This network shows the Mac, and the phone does not use cellular | Local Network | Ready | Yes |
+| This network shows the Mac, and the phone does not use cellular | Wi-Fi | Ready | Yes |
 | Its tailnet route answers | Tailscale | Ready | Yes |
 | The phone knows that it sleeps | It went to sleep | Asleep | No |
 | Its last check asked for a Cloudflare sign-in | It needs a Cloudflare sign-in | Sign in | No |
-| It has a saved Cloudflare address | Cloudflare Tunnel or Quick Tunnel | Saved | Yes |
-| It answered on this network in the last 5 minutes, and the phone does not use cellular | Local Network | Awake | Yes |
+| It has a saved Cloudflare address | Cloudflare or Quick Tunnel | Saved | Yes |
+| It answered on this network in the last 5 minutes, and the phone does not use cellular | Wi-Fi | Ready | Yes |
 | Its tailnet route has a problem | The reason | The word of the reason | No |
 | Its tailnet route gives no answer for 15 seconds | It did not answer through Tailscale | No Answer | No |
 | All other Macs | It does not answer on this network | No Answer | No |

@@ -5,14 +5,14 @@ This document gives the state of each Mac on the first screen, the cover in the 
 ## State of a Mac
 
 - On an iPhone, each paired Mac has its own card with its name, its state and its battery (`apps/ClientApple/UI/LobbyMacCard.swift`). `docs/reference/b20-s15-ipad-first-screen-contract.md` gives the iPad. The address is in the details of the Mac and never in the list.
-- `MacState.of(fact:missed:now:)` is a pure rule (`apps/ClientApple/State/MacState.swift`). It gives Awake, Locked, Asleep, Checking or the reason of a missed check.
-- A fact comes from a Session, from a check, from a connection that fails or from a wake. Awake and Locked are valid for 5 minutes, and so is the battery.
+- `MacState.of(fact:missed:now:)` is a pure rule (`apps/ClientApple/State/MacState.swift`). It gives Ready, Locked, Asleep, Checking or the reason of a missed check.
+- A fact comes from a Session, from a check, from a connection that fails or from a wake. Ready and Locked are valid for 5 minutes, and so is the battery.
 - Asleep is valid for 30 minutes, because a check can wake a sleeping Mac. The widget marks each state as old after 5 minutes (`docs/reference/b08-s1-os-surfaces-contract.md`).
 - A battery sample has its own age. A later state of the Mac does not make it new again.
-- The end of a Session writes the state one time (`WorkspaceStore.noteSessionEnd(_:)`). End Session gives Awake or Locked, the sleep of the Mac gives Asleep, and a lost Session gives no state. The widget reads the same state.
+- The end of a Session writes the state one time (`WorkspaceStore.noteSessionEnd(_:)`). End Session gives Ready or Locked, the sleep of the Mac gives Asleep, and a lost Session gives no state. The widget reads the same state.
 - `docs/reference/session-end-contract.md` holds the cause of each end and its card.
 - Lock, Sleep and Wake from Siri, Shortcuts or Control Center write the state of the row and of the widget.
-- A reconnection after a lost Session gives Awake and asks for one battery sample.
+- A reconnection after a lost Session gives Ready and asks for one battery sample.
 - The app restores the saved states before its first check, and the same age rules apply.
 
 ## Mac icon
@@ -53,12 +53,12 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 
 ## Limits
 
-- A Mac with no Session in the last 5 minutes shows Awake also when it is locked, and it shows no battery. `B21/S3` adds the status request that can change this.
+- A Mac with no Session in the last 5 minutes shows Ready also when it is locked, and it shows no battery. `B21/S3` adds the status request that can change this.
 - No person measured the Auto-Lock time on a real device yet.
 
 ## Acceptance criteria
 
-- Given a Mac that answers, then its row says Awake, Locked or Asleep. It shows the battery when the sample is younger than 5 minutes [criterion:MACS-1].
+- Given a Mac that answers, then its row says Ready, Locked or Asleep. It shows the battery when the sample is younger than 5 minutes [criterion:MACS-1].
 - Given a Mac with no answer, then its row says so, and the checks wait longer each time [criterion:MACS-2].
 - Given the end of a Session, then the row and the widget show the same state [criterion:MACS-3].
 - Given the app switcher, then 0 names and 0 pictures of a Mac show, with App Lock on and off [criterion:MACS-4].

@@ -132,49 +132,17 @@ enum MacDetailsModel {
         let reach = store.tailnetReach(for: host)
         let reachRow = MacReachRow(reach: reach, state: store.macState(of: host), hostName: host.hostName)
         return host.parsedRoutes.map { route in
-            switch route {
-            case .localNetwork:
-                MacRouteStatusRow(
-                    route: route,
-                    title: "Local Network",
-                    address: route.shownAddress,
-                    stateWord: "Saved",
-                    systemImage: "wifi",
-                    tint: .blue,
-                    unixSecondsAdded: host.timeAdded(of: route)
-                )
-            case .tailnet:
-                MacRouteStatusRow(
-                    route: route,
-                    title: "Tailscale",
-                    address: route.shownAddress,
-                    stateWord: reachRow?.routeWord
-                        ?? TailnetReachSummary(reach: reach, hostName: host.hostName).word,
-                    systemImage: "point.3.connected.trianglepath.dotted",
-                    tint: .teal,
-                    unixSecondsAdded: host.timeAdded(of: route)
-                )
-            case .cloudflareNamedTunnel:
-                MacRouteStatusRow(
-                    route: route,
-                    title: "Cloudflare Tunnel",
-                    address: route.shownAddress,
-                    stateWord: "Saved",
-                    systemImage: "cloud.fill",
-                    tint: .indigo,
-                    unixSecondsAdded: host.timeAdded(of: route)
-                )
-            case .cloudflareQuickTunnel:
-                MacRouteStatusRow(
-                    route: route,
-                    title: "Quick Tunnel",
-                    address: route.shownAddress,
-                    stateWord: "Saved",
-                    systemImage: "cloud.fill",
-                    tint: .indigo,
-                    unixSecondsAdded: host.timeAdded(of: route)
-                )
-            }
+            let way = MacWay(route)
+            let tailscaleWord = reachRow?.routeWord ?? TailnetReachSummary(reach: reach, hostName: host.hostName).word
+            return MacRouteStatusRow(
+                route: route,
+                title: route.localizedDisplayName,
+                address: route.shownAddress,
+                stateWord: way == .tailscale ? tailscaleWord : "Saved",
+                systemImage: way.systemImage,
+                tint: .blue,
+                unixSecondsAdded: host.timeAdded(of: route)
+            )
         }
     }
 }

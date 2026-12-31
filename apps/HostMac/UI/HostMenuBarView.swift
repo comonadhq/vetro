@@ -47,7 +47,6 @@ struct HostMenuBarView: View {
                 controller: controller,
                 lifecycleStore: lifecycleStore,
                 stepsOnThisScreen: [.pairDevice],
-                showsStatusEdge: true,
                 openRoute: openSettings
             )
             if let errorMessage = controller.lastErrorMessage {
@@ -177,9 +176,8 @@ private extension HostMenuBarView {
     var routeName: String {
         switch controller.activeTransportKind {
         case .localNetwork: "This network"
-        case .tailscaleDirect: "Tailscale"
-        case .cloudflareNamedTunnel: "Cloudflare"
-        case .cloudflareQuickTunnel: "Quick Tunnel"
+        case .tailscaleDirect: String(localized: MacWay.tailscale.name)
+        case .cloudflareNamedTunnel, .cloudflareQuickTunnel: String(localized: MacWay.cloudflare.name)
         }
     }
 }
