@@ -16,10 +16,10 @@ extension DesktopAsk {
         }
     }
 
-    func escapeKeys(isBarKey: Bool) -> DesktopEscapeKeys {
+    func escapeKeys(isBarKey: Bool, isTool: Bool = false) -> DesktopEscapeKeys {
         if isBarKey { return .stopsHere }
         guard awaitsApproval else { return .stopsAfterTwo }
-        return canPause ? .pausesThenStops : .endsStepThenStops
+        return canPause && !isTool ? .pausesThenStops : .endsStepThenStops
     }
 
     func stepTitle(_ action: AskAction, on control: ScreenControl) -> String {

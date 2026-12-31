@@ -317,6 +317,40 @@ extension DesktopOpenMicrophoneTests {
         try await suite.waitUntil { desktop.microphone == .open }
     }
 
+    @Test("For a step of a connected tool, the card says that Escape ends it [control:desktop-escape-tool]")
+    func toolEscape() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let (desktop, link) = (mac.ask.services.desktop, mac.ask.services.link)
+        let folder = URL(filePath: "/private/tmp/\(UUID().uuidString)")
+        defer {
+            link.disconnect()
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let app = try #require(suite.front.front)
+        link.connect(on: mac, to: app, readOnly: false, path: folder.appending(path: "test.sock").path)
+        let look = Task { await link.handle(.look("Preview"), from: Data([1]), on: mac) }
+        defer { look.cancel() }
+        try await suite.waitUntil { if case .share = desktop.phase { true } else { false } }
+        await link.share(on: mac)
+        let answer = await look.value
+        let id = try #require(UUID(uuidString: String(answer.dropFirst().prefix(36))))
+        let click = Task { await link.handle(.click(id), from: Data([1]), on: mac) }
+        defer { click.cancel() }
+        try await suite.waitUntil { desktop.awaitsApproval }
+        guard case let .review(control, action, _) = desktop.phase else { return }
+        let card = DesktopControlReview(
+            mac: mac,
+            desktop: desktop,
+            control: control,
+            action: action,
+            work: .constant(nil),
+            hovering: .constant(false)
+        )
+        let text = try visibleText(of: card.frame(width: 620), expecting: ["ends this step", "stops everything"])
+        #expect(text.showsAll, "\(text)")
+    }
+
     @Test("A click on the microphone keeps the place that “this” means [control:desktop-mic-point]")
     func keepsThePlace() async throws {
         let mac = try suite.makeMac()

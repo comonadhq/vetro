@@ -65,7 +65,9 @@ struct DesktopReviewCard<Extra: View>: View {
     }
 
     private var escapeHint: some View {
-        DesktopEscapeHint(keys: desktop.escapeKeys(isBarKey: mac.ask.services.panel.bar.isKey))
+        DesktopEscapeHint(keys: desktop.escapeKeys(
+            isBarKey: mac.ask.services.panel.bar.isKey, isTool: mac.ask.services.link.isPending
+        ))
     }
 
     @ViewBuilder private var picture: some View {
