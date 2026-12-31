@@ -40,17 +40,16 @@ extension DesktopAskTests {
         #expect(voice.lines.isEmpty && !ask.readingAnswer)
     }
 
-    @Test("Plan appears alongside the other request types for Apple Intelligence")
+    @Test("A plan of more goals shows each goal before it starts")
     func goalEntry() throws {
         let mac = try makeMac()
         mac.turnAsk(true)
         mac.ask.services.assistant.select(.builtIn)
-        let view = DesktopRequestView(mac: mac, desktop: mac.ask.services.desktop, hasTarget: true)
-            .frame(width: 650)
-        let text = try visibleText(of: view, expecting: ["Plan", "Review & Act", "Explore", "Menus"])
-        #expect(text.showsAll, "\(text)")
-        mac.ask.services.desktop.mode = .plan
-        let goal = try visibleText(of: view, expecting: ["Plan a task", "show a preview", "visible text"])
+        let desktop = mac.ask.services.desktop
+        let view = DesktopRequestView(mac: mac, desktop: desktop).frame(width: 650)
+        desktop.mode = .plan
+        desktop.words = "Show a preview then switch to Photos and fit the image to the window"
+        let goal = try visibleText(of: view, expecting: ["Plan for This Mac", "Show a preview", "fit the image"])
         #expect(goal.showsAll, "\(goal)")
         guard let path = ProcessInfo.processInfo.environment["VETRO_ASK_SCREENS_OUT"] else { return }
         let root = URL(filePath: path, directoryHint: .isDirectory)

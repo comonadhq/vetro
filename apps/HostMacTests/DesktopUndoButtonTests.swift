@@ -209,7 +209,7 @@ struct DesktopUndoButtonTests {
         #expect(text.contains("Done") && text.lacks("Undo"), "\(text)")
         await desktop.undoLastAction(on: mac, hand: DesktopHand(.hardware))
         #expect(!desktop.awaitsApproval && suite.windows.pressed == ["Grid"])
-        #expect(desktop.noticeLine(on: mac)?.text == "Show Only is on, so Vetro takes nothing back.")
+        #expect(desktop.noticeLine(on: mac)?.text == "Only Point, Never Press is on, so Vetro takes nothing back.")
     }
 
     @Test("Undo goes back to the app also when a different kind of request is chosen [control:desktop-undo-mode]")

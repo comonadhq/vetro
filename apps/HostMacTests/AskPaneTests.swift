@@ -199,7 +199,7 @@ struct AskPaneTests {
                 (AnyView(DesktopApprovalRow(mac: mac, options: options)), CGSize(width: 600, height: 80)),
                 (AnyView(VStack { AskVoicePage(mac: mac, options: options) }), CGSize(width: 600, height: 1200)),
                 (
-                    AnyView(DesktopRequestView(mac: mac, desktop: mac.ask.services.desktop, hasTarget: true)),
+                    AnyView(DesktopRequestView(mac: mac, desktop: mac.ask.services.desktop)),
                     CGSize(width: 600, height: 500)
                 )
             ]

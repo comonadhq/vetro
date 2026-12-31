@@ -739,7 +739,8 @@
     "Tests/CoreProtocolTests/AskReadinessProtocolTests.swift",
     "apps/HostMacTests/HostAskReadinessTests.swift",
     "apps/ClientAppleTests/AskReadinessTests.swift",
-    "apps/HostMacTests/AskPaneTests.swift"
+    "apps/HostMacTests/AskPaneTests.swift",
+    "apps/HostMacTests/DesktopOneFieldTests.swift"
   ],
   "links": [
     {
@@ -7593,6 +7594,23 @@
       "controls": [
         "ask-one-promise",
         "ask-promise-shown"
+      ]
+    },
+    {
+      "criterion": "ASK-13",
+      "controls": [
+        "ask-words-choose",
+        "ask-words-never-press",
+        "ask-one-field",
+        "ask-examples"
+      ]
+    },
+    {
+      "criterion": "ASK-14",
+      "controls": [
+        "ask-verbs",
+        "ask-verbs-guard",
+        "ask-read-each-time"
       ]
     }
   ],

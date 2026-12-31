@@ -46,7 +46,21 @@ VETRO_TEST_DOWNLOAD=1 swift test --package-path Packages/VetroLocalModel -Xswift
 
 Choose Ask Vetro on This Mac from the menu bar. You can use it with no phone, Pairing or Session. Bring the app into view and enter a request in the floating panel. Find Step reads the front window with Accessibility. The panel stays above the app. It does not start screen sharing.
 
-With Apple Intelligence or the optional local model, choose **Plan** for a goal in this window. Ask first checks for one named navigation control. A single eligible match gives a plan with one step. A duplicate, field or protected match stops the plan. If no name matches, the model can suggest up to eight steps from a list. It must choose the same steps when the list is in reverse order. Ask checks for unknown steps, repetition and conflicting directions. It checks the window again before Review Suggestion or Edit Steps. Review each change separately. For a draft, use Review & Act.
+There is one field and no choice of a mode. The words decide how Ask answers:
+
+| Words, for example | Answer |
+|---|---|
+| “Press Save”, “Open Notes” | A step for review |
+| “Where is Search?”, “Which switches are on?” | A list of controls, and nothing is pressed |
+| “Read this window”, “Which task is due first?” | A question for your consent, each time |
+| “Menu Print” | The menu command for review |
+| “Show me how to …” | The place of each step, and you click it |
+
+After a miss, the card offers the other ways as verbs. They are **Show Me Where It Is**, **Read This Window** and **Search the Menus**. With a model, there is also **Make a Plan**. A verb holds for one request. The next request starts in the one field again. No word moves a request from a list, a text or the menus to a press. **Only Point, Never Press** in **Settings** → **Ask** → **Advanced** stops each press.
+
+The empty field shows six examples in two groups, Do and Find. The first one fits the app in front when a built-in skill of it needs no words.
+
+With Apple Intelligence or the optional local model, choose **Make a Plan** after a miss for a goal in this window. Ask first checks for one named navigation control. A single eligible match gives a plan with one step. A duplicate, field or protected match stops the plan. If no name matches, the model can suggest up to eight steps from a list. It must choose the same steps when the list is in reverse order. Ask checks for unknown steps, repetition and conflicting directions. It checks the window again before Review Suggestion or Edit Steps. Review each change separately. For a draft, ask for that one step.
 
 To plan across apps, name each switch and give the next app its own goal. Try “Show a preview then switch to Photos and fit the image to the window”. Ask shows the later goals and gives the model only the current goal. Review each app switch. Ask checks the new window before it proposes steps there. **Edit Goals** lets you revise the remaining work. The 20 step limit includes app switches. A change of model, access or front app can end the request.
 
@@ -245,6 +259,8 @@ The report checks the first choice of control. A correct result includes a refus
 - Given a step from a phone, then the log has its kind, the app and the result, and no word of the person [criterion:ASK-9].
 - Given an Ask message, then it keeps its bytes, its limits, its direction and its bits, 29 and 49 [criterion:ASK-10].
 - Given a Mac with no Session, then only a local approval can act on the selected control. A stop or a new Session cancels the request [criterion:ASK-11].
+- Given a request in the one field, then its words choose a step, a list, a reading or the menus. No word of a list, a reading or the menus gives a press [criterion:ASK-13].
+- Given a miss, then the card offers the other ways as verbs. Each reading asks for consent again [criterion:ASK-14].
 - Given a paired phone and bit 39, then the phone can open the signed app and type a line in the selected field. A block or a different field stops the action [criterion:ASK-12].
 
 ## Controls
@@ -291,6 +307,8 @@ The report checks the first choice of control. A correct result includes a refus
 | ASK-12 | `companion-wire` | `Tests/CoreProtocolTests/AskProtocolTests.swift` |
 | ASK-12 | `client-companion-open`, `client-companion-voice`, `client-companion-block` | `apps/ClientAppleTests/CompanionTests.swift` |
 | ASK-12 | `host-companion-install`, `host-companion` | `apps/HostMacTests/CompanionTests.swift` |
+| ASK-13 | `ask-words-choose`, `ask-words-never-press`, `ask-one-field`, `ask-examples` | `apps/HostMacTests/DesktopOneFieldTests.swift` |
+| ASK-14 | `ask-verbs`, `ask-verbs-guard`, `ask-read-each-time` | `apps/HostMacTests/DesktopOneFieldTests.swift` |
 
 ## Formal model
 
