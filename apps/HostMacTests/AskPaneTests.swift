@@ -166,6 +166,49 @@ struct AskPaneTests {
             }
         }
     }
+
+    @Test("Only the promise of the setting says when Vetro asks [control:ask-one-promise]")
+    func onePromise() throws {
+        let banned = ["every action", "each action", "never approve", "approve each step", "say yes with one key"]
+        func breaks(_ sources: HostSources) -> [String] {
+            sources.files.filter { $0.key != "DesktopPreferences.swift" }.flatMap { file, source in
+                source.matches(of: /"((?:[^"\\]|\\.)*)"/).map { String($0.1) }
+                    .filter { text in banned.contains { text.localizedCaseInsensitiveContains($0) } }
+                    .map { "\(file): \($0)" }
+            }
+        }
+        for folder in ["HostMac/UI", "HostMac/Ask"] {
+            let sources = try HostSources.load(from: folder)
+            #expect(breaks(sources).isEmpty, "\(breaks(sources))")
+            let planted = sources.adding("Text(\"Speech never approves an action.\")", to: "Planted.swift")
+            #expect(breaks(planted) == ["Planted.swift: Speech never approves an action."])
+        }
+    }
+
+    @Test("Each page of Ask repeats the promise of the chosen setting [control:ask-promise-shown]")
+    func pagesShowThePromise() throws {
+        for choice in DesktopPreferences.Approval.allCases {
+            let mac = makeRemoteSetupHost(hostTailnet: nil)
+            let options = mac.ask.services.preferences
+            options.approval = choice
+            options.listening = .hold
+            let consent = try visibleText(of: AskConsentSheet(controller: mac), expecting: [choice.promise])
+            #expect(consent.showsAll, "\(consent)")
+            mac.turnAsk(true)
+            let views: [(AnyView, CGSize)] = [
+                (AnyView(DesktopApprovalRow(mac: mac, options: options)), CGSize(width: 600, height: 80)),
+                (AnyView(VStack { AskVoicePage(mac: mac, options: options) }), CGSize(width: 600, height: 1200)),
+                (
+                    AnyView(DesktopRequestView(mac: mac, desktop: mac.ask.services.desktop, hasTarget: true)),
+                    CGSize(width: 600, height: 500)
+                )
+            ]
+            for (view, size) in views {
+                let text = try visibleText(of: view, size: size, expecting: [choice.promise])
+                #expect(text.showsAll, "\(choice) \(text)")
+            }
+        }
+    }
 }
 
 private struct UnsureModel: AskModel {

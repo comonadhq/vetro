@@ -63,7 +63,7 @@ struct DesktopTurnOnCard: View {
                     .kitType(.question)
                     .foregroundStyle(palette.textPrimary.color)
                     .accessibilityAddTraits(.isHeader)
-                Text("Say what you want. Vetro shows the step, and you say yes with one key.")
+                Text("Say what you want, and Vetro finds the step. \(mac.ask.services.preferences.approval.promise)")
                     .foregroundStyle(palette.textSecondary.color)
             }
             AskFacts()
@@ -102,10 +102,12 @@ struct AskConsentSheet: View {
         }
     }
 
+    private var promise: String { controller.ask.services.preferences.approval.promise }
+
     private var consent: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Let Vetro Read the Screen for Ask?").kitType(.question)
-            Text("Say or type what you want. Vetro shows the step, and you say yes with one key.")
+            Text("Say or type what you want, and Vetro finds the step. \(promise)")
                 .foregroundStyle(palette.textSecondary.color)
             AskFacts()
             HStack {
@@ -169,7 +171,7 @@ struct AskSetupGuide: View {
             1,
             of: 3,
             title: Text("Accessibility"),
-            detail: Text("Vetro finds buttons and does the steps that you approve."),
+            detail: Text("Vetro finds buttons and does your steps."),
             state: isAllowed ? .done : .now
         ) {
             if !isAllowed {

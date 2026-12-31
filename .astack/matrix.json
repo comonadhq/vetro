@@ -7587,6 +7587,13 @@
         "ask-model-room",
         "ask-model-warm-up"
       ]
+    },
+    {
+      "criterion": "TALK-20",
+      "controls": [
+        "ask-one-promise",
+        "ask-promise-shown"
+      ]
     }
   ],
   "exemptions": []

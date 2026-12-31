@@ -41,6 +41,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 - While the person speaks, the row waits. Words that are no request let it go on.
 - A request from a phone and a request from a connected tool keep one approval for each step. So does a request that another program or an unknown source started.
 - With the microphone on, a voice nearby can start a step from the left column. The settings page says so before the change.
+- `DesktopPreferences.Approval.promise` is the only text that says when Vetro asks. Each page of Ask uses it. No other text says that Vetro waits for each action.
 
 `UnaskedStep.swift` in `Sources/AskEngine` holds the rule for controls and menus. `DesktopApproval.swift` holds the rule for the other steps.
 
@@ -245,6 +246,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 - Given a card that waits, then the microphone button is there and never changes the card. While a microphone is open, the menu bar panel says it and can stop it. Red shows only while a microphone is open [criterion:TALK-17].
 - Given a state of voice, then one card shows its step one time. The microphone page has two choices, and Advanced has the others [criterion:TALK-18].
 - Given a speech language, then each example of Vetro finds its step in that language [criterion:TALK-19].
+- Given each choice of **Ask for Approval**, then the pages of Ask show the one promise of that choice. No fixed text promises more [criterion:TALK-20].
 
 ## Controls
 
@@ -283,6 +285,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-17 | `desktop-mic-menu`, `desktop-mic-card`, `desktop-mic-finish`, `desktop-escape-hint`, `desktop-mic-again`, `desktop-mic-tool`, `desktop-mic-point`, `desktop-mic-voice`, `desktop-mic-red`, `desktop-mic-waits`, `desktop-escape-tool` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
 | TALK-18 | `desktop-voice-states`, `desktop-voice-choices` | `apps/HostMacTests/DesktopVoiceGalleryTests.swift` |
 | TALK-19 | `voice-examples-english`, `voice-examples-limit`, `voice-examples-work`, `voice-examples-none` | `apps/HostMacTests/SpokenExamplesTests.swift` |
+| TALK-20 | `ask-one-promise`, `ask-promise-shown` | `apps/HostMacTests/AskPaneTests.swift` |
 | TALK-14 | `desktop-files-rest` | `apps/HostMacTests/DesktopFilingTests.swift` |
 
 ## Measurements

@@ -291,8 +291,10 @@ private extension DesktopAskView {
             if desktop.replacement != nil {
                 DesktopReplacementView(mac: mac, desktop: desktop, work: $work)
             } else {
-                Text("Vetro will look again when you resume. You still choose which steps to approve.")
-                    .foregroundStyle(palette.textSecondary.color)
+                Text(
+                    "Vetro looks at the window again when you resume. \(mac.ask.services.preferences.approval.promise)"
+                )
+                .foregroundStyle(palette.textSecondary.color)
                 HStack {
                     Button("Resume") { go { await desktop.resume(on: mac) } }
                         .buttonStyle(.kit(.prominent))

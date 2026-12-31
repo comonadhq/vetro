@@ -23,7 +23,7 @@ final class DesktopPreferences {
         var promise: String {
             switch self {
             case .every: "You approve each step."
-            case .destructive: "Vetro asks before destructive steps."
+            case .destructive: "Steps that you can take back run at once. Vetro asks before the others."
             }
         }
     }

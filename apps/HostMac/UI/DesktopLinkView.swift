@@ -50,7 +50,7 @@ struct DesktopLinkView: View {
                 if !readOnly {
                     Toggle("Open apps and HTTPS links", isOn: $options.destinations)
                     Toggle("Draw inside a canvas", isOn: $options.drawing)
-                    Text("Every action needs your click. Changing apps ends the connection.")
+                    Text("You click each step of the tool. Changing apps ends the connection.")
                         .font(.callout).foregroundStyle(palette.textSecondary.color)
                 }
                 Button("Connect to \(target.app.name)") {

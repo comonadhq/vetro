@@ -23,8 +23,8 @@ extension DesktopAskTests {
         let options = mac.ask.services.preferences
         let size = CGSize(width: 560, height: 96)
         for (approval, words) in [
-            (DesktopPreferences.Approval.every, ["Ask for Approval", "Nothing runs", "Every step"]),
-            (.destructive, ["Ask for Approval", "still ask", "Destructive steps only"])
+            (DesktopPreferences.Approval.every, ["Ask for Approval", "You approve each step", "Every step"]),
+            (.destructive, ["Ask for Approval", "run at once", "Destructive steps only"])
         ] {
             options.approval = approval
             let row = KitCard { DesktopApprovalRow(mac: mac, options: options) }.padding(12)

@@ -161,7 +161,7 @@ struct DesktopRequestView: View {
         } else if desktop.words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             Text(
                 desktop.mode == .show ? "Highlight one control without using it."
-                    : "Separate steps with “then”. You review each action before it runs."
+                    : "Say “then” between steps. " + mac.ask.services.preferences.approval.promise
             )
             .foregroundStyle(palette.textSecondary.color)
         } else {
