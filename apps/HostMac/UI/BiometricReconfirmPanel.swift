@@ -111,7 +111,7 @@ struct BiometricReconfirmPromptView: View {
             HStack(spacing: 8) {
                 Image(systemName: "hand.raised.fill")
                     .font(.caption)
-                    .foregroundStyle(KitTint.caution.color)
+                    .foregroundStyle(Self.palette.textCaution.color)
                 Text("Remote control waits for your answer. \(timeLeft)")
                     .font(.caption)
                     .monospacedDigit()

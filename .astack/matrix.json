@@ -740,7 +740,8 @@
     "apps/HostMacTests/HostAskReadinessTests.swift",
     "apps/ClientAppleTests/AskReadinessTests.swift",
     "apps/HostMacTests/AskPaneTests.swift",
-    "apps/HostMacTests/DesktopOneFieldTests.swift"
+    "apps/HostMacTests/DesktopOneFieldTests.swift",
+    "apps/HostMacTests/HostKitContrastTests.swift"
   ],
   "links": [
     {
@@ -1400,7 +1401,9 @@
         "brand-system-colors",
         "brand-launch-color",
         "site-brand-tokens",
-        "site-app-tokens"
+        "site-app-tokens",
+        "host-palette-only",
+        "host-sheet-canvas"
       ]
     },
     {

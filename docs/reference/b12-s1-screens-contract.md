@@ -228,7 +228,7 @@ The references are input only. This document uses a neutral key for each referen
 ## Acceptance criteria
 
 - Each text token on each of its surfaces has a contrast ratio of 4.5:1 or more in light and in dark. A text token set to its card color fails [criterion:KIT-1].
-- The Client, the Host and the website have each color of the table in `docs/brand.md`, and no app has a second copy. The accent color and the launch color come from the same table [criterion:KIT-2].
+- The Client, the Host and the website have each color of the table in `docs/brand.md`, and no app has a second copy. The accent color and the launch color come from the same table. No text of the Host has a system color, and each of its sheets stands on the canvas [criterion:KIT-2].
 - A step shows 01, 02, 03 and says "Step 2 of 3". A done step shows a check mark and says "done". The edge light has the 3 colors of the brand, and it is plain with no glass. Nothing moves with Reduce Motion [criterion:KIT-3].
 - Copper is on each button that lets the Mac act or gives a right, and on no button that only goes to the next page. "Confirm on Mac" is Cobalt, because it gives no right to act [criterion:KIT-4].
 - Both apps give the 3 ways in the same order, with the same names, lines and symbols. Each address belongs to 1 way [criterion:WAY-1].
@@ -250,6 +250,8 @@ The references are input only. This document uses a neutral key for each referen
 | KIT-2 | `brand-tokens` | `apps/SharedTests/BrandTokensTests.swift` | "Each color of the app is the color of the brand table, and no row is missing" |
 | KIT-2 | `brand-system-colors` | `apps/SharedTests/BrandTokensTests.swift` | "The system draws its own menus and buttons in the Cobalt of Vetro" |
 | KIT-2 | `brand-launch-color` | `apps/SharedTests/BrandTokensTests.swift` | "The first moment of the app has the color of its first page" |
+| KIT-2 | `host-palette-only` | `apps/HostMacTests/HostKitContrastTests.swift` | "Each text of the Mac app takes its color from the palette" |
+| KIT-2 | `host-sheet-canvas` | `apps/HostMacTests/HostKitContrastTests.swift` | "Each sheet of the Mac app stands on the canvas of the app" |
 | KIT-2 | `site-brand-tokens` | `apps/website/src/lib/brand-tokens.test.ts` | "the website has the colors of the brand table in light and in both dark blocks" |
 | KIT-2 | `site-app-tokens` | `apps/website/src/lib/brand-tokens.test.ts` | "the shared palette of the apps has the colors of the brand table" |
 | KIT-3 | `kit-step-place` | `apps/SharedTests/KitPartsTests.swift` | "A step has a number of two digits and says its place and its end" |

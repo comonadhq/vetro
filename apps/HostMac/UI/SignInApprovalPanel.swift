@@ -113,7 +113,7 @@ struct SignInApprovalPromptView: View {
         HStack(spacing: 8) {
             Image(systemName: "lock.fill")
                 .font(.caption)
-                .foregroundStyle(KitTint.green.color)
+                .foregroundStyle(Self.palette.textReady.color)
             Text(verbatim: "login.tailscale.com")
                 .font(.callout.monospaced())
                 .foregroundStyle(Self.palette.textPrimary.color)

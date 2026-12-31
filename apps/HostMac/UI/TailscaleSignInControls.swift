@@ -71,7 +71,7 @@ struct TailscaleSignInLine: View {
             line(
                 "Ready on this Mac. Now sign in on your phone.",
                 systemImage: "checkmark.circle.fill",
-                ink: KitTint.green.color
+                ink: palette.textReady.color
             )
         }
     }
