@@ -153,10 +153,17 @@ extension HostSessionController {
     }
 
     func prepareVirtualKeyboardInBackground() {
+        prepareVirtualKeyboardTask?.cancel()
         let injector = unlockPasswordInjector
-        Task.detached(priority: .userInitiated) {
+        prepareVirtualKeyboardTask = Task.detached(priority: .userInitiated) {
+            guard !Task.isCancelled else { return }
             injector.prepareVirtualKeyboard()
         }
+    }
+
+    func cancelVirtualKeyboardPreparation() {
+        prepareVirtualKeyboardTask?.cancel()
+        prepareVirtualKeyboardTask = nil
     }
 
     private func currentPasswordFillState() -> PasswordFillStatePayload {
@@ -283,6 +290,7 @@ extension HostSessionController {
             },
             typePassword: { [weak self] password, submitReturn, isStillAuthorized in
                 guard let self else { return false }
+                defer { self.unlockPasswordInjector.releaseVirtualInputs(closingVirtualKeyboard: true) }
                 return await HostUnlockPasswordTyper.typePromptPassword(
                     password,
                     submitReturn: submitReturn,

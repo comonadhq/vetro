@@ -186,6 +186,18 @@ public struct VirtualKeyboardTracker: Equatable, Sendable {
         return recordEmitted(KeyboardReportState(modifiers: heldBits | transientBits, usages: activeUsages))
     }
 
+    public mutating func beginKeystroke(_ state: KeyboardReportState) {
+        heldScancodes.removeAll()
+        activeUsages.removeAll()
+        lastEmittedState = state
+    }
+
+    public mutating func endKeystroke() {
+        heldScancodes.removeAll()
+        activeUsages.removeAll()
+        lastEmittedState = .neutral
+    }
+
     public mutating func releaseAll() -> KeyboardReportState? {
         guard hasHeldKeys else {
             return nil

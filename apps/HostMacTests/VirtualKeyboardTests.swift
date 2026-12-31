@@ -86,6 +86,29 @@ struct VirtualKeyboardTests {
         try port.send(neutral)
         #expect(readyRetry.events == [.waitReady, .report(neutral), .report(pressA), .report(neutral)])
     }
+
+    @Test("Close racing with prepare cancels the late device without attaching or posting")
+    func closeDuringPrepareCancelsLateDevice() async {
+        let enteredWait = Mutex(false)
+        let releaseWait = DispatchSemaphore(value: 0)
+        let device = RecordedKeyboard(isReady: true) {
+            enteredWait.withLock { $0 = true }
+            releaseWait.wait()
+        }
+        let port = HostKeyboardPort { device }
+        let prepareTask = Task.detached { port.prepare() }
+        while !enteredWait.withLock(\.self) {
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+
+        let closeTask = Task.detached { port.close() }
+        try? await Task.sleep(for: .milliseconds(30))
+        releaseWait.signal()
+        await prepareTask.value
+        await closeTask.value
+
+        #expect(device.events == [.waitReady, .cancel])
+    }
 }
 
 private final class RecordedKeyboard: KeyboardConnection, Sendable {
@@ -98,16 +121,19 @@ private final class RecordedKeyboard: KeyboardConnection, Sendable {
     private let log = Mutex<[Event]>([])
     private let fails = Mutex(false)
     private let isReady: Bool
+    private let onWaitReady: (@Sendable () -> Void)?
     var events: [Event] { log.withLock { $0 } }
 
-    init(isReady: Bool = true) {
+    init(isReady: Bool = true, onWaitReady: (@Sendable () -> Void)? = nil) {
         self.isReady = isReady
+        self.onWaitReady = onWaitReady
     }
 
     func failNext() { fails.withLock { $0 = true } }
 
     func waitUntilReady() -> Bool {
         log.withLock { $0.append(.waitReady) }
+        onWaitReady?()
         return isReady
     }
 

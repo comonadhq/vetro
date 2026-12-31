@@ -147,20 +147,22 @@
             _ keystroke: ASCIICapableKeystroke,
             through virtualKeyboard: any VirtualKeyboardPort
         ) -> Bool {
-            let press = KeyboardReport.encode(KeyboardReportState(
+            let pressState = KeyboardReportState(
                 modifiers: keystroke.hidModifiers,
                 usages: [keystroke.hidUsage]
-            ))
+            )
+            let press = KeyboardReport.encode(pressState)
             let release = KeyboardReport.encode(.neutral)
+            virtualKeyboardTracker.withLock { $0.beginKeystroke(pressState) }
             do {
                 try virtualKeyboard.send(press)
                 keystrokePacing()
                 try virtualKeyboard.send(release)
+                virtualKeyboardTracker.withLock { $0.endKeystroke() }
                 keystrokePacing()
                 return true
             } catch {
-                try? virtualKeyboard.send(release)
-                virtualKeyboard.close()
+                releaseAndCloseVirtualKeyboard()
                 return false
             }
         }

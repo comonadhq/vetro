@@ -421,6 +421,7 @@ extension HostSessionController {
         isSharingBadgeVisible = false
         isCaptureActive = false
         forgetPointerNotice()
+        cancelVirtualKeyboardPreparation()
         endSignInApproval(of: activeSessionID)
         endBiometricReconfirm(of: activeSessionID)
         activeSessionID = nil
