@@ -129,12 +129,24 @@ final class PhysicalKeyboardResponderView: UIView {
         }
     }
 
+    private var keepsPasswordResponderWhileInactive: Bool {
+        !store.isSceneActive
+            && store.faceIDLockController.sceneState == .inactive
+            && store.keepsLiveScreenDuringTransientInactive
+            && store.keyboardResponderMode == .phonePassword
+            && !store.isModalPresented
+            && !store.displayFocusState.isDisplayFocusSheetPresented
+            && store.tailnetSignInSheet == nil
+            && !store.isAnswerPanelOpen
+            && !store.faceIDLockController.shouldBlockVideoFrames
+    }
+
     private func resignActiveResponder(passwordInput: (any PhonePasswordTextInput)?) {
         if isFirstResponder {
             _ = resignFirstResponder()
         } else if phoneInput.isFirstResponder {
             phoneInput.leave(phoneInput.resignFirstResponder)
-        } else if let passwordInput, passwordInput.isFirstResponder {
+        } else if let passwordInput, passwordInput.isFirstResponder, !keepsPasswordResponderWhileInactive {
             passwordInput.leave(passwordInput.resignAsFirstResponder)
         }
     }

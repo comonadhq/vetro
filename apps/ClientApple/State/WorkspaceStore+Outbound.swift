@@ -133,6 +133,7 @@ extension WorkspaceStore {
         _ events: [InputEvent],
         allowWhileViewOnly: Bool = false,
         allowWhileUnfocused: Bool = false,
+        allowTransientAutoFill: Bool = false,
         allowKeyUpCleanup: Bool = false,
         scrollTag: ScrollDispatchTag = .none,
         preferredSurfaceRevision: UInt64? = nil,
@@ -141,7 +142,7 @@ extension WorkspaceStore {
         guard let transport = activeTransport,
               connectionState.isConnected,
               isEffectiveInputEnabled || allowWhileViewOnly,
-              isWorkspaceFocused || allowWhileUnfocused
+              isWorkspaceFocused || allowWhileUnfocused || allowTransientAutoFill
         else {
             return nil
         }

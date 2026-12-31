@@ -40,6 +40,31 @@ struct SecuritySettingsView: View {
                 alerts
             }
 
+            KitSection(
+                header: "Confirm Mac Actions",
+                footer: store.macActionBiometricPolicy.summary
+            ) {
+                ForEach(MacActionBiometricPolicy.allCases, id: \.self) { policy in
+                    KitRow(
+                        glyph: KitRowGlyph(
+                            systemImage: policyGlyph(for: policy),
+                            tint: policyTint(for: policy)
+                        ),
+                        title: policy.title,
+                        action: { store.setMacActionBiometricPolicy(policy) },
+                        trailing: {
+                            if store.macActionBiometricPolicy == policy {
+                                Image(systemName: "checkmark")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(KitPalette.standard.textAction.color)
+                                    .accessibilityLabel("Selected")
+                            }
+                        }
+                    )
+                    .accessibilityIdentifier("settings.confirmMacActions.\(policy.rawValue)")
+                }
+            }
+
             KitSection(header: "Session Protection") {
                 FunctionSwitch(
                     .confirmWindowButtons,
@@ -90,6 +115,22 @@ struct SecuritySettingsView: View {
                     set: { isOn in Task { await store.setAlerts(isOn) } }
                 )
             )
+        }
+    }
+
+    private func policyGlyph(for policy: MacActionBiometricPolicy) -> String {
+        switch policy {
+        case .oncePerSession: store.faceIDLockController.lockPresentation.systemImage
+        case .off: "hand.tap.fill"
+        case .everyAction: "lock.shield.fill"
+        }
+    }
+
+    private func policyTint(for policy: MacActionBiometricPolicy) -> KitTint {
+        switch policy {
+        case .oncePerSession: .blue
+        case .off: .green
+        case .everyAction: .indigo
         }
     }
 }

@@ -308,9 +308,11 @@ extension ClientBiometricUnlockTests {
         for _ in 0 ..< 5 { await Task.yield() }
         #expect(store.macUnlockState.activeRequestID == req2)
         #expect(store.macUnlockState.isAuthenticating)
+        #expect(store.needsBiometricCheckForMacAction)
 
         await secondGate.resume(with: .authenticated)
         try await waitForCondition { store.macUnlockState.isAwaitingHostResult }
+        #expect(!store.needsBiometricCheckForMacAction)
         let sent = await transport.sentControlMessages
         let sentReq2Approved = sent.contains {
             if case let .submitUnlockApproval(a) = $0 {

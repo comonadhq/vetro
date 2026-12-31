@@ -14,30 +14,29 @@ struct ApprovalStripView: View {
 
     private static let shortResultTime = Duration.seconds(6)
 
-    var body: some View {
-        let result = card.result(on: store.approvals.macName)
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
-        layout {
-            HStack(spacing: 12) {
-                KitGlyphTile(
-                    systemImage: (result?.glyph ?? .approval).systemImage,
-                    tint: (result?.glyph ?? .approval).tint,
-                    size: 30
-                )
-                lines(result)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            button
+    private var inlineMacPrompt: MacPromptApproval? {
+        guard card.isAsking, case let .macPrompt(prompt) = card.request.subject else {
+            return nil
         }
-        .font(.footnote)
-        .padding(.leading, 14)
-        .padding(.trailing, 6)
-        .padding(.vertical, 6)
+        return prompt
+    }
+
+    var body: some View {
+        Group {
+            if let prompt = inlineMacPrompt {
+                inlineMacPromptCard(prompt)
+            } else {
+                standardStrip
+            }
+        }
         .frame(maxWidth: 560)
-        .background(palette.barButton.color, in: .rect(cornerRadius: KitMetrics.cardRadius))
+        .glassEffect(
+            .regular.tint(palette.barButton.color),
+            in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous)
+        )
         .overlay {
-            RoundedRectangle(cornerRadius: KitMetrics.cardRadius).strokeBorder(palette.divider.color, lineWidth: 1)
+            RoundedRectangle(cornerRadius: KitMetrics.cardRadius, style: .continuous)
+                .strokeBorder(palette.divider.color, lineWidth: 1)
                 .allowsHitTesting(false)
         }
         .overlay(alignment: .bottom) {
@@ -61,6 +60,203 @@ struct ApprovalStripView: View {
                 store.closeApproval(card.id)
             }
         }
+    }
+
+    private var standardStrip: some View {
+        let result = card.result(on: store.approvals.macName)
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            HStack(spacing: 12) {
+                KitGlyphTile(
+                    systemImage: (result?.glyph ?? .approval).systemImage,
+                    tint: (result?.glyph ?? .approval).tint,
+                    size: 30
+                )
+                lines(result)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            button
+        }
+        .font(.footnote)
+        .padding(.leading, 14)
+        .padding(.trailing, 6)
+        .padding(.vertical, 6)
+    }
+
+    private func inlineMacPromptCard(_ prompt: MacPromptApproval) -> some View {
+        let buttonLayout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                KitGlyphTile(systemImage: prompt.prompt.systemImage, tint: .blue, size: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: prompt.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.textPrimary.color)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 6) {
+                        Text(verbatim: store.approvals.macName)
+                        Text(verbatim: "·")
+                            .accessibilityHidden(true)
+                        ApprovalTimeText(endsAt: card.endsAt)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(palette.textSecondary.color)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                KitTap {
+                    store.openApproval(card.id, closingPages: closesPage)
+                } label: {
+                    Text("Details")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(palette.textAction.color)
+                        .padding(.horizontal, 8)
+                        .frame(minWidth: 44, minHeight: 32)
+                        .contentShape(.rect)
+                }
+                .accessibilityIdentifier("approval.review")
+            }
+
+            if !prompt.message.isEmpty, !dynamicTypeSize.isAccessibilitySize {
+                Text(verbatim: prompt.message)
+                    .font(.caption)
+                    .foregroundStyle(palette.textSecondary.color)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if let problem = store.approvals.problem {
+                Text(problem)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(palette.textCaution.color)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            buttonLayout {
+                inlineDenyButton(label: prompt.denyLabel)
+                inlineAllowControl(label: prompt.allowLabel)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+    }
+
+    private func inlineDenyButton(label: String) -> some View {
+        let isBusy = card.phase == .checkingPerson
+        return KitTap {
+            Task { await store.denyInline(card.id) }
+        } label: {
+            Text(verbatim: label)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(palette.textPrimary.color)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: 38)
+                .padding(.horizontal, 10)
+                .background(.quaternary, in: .capsule)
+                .contentShape(.capsule)
+        }
+        .disabled(isBusy)
+        .accessibilityIdentifier("approval.inlineDeny")
+    }
+
+    @ViewBuilder
+    private func inlineAllowControl(label: String) -> some View {
+        let biometry = store.faceIDLockController.lockPresentation
+        if card.phase == .checkingPerson {
+            HStack(spacing: 6) {
+                ProgressView()
+                    .controlSize(.small)
+                    .tint(.white)
+                Text(biometry.verifyingButtonTitle)
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 38)
+            .padding(.horizontal, 10)
+            .background(Color.accentColor.opacity(0.75), in: .capsule)
+        } else if case .refused = store.biometricDecisionForMacAction {
+            inlineRefusedControl(biometry: biometry)
+        } else {
+            inlineApproveButton(label: label, biometry: biometry)
+        }
+    }
+
+    @ViewBuilder
+    private func inlineRefusedControl(biometry: BiometryPresentation) -> some View {
+        if store.biometricReconfirmState.isWaitingForMac {
+            HStack(spacing: 6) {
+                ProgressView()
+                    .controlSize(.small)
+                Text("Confirm on Mac")
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(palette.textSecondary.color)
+            .frame(maxWidth: .infinity, minHeight: 38)
+            .padding(.horizontal, 10)
+            .background(.quaternary, in: .capsule)
+        } else if store.canOfferBiometricReconfirm {
+            KitTap {
+                Task { _ = await store.requestBiometricReconfirm() }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: biometry.systemImage)
+                        .font(.caption.weight(.semibold))
+                    Text("Confirm on Mac")
+                        .font(.footnote.weight(.semibold))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: 38)
+                .padding(.horizontal, 10)
+                .background(Color.accentColor, in: .capsule)
+                .contentShape(.capsule)
+            }
+            .accessibilityIdentifier("approval.inlineConfirmOnMac")
+        } else {
+            KitTap {
+                store.openApproval(card.id, closingPages: closesPage)
+            } label: {
+                Text("Review")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(palette.textAction.color)
+                    .frame(maxWidth: .infinity, minHeight: 38)
+                    .padding(.horizontal, 10)
+                    .background(.quaternary, in: .capsule)
+                    .contentShape(.capsule)
+            }
+        }
+    }
+
+    private func inlineApproveButton(label: String, biometry: BiometryPresentation) -> some View {
+        let needsCheck = store.needsBiometricCheckForMacAction
+        let isDisabled = store.macUnlockState.isInProgress
+            || store.passwordFillState.isInProgress
+            || store.isCheckingWindowButton
+        return KitTap {
+            store.approveInline(card.id)
+        } label: {
+            HStack(spacing: 5) {
+                if needsCheck {
+                    Image(systemName: biometry.systemImage)
+                        .font(.caption.weight(.semibold))
+                }
+                Text(verbatim: label)
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 38)
+            .padding(.horizontal, 10)
+            .background(Color.accentColor, in: .capsule)
+            .contentShape(.capsule)
+        }
+        .disabled(isDisabled)
+        .accessibilityIdentifier("approval.inlineAllow")
     }
 
     private func lines(_ result: ApprovalResult?) -> some View {

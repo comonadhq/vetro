@@ -316,6 +316,11 @@ final class FaceIDLockController {
         guard isLockEnabled, sceneState != .active else {
             return false
         }
+        if sceneState == .inactive {
+            isPrivacyBlanked = false
+            isLocked = false
+            return false
+        }
         isPrivacyBlanked = true
         isLocked = true
         lockGeneration &+= 1
@@ -323,13 +328,19 @@ final class FaceIDLockController {
         return true
     }
 
-    func handleSceneWillDeactivateOrBackground(isBackground: Bool = false) {
+    func handleSceneWillDeactivateOrBackground(
+        isBackground: Bool = false,
+        preservesActiveOverlay: Bool = false
+    ) {
         let previousState = sceneState
         sceneState = isBackground ? .background : .inactive
         guard isLockEnabled else {
             return
         }
         if !isBackground, !isLocked {
+            if preservesActiveOverlay {
+                return
+            }
             if previousState == .active,
                activeExternalPromptToken != nil,
                !consumedExternalPromptDeactivation {
@@ -357,7 +368,8 @@ final class FaceIDLockController {
         }
     }
 
-    func handleSceneDidBecomeActive() {
+    @discardableResult
+    func handleSceneDidBecomeActive() -> Bool {
         canUseBiometrics = authPort.canEvaluateBiometrics()
         sceneState = .active
         if isLocked, !preferences.bool(forKey: Self.preferenceKey) {
@@ -367,21 +379,23 @@ final class FaceIDLockController {
             isPrivacyBlanked = false
             isLocked = false
             pendingAuthenticatedAction = nil
-            return
+            return false
         }
         guard let pending = pendingAuthenticatedAction,
               pending.generation == lockGeneration
         else {
-            return
+            return false
         }
         switch pending {
         case .unlock:
             pendingAuthenticatedAction = nil
             isLocked = false
             isPrivacyBlanked = false
+            return true
         case .disableLock:
             pendingAuthenticatedAction = nil
             _ = saveLockEnabled(false)
+            return false
         }
     }
 

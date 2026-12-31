@@ -167,10 +167,15 @@ struct WorkspaceMessageView: View {
         let offersBiometricFill = prompt.supportsBiometricPasswordFill
             && store.canOfferBiometricPasswordFill(for: .systemPrompt)
         let isFilling = store.passwordFillState.isInProgress
+        let needsCheck = store.needsBiometricCheckForMacAction
+        let fillTitle: LocalizedStringResource = needsCheck
+            ? store.faceIDLockController.lockPresentation.fillPasswordButtonTitle
+            : "Fill Mac Password"
         KitBanner {
             KitBannerSymbol(
                 systemImage: offersBiometricFill
-                    ? store.faceIDLockController.lockPresentation.systemImage : prompt.systemImage,
+                    ? (needsCheck ? store.faceIDLockController.lockPresentation.systemImage : "key.fill")
+                    : prompt.systemImage,
                 tint: offersBiometricFill ? .blue : .caution
             )
         } message: {
@@ -182,7 +187,7 @@ struct WorkspaceMessageView: View {
                     .frame(width: 44, height: 44)
             } else {
                 if offersBiometricFill {
-                    KitBannerButton(title: store.faceIDLockController.lockPresentation.fillPasswordButtonTitle) {
+                    KitBannerButton(title: fillTitle) {
                         Task { _ = await store.requestBiometricPasswordFill(target: .systemPrompt) }
                     }
                     .accessibilityIdentifier("workspace.fillMacPasswordButton")

@@ -24,11 +24,10 @@ extension ClientBiometricUnlockTests {
         let session = try #require(backend.latestSession)
         session.emit(.finalized("Preview"))
         await phone.store.voiceRemote.finishListening()
-        try await waitForClientCondition { phone.store.ask.checkTask != nil }
-        try await phone.finishCheck(.authenticated)
         try await waitForCondition {
             await phone.requests().contains { $0.request == (try? .locate(AskText("Preview"))) }
         }
+        #expect(phone.checkCount == 1)
     }
 
     @Test("Voice remote never approves an open ApprovalRequest and pauses immediately on arrival")

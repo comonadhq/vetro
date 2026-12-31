@@ -93,6 +93,7 @@ extension WorkspaceRootView {
             isSpeedCardOpen: store.screenState.isSpeedCardOpen,
             isComposing: store.isPhoneKeyboardOpen && !store.screenState.composition.isEmpty,
             isPasswordBarOpen: store.isPasswordInputActive,
+            isPasswordBarExpanded: store.showsPasswordBarQuickRow,
             hasSpeedSentence: layout.trackpadFrame == nil && store.screenSetup.model == .touch,
             gamepadMoves: store.gamepad.settings.moves
         )

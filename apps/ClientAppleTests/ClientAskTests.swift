@@ -75,6 +75,7 @@ extension ClientBiometricUnlockTests {
     )
     func doItNeedsNoSecondCheck(lock: AppLock) async throws {
         let phone = try await askPhone(lock)
+        phone.store.setMacActionBiometricPolicy(.everyAction)
         let id = try await phone.start("press Save")
         try await phone.receive(id, .proposed)
         let step = try AskStep(app: "Letter", target: .sample("Save"), action: .press, isFoundByAI: false)

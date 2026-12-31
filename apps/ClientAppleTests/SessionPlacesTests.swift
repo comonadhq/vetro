@@ -329,14 +329,17 @@ extension SessionPlacesTests {
     @Test("The password bar stays visible, clear of the buttons and fold across screens", arguments: screens)
     func passwordBarStaysClearOfButtonsAndFold(screen: Screen) throws {
         for (basePlaces, name) in setups(of: screen) {
-            var places = basePlaces
-            places.isPasswordBarOpen = true
-            let bar = try #require(places.frame(of: .passwordBar))
-            #expect(bar.height == PasswordInputBarPlace.height, "\(name): \(bar)")
-            #expect(bar.width >= PasswordInputBarPlace.minFieldWidth, "\(name): \(bar)")
-            #expect(!touchesTheFold(bar, of: screen), "\(name): \(bar)")
-            for button in [SessionOverlay.toolButton, .keyboardSwap].compactMap({ places.frame(of: $0) }) {
-                #expect(!bar.intersects(button), "\(name): \(bar) and \(button)")
+            for isExpanded in [false, true] {
+                var places = basePlaces
+                places.isPasswordBarOpen = true
+                places.isPasswordBarExpanded = isExpanded
+                let bar = try #require(places.frame(of: .passwordBar))
+                #expect(bar.height == PasswordInputBarPlace.dockHeight(isExpanded: isExpanded), "\(name): \(bar)")
+                #expect(bar.width >= PasswordInputBarPlace.minFieldWidth, "\(name): \(bar)")
+                #expect(!touchesTheFold(bar, of: screen), "\(name): \(bar)")
+                for button in [SessionOverlay.toolButton, .keyboardSwap].compactMap({ places.frame(of: $0) }) {
+                    #expect(!bar.intersects(button), "\(name): \(bar) and \(button)")
+                }
             }
         }
     }

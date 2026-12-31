@@ -85,7 +85,9 @@ extension WorkspaceStore {
             passwordFillState.isFailureNotice = true
             return nil
         }
-        preparePasswordBarForBiometricPrompt()
+        if needsBiometricCheckForMacAction {
+            preparePasswordBarForBiometricPrompt()
+        }
         let requestID = UUID()
         passwordFillState.activeRequestID = requestID
         passwordFillState.activeRequestSessionToken = activeSessionToken
@@ -101,10 +103,13 @@ extension WorkspaceStore {
     }
 
     private var passwordFillBiometricRefusal: LocalizedStringResource? {
-        switch pairingBiometrics {
-        case .same: nil
-        case .unavailable: faceIDLockController.biometryProblem
-        case .changed, .neverSaved: Self.pairMacAgainForPasswordFillNotice
+        guard case let .refused(state) = biometricDecisionForMacAction else {
+            return nil
+        }
+        switch state {
+        case .same: return nil
+        case .unavailable: return faceIDLockController.biometryProblem
+        case .changed, .neverSaved: return Self.pairMacAgainForPasswordFillNotice
         }
     }
 
@@ -143,6 +148,25 @@ extension WorkspaceStore {
             cancelPendingPasswordFillFlow(clearNotice: false)
             if let cancelled = Self.passwordFillRefusal(of: challenge, outcome: .cancelled) {
                 await sendControlMessage(.passwordFill(.submitApproval(cancelled)))
+            }
+            return
+        }
+        if biometricDecisionForMacAction == .proceedWithoutPrompt {
+            passwordFillRuntime.timeoutTask?.cancel()
+            passwordFillRuntime.timeoutTask = nil
+            passwordFillState.isAwaitingChallenge = false
+            passwordFillState.isAuthenticating = false
+            passwordFillState.isAwaitingHostResult = true
+            schedulePasswordFillTimeout(for: challenge.requestID, sessionToken: token)
+            if let approval = try? PasswordFillApprovalPayload(
+                requestID: challenge.requestID,
+                challengeID: challenge.challengeID,
+                nonce: challenge.nonce,
+                biometricOutcome: .authenticated
+            ) {
+                await sendControlMessage(.passwordFill(.submitApproval(approval)), while: { [weak self] in
+                    self?.passwordFillState.activeRequestID == approval.requestID
+                })
             }
             return
         }
@@ -201,7 +225,7 @@ extension WorkspaceStore {
             token: request.token,
             startLockGeneration: request.startLockGeneration
         )
-        endBiometricPrompt(request.promptToken, ownerApproved: approval?.biometricOutcome == .authenticated)
+        endBiometricPrompt(request.promptToken, ownerApproved: answer?.biometricOutcome == .authenticated)
         if passwordFillRuntime.externalPromptToken == request.promptToken {
             passwordFillRuntime.externalPromptToken = nil
         }

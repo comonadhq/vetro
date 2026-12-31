@@ -35,6 +35,7 @@ struct SessionPlaces: Equatable, Sendable {
     var isSpeedCardOpen = false
     var isComposing = false
     var isPasswordBarOpen = false
+    var isPasswordBarExpanded = false
     var hasSpeedSentence = false
     var gamepadMoves: GamepadLayout.Moves = [:]
 
@@ -203,7 +204,7 @@ struct SessionPlaces: Equatable, Sendable {
         }
         let crease = FoldGeometryAdapter.keptCrease(in: snapshot)
         let bar = Self.avoidCrease(
-            PasswordInputBarPlace.frame(in: layout, snapshot: snapshot),
+            PasswordInputBarPlace.frame(in: layout, snapshot: snapshot, isExpanded: isPasswordBarExpanded),
             crease: crease
         )
         guard bar.intersects(buttons) else {

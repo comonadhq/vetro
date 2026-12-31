@@ -158,6 +158,7 @@ final class WorkspaceStore {
     var passwordFillState = ClientPasswordFillState()
     var biometricReconfirmState = ClientBiometricReconfirmState()
     var approvals = ClientApprovals()
+    var sessionBiometricTrust = SessionBiometricTrust()
     var jobs = ClientJobs()
     var ask = ClientAsk()
     let voiceRemote = ClientVoiceRemote()
@@ -310,10 +311,8 @@ final class WorkspaceStore {
             isBlockedForPrivacy: resolvedLockController.shouldBlockVideoFrames,
             lockGeneration: resolvedLockController.lockGeneration
         )
-        self.hostStore = hostStore
-        self.identityStore = identityStore
-        self.groupStore = groupStore
-        self.cloudflareAuthStore = cloudflareAuthStore
+        (self.hostStore, self.identityStore) = (hostStore, identityStore)
+        (self.groupStore, self.cloudflareAuthStore) = (groupStore, cloudflareAuthStore)
         self.cloudflareWebSignIn = cloudflareWebSignIn
         self.entitlementAdapter = entitlementAdapter
         self.videoRenderer = videoRenderer
@@ -350,6 +349,7 @@ final class WorkspaceStore {
         productivity = ClientProductivityState(from: resolvedProductivity)
         touchAndToolbar = ClientTouchAndToolbarState.initial(from: resolvedProductivity)
         screenState.loadDeviceChoices(from: resolvedProductivity.toolbarDefaults)
+        sessionBiometricTrust = SessionBiometricTrust.load(from: resolvedProductivity.toolbarDefaults)
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
         start.choices = StartPreference.load(from: resolvedProductivity.toolbarDefaults)
         localProtocolFeatures.formUnion(resolvedProductivity.voiceCapture == nil ? [] : .microphone)

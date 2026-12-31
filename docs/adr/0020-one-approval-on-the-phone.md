@@ -77,6 +77,8 @@ The Client asks for Face ID or Touch ID with no passcode and no reuse of an earl
 
 A denial needs no match. A cancelled or failed match sends nothing, and the person can try again until the time ends.
 
+> Amended 2026-12-31: `SessionBiometricTrust` applies `MacActionBiometricPolicy` (`oncePerSession` by default) to approvals inside an open foreground Session. In `oncePerSession`, one foreground biometric unlock or check covers later approvals until Vetro backgrounds or locks, while `PairingBiometrics == .same` stays enforced. On `.macPrompt` cards, `ApprovalStripView` shows inline Allow and Don't Allow buttons next to the live Mac dialog, while `.test` and `.agentCommand` requests keep their Review-first flow.
+
 ### D4. The person decides about the request that they read
 
 The Client never changes a shown request into a different one. The answer goes out only for the request that the person tapped, and only while it still shows. A tap on the Mac picture is never an approval.

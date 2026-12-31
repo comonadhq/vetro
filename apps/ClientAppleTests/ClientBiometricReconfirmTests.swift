@@ -293,16 +293,21 @@ struct ClientBiometricReconfirmTests {
     }
 }
 
-private final class InMemoryPairingBiometricTokenStore: PairingBiometricTokenStoring {
+final class InMemoryPairingBiometricTokenStore: PairingBiometricTokenStoring {
     private struct State {
         var enrolledHosts: Set<String> = []
         var deleteCount = 0
+        var verifyCount = 0
     }
 
     private let state = Mutex(State())
 
     var deleteCount: Int {
         state.withLock(\.deleteCount)
+    }
+
+    var verifyCount: Int {
+        state.withLock(\.verifyCount)
     }
 
     func simulateBiometricChange() {
@@ -329,6 +334,9 @@ private final class InMemoryPairingBiometricTokenStore: PairingBiometricTokenSto
         forHostPublicKeyHex hostPublicKeyHex: String,
         reason _: String
     ) async -> PairingBiometricCheckOutcome {
-        state.withLock { $0.enrolledHosts.contains(hostPublicKeyHex) ? .authenticated : .biometricsChanged }
+        state.withLock {
+            $0.verifyCount += 1
+            return $0.enrolledHosts.contains(hostPublicKeyHex) ? .authenticated : .biometricsChanged
+        }
     }
 }

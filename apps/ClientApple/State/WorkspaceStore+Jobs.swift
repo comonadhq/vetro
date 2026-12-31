@@ -255,10 +255,15 @@ extension WorkspaceStore {
     private func confirmWindowButton(_ dialog: JobDialog, in context: AskContext) async -> Bool {
         guard !isApprovalPromptOpen, ask.checkTask == nil, !macUnlockState.isInProgress,
               isEffectiveInputEnabled, inputBlockReason == nil else { return false }
-        if let reason = pairingBiometrics.approvalRefusal {
-            jobs.confirmation.problem = reason
+        switch biometricDecisionForMacAction {
+        case .proceedWithoutPrompt:
+            return true
+        case let .refused(state):
+            jobs.confirmation.problem = state.approvalRefusal
             jobPanelAppeared()
             return false
+        case .requireFreshPrompt:
+            break
         }
         let attempt = UUID()
         let hostPublicKeyHex = activeConnectedHostPublicKeyHex
