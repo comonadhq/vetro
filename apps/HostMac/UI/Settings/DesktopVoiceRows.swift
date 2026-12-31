@@ -37,7 +37,9 @@ struct DesktopVoiceRows: View {
     private var everyday: some View {
         Section {
             DesktopMicrophonePicker(options: options)
-            Picker("Language", selection: $options.language) {
+            Picker("Language", selection: Binding(
+                get: { options.language }, set: { desktop.speak($0, on: mac) }
+            )) {
                 Text("System language").tag("")
                 ForEach(availableLanguages, id: \.self) { name in
                     Text(verbatim: DictationLanguages.title(of: name)).tag(name)
@@ -66,7 +68,7 @@ struct DesktopVoiceRows: View {
     @ViewBuilder private var engine: some View {
         if options.speech.installed {
             Picker("Speech engine", selection: Binding(
-                get: { options.speech.selected }, set: { options.speech.select($0) }
+                get: { options.speech.selected }, set: { desktop.use($0, on: mac) }
             )) {
                 ForEach(DesktopSpeech.Engine.allCases, id: \.self) { engine in
                     Text(verbatim: engine.rawValue).tag(engine)

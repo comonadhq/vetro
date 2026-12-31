@@ -171,6 +171,21 @@ struct DesktopVoiceFaultTests {
         #expect(backend.totalStarts == 0)
     }
 
+    @Test("A different language takes the fault of the old one away [control:desktop-voice-language]")
+    func otherLanguage() throws {
+        let mac = try makeMac(FakeDictationBackend())
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        for fault in [DesktopVoiceFault.speechFile("de-DE"), .unknownLanguage(knownToWhisper: false)] {
+            desktop.talk.notice = .fault(fault)
+            desktop.speak("fr-FR", on: mac)
+            #expect(desktop.talk.notice == nil && mac.ask.services.preferences.language == "fr-FR")
+        }
+        desktop.talk.notice = .fault(.microphoneFailed)
+        desktop.speak("de-DE", on: mac)
+        #expect(desktop.talk.notice == .fault(.microphoneFailed))
+    }
+
     @Test("While macOS asks, Vetro says it, and the answer starts one microphone [control:desktop-voice-question]")
     func question() async throws {
         let mac = try makeMac(FakeDictationBackend(), listening: .hold)

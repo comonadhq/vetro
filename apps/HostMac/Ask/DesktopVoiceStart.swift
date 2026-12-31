@@ -20,10 +20,27 @@ extension DesktopAsk {
     func speakEnglish(on mac: HostSessionController) async {
         let wasOn = talk.isOn
         endTalk()
-        mac.ask.services.preferences.language = "en-US"
+        speak("en-US", on: mac)
         let isWanted = talk.makeWish()
         guard await prepareSpeech(on: mac, while: isWanted), wasOn else { return }
         await pressMicrophone(on: mac, while: isWanted)
+    }
+
+    func speak(_ language: String, on mac: HostSessionController) {
+        mac.ask.services.preferences.language = language
+        forgetSpeechFault()
+    }
+
+    func use(_ engine: DesktopSpeech.Engine, on mac: HostSessionController) {
+        mac.ask.services.preferences.speech.select(engine)
+        forgetSpeechFault()
+    }
+
+    private func forgetSpeechFault() {
+        switch talk.notice {
+        case .fault(.speechFile), .fault(.unknownLanguage): talk.notice = nil
+        default: break
+        }
     }
 
     @discardableResult

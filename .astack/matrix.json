@@ -5517,7 +5517,8 @@
         "desktop-voice-first",
         "desktop-voice-file",
         "desktop-voice-settings",
-        "desktop-voice-question"
+        "desktop-voice-question",
+        "desktop-voice-language"
       ]
     },
     {
