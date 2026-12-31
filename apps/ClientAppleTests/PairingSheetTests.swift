@@ -105,7 +105,19 @@ struct PairingSheetTests {
             billing: nil,
             tailnetSettings: makeIsolatedTailnetSettings()
         )
-        let news = PairingNotice.progress("Signed in. Now scan the new code on your Mac.")
+        var pending = try PendingTailnetPairing(
+            uri: "vetro://pair?old",
+            hostPublicKeyHex: "aa",
+            hostName: "Studio Mac",
+            route: TailnetRoute(magicDNSName: "studio.tail1a2b3.ts.net"),
+            signerLoginName: nil,
+            expiresAtUnixSeconds: 0,
+            deniedNodeLoginName: nil
+        )
+        let news = pending.newCodeNotice
+        #expect(news == .progress("Signed in. Now scan the new code on your Mac."))
+        pending.isPasted = true
+        #expect(pending.newCodeNotice == .progress("Signed in. Now copy the new pairing link on your Mac."))
         let attempt = PairingAttempt()
         attempt.askForNewCode(after: "vetro://pair?old", because: news)
         #expect(attempt.notice == news)

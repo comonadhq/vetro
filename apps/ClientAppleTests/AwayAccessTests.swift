@@ -125,6 +125,10 @@ struct AwayAccessTests {
         #expect(store.awayCard(of: host) == nil)
         try await harness.tapRow(failingWith: .requestTimedOut)
         #expect(store.awayCard(of: host) == .away)
+        #expect(store.firstScreen.missedChecks[host.publicKeyHex]?.isOver(at: store.clock()) == false)
+        store.makeEachCheckDue()
+        #expect(store.firstScreen.missedChecks[host.publicKeyHex]?.isOver(at: store.clock()) == true)
+        #expect(store.awayCard(of: host) == .away)
         store.forgetAnswers(of: street, on: wifi)
         #expect(store.awayCard(of: host) == nil)
     }
@@ -243,6 +247,10 @@ struct AwayAccessTests {
         store.setAwayWish(.none, for: phone.studio)
         #expect(store.macToOfferAway != nil)
 
+        store.touchAndToolbar.hasEndedPractice = false
+        store.away.couldOnlyWatch = true
+        #expect(store.macToOfferAway != nil)
+
         store.closeAwayOffer()
         #expect(store.macToOfferAway == nil)
         let next = try await phone.launchedAgain()
@@ -270,6 +278,9 @@ struct AwayAccessTests {
         #expect(store.openMessages.contains { $0.id.kind == .awayAccess })
         store.touchAndToolbar.practice = FirstPractice()
         #expect(store.macToFinishInSession == nil)
+        try await #require(phone.shelf.last).enqueueInbound(.control(.setInputEnabled(false)))
+        try await phone.wait("View-Only") { !store.connectionState.isHostInputEnabled }
+        #expect(store.macToFinishInSession?.publicKeyHex == phone.studio.publicKeyHex)
         store.touchAndToolbar.practice = nil
 
         let mac = try #require(store.macToFinishInSession)
@@ -288,8 +299,14 @@ struct AwayAccessTests {
         let store = phone.store
         await store.checkMacs()
         #expect(store.isHere(phone.studio) == isAtHome)
+        store.openTailnetSignIn(.renew)
+        #expect(store.tailnetSignInSheet == .renew && phone.shelf.last == nil)
+        store.tailnetSignInSheet = nil
+        store.openTailnetSignIn(.signIn(mac: nil))
+        #expect(store.tailnetSignInSheet == .signIn(mac: nil) && phone.shelf.last == nil)
+        store.tailnetSignInSheet = nil
 
-        store.connectThisDevice(to: phone.studio)
+        store.openTailnetSignIn(.signIn(mac: phone.studio.publicKeyHex))
         try await phone.wait("the sign-in") {
             store.tailnetSignInSheet == .signIn(mac: phone.studio.publicKeyHex)
         }

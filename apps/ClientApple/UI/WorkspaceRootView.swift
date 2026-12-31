@@ -74,7 +74,7 @@ struct WorkspaceRootView: View {
                 query: $firstScreenQuery,
                 onOpenSettings: { store.openPage = .settings },
                 onOpenPairing: { store.pairingEntry = PairingEntry(macName: $0) },
-                onOpenTailnetSignIn: { store.tailnetSignInSheet = $0 },
+                onOpenTailnetSignIn: { store.openTailnetSignIn($0) },
                 onOpenHome: openHome
             )
         }
@@ -466,7 +466,7 @@ private extension WorkspaceRootView {
         case .planPage:
             store.openPlanPageAfterSettings()
         case let .tailnetSignIn(sheet):
-            store.tailnetSignInSheet = sheet
+            store.openTailnetSignIn(sheet)
         }
     }
 }

@@ -82,6 +82,7 @@ struct AwayRuntime {
     var hadLocalSession = false
     var isOfferClosed = false
     var newInSession: String?
+    var couldOnlyWatch = false
 }
 
 enum AwayPreference {
@@ -144,7 +145,8 @@ extension WorkspaceStore {
     }
 
     var macToOfferAway: PairedHostRecord? {
-        guard away.hadLocalSession, !away.isOfferClosed, touchAndToolbar.hasEndedPractice,
+        guard away.hadLocalSession, !away.isOfferClosed,
+              touchAndToolbar.hasEndedPractice || away.couldOnlyWatch,
               !pairedHosts.contains(where: { awayCard(of: $0) != nil })
         else {
             return nil
@@ -214,6 +216,14 @@ extension WorkspaceStore {
         }
     }
 
+    func openTailnetSignIn(_ sheet: TailnetSignInSheet) {
+        if case let .signIn(mac: key?) = sheet, let mac = pairedHosts.first(where: { $0.publicKeyHex == key }) {
+            connectThisDevice(to: mac)
+        } else {
+            tailnetSignInSheet = sheet
+        }
+    }
+
     func openSignInOfThisDevice() {
         if let key = activeConnectedHostPublicKeyHex, tailnetSignInSheet == nil {
             tailnetSignInSheet = .signIn(mac: key)
@@ -222,7 +232,8 @@ extension WorkspaceStore {
 
     var macToFinishInSession: PairedHostRecord? {
         guard let key = away.newInSession, key == activeConnectedHostPublicKeyHex,
-              activeTransportRoute?.isLocalNetwork == true, touchAndToolbar.practice == nil,
+              activeTransportRoute?.isLocalNetwork == true,
+              touchAndToolbar.practice == nil || !connectionState.isHostInputEnabled,
               let mac = pairedHosts.first(where: { $0.publicKeyHex == key }),
               offersAway(mac), awayStep(of: mac) == .connectDevice(.signIn)
         else {

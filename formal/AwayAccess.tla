@@ -1,5 +1,6 @@
 ----------------------------- MODULE AwayAccess -----------------------------
-(* One Mac with only a local address, and the cards that lead to Tailscale. *)
+(* One Mac with only a local address, and the cards that lead to Tailscale.
+   setUp means that both devices are signed in. A VPN is not in the model. *)
 
 VARIABLES place, tried, answers, wish, askedNow, offerClosed, hadSession, practice, setUp
 

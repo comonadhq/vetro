@@ -46,7 +46,7 @@ The number of cells is the rule. Text recognition is only a second check.
 
 ### D4. A question that Vetro asked keeps the page sharp
 
-The payment sheet, the camera question, the question about notifications and the check of a new privacy setting belong to Vetro. During these questions, an inactive moment shows no cover. When the question ends, the cover comes in 1 second, and the 60 seconds start. The background covers and locks in each case. A silent check of the alerts in iCloud is no question.
+These questions belong to Vetro: the payment sheet, the camera, the microphone, the local network, notifications and the check of a new privacy setting. During these questions, an inactive moment shows no cover. When the question ends, the cover comes in 1 second, and the 60 seconds start. The background covers and locks in each case. A silent check of the alerts in iCloud is no question.
 
 The iPhone keyboard in a password field of the Mac also keeps the page sharp, because AutoFill makes Vetro inactive (ADR 0023). The 60 seconds count there.
 

@@ -99,6 +99,16 @@ enum PairingNotice: Equatable, Sendable {
     case localNetworkOff
 }
 
+extension PendingTailnetPairing {
+    var newCodeNotice: PairingNotice {
+        .progress(
+            isPasted
+                ? "Signed in. Now copy the new pairing link on your Mac."
+                : "Signed in. Now scan the new code on your Mac."
+        )
+    }
+}
+
 @MainActor
 @Observable
 final class PairingAttempt {
@@ -236,6 +246,11 @@ final class PairingAttempt {
         }
     }
 
+    private static func sentence(for code: String) -> LocalizedStringResource? {
+        URL(string: code)?.host() == MacSetupCard.downloadHost
+            ? "This code opens the page of Vetro. On your Mac, click Back to the Code." : nil
+    }
+
     private func show(_ error: ClientPairingError, after source: PairingAuthRetrySource) {
         scan = .waitingForTap
         foundMac = nil
@@ -253,7 +268,7 @@ final class PairingAttempt {
         }
         switch source {
         case let .qrURI(code) where error.isDeadCode:
-            askForNewCode(after: code, because: .failure(error.userMessage))
+            askForNewCode(after: code, because: .failure(Self.sentence(for: code) ?? error.userMessage))
         case .qrURI:
             notice = .failure(error.userMessage)
         case .link:

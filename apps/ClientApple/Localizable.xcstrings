@@ -105353,13 +105353,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wi-Fiの圏外です"
+            "value" : "このMacと同じWi-Fiに接続していません"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wi-Fi 범위 밖"
+            "value" : "이 Mac과 같은 Wi-Fi에 연결되어 있지 않음"
           }
         },
         "pt-BR" : {
@@ -106733,65 +106733,6 @@
         }
       }
     },
-    "Open Pair Device in Vetro on that Mac, then scan its code." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffne „Pair Device“ in Vetro auf diesem Mac und scanne dann den Code."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Pair Device in Vetro on that Mac, then scan its code."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre “Pair Device” en Vetro en ese Mac y escanea su código."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez « Pair Device » dans Vetro sur ce Mac, puis scannez son code."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri “Pair Device” in Vetro su quel Mac, poi scansiona il codice."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "そのMacのVetroで「Pair Device」を開き、コードをスキャンしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "해당 Mac의 Vetro에서 ‘Pair Device’를 연 다음 코드를 스캔하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra “Pair Device” no Vetro nesse Mac e escaneie o código."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台 Mac 的 Vetro 中打开“Pair Device”，然后扫描二维码。"
-          }
-        }
-      }
-    },
     "Open Settings in Vetro, then Remote Access. Click Sign In to Tailscale." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -108145,7 +108086,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "계속 시도 중입니다. %@이(가) 켜져 있나요?"
+            "value" : "계속 시도 중입니다. %@이(가) 깨어 있나요?"
           }
         },
         "pt-BR" : {
@@ -110345,65 +110286,6 @@
         }
       }
     },
-    "Below the code on your Mac, click No camera?, then Copy Pairing Link. Then tap Paste here." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Klicke auf deinem Mac unter dem Code auf „No camera?“ und dann auf „Copy Pairing Link“. Tippe dann hier auf „Einsetzen“."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Below the code on your Mac, click No camera?, then Copy Pairing Link. Then tap Paste here."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Debajo del código en tu Mac, haz clic en “No camera?” y luego en “Copy Pairing Link”. Después toca Pegar aquí."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sous le code sur votre Mac, cliquez sur « No camera? », puis sur « Copy Pairing Link ». Touchez ensuite Coller ici."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sotto il codice sul tuo Mac, fai clic su “No camera?”, poi su “Copy Pairing Link”. Poi tocca Incolla qui."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Macのコードの下にある「No camera?」をクリックし、次に「Copy Pairing Link」をクリックします。その後、ここで「ペースト」をタップしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac의 코드 아래에서 ‘No camera?’를 클릭한 다음 ‘Copy Pairing Link’를 클릭하세요. 그런 다음 여기에서 ‘붙여넣기’를 탭하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abaixo do código no seu Mac, clique em “No camera?” e depois em “Copy Pairing Link”. Depois toque em Colar aqui."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Mac 上的代码下方点按“No camera?”，再点按“Copy Pairing Link”，然后在此轻点“粘贴”。"
-          }
-        }
-      }
-    },
     "Your Mac shows the whole address below Type It Instead." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -110636,6 +110518,183 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@已就绪。"
+          }
+        }
+      }
+    },
+    "Scan the code on that Mac. No code? Open Pair Device there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanne den Code auf diesem Mac. Kein Code? Öffne dort „Pair Device“."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan the code on that Mac. No code? Open Pair Device there."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escanea el código de ese Mac. ¿No hay código? Abre “Pair Device” allí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scannez le code sur ce Mac. Pas de code ? Ouvrez-y « Pair Device »."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scansiona il codice su quel Mac. Nessun codice? Apri lì “Pair Device”."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのMacのコードをスキャンしてください。コードがない場合は、Macで「Pair Device」を開いてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "해당 Mac의 코드를 스캔하세요. 코드가 없나요? Mac에서 ‘Pair Device’를 여세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escaneie o código nesse Mac. Sem código? Abra “Pair Device” lá."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "扫描那台 Mac 上的代码。没有代码？请在那台 Mac 上打开“Pair Device”。"
+          }
+        }
+      }
+    },
+    "This code opens the page of Vetro. On your Mac, click Back to the Code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Code öffnet die Seite von Vetro. Klicke auf deinem Mac auf „Back to the Code“."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This code opens the page of Vetro. On your Mac, click Back to the Code."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este código abre la página de Vetro. En tu Mac, haz clic en “Back to the Code”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce code ouvre la page de Vetro. Sur votre Mac, cliquez sur « Back to the Code »."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo codice apre la pagina di Vetro. Sul tuo Mac, fai clic su “Back to the Code”."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコードはVetroのページを開きます。Macで「Back to the Code」をクリックしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 코드는 Vetro 페이지를 엽니다. Mac에서 ‘Back to the Code’를 클릭하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este código abre a página do Vetro. No seu Mac, clique em “Back to the Code”."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此代码会打开 Vetro 的网页。请在 Mac 上点按“Back to the Code”。"
+          }
+        }
+      }
+    },
+    "Below the code on your Mac, click “No camera?”, then Copy Pairing Link. Then tap Paste here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke auf deinem Mac unter dem Code auf „No camera?“ und dann auf „Copy Pairing Link“. Tippe dann hier auf „Einsetzen“."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Below the code on your Mac, click “No camera?”, then Copy Pairing Link. Then tap Paste here."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Debajo del código en tu Mac, haz clic en “No camera?” y luego en “Copy Pairing Link”. Después toca Pegar aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous le code sur votre Mac, cliquez sur « No camera? », puis sur « Copy Pairing Link ». Touchez ensuite Coller ici."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sotto il codice sul tuo Mac, fai clic su “No camera?”, poi su “Copy Pairing Link”. Poi tocca Incolla qui."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macのコードの下にある「No camera?」をクリックし、次に「Copy Pairing Link」をクリックします。その後、ここで「ペースト」をタップしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac의 코드 아래에서 ‘No camera?’를 클릭한 다음 ‘Copy Pairing Link’를 클릭하세요. 그런 다음 여기에서 ‘붙여넣기’를 탭하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abaixo do código no seu Mac, clique em “No camera?” e depois em “Copy Pairing Link”. Depois toque em Colar aqui."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Mac 上的代码下方点按“No camera?”，再点按“Copy Pairing Link”，然后在此轻点“粘贴”。"
           }
         }
       }

@@ -191,13 +191,16 @@ struct FirstMacPageTests {
             way: .wifi,
             hasPlan: true
         )
+        #expect(ConnectingView(store: Self.makeStore(), attempt: attempt).helpTime == .seconds(4))
         for (helpTime, asks) in [(Duration.zero, true), (.seconds(60), false)] {
             var isDone = false
+            var end: ContinuousClock.Instant?
             let clock = ContinuousClock()
-            let end = clock.now + .milliseconds(900)
             let view = ConnectingView(store: Self.makeStore(), attempt: attempt, helpTime: helpTime)
             let lines = try await recognizeRenderedLines(in: view, style: .light) {
-                isDone = clock.now > end
+                let limit = end ?? clock.now + .milliseconds(1500)
+                end = limit
+                isDone = clock.now > limit
                 return isDone
             }
             #expect(lines.contains { $0.text.contains("Still trying") } == asks, "\(lines)")

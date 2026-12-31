@@ -107,7 +107,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 | FIRST-ADDRESS-1 | `client-mac-address` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-PAGE-1 | `first-page-title`, `first-page-steps`, `first-page-found`, `first-page-sent`, `first-page-share`, `first-page-ipad` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
 | FIRST-PAGE-1 | `first-run-voiceover`, `first-run-large-text` | `apps/ClientAppleUITests/FirstRunUITests.swift` |
-| FIRST-NETWORK-1 | `client-network-after-tap`, `client-network-refused`, `client-network-pairing` | `apps/ClientAppleTests/LocalNetworkTests.swift` |
+| FIRST-NETWORK-1 | `client-network-after-tap`, `client-network-refused`, `client-network-pairing`, `client-network-return` | `apps/ClientAppleTests/LocalNetworkTests.swift` |
 | FIRST-NETWORK-1 | `local-network-state` | `Tests/NetworkAdaptersTests/BonjourAccessTests.swift` |
 | FIRST-SCAN-1 | `scanner-face`, `client-pair-no-camera`, `client-pair-found`, `client-pair-back` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
 | FIRST-WAIT-1 | `connecting-help` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
@@ -119,7 +119,8 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 | FIRST-WORDS-1 | `client-setup-plain-words`, `client-setup-plain-texts`, `client-typed-words`, `client-mac-button-name` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-WORDS-1 | `client-pair-answer`, `client-pair-reason-shows` | `apps/ClientAppleTests/PairingSheetTests.swift` |
 | FIRST-DIGITS-1 | `client-code-only-when-asked` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
-| FIRST-DIGITS-1 | `client-pair-paste`, `client-pair-paste-waits` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
+| FIRST-DIGITS-1 | `client-pair-paste` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
+| FIRST-DIGITS-1 | `client-pair-paste-waits` | `apps/ClientAppleTests/PairingSheetTests.swift` |
 | FIRST-TRUST-1 | `client-nearby-macs`, `client-pair-address`, `client-pair-address-sheet` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-PERMIT-1 | `host-pair-permission`, `host-pair-permission-ask`, `host-pair-return`, `host-pair-quit` | `apps/HostMacTests/HostPairDeviceSheetTests.swift` |
 | FIRST-LINK-1 | `host-pairing-link`, `host-pair-reach` | `apps/HostMacTests/HostSetupPartsTests.swift` |

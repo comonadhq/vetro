@@ -55,7 +55,7 @@ struct WorkspaceLobbyView: View {
             .onChange(of: navigation != nil && !store.pairedHosts.isEmpty, initial: true) { store.useSidebar($1) }
         }
         .kitSpeaking(store.isWaitingForPlan ? [PlanWait.text] : [])
-        .onChange(of: store.isSceneActive) { _, isActive in
+        .onChange(of: store.isSceneActive, initial: true) { _, isActive in
             if isActive { store.searchAgainAfterRefusal() }
         }
         .task(id: store.macCheckReason) {

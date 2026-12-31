@@ -51,7 +51,7 @@ struct ManualPairingView: View {
             footer: "A copied link reaches this device only when both use the same Apple Account."
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Below the code on your Mac, click No camera?, then Copy Pairing Link. Then tap Paste here.")
+                Text("Below the code on your Mac, click “No camera?”, then Copy Pairing Link. Then tap Paste here.")
                     .foregroundStyle(palette.textPrimary.color)
                     .fixedSize(horizontal: false, vertical: true)
                 if attempt.isRunning {

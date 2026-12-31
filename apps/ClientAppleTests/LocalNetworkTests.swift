@@ -141,6 +141,35 @@ struct LocalNetworkTests {
         #expect(await transport.gaveCode.count == 1)
     }
 
+    @Test("After the return from Settings, the page searches and pairs by itself [control:client-network-return]")
+    func returnFromSettingsGoesOnByItself() async throws {
+        let transport = CodeWatchingTransport()
+        let script = NearbyScript()
+        let store = Self.makeStore(script, transport: transport)
+        await store.handleScenePhaseChange(.active)
+        store.nearby.beat = .milliseconds(200)
+        store.askForLocalNetwork()
+        try await waitForClientCondition(label: "the search") { script.count == 1 }
+        let attempt = PairingAttempt()
+        var paired: [PairedHostRecord] = []
+        let pages = HStack {
+            WorkspaceRootView(store: store)
+            PairingSheetView(store: store, camera: .ready, attempt: attempt) { paired.append($0) }
+        }
+        let code = try FirstRunPairingTests.code(endpoints: ["lan://127.0.0.1:50000"]).encodeURI()
+        attempt.scanned(code, in: store) { paired.append($0) }
+        script.send(.access(isAllowed: false))
+        try await waitForClientCondition(label: "the refusal") { attempt.notice == .localNetworkOff }
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 804, height: 874)) { window in
+            window.rootViewController = UIHostingController(rootView: pages)
+            window.makeKeyAndVisible()
+            try await waitForClientCondition(label: "a search of the page that comes back") { script.count == 2 }
+            script.send(.access(isAllowed: true))
+            try await waitForClientCondition(label: "the pairing") { paired.count == 1 }
+        }
+        #expect(await transport.gaveCode.count == 1)
+    }
+
     @Test("A Mac that does not answer after a refusal names the network, also for typed details")
     func refusalNamesTheNetwork() async throws {
         let script = NearbyScript()

@@ -7,7 +7,7 @@ import UIKit
 @testable import VetroClient
 
 enum OwnQuestion: CaseIterable {
-    case payment, notifications, camera, microphone
+    case payment, notifications, camera, microphone, localNetwork
 
     @MainActor
     func ask(_ store: WorkspaceStore, _ isOpen: Bool) {
@@ -21,6 +21,14 @@ enum OwnQuestion: CaseIterable {
             store.pairingEntry = PairingEntry()
         case .microphone:
             store.productivity.isMicrophoneQuestionOpen = isOpen
+        case .localNetwork:
+            guard isOpen else {
+                store.nearby = NearbySearch()
+                return
+            }
+            store.nearby.events = NearbyScript().events
+            store.askForLocalNetwork()
+            store.pairingEntry = PairingEntry()
         }
     }
 }

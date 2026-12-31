@@ -68,12 +68,14 @@ struct SignInApprovalSenderTests {
         let transport = ScriptedDisplayFocusTransport()
         let store = try makeSignInStore(transport: transport)
         let mac = row.chosenKey.map { SessionPhone.mac("Chosen Mac", key: $0) }
-        let end = ContinuousClock.now + .milliseconds(400)
+        var end: ContinuousClock.Instant?
         let words = try await recognizeRenderedLines(
             in: TailnetSignInSheetView(store: store, mac: mac),
             style: .light
         ) {
-            ContinuousClock.now > end
+            let limit = end ?? .now + .milliseconds(800)
+            end = limit
+            return limit < .now
         }.map(\.text).joined(separator: " ")
 
         #expect(await transport.sentControlMessages

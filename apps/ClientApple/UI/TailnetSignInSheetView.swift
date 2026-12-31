@@ -39,7 +39,7 @@ struct TailnetSignInSheetView: View {
     let isRenewing: Bool
     @Environment(\.dismiss) private var dismiss
     @State private var closedSignInURL: URL?
-    @State private var signInHereURL: URL?
+    @State private var signsInHere = false
     @State private var attempt = 0
     @State private var stalledKey: StallKey?
     @State private var hasSucceeded = false
@@ -63,7 +63,7 @@ struct TailnetSignInSheetView: View {
 
     private var browserPrompt: SafariSignInPrompt? {
         guard let url = awaitingSignInURL, url != closedSignInURL,
-              store.signInApprovalOffer == nil || signInHereURL == url
+              store.signInApprovalOffer == nil || signsInHere
         else {
             return nil
         }
@@ -120,6 +120,9 @@ struct TailnetSignInSheetView: View {
         .onChange(of: page == .done, initial: true) { _, isDone in
             if isDone { hasSucceeded = true }
         }
+        .onChange(of: browserPrompt, initial: true) { _, prompt in
+            if prompt != nil { signsInHere = true }
+        }
         .sensoryFeedback(.success, trigger: hasSucceeded) { !$0 && $1 }
         .onDisappear {
             store.endTailnetSignIn()
@@ -135,7 +138,7 @@ struct TailnetSignInSheetView: View {
         switch page {
         case .signingIn:
             if let offer = store.signInApprovalOffer {
-                SignInApprovalSection(store: store, offer: offer, isForChosenMac: offer.isFor(mac))
+                SignInApprovalSection(store: store, offer: offer, isForChosenMac: offer.isFor(mac) && !signsInHere)
             } else if let mac, let account = mac.signerLoginName {
                 KitCard {
                     KitRow(
@@ -240,7 +243,7 @@ struct TailnetSignInSheetView: View {
 
     private func signInHere() {
         closedSignInURL = nil
-        signInHereURL = awaitingSignInURL
+        signsInHere = true
     }
 
     private func start() {

@@ -43,6 +43,7 @@ During these questions, an inactive moment shows no cover and does not count for
 - the camera question on Pair Mac
 - the question about notifications
 - the question about the microphone
+- the question about the local network
 - the check of a new Privacy setting
 - each check of one Mac action, as in ADR 0023
 

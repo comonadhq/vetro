@@ -155,12 +155,17 @@ struct MacAfterPlanTests {
         phone.store.payment.proof = MacProof(route: .cloudflareNamedTunnel(hostname: "mac.example.com"), latencyMs: 9)
         #expect(phone.store.wayAfterPairing == nil)
 
-        let lines = try await recognizeRenderedLines(
+        let rows = try await recognizeRenderedLines(
             in: PersonalUpgradeSheetView(store: phone.store),
             size: CGSize(width: 402, height: 874),
             style: .light,
             waitUntil: { phone.store.productLoad != nil && phone.store.payment.proof != nil }
-        ).map(\.text).joined(separator: " ")
+        )
+        let lines = rows.map(\.text).joined(separator: " ")
+        let title = try #require(rows.first { $0.text.contains("Studio Mac is paired") })
+        for price in ["$24.99 a year", "$49.99 once"] {
+            #expect(try #require(rows.first { $0.text.contains(price) }).height > title.height, "\(price)")
+        }
         for words in [
             "Studio Mac is paired",
             "Start your 3 free days",

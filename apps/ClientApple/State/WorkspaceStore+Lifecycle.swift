@@ -99,6 +99,7 @@ extension WorkspaceStore {
             || payment.isAtTheStore
             || alerts.isAsking
             || isMicrophoneQuestionOpen
+            || nearby.access == .asking
             || (pairingEntry != nil && firstScreen.isCameraQuestionDue())
     }
 

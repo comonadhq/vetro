@@ -180,14 +180,7 @@ private extension PairingSheetView {
             pair(pending.isPasted ? .link(pending.uri) : .qrURI(pending.uri))
         case .rescan:
             store.pendingTailnetPairing = nil
-            attempt.askForNewCode(
-                after: pending.uri,
-                because: .progress(
-                    pending.isPasted
-                        ? "Signed in. Now copy the new pairing link on your Mac."
-                        : "Signed in. Now scan the new code on your Mac."
-                )
-            )
+            attempt.askForNewCode(after: pending.uri, because: pending.newCodeNotice)
         case .waitForReach, nil:
             break
         }

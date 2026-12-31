@@ -82,9 +82,9 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 - Given a Session that shows the Mac, then the screen stays on. Given its end or App Lock, then the Auto-Lock of iOS works [criterion:MACS-5].
 - Given VoiceOver, then each row speaks the name, the state and the battery [criterion:MACS-6].
 - Given two Macs that wait for Tailscale, then each has one row until it needs an action [criterion:MACS-7].
-- Given a Mac with only a local address and a device on cellular, then Vetro tries the Mac first. After silence, the row and the card say that the Mac is away from its Wi-Fi, and 0 texts say that it sleeps [criterion:MACS-9].
+- Given a Mac with only a local address that is not known as asleep, and a device on cellular, then Vetro tries the Mac first. After silence, the row and the card say that the Mac is away from its Wi-Fi, and 0 texts say that it sleeps [criterion:MACS-9].
 - Given the away card, then the reminder shows at the Mac, and 1 tap ends it. The device gets 1 offer, and 0 offers during the practice [criterion:MACS-10].
-- Given a Mac with a new Tailscale address, then 1 tap connects this device. A Mac that the person did not choose gets 0 sign-in pages. The success shows only for a way that is ready [criterion:MACS-11].
+- Given a Mac with a new Tailscale address, then 1 tap connects this device. A Mac that the person did not choose gets 0 sign-in pages. The success shows only for a way that is ready. An expired sign-in of this device shows 1 card and not 1 for each Mac [criterion:MACS-11].
 - Given a paired Mac with a system icon, then the app can show its image after a Session and forgets it on removal [criterion:MACS-8].
 
 ## Controls
@@ -105,6 +105,7 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 | MACS-10 | `away-reminder`, `away-offer`, `away-offer-cloudflare`, `away-vpn` | `apps/ClientAppleTests/AwayAccessTests.swift` |
 | MACS-11 | `away-step`, `away-in-session`, `away-connect` | `apps/ClientAppleTests/AwayAccessTests.swift` |
 | MACS-11 | `away-page`, `away-page-words`, `away-details`, `tailnet-sheet-page`, `no-tailnet-word` | `apps/ClientAppleTests/AwayAccessTests+Pages.swift` |
+| MACS-11 | `away-device-card` | `apps/ClientAppleTests/DeviceReachCardTests.swift` |
 | MACS-11 | `tailnet-sheet-asks` | `apps/ClientAppleTests/SignInApprovalSenderTests.swift` |
 | MACS-8 | `mac-hardware-wire` | `Tests/CoreProtocolTests/WindowsProtocolTests.swift` |
 | MACS-8 | `host-hardware-icon` | `apps/HostMacTests/WindowIconTests.swift` |

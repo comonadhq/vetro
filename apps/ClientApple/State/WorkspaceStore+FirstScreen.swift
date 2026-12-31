@@ -98,12 +98,17 @@ extension WorkspaceStore {
 
     func followMacs() async {
         if isFreeToCheck {
-            firstScreen.missedChecks = [:]
+            makeEachCheckDue()
         }
         while !Task.isCancelled, isSceneActive {
             await checkMacs()
             try? await Task.sleep(for: .seconds(30))
         }
+    }
+
+    func makeEachCheckDue() {
+        firstScreen.missedChecks = firstScreen.missedChecks.filter { away.askedNow.contains($0.key) }
+            .mapValues { MissedMacChecks(count: 1, reason: $0.reason, atUnixSeconds: 0) }
     }
 
     func checkMacsAgain() async {
@@ -337,6 +342,7 @@ extension WorkspaceStore {
         }
         if activeTransportRoute?.isLocalNetwork == true {
             firstScreen.localAnswers[key] = clock()
+            away.couldOnlyWatch = !connectionState.isHostInputEnabled
             noteLocalSessionEnd()
         }
         firstScreen.chosenMac = pendingConnectAttempt?.hostPublicKeyHex ?? key

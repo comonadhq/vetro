@@ -714,7 +714,8 @@
     "apps/ClientAppleUITests/FirstRunUITests.swift",
     "apps/ClientAppleTests/AskVoiceEndTests.swift",
     "apps/ClientAppleTests/DictationSwitchTests+Ends.swift",
-    "apps/HostMacTests/HostRemoteUpdateSignatureTests.swift"
+    "apps/HostMacTests/HostRemoteUpdateSignatureTests.swift",
+    "apps/ClientAppleTests/DeviceReachCardTests.swift"
   ],
   "links": [
     {
@@ -7275,7 +7276,8 @@
         "client-network-after-tap",
         "client-network-refused",
         "client-network-pairing",
-        "local-network-state"
+        "local-network-state",
+        "client-network-return"
       ]
     },
     {
@@ -7324,7 +7326,8 @@
         "away-details",
         "tailnet-sheet-page",
         "tailnet-sheet-asks",
-        "no-tailnet-word"
+        "no-tailnet-word",
+        "away-device-card"
       ]
     }
   ],
