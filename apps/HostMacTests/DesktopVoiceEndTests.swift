@@ -180,10 +180,13 @@ struct DesktopVoiceEndTests {
         #expect(desktop.talk.notice == .ended(listening == .wake ? .wakeTime : .timeUp))
     }
 
-    enum Closer: CaseIterable { case fold, close, opening }
+    enum Closer: CaseIterable { case fold, close, opening, explore, show }
 
-    @Test("Close and a new opening remove an old reason [control:desktop-end-old]", arguments: Closer.allCases)
-    func oldReason(_ closer: Closer) throws {
+    @Test(
+        "Close, a new opening and a new request remove an old reason [control:desktop-end-old]",
+        arguments: Closer.allCases
+    )
+    func oldReason(_ closer: Closer) async throws {
         let mac = try makeMac()
         let desktop = mac.ask.services.desktop
         let panel = mac.ask.services.panel
@@ -194,6 +197,12 @@ struct DesktopVoiceEndTests {
         case .fold: panel.fold()
         case .close: panel.close()
         case .opening: panel.show(mac)
+        case .explore:
+            desktop.mode = .explore
+            await desktop.find(on: mac)
+        case .show:
+            (desktop.mode, desktop.words) = (.show, "Preview")
+            await desktop.find(on: mac)
         }
         #expect(desktop.talk.notice == nil)
     }
