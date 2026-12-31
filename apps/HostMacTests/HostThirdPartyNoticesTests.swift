@@ -100,7 +100,7 @@ struct HostThirdPartyNoticesTests {
 
         let generalText = try visibleText(
             of: PaneFixture.general,
-            size: CGSize(width: 880, height: 680),
+            size: CGSize(width: 880, height: 720),
             expecting: generalLabels
         )
         let sheetText = try visibleText(
