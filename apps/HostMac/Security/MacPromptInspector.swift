@@ -291,10 +291,8 @@ private extension SystemMacPromptInspector {
     }
 
     static func verifiedClickCenter(for frame: CGRect?, in open: OpenMacPrompt) -> CGPoint? {
-        guard let frame, frame.width > 0, frame.height > 0 else { return nil }
-        let center = CGPoint(x: frame.midX, y: frame.midY)
-        guard open.frame.contains(center) else { return nil }
-        return center
+        guard let frame, frame.width > 0, frame.height > 0, open.frame.contains(frame) else { return nil }
+        return CGPoint(x: frame.midX, y: frame.midY)
     }
 
     static func selectButtons(
