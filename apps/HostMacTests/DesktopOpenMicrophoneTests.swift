@@ -378,4 +378,25 @@ extension DesktopOpenMicrophoneTests {
         try await suite.waitUntil { !desktop.talk.isOn && desktop.phase != .idle && desktop.phase != .looking }
         #expect(desktop.phase == .ended(.changed) && suite.windows.pressed.isEmpty)
     }
+
+    @Test("Stop also ends the voice of Vetro [control:desktop-mic-voice]")
+    func stopsTheVoice() throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        let voice = SpokenAnswerDouble()
+        desktop.beginTalk(on: mac) { _ in FakeDictationBackend() }
+        desktop.beginSpeaking("Which one do you mean?", using: voice)
+        #expect(desktop.readingAnswer && voice.isSpeaking)
+        desktop.stopTalking()
+        #expect(!desktop.readingAnswer && !voice.isSpeaking && !desktop.talk.isOn)
+    }
+}
+
+@MainActor
+private final class SpokenAnswerDouble: AnswerSpeech {
+    private(set) var isSpeaking = false
+
+    func read(_: String) { isSpeaking = true }
+    func stop() { isSpeaking = false }
 }

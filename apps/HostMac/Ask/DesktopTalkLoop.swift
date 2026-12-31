@@ -38,6 +38,7 @@ extension DesktopAsk {
     }
 
     func stopTalking() {
+        stopSpeaking()
         endTalk()
         if isBusy || !remaining.isEmpty, filing?.stopAfterCurrentFile() != true { cancel() }
     }
