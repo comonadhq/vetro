@@ -207,9 +207,20 @@ extension WorkspaceStore {
 
     private func startApprovalExecution(for request: ApprovalRequest) {
         let id = request.id
-        if biometricDecisionForMacAction == .proceedWithoutPrompt || isAskCheckFresh(for: request) {
-            approvals.checkTask = Task { await sendApprovalAnswer(to: id, .approved) }
+        switch biometricDecisionForMacAction {
+        case let .refused(state):
+            approvals.inbox.returnToAsking(id)
+            approvals.problem = state.approvalRefusal
+            approvals.canApprove = false
             return
+        case .proceedWithoutPrompt:
+            sendTrustedApprovalAnswer(id)
+            return
+        case .requireFreshPrompt:
+            if isAskCheckFresh(for: request), pairingBiometrics == .same {
+                sendTrustedApprovalAnswer(id)
+                return
+            }
         }
         let lockGeneration = faceIDLockController.lockGeneration
         let hostPublicKeyHex = activeConnectedHostPublicKeyHex
@@ -229,9 +240,23 @@ extension WorkspaceStore {
             if outcome == .authenticated {
                 await self.refreshVerifiedBiometricStateHashIfNeeded(forHostPublicKeyHex: hostPublicKeyHex)
             }
-            let isOwner = outcome == .authenticated && self.faceIDLockController.lockGeneration == lockGeneration
+            let isOwner = outcome == .authenticated
+                && self.pairingBiometrics == .same
+                && self.faceIDLockController.lockGeneration == lockGeneration
             self.endApprovalPrompt(ownerApproved: isOwner)
             guard isOwner else {
+                self.approvals.inbox.returnToAsking(id)
+                self.explainFailedCheck()
+                return
+            }
+            await self.sendApprovalAnswer(to: id, .approved)
+        }
+    }
+
+    private func sendTrustedApprovalAnswer(_ id: UUID) {
+        approvals.checkTask = Task { @MainActor [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            guard self.pairingBiometrics == .same else {
                 self.approvals.inbox.returnToAsking(id)
                 self.explainFailedCheck()
                 return

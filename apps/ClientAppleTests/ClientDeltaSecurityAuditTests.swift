@@ -1,8 +1,10 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
+import SwiftUI
 import Synchronization
 import Testing
+import UIKit
 @testable import VetroClient
 
 @MainActor
@@ -125,6 +127,66 @@ struct ClientDeltaSecurityAuditTests {
 
         try await completePasswordFill(store: osFixture.store, transport: osFixture.transport, nonceByte: 0x64)
         #expect(osTokens.verifyCount == 1)
+    }
+
+    @Test("Refused biometric state stops in-flight unlock, password fill, approval, and Ask without prompting")
+    func refusedBiometricStateStopsInFlightActions() async throws {
+        let tokenStore = InMemoryPairingBiometricTokenStore()
+        let fixture = try await makeConnectedStore(tokenStore: tokenStore, readBiometricState: { self.initialHash })
+        let store = fixture.store
+        let transport = fixture.transport
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        try await transport.enqueueControl(.hostLockState(HostLockStatePayload(
+            isScreenLocked: true,
+            isRemoteUnlockEnabled: true,
+            isRemoteUnlockConfigured: true
+        )))
+        try await waitForCondition { store.canOfferBiometricMacUnlock }
+
+        let unlockID = try #require(await store.requestBiometricMacUnlock())
+        tokenStore.simulateBiometricChange()
+        let unlockChallenge = try UnlockChallengePayload(
+            requestID: unlockID,
+            challengeID: UUID(),
+            nonce: Data(repeating: 0x71, count: UnlockChallengePayload.nonceByteCount),
+            expiresAtUnixSeconds: 1_900_000_030
+        )
+        try await transport.enqueueControl(.unlockChallenge(unlockChallenge))
+        try await waitForCondition { !store.macUnlockState.isInProgress }
+        #expect(tokenStore.verifyCount == 0)
+        #expect(await transport.sentControlMessages.contains {
+            if case let .submitUnlockApproval(approval) = $0 {
+                approval.requestID == unlockID && approval.biometricOutcome == .cancelled
+            } else { false }
+        })
+
+        #expect(tokenStore.enrollToken(forHostPublicKeyHex: fixture.hostKeyHex))
+        try await transport.enqueueControl(.hostLockState(HostLockStatePayload(
+            isScreenLocked: false,
+            isRemoteUnlockEnabled: true,
+            isRemoteUnlockConfigured: true
+        )))
+        try await waitForCondition { !store.isMacLocked }
+        try await enableSystemPasswordFill(store: store, transport: transport)
+
+        let fillID = try #require(await store.requestBiometricPasswordFill(target: .systemPrompt))
+        tokenStore.simulateBiometricChange()
+        let fillChallenge = try PasswordFillChallengePayload(
+            requestID: fillID,
+            challengeID: UUID(),
+            nonce: Data(repeating: 0x72, count: PasswordFillChallengePayload.nonceByteCount),
+            expiresAtUnixSeconds: 1_900_000_030,
+            target: .systemPrompt
+        )
+        try await transport.enqueueControl(.passwordFill(.challenge(fillChallenge)))
+        try await waitForCondition { !store.passwordFillState.isInProgress }
+        #expect(tokenStore.verifyCount == 0)
+        #expect(await transport.sentControlMessages.contains {
+            if case let .passwordFill(.submitApproval(approval)) = $0 {
+                approval.requestID == fillID && approval.biometricOutcome == .cancelled
+            } else { false }
+        })
     }
 
     private func makeConnectedStore(

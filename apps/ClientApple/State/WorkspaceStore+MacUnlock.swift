@@ -76,10 +76,17 @@ extension WorkspaceStore {
         guard case let .refused(state) = biometricDecisionForMacAction else {
             return nil
         }
+        return Self.macUnlockRefusalNotice(for: state, unavailable: faceIDLockController.biometryProblem)
+    }
+
+    private static func macUnlockRefusalNotice(
+        for state: PairingBiometrics,
+        unavailable: LocalizedStringResource
+    ) -> LocalizedStringResource? {
         switch state {
-        case .same, .needsTokenVerification: return nil
-        case .unavailable: return faceIDLockController.biometryProblem
-        case .changed, .neverSaved: return Self.pairMacAgainNotice
+        case .same, .needsTokenVerification: nil
+        case .unavailable: unavailable
+        case .changed, .neverSaved: pairMacAgainNotice
         }
     }
 
@@ -138,9 +145,23 @@ extension WorkspaceStore {
             }
             return
         }
-        if biometricDecisionForMacAction == .proceedWithoutPrompt {
+        switch biometricDecisionForMacAction {
+        case .proceedWithoutPrompt:
             await submitTrustedUnlockApproval(challenge, token: token)
             return
+        case let .refused(state):
+            cancelPendingMacUnlockFlow(clearNotice: false)
+            macUnlockState.noticeMessage = Self.macUnlockRefusalNotice(
+                for: state,
+                unavailable: faceIDLockController.biometryProblem
+            )
+            macUnlockState.isFailureNotice = true
+            if let cancelled = Self.refusal(of: challenge, outcome: .cancelled) {
+                await sendControlMessage(.submitUnlockApproval(cancelled))
+            }
+            return
+        case .requireFreshPrompt:
+            break
         }
         let startLockGeneration = faceIDLockController.lockGeneration
         let (hostName, hostPublicKeyHex) = (macDisplayName, activeConnectedHostPublicKeyHex)
@@ -225,7 +246,7 @@ extension WorkspaceStore {
             biometricOutcome: .authenticated
         ) {
             await sendControlMessage(.submitUnlockApproval(approval), while: { [weak self] in
-                self?.macUnlockState.activeRequestID == approval.requestID
+                self?.pairingBiometrics == .same && self?.macUnlockState.activeRequestID == approval.requestID
             })
         }
     }
@@ -241,6 +262,7 @@ extension WorkspaceStore {
         let stillValid = activeSessionToken == token
             && matchesActiveRequest
             && canOfferBiometricMacUnlock
+            && pairingBiometrics == .same
             && faceIDLockController.lockGeneration == startLockGeneration
             && !Task.isCancelled
 

@@ -145,22 +145,15 @@ extension WorkspaceStore {
         }
         let context = askContext
         let macName = macDisplayName
-        if biometricDecisionForMacAction == .proceedWithoutPrompt {
-            ask.isGuidance = guidance
-            ask.remaining = steps.dropFirst()
-            ask.context = context
-            ask.checkTask = Task { @MainActor [weak self] in
-                guard let self, !Task.isCancelled, self.activeSessionToken == context.session else {
-                    return
-                }
-                self.ask.checkTask = nil
-                guard self.canAsk, self.askContext == context else {
-                    self.ask.problem = Self.macNotReady
-                    return
-                }
-                await self.sendAskStart(text, macName: macName, checkedAt: nil)
-            }
+        switch biometricDecisionForMacAction {
+        case let .refused(state):
+            ask.problem = state.askRefusal
             return
+        case .proceedWithoutPrompt:
+            startTrustedAskSteps(steps, text: text, guidance: guidance, context: context, macName: macName)
+            return
+        case .requireFreshPrompt:
+            break
         }
         let hostPublicKeyHex = activeConnectedHostPublicKeyHex
         let binding = activePairingBiometricBinding
@@ -180,7 +173,9 @@ extension WorkspaceStore {
             if outcome == .authenticated {
                 await self.refreshVerifiedBiometricStateHashIfNeeded(forHostPublicKeyHex: hostPublicKeyHex)
             }
-            let isOwner = outcome == .authenticated && self.faceIDLockController.lockGeneration == context.lock
+            let isOwner = outcome == .authenticated
+                && self.pairingBiometrics == .same
+                && self.faceIDLockController.lockGeneration == context.lock
             let isMacReady = self.canAsk && self.askContext == context
             self.endAskCheck(ownerApproved: isOwner)
             guard isOwner, isMacReady else {
@@ -191,6 +186,33 @@ extension WorkspaceStore {
             self.ask.remaining = steps.dropFirst()
             self.ask.context = self.askContext
             await self.sendAskStart(text, macName: macName, checkedAt: .now)
+        }
+    }
+
+    private func startTrustedAskSteps(
+        _ steps: ArraySlice<AskText>,
+        text: AskText,
+        guidance: Bool,
+        context: AskContext,
+        macName: String
+    ) {
+        ask.isGuidance = guidance
+        ask.remaining = steps.dropFirst()
+        ask.context = context
+        ask.checkTask = Task { @MainActor [weak self] in
+            guard let self, !Task.isCancelled, self.activeSessionToken == context.session else {
+                return
+            }
+            self.ask.checkTask = nil
+            guard self.pairingBiometrics == .same else {
+                self.ask.problem = self.askCheckFailureMessage(isOwner: false)
+                return
+            }
+            guard self.canAsk, self.askContext == context else {
+                self.ask.problem = Self.macNotReady
+                return
+            }
+            await self.sendAskStart(text, macName: macName, checkedAt: nil)
         }
     }
 
