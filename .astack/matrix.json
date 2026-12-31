@@ -188,6 +188,8 @@
     "apps/website/src/lib/waitlist/waitlist.test.ts",
     "apps/ClientAppleTests/ClientKitTokensTests.swift",
     "apps/SharedTests/BrandTokensTests.swift",
+    "apps/SharedTests/KitPartsTests.swift",
+    "apps/SharedTests/MacWayTests.swift",
     "apps/website/src/lib/brand-tokens.test.ts",
     "apps/ClientAppleTests/MacKeyboardLayoutTests.swift",
     "apps/HostMacTests/HostSettingsPaneTests.swift",
@@ -1331,6 +1333,28 @@
         "brand-system-colors",
         "brand-launch-color",
         "site-brand-tokens"
+      ]
+    },
+    {
+      "criterion": "KIT-3",
+      "controls": [
+        "kit-step-place",
+        "kit-prism-edge",
+        "kit-motion-scale"
+      ]
+    },
+    {
+      "criterion": "WAY-1",
+      "controls": [
+        "mac-way-table",
+        "mac-way-of-route"
+      ]
+    },
+    {
+      "criterion": "WAY-2",
+      "controls": [
+        "way-diagram-places",
+        "way-diagram-gap"
       ]
     },
     {

@@ -34,6 +34,9 @@ enum HostScreen: String, CaseIterable, Sendable {
     case menuBarNoDevice = "menu-bar-no-device"
     case menuBarSharing = "menu-bar-sharing"
     case menuBarShortcutWarning = "menu-bar-shortcut-warning"
+    case kitSteps = "kit-steps"
+    case kitWays = "kit-ways"
+    case kitMoment = "kit-moment"
 
     @MainActor @ViewBuilder var fixture: some View {
         switch self {
@@ -69,6 +72,9 @@ enum HostScreen: String, CaseIterable, Sendable {
         case .menuBarNoDevice: MenuBarFixture.noDevice
         case .menuBarSharing: MenuBarFixture.sharing
         case .menuBarShortcutWarning: MenuBarFixture.shortcutWarning
+        case .kitSteps: KitPartsGallery.steps.frame(width: 480)
+        case .kitWays: KitPartsGallery.ways.frame(width: 480)
+        case .kitMoment: KitPartsGallery.moment.frame(width: 480, height: 300)
         }
     }
 }

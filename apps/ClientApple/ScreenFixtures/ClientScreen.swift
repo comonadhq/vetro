@@ -138,6 +138,9 @@
         case lobbyHome = "lobby-home"
         case lobbyChecking = "lobby-checking"
         case workspaceIPadKeyboard = "workspace-ipad-keyboard"
+        case kitSteps = "kit-steps"
+        case kitWays = "kit-ways"
+        case kitMoment = "kit-moment"
     }
 
     extension ClientScreen {
@@ -346,6 +349,9 @@
             case .lobbyHome: LobbyFixture.home
             case .lobbyChecking: LobbyFixture.checking
             case .workspaceIPadKeyboard: IPadWorkspaceFixture.hardwareKeyboard
+            case .kitSteps: KitPartsGallery.steps
+            case .kitWays: KitPartsGallery.ways
+            case .kitMoment: KitPartsGallery.moment
             }
         }
     }

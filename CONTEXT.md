@@ -43,6 +43,20 @@ One ordered network path (`LAN`, `Tailscale`, `Cloudflare Tunnel`, or `Relay`) u
 _Avoid_: Raw endpoint, socket route
 _Code_: `TransportRoute`
 
+**Way**:
+The name that a person sees for a Transport Route. The order and the words are the same in the Client, the Host and the website.
+_Avoid_: LAN, Local Network, Cloudflare Tunnel in UI text
+_Code_: `MacWay`
+
+| Order | Way | One line | It holds |
+|---|---|---|---|
+| 1 | Wi-Fi | At home, on the same Wi-Fi or cable network | `LAN`. The Mac or the phone can use a cable |
+| 2 | Tailscale | From anywhere, with your own account | `Tailscale`, straight or through a relay |
+| 3 | Cloudflare | From anywhere, on your own web address | `Cloudflare Tunnel`, and the Quick Tunnel for a short use |
+
+A line about a live connection says "Connected on this network" for the first way, because the name Wi-Fi is not true for a cable.
+iOS and macOS use the name Local Network for their permission, so a text about that permission says it one time.
+
 **Dual-WSS**:
 Two loopback WebSocket lanes (`/v1/ws/control` and `/v1/ws/media`) that isolate input and control traffic from video congestion on TCP tunnels.
 _Avoid_: Single socket, HTTP tunnel stream
@@ -114,7 +128,7 @@ _Avoid_: License key, DRM, paywall flag
 _Code_: `EntitlementMode`
 
 **Session Hold**:
-The Host power assertions that keep the Mac and its display awake while one authenticated Session is active, and release on every Session end path.
+The Host power assertions that keep the Mac and its display awake while one authenticated Session is active. Each end of the Session releases them.
 _Avoid_: Global wake lock, sleep timer toggle
 _Code_: `HostSessionHold`
 
