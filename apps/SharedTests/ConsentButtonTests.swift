@@ -19,7 +19,7 @@ struct ConsentButtonTests {
         Row(file: "ClientApple/UI/PasswordInputBarView.swift", label: "Text(\"Mac Password\")"),
         Row(file: "ClientApple/UI/WorkspaceMacUnlockBannerView.swift", label: "Text(\"Unlock\")"),
         Row(file: "HostMac/UI/BiometricReconfirmPanel.swift", label: "Button(\"Allow\""),
-        Row(file: "HostMac/UI/DesktopApproveButton.swift", label: "Button(title)"),
+        Row(file: "HostMac/UI/DesktopApproveButton.swift", label: "struct DesktopApproveStyle"),
         Row(file: "HostMac/UI/DesktopAskView.swift", label: "Button(\"Find Row\")"),
         Row(file: "HostMac/UI/DesktopAskView.swift", label: "Button(\"Find Page Controls\")"),
         Row(file: "HostMac/UI/DesktopClientView.swift", label: "\"Add Vetro\""),
@@ -30,10 +30,10 @@ struct ConsentButtonTests {
         Row(file: "HostMac/UI/DesktopReadingConsent.swift", label: "desktop.confirmReading("),
         Row(file: "HostMac/UI/DesktopSkillRecorderView.swift", label: "Button(\"Save Skill\")"),
         Row(file: "HostMac/UI/DesktopToolPanel.swift", label: "link.reviewExtra("),
-        Row(file: "HostMac/UI/DesktopWindowPreview.swift", label: "Button(\"Move Window\""),
         Row(file: "HostMac/UI/PairingApprovalRow.swift", label: "Button(accept)"),
         Row(file: "HostMac/UI/Settings/AgentHookSection.swift", label: "Button(\"Turn On\")"),
-        Row(file: "HostMac/UI/Settings/AskSection.swift", label: "Button(\"Turn On\")"),
+        Row(file: "HostMac/UI/Settings/AskConsent.swift", label: "Button(\"Turn On and Talk\")"),
+        Row(file: "HostMac/UI/Settings/AskConsent.swift", label: "Button(\"Turn On\")"),
         Row(file: "HostMac/UI/Settings/DesktopApprovalRow.swift", label: "Button(\"Ask Less Often\")"),
         Row(file: "HostMac/UI/Settings/DesktopSkillRows.swift", label: "Button(\"Add Skill\""),
         Row(file: "HostMac/UI/Settings/RemoteUnlockSection.swift", label: "Button(\"Save Password\")"),
@@ -43,7 +43,7 @@ struct ConsentButtonTests {
     private static let navigation = [
         Row(file: "ClientApple/UI/Approvals/ApprovalPanelView.swift", label: "title: \"Confirm on Mac\""),
         Row(file: "ClientApple/UI/Approvals/ApprovalStripView.swift", label: "requestBiometricReconfirm()"),
-        Row(file: "HostMac/UI/DesktopAskView.swift", label: "Button(\"Turn On Ask…\")"),
+        Row(file: "HostMac/UI/Settings/AskSection.swift", label: "Button(\"Turn On...\")"),
         Row(file: "HostMac/UI/Setup/SetupCodePages.swift", label: "Button(\"Show the Code\")")
     ]
 

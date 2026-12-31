@@ -7,7 +7,6 @@ struct DesktopVoiceCalibrationView: View {
     let mac: HostSessionController
     let options: DesktopPreferences
     @State private var calibrationInput = ""
-    @State private var calibrationDraft = AskDraft()
 
     private var voiceprint: DesktopVoiceprint { mac.ask.services.voiceprint }
     private var calibration: DesktopPhraseCalibration { mac.ask.services.calibration }
@@ -17,7 +16,6 @@ struct DesktopVoiceCalibrationView: View {
         calibrationSection
             .onDisappear {
                 voiceprint.cancelEnrollment()
-                calibrationDraft.clear()
                 calibration.cancel()
             }
     }
@@ -76,37 +74,37 @@ struct DesktopVoiceCalibrationView: View {
             case .idle:
                 Button("Start 3-Line Calibration") {
                     calibrationInput = ""
-                    calibrationDraft.clear()
                     calibration.start()
                 }
             case let .calibrating(step, total, prompt, error):
                 Text("Line \(step) of \(total) — say “\(prompt)”").font(.callout.weight(.medium))
                 TextField("Heard phrase", text: $calibrationInput)
-                    .disabled(calibrationDraft.isRecording)
-                if !calibrationDraft.partial.isEmpty {
-                    Text(verbatim: calibrationDraft.partial).font(.caption).foregroundStyle(palette.textSecondary.color)
+                    .disabled(calibration.isListening)
+                if !calibration.heard.isEmpty {
+                    Text(verbatim: calibration.heard).font(.caption).foregroundStyle(palette.textSecondary.color)
                 }
-                if let problem = calibrationDraft.problem {
+                if let problem = calibration.problem {
                     Text(problem).font(.caption).foregroundStyle(palette.textDestructive.color)
                 }
                 if let error { Text(error).font(.caption).foregroundStyle(palette.textDestructive.color) }
                 HStack {
-                    Button(calibrationDraft.isRecording ? "Stop Listening" : "Speak Line") {
-                        toggleCalibrationDictation()
+                    Button(calibration.isListening ? "Stop Listening" : "Speak Line") {
+                        if calibration.isListening {
+                            Task { await calibration.stopListening() }
+                        } else {
+                            calibration.listen(on: mac)
+                        }
                     }
-                    .disabled(!DesktopVoiceprint.canEnroll(on: mac) || calibrationDraft.phase == .finishing)
+                    .disabled(!DesktopVoiceprint.canEnroll(on: mac))
                     Button("Record Line") {
                         _ = calibration.recordHeard(calibrationInput)
                         calibrationInput = ""
                     }
                     .disabled(
-                        calibrationDraft.isRecording
+                        calibration.isListening
                             || calibrationInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     )
-                    Button("Cancel") {
-                        calibrationDraft.clear()
-                        calibration.cancel()
-                    }
+                    Button("Cancel") { calibration.cancel() }
                 }
             case let .completed(aliases):
                 if aliases.isEmpty {
@@ -123,35 +121,5 @@ struct DesktopVoiceCalibrationView: View {
                 }
             }
         }
-    }
-
-    private func toggleCalibrationDictation() {
-        if calibrationDraft.isRecording {
-            Task { await calibrationDraft.stop() }
-            return
-        }
-        guard DesktopVoiceprint.canEnroll(on: mac) else { return }
-        mac.ask.services.desktop.endTalk()
-        mac.ask.services.desktop.draft.cancel()
-        calibrationDraft.clear()
-        let input = MacAudioInput(uid: options.input, echo: options.echo)
-        let backend = options.speech.backend(input)
-        calibrationDraft.start(
-            with: backend,
-            locale: options.locale,
-            completed: {
-                let heard = calibrationDraft.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                calibrationDraft.clear()
-                if !heard.isEmpty {
-                    calibrationInput = heard
-                    _ = calibration.recordHeard(heard)
-                    calibrationInput = ""
-                }
-            },
-            while: { [weak mac] in
-                guard let mac else { return false }
-                return DesktopVoiceprint.canEnroll(on: mac)
-            }
-        )
     }
 }

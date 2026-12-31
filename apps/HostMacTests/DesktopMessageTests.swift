@@ -365,7 +365,7 @@ extension DesktopAskTests {
                     mac,
                     name: "subject",
                     height: 496,
-                    expected: ["Tickets", "Approve Step", "Edit", "Train at 9"]
+                    expected: ["Tickets", "Do It", "Change", "Train at 9"]
                 )
             }
             await desktop.approve(on: mac)

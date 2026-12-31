@@ -13,123 +13,23 @@ extension DesktopAsk {
         if talk.ear.phase == .finishing { return .thinking }
         if !(talk.ear.text + talk.ear.partial).isEmpty { return .hearing }
         if awaitsApproval { return .review }
-        guard talk.isOn else { return .off }
-        return talk.ear.phase == .listening ? .listening : .starting
+        guard talk.isOn else { return draft.phase == .preparing && talk.asksForMicrophone ? .asking : .off }
+        if case .blocked = talk.notice { return .held }
+        if talk.ear.phase == .preparing, talk.asksForMicrophone { return .asking }
+        return talk.ear.phase == .listening || talk.hasListened ? .listening : .starting
     }
 
-    func toggleTalk(on mac: HostSessionController) {
-        if talk.isOn { endTalk() } else { beginTalk(on: mac) }
-    }
-
-    func beginTalk(
-        on mac: HostSessionController,
-        using input: (@MainActor (MacAudioInput) -> any DictationInput)? = nil
-    ) {
-        guard !talk.isOn, !draft.isRecording, mac.ask.isOn, mac.activeSessionID == nil,
-              mac.currentInputBlock == nil, !mac.ask.services.link.isPending else { return }
-        (talk.isOn, talk.notice, talk.lastHeard) = (true, nil, .now)
-        stopSpeaking()
-        commands.clear()
-        talk.loop = Task { [weak self, weak mac] in
-            repeat {
-                guard let self, let mac, self.talk.isOn else { return }
-                await self.tendTalk(on: mac, using: input)
-            } while await (try? Task.sleep(for: .milliseconds(60))) != nil
-        }
-    }
-
-    func endTalk() {
-        guard talk.isOn else { return }
-        talk.halts += 1
-        talk.isOn = false
-        talk.loop?.cancel()
-        talk.loop = nil
-        talk.ear.clear()
-        talk.suppressedEchoReply = nil
-        talk.heardDuringSpeech = false
-        talk.clearGrounding()
-        audioInput?.clearSpeechSamples()
-        audioInput = nil
-    }
-
-    func stopTalking() {
-        endTalk()
-        if isBusy || !remaining.isEmpty, filing?.stopAfterCurrentFile() != true { cancel() }
-    }
-
-    private func tendTalk(
+    func openEar(
         on mac: HostSessionController, using input: (@MainActor (MacAudioInput) -> any DictationInput)?
     ) async {
-        guard mac.ask.isOn, mac.activeSessionID == nil, mac.currentInputBlock == nil else {
-            endTalk()
-            talk.forgetAll()
+        let front: FrontApp
+        switch target(on: mac) {
+        case let .ready(app): front = app
+        case let .blocked(block):
+            talk.notice = .blocked(block)
             return
         }
-        if readingAnswer {
-            talk.lastHeard = .now
-            if speech?.isSpeaking == false { stopSpeaking() }
-        }
-        if talk.ear.problem != nil { return endTalkForProblem() }
-        if isBusy { talk.lastHeard = max(talk.lastHeard, talk.changedAt) }
-        guard talk.isOn, talk.lastHeard.duration(to: .now) < DesktopTalk.longestQuiet else { return endTalk() }
-        if talk.heard.isEmpty, !isHearing, !readingAnswer { settle(on: mac) }
-        let isTyping = phase == .idle && !words.isEmpty
-        if talk.ear.isRecording {
-            if isTyping, talk.heard.isEmpty { return talk.ear.cancel() }
-            await tendEar(on: mac)
-        } else if replacement == nil, !mac.ask.services.link.isPending, !isTyping {
-            await openEar(on: mac, using: input)
-        }
-    }
-
-    private func endTalkForProblem() {
-        let problem = talk.ear.problem
-        endTalk()
-        talk.notice = problem.map { .missed(String(localized: $0)) }
-    }
-
-    var isListening: Bool { talk.isOn || draft.isRecording || commands.isRecording }
-    var isHearing: Bool {
-        talk.waiting > 0 || talk.isOn && !Self.withoutFillers(talk.ear.text + " " + talk.ear.partial).isEmpty
-    }
-
-    private func goOn(on mac: HostSessionController) { Task { await next(on: mac) } }
-
-    private func settle(on mac: HostSessionController) {
-        if case .window(_, true) = phase, !remaining.isEmpty { return goOn(on: mac) }
-        if awaitsApproval, isKnownStep, runsUnasked(on: mac) {
-            Task { await proceed(on: mac) }
-            return
-        }
-        guard case let .ended(end) = phase else { return }
-        let went = end == .done || end == .alreadySet
-        if went, !remaining.isEmpty {
-            if feedback != .unchanged, feedback != .browser { goOn(on: mac) }
-        } else if went {
-            rest()
-        } else if !canEdit {
-            let notice = talk.notice ?? .missed(end.desktopMessage)
-            rest()
-            talk.notice = notice
-        }
-    }
-
-    private func rest() {
-        let (notice, choices) = (talk.notice, talk.pendingFileChoices)
-        let complete = talk.pendingFileChoicesComplete
-        reset()
-        (talk.notice, talk.pendingFileChoices) = (notice, choices)
-        talk.pendingFileChoicesComplete = complete
-    }
-
-    private func openEar(
-        on mac: HostSessionController, using input: (@MainActor (MacAudioInput) -> any DictationInput)?
-    ) async {
-        guard let front = availableTarget(on: mac) else {
-            talk.notice = .unavailable
-            return
-        }
-        if talk.notice == .unavailable { talk.notice = nil }
+        if case .blocked = talk.notice { talk.notice = nil }
         let options = mac.ask.services.preferences
         let names = options.hearNames ? await controlNames(in: front, on: mac) : []
         guard talk.isOn, !talk.ear.isRecording, availableTarget(on: mac) == front else { return }
@@ -138,6 +38,8 @@ extension DesktopAsk {
         talk.ear.text = ""
         talk.heard = ""
         talk.suppressedEchoReply = nil
+        talk.asksForMicrophone = options.microphones.access() == .notAsked
+        talk.earFront = front
         talk.ear.start(
             with: input?(audio) ?? options.speech.backend(audio),
             locale: options.locale,
@@ -162,13 +64,17 @@ extension DesktopAsk {
                     )
                 }
             },
+            ended: { [weak self, weak mac] _ in
+                guard let self, let mac, self.talk.isOn, self.hasLeftEar(on: mac) else { return }
+                self.dropWords()
+            },
             transcript: { [weak self, weak mac] words, isFinal in
                 guard let self, let mac else { return words }
                 return self.filterIncomingTranscript(words, isFinal: isFinal, on: mac)
             },
             while: { [weak self, weak mac] in
                 guard let self, let mac, self.talk.isOn else { return false }
-                return self.availableTarget(on: mac) == front
+                return self.stays(in: front, on: mac)
             }
         )
     }
@@ -254,14 +160,13 @@ extension DesktopAsk {
         }
     }
 
-    private func tendEar(on mac: HostSessionController) async {
+    func tendEar(on mac: HostSessionController) async {
         guard talk.ear.phase == .listening else { return }
         let spoken = Self.withoutFillers(talk.ear.text + " " + talk.ear.partial)
         if handleLiveEcho(spoken, on: mac) { return }
         if !spoken.isEmpty { freezeGroundingIfNeeded(for: spoken, on: mac) }
         if spoken != talk.heard {
-            talk.heard = spoken
-            talk.lastHeard = .now
+            talk.hear(spoken)
             return
         }
         guard !spoken.isEmpty else { return }

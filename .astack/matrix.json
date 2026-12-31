@@ -724,7 +724,18 @@
     "apps/ClientAppleTests/SampleWordsTests.swift",
     "apps/ClientAppleUITests/SampleMacUITests.swift",
     "apps/HostMacTests/HostIPv6AddressTests.swift",
-    "scripts/check-store-listing.py"
+    "scripts/check-store-listing.py",
+    "apps/HostMacTests/DesktopOpenMicrophoneTests.swift",
+    "apps/HostMacTests/DesktopTargetTests.swift",
+    "apps/HostMacTests/DesktopVoiceFaultTests.swift",
+    "apps/HostMacTests/DesktopVoiceEndTests.swift",
+    "apps/HostMacTests/DesktopMicrophoneListTests.swift",
+    "apps/HostMacTests/DesktopReturnTests.swift",
+    "apps/HostMacTests/DesktopUndoButtonTests.swift",
+    "apps/HostMacTests/DesktopAskGalleryTests.swift",
+    "apps/HostMacTests/DesktopVoiceGalleryTests.swift",
+    "apps/HostMacTests/DesktopFilingTests.swift",
+    "apps/HostMacTests/SpokenExamplesTests.swift"
   ],
   "links": [
     {
@@ -5435,7 +5446,8 @@
         "desktop-talk-front",
         "desktop-talk-split",
         "desktop-talk-pause",
-        "desktop-commander-review"
+        "desktop-commander-review",
+        "desktop-talk-between"
       ]
     },
     {
@@ -7419,6 +7431,126 @@
       "criterion": "SAMPLE-ARCHIVE-1",
       "controls": [
         "client-release-archive"
+      ]
+    },
+    {
+      "criterion": "TALK-9",
+      "controls": [
+        "desktop-mic-lock",
+        "desktop-mic-calibration"
+      ]
+    },
+    {
+      "criterion": "TALK-10",
+      "controls": [
+        "desktop-target-reason",
+        "desktop-target-follows",
+        "desktop-target-off",
+        "desktop-target-return",
+        "desktop-hold-release",
+        "desktop-target-ends",
+        "desktop-mic-wish"
+      ]
+    },
+    {
+      "criterion": "TALK-11",
+      "controls": [
+        "desktop-voice-fault",
+        "desktop-voice-first",
+        "desktop-voice-file",
+        "desktop-voice-settings",
+        "desktop-voice-question",
+        "desktop-voice-language",
+        "desktop-voice-key",
+        "desktop-voice-prompt"
+      ]
+    },
+    {
+      "criterion": "TALK-12",
+      "controls": [
+        "desktop-end-quiet",
+        "desktop-end-silent",
+        "desktop-end-iphone",
+        "desktop-end-closed",
+        "desktop-end-app",
+        "desktop-end-dictation",
+        "desktop-end-time",
+        "desktop-end-old",
+        "desktop-end-late",
+        "desktop-end-page"
+      ]
+    },
+    {
+      "criterion": "TALK-13",
+      "controls": [
+        "desktop-mic-list",
+        "desktop-mic-lost",
+        "desktop-mic-follows",
+        "desktop-mic-steps",
+        "desktop-mic-name"
+      ]
+    },
+    {
+      "criterion": "TALK-14",
+      "controls": [
+        "desktop-return-twice",
+        "desktop-return-held",
+        "desktop-return-place",
+        "desktop-return-rest",
+        "desktop-return-card",
+        "desktop-files-rest"
+      ]
+    },
+    {
+      "criterion": "TALK-15",
+      "controls": [
+        "desktop-undo-button",
+        "desktop-undo-row",
+        "desktop-undo-hand",
+        "desktop-undo-tool",
+        "desktop-undo-show",
+        "desktop-undo-mode",
+        "desktop-undo-refused",
+        "desktop-undo-waits"
+      ]
+    },
+    {
+      "criterion": "TALK-16",
+      "controls": [
+        "desktop-turn-on",
+        "desktop-setup-guide"
+      ]
+    },
+    {
+      "criterion": "TALK-17",
+      "controls": [
+        "desktop-mic-menu",
+        "desktop-mic-card",
+        "desktop-mic-finish",
+        "desktop-escape-hint",
+        "desktop-mic-again",
+        "desktop-mic-tool",
+        "desktop-mic-point",
+        "desktop-mic-voice",
+        "desktop-mic-red",
+        "desktop-mic-waits",
+        "desktop-escape-tool"
+      ]
+    },
+    {
+      "criterion": "TALK-18",
+      "controls": [
+        "desktop-voice-states",
+        "desktop-voice-choices"
+      ]
+    },
+    {
+      "criterion": "TALK-19",
+      "controls": [
+        "voice-examples-english",
+        "voice-examples-limit",
+        "voice-examples-work",
+        "voice-examples-none"
       ]
     }
   ],

@@ -70,7 +70,7 @@ Done when. 3 of 3 new people reach the live picture with no help, and each names
 | D14 | rule | The Mac app has the file name `Vetro for Mac.app` before v1.0 | A rename after v1.0 | two-way | user R4 | plan |
 | D15 | | Superseded by D21 | | | | |
 | D16 | rule | The sign-in button says "Sign In to Tailscale", as plain text with no logo | Keep "Sign in to your tailnet" | two-way | user R4 | plan |
-| D17 | rule | Relaxed and Private ask for Face ID one time for each visit, as today. The website and the Host then say so | A fresh Face ID for each Agent Request, which only Strict gives | two-way | user R3 | plan |
+| D17 | rule | Relaxed and Private ask for Face ID one time for each visit, as today. The website and the Host then say so | A fresh Face ID for each request of a coding tool, which only Strict gives | two-way | user R3 | plan |
 | D18 | rule | The Host offers one time to stay awake while it has power, and the page about the two ways says that a sleeping Mac does not answer | A promise of "from anywhere" with no word about sleep | two-way | user R4 | plan |
 | D19 | rule | One drawing, one success moment and one layout of Remote Access. `review/settled.md` in the shared Git directory names the choice for each conflict | Build each proposal as its reviewer wrote it | two-way | evidence | `review/settled.md` in the shared Git directory |
 | D20 | goal | All sessions ship together in v1.0 | Some sessions in later updates | two-way | user R5 | plan |
@@ -223,7 +223,7 @@ Fog. The findings are `IM-01` to `IM-12`. There are 3 ways. macOS gives each app
 
 State. later
 Depends on. S4, S11.
-Fog. The findings are `AR-1` to `AR-12` and `SA-1` to `SA-14`. Before the release: Wake leaves the store build, a support page exists, the store text names the terms, and About has no builder words. The page about the ChatGPT app keeps its function with a neutral name and a line that says who made Vetro. The Host shows a refusal of macOS as a refusal, and a phone never approves a question about Vetro itself. The sample Mac of `D28` amends ADR 0014. The export question of `AR-9` and the video wait for the owner.
+Fog. The findings are `AR-1` to `AR-12` and `SA-1` to `SA-14`. Before the release, Wake leaves the store build, a support page exists, the store text names the terms, and About has no builder words. The page about the ChatGPT app keeps its function with a neutral name and a line that says who made Vetro. The Host shows a refusal of macOS as a refusal, and a phone never approves a question about Vetro itself. The sample Mac of `D28` amends ADR 0014. The export question of `AR-9` and the video wait for the owner.
 
 ### S10 New people walk the first day on real devices, and the website shows the present app
 

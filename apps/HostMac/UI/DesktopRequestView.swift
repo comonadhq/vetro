@@ -31,13 +31,9 @@ struct DesktopRequestView: View {
                 Text("Menus").tag(DesktopAsk.Mode.menus)
             }
             .pickerStyle(.segmented).labelsHidden()
-            if desktop.draft.problem != nil {
-                DesktopVoice(mac: mac, desktop: desktop, canListen: hasTarget)
-            }
             plan
-            if !hasTarget {
-                Text("Choose an app you can control and check Accessibility in Vetro.")
-                    .foregroundStyle(palette.textSecondary.color)
+            if case let .blocked(block) = desktop.target(on: mac), desktop.talk.notice == nil {
+                Text(verbatim: block.text).foregroundStyle(palette.textSecondary.color)
             }
             if desktop.words.isEmpty, desktop.mode == .review {
                 practice

@@ -342,7 +342,7 @@ extension DesktopAskTests {
         #expect(site.url.absoluteString == "https://example.org/path")
         #expect(site.bundle == "com.apple.Safari")
         try requestImage(mac, name: "browser", height: 410, expected: [
-            "Open in Safari", "example.org", "Check the full address", "Stop"
+            "Open example.org", "In Safari", "Check all of it first", "Do It", "Stop"
         ])
         #expect(desktop.remaining.first?.value == "Review the results")
         let app = try #require(InstalledMacApp(url: URL(filePath: site.browser)))

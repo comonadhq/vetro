@@ -104,7 +104,7 @@ extension DesktopAskTests {
         #expect(desktop.phase == .review(body, .type("Book train tickets then call Kim"), .exactName))
         #expect(windows.state.withLock { $0.typed.isEmpty })
         if changed { windows.edit("AXTextArea") { $0.title = "Private" } } else {
-            try requestImage(mac, name: "draft", height: 404, expected: ["Body", "Book train", "Approve Step", "Edit"])
+            try requestImage(mac, name: "draft", height: 404, expected: ["Body", "Book train", "Do It", "Change"])
         }
         await desktop.approve(on: mac)
         await desktop.approve(on: mac)

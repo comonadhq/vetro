@@ -1,0 +1,110 @@
+import Foundation
+import SwiftUI
+import Synchronization
+import Testing
+@testable import VetroHost
+
+@MainActor
+@Suite("The list of microphones follows the devices", .serialized, .timeLimit(.minutes(1)))
+struct DesktopMicrophoneListTests {
+    private let suite = DesktopAskTests()
+    nonisolated static let desk = DictationMicrophone(id: "desk", name: "Desk Microphone", device: 1)
+    nonisolated static let phone = DictationMicrophone(
+        id: "phone",
+        name: "Kitchen iPhone",
+        device: 2,
+        isPhone: true
+    )
+
+    @Test(
+        "The list names the automatic one, sets an iPhone apart, keeps a lost one [control:desktop-mic-list]"
+    )
+    func choices() {
+        let desk = Self.desk, phone = Self.phone
+        let all = MicrophoneChoices([phone, desk], automatic: desk, chosen: nil)
+        #expect(all.automaticTitle == "Automatic (Desk Microphone)")
+        #expect(all.mac == [desk] && all.phones == [phone] && all.missing == nil && !all.isEmpty)
+        let lost = MicrophoneChoices.Missing(id: "phone", name: "Kitchen iPhone", isPhone: true)
+        #expect(MicrophoneChoices([desk, phone], automatic: desk, chosen: lost).missing == nil)
+        #expect(MicrophoneChoices([desk], automatic: desk, chosen: lost).missing?
+            .title == "Your iPhone is not here now")
+        let headset = MicrophoneChoices.Missing(id: "x", name: "Headset", isPhone: false)
+        #expect(MicrophoneChoices([desk], automatic: nil, chosen: headset).missing?.title == "Headset is not here now")
+        #expect(MicrophoneChoices([], automatic: nil, chosen: nil).isEmpty)
+        #expect(MicrophoneChoices([], automatic: nil, chosen: nil).automaticTitle == "Automatic")
+    }
+
+    @Test("A lost iPhone keeps its place, and only a click takes another microphone [control:desktop-mic-lost]")
+    func lostPhone() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let options = mac.ask.services.preferences
+        let present = Mutex([Self.desk, Self.phone])
+        options.microphones.available = { present.withLock { $0 } }
+        options.microphones.automatic = { Self.desk }
+        let backend = FakeDictationBackend()
+        options.speech.openInput = { _ in backend }
+        options.choose(microphone: "phone")
+        #expect(options.input == "phone" && options.inputName == "Kitchen iPhone" && options.inputIsPhone)
+        present.withLock { $0 = [Self.desk] }
+        backend.setStartError(.audioEngineFailed("Microphone disconnected"))
+        let desktop = mac.ask.services.desktop
+        defer { desktop.endTalk() }
+        await desktop.pressMicrophone(on: mac)
+        try await suite.waitUntil { desktop.talk.notice != nil }
+        let line = try #require(desktop.noticeLine(on: mac))
+        #expect(line.text == "Your iPhone is not here now. Lock it and keep it near this Mac.")
+        #expect(line.ways.map(\.title) == ["Use Desk Microphone", "Try Again"])
+        #expect(options.input == "phone")
+        backend.setStartError(nil)
+        await desktop.take(line.ways[0], on: mac)
+        try await suite.waitUntil { desktop.talk.ear.phase == .listening }
+        #expect(options.input.isEmpty && desktop.talk.notice == nil)
+    }
+
+    @Test("A choice of an older version gets its name at the next talk [control:desktop-mic-name]")
+    func olderChoice() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let options = mac.ask.services.preferences
+        options.microphones.available = { [Self.desk, Self.phone] }
+        options.speech.openInput = { _ in FakeDictationBackend() }
+        options.input = "phone"
+        #expect(options.inputName.isEmpty && !options.inputIsPhone)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.endTalk() }
+        await desktop.pressMicrophone(on: mac)
+        try await suite.waitUntil { desktop.talk.ear.phase == .listening }
+        #expect(options.input == "phone" && options.inputName == "Kitchen iPhone" && options.inputIsPhone)
+    }
+
+    @Test("An iPhone that arrives while the page is open shows in the list [control:desktop-mic-follows]")
+    func arrives() async throws {
+        let mac = try suite.makeMac()
+        let options = mac.ask.services.preferences
+        let present = Mutex([Self.desk])
+        let (changes, change) = AsyncStream.makeStream(of: Void.self)
+        options.microphones.available = { present.withLock { $0 } }
+        options.microphones.changes = { changes }
+        let followed = MicrophoneList(options)
+        let follow = Task { await followed.follow() }
+        defer { follow.cancel() }
+        try await suite.waitUntil { followed.choices.mac == [Self.desk] }
+        #expect(followed.choices.phones.isEmpty)
+        present.withLock { $0 = [Self.desk, Self.phone] }
+        change.yield()
+        try await suite.waitUntil { followed.choices.phones == [Self.phone] }
+    }
+
+    @Test("The page gives the steps of Apple for an iPhone and never says to unlock it [control:desktop-mic-steps]")
+    func steps() throws {
+        let size = CGSize(width: 520, height: 420)
+        let page = Form { DesktopPhoneMicrophoneSteps {} }.formStyle(.grouped)
+        let text = try visibleText(of: page, size: size, expecting: [
+            "Lock your iPhone, lay it on its side near this Mac", "If you unlock the iPhone, it stops listening",
+            "Personal Hotspot must be off", "For calls and other Mac apps", "Open Sound Settings"
+        ])
+        #expect(text.showsAll, "\(text)")
+        #expect(text.lacks("Unlock the iPhone, keep"))
+    }
+}

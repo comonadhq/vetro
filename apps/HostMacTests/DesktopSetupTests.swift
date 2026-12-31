@@ -172,7 +172,7 @@ extension DesktopAskTests {
         try setupScreen(
             DesktopPreferencesView(mac: mac, options: options),
             "speech",
-            ["Listen", "Microphone", "Dictation language"]
+            ["Microphone", "Language", "Key", "Speak answers", "Advanced"]
         )
         let view = KitCard { DesktopModelRows(assistant: mac.ask.services.assistant) }.padding(18).frame(width: 520)
         try setupScreen(view, "updates", ["Check Now", "Model Updates"])
@@ -221,8 +221,6 @@ extension DesktopAskTests {
         #expect(DictationMicrophone.isPhone(kAudioDeviceTransportTypeContinuityCaptureWireless))
         #expect(DictationMicrophone.isPhone(kAudioDeviceTransportTypeContinuityCaptureWired))
         #expect(!DictationMicrophone.isPhone(kAudioDeviceTransportTypeBuiltIn) && !DictationMicrophone.isPhone(nil))
-        let phone = DictationMicrophone(id: "a", name: "Pocket", device: 0, isPhone: true)
-        #expect(phone.title == "Pocket · iPhone microphone")
     }
 
     @Test("Offline speech reads the words early in a pause, one time")

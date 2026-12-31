@@ -68,56 +68,17 @@ struct DesktopWindowChoice: View {
 struct DesktopWindowPreview: View {
     let move: PreparedWindowMove
     let restore: Bool
-    let next: String?
-    let done: () -> Void
-    let apply: () -> Void
+    let hasNext: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(verbatim: move.title.isEmpty ? "Front window" : move.title)
-                    .kitType(.question).lineLimit(2)
-                Spacer()
-                if restore {
-                    Label(
-                        move.alreadyInPlace ? "Already in position" : "Window moved",
-                        systemImage: "checkmark.circle.fill"
-                    )
-                    .foregroundStyle(palette.textReady.color)
-                }
+        HStack(spacing: 16) {
+            if !move.alreadyInPlace {
+                diagram(move.original, proposed: false)
+                Image(systemName: "arrow.right").foregroundStyle(palette.textSecondary.color)
+                    .accessibilityHidden(true)
             }
-            HStack(spacing: 16) {
-                if !move.alreadyInPlace {
-                    diagram(move.original, proposed: false)
-                    Image(systemName: "arrow.right").foregroundStyle(palette.textSecondary.color)
-                        .accessibilityHidden(true)
-                }
-                diagram(move.proposed, proposed: true)
-            }
-            if !move.alreadyInPlace { Text(explanation).font(.callout).foregroundStyle(palette.textSecondary.color) }
-            if let next {
-                Label("Next, review “\(next)”", systemImage: "arrow.turn.down.right")
-                    .foregroundStyle(palette.textSecondary.color)
-            }
-            HStack {
-                if restore {
-                    Button(next == nil ? "Done" : "Continue", action: done).buttonStyle(.kit(.prominent))
-                    if !move.alreadyInPlace {
-                        Button("Restore", systemImage: "arrow.uturn.backward", action: apply)
-                            .buttonStyle(.kit())
-                    }
-                } else {
-                    Button("Move Window", action: apply).buttonStyle(.kit(.consent))
-                }
-            }
+            diagram(move.proposed, proposed: true)
         }
-    }
-
-    private var explanation: String {
-        if !restore { return "Move and resize this window? You can restore its previous position here." }
-        return next == nil
-            ? "Restore is available while this request is open and the window stays in place."
-            : "Continue keeps the new position. Restore puts the window back and ends the request."
     }
 
     private func diagram(_ frame: CGRect, proposed: Bool) -> some View {
@@ -141,13 +102,48 @@ struct DesktopWindowPreview: View {
                 .clipShape(.rect(cornerRadius: KitRadius.inner))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(height: next == nil ? 100 : 82)
+            .frame(height: hasNext ? 82 : 100)
             Text("\(Int(frame.width)) × \(Int(frame.height)) pt").font(.caption.monospacedDigit())
                 .foregroundStyle(palette.textSecondary.color)
         }
         .padding(12)
         .background(palette.badge.color.opacity(0.5), in: .rect(cornerRadius: KitRadius.outer))
         .accessibilityElement(children: .combine)
+    }
+}
+
+struct DesktopMovedWindow: View {
+    let move: PreparedWindowMove
+    let next: String?
+    let done: () -> Void
+    let undo: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(verbatim: move.title.isEmpty ? "Front window" : move.title).kitType(.question).lineLimit(2)
+                Spacer()
+                Label(
+                    move.alreadyInPlace ? "Already in position" : "Window moved", systemImage: "checkmark.circle.fill"
+                )
+                .foregroundStyle(palette.textReady.color)
+            }
+            DesktopWindowPreview(move: move, restore: true, hasNext: next != nil)
+            if !move.alreadyInPlace {
+                Text(
+                    next == nil ? "You can undo it while the window stays in place."
+                        : "Continue keeps the new place. Undo puts the window back and ends the request."
+                )
+                .font(.callout).foregroundStyle(palette.textSecondary.color)
+            }
+            HStack {
+                Button(next == nil ? "Done" : "Continue", action: done).buttonStyle(.kit(.prominent))
+                if !move.alreadyInPlace { Button("Undo", action: undo).buttonStyle(.kit()) }
+            }
+            if let next {
+                Text(verbatim: "Then: " + next).foregroundStyle(palette.textSecondary.color)
+            }
+        }
     }
 }
 
@@ -158,71 +154,90 @@ struct DesktopWindowReview: View {
 
     var body: some View {
         switch desktop.phase {
-        case let .window(move, restore):
-            DesktopWindowPreview(move: move, restore: restore, next: desktop.remaining.first.map(desktop.title)) {
+        case let .window(move, true):
+            DesktopMovedWindow(move: move, next: desktop.remaining.first.map(desktop.title)) {
                 if desktop.remaining.isEmpty {
                     desktop.reset()
                 } else {
                     desktop.check(DesktopHand())
                     work = Task { await desktop.next(on: mac) }
                 }
-            } apply: {
+            } undo: {
                 let hand = DesktopHand()
                 work = Task {
                     await desktop.approveByHand(hand, on: mac) {
-                        await desktop.placeWindow(move, restore: restore, on: $0)
+                        await desktop.placeWindow(move, restore: true, on: $0)
                     }
                 }
             }
-        case .restoredWindow:
-            Label("Restored the original window position and size.", systemImage: "checkmark.circle.fill")
-            Button("Done") { desktop.reset() }.buttonStyle(.kit(.prominent))
-        case let .windows(choices):
-            if choices.isEmpty {
-                Text("No other matching window is available. Check the title and close any open dialogs.")
-                Button("New Request") { desktop.reset() }.buttonStyle(.kit())
-            } else {
-                Text("Which window should come to the front?").font(.headline)
-                ForEach(choices) { choice in
-                    Button {
-                        desktop.check(DesktopHand())
-                        desktop.reviewWindow(choice, on: mac)
-                        work = Task { await desktop.proceed(on: mac) }
-                    } label: {
-                        DesktopWindowChoice(choice: choice, reviewing: false)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        case let .focus(choice):
-            DesktopWindowChoice(choice: choice, reviewing: true)
-            if let next = desktop.remaining.first {
-                Label("Next, review “\(desktop.title(of: next))”", systemImage: "arrow.turn.down.right")
-                    .foregroundStyle(palette.textSecondary.color)
-            }
-            DesktopApproveButton(title: "Bring Window to Front", mac: mac, desktop: desktop, work: $work) {
-                await desktop.focusWindow(choice, on: $0)
-            }
-            .accessibilityIdentifier("desktopAsk.focusWindow")
-        case let .bringForward(app):
-            DesktopStepCard(symbol: "macwindow.on.rectangle", title: app.name, detail: app.path, appPath: app.path)
-            Text(app.needsLaunch ? "Open this app on your Mac?" : "Bring this running app to the front?")
-            if let destination = desktop.request?.destinationGoal {
-                Label("Plan in \(app.name) after switching", systemImage: "list.number").font(.headline)
-                Text(verbatim: destination.goal).foregroundStyle(palette.textSecondary.color)
-            } else if let next = desktop.remaining.first {
-                Label("Next, review “\(desktop.title(of: next))”", systemImage: "arrow.turn.down.right")
-                    .foregroundStyle(palette.textSecondary.color)
-            }
-            DesktopApproveButton(
-                title: app.needsLaunch ? "Open \(app.name)" : "Switch to \(app.name)",
+        case let .window(move, false):
+            DesktopReviewCard(
                 mac: mac,
                 desktop: desktop,
+                step: .init(
+                    symbol: "macwindow",
+                    title: desktop.pendingCall?.title ?? "Move this window",
+                    detail: move.title.isEmpty ? "" : "“\(move.title)”"
+                ),
+                work: $work
+            ) {
+                await desktop.placeWindow(move, restore: false, on: $0)
+            } extra: {
+                DesktopWindowPreview(move: move, restore: false, hasNext: !desktop.remaining.isEmpty)
+            }
+        case .restoredWindow:
+            Label("The window is back in its old place.", systemImage: "checkmark.circle.fill")
+            Button("Done") { desktop.reset() }.buttonStyle(.kit(.prominent))
+        case let .windows(choices): choose(from: choices)
+        case let .focus(choice):
+            DesktopReviewCard(
+                mac: mac,
+                desktop: desktop,
+                step: .init(symbol: "macwindow", title: "Bring “\(choice.title)” forward"),
+                work: $work
+            ) {
+                await desktop.focusWindow(choice, on: $0)
+            } extra: {
+                DesktopWindowChoice(choice: choice, reviewing: true)
+            }
+        case let .bringForward(app):
+            DesktopReviewCard(
+                mac: mac,
+                desktop: desktop,
+                step: .init(
+                    symbol: "macwindow.on.rectangle",
+                    title: app.stepTitle,
+                    detail: app.unusualPlace,
+                    appPath: app.path
+                ),
                 work: $work,
                 action: desktop.approveAppChange
-            )
-            .accessibilityIdentifier("desktopAsk.switch")
+            ) {
+                if let destination = desktop.request?.destinationGoal {
+                    Label("Plan in \(app.name) after switching", systemImage: "list.number").font(.headline)
+                    Text(verbatim: destination.goal).foregroundStyle(palette.textSecondary.color)
+                }
+            }
         default: EmptyView()
+        }
+    }
+
+    @ViewBuilder private func choose(from choices: [PreparedWindowFocus]) -> some View {
+        if choices.isEmpty {
+            Text("No other matching window is available. Check the title and close any open dialogs.")
+            Button("New Request") { desktop.reset() }.buttonStyle(.kit())
+        } else {
+            Text("Which window should come to the front?").font(.headline)
+            ForEach(choices) { choice in
+                Button {
+                    desktop.check(DesktopHand())
+                    desktop.reviewWindow(choice, on: mac)
+                    work = Task { await desktop.proceed(on: mac) }
+                } label: {
+                    DesktopWindowChoice(choice: choice, reviewing: false)
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 }

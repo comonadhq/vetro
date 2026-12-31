@@ -18,6 +18,8 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
     private weak var desktop: DesktopAsk?
 
     func show(_ mac: HostSessionController) {
+        let talk = mac.ask.services.desktop.talk
+        if !talk.isOn, talk.notice?.isAboutVoice == true { talk.notice = nil }
         if let panel {
             expand()
             panel.orderFrontRegardless()
@@ -39,6 +41,10 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         shown.allowsKeyFocus = { [weak self, weak desktop] in
             guard let self else { return true }
             return !self.bar.folded && desktop?.talk.recorder.isRecording != true
+        }
+        shown.takesReturn = { [weak desktop, weak mac] hand, isHeld in
+            guard let desktop, let mac else { return false }
+            return desktop.takeReturn(hand, isHeld: isHeld, on: mac)
         }
         shown.isReleasedWhenClosed = false
         shown.hidesOnDeactivate = false
@@ -124,6 +130,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         desktop.talk.recorder.cancel()
         desktop.reset()
         desktop.talk.clearUndoHistory()
+        desktop.talk.notice = nil
         bar.fold()
         yieldKeyFocus()
     }
@@ -208,8 +215,12 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         bar.isVisible = panel?.occlusionState.contains(.visible) == true
     }
 
+    func windowDidBecomeKey(_: Notification) { bar.isKey = true }
+
+    func windowDidResignKey(_: Notification) { bar.isKey = false }
+
     func windowWillClose(_: Notification) {
-        bar.isVisible = false
+        (bar.isVisible, bar.isKey) = (false, false)
         spaces?.cancel()
         observeTakeover(nil)
         observeEscape(nil)
@@ -220,7 +231,8 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         desktop?.cancel()
         desktop?.reset()
         desktop?.talk.forgetAll()
-        bar.options = false
+        desktop?.talk.notice = nil
+        (bar.options, bar.page) = (false, nil)
         mark(nil)
         panel?.contentView = nil
         panel = nil

@@ -124,14 +124,18 @@ extension DesktopAsk {
         speech = nil
     }
 
-    func emergencyHalt() {
+    func stopEverything() {
         stopSpeaking()
         endTalk()
         talk.recorder.cancel()
         draft.cancel()
         commands.clear()
         if filing?.stopAfterCurrentFile() != true { cancel(.stopped) }
-        talk.notice = .missed("Stopped by double Escape.")
+    }
+
+    func emergencyHalt() {
+        stopEverything()
+        talk.notice = .ended(.halted)
     }
 
     @discardableResult
@@ -302,6 +306,7 @@ extension DesktopAsk {
             phase = .text(control, method)
             return
         case .review, .choose(_, .model), .show(_, .model): break
+        case .menuReview, .bringForward, .focus, .scroll, .site, .window(_, false): guard canChange else { return }
         case .choose where current.browsingControls: break
         default: return
         }

@@ -251,19 +251,19 @@ struct DesktopBargeInAndMicTests {
         let start = ContinuousClock.now
         input.markStarted(at: start)
         #expect(input.health(at: start + .seconds(1)) == .active)
-        #expect(input.health(at: start + .seconds(4)) == .disconnected(device: "System input"))
+        #expect(input.health(at: start + .seconds(4)) == .disconnected(device: input.name))
 
         let quietRoom = try makePCMBuffer(frames: 16000, value: 0.0005)
         input.prepareForSpeech(quietRoom, at: start + .seconds(4))
         #expect(input.health(at: start + .seconds(4)) == .quietRoom)
-        #expect(input.health(at: start + .seconds(8)) == .disconnected(device: "System input"))
+        #expect(input.health(at: start + .seconds(8)) == .disconnected(device: input.name))
 
         let muted = try makePCMBuffer(frames: 16000, value: 0)
         for offset in 1 ... 4 { input.prepareForSpeech(muted, at: start + .seconds(8 + offset)) }
-        #expect(input.health(at: start + .seconds(12)) == .silentHardware(device: "System input"))
-        #expect(input.health(at: start + .seconds(22)) == .disconnected(device: "System input"))
+        #expect(input.health(at: start + .seconds(12)) == .silentHardware(device: input.name))
+        #expect(input.health(at: start + .seconds(22)) == .disconnected(device: input.name))
         #expect(input.isSilent)
-        #expect(input.silentMessage?.contains("System input") == true)
+        #expect(input.silentMessage?.contains(input.name) == true)
     }
 
     @Test("Navigation commands qualify for fast complete pause")

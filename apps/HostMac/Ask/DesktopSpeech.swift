@@ -13,11 +13,20 @@ final class DesktopSpeech {
         case whisper = "Whisper Base"
     }
 
+    enum Whisper: Equatable {
+        case absent, downloading(Int), ready, failed(String)
+    }
+
+    struct Files: Equatable {
+        var language = DesktopLanguageSetup.Status.checking
+        var whisper = Whisper.absent
+    }
+
     private static let key = "uk.co.comonad.vetro.host.speechEngine"
-    static let size = ByteCountFormatter.string(fromByteCount: OfflineSpeech.bytes, countStyle: .file)
+    nonisolated static let size = ByteCountFormatter.string(fromByteCount: OfflineSpeech.bytes, countStyle: .file)
     private let defaults: UserDefaults?
     private let model = OfflineSpeech()
-    let language = DesktopLanguageSetup()
+    let language: DesktopLanguageSetup
     private var transfer: Task<Void, Never>?
     private var generation = UUID()
     private(set) var selected: Engine
@@ -26,10 +35,20 @@ final class DesktopSpeech {
     private(set) var saved: Int64
     private(set) var progress: Int?
     private(set) var failure: String?
+    @ObservationIgnored var openInput: (@MainActor (MacAudioInput) -> any DictationInput)?
     var busy: Bool { transfer != nil }
+    var whisper: Whisper {
+        if installed { return .ready }
+        if let progress { return .downloading(progress) }
+        return failure.map { .failed($0) } ?? .absent
+    }
+
+    var files: Files { Files(language: language.status, whisper: whisper) }
 
     init(_ defaults: UserDefaults?) {
         self.defaults = defaults
+        language = defaults == nil ? .sample : DesktopLanguageSetup()
+        if defaults == nil { openInput = { _ in NoDictationInput() } }
         let available = defaults != nil && model.asset.installed
         installed = available
         hasFile = defaults != nil && model.asset.exists
@@ -46,7 +65,8 @@ final class DesktopSpeech {
     }
 
     func backend(_ input: MacAudioInput, reviewCommands: DesktopVoiceCommands? = nil) -> any DictationInput {
-        switch selected {
+        if let openInput { return openInput(input) }
+        return switch selected {
         case .apple: SpeechAnalyzerDictationBackend(microphone: input)
         case .whisper: DesktopSpeechInput(model: model, microphone: input, commands: reviewCommands)
         }
@@ -79,9 +99,13 @@ final class DesktopSpeech {
 
     func pause() { transfer?.cancel() }
 
-    func shutdown() async {
+    func stopDownloads() {
         language.cancel()
         pause()
+    }
+
+    func shutdown() async {
+        stopDownloads()
         await model.shutdown()
         await transfer?.value
     }
@@ -115,10 +139,20 @@ final class DesktopLanguageSetup {
     }
 
     private(set) var status = Status.checking
+    @ObservationIgnored var availability = DesktopLanguageSetup.availability
+    @ObservationIgnored var backend: (any OnDeviceDictationBackend)? = SpeechAnalyzerDictationBackend()
     private var checkedLocale: Locale?
     private var transfer: Task<Void, Never>?
     private var generation = UUID()
+    @ObservationIgnored private var running: Check?
     var busy: Bool { transfer != nil }
+
+    static var sample: DesktopLanguageSetup {
+        let setup = DesktopLanguageSetup()
+        setup.availability = { .ready($0.identifier(.bcp47)) }
+        setup.backend = nil
+        return setup
+    }
 
     static func availability(for preference: Locale) async -> Status {
         guard let locale = await DictationTranscriber.supportedLocale(equivalentTo: preference) else {
@@ -137,20 +171,41 @@ final class DesktopLanguageSetup {
 
     func check(
         _ locale: Locale,
-        using availability: @MainActor (Locale) async -> Status = DesktopLanguageSetup.availability
+        using source: (@MainActor (Locale) async -> Status)? = nil
     ) async {
         guard !busy, !Task.isCancelled else { return }
-        let id = UUID()
-        generation = id
-        if checkedLocale != locale { status = .checking }
-        let result = await availability(locale)
-        guard generation == id, !Task.isCancelled else { return }
+        let check = joined(locale, source) ?? begin(locale, source ?? availability)
+        let result = await check.answer.value
+        if running?.id == check.id { running = nil }
+        guard generation == check.id, !Task.isCancelled else { return }
         checkedLocale = locale
         status = result
     }
 
-    func download(using backend: any OnDeviceDictationBackend = SpeechAnalyzerDictationBackend()) {
-        guard !busy else { return }
+    private struct Check {
+        let id = UUID()
+        let locale: Locale
+        let answer: Task<Status, Never>
+    }
+
+    private func joined(_ locale: Locale, _ source: (@MainActor (Locale) async -> Status)?) -> Check? {
+        guard source == nil, let running, running.locale == locale, running.id == generation else { return nil }
+        return running
+    }
+
+    private func begin(_ locale: Locale, _ source: @escaping @MainActor (Locale) async -> Status) -> Check {
+        let check = Check(locale: locale, answer: Task { await source(locale) })
+        (generation, running) = (check.id, check)
+        if checkedLocale != locale { status = .checking }
+        return check
+    }
+
+    func checkOnce(_ locale: Locale) async {
+        if status == .checking { await check(locale) }
+    }
+
+    func download(using source: (any OnDeviceDictationBackend)? = nil) {
+        guard !busy, let backend = source ?? backend else { return }
         let name: String
         switch status {
         case let .missing(value), let .failed(value): name = value
@@ -182,6 +237,16 @@ final class DesktopLanguageSetup {
         transfer?.cancel()
         transfer = nil
         if case let .downloading(name, _) = status { status = .missing(name) }
+    }
+}
+
+private struct NoDictationInput: DictationInput {
+    func requestMicrophonePermission() async -> DictationPermissionStatus { .microphoneDenied }
+
+    func startSession(
+        locale _: Locale, isStillAuthorized _: @escaping @MainActor @Sendable () -> Bool
+    ) async throws(DictationBackendError) -> any DictationTranscribingSession {
+        throw .permissionDenied
     }
 }
 

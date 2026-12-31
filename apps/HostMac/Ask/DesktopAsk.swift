@@ -18,6 +18,7 @@ final class DesktopAsk {
     var filing: DesktopFilingSession?
     var watch: Task<Void, Never>?
     var replacement: String?
+    var isEditingText = false
     var confirmingStep = false
     var phase = Phase.idle {
         didSet {
@@ -98,6 +99,7 @@ final class DesktopAsk {
             guard understand(on: mac, pending: pending, keeping: keeping) else { return await takeBack(on: mac) }
         } else {
             talk.forgetRequest()
+            talk.notice = nil
         }
         await run(on: mac)
     }

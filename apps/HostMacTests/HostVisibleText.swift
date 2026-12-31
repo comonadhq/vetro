@@ -50,6 +50,15 @@ func waitForVisibleText(
     in view: NSView,
     timeout: Duration = .seconds(2)
 ) async throws -> VisibleText {
+    try await waitForVisibleText(expected, in: view, timeout: timeout)
+}
+
+@MainActor
+func waitForVisibleText(
+    _ expected: [String],
+    in view: NSView,
+    timeout: Duration = .seconds(2)
+) async throws -> VisibleText {
     let deadline = ContinuousClock.now + timeout
     var text = try recognizedText(in: view, expecting: expected)
     while !text.showsAll, ContinuousClock.now < deadline {
@@ -90,9 +99,9 @@ func begins(with expected: String, in recognized: String) -> Bool {
 
 func shows(_ expected: String, in recognized: String) -> Bool {
     let lettersPerMistake = 15
-    let wanted = expected.lowercased().filter { !$0.isWhitespace }
+    let wanted = lettersThatLookAlike(expected)
     var mistakes = Array(repeating: 0, count: recognized.count + 1)
-    let shown = Array(recognized.lowercased().filter { !$0.isWhitespace })
+    let shown = lettersThatLookAlike(recognized)
     for letter in wanted {
         var previous = mistakes[0]
         mistakes[0] += 1
@@ -108,6 +117,10 @@ func shows(_ expected: String, in recognized: String) -> Bool {
     }
     let fewest = mistakes.prefix(shown.count + 1).min() ?? wanted.count
     return fewest <= wanted.count / lettersPerMistake
+}
+
+private func lettersThatLookAlike(_ text: String) -> [Character] {
+    text.lowercased().filter { !$0.isWhitespace && !"“”\"‘’'".contains($0) }.map { "l1|".contains($0) ? "i" : $0 }
 }
 
 @MainActor

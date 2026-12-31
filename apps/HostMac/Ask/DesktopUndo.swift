@@ -76,6 +76,10 @@ extension DesktopAsk {
             talk.notice = .notByHand
             return
         }
+        guard !mac.ask.services.assistant.showOnly else {
+            talk.notice = .missed("Show Only is on, so Vetro takes nothing back.")
+            return
+        }
         if spoken != nil { words = "" }
         let isTrusted = trusted ?? (hand?.source != .program)
         if case let .window(move, true) = phase, remaining.isEmpty {
@@ -97,6 +101,7 @@ extension DesktopAsk {
             entry: latest.entry, target: latest.target, front: front, halts: talk.halts, trusted: isTrusted
         )
         await dispatchUndo(context, on: mac)
+        if phase == .idle { talk.conversation.end(.missed) }
     }
 
     private func dispatchUndo(_ context: UndoStepContext, on mac: HostSessionController) async {
@@ -169,6 +174,7 @@ extension DesktopAsk {
             talk.notice = .missed("The front app changed, so Vetro cannot undo that app switch.")
             return
         }
+        mode = .review
         words = "Launch “\(from.app)”"
         talk.isUndoing = true
         talk.pendingUndoCommit = true

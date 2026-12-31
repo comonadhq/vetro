@@ -13,8 +13,8 @@ final class DesktopShortcut {
         var title: String {
             switch self {
             case .off: "Off"
-            case .letter: "⌃ ⇧ V"
-            case .space: "⌃ ⇧ Space"
+            case .letter: "⌃⇧V"
+            case .space: "⌃⇧Space"
             case .enter: "⌃⇧↩"
             case .undo: "⌃⌥Z"
             case .watch: "⌃⌥W"
@@ -61,6 +61,14 @@ final class DesktopShortcut {
         selection = Key.choices.contains(saved) ? saved : .off
     }
 
+    var needsChoice: Bool { selection == .off || unavailable }
+    var otherKey: Key { selection == .space ? .letter : .space }
+    var offer: String {
+        unavailable
+            ? "Another app uses \(selection.title). Choose a different key, or none."
+            : "Press ⌃⇧Space in any app to talk, and again to stop. Some code editors use the same key."
+    }
+
     func awaitApproval(_ isWaiting: Bool, on mac: HostSessionController) {
         let next = isWaiting && mac.ask.isOn && mac.activeSessionID == nil && !mac.ask.services.link.isPending
             ? Key.enter : .off
@@ -69,7 +77,8 @@ final class DesktopShortcut {
             let hand = DesktopHand(SystemAskKey.isReturnDown ? .hardware : .program)
             guard let mac, mac.ask.isOn, mac.activeSessionID == nil else { return }
             let desktop = mac.ask.services.desktop
-            Task { await desktop.approveByHand(hand, on: mac, desktop.approveShown) }
+            let card = desktop.talk.changedAt
+            Task { await desktop.approveByHand(hand, shown: card, on: mac, desktop.approveShown) }
         }
         approvalKey = success ? next : .off
     }
@@ -141,9 +150,9 @@ final class DesktopShortcut {
         mac.ask.services.panel.show(mac)
         guard canHold else { return }
         switch mac.ask.services.preferences.listening {
-        case .hold: desktop.beginVoice(on: mac)
-        case .conversation: desktop.beginTalk(on: mac)
-        default: break
+        case .hold: desktop.holdMicrophone(on: mac)
+        case .conversation: Task { await desktop.pressMicrophone(on: mac) }
+        case .tap, .pause, .wake, .continuous: break
         }
     }
 
@@ -176,8 +185,7 @@ final class DesktopShortcut {
         if defaults != nil {
             SystemAskKey.release = { [weak mac] in
                 guard let mac, mac.ask.services.preferences.listening == .hold else { return }
-                let draft = mac.ask.services.desktop.draft
-                if draft.isRecording { Task { await draft.stop() } }
+                mac.ask.services.desktop.releaseMicrophone()
             }
         }
         active = success ? next : .off

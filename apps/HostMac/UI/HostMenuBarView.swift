@@ -18,6 +18,9 @@ struct HostMenuBarView: View {
                 gestureShortcutWarningBanner
             }
             PairingApprovalCard(approvals: controller.pendingPairingApprovals, controller: controller)
+            if controller.ask.services.isListening {
+                listeningCard
+            }
             if showsControls {
                 sessionCard
             }
@@ -103,6 +106,22 @@ struct HostMenuBarView: View {
                 KitTint.caution.color.opacity(0.14),
                 in: .rect(cornerRadius: KitRadius.outer, style: .continuous)
             )
+        }
+    }
+
+    private var listeningCard: some View {
+        let isOpen = controller.ask.services.hasOpenMicrophone
+        return KitCard {
+            KitRow(
+                glyph: KitRowGlyph(systemImage: "mic.fill", tint: isOpen ? .red : .blue),
+                title: isOpen ? "Vetro is listening" : "Vetro is about to listen",
+                subtitle: controller.ask.services.desktop.audioInput?.name
+            ) {
+                Button("Stop") { controller.ask.services.stopListening() }
+                    .buttonStyle(.kit())
+                    .accessibilityLabel("Stop listening")
+                    .accessibilityIdentifier("host.stopListening")
+            }
         }
     }
 

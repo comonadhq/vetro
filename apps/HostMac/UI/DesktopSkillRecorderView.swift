@@ -23,7 +23,7 @@ struct DesktopSkillRecorderView: View {
     private func recordingBanner(steps: Int, skippedSensitive: Int, lastStep: String?) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Circle().fill(KitTint.red.color).frame(width: 9, height: 9)
+                Circle().fill(palette.textAction.color).frame(width: 9, height: 9)
                 Text("Watch and Learn").font(.headline)
                 Spacer()
                 Text("\(steps) of \(SkillRecorderSession.maxSteps) steps")

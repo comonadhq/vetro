@@ -8,7 +8,6 @@ private let palette = KitPalette.standard
 struct DesktopAskView: View {
     let mac: HostSessionController
     @Bindable var desktop: DesktopAsk
-    @State private var consent = false
     @State private var hoveringApproval = false
     @State private var markOpen: CGFloat = 1
     @State private var work: Task<Void, Never>?
@@ -19,7 +18,8 @@ struct DesktopAskView: View {
     @State private var frontPID: Int32?
     @State private var bodyHeight: CGFloat = 406
     @State private var headerHeight: CGFloat = 58
-    private var height: CGFloat { ceil(headerHeight + bodyHeight) + 76 }
+    @State private var footerHeight: CGFloat = 0
+    private var height: CGFloat { ceil(headerHeight + bodyHeight + (isOffer ? footerHeight : 0)) + 76 }
 
     @Environment(\.vetroOptics) private var optics
     private var reduceMotion: Bool { optics.motion != .full }
@@ -30,9 +30,9 @@ struct DesktopAskView: View {
     private var layout: DesktopBar.Layout {
         if bar.folded { return .folded }
         guard mac.ask.isOn, mac.activeSessionID == nil, desktop.phase == .idle,
-              !bar.options, !desktop.draft.isRecording, desktop.draft.problem == nil, !desktop.talk.isOn,
+              !bar.options, !desktop.draft.isRecording, !desktop.talk.isOn,
               !desktop.talk.recorder.isActive, desktop.talk.notice == nil,
-              frontPID != nil, desktop.mode == .review else { return .card }
+              desktop.mode == .review else { return .card }
         if desktop.words.isEmpty { return .entry }
         if case let .success(plan) = desktop.preview, plan.steps.count == 1 { return .entry }
         return .card
@@ -76,7 +76,9 @@ struct DesktopAskView: View {
         }
         .onChange(of: bar.focus) { if !desktop.isBusy { editing = true } }
         .onExitCommand { escape() }
-        .sheet(isPresented: $consent) { AskConsentSheet(controller: mac) }
+        .sheet(item: Bindable(bar).page) { page in
+            DesktopPreferencesView(mac: mac, options: mac.ask.services.preferences, tab: page.rawValue)
+        }
         .modifier(DesktopVoiceSafetyModifier(mac: mac, desktop: desktop, panel: panel))
         .onChange(of: desktop.phase, initial: true) { _, phase in
             hoveringApproval = false
@@ -130,17 +132,26 @@ struct DesktopAskView: View {
     private var idleAction: IdleAction? {
         let options = mac.ask.services.preferences
         guard options.idleBar != .open, layout == .entry, !bar.folded, desktop.words.isEmpty,
-              !bar.presentingOptions, !mac.ask.services.link.connected else { return nil }
+              !bar.isInUse, !mac.ask.services.link.connected else { return nil }
         return IdleAction(option: options.idleBar, focus: bar.focus)
     }
 
     private func startRequest() {
-        guard desktop.canStart, !desktop.isBusy, frontPID != nil else { return }
+        guard desktop.canStart, !desktop.isBusy else { return }
+        if case let .blocked(block) = desktop.target(on: mac) {
+            desktop.talk.notice = .blocked(block)
+            return
+        }
         editing = false
         let hand = DesktopHand()
         work = Task { desktop.clearSpokenOrigin()
             await desktop.find(on: mac, trusted: hand.source != .program)
         }
+    }
+
+    private var showsRequest: Bool {
+        guard !desktop.talk.isOn, !desktop.talk.recorder.isActive else { return false }
+        return desktop.talk.notice == nil || desktop.draft.isRecording || bar.options || desktop.mode != .review
     }
 
     func go(_ step: @escaping @MainActor () async -> Void) {
@@ -167,21 +178,34 @@ struct DesktopAskView: View {
         }
     }
 
+    private var isOffer: Bool { !mac.ask.isOn && mac.activeSessionID == nil }
+
     private var card: some View {
         VStack(spacing: 0) {
-            header.padding(.horizontal, 18).padding(.vertical, 10)
-                .onGeometryChange(for: CGFloat.self, of: \.size.height) { headerHeight = $0 }
-            Divider()
+            Group {
+                if isOffer {
+                    Color.clear.frame(height: 1)
+                } else {
+                    DesktopAskHeader(
+                        mac: mac,
+                        desktop: desktop,
+                        frontName: frontName,
+                        frontIcon: frontIcon,
+                        stop: escape
+                    )
+                    .padding(.horizontal, 18).padding(.vertical, 10)
+                }
+            }
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { headerHeight = $0 }
+            if !isOffer { Divider() }
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if mac.activeSessionID != nil {
                         Text("Use Ask in Commands on the connected device, or end the session to ask on this Mac.")
-                    } else if !mac.ask.isOn {
-                        Text("Find controls in the front window and review each step on this Mac. No phone is needed.")
-                        Button("Turn On Ask…") { consent = true }.buttonStyle(.kit(.prominent))
+                    } else if isOffer {
+                        DesktopTurnOnCard(mac: mac)
                     } else {
                         content
-                        if desktop.talk.isOn { DesktopTalkLine(desktop: desktop) }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -189,6 +213,12 @@ struct DesktopAskView: View {
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { bodyHeight = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
+            if isOffer {
+                Divider()
+                DesktopTurnOnButtons(mac: mac)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { footerHeight = $0 }
+            }
         }
         .frame(maxHeight: max(100, height - 74))
         .background(palette.card.color, in: .rect(cornerRadius: KitRadius.panel))
@@ -225,7 +255,7 @@ private extension DesktopAskView {
         }
         switch desktop.phase {
         case .idle:
-            if !desktop.talk.isOn, !desktop.talk.recorder.isActive {
+            if showsRequest {
                 DesktopRequestView(mac: mac, desktop: desktop, hasTarget: frontPID != nil)
             }
         case let .tool(preview):
@@ -271,7 +301,8 @@ private extension DesktopAskView {
                 }
             }
         case .looking, .acting:
-            ProgressView(desktop.phase == .looking ? "Looking at controls…" : "Applying step…")
+            DesktopSaidLine(desktop: desktop)
+            if !desktop.isListening { ProgressView().controlSize(.small) }
             AskQuestionNotice(mac: mac)
         case let .menus(matches):
             let guided = mac.ask.services.preferences.guideOnly(matches.app.bundleID.value)
@@ -283,20 +314,21 @@ private extension DesktopAskView {
                 }
             }
         case let .menuReview(row):
-            DesktopStepCard(symbol: "menubar.rectangle", title: row.command.title, detail: row.command.menuPath)
-            Text("Run this menu command in \(desktop.appName ?? "the front app")?")
-            DesktopApproveButton(
-                title: "Approve Step",
+            DesktopReviewCard(
                 mac: mac,
                 desktop: desktop,
+                step: .init(
+                    symbol: "menubar.rectangle",
+                    title: "Choose \(row.command.title)",
+                    detail: row.command.menuPath
+                ),
                 work: $work,
+                hovering: $hoveringApproval,
                 action: desktop.approveMenu
-            )
-            .accessibilityIdentifier("desktopAsk.approveMenu")
-            .onHover { hoveringApproval = $0 }
-            .onDisappear { hoveringApproval = false }
+            ) {}
         case let .choose(controls, method):
             source(method)
+            DesktopSaidLine(desktop: desktop)
             if let overview = desktop.overview {
                 let answer = WindowAnswer(desktop.words, controls: controls, kind: kind, partial: overview.isPartial) {
                     desktop.place(of: $0)?.description
@@ -432,58 +464,6 @@ private extension DesktopAskView {
     @ViewBuilder var manualCompletion: some View {
         if desktop.canCompleteManually {
             Button("I Did This Step") { desktop.completedManually(on: mac) }.buttonStyle(.kit())
-        }
-    }
-
-    var sourceTitle: String {
-        switch desktop.phase {
-        case .readConsent: "Choose what to read"
-        case let .reading(reading): reading.sourceTitle
-        default: desktop.filing == nil ? mac.ask.services.assistant.provider.title : "On this Mac"
-        }
-    }
-
-    var header: some View {
-        HStack(spacing: 10) {
-            if desktop.filing != nil {
-                Image(systemName: "folder.fill").foregroundStyle(palette.textAction.color).font(.title2)
-            } else if let icon = desktop.appIcon ?? frontIcon {
-                Image(decorative: icon, scale: 2).resizable().frame(width: 36, height: 36)
-            } else {
-                Image(systemName: "sparkle.magnifyingglass").font(.title2)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                DesktopTargetTitle(desktop: desktop, frontName: frontName)
-                if mac.ask.isOn {
-                    Text(sourceTitle).foregroundStyle(palette.textSecondary.color).font(.caption)
-                }
-            }
-            Spacer()
-            if desktop.hasResult, desktop.remaining.isEmpty {
-                Button("Close", systemImage: "xmark.circle.fill") { desktop.reset() }
-                    .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(palette.textSecondary.color)
-            } else if desktop.isBusy || !desktop.remaining.isEmpty {
-                if !mac.ask.services.link.isPending, desktop.replacement == nil, !desktop.talk.isOn {
-                    DesktopVoiceControls(mac: mac, desktop: desktop)
-                }
-                if desktop.canPause, !mac.ask.services.link.isPending {
-                    Button("Pause", systemImage: "pause.fill") { desktop.pause(on: mac) }
-                        .labelStyle(.iconOnly)
-                        .help("Pause and check this window again later")
-                        .accessibilityIdentifier("desktopAsk.pause")
-                }
-                Button("Stop", action: escape)
-                    .buttonStyle(.kit())
-                    .keyboardShortcut(.cancelAction)
-                    .accessibilityIdentifier("desktopAsk.stop")
-            } else {
-                if mac.ask.isOn {
-                    Label("On this Mac", systemImage: "lock.fill").font(.caption)
-                        .foregroundStyle(palette.textSecondary.color)
-                }
-                Button("Close", systemImage: "xmark.circle.fill") { panel.fold() }
-                    .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(palette.textSecondary.color)
-            }
         }
     }
 

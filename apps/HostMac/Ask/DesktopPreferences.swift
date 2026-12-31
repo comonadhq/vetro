@@ -49,6 +49,8 @@ final class DesktopPreferences {
     var voice: String { didSet { save(voice, "voice") } }
     var speed: Double { didSet { save(speed, "speed") } }
     var input: String { didSet { save(input, "input") } }
+    var inputName: String { didSet { save(inputName, "inputName") } }
+    var inputIsPhone: Bool { didSet { save(inputIsPhone, "inputIsPhone") } }
     var echo: Bool { didSet { save(echo, "echo") } }
     var listening: Listening { didSet { save(listening.rawValue, "listening") } }
     var hearNames: Bool { didSet { save(hearNames, "hearNames") } }
@@ -68,6 +70,7 @@ final class DesktopPreferences {
     var continuePlan: Bool { didSet { save(continuePlan, "continue") } }
     let speech: DesktopSpeech
     let activity: DesktopActivity
+    @ObservationIgnored var microphones: DesktopMicrophones
     var recordTimings: Bool {
         didSet {
             save(recordTimings, "timings")
@@ -85,10 +88,13 @@ final class DesktopPreferences {
         func key(_ name: String) -> String { defaults?.string(forKey: base + name) ?? "" }
         speech = DesktopSpeech(defaults)
         activity = DesktopActivity(defaults)
+        microphones = defaults == nil ? .sample : .live
         idleBar = IdleBar(rawValue: key("idleBar")) ?? .open
         language = key("language")
         voice = key("voice")
         input = key("input")
+        inputName = key("inputName")
+        inputIsPhone = defaults?.bool(forKey: base + "inputIsPhone") ?? false
         echo = defaults?.bool(forKey: base + "echo") ?? false
         listening = Listening(rawValue: key("listening")) ?? .conversation
         hearNames = defaults?.bool(forKey: base + "hearNames") ?? false
@@ -144,30 +150,6 @@ final class DesktopPreferences {
     }
 }
 
-struct DictationMicrophone: Identifiable, Sendable {
-    let id: String
-    let name: String
-    let device: AudioDeviceID
-    var isPhone = false
-
-    var title: String { isPhone ? "\(name) · iPhone microphone" : name }
-
-    static func isPhone(_ transport: UInt32?) -> Bool {
-        transport == kAudioDeviceTransportTypeContinuityCaptureWired
-            || transport == kAudioDeviceTransportTypeContinuityCaptureWireless
-    }
-
-    static var available: [Self] {
-        guard let devices = try? AudioHardwareSystem.shared.devices else { return [] }
-        return devices.compactMap { device in
-            guard let channels = try? device.inputStreamConfiguration,
-                  channels.contains(where: { $0.mNumberChannels > 0 }),
-                  let uid = try? device.uid, let name = try? device.name else { return nil }
-            return Self(id: uid, name: name, device: device.id, isPhone: isPhone(try? device.transportType))
-        }
-    }
-}
-
 final class MacAudioInput: Sendable {
     enum Health: Equatable, Sendable {
         case active
@@ -181,6 +163,7 @@ final class MacAudioInput: Sendable {
     let hints: [String]
     let names: [String]
     let name: String
+    let isPhone: Bool
     let captureAudio: Bool
     private struct Signal {
         var channel = 0
@@ -222,19 +205,23 @@ final class MacAudioInput: Sendable {
     }
 
     var silentMessage: String? {
-        switch health {
-        case let .silentHardware(device):
-            "No signal from \(device). Check mute and System Settings → Sound → Input."
-        case let .disconnected(device):
-            "\(device) stopped sending audio. Check System Settings → Sound → Input."
-        case .active, .quietRoom:
-            nil
+        guard isSilent else { return nil }
+        return isPhone ? "Your iPhone is not sending sound yet. Keep it locked and still."
+            : "No sound from \(name) yet. Is it muted?"
+    }
+
+    func isDead(for limit: Duration, at now: ContinuousClock.Instant = .now) -> Bool {
+        signal.withLock { state in
+            if .seconds(state.silence) >= limit { return true }
+            guard let last = state.lastFrameAt ?? state.configuredAt else { return false }
+            return last.duration(to: now) >= limit
         }
     }
 
     init(uid: String, echo: Bool, hints: [String] = [], names: [String] = [], captureAudio: Bool = false) {
-        name = uid.isEmpty ? "System input" :
-            DictationMicrophone.available.first(where: { $0.id == uid })?.name ?? "Selected microphone"
+        let device = uid.isEmpty ? DictationMicrophone.automatic : DictationMicrophone.available.first { $0.id == uid }
+        name = device?.name ?? "the microphone"
+        isPhone = device?.isPhone ?? false
         self.hints = hints + names
         self.names = names
         self.uid = uid

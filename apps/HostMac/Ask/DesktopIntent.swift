@@ -82,16 +82,12 @@ extension DesktopAsk {
         case .idle: "Ask Vetro"
         case .looking: currentMode == .plan ? "Planning steps…" : "Reading this window…"
         case .acting: "Applying step…"
-        case .bringForward: "Review app switch"
         case .windows: "Choose a window"
-        case .focus: "Review window switch"
         case .share: "Review shared controls"
         case .tool: "Review connected tool"
         case .readConsent, .rowConsent: "Review reading access"
         case let .reading(reading):
             reading.colors == nil ? explanation?.status ?? reading.sourceTitle : "Colors & Shapes"
-        case .scroll: "Review scroll"
-        case .site: "Review website"
         case .suggestion: layout != nil || currentMode == .plan ? "Review the plan" : "Suggested next step"
         case .files:
             if !remaining.isEmpty, case .moved(_, nil) = filing?.stage {
@@ -100,11 +96,11 @@ extension DesktopAsk {
                 filing?.statusLine ?? "Organize files"
             }
         case let .window(move, _) where move.alreadyInPlace: "Window already in place"
-        case let .window(_, restore): restore ? "Window moved" : "Review window placement"
+        case .window(_, true): "Window moved"
         case .restoredWindow: "Window restored"
         case .choose: overview == nil ? "Choose a control" : "Explore this window"
         case .menus: "Choose a command"
-        case .menuReview, .review: "Ready for review"
+        case .menuReview, .review, .bringForward, .focus, .scroll, .site, .window(_, false): "Waiting for your hand"
         case .text: "Review the text"
         case .paused: "Paused"
         case .show: "Highlighted on screen"
@@ -168,6 +164,7 @@ extension DesktopAsk {
         lastPhrase = nil
         wakePrefix = nil
         waitingForWake = style == .wake
+        talk.asksForMicrophone = options.microphones.access() == .notAsked
         draft.start(
             with: backend,
             locale: options.locale,
@@ -192,6 +189,10 @@ extension DesktopAsk {
                     nearSpeech: nearSpeech
                 )
             },
+            ended: { [weak self, weak mac] _ in
+                guard let self, let mac else { return }
+                self.fail(self.draft.failure, on: mac)
+            },
             transcript: { [weak self, weak mac] words, final in
                 guard let self else { return "" }
                 let cleaned = self.transcribe(words, final: final)
@@ -206,7 +207,7 @@ extension DesktopAsk {
             },
             while: { [weak self, weak mac] in
                 guard let self, let mac else { return false }
-                return self.mode == originalMode && self.availableTarget(on: mac) == front
+                return self.mode == originalMode && self.stays(in: front, on: mac)
             }
         )
         monitorVoice(style, on: mac, front: front)
@@ -252,21 +253,11 @@ extension DesktopAsk {
             mac.ask.services.calibration.cancel()
         }
         let front = availableTarget(on: mac)
-        if !isBusy, !canEdit, remaining.isEmpty {
-            if draftFront != nil, draftFront != front || front == nil {
-                draft.clear()
-            }
+        followTarget(on: mac)
+        if !isBusy, !canEdit, remaining.isEmpty, draftFront.map({ stays(in: $0, on: mac) }) != true {
+            if draftFront != nil { draft.clear() }
             draftFront = front
         }
-        return front
-    }
-
-    func availableTarget(on mac: HostSessionController) -> FrontApp? {
-        guard mac.ask.isOn, mac.activeSessionID == nil, mac.currentInputBlock == nil,
-              let front = mac.frontmostAppObserver.frontApp(), front.canAsk,
-              mac.ask.services.preferences.permits(front.app.bundleID.value),
-              mac.accessibilityChecker.isAccessibilityTrusted(),
-              mac.accessibilityChecker.canControl(.app(bundleID: front.app.bundleID.value)) else { return nil }
         return front
     }
 }

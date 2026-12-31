@@ -86,6 +86,8 @@ struct SettingsSheetView: View {
                     Text(row.destination.pageTitle)
                 }
                 .labelsHidden()
+                .tint(palette.textSecondary.color)
+                .padding(.trailing, -10)
                 .accessibilityIdentifier("settings.appearance")
             }
             .home(.appearance)

@@ -174,6 +174,8 @@ struct DesktopControlChoices: View {
                 .font(.headline)
             Text("Check the new location. Select the control to review it again.")
                 .foregroundStyle(palette.textSecondary.color)
+        } else if desktop.words == desktop.talk.conversation.turns.last?.said {
+            Text("Which one do you mean?").font(.headline)
         } else if !desktop.words.isEmpty {
             Text(verbatim: desktop.words).font(.headline)
         }

@@ -63,6 +63,7 @@ struct PermissionsPane: View {
                     }
                     .home(permission.function)
                 }
+                MicrophoneAccessRow(mac: controller)
                 appManagementRow
                 fullDiskAccessRow
             }
