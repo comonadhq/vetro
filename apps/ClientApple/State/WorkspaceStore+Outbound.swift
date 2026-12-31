@@ -19,6 +19,15 @@ struct OutboundOrdinaryInput {
     let physicalKeyDown: OutboundPhysicalKeyDown?
 }
 
+struct OutboundPasswordInput {
+    let event: InputEvent
+    let frame: WireFrame
+    let surfaceRevision: UInt64
+    let allowTransientAutoFill: Bool
+    let expectedField: UInt32?
+    let expectedIsPassword: Bool
+}
+
 enum OutboundFrameEntry {
     case control(WireFrame, onResult: (@MainActor (Bool) -> Void)?)
     case careControl(WireFrame, generation: UInt64, onResult: (@MainActor (Bool) -> Void)?)
@@ -27,7 +36,7 @@ enum OutboundFrameEntry {
     case ordinaryInput(OutboundOrdinaryInput)
     case dictatedInput(InputEvent, WireFrame, surfaceRevision: UInt64, dictationEpoch: UInt64)
     case typedInput(InputEvent, WireFrame, surfaceRevision: UInt64)
-    case passwordInput(InputEvent, WireFrame, surfaceRevision: UInt64, allowTransientAutoFill: Bool)
+    case passwordInput(OutboundPasswordInput)
     case releaseInput(InputEvent, surfaceRevision: UInt64)
 }
 
@@ -206,12 +215,14 @@ extension WorkspaceStore {
         case .text:
             return .typedInput(event, frame, surfaceRevision: context.surfaceRevision)
         case .password:
-            return .passwordInput(
-                event,
-                frame,
+            return .passwordInput(OutboundPasswordInput(
+                event: event,
+                frame: frame,
                 surfaceRevision: context.surfaceRevision,
-                allowTransientAutoFill: context.allowTransientAutoFill
-            )
+                allowTransientAutoFill: context.allowTransientAutoFill,
+                expectedField: textFocus?.field,
+                expectedIsPassword: textFocus?.isPassword == true
+            ))
         case .idle:
             return .ordinaryInput(OutboundOrdinaryInput(
                 event: event,
@@ -293,14 +304,8 @@ extension WorkspaceStore {
             )
         case let .typedInput(event, frame, surfaceRevision):
             await sendTypedInput(event, in: frame, surfaceRevision: surfaceRevision, over: transport)
-        case let .passwordInput(event, frame, surfaceRevision, allowTransientAutoFill):
-            await sendPasswordInput(
-                event,
-                in: frame,
-                surfaceRevision: surfaceRevision,
-                allowTransientAutoFill: allowTransientAutoFill,
-                over: transport
-            )
+        case let .passwordInput(passwordInput):
+            await sendPasswordInput(passwordInput, over: transport)
         case let .releaseInput(event, surfaceRevision):
             await sendReleaseInput(event, surfaceRevision: surfaceRevision, over: transport)
         }
@@ -377,24 +382,23 @@ extension WorkspaceStore {
     }
 
     private func sendPasswordInput(
-        _ event: InputEvent,
-        in frame: WireFrame,
-        surfaceRevision: UInt64,
-        allowTransientAutoFill: Bool,
+        _ input: OutboundPasswordInput,
         over transport: any ClientTransportSession
     ) async {
         guard isEffectiveInputEnabled,
               inputBlockReason == nil,
               faceIDLockController.sceneState != .background,
               !faceIDLockController.shouldBlockVideoFrames,
-              readyInputSurfaceRevision == surfaceRevision,
-              isWorkspaceFocused || (allowTransientAutoFill && allowsTransientAutoFillDelivery)
+              readyInputSurfaceRevision == input.surfaceRevision,
+              textFocus?.field == input.expectedField,
+              !input.expectedIsPassword || textFocus?.isPassword == true,
+              isWorkspaceFocused || (input.allowTransientAutoFill && allowsTransientAutoFillDelivery)
         else {
             return
         }
-        recordDispatchedInput(event, scrollSource: nil)
-        lastDispatchedSurfaceRevision = surfaceRevision
-        await deliver(event, in: frame, over: transport)
+        recordDispatchedInput(input.event, scrollSource: nil)
+        lastDispatchedSurfaceRevision = input.surfaceRevision
+        await deliver(input.event, in: input.frame, over: transport)
     }
 
     private func sendOrdinaryInput(

@@ -187,4 +187,45 @@ struct ClientPasswordInputTests {
         }
         await store.disconnect(reason: "test complete")
     }
+
+    @Test("Queued password chunks drop on Mac field switch without backgrounding while manual entry works")
+    func queuedPasswordChunksDropOnFieldSwitchAndPreserveManualEntry() async throws {
+        let suiteName = "vetro.test.password-field-switch.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let fixture = try await KeyboardToolbarTests().makeConnectedToolbarStore(
+            defaults: defaults,
+            pauseFirstInput: true
+        )
+        let store = fixture.store
+        let transport = fixture.transport
+        do {
+            try #require(store.readyInputSurfaceRevision == 1)
+            store.handleIncomingTextFocus(TextFocus(field: 21, isOneLine: true, isPassword: true, cursor: nil))
+
+            #expect(store.typePasswordOnPhone([.type("Field21First")]))
+            await transport.waitUntilFirstInputPaused()
+            #expect(store.typePasswordOnPhone([.type("Field21LeakedTo22")]))
+
+            store.handleIncomingTextFocus(TextFocus(field: 22, isOneLine: true, isPassword: false, cursor: nil))
+            await transport.resumeFirstInput()
+            await store.sendQueueTail?.value
+
+            let sentAfterSwitch = await transport.sentInputEvents
+            #expect(sentAfterSwitch.contains(.typedText("Field21First")))
+            #expect(!sentAfterSwitch.contains(.typedText("Field21LeakedTo22")))
+
+            store.handleIncomingTextFocus(nil)
+            store.openManualPasswordInput(kind: .password)
+            #expect(store.typePasswordOnPhone([.type("ManualSecret")]))
+            await store.sendQueueTail?.value
+            #expect(await transport.sentInputEvents.contains(.typedText("ManualSecret")))
+        } catch {
+            await transport.resumeFirstInput()
+            await store.disconnect(reason: "test failed")
+            throw error
+        }
+        await store.disconnect(reason: "test complete")
+    }
 }
