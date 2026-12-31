@@ -158,6 +158,50 @@ extension DictationSwitchTests {
             #expect(session.finishedCount == 1 && phone.backend.totalStarts == 1)
         }
     }
+
+    @Test("45 quiet seconds end the microphone, and a word starts the time again [control:voice-quiet-end]")
+    func quietEndsTheMicrophone() async throws {
+        let clock = ClientManualClock()
+        try await withDictation(voiceClock: clock) { phone in
+            await phone.store.startDictation()
+            let session = try #require(phone.backend.latestSession)
+            await clock.waitForSleeps(1)
+            clock.advance(by: .seconds(44))
+            session.emit(.finalized("hello"))
+            await clock.waitForSleeps(2)
+            clock.advance(by: .seconds(44))
+            #expect(await phone.dictated(1) == ["hello"])
+            #expect(phone.store.dictationState.isMicrophoneOpen)
+            clock.advance(by: .seconds(1))
+            try await waitForClientCondition(label: "the end") { !phone.store.dictationState.isActive }
+            #expect(phone.sentence == "Stopped after 45 quiet seconds.")
+            #expect(session.finishedCount == 1 && session.cancelledCount == 0)
+        }
+    }
+
+    @Test("A finish that hangs ends after 3 seconds and says so [control:voice-finish-limit]")
+    func hungFinishEnds() async throws {
+        let clock = ClientManualClock()
+        try await withDictation(voiceClock: clock) { phone in
+            await phone.store.startDictation()
+            let session = try #require(phone.backend.latestSession)
+            await clock.waitForSleeps(1)
+            session.holdFinish()
+            session.emit(.finalized("see you"))
+            #expect(await phone.dictated(1) == ["see you"])
+            await clock.waitForSleeps(2)
+            let stop = Task { await phone.store.stopDictation() }
+            await clock.waitForSleeps(3)
+            clock.advance(by: .milliseconds(2999))
+            #expect(phone.store.dictationState == .finalizing)
+            clock.advance(by: .milliseconds(1))
+            try await waitForClientCondition(label: "the end") { !phone.store.dictationState.isActive }
+            await stop.value
+            #expect(phone.sentence == "Vetro missed the last words. Check your text.")
+            #expect(session.cancelledCount == 1)
+            #expect(await phone.sentWords == ["see you"])
+        }
+    }
 }
 
 extension DictationSwitchTests.Phone {

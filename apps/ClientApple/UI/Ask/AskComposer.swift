@@ -245,7 +245,7 @@ struct DraftDictation: View {
                     let context = store.askContext
                     let input = AskingDictationInput(store: store, backend: store.dictationBackend)
                     draft.start(
-                        with: input, locale: store.dictationLocale, keepsWords: true
+                        with: input, locale: store.dictationLocale, rules: .phone(store.productivityConfig.voiceClock)
                     ) { [weak store = store] in
                         guard let store else { return false }
                         return allowed() && store.isActiveOrAsking && store.askContext == context

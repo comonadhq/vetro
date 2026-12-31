@@ -1,6 +1,22 @@
 import Foundation
 import Observation
 
+struct AskDraftRules: Sendable {
+    var keepsWords = false
+    var longestQuiet: Duration?
+    var longestFinish: Duration?
+    var clock: any Clock<Duration> = ContinuousClock()
+
+    static func phone(_ clock: any Clock<Duration>) -> Self {
+        Self(
+            keepsWords: true,
+            longestQuiet: VoiceTiming.longestQuiet,
+            longestFinish: VoiceTiming.longestFinish,
+            clock: clock
+        )
+    }
+}
+
 @MainActor
 @Observable
 final class AskDraft {
@@ -12,6 +28,9 @@ final class AskDraft {
     private var recording: Task<Void, Never>?
     private var session: (any DictationTranscribingSession)?
     private var generation = UUID()
+    private var rules = AskDraftRules()
+    private var end: DictationCancellationReason?
+    private var quiet: Task<Void, Never>?
 
     var isRecording: Bool { recording != nil }
     var problem: LocalizedStringResource? { failure?.userMessage }
@@ -23,7 +42,7 @@ final class AskDraft {
         with backend: any DictationInput,
         locale: Locale,
         recoverAudio: Bool = false,
-        keepsWords: Bool = false,
+        rules: AskDraftRules = AskDraftRules(),
         restarting: @escaping @MainActor () -> Void = {},
         completed: @escaping @MainActor () -> Void = {},
         ended: @escaping @MainActor (LocalizedStringResource?) -> Void = { _ in },
@@ -36,8 +55,10 @@ final class AskDraft {
         generation = id
         phase = .preparing
         failure = nil
+        end = nil
+        self.rules = rules
         let current: @MainActor @Sendable () -> Bool = { [weak self] in
-            self?.keepRecording(id, keepsWords: keepsWords, while: allowed) == true
+            self?.keepRecording(id, while: allowed) == true
         }
         recording = Task { [weak self] in
             let permission = await backend.requestMicrophonePermission()
@@ -98,6 +119,7 @@ final class AskDraft {
             }
             session = voice
             phase = .listening
+            waitForQuiet()
             guard let interruption = await consume(voice, in: locale, transcript: transcript, while: current),
                   current() else { return }
             if interruption == .permissionLost { throw .permissionDenied }
@@ -114,10 +136,19 @@ final class AskDraft {
         }
     }
 
-    private func keepRecording(_ id: UUID, keepsWords: Bool, while allowed: () -> Bool) -> Bool {
+    private func waitForQuiet() {
+        quiet?.cancel()
+        guard let limit = rules.longestQuiet else { return }
+        quiet = Task { [weak self, clock = rules.clock, id = generation] in
+            guard await (try? clock.sleep(for: limit)) != nil, let self, self.generation == id else { return }
+            await self.finish(because: .quiet)
+        }
+    }
+
+    private func keepRecording(_ id: UUID, while allowed: () -> Bool) -> Bool {
         guard generation == id, !Task.isCancelled else { return false }
         guard allowed() else {
-            if keepsWords { cancel() } else { clear() }
+            if rules.keepsWords { cancel() } else { clear() }
             return false
         }
         return true
@@ -129,9 +160,9 @@ final class AskDraft {
         transcript: @MainActor (String, Bool) -> String,
         while current: @MainActor () -> Bool
     ) async -> DictationCancellationReason? {
-        var end: DictationCancellationReason?
         for await event in voice.events {
             guard current() else { return .permissionLost }
+            if phase == .listening { waitForQuiet() }
             switch event {
             case let .volatile(words): partial = transcript(words, false)
             case let .finalized(words):
@@ -143,21 +174,36 @@ final class AskDraft {
                     await voice.cancelImmediately()
                     return reason
                 }
-                end = reason
-                Task { await stop() }
+                Task { await finish(because: reason) }
             }
         }
         return end
     }
 
     func stop() async {
+        await finish(because: nil)
+    }
+
+    private func finish(because reason: DictationCancellationReason?) async {
         guard let session else {
             cancel()
             return
         }
         guard phase != .finishing else { return }
+        end = reason
         phase = .finishing
+        quiet?.cancel()
+        let limit = rules.longestFinish.map(limitTheFinish)
         await session.finishGracefully()
+        limit?.cancel()
+    }
+
+    private func limitTheFinish(_ limit: Duration) -> Task<Void, Never> {
+        Task { [weak self, clock = rules.clock, id = generation] in
+            guard await (try? clock.sleep(for: limit)) != nil, let self, self.generation == id else { return }
+            self.failure = .ended(.lateWords)
+            self.cancel()
+        }
     }
 
     func languageInstalled(_ name: String) {
@@ -173,6 +219,7 @@ final class AskDraft {
 
     func cancel() {
         let voice = session
+        quiet?.cancel()
         recording?.cancel()
         finish(generation)
         if let voice { Task { await voice.cancelImmediately() } }

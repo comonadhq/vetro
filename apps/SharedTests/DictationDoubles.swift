@@ -65,6 +65,7 @@ final class FakeDictationSession: DictationTranscribingSession, @unchecked Senda
 
     func cancelImmediately() async {
         state.withLock { $0.cancelledCount += 1 }
+        releaseFinish()
         continuation.finish()
     }
 }

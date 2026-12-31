@@ -108,7 +108,8 @@ private final class SpeechAnalyzerDictationSession: DictationTranscribingSession
     private let audioBox: DictationAudioEngineBox
     private var watch: MicrophoneWatch?
     private let stateLock = Mutex(())
-    private var isEnded = false
+    private enum Stage { case live, finishing, ended }
+    private var stage = Stage.live
     private var resultsTask: Task<Void, Never>?
 
     init(
@@ -133,8 +134,8 @@ private final class SpeechAnalyzerDictationSession: DictationTranscribingSession
 
     func finishGracefully() async {
         let shouldFinish = stateLock.withLock { _ -> Bool in
-            guard !isEnded else { return false }
-            isEnded = true
+            guard stage == .live else { return false }
+            stage = .finishing
             return true
         }
         guard shouldFinish else {
@@ -151,8 +152,8 @@ private final class SpeechAnalyzerDictationSession: DictationTranscribingSession
 
     func cancelImmediately() async {
         let shouldCancel = stateLock.withLock { _ -> Bool in
-            guard !isEnded else { return false }
-            isEnded = true
+            guard stage != .ended else { return false }
+            stage = .ended
             return true
         }
         guard shouldCancel else {
@@ -190,8 +191,8 @@ private final class SpeechAnalyzerDictationSession: DictationTranscribingSession
                 }
             }
         } catch {
-            let ended = stateLock.withLock { _ in isEnded }
-            if !ended {
+            let isLive = stateLock.withLock { _ in stage == .live }
+            if isLive {
                 outputContinuation.yield(.interrupted(.audioUnavailable))
             }
         }
@@ -199,8 +200,8 @@ private final class SpeechAnalyzerDictationSession: DictationTranscribingSession
     }
 
     private func microphoneEnded(_ reason: DictationCancellationReason) {
-        let active = stateLock.withLock { _ in !isEnded }
-        guard active else {
+        let isLive = stateLock.withLock { _ in stage == .live }
+        guard isLive else {
             return
         }
         outputContinuation.yield(.interrupted(reason))

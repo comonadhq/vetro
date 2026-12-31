@@ -136,6 +136,33 @@ extension ClientBiometricUnlockTests {
         #expect(draft.text == "Open Notes and start a new note")
         #expect(draft.failure == .ended(.microphoneChanged) && backend.totalStarts == 1)
     }
+
+    @Test("Quiet and a finish that hangs end a request and keep its words [control:voice-limits-ask]", arguments: [
+        (true, DictationCancellationReason.quiet), (false, .lateWords)
+    ])
+    func limitsOfARequest(isQuiet: Bool, end: DictationCancellationReason) async throws {
+        let clock = ClientManualClock()
+        let backend = FakeDictationBackend()
+        let draft = AskDraft()
+        draft.start(with: backend, locale: Locale(identifier: "en-GB"), rules: .phone(clock)) { true }
+        try await waitForClientCondition { draft.phase == .listening }
+        let session = try #require(backend.latestSession)
+        session.emit(.finalized("Open Notes"))
+        try await waitForClientCondition { draft.text == "Open Notes" }
+        await clock.waitForSleeps(2)
+        if isQuiet {
+            clock.advance(by: .seconds(45))
+        } else {
+            session.holdFinish()
+            let stop = Task { await draft.stop() }
+            await clock.waitForSleeps(3)
+            clock.advance(by: .seconds(3))
+            await stop.value
+        }
+        try await waitForClientCondition { !draft.isRecording }
+        #expect(draft.text == "Open Notes")
+        #expect(draft.failure == .ended(end))
+    }
 }
 
 private extension AskRequest {

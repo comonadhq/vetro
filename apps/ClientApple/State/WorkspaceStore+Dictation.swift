@@ -122,6 +122,7 @@ extension WorkspaceStore {
 
         productivity.activeDictationSession = session
         productivity.dictationState = .listening(volatileText: "")
+        waitForQuiet(expectedEpoch: expectedEpoch)
         productivity.dictationTask = Task { @MainActor [weak self] in
             await self?.consumeDictationEvents(
                 from: session,
@@ -156,11 +157,40 @@ extension WorkspaceStore {
             productivity.dictationEnd = reason
         }
         productivity.dictationState = .finalizing
+        productivity.dictationQuiet?.cancel()
         let consumerTask = productivity.dictationTask
+        let limit = limitTheFinish(expectedEpoch: productivity.dictationEpoch)
         await session.finishGracefully()
         await consumerTask?.value
+        limit.cancel()
         if productivity.activeDictationSession == nil, productivity.dictationState == .finalizing {
             productivity.dictationState = .idle
+        }
+    }
+
+    private func waitForQuiet(expectedEpoch: UInt64) {
+        let clock = productivityConfig.voiceClock
+        productivity.dictationQuiet?.cancel()
+        productivity.dictationQuiet = Task { [weak self] in
+            guard await (try? clock.sleep(for: VoiceTiming.longestQuiet)) != nil, let self,
+                  productivity.dictationEpoch == expectedEpoch, dictationState.isMicrophoneOpen
+            else {
+                return
+            }
+            cancelDictationRestart()
+            await finishDictation(because: .quiet)
+        }
+    }
+
+    private func limitTheFinish(expectedEpoch: UInt64) -> Task<Void, Never> {
+        let clock = productivityConfig.voiceClock
+        return Task { [weak self] in
+            guard await (try? clock.sleep(for: VoiceTiming.longestFinish)) != nil, let self,
+                  productivity.dictationEpoch == expectedEpoch, dictationState == .finalizing
+            else {
+                return
+            }
+            cancelOpenDictation(reason: .lateWords)
         }
     }
 
@@ -187,6 +217,7 @@ extension WorkspaceStore {
         productivity.activeDictationSession = nil
         productivity.dictationStartTask = nil
         productivity.dictationTask = nil
+        productivity.dictationQuiet?.cancel()
         detachedStartTask?.cancel()
         detachedTask?.cancel()
         productivity.dictationState = Self.cancelledDictationState(for: reason)
@@ -251,6 +282,9 @@ extension WorkspaceStore {
             if let blockingReason = currentDictationPolicy.blockingReason {
                 cancelDictationSynchronously(reason: blockingReason)
                 return
+            }
+            if dictationState.isMicrophoneOpen {
+                waitForQuiet(expectedEpoch: expectedEpoch)
             }
             switch event {
             case let .volatile(text):
@@ -317,7 +351,7 @@ extension WorkspaceStore {
         case .unsupportedLocale:
             .failed(.unsupportedLocale)
         case .userStopped, .blocked, .backgrounded, .privacyLocked, .unfocused, .disconnected, .audioUnavailable,
-             .microphoneChanged, .microphoneTaken:
+             .microphoneChanged, .microphoneTaken, .quiet, .lateWords:
             .idle
         }
     }
@@ -330,7 +364,7 @@ extension WorkspaceStore {
             .failed(.onDeviceAssetUnavailable)
         case .unsupportedLocale:
             .failed(.unsupportedLocale)
-        case .audioUnavailable, .passwordField, .microphoneChanged, .microphoneTaken:
+        case .audioUnavailable, .passwordField, .microphoneChanged, .microphoneTaken, .quiet, .lateWords:
             .failed(.ended(reason))
         case .userStopped, .viewOnly, .blocked, .backgrounded, .privacyLocked, .unfocused, .disconnected:
             .idle

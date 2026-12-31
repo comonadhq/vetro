@@ -45,6 +45,11 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 - After a call or another app that takes the microphone, it says: "A call or another app took the microphone. Tap to go on."
 - Vetro never opens the microphone again by itself.
 
+## Time limits
+
+- After 45 seconds with no word, the microphone closes. The message is: "Stopped after 45 quiet seconds." Each word starts the time again. `VoiceTiming` holds the time for both apps.
+- After Stop, the phone waits for the last words for 3 seconds at most. Then it says: "Vetro missed the last words. Check your text."
+
 ## Acceptance criteria
 
 - Given a first tap on a microphone and Allow, then Vetro listens one time and only in an active app. Given the background or a refusal, then it opens no microphone [criterion:VOICE-ASK-1].
@@ -52,6 +57,7 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 - Given a stop word and open work, then the work stops one time. Given no open work, then "Pause the music" is one request and "Stop" is none [criterion:VOICE-HALT-1].
 - Given a block, a locked Mac or a password field, then the microphone closes and 0 later words go out. The phone says why [criterion:VOICE-BLOCK-1].
 - Given a change of the microphone, then the words before it stay, the microphone closes one time, and a sentence says why [criterion:VOICE-CHANGE-1].
+- Given 45 quiet seconds, then the microphone closes. Given a finish that hangs, then it ends after 3 seconds and the words before it stay [criterion:VOICE-TIME-1].
 
 ## Controls
 
@@ -66,6 +72,8 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 | VOICE-CHANGE-1 | `voice-engine-watch` | `apps/ClientAppleTests/MicrophoneWatchTests.swift` |
 | VOICE-CHANGE-1 | `voice-microphone-changed` | `apps/ClientAppleTests/DictationSwitchTests+Microphone.swift` |
 | VOICE-CHANGE-1 | `voice-microphone-changed-ask` | `apps/ClientAppleTests/AskVoiceTests.swift` |
+| VOICE-TIME-1 | `voice-quiet-end`, `voice-finish-limit` | `apps/ClientAppleTests/DictationSwitchTests+Microphone.swift` |
+| VOICE-TIME-1 | `voice-limits-ask` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 
 ## Limits
 

@@ -6977,6 +6977,14 @@
         "voice-microphone-changed",
         "voice-microphone-changed-ask"
       ]
+    },
+    {
+      "criterion": "VOICE-TIME-1",
+      "controls": [
+        "voice-quiet-end",
+        "voice-finish-limit",
+        "voice-limits-ask"
+      ]
     }
   ],
   "exemptions": []

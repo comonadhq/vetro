@@ -68,6 +68,7 @@ final class ClientVoiceRemote {
         draft.start(
             with: AskingDictationInput(store: store, backend: backend ?? store.dictationBackend),
             locale: store.dictationLocale,
+            rules: .phone(store.productivityConfig.voiceClock),
             completed: { [weak self, weak store] in
                 guard let self, let store, self.generation == scope.generation else { return }
                 let spoken = self.draft.text
