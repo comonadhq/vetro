@@ -231,11 +231,11 @@ struct PersonalUpgradeSheetView: View {
     }
 
     private func disclosure(_ state: PaymentPageState) -> LocalizedStringResource {
-        let offers: [PaymentOffer]
-        if case let .offers(loaded) = state {
-            offers = loaded
-        } else {
-            offers = []
+        let offers: [PaymentOffer] = switch state {
+        case let .offers(loaded):
+            loaded
+        case .loading, .failed, .fixPayment, .cancelSubscription, .nothingToPay:
+            []
         }
         let yearly = offers.first { $0.productID == .personalYearly }
         let once = offers.first { $0.productID == .personalLifetime }
