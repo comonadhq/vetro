@@ -74,7 +74,7 @@ extension DesktopAsk {
             },
             while: { [weak self, weak mac] in
                 guard let self, let mac, self.talk.isOn else { return false }
-                return self.availableTarget(on: mac) == front
+                return self.stays(in: front, on: mac)
             }
         )
     }

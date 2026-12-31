@@ -207,7 +207,7 @@ extension DesktopAsk {
             },
             while: { [weak self, weak mac] in
                 guard let self, let mac else { return false }
-                return self.mode == originalMode && self.availableTarget(on: mac) == front
+                return self.mode == originalMode && self.stays(in: front, on: mac)
             }
         )
         monitorVoice(style, on: mac, front: front)
@@ -254,10 +254,8 @@ extension DesktopAsk {
         }
         let front = availableTarget(on: mac)
         followTarget(on: mac)
-        if !isBusy, !canEdit, remaining.isEmpty {
-            if draftFront != nil, draftFront != front || front == nil {
-                draft.clear()
-            }
+        if !isBusy, !canEdit, remaining.isEmpty, draftFront.map({ stays(in: $0, on: mac) }) != true {
+            if draftFront != nil { draft.clear() }
             draftFront = front
         }
         return front

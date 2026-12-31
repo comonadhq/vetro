@@ -80,7 +80,7 @@ extension DesktopAsk {
             let deadline = ContinuousClock.now + limit
             while await (try? Task.sleep(for: .milliseconds(100))) != nil {
                 guard !Task.isCancelled, let self, let mac else { return }
-                guard self.availableTarget(on: mac) == front else {
+                guard self.stays(in: front, on: mac) else {
                     self.draft.clear()
                     self.talk.notice = .ended(DesktopVoiceEnd(leaving: self.target(on: mac)))
                     return

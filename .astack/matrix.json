@@ -5519,7 +5519,8 @@
         "desktop-voice-settings",
         "desktop-voice-question",
         "desktop-voice-language",
-        "desktop-voice-key"
+        "desktop-voice-key",
+        "desktop-voice-prompt"
       ]
     },
     {

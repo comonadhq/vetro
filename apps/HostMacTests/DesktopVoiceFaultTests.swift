@@ -1,6 +1,8 @@
+import CoreProtocol
 import Foundation
 import Synchronization
 import Testing
+@testable import AccessibilityReader
 @testable import VetroHost
 
 @MainActor
@@ -205,6 +207,47 @@ struct DesktopVoiceFaultTests {
         guard !isFree else { return }
         #expect(shortcut.offer == "Another app uses \(key.title). Choose a different key, or none.")
         #expect(shortcut.otherKey == (key == .space ? .letter : .space))
+    }
+
+    @Test(
+        "The question of macOS comes to the front, and the first talk still starts [control:desktop-voice-prompt]",
+        arguments: [DesktopPreferences.Listening.conversation, .tap, .pause]
+    )
+    func questionInFront(_ listening: DesktopPreferences.Listening) async throws {
+        let mac = try makeMac(FakeDictationBackend(), listening: listening)
+        let options = mac.ask.services.preferences
+        options.speech.language.availability = { .ready($0.identifier(.bcp47)) }
+        let question = MicrophoneQuestion()
+        options.speech.openInput = { _ in question }
+        options.microphones.access = { question.access }
+        let desktop = mac.ask.services.desktop
+        defer {
+            desktop.endTalk()
+            desktop.draft.clear()
+        }
+        let letter = suite.front.front
+        await desktop.turnOnAndTalk(on: mac)
+        try await suite.waitUntil { question.isShown }
+        suite.front.front = try FrontApp(
+            processID: 88,
+            app: MenuApp(
+                bundleID: FrontmostAppBundleID("com.apple.UserNotificationCenter"), name: "UserNotificationCenter"
+            ),
+            opensWebPages: false
+        )
+        for _ in 0 ..< 4 {
+            _ = desktop.refreshDraft(on: mac)
+            try await Task.sleep(for: .milliseconds(70))
+        }
+        #expect(desktop.stage == .asking && desktop.talk.notice == nil && desktop.microphone == .waiting)
+        question.allow()
+        try await suite.waitUntil { desktop.microphone == .open }
+        _ = desktop.refreshDraft(on: mac)
+        suite.front.front = letter
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(desktop.microphone == .open && desktop.talk.notice == nil)
+        #expect(question.backend.openedMicrophoneCount == 1)
+        #expect(DesktopTarget.Block.question.text == "macOS has a question. Answer it, then talk.")
     }
 
     @Test("While macOS asks, Vetro says it, and the answer starts one microphone [control:desktop-voice-question]")

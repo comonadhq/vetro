@@ -94,7 +94,8 @@ extension DesktopAsk {
     func hasLeftEar(on mac: HostSessionController) -> Bool {
         if let process = mac.frontmostAppObserver.frontmostProcessID,
            process == talk.earFront?.processID { return false }
-        return availableTarget(on: mac) != talk.earFront
+        guard let front = talk.earFront else { return availableTarget(on: mac) != nil }
+        return !stays(in: front, on: mac)
     }
 
     func dropWords() {

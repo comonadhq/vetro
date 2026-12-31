@@ -59,7 +59,7 @@ private extension DesktopTarget.Block {
     var closesEachWindow: Bool {
         switch self {
         case .screenLocked, .passwordField, .viewOnly, .sharingStopped, .screenAccess, .accessibility: true
-        case .askOff, .session, .oneApp, .noWindow, .protected, .excluded: false
+        case .askOff, .session, .oneApp, .noWindow, .question, .protected, .excluded: false
         }
     }
 }
