@@ -22,6 +22,7 @@ extension DesktopAsk {
     }
 
     func endTalk(halts: Bool = true) {
+        talk.dropWish()
         guard talk.isOn else { return }
         if halts { talk.halts += 1 }
         talk.isOn = false

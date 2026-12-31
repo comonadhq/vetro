@@ -5,7 +5,8 @@ import Foundation
 extension DesktopAsk {
     private static let longestReturn = Duration.seconds(1)
 
-    func pressMicrophone(on mac: HostSessionController, while isWanted: () -> Bool = { true }) async {
+    func pressMicrophone(on mac: HostSessionController, while wish: (@MainActor () -> Bool)? = nil) async {
+        let isWanted = wish ?? talk.makeWish()
         guard isWanted() else { return }
         if isListening { return await closeMicrophone() }
         if target(on: mac) == .blocked(.noWindow) { await returnToLastApp(on: mac) }
@@ -42,13 +43,12 @@ extension DesktopAsk {
     }
 
     func holdMicrophone(on mac: HostSessionController) {
-        let hold = UUID()
-        talk.hold = hold
-        Task { await pressMicrophone(on: mac) { talk.hold == hold } }
+        let isWanted = talk.makeWish()
+        Task { await pressMicrophone(on: mac, while: isWanted) }
     }
 
     func releaseMicrophone() {
-        talk.hold = nil
+        talk.dropWish()
         guard stage != .asking else { return }
         Task { await draft.stop() }
     }

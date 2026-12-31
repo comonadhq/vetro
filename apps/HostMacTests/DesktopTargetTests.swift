@@ -111,6 +111,56 @@ struct DesktopTargetTests {
         #expect(!desktop.talk.isOn && desktop.talk.notice == nil)
     }
 
+    enum GivingUp: CaseIterable { case fold, close, stop }
+    enum Waiting: CaseIterable { case speechFile, lastApp }
+
+    @Test(
+        "Fold, Hide and Stop before the microphone is open keep it closed [control:desktop-mic-wish]",
+        arguments: GivingUp.allCases, Waiting.allCases
+    )
+    func givesUp(_ way: GivingUp, while waiting: Waiting) async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let backend = FakeDictationBackend()
+        let services = mac.ask.services
+        services.preferences.speech.openInput = { _ in backend }
+        let desktop = services.desktop
+        services.panel.show(mac)
+        defer { services.closeDesktop() }
+        var gaveUp = false
+        let giveUp = {
+            gaveUp = true
+            switch way {
+            case .fold: services.panel.fold()
+            case .close: services.panel.close()
+            case .stop: services.stopListening()
+            }
+        }
+        let letter = suite.front.front
+        switch waiting {
+        case .speechFile:
+            services.preferences.speech.language.availability = { locale in
+                giveUp()
+                return .ready(locale.identifier(.bcp47))
+            }
+        case .lastApp:
+            suite.front.front = nil
+            suite.front.frontmostProcessID = ProcessInfo.processInfo.processIdentifier
+            let apps = [SwitchableApp(processID: 51, bundleID: "com.example.letter", hasWindow: true)]
+            mac.fieldLeave.appSwitch = AppSwitch(openApps: { apps }, bringToFront: { _ in
+                giveUp()
+                self.suite.front.front = letter
+            })
+        }
+        await desktop.talkNow(on: mac)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(gaveUp && backend.totalStarts == 0 && !desktop.isListening)
+        services.preferences.speech.language.availability = { .ready($0.identifier(.bcp47)) }
+        suite.front.front = letter
+        await desktop.talkNow(on: mac)
+        try await suite.waitUntil { desktop.talk.ear.phase == .listening }
+    }
+
     @Test("With Vetro in front, Talk goes back to the last app and listens there [control:desktop-target-return]")
     func goesBack() async throws {
         let mac = try suite.makeMac()

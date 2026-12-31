@@ -82,7 +82,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 | A password field or a locked Mac | Voice is off, and why | None |
 
 - A protected app that comes to the front closes the microphone at once, also when nobody speaks.
-- With **Hold to talk**, a lift before the microphone is open keeps it closed.
+- With **Hold to talk**, a lift before the microphone is open keeps it closed. A fold, **Hide Ask Vetro** and **Stop** do the same after each click.
 - The microphone button is never grey without a reason. While the microphone is on, a click always turns it off.
 - When Vetro itself is in front, a click brings the last usable app forward and listens there. With no such app, the card asks for a click on a window.
 - The reason follows the window in front. When the window becomes usable, the card says “Ready.” with the button **Talk**. The microphone stays closed until that click.
@@ -230,14 +230,14 @@ Vetro compares the action that waits for approval with the permissions, not only
 - Given **Destructive steps only**, then a known step runs with no approval, and each other step waits for the hand [criterion:TALK-7].
 - Given a phone or a connected tool, then each step waits for its approval in both choices [criterion:TALK-8].
 - Given a lock, a password field or a Session, then each microphone of Vetro on this Mac closes in one second, also when nobody speaks. A calibration line ends after 10 seconds, and Stop always works [criterion:TALK-9].
-- Given a click on the microphone in a place where Vetro cannot listen, then no microphone opens, and the card says the reason. It has one button when a person can change the reason in Vetro or in macOS [criterion:TALK-10].
+- Given a click on the microphone in a place where Vetro cannot listen, then no microphone opens, and the card says the reason. It has one button when a person can change the reason in Vetro or in macOS. Given a fold, a close, a stop or a lift before the microphone is open, then it stays closed [criterion:TALK-10].
 - Given a failure of speech or of the microphone, then the microphone closes, and the card shows one text and one button. Given Ask turned on with a missing speech file, then the download starts, and 0 microphones open before a click [criterion:TALK-11].
 - Given an end of listening that the person did not ask for, then the card says why and offers one way back. Close, a new opening and a new request remove an old reason [criterion:TALK-12].
 - Given a microphone that arrives or leaves, then the open list shows it. Given a lost choice, then Vetro keeps the choice and takes a different microphone only after a click [criterion:TALK-13].
 - Given Return while the Ask bar has the keyboard, then one press approves one card, 0.7 seconds after it came. A held key, a second fast press, a text field and a program approve nothing [criterion:TALK-14].
 - Given a finished step that Vetro can take back, then its row has the button **Undo**. A later step with nothing to take back has no button for the earlier one [criterion:TALK-15].
 - Given Ask turned off, then the card shows the nine facts before **Turn On and Talk**. Given the setup, then the key ⌃⇧Space stays off until one click [criterion:TALK-16].
-- Given a card that waits, then the microphone button is there and never changes the card. While a microphone is open, the menu bar panel says it and can stop it [criterion:TALK-17].
+- Given a card that waits, then the microphone button is there and never changes the card. While a microphone is open, the menu bar panel says it and can stop it. [criterion:TALK-17].
 - Given a state of voice, then one card shows its step one time, and each choice of the voice page is still there [criterion:TALK-18].
 - Given a speech language, then each example of Vetro finds its step in that language [criterion:TALK-19].
 
@@ -267,7 +267,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-7 | `desktop-approval-hand`, `desktop-approval-choice`, `desktop-approval-draft`, `desktop-approval-consent`, `desktop-approval-guess` | `apps/HostMacTests/DesktopTrustTests.swift` |
 | TALK-8 | `desktop-approval-tool`, `desktop-approval-phone` | `apps/HostMacTests/DesktopTrustTests.swift` |
 | TALK-9 | `desktop-mic-lock`, `desktop-mic-calibration` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
-| TALK-10 | `desktop-target-reason`, `desktop-target-follows`, `desktop-target-off`, `desktop-target-return`, `desktop-hold-release` | `apps/HostMacTests/DesktopTargetTests.swift` |
+| TALK-10 | `desktop-target-reason`, `desktop-target-follows`, `desktop-target-off`, `desktop-target-return`, `desktop-hold-release`, `desktop-mic-wish` | `apps/HostMacTests/DesktopTargetTests.swift` |
 | TALK-11 | `desktop-voice-fault`, `desktop-voice-first`, `desktop-voice-file`, `desktop-voice-settings`, `desktop-voice-question` | `apps/HostMacTests/DesktopVoiceFaultTests.swift` |
 | TALK-12 | `desktop-end-quiet`, `desktop-end-silent`, `desktop-end-iphone`, `desktop-end-closed`, `desktop-end-app`, `desktop-end-dictation`, `desktop-end-time`, `desktop-end-old` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
 | TALK-1 | `desktop-talk-between` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |

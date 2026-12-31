@@ -122,7 +122,7 @@ final class DesktopTalk {
     var doubleEscape = DoubleEscapeGuard()
     var quietLimit = Conversation.longestPause
     var isOn = false
-    @ObservationIgnored var hold: UUID?
+    @ObservationIgnored private var wish = UUID()
     @ObservationIgnored var earFront: FrontApp?
     var asksForMicrophone = false
     var hasListened = false
@@ -164,6 +164,14 @@ final class DesktopTalk {
     )?)?
     @ObservationIgnored var fileSearch: HostFileSearchPort = .live
     @ObservationIgnored var finderSelection: HostFinderSelectionPort = .live
+
+    func makeWish() -> @MainActor () -> Bool {
+        let mine = UUID()
+        wish = mine
+        return { [weak self] in self?.wish == mine }
+    }
+
+    func dropWish() { wish = UUID() }
 
     func clearGrounding() {
         groundingTask?.cancel()

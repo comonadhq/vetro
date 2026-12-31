@@ -7,39 +7,42 @@ extension DesktopAsk {
     }
 
     func talkNow(on mac: HostSessionController) async {
-        guard !talk.isOn, await prepareSpeech(on: mac), !talk.isOn else { return }
-        await pressMicrophone(on: mac)
+        let isWanted = talk.makeWish()
+        guard !talk.isOn, await prepareSpeech(on: mac, while: isWanted), isWanted(), !talk.isOn else { return }
+        await pressMicrophone(on: mac, while: isWanted)
     }
 
     func turnOn(on mac: HostSessionController) async {
         mac.turnAsk(true)
-        await prepareSpeech(on: mac)
-        if case .fault = talk.notice { talk.notice = nil }
+        await prepareSpeech(on: mac) { false }
     }
 
     func speakEnglish(on mac: HostSessionController) async {
         let wasOn = talk.isOn
         endTalk()
         mac.ask.services.preferences.language = "en-US"
-        guard await prepareSpeech(on: mac), wasOn else { return }
-        await pressMicrophone(on: mac)
+        let isWanted = talk.makeWish()
+        guard await prepareSpeech(on: mac, while: isWanted), wasOn else { return }
+        await pressMicrophone(on: mac, while: isWanted)
     }
 
     @discardableResult
-    private func prepareSpeech(on mac: HostSessionController) async -> Bool {
+    private func prepareSpeech(
+        on mac: HostSessionController, while isWanted: @MainActor () -> Bool = { true }
+    ) async -> Bool {
         let options = mac.ask.services.preferences
         guard options.speech.selected == .apple else { return true }
         let setup = options.speech.language
         await setup.check(options.locale)
         guard mac.ask.isOn else { return false }
+        if case .ready = setup.status { return true }
+        setup.download()
+        guard isWanted() else { return false }
         switch setup.status {
-        case .ready: return true
-        case let .missing(name), let .failed(name):
-            setup.download()
+        case let .missing(name), let .failed(name), let .downloading(name, _):
             talk.notice = .fault(.speechFile(name))
-        case let .downloading(name, _): talk.notice = .fault(.speechFile(name))
         case .unavailable: fail(.unsupportedLocale, on: mac)
-        case .checking: break
+        case .ready, .checking: break
         }
         return false
     }
