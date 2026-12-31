@@ -260,6 +260,10 @@ extension HostSessionController {
                 return nil
             }
             if supportsPasswordFocus, isUnlockedSecureInput {
+                guard canSynthesizeSecureTextFocus else {
+                    productivity.textFocus.clearField()
+                    return nil
+                }
                 return TextFocus(
                     field: productivity.textFocus.syntheticSecureNumber(),
                     isOneLine: true,
@@ -283,12 +287,15 @@ extension HostSessionController {
         }
     }
 
+    private var canSynthesizeSecureTextFocus: Bool {
+        !surfaceState.isCaptureSuppressedByUserStop
+            && !isScreenRecordingUnavailable
+            && screenRecordingChecker.isScreenRecordingGranted()
+            && hasReadySurface
+    }
+
     private func synthesizedSecureTextFocus(on surface: InputSurfaceState) -> TextFocus? {
-        guard !surfaceState.isCaptureSuppressedByUserStop,
-              !isScreenRecordingUnavailable,
-              screenRecordingChecker.isScreenRecordingGranted(),
-              hasReadySurface
-        else {
+        guard canSynthesizeSecureTextFocus else {
             productivity.textFocus.clearField()
             return nil
         }

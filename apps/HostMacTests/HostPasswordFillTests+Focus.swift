@@ -6,6 +6,7 @@ import Foundation
 import InputEngine
 import NetworkAdapters
 import Testing
+@testable import AccessibilityReader
 @testable import VetroHost
 
 extension HostPasswordFillTests {
@@ -332,6 +333,36 @@ extension HostPasswordFillTests {
             window: ownApp
         ))
         #expect(matched.field == .element(ownApp) && matched.window == .element(ownApp))
+    }
+
+    @Test("Ordinary AXTextField during Secure Input respects revoked Screen Recording")
+    func ordinaryFieldDuringSecureInputRespectsLiveScreenRecording() async throws {
+        let observer = FakeFrontmostAppObserver()
+        observer.frontmostProcessID = 42
+        let textFocus = StubTextFocusPort()
+        textFocus.state.withLock {
+            $0.focused = FocusedElement(
+                element: AccessibilityElement(AXUIElementCreateApplication(42)),
+                role: "AXTextField",
+                subrole: nil,
+                isEditable: true
+            )
+        }
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            productivityServices: HostProductivityServices(
+                frontmostAppObserver: observer,
+                textFocusPort: textFocus
+            )
+        )
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+        harness.powerPort.setSecureEventInputEnabled(true)
+        harness.screenRecordingChecker.setGranted(false)
+
+        try await refreshTextFocus(on: harness)
+        #expect(harness.controller.productivity.textFocus.sent == nil)
     }
 
     private func awaitPromptBeforePasswordFillState(on harness: BiometricUnlockTestHarness) async throws -> Bool {
