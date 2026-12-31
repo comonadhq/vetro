@@ -334,26 +334,25 @@ struct HostBiometricReconfirmTests {
 }
 
 extension HostBiometricReconfirmTests {
-    @Test("Concurrent prep request refuses, cancel during prep aborts, and lock race refuses approval")
+    @Test("Wire cancel and overlapping request dispatch during paused peer lookup and lock race refuses approval")
     func concurrentPrepCancelAndLockRaceRefuseCleanly() async throws {
         let race = try await ReconfirmRaceHarness.start(waitUntil: waitUntil)
         defer { Task { await race.stop() } }
         let (firstID, secondID, thirdID) = (UUID(), UUID(), UUID())
 
         await race.peerStore.pauseNextContainsPeer()
-        let firstTask = Task { @MainActor in await race.sendReconfirm(.request(requestID: firstID)) }
+        try await race.sendWireReconfirm(.request(requestID: firstID))
         await race.peerStore.waitUntilContainsPeerPaused()
 
-        await race.sendReconfirm(.request(requestID: secondID))
-        await race.sendReconfirm(.cancel(requestID: firstID))
+        try await race.sendWireReconfirm(.request(requestID: secondID))
+        try await race.sendWireReconfirm(.cancel(requestID: firstID))
+        try await waitUntil(attempts: 200) { race.controller.cancelledBiometricReconfirmRequestIDs.contains(firstID) }
         await race.peerStore.resumeContainsPeer()
-        await firstTask.value
-
+        try await waitUntil(attempts: 200) { !race.controller.isRemoteInputPausedForLocalConfirmation }
         #expect(race.controller.biometricReconfirm.prompt == nil)
-        #expect(!race.controller.isRemoteInputPausedForLocalConfirmation)
 
-        await race.sendReconfirm(.request(requestID: thirdID))
-        #expect(race.controller.biometricReconfirm.prompt?.requestID == thirdID)
+        try await race.sendWireReconfirm(.request(requestID: thirdID))
+        try await waitUntil(attempts: 200) { race.controller.biometricReconfirm.prompt?.requestID == thirdID }
 
         await race.peerStore.setOnContainsPeer { race.powerPort.setScreenLocked(true) }
         await race.controller.resolveBiometricReconfirmApproval(requestID: thirdID)
@@ -435,10 +434,11 @@ private struct ReconfirmRaceHarness {
         )
     }
 
-    func sendReconfirm(_ message: BiometricReconfirmMessage) async {
-        _ = await controller.handleBiometricReconfirmControlMessage(
-            .biometricReconfirm(message), sessionID: sessionID, on: host
-        )
+    func sendWireReconfirm(_ message: BiometricReconfirmMessage) async throws {
+        try await client.sendFrame(WireFrame(
+            channel: .control,
+            payload: ControlMessage.biometricReconfirm(message).encode()
+        ))
     }
 
     func receiveStatuses(until targetID: UUID) async throws -> [UUID: BiometricReconfirmStatus] {
