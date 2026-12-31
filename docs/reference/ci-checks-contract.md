@@ -4,17 +4,27 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 
 ## Jobs
 
-- `changes` runs on Linux. It says if a pull request changes more than the website and the documents.
-- `mac` runs all checks that need a Mac, in this order:
-  1. The format and lint checks, the localized texts of the Client, the Go tests and the proof of the Go library.
-  2. The package tests, the fuzz smoke and the tailnet package.
-  3. The Xcode Cloud setup, the Host tests and the DMG packaging.
-  4. All unit tests and UI tests of the Client on the newest iPhone simulator.
-  5. The Client in the self-build mode, and the Release archive.
-- A failed step does not stop the next one, so one failure does not hide another.
-- The job deletes each build folder after its last use, because the disk of the Mac is small.
+- `changes` runs on Linux. It tests the path filter, the stored Go library check, and the localized texts of the Client.
+- `changes` classifies the diff into six scopes: `app`, `go`, `packages`, `host`, `client`, and `release_packaging`. It also evaluates the `ci:local-verified` label.
+- `mac` runs each check that needs a Mac in one job, gated by the touched scopes:
+  1. The format and lint rules.
+  2. The Go tests and the proof of the Go library (`go`, plus `packages` and `release_packaging` for Go installation).
+  3. The SwiftPM cache restore, the package tests, the fuzz smoke, the tailnet package, and the local model package (`packages`).
+  4. Xcode project setup, Xcode Cloud setup (`client` and `release_packaging`), and Host tests (`host`). It also runs the Host DMG, profile, and HID probe scripts (`host` and `release_packaging`).
+  5. All unit tests and UI tests of the Client on the newest iPhone simulator (`client`). It then runs the Client self-build tests (`client`) and the Release archive (`client` and `release_packaging`).
+- The Mac job stops on the first failed step, so a broken run frees the Mac quickly.
+- The job still runs its failure uploads (`VetroTailnetGo-xcframework` and `client-tests`) and deletes each build folder that ran, because the disk of the Mac is small.
 - When a phone test fails, the job keeps its film, its pictures and its screen text for 3 days. The artifact is `client-tests`. A job with no failed phone test keeps nothing.
-- `formal/FailedTestFilm.tla` models these steps. Without its own condition, GitHub skips the upload after a failure.
+- `formal/FailedTestFilm.tla` models these steps. Without its own condition, GitHub skips the upload and the cleanup after a failure.
+
+## Fast path for locally verified pull requests
+
+- A same-repo pull request that already passed full local verification can carry the `ci:local-verified` label.
+- `changes` sets `skip_heavy=true` only when the event is `pull_request`, the head repository equals `github.repository`, and the event sender is in `vars.CI_LOCAL_VERIFIED_OWNERS`.
+- Only `opened` with `ci:local-verified`, or `labeled` specifically for `ci:local-verified`, qualifies for the current head commit. A subsequent push (`synchronize`), a reopen, or an unrelated label clears the fast path and runs `mac`.
+- When `changes` succeeds with `skip_heavy=true`, GitHub skips `mac` and reports it as passed after the Linux steps succeed.
+- Fork pull requests, non-owner actors, unset `vars.CI_LOCAL_VERIFIED_OWNERS`, nightly `schedule` runs on `main`, `workflow_dispatch` runs, and tag releases (`release-host-dmg.yml`) never set `skip_heavy=true`. Every nightly run and manual run sets all six scopes to `true`.
+- If `changes` fails, `mac` does not skip. It fails closed.
 
 ## Macs of GitHub
 
@@ -23,7 +33,9 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 - Four jobs at the same time stopped each other. `#280` needed 6 attempts and 158 minutes for 84 minutes of work.
 - Four jobs in a row did not help either. In `#281`, two of them found no Mac, and a new start of the first job starts all later jobs again.
 - One job needs a Mac one time. Without a Mac it loses 15 minutes and no finished work.
-- A push to `main` starts no Mac job, because the pull request tested the same files. The checks and the relay test (`relay-perf.yml`) run on `main` each night, and by hand with `workflow_dispatch`. The run at night also keeps the stored Go library.
+- `mac` caches SwiftPM downloads (`~/Library/Caches/org.swift.swiftpm` and `$RUNNER_TEMP/spm-source-packages`) with `actions/cache@v6`.
+- The cache key uses `Config/Package.resolved`, `Packages/VetroLocalModel/Package.swift`, and `project.yml`. Host and Client test builds also turn off the compiler index store.
+- A push to `main` starts no Mac job, because the pull request tested the same files. The checks and the relay test (`relay-perf.yml`) run on `main` each night, and by hand with `workflow_dispatch`. The run at night also keeps the stored Go library and the SwiftPM cache warm.
 
 ## Go library
 
@@ -37,14 +49,14 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 - The job keeps the compiled Go packages between runs, with the hash of `go.sum` as the key. `-count=1` runs each Go test again, so no result comes from the store.
 - The notice check of the disk image reads the Go modules, so it needs the Go of the job.
 - `scripts/build-tailnet-xcframework.sh --check` compares the library with the committed checksum before each use. With a different or missing library, the job fails.
-- Only the Xcode of GitHub gives the committed checksum. After a change of the library, the proof of the first job thus fails. The job uploads the library and its new checksum file, `VetroTailnetGo.xcframework.sha256`. Its other steps still test both apps with the new library, but the job ends red and stores nothing. A person puts the new file in the place of the committed one.
+- Only the Xcode of GitHub gives the committed checksum. After a change of the library, the proof of the first job thus fails. The job uploads the library and its new checksum file, `VetroTailnetGo.xcframework.sha256`, stores nothing and stops red. A person puts the new file in the place of the committed one.
 - Two builds that differ give no checksum file, and no library from the store gets one.
 - `formal/TailnetLibraryStore.tla` models the store, and a stored library can change at any time in it.
 
 ## Self-build mode
 
 - The condition `VETRO_DISABLE_BILLING` changes 3 source files: `Sources/CoreProtocol/EntitlementMode.swift`, `apps/ClientApple/VetroClientApp.swift` and `apps/ClientApple/UI/Settings/PlanSettingsView.swift`.
-- The package and both apps compile in that mode in each run.
+- The package and both apps compile in that mode when their scope runs.
 - Only the tests that read the mode run again: `SessionStateMachineTests`, `VetroHostSmokeTests`, `VetroClientSmokeTests` and one test of `ClientTierAndGroupsTests`.
 
 ## Tests with a network
