@@ -1,4 +1,5 @@
 import AppKit
+import CoreProtocol
 import Observation
 import SwiftUI
 
@@ -27,6 +28,7 @@ final class BiometricReconfirmPanelController {
         }
         let content = NSHostingView(rootView: BiometricReconfirmPromptView(
             prompt: prompt,
+            openedAt: .now,
             onAllow: { [weak controller] in controller?.approveBiometricReconfirm(requestID: prompt.requestID) },
             onDeny: { [weak controller] in controller?.denyBiometricReconfirm(requestID: prompt.requestID) }
         ))
@@ -68,9 +70,16 @@ final class BiometricReconfirmPanelController {
 struct BiometricReconfirmPromptView: View {
     private static let palette = KitPalette.standard
 
+    private static let lifetime = TimeInterval(BiometricReconfirmMessage.promptLifetimeSeconds)
+
     let prompt: BiometricReconfirmPrompt
+    let openedAt: Date
     let onAllow: () -> Void
     let onDeny: () -> Void
+
+    private var timeLeft: Text {
+        Text(timerInterval: openedAt ... openedAt + Self.lifetime)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -86,12 +95,13 @@ struct BiometricReconfirmPromptView: View {
             HStack(alignment: .top, spacing: 12) {
                 KitGlyphTile(systemImage: "person.badge.shield.checkmark.fill", tint: .blue, size: 40)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(prompt.clientName) asks to confirm biometrics")
+                    Text("Trust the Face ID or Touch ID of \(prompt.clientName)?")
                         .font(.headline)
                         .foregroundStyle(Self.palette.textPrimary.color)
                     Text(
-                        "Allow \(prompt.clientName) to use its current Face ID or Touch ID for Mac unlock, "
-                            + "password fill, and approvals."
+                        "This Mac does not know the faces or fingers that this device has now. "
+                            + "Allow them only if you added them yourself. "
+                            + "They can then unlock this Mac, fill its password and approve requests."
                     )
                     .font(.callout)
                     .foregroundStyle(Self.palette.textSecondary.color)
@@ -102,8 +112,9 @@ struct BiometricReconfirmPromptView: View {
                 Image(systemName: "hand.raised.fill")
                     .font(.caption)
                     .foregroundStyle(KitTint.caution.color)
-                Text("Remote control is paused while this window is open.")
+                Text("Remote control waits for your answer. \(timeLeft)")
                     .font(.caption)
+                    .monospacedDigit()
                     .foregroundStyle(Self.palette.textSecondary.color)
                 Spacer(minLength: 0)
             }

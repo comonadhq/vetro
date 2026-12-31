@@ -184,7 +184,7 @@ extension HostSessionController {
         switch outcome {
         case .ended, .notAsked(.olderDevice), .notAsked(.tooManyAlerts):
             true
-        case .notAsked(.noDevice), .notAsked(.viewOnly), .notAsked(.refused):
+        case .notAsked(.noDevice), .notAsked(.nobodyOpened), .notAsked(.viewOnly), .notAsked(.refused):
             false
         }
     }

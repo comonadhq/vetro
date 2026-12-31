@@ -10,6 +10,7 @@ enum PaneFixture: View {
     case general
     case devices
     case approvals
+    case approvalsAlertsOn
     case approvalsWaiting
     case approvalsAgentOn
     case approvalsAgentPaused
@@ -27,7 +28,7 @@ enum PaneFixture: View {
         switch self {
         case .general: .general
         case .devices: .devices
-        case .approvals, .approvalsWaiting, .approvalsAgentOn, .approvalsAgentPaused,
+        case .approvals, .approvalsAlertsOn, .approvalsWaiting, .approvalsAgentOn, .approvalsAgentPaused,
              .approvalsAgentUnreadable: .approvals
         case .permissions, .permissionsSomeApps, .permissionsScreenRefused, .permissionsShortcutWarning: .permissions
         }
@@ -43,8 +44,10 @@ enum PaneFixture: View {
     @MainActor
     fileprivate func makeHost() throws -> HostSessionController {
         switch self {
-        case .general, .approvals:
+        case .general:
             return makeRemoteSetupHost(hostTailnet: nil)
+        case .approvals, .approvalsAlertsOn:
+            return Self.hostWithAlerts(isOn: self == .approvalsAlertsOn)
         case .devices:
             let host = try RemoteAccessFixture.signedIn.makeHost()
             host.pairedPeers.append(makePairedPeer(name: "iPhone 15", tailnetNodeID: nil))
@@ -100,6 +103,17 @@ enum PaneFixture: View {
             host.recheckGestureShortcuts()
             return host
         }
+    }
+
+    @MainActor
+    private static func hostWithAlerts(isOn: Bool) -> HostSessionController {
+        let host = makeRemoteSetupHost(hostTailnet: nil)
+        host.alerts = HostAlertState(services: HostAlertServices(
+            settings: HostAlertSettings(),
+            sender: AlertRecorder()
+        ))
+        host.turnAlerts(isOn)
+        return host
     }
 
     static var sampleShortcutMismatchEntries: [Int: RawSymbolicHotKeyEntry] {

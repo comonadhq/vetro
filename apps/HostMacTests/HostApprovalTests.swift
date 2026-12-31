@@ -231,13 +231,13 @@ struct HostApprovalTests {
         try await waitUntilMain { sender.sent.count == 1 }
         #expect(await controller.askPhoneAnywhere(.test) { _ in .done } == .notAsked(.refused(.busy)))
         harness.clockBox.advance(by: 60)
-        #expect(await first.value == .notAsked(.noDevice))
+        #expect(await first.value == .notAsked(.nobodyOpened))
 
         for count in 2 ... 5 {
             let next = Task { await controller.askPhoneAnywhere(.test) { _ in .done } }
             try await waitUntilMain { sender.sent.count == count }
             harness.clockBox.advance(by: 60)
-            #expect(await next.value == .notAsked(.noDevice))
+            #expect(await next.value == .notAsked(.nobodyOpened))
         }
         #expect(await controller.askPhoneAnywhere(.test) { _ in .done } == .notAsked(.tooManyAlerts))
         #expect(sender.sent.count == 5)
@@ -280,7 +280,7 @@ struct HostApprovalTests {
         try await waitUntilMain { sender.sent.count == 1 }
         harness.clockBox.advance(by: 60)
         await test.value
-        #expect(harness.controller.approvalTest == .finished(.notAsked(.noDevice)))
+        #expect(harness.controller.approvalTest == .finished(.notAsked(.nobodyOpened)))
         try await waitUntilMain { sender.removed.count == 1 }
 
         let notReady = AlertRecorder(route: .notInThisBuild)
@@ -316,6 +316,10 @@ struct HostApprovalTests {
             (.ended(.failed), "This Mac could not finish the request. It did nothing."),
             (.ended(.withdrawn), "The connection or the control of this Mac ended. This Mac did nothing."),
             (.notAsked(.noDevice), "No iPhone or iPad controls this Mac now. Open Vetro there and connect first."),
+            (
+                .notAsked(.nobodyOpened),
+                "Your phone did not open Vetro in 1 minute. Check that Alerts From Your Macs is on there."
+            ),
             (.notAsked(.olderDevice), "Update Vetro on your iPhone or iPad first."),
             (.notAsked(.viewOnly), "View-Only is on, or somebody stopped sharing. No device can approve now."),
             (.notAsked(.refused(.busy)), "Another request waits for its answer."),
@@ -447,6 +451,6 @@ extension HostApprovalTests {
         try await waitUntilMain { controller.activeSessionWelcomeSent && !controller.alerts.isWaiting }
         try await waitUntilMain { sender.removed == sender.sent.map(\.recordID) }
         try #require(!controller.history.entries.contains { $0.event == .requested })
-        #expect(await request.value == .notAsked(.noDevice))
+        #expect(await request.value == .notAsked(reason == .deadline ? .nobodyOpened : .noDevice))
     }
 }

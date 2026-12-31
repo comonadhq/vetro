@@ -1,3 +1,4 @@
+import CryptoNoise
 import SwiftUI
 @testable import VetroHost
 
@@ -41,6 +42,8 @@ enum HostScreen: String, CaseIterable, Sendable {
     case approvalsAgentUnreadable = "approvals-agent-unreadable"
     case approvalsAgentSheet = "approvals-agent-sheet"
     case approvalsAskSheet = "approvals-ask-sheet"
+    case approvalsAlertsOn = "approvals-alerts-on"
+    case biometricReconfirm = "biometric-reconfirm"
     case permissions
     case permissionsSomeApps = "permissions-some-apps"
     case permissionsScreenRefused = "permissions-screen-refused"
@@ -102,6 +105,19 @@ enum HostScreen: String, CaseIterable, Sendable {
         case .approvalsAgentUnreadable: PaneFixture.approvalsAgentUnreadable
         case .approvalsAgentSheet: AgentHookSheetFixture()
         case .approvalsAskSheet: AskConsentSheet(controller: makeRemoteSetupHost(hostTailnet: nil))
+        case .approvalsAlertsOn: PaneFixture.approvalsAlertsOn
+        case .biometricReconfirm:
+            BiometricReconfirmPromptView(
+                prompt: BiometricReconfirmPrompt(
+                    requestID: UUID(),
+                    sessionID: UUID(),
+                    peerPublicKey: NoisePrivateKey().publicKey,
+                    clientName: "iPhone"
+                ),
+                openedAt: .now,
+                onAllow: {},
+                onDeny: {}
+            )
         case .permissions: PaneFixture.permissions
         case .permissionsSomeApps: PaneFixture.permissionsSomeApps
         case .permissionsScreenRefused: PaneFixture.permissionsScreenRefused

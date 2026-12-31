@@ -93,7 +93,8 @@ struct AgentHookSection: View {
             card
         }
         KitFooter(
-            text: "An approved command runs with all your rights on this Mac. No answer in 2 minutes means no. "
+            text: "An approved command runs with all your rights on this Mac. "
+                + "If your phone does not answer, Claude Code asks on this Mac or gets a no. "
                 + "Vetro sends the command and its folder only to your phone, encrypted, and saves neither."
         )
         .sheet(isPresented: Binding(
@@ -147,6 +148,14 @@ struct AgentHookSheet: View {
                     .kitType(.note)
                     .foregroundStyle(palette.textDestructive.color)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if controller.alerts.services.sender.route == .ready {
+                Toggle(
+                    "Alert my phone when Vetro is closed there",
+                    isOn: Binding(get: { controller.alerts.isOn }, set: controller.turnAlerts)
+                )
+                .toggleStyle(.switch)
+                .controlSize(.small)
             }
             Text("Start a new session of Claude Code after this change.")
                 .kitType(.note)

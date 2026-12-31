@@ -21,7 +21,7 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 
 ## Mac
 
-- The owner turns alerts on in Settings, Approvals. They are off at first.
+- The owner turns alerts on in Settings, Approvals, or in the sheet of the coding agent. They are off at first. The row names the switch on the phone, because both switches must be on.
 - With an open Session, the Mac sends no remote alert.
 - View-Only, a stop of sharing or a second request blocks the alert. The wait ends if the owner turns alerts off, removes a phone or stops control. The request stays closed when control returns.
 - The Mac sends 5 alerts in 10 minutes at most. An alert that no server took does not count.
@@ -30,7 +30,7 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 - The Mac removes its records when a phone connected or the time ended. The request does not wait for that.
 - A send must end in a few seconds, and a removal must not depend on its caller. The real transport must keep these two rules.
 - After a quit of Vetro, a record can stay. The real transport deletes all of its old records at its next start.
-- When no phone comes in time, the Mac asks nobody. A coding agent then asks at the Mac.
+- When no phone comes in time, the Mac asks nobody. A coding agent then asks at the Mac. Settings says that the phone did not open Vetro, which is not the same as a phone that never got an alert.
 
 ## Phone
 
@@ -44,7 +44,10 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 - The clocks of the two devices can differ. The phone connects also after the end time of the record, up to 5 minutes later.
 - If the Mac sends no request and no active prompt within 3 seconds after connection, a banner says the request is over. A tap that did not connect in time says nothing later.
 - The phone never waits for the alert service before it connects.
-- Settings, Privacy has the switch, and it keeps its position. A new Pairing gets alerts too.
+- Settings, Alerts From Your Macs has the switch, and it keeps its position. A new Pairing gets alerts too.
+- With the switch on, the page names the step on the Mac until the first alert arrives (`ClientAlerts.hasArrived`). The phone cannot see the switch of the Mac.
+- After the first request that the person approved or denied, the first screen offers alerts one time (`WorkspaceStore.offersAlerts`). Only a tap on Turn On Alerts asks iOS. Not Now ends the offer for good.
+- The empty Notifications page has one row that opens the switch.
 - With notifications off, the switch stays off, says where to turn them on, and can ask again.
 
 ## Acceptance criteria
@@ -54,6 +57,7 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 - Given an open Session, alerts off or no transport, then the Mac sends 0 alerts [criterion:ALERT-3].
 - Given a tap on an alert or its `Allow` or `Don't Allow` action, then the phone connects only to its Mac [criterion:ALERT-4].
 - Given a build with no alerts, then both apps say nothing about them. Given no iCloud account, then both settings say why [criterion:ALERT-5].
+- Given a request that the person answered, then the phone offers alerts at most 1 time, and only a tap asks iOS [criterion:ALERT-6].
 
 ## Controls
 
@@ -64,6 +68,7 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 | ALERT-3 | `host-alert-off`, `host-alert-session`, `host-alert-limits`, `host-alert-no-server` | `apps/HostMacTests/HostApprovalTests.swift` |
 | ALERT-4 | `client-alert-open`, `client-alert-lock`, `client-alert-over`, `client-alert-forgotten` | `apps/ClientAppleTests/ClientAlertTests.swift`, `apps/ClientAppleTests/ClientPromptNotificationTests.swift` |
 | ALERT-5 | `host-alert-no-row` | `apps/HostMacTests/HostAlertRowTests.swift` |
+| ALERT-6 | `alert-offer-moment`, `alert-offer-closed`, `alert-offer-no-build`, `alert-page-step` | `apps/ClientAppleTests/AlertOfferTests.swift` |
 | ALERT-5 | `client-alert-no-row`, `client-alert-switch`, `client-alert-kept`, `client-alert-slow` | `apps/ClientAppleTests/ClientAlertTests.swift` |
 
 ## Formal model
