@@ -231,6 +231,17 @@ func withPrivateTestDefaults<T>(
     return try body(defaults)
 }
 
+@MainActor
+func withPrivateTestDefaults<T>(
+    prefix: String,
+    _ body: @MainActor (UserDefaults) async throws -> T
+) async throws -> T {
+    let suiteName = "\(prefix)-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suiteName))
+    defer { removePrivateTestDefaults(defaults, suiteName: suiteName) }
+    return try await body(defaults)
+}
+
 func removePrivateTestDefaults(_ defaults: UserDefaults, suiteName: String) {
     defaults.removePersistentDomain(forName: suiteName)
     CFPreferencesAppSynchronize(suiteName as CFString)

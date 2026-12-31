@@ -201,7 +201,7 @@ struct HostSomeAppsTests {
         }
         #expect(controller.missingPermission?.step == .openAccessibility)
         #expect(checker.requestCount == 0)
-        controller.requestPermission(for: .openAccessibility)
+        controller.openSystemSettings(for: .accessibility)
         #expect(checker.requestCount == 1)
     }
 }

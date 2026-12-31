@@ -381,8 +381,9 @@ struct AskSetupGuide: View {
         .frame(width: 560, height: 484)
         .task {
             repeat {
-                access = mac.accessibilityChecker.isAccessibilityTrusted()
-                screen = mac.screenRecordingChecker.isScreenRecordingGranted()
+                await mac.lookAtPermissions(alsoInANewStart: false)
+                access = mac.accessibilityPermission == .allowed
+                screen = mac.screenRecordingPermission == .allowed
                 microphone = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
             } while await (try? Task.sleep(for: .seconds(1))) != nil
         }
@@ -408,7 +409,8 @@ struct AskSetupGuide: View {
             if allowed {
                 Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
             } else {
-                Button("Open Settings") { mac.openSystemSettings(for: permission.connectStep) }.buttonStyle(.kit())
+                Button(mac.permissionStep(permission).title) { mac.openSystemSettings(for: permission) }
+                    .buttonStyle(.kit())
             }
         }
     }

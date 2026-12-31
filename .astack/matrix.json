@@ -327,7 +327,11 @@
     "Packages/VetroTailnet/Tests/VetroTailnetTests/LiveTailnetSignOutTests.swift",
     "apps/HostMacTests/HostTailnetStateTests.swift",
     "apps/ClientAppleTests/ClientTailnetStateKeyTests.swift",
-    "apps/HostMacTests/HostSetupViewTests.swift",
+    "Tests/NetworkAdaptersTests/LocalNetworkNewsTests.swift",
+    "apps/HostMacTests/HostSetupPageTests.swift",
+    "apps/HostMacTests/HostSetupTests.swift",
+    "apps/HostMacTests/HostSetupPartsTests.swift",
+    "apps/HostMacTests/HostAwakeHoldTests.swift",
     "apps/HostMacTests/HostSharingTests.swift",
     "apps/HostMacTests/HostConnectStatusTests.swift",
     "apps/HostMacTests/HostMenuBarTests.swift",
@@ -2789,9 +2793,51 @@
     {
       "criterion": "SELF-SETUP-1",
       "controls": [
-        "host-setup-screen",
-        "host-setup-confirm",
-        "host-setup-defaults"
+        "host-setup-page",
+        "host-setup-rail",
+        "host-setup-open",
+        "host-screen-access",
+        "host-app-place",
+        "host-app-move",
+        "host-setup-code",
+        "host-setup-done",
+        "host-setup-skip",
+        "host-setup-texts",
+        "host-setup-close",
+        "host-setup-tailscale",
+        "host-remote-pages",
+        "host-local-network",
+        "host-local-network-news",
+        "host-setup-login-item",
+        "local-network-news",
+        "local-network-handler"
+      ]
+    },
+    {
+      "criterion": "SELF-SETUP-2",
+      "controls": [
+        "host-setup-return",
+        "host-setup-live-check",
+        "host-setup-place",
+        "host-setup-window",
+        "host-keeper-jobs",
+        "host-keeper-reopen",
+        "host-keeper-screen"
+      ]
+    },
+    {
+      "criterion": "SELF-MOVE-1",
+      "controls": [
+        "host-app-copy",
+        "host-app-own"
+      ]
+    },
+    {
+      "criterion": "SELF-AWAKE-1",
+      "controls": [
+        "host-awake-rule",
+        "host-awake-hold",
+        "host-awake-offer"
       ]
     },
     {
@@ -2822,6 +2868,10 @@
       "criterion": "SELF-STATUS-1",
       "controls": [
         "host-status-line",
+        "host-status-remote",
+        "host-status-once",
+        "host-tailscale-stalled",
+        "host-tunnel-warning",
         "host-status-first",
         "host-status-window"
       ]
@@ -3058,6 +3108,13 @@
         "host-pair-hides-used",
         "host-pair-used-code",
         "pairing-events"
+      ]
+    },
+    {
+      "criterion": "FIRST-LINK-1",
+      "controls": [
+        "host-pairing-link",
+        "host-pair-reach"
       ]
     },
     {
@@ -5635,8 +5692,7 @@
       "criterion": "MACHOME-3",
       "controls": [
         "host-menu-links",
-        "host-setup-view-only",
-        "host-setup-shows-row"
+        "host-setup-view-only"
       ]
     },
     {
@@ -6286,7 +6342,9 @@
       "criterion": "ACCESS-SETUP-1",
       "controls": [
         "access-per-app-check",
-        "host-pair-permission-ask"
+        "host-pair-permission-ask",
+        "host-setup-ask-order",
+        "host-setup-warning"
       ]
     },
     {

@@ -49,11 +49,16 @@ enum HostSettingsPane: String, CaseIterable, Identifiable, Sendable {
 
     var connectSteps: Set<HostConnectStep> {
         switch self {
-        case .remoteAccess: [.startSharing]
+        case .remoteAccess:
+            [
+                .startSharing, .renewTailscale, .retryTailscale, .signInToTailscaleAgain, .openAdminConsole,
+                .openLocalNetwork
+            ]
         case .devices: [.pairDevice]
         case .approvals: []
         case .general: [.openLoginItems]
-        case .permissions: [.openScreenRecording, .openAccessibility]
+        case .permissions:
+            [.allowScreenRecording, .openScreenRecording, .restartVetro, .openAccessibility, .openLocalNetwork]
         }
     }
 

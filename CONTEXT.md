@@ -118,6 +118,11 @@ The Host power assertions that keep the Mac and its display awake while one auth
 _Avoid_: Global wake lock, sleep timer toggle
 _Code_: `HostSessionHold`
 
+**Awake Hold**:
+The choice of the owner that keeps the Mac awake between Sessions while it has power. It needs Sharing and a paired Client.
+_Avoid_: Caffeinate, no-sleep mode
+_Code_: `HostAwakeHold`
+
 **Care Preview**:
 The Session-scoped cleanup or app-removal snapshot issued by the Host before confirmation. Only the newest preview can be confirmed, and only its listed items can be removed.
 _Avoid_: Instant cleanup, silent uninstall, blind delete

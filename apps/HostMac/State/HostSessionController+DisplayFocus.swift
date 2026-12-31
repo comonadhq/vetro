@@ -113,6 +113,8 @@ extension HostSessionController {
         surfaceState.isCaptureSuppressedByUserStop = false
         clearTailnetAdvert(summary: "Stopped")
         activePairingOffer = nil
+        forgetLocalNetwork()
+        followTailscaleWait()
         resolvePendingManualSAS(false)
         resolvePendingQuickTunnelApproval(false)
         pairingRegistry.invalidateActiveTicketsImmediately()

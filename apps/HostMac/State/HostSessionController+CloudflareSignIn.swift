@@ -449,7 +449,7 @@ extension HostSessionController {
         cloudflareState.ownsNamedTunnel = true
         cloudflareState.namedHostname = request.hostname.rawValue
         cloudflareState.tunnelTokenDraft = ""
-        cloudflareState.activeRoute = route
+        (cloudflareState.activeRoute, cloudflareState.isAccessApplied) = (route, request.accessSnapshot != nil)
         cloudflareState.loopbackPort = boundPort
         cloudflareState.isQuickTunnelEnabled = false
         cloudflareState.quickTunnelExpiresAtUnixSeconds = nil

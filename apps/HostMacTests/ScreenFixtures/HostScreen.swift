@@ -3,10 +3,24 @@ import SwiftUI
 
 enum HostScreen: String, CaseIterable, Sendable {
     case setup
+    case setupMove = "setup-move"
+    case setupScreenWaiting = "setup-screen-waiting"
+    case setupScreenRestart = "setup-screen-restart"
+    case setupControl = "setup-control"
+    case setupControlWaiting = "setup-control-waiting"
+    case setupControlSomeApps = "setup-control-some-apps"
+    case setupCodeAsk = "setup-code-ask"
+    case setupCode = "setup-code"
+    case setupCodeSkipped = "setup-code-skipped"
+    case setupCodeRefused = "setup-code-refused"
+    case setupTryIt = "setup-try-it"
+    case setupWays = "setup-ways"
+    case setupWaysReady = "setup-ways-ready"
     case remoteAccess = "remote-access"
     case remoteAccessSignedOut = "remote-access-signed-out"
     case remoteAccessExpiring = "remote-access-expiring"
     case remoteAccessCloudflare = "remote-access-cloudflare"
+    case cloudflareSetup = "cloudflare-setup"
     case pairDevice = "pair-device"
     case pairDeviceManual = "pair-device-manual"
     case pairDeviceGuide = "pair-device-guide"
@@ -32,16 +46,36 @@ enum HostScreen: String, CaseIterable, Sendable {
     case menuBarReady = "menu-bar-ready"
     case menuBarOff = "menu-bar-off"
     case menuBarNoDevice = "menu-bar-no-device"
+    case menuBarSetup = "menu-bar-setup"
+    case menuBarLostSignIn = "menu-bar-lost-sign-in"
     case menuBarSharing = "menu-bar-sharing"
     case menuBarShortcutWarning = "menu-bar-shortcut-warning"
 
     @MainActor @ViewBuilder var fixture: some View {
         switch self {
-        case .setup: SetupFixture()
+        case .setup: SetupFixture.screen
+        case .setupMove: SetupFixture.move
+        case .setupScreenWaiting: SetupFixture.screenWaiting
+        case .setupScreenRestart: SetupFixture.screenRestart
+        case .setupControl: SetupFixture.control
+        case .setupControlWaiting: SetupFixture.controlWaiting
+        case .setupControlSomeApps: SetupFixture.controlSomeApps
+        case .setupCodeAsk: SetupFixture.codeAsk
+        case .setupCode: SetupFixture.code
+        case .setupCodeSkipped: SetupFixture.codeSkipped
+        case .setupCodeRefused: SetupFixture.codeRefused
+        case .setupTryIt: SetupFixture.tryIt
+        case .setupWays: SetupFixture.ways
+        case .setupWaysReady: SetupFixture.waysReady
         case .remoteAccess: RemoteAccessFixture.signedIn
         case .remoteAccessSignedOut: RemoteAccessFixture.signedOut
         case .remoteAccessExpiring: RemoteAccessFixture.expiring
         case .remoteAccessCloudflare: RemoteAccessFixture.cloudflareSignedIn
+        case .cloudflareSetup:
+            CloudflareSetupSheet(
+                controller: makeRemoteSetupHost(hostTailnet: nil).listeningForScreens().sharingForScreens(),
+                page: .choose
+            )
         case .pairDevice: PairDeviceFixture.qrCode
         case .pairDeviceManual: PairDeviceFixture.manualDetails
         case .pairDeviceGuide: PairDeviceFixture.guideQRCode
@@ -67,23 +101,20 @@ enum HostScreen: String, CaseIterable, Sendable {
         case .menuBarReady: MenuBarFixture.ready
         case .menuBarOff: MenuBarFixture.off
         case .menuBarNoDevice: MenuBarFixture.noDevice
+        case .menuBarSetup: MenuBarFixture.setup
+        case .menuBarLostSignIn: MenuBarFixture.lostSignIn
         case .menuBarSharing: MenuBarFixture.sharing
         case .menuBarShortcutWarning: MenuBarFixture.shortcutWarning
         }
     }
 }
 
-private struct SetupFixture: View {
-    @State private var host = makeRemoteSetupHost(hostTailnet: nil)
-    @State private var route = HostSettingsRoute.remoteAccess
-
-    var body: some View {
-        HostSettingsView(controller: host, lifecycleStore: makeTestLifecycleStore(), route: $route)
-            .frame(width: 880, height: 680)
-    }
-}
-
 extension HostSessionController {
+    func finishedSetupForScreens() -> HostSessionController {
+        sharing.setup.isOpen = false
+        return self
+    }
+
     func listeningForScreens() -> HostSessionController {
         isHosting = true
         listeningPort = 47800
@@ -93,6 +124,6 @@ extension HostSessionController {
     func sharingForScreens() -> HostSessionController {
         sharing.wish = .on
         sharing.devices = .loaded(count: 1)
-        return self
+        return finishedSetupForScreens()
     }
 }

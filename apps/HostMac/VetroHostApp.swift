@@ -16,6 +16,10 @@ final class HostApplicationDelegate: NSObject, NSApplicationDelegate {
     var environment: [String: String] = ProcessInfo.processInfo.environment
     var runLock: HostRunLock?
     var signInFolderParent = FileManager.default.temporaryDirectory
+    let setupWindow = HostSetupWindow()
+    let settingsDoor = HostSettingsDoor.main
+    var lifecycleStore: HostAppLifecycleStore?
+    var opensSettingsAtLaunch = false
     weak var controller: HostSessionController? {
         didSet {
             startSharingIfReady()
@@ -52,9 +56,27 @@ final class HostApplicationDelegate: NSObject, NSApplicationDelegate {
         didStartSharing = true
         activeController.ask.services.shortcut.update(on: activeController)
         AskIntentDoor.mac = activeController
+        if let lifecycleStore {
+            setupWindow.follow(activeController, lifecycleStore: lifecycleStore)
+        }
+        if opensSettingsAtLaunch {
+            NSApplication.shared.activate()
+        }
         Task { @MainActor in
             await activeController.startManagingSharing()
         }
+    }
+
+    func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
+        guard let controller else {
+            return true
+        }
+        if controller.sharing.setup.isOpen {
+            setupWindow.show()
+        } else {
+            settingsDoor.open()
+        }
+        return false
     }
 
     func applicationWillTerminate(_: Notification) {
@@ -184,6 +206,7 @@ enum HostAppBootstrap {
         controller.macPromptFinder = SystemMacPromptFinder()
         controller.macPromptInspector = SystemMacPromptInspector(virtualMouse: promptMouse)
         controller.fieldLeave.appSwitch = .live
+        controller.sharing.setup.services = .live()
     }
 
     @MainActor
@@ -261,13 +284,17 @@ enum HostAppBootstrap {
         return HostRunLock.hold(at: HostRunLock.defaultURL(bundleIdentifier: bundleIdentifier))
     }
 
-    static func takeRouteAtLaunch(from settings: HostSharingSettings) -> HostSettingsRoute? {
-        let returnsToPairDevice = settings.returnsToPairDevice
-        settings.setReturnsToPairDevice(false)
-        guard settings.wish != .notSet else {
-            return .remoteAccess
+    static func takeRouteAtLaunch(from settings: HostSharingSettings, hasScreen: Bool) -> HostSettingsRoute? {
+        let place = settings.returnPlace
+        settings.setReturnPlace(nil)
+        guard !isHostSetupOpen(saved: settings.setupProgress, wish: settings.wish) else {
+            return nil
         }
-        return returnsToPairDevice ? .pairDevice : nil
+        return switch place {
+        case .pairDevice: .pairDevice
+        case .permissions: hasScreen ? HostSettingsRoute(.screenRecording) : nil
+        case nil: nil
+        }
     }
 
     static func isOnWritableVolume(bundleURL: URL = Bundle.main.bundleURL) -> Bool {
@@ -324,22 +351,10 @@ struct VetroHostApp: App {
     @NSApplicationDelegateAdaptor(HostApplicationDelegate.self) private var appDelegate
     @State private var controller: HostSessionController
     @State private var lifecycleStore: HostAppLifecycleStore
-    @State private var settingsRoute: HostSettingsRoute
     private let badgeWindowController = SharingBadgeWindowController()
     private let signInApprovalPanel = SignInApprovalPanelController()
     private let biometricReconfirmPanel = BiometricReconfirmPanelController()
     private let opensSettingsAtLaunch: Bool
-    private static let menuMark: NSImage = {
-        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: true) { rect in
-            guard let context = NSGraphicsContext.current?.cgContext else { return false }
-            context.addPath(VetroMarkShape().path(in: rect).cgPath)
-            context.setFillColor(CGColor(gray: 0, alpha: 1))
-            context.fillPath()
-            return true
-        }
-        image.isTemplate = true
-        return image
-    }()
 
     init() {
         let runLock = HostAppBootstrap.holdRunLock()
@@ -353,9 +368,17 @@ struct VetroHostApp: App {
         _lifecycleStore = State(initialValue: initialLifecycle)
         let routeAtLaunch = HostAppBootstrap.isRunningUnderTests(environment: ProcessInfo.processInfo.environment)
             ? nil
-            : HostAppBootstrap.takeRouteAtLaunch(from: initialController.sharing.settings)
-        _settingsRoute = State(initialValue: routeAtLaunch ?? .remoteAccess)
+            : HostAppBootstrap.takeRouteAtLaunch(
+                from: initialController.sharing.settings,
+                hasScreen: initialController.screenRecordingChecker.isScreenRecordingGranted()
+            )
         opensSettingsAtLaunch = routeAtLaunch != nil
+        appDelegate.settingsDoor.route = routeAtLaunch ?? .remoteAccess
+        appDelegate.opensSettingsAtLaunch = opensSettingsAtLaunch
+        let setupWindow = appDelegate.setupWindow
+        initialController.sharing.setup.services.showWindow = { setupWindow.show() }
+        initialController.sharing.setup.services.stepAside = { setupWindow.stepAside() }
+        appDelegate.lifecycleStore = initialLifecycle
         let badge = badgeWindowController
         initialController.setSharingBadgeObserver { [weak initialController] visible, isViewOnly in
             badge.update(
@@ -371,23 +394,20 @@ struct VetroHostApp: App {
     }
 
     var body: some Scene {
+        @Bindable var door = appDelegate.settingsDoor
         MenuBarExtra {
             HostMenuBarView(
                 controller: controller,
                 lifecycleStore: lifecycleStore,
-                settingsRoute: $settingsRoute
+                settingsRoute: $door.route
             )
         } label: {
-            if controller.isSharingBadgeVisible {
-                Label("Vetro for Mac", systemImage: "record.circle.fill")
-            } else {
-                Image(nsImage: Self.menuMark).accessibilityLabel("Vetro for Mac")
-            }
+            HostMenuBarLabel(controller: controller, door: door)
         }
         .menuBarExtraStyle(.window)
 
         Window("Vetro for Mac Settings", id: HostSettingsView.windowID) {
-            HostSettingsView(controller: controller, lifecycleStore: lifecycleStore, route: $settingsRoute)
+            HostSettingsView(controller: controller, lifecycleStore: lifecycleStore, route: $door.route)
         }
         .defaultSize(width: 880, height: 680)
         .windowResizability(.contentMinSize)

@@ -18,13 +18,13 @@ extension HostFunction {
     static let all = remoteAccess + devices + approvals + general + permissions
 
     private static let remoteAccess = [
-        sharing, viewOnly, copyAddress, tailscaleAccount, macName, allowOthers, cloudflareTunnel, quickTunnel
+        sharing, viewOnly, stayAwake, copyAddress, tailscaleAccount, macName, allowOthers, cloudflareTunnel, quickTunnel
     ]
     private static let devices = [pairDevice, revokeDevice]
     private static let approvals = [phoneApproval, phoneAlerts, screenSteps, agentCommands]
     private static let general = [macAppUpdate, updateChannel, startWithMac, blackScreens, sessionEnd, licenses]
     private static let permissions = [
-        screenRecording, accessibility, appManagement, fullDiskAccess, unlockWithIPhone, gestureShortcuts
+        screenRecording, accessibility, localNetwork, appManagement, fullDiskAccess, unlockWithIPhone, gestureShortcuts
     ]
 
     static let sharing = HostFunction(
@@ -40,6 +40,14 @@ extension HostFunction {
         title: "View-Only",
         sentence: "Phones can watch this Mac but cannot control it.",
         words: ["Control", "Input"]
+    )
+    static let stayAwake = HostFunction(
+        id: "stayAwake",
+        pane: .remoteAccess,
+        title: "Stay Awake for Your Phone",
+        sentence: "While this Mac has power, it does not fall asleep by itself, so your phone can reach it. The screen "
+            + "still turns off, and the lock still works. On a MacBook, leave the lid open.",
+        words: ["Sleep", "Awake", "Power", "Energy"]
     )
     static let copyAddress = HostFunction(
         id: "copyAddress",
@@ -182,6 +190,13 @@ extension HostFunction {
         title: "Accessibility",
         sentence: "Sends your taps and keys to this Mac, and finds the menu commands that you search.",
         words: ["Privacy", "Control"]
+    )
+    static let localNetwork = HostFunction(
+        id: "localNetwork",
+        pane: .permissions,
+        title: "Local Network",
+        sentence: "Lets your phone find this Mac on your Wi-Fi.",
+        words: ["Privacy", "Wi-Fi", "Bonjour"]
     )
     static let appManagement = HostFunction(
         id: "appManagement",

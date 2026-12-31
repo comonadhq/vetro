@@ -1,0 +1,134 @@
+import SwiftUI
+
+private let palette = KitPalette.standard
+
+struct SetupExplainCodePage: View {
+    let controller: HostSessionController
+
+    var body: some View {
+        SetupStage(
+            title: HostSetupPage.explainCode.title,
+            text: "macOS can ask about your local network now. Choose Allow, so your phone can find this Mac on your "
+                + "Wi-Fi."
+        ) {
+            SetupWayDrawing(way: .wifi, isReady: true)
+            SetupSkippedLines(controller: controller)
+        } quiet: {
+            EmptyView()
+        } primary: {
+            Button("Show the Code") {
+                Task { await controller.showCodeInSetup() }
+            }
+            .buttonStyle(.kit(.prominent))
+            .keyboardShortcut(.defaultAction)
+        }
+    }
+}
+
+struct SetupScanPage: View {
+    static let networkQuestion = "macOS asks about your local network. Choose Allow, so your phone can find this Mac."
+    static let questionTime: Duration = .seconds(8)
+
+    let controller: HostSessionController
+    @State private var request = PairingCodeRequest()
+    @State private var hasWaitedForTheAnswer = false
+
+    var body: some View {
+        SetupStage(title: HostSetupPage.scan.title) {
+            SetupSkippedLines(controller: controller)
+            if controller.shownDevices.isReadable {
+                PairingCodeColumns(controller: controller, request: $request, networkQuestion: question)
+            } else {
+                KitErrorText(text: controller.emptyDevicesLine)
+            }
+        } quiet: {
+            EmptyView()
+        } primary: {
+            EmptyView()
+        }
+        .keepsPairingCode(of: controller, request: $request)
+        .onDisappear {
+            Task { await controller.endSharingSetupWork(.pairing) }
+        }
+        .task {
+            try? await Task.sleep(for: Self.questionTime)
+            hasWaitedForTheAnswer = !Task.isCancelled
+        }
+    }
+
+    private var question: String? {
+        let isOpen = controller.enableBonjour && [.unknown, .waiting].contains(controller.sharing.localNetwork)
+        return isOpen && !hasWaitedForTheAnswer ? Self.networkQuestion : nil
+    }
+}
+
+struct SetupSkippedLines: View {
+    let controller: HostSessionController
+
+    var body: some View {
+        let facts = controller.setupFacts
+        if facts.screen != .allowed {
+            SetupCautionLine(text: "Your phone will connect but show no picture.", action: "Allow It Now") {
+                controller.returnInSetup(to: .screenRecording)
+            }
+        }
+        if facts.control != .allowed {
+            SetupCautionLine(
+                text: facts.control == .someApps
+                    ? "Your phone can control only some apps."
+                    : "Your phone can only watch.",
+                action: "Allow It Now"
+            ) {
+                controller.returnInSetup(to: .accessibility)
+            }
+        }
+    }
+}
+
+struct SetupTryItPage: View {
+    let controller: HostSessionController
+
+    var body: some View {
+        SetupStage(
+            title: HostSetupPage.tryIt.title,
+            text: "Your Mac is on your phone now. Vetro does not keep this text."
+        ) {
+            PairingPracticeField()
+        } quiet: {
+            EmptyView()
+        } primary: {
+            Button("Next") { controller.sharing.setup.hasPracticed = true }
+                .buttonStyle(.kit(.prominent))
+        }
+    }
+}
+
+struct PairingPracticeField: View {
+    static let firstLine = "Hello from your phone."
+    static let text = ([
+        firstLine,
+        "Tap here and type your name.",
+        "",
+        "Scroll down with two fingers.",
+        "Drag over this line to select it.",
+        ""
+    ] + (1 ... 24).map { "Line \($0). Scroll on." } + ["", "This is the end. Now scroll up again."])
+        .joined(separator: "\n")
+
+    @State private var text = Self.text
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        TextEditor(text: $text)
+            .font(.title2)
+            .foregroundStyle(palette.textPrimary.color)
+            .scrollContentBackground(.hidden)
+            .padding(10)
+            .frame(height: 230)
+            .background(palette.card.color, in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
+            .focused($isFocused)
+            .accessibilityLabel("Practice Field")
+            .accessibilityIdentifier("host.practiceField")
+            .onAppear { isFocused = true }
+    }
+}

@@ -15,7 +15,7 @@ struct HostPermissionsPaneTests: CleanupScanReading {
     func uncheckedPermissionIsNotAllowed() throws {
         let controller = try makeDeniedHost()
 
-        #expect(HostPermission.allCases.map(controller.permissionStateWord) == ["Not Checked", "Not Checked"])
+        #expect(HostPermission.allCases.allSatisfy { controller.permissionStateWord($0) == "Not Checked" })
     }
 
     @Test("Opening the Permissions pane reads each permission from macOS")
@@ -33,10 +33,13 @@ struct HostPermissionsPaneTests: CleanupScanReading {
         defer { window.orderOut(nil) }
 
         try await waitUntilMain {
-            HostPermission.allCases.map(controller.permissionStateWord) == ["Not Allowed", "Not Allowed"]
+            HostPermission.allCases.map(controller.permissionStateWord)
+                == ["Not Allowed", "Not Allowed", "Not Checked"]
         }
 
-        #expect(HostPermission.allCases.map(controller.permissionStateWord) == ["Not Allowed", "Not Allowed"])
+        #expect(controller.permissionLine(.screenRecording).hasPrefix("A phone sees no screen."))
+        #expect(controller.permissionLine(.accessibility).hasPrefix("A phone can only watch."))
+        #expect(controller.permissionLine(.localNetwork) == HostFunction.localNetwork.sentence)
     }
 
     @Test("Permissions pane shows App Management row with Privacy and Security button")
@@ -81,8 +84,8 @@ struct HostPermissionsPaneTests: CleanupScanReading {
 
         #expect(!skipped.isEmpty)
         #expect(skipped.map(\.kind) == CleanupAccess.ownFolders.skippedKinds)
-        #expect(PermissionsPane.limitsWithNoPermission.hasSuffix(
-            "Without Full Disk Access, Free Up Space skips \(skipped.count) of \(groups.count) groups."
+        #expect(PermissionsPane.diskAccessLine.hasSuffix(
+            "Without it, Free Up Space skips \(skipped.count) of \(groups.count) groups."
         ))
     }
 

@@ -6,16 +6,24 @@ This document gives the one place of each function in Vetro for Mac, and the rul
 
 | Place | Functions |
 |---|---|
-| Remote Access | Sharing, View-Only, Remote Address, Tailscale Account, Mac Name, Allow Other People, Cloudflare Tunnel, Quick Tunnel |
+| Remote Access | Sharing, View-Only, Stay Awake for Your Phone, Remote Address, Tailscale Account, Mac Name, Allow Other People, Cloudflare Tunnel, Quick Tunnel |
 | Devices | Pair Device, Paired Devices |
 | Approvals | Ask on Your Phone, Alert My Phone (only in a build with alerts), Find a Step on the Screen, Commands of Claude Code |
 | General | Updates, Update Channel, Start With the Mac, Black Screens in a Session, When a Session Ends, Open-Source Licenses |
-| Permissions | Screen Recording, Accessibility, App Management, Full Disk Access, Unlock With iPhone, Gesture Shortcuts |
+| Permissions | Screen Recording, Accessibility, Local Network, App Management, Full Disk Access, Unlock With iPhone, Gesture Shortcuts |
 
 - `HostFunction` holds the pane, the name, the sentence and the search words of each function (`apps/HostMac/UI/Settings/HostFunction.swift`).
 - `Black Screens in a Session` shows only with its key (`docs/reference/b22-s4-black-screens-contract.md`). Without the key, the search does not find it.
 - `home(_:)` marks the one row of a function. `HostFunctionTests` counts the marks in the sources and finds each start call in one file.
-- The first setup shows Start With the Mac and Share by Itself one time, before the window has panes. It is not a second home. After an update, a paired phone can connect before the setup. The setup then also shows the row of View-Only (`ViewOnlyRow`).
+- The setup window shows the start with the Mac and Stay Awake one time. It is not a second home. After an update, a paired phone can connect before the setup. The setup then also shows the row of View-Only (`ViewOnlyRow`). The Settings window stays open for the person during the setup.
+
+## Remote Access
+
+- The pane has the Sharing card, then "Ways to This Mac" with one drawing and three rows: Wi-Fi, Tailscale and Cloudflare. Only Tailscale can have a blue button.
+- Remote Address, Mac Name and Allow Other People need a Tailscale sign-in. They are below Tailscale Options after it. Before it, a search for one of them marks the Tailscale row.
+- When other people can connect, Tailscale Options stays open.
+- Set Up for Cloudflare opens a sheet with the sign-in, the tunnel token and Quick Tunnel. The fields for the protection are its second step.
+- A tunnel with no Cloudflare Access keeps its warning on the pane.
 
 Add a function in three steps:
 
@@ -51,8 +59,8 @@ Add a function in three steps:
 ## Limits
 
 - Vetro for Mac is in English only.
-- A function that cannot work now keeps its row, and the row gives the next step. `remoteSetupNextStep` gives the step for the rows that need Tailscale. It agrees with the row of the Tailscale Account. The Mac has no list of reasons, because it has no Session of its own.
-- The sign-in button keeps the text "Sign in to your tailnet", because the owner chose it until Tailscale answers on brand text (`B10` D19).
+- A function that cannot work now keeps its row, and the row gives the next step. The three rows that need Tailscale are the exception. `remoteSetupNextStep` gives the step for the rows that need Tailscale. It agrees with the row of the Tailscale Account. The Mac has no list of reasons, because it has no Session of its own.
+- The sign-in button says "Sign In to Tailscale" as plain text with no logo. The line "Vetro is not made by Tailscale." is near it.
 - No person who does not know Vetro used the new places yet.
 
 ## Acceptance criteria
@@ -71,7 +79,7 @@ Add a function in three steps:
 | MACHOME-1 | `host-function-one-home` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-2 | `host-function-search` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-3 | `host-menu-links` | `apps/HostMacTests/HostFunctionTests.swift` |
-| MACHOME-3 | `host-setup-view-only`, `host-setup-shows-row` | `apps/HostMacTests/HostSetupViewTests.swift` |
+| MACHOME-3 | `host-setup-view-only` | `apps/HostMacTests/HostSetupTests.swift` |
 | MACHOME-4 | `host-pair-route` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-5 | `host-problem-text`, `host-internal-names` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-5 | `host-tunnel-causes`, `host-tunnel-address`, `host-tunnel-token`, `host-tunnel-command`, `host-tunnel-stop` | `apps/HostMacTests/HostErrorPlacementTests.swift` |

@@ -52,7 +52,10 @@ enum PairDeviceFixture: View {
             screenRecordingChecker: StubScreenRecordingChecker(granted: self != .missingPermission)
         )
         host.isHosting = true
+        host.sharing.setup.isOpen = false
         host.sharing.devices = .loaded(count: 1)
+        host.accessibilityPermission = .allowed
+        host.screenRecordingPermission = self == .missingPermission ? .notAllowed : .allowed
         host.listeningPort = 47800
         host.tailscaleRoute = try .tailnet(TailnetRoute(magicDNSName: Self.macName))
         host.tailscaleStableNodeID = try TailnetStableNodeID(validating: Self.nodeID)

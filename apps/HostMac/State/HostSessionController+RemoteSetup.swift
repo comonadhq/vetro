@@ -5,6 +5,7 @@ import TransportCore
 extension HostSessionController {
     static let tailnetAdminConsoleURL = URL(string: "https://login.tailscale.com/admin/machines")
     static let remoteSetupPingInterval: Duration = .seconds(30)
+    static let tailscaleStartTime: Duration = .seconds(20)
 
     var tailnetDeviceAdminURL: URL? {
         let nodeName = remoteSetup.nodeState.runningNode?.nodeName
@@ -130,6 +131,7 @@ extension HostSessionController {
         let wasRunning = remoteSetup.nodeState.runningNode != nil
         remoteSetup.nodeState = state.expiredWhenSignInIsStored(tailnetSettings.hasStoredSignIn)
         openPendingSignInURLIfVisible()
+        followTailscaleWait()
         if isHosting {
             applyTailnetAdvert(state.runningNode)
         }
@@ -143,8 +145,30 @@ extension HostSessionController {
         }
     }
 
+    func followTailscaleWait() {
+        let isOnTheWay = switch remoteSetup.nodeState {
+        case .stopped, .starting: true
+        case .signedOut, .awaitingLogin, .awaitingApproval, .running, .failed: false
+        }
+        guard isHosting, tailnetSettings.hasStoredSignIn, isOnTheWay else {
+            tailscaleWaitTask?.cancel()
+            tailscaleWaitTask = nil
+            remoteSetup.hasStalled = false
+            return
+        }
+        guard tailscaleWaitTask == nil else {
+            return
+        }
+        tailscaleWaitTask = Task { [weak self, remoteSetupClock] in
+            guard await (try? remoteSetupClock.sleep(for: Self.tailscaleStartTime)) != nil else {
+                return
+            }
+            self?.remoteSetup.hasStalled = true
+        }
+    }
+
     func remoteSetupDidOpen() async {
-        remoteSetup.isWindowVisible = true
+        remoteSetup.visiblePages += 1
         openPendingSignInURLIfVisible()
         if sharing.isManaged {
             await beginSharingSetupWork(.remoteAccess)
@@ -152,7 +176,7 @@ extension HostSessionController {
         if let savedPeers = try? await peerStore.loadPeers() {
             pairedPeers = savedPeers
         }
-        guard remoteSetup.isWindowVisible, remoteSetupWatch == nil, hostTailnet != nil else {
+        guard remoteSetup.isPageVisible, remoteSetupWatch == nil, hostTailnet != nil else {
             return
         }
         remoteSetupWatch = Task { await followPairedClientPaths() }
@@ -169,7 +193,10 @@ extension HostSessionController {
     }
 
     func remoteSetupDidClose() async {
-        remoteSetup.isWindowVisible = false
+        remoteSetup.visiblePages = max(0, remoteSetup.visiblePages - 1)
+        guard !remoteSetup.isPageVisible else {
+            return
+        }
         await endRemoteAccessSetupIfDone()
         let watch = remoteSetupWatch
         remoteSetupWatch = nil
@@ -208,7 +235,7 @@ extension HostSessionController {
     }
 
     func keepPairingOfferFresh(preferredMode: PairingChannelMode? = nil) async throws {
-        while !Task.isCancelled, isHosting, !hasPairedNewDevice, activeSessionID == nil {
+        while !Task.isCancelled, canShowPairingCode {
             let mode = preferredMode ?? activePairingOffer?.mode ?? .qrCode
             let current = try activePairingOffer.flatMap { offer in
                 try offer.mode == mode && isPairingOfferCurrent(offer) ? offer : nil
@@ -224,11 +251,15 @@ extension HostSessionController {
             do {
                 repeat {
                     try await Task.sleep(for: .seconds(1))
-                } while shown.ticket.secondsLeft(nowUnixSeconds: clock()) > 0
+                } while canShowPairingCode && shown.ticket.secondsLeft(nowUnixSeconds: clock()) > 0
             } catch {
                 return
             }
         }
+    }
+
+    private var canShowPairingCode: Bool {
+        isHosting && !hasPairedNewDevice && activeSessionID == nil
     }
 
     private func beginNextPairing(mode: PairingChannelMode) async throws -> ActivePairingOffer? {
@@ -365,7 +396,7 @@ extension HostSessionController {
     }
 
     private func openPendingSignInURLIfVisible() {
-        guard remoteSetup.isWindowVisible,
+        guard remoteSetup.isPageVisible,
               case let .awaitingLogin(signInURL, reason) = remoteSetup.nodeState,
               remoteSetup.signInPage.opensByItself(signInURL, reason: reason),
               case let .success(approved) = checkSignInApprovalURL(signInURL.absoluteString)

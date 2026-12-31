@@ -102,22 +102,25 @@ struct HostFunctionTests {
 
 struct HostSources {
     static let startCalls: [String: Set<String>] = [
-        "turnSharingOff(": ["RemoteAccessPane.swift", "HostSetupView.swift"],
+        "turnSharingOff(": ["RemoteAccessPane.swift"],
         "turnSharingOn(": ["HostConnectStatusView.swift"],
-        "performRemoteSetupAction(.startHosting": ["RemoteAccessPane.swift", "PairDeviceSheet.swift"],
-        "setLaunchAtStartup(": ["GeneralPane.swift", "HostSetupView.swift"],
-        "selectTailscalePolicyMode(": ["RemoteAccessPane.swift"],
-        "applyTailscalePeerPolicyDraft(": ["RemoteAccessPane.swift"],
-        "startCloudflareNamedTunnel(": ["HostCloudflareSectionView.swift"],
+        "performRemoteSetupAction(.startHosting": [
+            "RemoteAccessPane.swift", "PairDeviceSheet.swift", "SetupWaysPage.swift"
+        ],
+        "setLaunchAtStartup(": ["GeneralPane.swift"],
+        "setStaysAwake(": ["RemoteAccessPane.swift", "SetupWaysPage.swift"],
+        "selectTailscalePolicyMode(": ["TailscaleAccessGroup.swift"],
+        "applyTailscalePeerPolicyDraft(": ["TailscaleAccessGroup.swift"],
+        "startCloudflareNamedTunnel(": ["CloudflareSetupSheet.swift"],
         "startSavedCloudflareTunnel(": ["HostCloudflareSectionView.swift"],
         "turnTunnelOff(": ["HostCloudflareSectionView.swift"],
-        "applyCloudflareAccessPolicy(": ["HostCloudflareSectionView.swift"],
+        "applyCloudflareAccessPolicy(": ["CloudflareSetupSheet.swift"],
         "setViewOnly(": ["RemoteAccessPane.swift"],
-        "setAllowsOtherTailnetPeers(": ["RemoteAccessPane.swift"],
-        "renameTailnetNode(": ["TailnetGroup.swift"],
+        "setAllowsOtherTailnetPeers(": ["TailscaleAccessGroup.swift"],
+        "renameTailnetNode(": ["RemoteAccessPane.swift"],
         "confirmTailnetSignOut(": ["TailnetGroup.swift"],
-        "setQuickTunnelEnabled(": ["HostCloudflareSectionView.swift"],
-        "signInToCloudflare(": ["HostCloudflareSectionView.swift"],
+        "setQuickTunnelEnabled(": ["CloudflareSetupSheet.swift"],
+        "signInToCloudflare(": ["CloudflareSetupSheet.swift"],
         "revokePeer(": ["DevicesPane.swift"],
         "sendTestApproval(": ["ApprovalsPane.swift"],
         "controller.turnAlerts": ["ApprovalsPane.swift"],
@@ -178,15 +181,13 @@ struct HostSources {
 }
 
 extension HostSources {
-    private static let shownTexts: Set = ["Sign in to your tailnet"]
-
     var internalWords: [String] {
         let words = /\b(?:[Tt]ailnet|Client|cloudflared|handshake|payload|endpoint|app bundle|API token|feed URL)\b/
         return files.flatMap { file, source in
             source.split(separator: "\n").filter { !$0.contains("words: [") }
                 .flatMap { $0.matches(of: /"((?:[^"\\]|\\.)*)"/) }
                 .map { String($0.1) }
-                .filter { $0.contains(" ") && !Self.shownTexts.contains($0) && $0.firstMatch(of: words) != nil }
+                .filter { $0.contains(" ") && $0.firstMatch(of: words) != nil }
                 .map { "\(file): \($0)" }
         }
         .sorted()
@@ -196,7 +197,11 @@ extension HostSources {
 private extension HostSettingsPane {
     var files: Set<String> {
         switch self {
-        case .remoteAccess: ["RemoteAccessPane.swift", "TailnetGroup.swift", "HostCloudflareSectionView.swift"]
+        case .remoteAccess:
+            [
+                "RemoteAccessPane.swift", "TailnetGroup.swift", "TailscaleAccessGroup.swift",
+                "HostCloudflareSectionView.swift", "CloudflareSetupSheet.swift"
+            ]
         case .devices: ["DevicesPane.swift"]
         case .approvals: ["ApprovalsPane.swift", "AskSection.swift", "AgentHookSection.swift"]
         case .general: ["GeneralPane.swift", "BlackScreensSection.swift", "SessionEndSection.swift"]

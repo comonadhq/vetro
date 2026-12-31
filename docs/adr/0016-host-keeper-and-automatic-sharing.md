@@ -5,6 +5,7 @@ Date: 2026-12-24
 Ticket: #261
 Supersedes: none
 Amends: none
+Amended by: 0035
 
 ## Context
 
@@ -70,3 +71,5 @@ law  L2 SS2 a pass with no device and no setup work stops the listener   check: 
 > Amended 2026-12-25: `VetroKeeper` has a third job (`B22/S4`). The Mac app starts it as a child process with the arguments `black-screens <displayID>`. It then shows a black window on each Mac screen and ends when its pipe closes. The two other jobs do not change.
 
 > Amended 2026-12-31: While the Host shares on the local network, Bonjour advertises the Mac's name and identifier so nearby devices can discover it (`docs/reference/b06-s6-release-security-audit.md` finding 10). Other devices on the same local network can see that name and identifier, while Noise still refuses every unpaired device and pairing requires local approval on the Mac.
+
+> Amended 2026-12-31: ADR 0035 replaces the setup screen of D1. The click on Show the Code turns sharing on, and only Done ends the setup. `VetroKeeper` has two more jobs: `screen-access` reads the screen permission of a new start, and `reopen <path>` opens the Mac app after its own restart. The login item starts the helper with no argument, so its watch does not change.

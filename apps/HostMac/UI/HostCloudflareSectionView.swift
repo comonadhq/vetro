@@ -5,49 +5,28 @@ import TransportCore
 private let palette = KitPalette.standard
 
 struct HostCloudflareSectionView: View {
-    @Bindable var controller: HostSessionController
-    @State private var showManualSetup = false
-    @State private var showAccessPolicyEditor = false
+    let controller: HostSessionController
+    var openSetup: (CloudflareSetupPage) -> Void = { _ in }
 
     var body: some View {
         let confirmation = controller.cloudflareState.signOutConfirmation
-        KitSectionHeader(title: "Cloudflare")
-        KitCard {
-            if let prompt = controller.cloudflareState.pendingQuickTunnelApproval {
-                PairingApprovalRow(approval: .quickTunnel(prompt), controller: controller)
-            }
-            statusRow(confirmation: confirmation)
-            if let confirmation {
-                signOutConfirmationRow(confirmation)
-            }
-            if let message = controller.errorMessage(in: .tunnel) {
-                KitErrorText(text: message)
-                    .padding(.horizontal, KitMetrics.rowInset)
-                    .padding(.vertical, 10)
-            }
-            if controller.isHosting {
-                if let route = controller.cloudflareState.activeRoute {
-                    activeRouteRow(route.canonicalString)
-                }
-                accessGuidanceRows
-            }
-            quickTunnelToggleRow
-            if controller.isHosting, showManualSetup {
-                manualTunnelForm
-            }
+        if let prompt = controller.cloudflareState.pendingQuickTunnelApproval {
+            PairingApprovalRow(approval: .quickTunnel(prompt), controller: controller)
         }
-        footerView
-    }
-
-    @ViewBuilder private var footerView: some View {
-        if !controller.isHosting {
-            if controller.isCloudflareSignInAvailable, controller.canSetUpRemoteAccess {
-                KitFooter(
-                    text: "\(HostFunction.cloudflareTunnel.sentence) Vetro keeps no Cloudflare password."
-                )
-            } else {
-                KitFooter(text: "Start sharing to use a tunnel.")
+        statusRow(confirmation: confirmation)
+        if let confirmation {
+            signOutConfirmationRow(confirmation)
+        }
+        if let message = controller.errorMessage(in: .tunnel) {
+            KitErrorText(text: message)
+                .padding(.horizontal, KitMetrics.rowInset)
+                .padding(.vertical, 10)
+        }
+        if controller.isHosting {
+            if let route = controller.cloudflareState.activeRoute {
+                activeRouteRow(route.canonicalString)
             }
+            accessGuidanceRows
         }
     }
 
@@ -61,18 +40,20 @@ struct HostCloudflareSectionView: View {
             || (controller.isCloudflareSignInAvailable && controller.cloudflareState.activeRoute == nil)
         let subtitle: String = if showsSavedStopped, let savedSummary {
             "Stopped · \(savedSummary.hostname)"
+        } else if isTokenTunnelStopped {
+            ["Stopped", controller.cloudflareState.namedHostname].filter { !$0.isEmpty }.joined(separator: " · ")
+        } else if isNotSetUp {
+            "Your phone reaches this Mac from anywhere, on your own web address."
         } else if showsSignInSubtitle {
             step.line
         } else {
             controller.cloudflareState.statusSummary
         }
-        let canShowManualConfigure = controller.isHosting && !step.showsProgress
-            && !isSignedInRunning
         return KitRow(
             glyph: statusGlyph,
-            title: HostFunction.cloudflareTunnel.title,
+            title: "Cloudflare",
             subtitle: subtitle,
-            isSubtitleMonospaced: !showsSignInSubtitle && !showsSavedStopped
+            isSubtitleMonospaced: !showsSignInSubtitle && !showsSavedStopped && !isTokenTunnelStopped
         ) {
             HStack(spacing: 8) {
                 if step.showsProgress {
@@ -82,15 +63,24 @@ struct HostCloudflareSectionView: View {
                 if confirmation == nil {
                     signInControls
                 }
-                if canShowManualConfigure {
-                    Button(showManualSetup ? "Hide" : "Configure") {
-                        showManualSetup.toggle()
-                    }
-                    .buttonStyle(.kit())
+                if !step.showsProgress, !isSignedInRunning {
+                    Button("Set Up…") { openSetup(.choose) }
+                        .buttonStyle(.kit())
+                        .disabled(!controller.canSetUpRemoteAccess)
                 }
             }
         }
         .home(.cloudflareTunnel)
+    }
+
+    private var isNotSetUp: Bool {
+        controller.cloudflareState.signInState == .signedOut && controller.cloudflareState.activeRoute == nil
+            && !controller.hasSavedLocalCloudflareTunnel && !controller.cloudflareState.ownsNamedTunnel
+    }
+
+    private var isTokenTunnelStopped: Bool {
+        controller.cloudflareState.signInState == .signedOut && controller.cloudflareState.activeRoute == nil
+            && controller.cloudflareState.ownsNamedTunnel
     }
 
     private var isSignedInRunning: Bool {
@@ -113,13 +103,7 @@ struct HostCloudflareSectionView: View {
                     Button(isFailed ? "Retry" : "Start Tunnel") {
                         Task { await controller.startSavedCloudflareTunnel() }
                     }
-                    .buttonStyle(.kit(.prominent))
-                    .disabled(!controller.canSetUpRemoteAccess)
-                } else if controller.isCloudflareSignInAvailable {
-                    Button(controller.cloudflareSetupStep.primaryAction?.title ?? "Sign in to Cloudflare") {
-                        Task { await controller.signInToCloudflare() }
-                    }
-                    .buttonStyle(.kit(.prominent))
+                    .buttonStyle(.kit())
                     .disabled(!controller.canSetUpRemoteAccess)
                 }
             }
@@ -171,69 +155,26 @@ struct HostCloudflareSectionView: View {
     }
 
     @ViewBuilder private var accessGuidanceRows: some View {
-        if case let .running(summary) = controller.cloudflareState.signInState {
-            if !summary.accessConfigured {
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "shield.lefthalf.filled", tint: .caution),
-                    title: "Protect With Cloudflare Access",
-                    subtitle: "Create an Access app for \(summary.hostname) in Cloudflare. Then paste its values here."
-                ) {
-                    Button("Open Dashboard") {
-                        controller.openCloudflareAccessDashboard()
-                    }
+        if controller.cloudflareState.hasUnprotectedTunnel {
+            KitRow(
+                glyph: KitRowGlyph(systemImage: "shield.lefthalf.filled", tint: .caution),
+                title: "Protect With Cloudflare Access",
+                subtitle: "Each person who knows the address can reach the door of this Mac. Only your paired phones "
+                    + "can open it."
+            ) {
+                Button("Protect…") { openSetup(.protect) }
                     .buttonStyle(.kit())
-                }
-                accessPolicyForm
-            } else {
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "checkmark.shield.fill", tint: .green),
-                    title: "Cloudflare Access",
-                    subtitle: "Protected · \(controller.cloudflareState.accessTeamDomain)"
-                ) {
-                    Button(showAccessPolicyEditor ? "Hide" : "Edit") {
-                        showAccessPolicyEditor.toggle()
-                    }
+            }
+        } else if case .cloudflareNamedTunnel = controller.cloudflareState.activeRoute {
+            KitRow(
+                glyph: KitRowGlyph(systemImage: "checkmark.shield.fill", tint: .green),
+                title: "Cloudflare Access",
+                subtitle: "Protected · \(controller.cloudflareState.accessTeamDomain)"
+            ) {
+                Button("Edit…") { openSetup(.protect) }
                     .buttonStyle(.kit())
-                }
-                if showAccessPolicyEditor {
-                    accessPolicyForm
-                }
             }
         }
-    }
-
-    private var accessPolicyForm: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            TextField(
-                "Team Domain (team.cloudflareaccess.com)",
-                text: $controller.cloudflareState.accessTeamDomain
-            )
-            TextField("Application Audience (AUD) Tag", text: $controller.cloudflareState.accessAudience)
-            TextField(
-                "Allowed Emails (optional), with commas between them",
-                text: $controller.cloudflareState.accessAllowedEmails
-            )
-            HStack {
-                Spacer()
-                Button("Save Protection") {
-                    Task {
-                        do {
-                            try await controller.applyCloudflareAccessPolicy()
-                            showAccessPolicyEditor = false
-                        } catch {}
-                    }
-                }
-                .buttonStyle(.kit(.prominent))
-                .disabled(
-                    controller.cloudflareState.accessTeamDomain.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        || controller.cloudflareState.accessAudience
-                        .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                )
-            }
-        }
-        .textFieldStyle(.roundedBorder)
-        .padding(.horizontal, KitMetrics.rowInset)
-        .padding(.vertical, 10)
     }
 }
 
@@ -262,55 +203,6 @@ private extension HostCloudflareSectionView {
                 .buttonStyle(.kit(.destructive))
             }
         }
-        .padding(.horizontal, KitMetrics.rowInset)
-        .padding(.vertical, 12)
-    }
-
-    var quickTunnelToggleRow: some View {
-        KitRow(
-            title: HostFunction.quickTunnel.title,
-            subtitle: controller.canSetUpRemoteAccess ? HostFunction.quickTunnel.sentence : "Start sharing first."
-        ) {
-            Toggle(
-                HostFunction.quickTunnel.title,
-                isOn: Binding(
-                    get: { controller.cloudflareState.isQuickTunnelEnabled },
-                    set: { enabled in
-                        Task { _ = try? await controller.setQuickTunnelEnabled(enabled) }
-                    }
-                )
-            )
-            .toggleStyle(.switch)
-            .labelsHidden()
-            .disabled(!controller.isHosting)
-        }
-        .home(.quickTunnel)
-    }
-
-    var manualTunnelForm: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            TextField("Address (mac.example.com)", text: $controller.cloudflareState.namedHostname)
-            SecureField("Tunnel Token", text: $controller.cloudflareState.tunnelTokenDraft)
-            TextField("Team Domain (optional)", text: $controller.cloudflareState.accessTeamDomain)
-            TextField("Application Audience (AUD) Tag (optional)", text: $controller.cloudflareState.accessAudience)
-            TextField(
-                "Allowed Emails (optional), with commas between them",
-                text: $controller.cloudflareState.accessAllowedEmails
-            )
-            HStack {
-                Spacer()
-                Button("Start Tunnel") {
-                    Task { _ = try? await controller.startCloudflareNamedTunnel() }
-                }
-                .buttonStyle(.kit(.prominent))
-                .disabled(
-                    controller.cloudflareState.namedHostname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        || controller.cloudflareState.tunnelTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-                        .isEmpty
-                )
-            }
-        }
-        .textFieldStyle(.roundedBorder)
         .padding(.horizontal, KitMetrics.rowInset)
         .padding(.vertical, 12)
     }

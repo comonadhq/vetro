@@ -40,12 +40,12 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D25.
 
 ## Practice field on the Mac
 
-- After a pairing, Pair Device shows a large text field with 30 lines. It takes the click, the letters, the scroll and the drag (`PairDeviceSheet`).
+- In the first Session, the setup and Pair Device show a large text field with 30 lines or more. It takes the click, the letters, the scroll and the drag (`PairingPracticeField`). With no Session, the Mac says to finish on the phone.
 - Vetro does not save the text.
 
 ## Limits
 
-- The Mac field is on the display that shows the Pair Device window. With 2 displays, the phone can show the other one.
+- The Mac field is on the display that shows the window of Vetro. With 2 displays, the phone can show the other one.
 - An earlier version of the Mac app has no practice field. The practice still works there.
 - Nobody walked the practice with a new person yet.
 
@@ -55,7 +55,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D25.
 - Given the card, then the Mac gets the same input as without it [criterion:PRACTICE-2].
 - Given an ended practice, then no later Session starts it [criterion:PRACTICE-3].
 - Given the first use of a tool after the practice, then its hint shows 1 time [criterion:HINT-1].
-- Given a paired device, then the Mac shows a text field to practice in [criterion:PRACTICE-4].
+- Given a new paired device in its first Session, then the Mac shows a text field to practice in [criterion:PRACTICE-4].
 
 ## Controls
 

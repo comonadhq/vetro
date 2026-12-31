@@ -17,7 +17,7 @@ enum RemoteSetupAction: Equatable, Sendable {
         case .startHosting:
             "Start Sharing"
         case .signIn:
-            "Sign in to your tailnet"
+            "Sign In to Tailscale"
         case .renew:
             "Renew Sign-In"
         case .signInAgain:
@@ -212,10 +212,6 @@ func newTailnetJoin(previous: [PairedPeer], current: [PairedPeer], peerPublicKey
     return previousNodeID == nodeID ? nil : joined
 }
 
-func pairingTicketFractionRemaining(secondsLeft: Int64) -> Double {
-    min(1, Double(secondsLeft) / Double(PairingTicket.defaultTTLSeconds))
-}
-
 extension TailnetNodeState {
     var runningNode: TailnetSelf? {
         guard case let .running(node) = self else {
@@ -306,12 +302,17 @@ func parseTailnetNodeNameDraft(_ draft: String, current: TailnetNodeName) -> Tai
 struct HostRemoteSetupState {
     var nodeState: TailnetNodeState = .stopped
     var status: TailnetNodeStatus?
-    var isWindowVisible = false
+    var visiblePages = 0
+    var hasStalled = false
     var signInPage: TailnetSignInPage = .notAsked
     var lastJoin: TailnetJoin?
     var signOutConfirmation: TailnetSignOutConfirmation?
     var signOutFailure: TailnetSignOutError?
     var signOutsInProgress = 0
+
+    var isPageVisible: Bool {
+        visiblePages > 0
+    }
 
     var runningStatus: TailnetNodeStatus? {
         nodeState.runningNode == nil ? nil : status

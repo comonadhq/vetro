@@ -30,21 +30,10 @@ struct HostSettingsView: View {
     @State private var query = ""
 
     var body: some View {
-        Group {
-            if controller.sharing.wish == .notSet {
-                HostSetupView(
-                    controller: controller,
-                    lifecycleStore: lifecycleStore,
-                    canRegister: HostAppBootstrap.isOnWritableVolume(),
-                    route: $route
-                )
-            } else {
-                settings
-            }
-        }
-        .environment(\.shownHostFunction, $route.shown)
-        .frame(minWidth: 820, minHeight: 560)
-        .tint(KitTint.blue.color)
+        settings
+            .environment(\.shownHostFunction, $route.shown)
+            .frame(minWidth: 820, minHeight: 560)
+            .tint(KitTint.blue.color)
     }
 
     private var settings: some View {
@@ -84,8 +73,17 @@ struct HostSettingsView: View {
                 .navigationTitle(route.pane.title)
         }
         .toolbar(removing: .sidebarToggle)
+        .onChange(of: route.isPairDevicePresented, initial: true) { _, isPresented in
+            if isPresented, controller.setupOwnsPairing {
+                route.isPairDevicePresented = false
+                controller.sharing.setup.services.showWindow()
+            }
+        }
         .sheet(
-            isPresented: $route.isPairDevicePresented,
+            isPresented: Binding(
+                get: { route.isPairDevicePresented && !controller.setupOwnsPairing },
+                set: { route.isPairDevicePresented = $0 }
+            ),
             onDismiss: {
                 Task { await controller.pairDeviceDidClose() }
             },

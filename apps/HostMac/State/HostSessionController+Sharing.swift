@@ -21,6 +21,7 @@ extension HostSessionController {
             return
         }
         sharing.isManaged = true
+        followPowerSource()
         followNetwork(networkPaths)
         if sharing.wish == .off {
             _ = remoteUpdate.relaunchResumeStore.consumeValid(nowUnixSeconds: clock())
@@ -34,6 +35,7 @@ extension HostSessionController {
         sharing.isManaged = false
         sharingRetryTask?.cancel()
         sharingNetworkTask?.cancel()
+        stopFollowingPowerSource()
     }
 
     var canSetUpRemoteAccess: Bool {
@@ -117,18 +119,27 @@ extension HostSessionController {
     }
 
     func noteScreenRecordingRequest() {
-        sharing.hasAskedForScreenRecording = true
-        if sharing.setupWork.contains(.pairing), !hasPairedNewDevice {
-            sharing.settings.setReturnsToPairDevice(true)
+        sharing.setup.hasAskedForScreen = true
+        sharing.settings.setHasAskedForScreen(true)
+        guard !sharing.setup.isOpen else {
+            return
         }
+        let isPairing = sharing.setupWork.contains(.pairing) && !hasPairedNewDevice
+        sharing.settings.setReturnPlace(isPairing ? .pairDevice : .permissions)
     }
 
     func pairDeviceDidClose() async {
         dismissPairingOffer()
         if !pairedPeers.isEmpty {
-            sharing.settings.setReturnsToPairDevice(false)
+            endReturnToPairDevice()
         }
         await endSharingSetupWork(.pairing)
+    }
+
+    func endReturnToPairDevice() {
+        if sharing.settings.returnPlace == .pairDevice {
+            sharing.settings.setReturnPlace(nil)
+        }
     }
 
     func startHostingForRemoteSignIn() async throws {
@@ -146,13 +157,13 @@ extension HostSessionController {
     }
 
     func endRemoteAccessSetupIfDone() async {
-        guard !remoteSetup.isWindowVisible, !isRemoteSignInInProgress else {
+        guard !remoteSetup.isPageVisible, !isRemoteSignInInProgress else {
             return
         }
         await endSharingSetupWork(.remoteAccess)
     }
 
-    private var isRemoteSignInInProgress: Bool {
+    var isRemoteSignInInProgress: Bool {
         guard cloudflareSignInAttemptID == nil else {
             return true
         }
@@ -186,6 +197,7 @@ extension HostSessionController {
     private func setSharingWish(_ wish: SharingWish) {
         sharing.settings.setWish(wish)
         sharing.wish = wish
+        updateAwakeHold()
     }
 
     private func runSharingPass() async {
@@ -223,6 +235,7 @@ extension HostSessionController {
     }
 
     func readPairedDevices() async {
+        defer { updateAwakeHold() }
         do {
             let peers = try await peerStore.loadPeers()
             pairedPeers = peers

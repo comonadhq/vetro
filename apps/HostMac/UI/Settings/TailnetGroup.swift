@@ -25,57 +25,46 @@ struct TailnetGroup: View {
             ? controller.remoteSetupActions.filter { $0 != .startHosting }
             : []
         let confirmation = controller.remoteSetup.signOutConfirmation
-        KitSectionHeader(title: "Tailscale")
-        KitCard {
-            KitRow(glyph: statusGlyph, title: HostFunction.tailscaleAccount.title, subtitle: step.line) {
-                HStack(spacing: 8) {
-                    if step.showsProgress {
-                        ProgressView()
-                            .controlSize(.small)
-                    }
-                    if confirmation == nil {
-                        ForEach(actions, id: \.self) { action in
-                            actionButton(action)
-                        }
+        KitRow(glyph: statusGlyph, title: "Tailscale", subtitle: line(for: step)) {
+            HStack(spacing: 8) {
+                if step.showsProgress {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+                if confirmation == nil {
+                    ForEach(actions, id: \.self) { action in
+                        actionButton(action)
                     }
                 }
             }
-            .home(.tailscaleAccount)
-            if let confirmation {
-                signOutConfirmationRow(confirmation)
-            }
-            if nodeState.runningNode != nil {
-                if let hint = controller.remoteSetupExpiryHint {
-                    KitRow(
-                        glyph: KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .caution),
-                        title: hint.title,
-                        subtitle: "To keep remote access, turn off key expiry for this Mac in the admin console."
-                    ) {
-                        Button(RemoteSetupAction.openAdminConsole.title) {
-                            Task { await controller.performRemoteSetupAction(.openAdminConsole) }
-                        }
-                        .buttonStyle(.kit())
+        }
+        .home(.tailscaleAccount)
+        if let confirmation {
+            signOutConfirmationRow(confirmation)
+        }
+        if nodeState.runningNode != nil {
+            if let hint = controller.remoteSetupExpiryHint {
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .caution),
+                    title: hint.title,
+                    subtitle: "To keep remote access, turn off key expiry for this Mac in the admin console."
+                ) {
+                    Button(RemoteSetupAction.openAdminConsole.title) {
+                        Task { await controller.performRemoteSetupAction(.openAdminConsole) }
                     }
+                    .buttonStyle(.kit())
                 }
             }
-            Group {
-                if let node = nodeState.runningNode {
-                    TailnetNodeNameRow(
-                        current: controller.tailnetNodeNameForRename ?? node.nodeName,
-                        rename: { name in await controller.renameTailnetNode(to: name) }
-                    )
-                } else {
-                    KitRow(title: HostFunction.macName.title, subtitle: controller.remoteSetupNextStep)
-                }
-            }
-            .home(.macName)
         }
-        if !controller.canSetUpRemoteAccess, !controller.tailnetSettings.hasStoredSignIn {
-            KitFooter(text: "Start sharing first, then sign in to Tailscale.")
+    }
+
+    private func line(for step: RemoteSetupStep) -> String {
+        guard step.action == .signIn else {
+            return step.line
         }
-        if let failure = controller.remoteSetup.signOutFailure {
-            KitFooter(text: tailnetSignOutFailureLine(failure))
-        }
+        return controller.canSetUpRemoteAccess
+            ? "Your phone reaches this Mac from anywhere, with your own account."
+            : "Start sharing first, then sign in to Tailscale."
     }
 
     private func actionButton(_ action: RemoteSetupAction) -> some View {
@@ -136,7 +125,7 @@ struct TailnetGroup: View {
     }
 }
 
-private struct TailnetNodeNameRow: View {
+struct TailnetNodeNameRow: View {
     let current: TailnetNodeName
     let rename: @MainActor (TailnetNodeName) async -> Void
 

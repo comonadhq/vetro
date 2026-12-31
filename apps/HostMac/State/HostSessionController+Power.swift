@@ -24,6 +24,8 @@ struct HostPowerState {
     let services: HostPowerServices
     let sessionHold: HostSessionHold
     let sessionEndHold: HostSessionHold
+    let awakeHold: HostAwakeHold
+    let source: any HostPowerSourceObserving
     let powerControlPort: any HostPowerControlPort
     let resourceSampler: any HostResourceSampling
     let sleepObserver: any HostSystemSleepObserving
@@ -57,6 +59,9 @@ struct HostPowerState {
             ?? (enableBonjour ? IOKitPowerAssertionPort() : NoOpPowerAssertionPort())
         sessionHold = HostSessionHold(port: assertionPort)
         sessionEndHold = HostSessionHold(port: assertionPort, assertionName: "Vetro waits to lock this Mac")
+        awakeHold = HostAwakeHold(port: assertionPort)
+        source = services.powerSource
+            ?? (enableBonjour ? SystemPowerSourceObserver() : InertPowerSourceObserver())
         powerControlPort = services.powerControlPort
             ?? (enableBonjour ? SystemHostPowerControlPort() : NoOpHostPowerControlPort())
         resourceSampler = services.resourceSampler

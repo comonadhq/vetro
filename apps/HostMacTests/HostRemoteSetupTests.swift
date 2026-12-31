@@ -102,11 +102,11 @@ struct HostRemoteSetupTests {
         let text = try visibleText(
             of: RemoteAccessPane(controller: controller),
             size: CGSize(width: 700, height: 1100),
-            expecting: ["Start sharing first."]
+            expecting: ["Sharing is off."]
         )
 
-        #expect(text.contains("Start sharing first."))
-        #expect(text.lacks("Sign in to"), "\(text)")
+        #expect(text.contains("Sharing is off."))
+        #expect(text.lacks("Sign In to"), "\(text)")
     }
 
     @Test(

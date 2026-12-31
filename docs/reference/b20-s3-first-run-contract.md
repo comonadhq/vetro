@@ -39,13 +39,17 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 
 ## Pair Device on the Mac
 
-- The sheet names a missing permission above the code: Screen Recording first, then Accessibility. The status line of the window has the same text after a pairing. Before a pairing, it asks for the scan.
-- The button of that line asks macOS for the permission and then opens the right list in System Settings. macOS adds the app to the list only after that request. The Permissions pane uses the same step.
+- The setup window owns the first Pairing (ADR 0035). Pair Device is for each later device and shows the same code page.
+- The code page has the code at the left and three numbered lines at the right. It shows no address and no countdown. The code still changes by itself after 2 minutes.
+- Three quiet questions help: another network, no Vetro on the phone, and no camera.
+- With no camera, the Mac gives Copy Pairing Link for the manual ticket only. The phone and the Mac then show the 6 digits. The link leaves the clipboard when its ticket ends. The single values stay below Type It Instead.
+- The page names a missing permission above the code: Screen Recording first, then control. The status line of the window has the same text after a pairing.
+- The first click for Screen Recording only asks macOS. A later click asks again and opens the list, because macOS asks only one time. The click for control asks and opens the list together. The Permissions pane and Ask use the same steps.
 - On macOS 27.3 the text names the list and the choice for all apps (`docs/reference/accessibility-permission-contract.md`).
-- macOS gives Screen Recording only to a new start of the app. After a request from the open sheet, the next start opens Pair Device one time. The sheet also names the restart.
-- The wish to come back stays after Done, while no device is paired. A new pairing ends it.
+- macOS gives Screen Recording only to a new start of the app. After a request, the next start shows the page that asked, one time: Pair Device, or Permissions when the screen is allowed now. An open setup comes back at each start.
+- The wish to come back to Pair Device stays after Close, while no device is paired. A new pairing ends it.
 - An open sheet does not stop a quit of the Mac app. Without this rule, macOS cannot restart it.
-- After a new device pairs, the sheet says so and makes no new code. Pair Another Device makes one.
+- After a new device pairs, the sheet names it and makes no new code. With no Session it says to finish on the phone, and Pair Another Device makes a new code. In a Session it has the practice field.
 - While a device controls the Mac, no code exists, because the picture of the Session can show the sheet. The sheet names that device, and End Session ends its Session. The next code comes after that.
 - When a Session starts while a code shows, that code ends at once. After the Session, the sheet makes a new code.
 - End Session gives the device the reason that another device takes the Mac. So the Client does not connect again by itself.
@@ -70,7 +74,8 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 - Given a pairing failure, then one plain sentence says what happened and the next step, in 9 languages [criterion:FIRST-WORDS-1].
 - Given a code that needs no check on the Mac, then the phone shows no digits [criterion:FIRST-DIGITS-1].
 - Given a found Mac or an address, then only the scanned code starts a pairing [criterion:FIRST-TRUST-1].
-- Given a Mac with a missing permission, then the sheet names it before the scan [criterion:FIRST-PERMIT-1].
+- Given a Mac with a missing permission, then the page names it before the scan [criterion:FIRST-PERMIT-1].
+- Given a phone with no camera, then the Mac gives one link of a ticket that needs the 6 digits. The link leaves the clipboard with its ticket [criterion:FIRST-LINK-1].
 - Given a paired device, then the Mac counts it and makes 0 new codes until someone asks for one [criterion:FIRST-CODE-1].
 - Given a failed pairing, then the phone sends no code before a tap, unless it waits for Tailscale. The Mac shows a new code [criterion:FIRST-RETRY-1].
 - Given a device that controls the Mac, then the sheet names it and shows no code. After the Session, it shows a new code [criterion:FIRST-BUSY-1].
@@ -90,6 +95,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 | FIRST-DIGITS-1 | `client-code-only-when-asked` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-TRUST-1 | `client-nearby-macs`, `client-pair-address`, `client-pair-address-sheet` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-PERMIT-1 | `host-pair-permission`, `host-pair-permission-ask`, `host-pair-return`, `host-pair-quit` | `apps/HostMacTests/HostPairDeviceSheetTests.swift` |
+| FIRST-LINK-1 | `host-pairing-link`, `host-pair-reach` | `apps/HostMacTests/HostSetupPartsTests.swift` |
 | FIRST-CODE-1 | `host-pair-no-new-code`, `host-pair-status`, `host-pair-late-success` | `apps/HostMacTests/HostPairDeviceSheetTests.swift` |
 | FIRST-RETRY-1 | `client-pair-scan-again`, `client-pair-dead-code` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-RETRY-1 | `client-pair-waiting-camera` | `apps/ClientAppleTests/PairingSheetTests.swift` |
@@ -103,11 +109,11 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 
 | Step | Action | Expected |
 |---|---|---|
-| 1 | Use a Mac with no permission for Vetro and a phone with no Vetro. Install both apps. | The Mac names Screen Recording in Pair Device. |
-| 2 | Click Open System Settings. Switch on Vetro for Mac, and select Quit & Reopen. | macOS lists Vetro for Mac. After the restart, Pair Device opens with a code. |
+| 1 | Use a Mac with no permission for Vetro and a phone with no Vetro. Install both apps. | The setup of the Mac starts with the screen. |
+| 2 | Click Allow Screen Recording. Switch on Vetro for Mac, and select Quit & Reopen. Then allow control and click Show the Code. | After the restart, the setup comes back on its second step. At the end it shows a code. |
 | 3 | Scan the code. A second person counts taps and questions. | With an open plan or a self-build: 3 taps or fewer, 0 questions, and the live picture shows. With no plan, the payment page opens. |
-| 4 | Look at the Mac. | The sheet says that the device is paired. It names the phone, and it shows no code. |
-| 5 | Click Pair Another Device. | The sheet names the first phone and shows no code. |
+| 4 | Look at the Mac. Type a word on the phone. Click Next and Done. | The setup names the phone and shows the practice field. After Done, the window closes. |
+| 5 | Open Pair Device from the menu bar. | The sheet names the first phone and shows no code. |
 | 6 | Click End Session. Scan the new code with a second phone. | The first phone says that another device controls the Mac. The second phone opens its Session. |
 | 7 | Scan the code with the Camera app of a third phone. | Vetro opens its scanner. |
 

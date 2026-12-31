@@ -60,7 +60,7 @@ struct HostTailscaleTests {
         let manualOffer = try await controller.beginPairing(mode: .manualDetails)
         #expect(
             manualOffer.manualCopyableEndpoints == [
-                ManualOfferEndpoint(title: "LAN Address", value: "lan://192.168.1.42:\(port)"),
+                ManualOfferEndpoint(title: "Wi-Fi Address", value: "lan://192.168.1.42:\(port)"),
                 ManualOfferEndpoint(title: "Tailscale Address", value: "ts://studio-vetro.tail1a2b3.ts.net")
             ]
         )

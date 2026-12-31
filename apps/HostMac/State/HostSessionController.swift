@@ -129,6 +129,9 @@ final class HostSessionController {
     @ObservationIgnored var sharingRetryDelay: Duration = .seconds(10)
     @ObservationIgnored var addressCheckDelay: Duration = .seconds(5)
     @ObservationIgnored var sharingNetworkTask: Task<Void, Never>?
+    @ObservationIgnored var localNetworkAnswerTask: Task<Void, Never>?
+    @ObservationIgnored var tailscaleWaitTask: Task<Void, Never>?
+    @ObservationIgnored var pairingLinkClipboard = PairingLinkClipboard()
 
     var sharing: HostSharingState
     var isHosting = false
@@ -187,7 +190,10 @@ final class HostSessionController {
     var activePeerName: String?
     var activeShortAuthenticationString: String?
     var pairedPeers: [PairedPeer] = []
-    var activePairingOffer: ActivePairingOffer?
+    var activePairingOffer: ActivePairingOffer? {
+        didSet { clearOldPairingLink(after: oldValue) }
+    }
+
     var pairingOfferRenewalCount: UInt64 = 0
     var hasPairedNewDevice = false
     var lastError: HostErrorNotice?
@@ -362,6 +368,7 @@ extension HostSessionController {
         }
         listeningPort = boundPort
         isHosting = true
+        followTailscaleWait()
         guard await startHostingObservers(expectedEpoch: startedEpoch) else { return }
         await readPairedDevices()
         guard hostingEpoch == startedEpoch else { return }

@@ -6,6 +6,8 @@ enum MenuBarFixture: View {
     case ready
     case off
     case noDevice
+    case setup
+    case lostSignIn
     case sharing
     case shortcutWarning
 
@@ -31,6 +33,15 @@ enum MenuBarFixture: View {
         case .noDevice:
             host.sharing.devices = .loaded(count: 0)
             host.isHosting = false
+        case .setup:
+            host.sharing.setup.isOpen = true
+            host.sharing.wish = .notSet
+            host.sharing.devices = .loaded(count: 0)
+            host.isHosting = false
+            host.screenRecordingPermission = .allowed
+        case .lostSignIn:
+            host.tailnetSettings.setHasStoredSignIn(true)
+            host.remoteSetup.nodeState = .signedOut(.keyExpired)
         case .sharing:
             host.activePeerName = "iPhone 17 Pro"
             host.activeTransportKind = .tailscaleDirect

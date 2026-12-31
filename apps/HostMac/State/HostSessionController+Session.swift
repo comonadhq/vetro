@@ -7,9 +7,13 @@ import NetworkAdapters
 import RateControl
 
 extension HostSessionController {
-    func installServerCallbacks(on _: HostQuicServer) async {
+    func installServerCallbacks(on activeServer: HostQuicServer) async {
         guard let arbiter = sessionArbiter else {
             return
+        }
+        let epoch = hostingEpoch
+        await activeServer.setLocalNetworkHandler { [weak self] news in
+            Task { @MainActor in self?.noteLocalNetwork(news, epoch: epoch) }
         }
         await arbiter.setManualSASVerifier { [weak self] request in
             guard let self else {

@@ -78,6 +78,7 @@ extension HostSessionController {
                 wsServer: wsServer
             )
         }
+        cloudflareState.isAccessApplied = true
         try persistUpdatedCloudflareAccessPolicy(snapshot)
         if case let .running(summary) = cloudflareState.signInState {
             let updated = CloudflareManagedTunnelSummary(
