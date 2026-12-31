@@ -294,7 +294,7 @@
             FixturePicture.present(
                 on: store.videoRenderer,
                 size: fixture == .fullDisplay ? CGSize(width: 1608, height: 3000) : CGSize(width: 2560, height: 1600),
-                desktop: SampleDesktop(scene: fixture.scene)
+                scene: fixture.scene
             )
             if fixture == .macPanel || fixture == .macPanelViewOnly {
                 if ProcessInfo.processInfo.arguments.contains("--vetro-ui-test-notifications") {

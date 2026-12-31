@@ -353,12 +353,23 @@ final class HardwareVideoRenderer {
     }
 }
 
-#if DEBUG
-    extension HardwareVideoRenderer {
-        func presentFixturePicture(_ sample: ReadyVideoSample, size: CGSize) {
-            videoSize = size
-            hasRenderedFrame = true
-            sink.enqueue(sample)
+extension HardwareVideoRenderer {
+    func present(_ sample: ReadyVideoSample, size: CGSize, surfaceRevision: UInt64) {
+        let newest = max(minimumAcceptedSurfaceRevision, pendingSurfaceRevision ?? presentedSurfaceRevision ?? 0)
+        guard !surfaceAuthoritativelyUnavailable, surfaceRevision >= newest else {
+            return
         }
+        pendingSurfaceRevision = surfaceRevision
+        sink.enqueue(sample)
+        guard sink.layerStatus != .failed else {
+            handleDisplayLayerFailure()
+            return
+        }
+        recoveryState = .streaming
+        keyframeRequestInFlight = false
+        renderedFrameCount += 1
+        hasRenderedFrame = true
+        videoSize = size
+        reconcilePresentedSurfaceRevision()
     }
-#endif
+}

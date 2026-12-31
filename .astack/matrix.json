@@ -104,7 +104,8 @@
     "docs/reference/b06-s6-release-security-audit.md",
     "docs/reference/privacy-level-contract.md",
     "docs/reference/screen-access-contract.md",
-    "docs/reference/voice-phone-contract.md"
+    "docs/reference/voice-phone-contract.md",
+    "docs/reference/sample-mac-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -701,7 +702,9 @@
     "apps/ClientAppleTests/AskVoiceTests.swift",
     "apps/ClientAppleTests/MicrophoneWatchTests.swift",
     "apps/ClientAppleTests/MicrophoneHoldTests.swift",
-    "apps/ClientAppleUITests/AskVoiceUITests.swift"
+    "apps/ClientAppleUITests/AskVoiceUITests.swift",
+    "apps/ClientAppleTests/SampleMacTests.swift",
+    "apps/ClientAppleTests/SampleMacPictureTests.swift"
   ],
   "links": [
     {
@@ -7178,6 +7181,27 @@
       "criterion": "VOICE-TEXT-1",
       "controls": [
         "voice-purpose-text"
+      ]
+    },
+    {
+      "criterion": "SAMPLE-STEP-1",
+      "controls": [
+        "sample-mac-click",
+        "sample-mac-drag",
+        "sample-mac-refusal",
+        "sample-mac-text",
+        "sample-mac-scroll",
+        "sample-mac-kind",
+        "sample-mac-undo",
+        "sample-mac-law"
+      ]
+    },
+    {
+      "criterion": "SAMPLE-PICTURE-1",
+      "controls": [
+        "sample-mac-picture",
+        "sample-mac-picture-old",
+        "sample-mac-picture-time"
       ]
     }
   ],

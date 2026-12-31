@@ -60,10 +60,10 @@ if [ "$MUST_CAPTURE" -eq 1 ]; then
     "$SCRIPT_DIR/export-screens.sh" client "${names[@]}"
 fi
 
-fixtures="$REPO_ROOT/apps/ClientApple/ScreenFixtures"
+sample="$REPO_ROOT/apps/ClientApple/Sample"
 interface="$REPO_ROOT/apps/ClientApple/UI"
 xcrun swiftc -O -swift-version 6 -warnings-as-errors -D DEBUG -o "$OUT/release-media" \
-  "$SCRIPT_DIR"/release-media/*.swift "$fixtures/SampleDesktop.swift" "$fixtures/SampleScenes.swift" "$fixtures/DesktopCanvas.swift" \
+  "$SCRIPT_DIR"/release-media/*.swift "$sample/SampleDesktop.swift" "$sample/SampleWords.swift" "$sample/DesktopCanvas.swift" \
   "$interface/TrackpadDotField.swift" "$interface/TrackpadDotField+Simulation.swift"
 
 rm -f "$OUT"/gallery-*.png "$OUT/thumbnail.png" "$OUT/social-card.png" "$OUT"/clip-*

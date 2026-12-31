@@ -197,6 +197,9 @@ assert_scopes true false false false true true \
 assert_scopes true false false false true true \
   apps/ClientApple/ScreenFixtures/ClientScreen.swift
 
+assert_scopes true false false false true true \
+  apps/ClientApple/Sample/SampleDesktop.swift
+
 assert_scopes true true false false true true \
   apps/ClientApple/Resources/ThirdPartyNotices.json
 

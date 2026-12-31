@@ -131,6 +131,7 @@ classify_path() {
     apps/ClientApple/UI/Settings/PlanSettingsView.swift | \
     apps/ClientApple/UI/Settings/ThirdPartyNotices.swift | \
     apps/ClientApple/ScreenFixtures/* | \
+    apps/ClientApple/Sample/* | \
     apps/ClientApple/Intents/* | apps/ClientApple/Widgets/* | apps/ClientApple/WidgetShared/*)
       client=true
       release_packaging=true

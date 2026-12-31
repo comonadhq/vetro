@@ -8,6 +8,21 @@
             case drawing
         }
 
+        func image(of scene: Scene, pixels: CGSize) -> CGImage? {
+            switch scene {
+            case .windows: image(pixels: pixels)
+            case .walk: Self.image(pixels: pixels) { drawWalk(on: $0, area: $1) }
+            case .drawing: Self.image(pixels: pixels) { drawDrawingApp(on: $0, area: $1) }
+            }
+        }
+
+        private func drawDrawingApp(on canvas: DesktopCanvas, area: CGSize) {
+            drawWallpaper(canvas, area: area)
+            drawDrawing(on: canvas, area: area)
+            drawMenuBar(canvas, width: area.width, front: "Drawing")
+            drawDock(canvas, area: area, apps: area.height > area.width ? 5 : 7)
+        }
+
         func drawWalk(on canvas: DesktopCanvas, area: CGSize) {
             let (width, height) = (area.width, area.height)
             canvas.fill(CGRect(origin: .zero, size: area), from: .rgb(0x5FAEE6), to: .rgb(0xFFE9CC), endY: 0.62)
