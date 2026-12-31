@@ -165,6 +165,10 @@
         case lobbyNarrow = "lobby-narrow"
         case lobbyHome = "lobby-home"
         case lobbyChecking = "lobby-checking"
+        case lobbyAfterSample = "lobby-after-sample"
+        case sampleMac = "sample-mac"
+        case sampleNotice = "sample-notice"
+        case sampleOwnMac = "sample-own-mac"
         case workspaceIPadKeyboard = "workspace-ipad-keyboard"
         case kitSteps = "kit-steps"
         case kitWays = "kit-ways"
@@ -404,6 +408,10 @@
             case .lobbyNarrow: NarrowLobbyFixture()
             case .lobbyHome: LobbyFixture.home
             case .lobbyChecking: LobbyFixture.checking
+            case .lobbyAfterSample: SampleFixture(step: .ended)
+            case .sampleMac: SampleFixture(step: .open)
+            case .sampleNotice: SampleFixture(step: .notice)
+            case .sampleOwnMac: SampleFixture(step: .ownMac)
             case .workspaceIPadKeyboard: IPadWorkspaceFixture.hardwareKeyboard
             case .kitSteps: KitPartsGallery.steps
             case .kitWays: KitPartsGallery.ways

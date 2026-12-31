@@ -2,6 +2,13 @@ import CoreGraphics
 import CoreMedia
 import CoreVideo
 
+extension SampleDesktop {
+    @concurrent
+    func frame(pixels: CGSize) async -> ReadyVideoSample? {
+        image(pixels: pixels).flatMap(ReadyVideoSample.init(picture:))
+    }
+}
+
 extension ReadyVideoSample {
     init?(picture: CGImage) {
         guard let pixels = Self.pixels(of: picture) else {

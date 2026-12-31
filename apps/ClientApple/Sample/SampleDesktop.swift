@@ -36,15 +36,10 @@ struct SampleDesktop: Equatable, Sendable {
         case page(Window)
     }
 
+    static let mostTasks = 6
     static let size = CGSize(width: 1200, height: 750)
     static let menuBarHeight: CGFloat = 30
     static let titleBarHeight: CGFloat = 46
-    static let shareButton = CGRect(
-        x: Window.tripPlan.frame.maxX - 94,
-        y: Window.tripPlan.frame.minY + 8,
-        width: 70,
-        height: 30
-    )
     private static let uprightWidth: CGFloat = 644
     private static let taskSize: CGFloat = 20
     private static let taskIndent: CGFloat = 36
@@ -59,6 +54,12 @@ struct SampleDesktop: Equatable, Sendable {
     var typed = ""
     var prompt: String?
     var words = SampleWords()
+
+    var shareButton: CGRect {
+        let width = max(70, DesktopCanvas.width(of: words.share, size: 15, weight: .medium) + 24)
+        let page = Window.tripPlan.frame
+        return CGRect(x: page.maxX - 24 - width, y: page.minY + 8, width: width, height: 30)
+    }
 
     func frame(of window: Window) -> CGRect {
         let offset = offsets[window] ?? .zero
@@ -91,6 +92,18 @@ struct SampleDesktop: Equatable, Sendable {
         return (row?.top ?? Self.firstTask) ... (row?.bottom ?? Self.firstTask)
     }
 
+    var caret: CGRect {
+        let offset = offsets[.tripPlan] ?? .zero
+        let row = rows(of: lines).last
+        let line = shownPrompt == nil ? row?.lines.last ?? "" : ""
+        return CGRect(
+            x: Self.landscape.minX + Self.taskIndent + DesktopCanvas.width(of: line, size: Self.taskSize) + offset.x,
+            y: (row?.bottom ?? Self.firstTask) - 24 - scroll + offset.y,
+            width: 2,
+            height: 24
+        )
+    }
+
     func place(at point: CGPoint) -> Place {
         if point.y < Self.menuBarHeight {
             return .menuBar
@@ -104,7 +117,7 @@ struct SampleDesktop: Equatable, Sendable {
         let offset = offsets[window] ?? .zero
         let own = CGPoint(x: point.x - offset.x, y: point.y - offset.y)
         guard own.y >= window.frame.minY + Self.titleBarHeight else {
-            let isButton = own.x < window.frame.minX + 78 || window == .tripPlan && Self.shareButton.contains(own)
+            let isButton = own.x < window.frame.minX + 78 || window == .tripPlan && shareButton.contains(own)
             return isButton ? .button(window) : .titleBar(window)
         }
         let task = window == .tripPlan ? taskFrames.firstIndex { $0.contains(point) } : nil
@@ -185,8 +198,12 @@ private extension SampleDesktop {
         CGRect(x: Self.landscape.minX, y: stayTop + 70, width: Self.landscape.width, height: 190)
     }
 
+    var shownPrompt: String? {
+        typed.isEmpty && tasks.count < Self.mostTasks ? prompt : nil
+    }
+
     var lines: [String] {
-        typed.isEmpty ? tasks + [prompt].compactMap(\.self) : tasks + [typed]
+        typed.isEmpty ? tasks + [shownPrompt].compactMap(\.self) : tasks + [typed]
     }
 
     func rows(of lines: [String]) -> [TaskRow] {
@@ -296,10 +313,10 @@ private extension SampleDesktop {
     }
 
     func drawTripPlan(on canvas: DesktopCanvas) {
-        canvas.fill(Self.shareButton, .rgb(0xE9EBF1), radius: 8)
+        canvas.fill(shareButton, .rgb(0xE9EBF1), radius: 8)
         canvas.text(
             words.share,
-            at: CGPoint(x: Self.shareButton.midX, y: Self.shareButton.minY + 6),
+            at: CGPoint(x: shareButton.midX, y: shareButton.minY + 6),
             size: 15,
             weight: .medium,
             isCentered: true

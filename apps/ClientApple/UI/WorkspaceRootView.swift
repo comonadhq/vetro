@@ -8,6 +8,7 @@ enum PendingRootSheet: Equatable, Sendable {
     case connect(PairedHostRecord)
     case planPage
     case tailnetSignIn(TailnetSignInSheet)
+    case endOfSample
 }
 
 struct WorkspaceRootView: View {
@@ -85,6 +86,13 @@ struct WorkspaceRootView: View {
             if case let .connected(hostName, _, _) = store.connectionState {
                 connectedWorkspace(hostName: hostName)
                     .allowsHitTesting(!isPrivacyLocked)
+            } else if !isPrivacyLocked, let sample = store.firstScreen.sample {
+                SampleMacView(
+                    visit: sample,
+                    foldObservationOverride: foldObservationOverride,
+                    isPadOverride: isPadOverride,
+                    observesHardwareInput: observesHardwareInput
+                )
             } else if !isPrivacyLocked {
                 firstScreen
                     .messagesAtTheBottom(of: store, isCovered: !isStripOnTheWorkspace)
@@ -125,6 +133,8 @@ struct WorkspaceRootView: View {
                 MacDetailsSheetView(store: store, host: host) { closePage(thenOpen: .tailnetSignIn($0)) }
             case let .macDetailsPage(host, page):
                 MacDetailsPageView(store: store, host: host, page: page)
+            case .ownMac:
+                OwnMacView(onSetUp: { closePage(thenOpen: .endOfSample) }, onClose: { store.openPage = nil })
             }
         }
         .closingSheet(item: unlockedItemSheetBinding(pairingEntryBinding), onDismiss: pairingSheetDidClose) { entry in
@@ -281,7 +291,9 @@ struct WorkspaceRootView: View {
         }
         .modifier(DictationDownloadQuestion(store: store, isOwner: false))
         .onChange(of: isAnyModalPresented) { _, modalPresented in
-            if !modalPresented {
+            if modalPresented {
+                store.endSample()
+            } else {
                 store.shownFunction = nil
                 store.screenState.searchedFunction = nil
             }
@@ -467,6 +479,8 @@ private extension WorkspaceRootView {
             store.openPlanPageAfterSettings()
         case let .tailnetSignIn(sheet):
             store.tailnetSignInSheet = sheet
+        case .endOfSample:
+            store.sampleReceiver?.end()
         }
     }
 }

@@ -172,6 +172,8 @@ if check_legal_links == "1":
     for marker in required_legal_markers:
         if marker not in strings_out:
             sys.exit(f"missing required Release legal link marker: {marker}")
+    if "lobby.trySampleMac" not in strings_out:
+        sys.exit("missing the sample Mac of the first screen in the Release binary")
 
     isolation_corpus = "\n".join((strings_out, binary_all_symbols, dsym_strings, dsym_symbols))
     binary_and_symbol_corpus = "\n".join((strings_out, binary_all_symbols, dsym_symbols))
@@ -179,10 +181,7 @@ if check_legal_links == "1":
 
     forbidden_debug_markers = (
         "vetro.uiTest.lastOpenedURL",
-        "--vetro-ui-test-capture-urls",
-        "--vetro-ui-test-privacy-snapshot",
-        "--vetro-ui-test-lock-disabled",
-        "--vetro-ui-test-cold-launch-locked",
+        "--vetro-ui-test-",
         "ui-test-screen",
     )
     for marker in forbidden_debug_markers:
@@ -1357,6 +1356,7 @@ OBJC
     local extra_marker=$1
     local extra_symbol=${2:-}
     local strip_binary=${3:-0}
+    local sample_marker=${4:-lobby.trySampleMac}
     local probe_src="$TMP_ROOT/release_probe.m"
     local probe_obj="$TMP_ROOT/release_probe.o"
     cat > "$probe_src" <<OBJC
@@ -1373,6 +1373,7 @@ static const char *const kMarkers[] = {
     "https://vetro.comonad.co.uk/support",
     "legal.termsOfUse",
     "legal.privacyPolicy",
+    "${sample_marker}",
     "upgrade.plansSection"${extra_marker}
 };
 int main(void) {
@@ -1397,6 +1398,28 @@ OBJC
 
   build_synthetic_release_probe "" "" 1
   audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 "$synthetic_dsym"
+
+  build_synthetic_release_probe "" "" 1 "no sample here"
+  local missing_sample_err=""
+  if missing_sample_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 "$synthetic_dsym" 2>&1); then
+    echo "Expected missing sample Mac negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$missing_sample_err" != *"missing the sample Mac"* ]]; then
+    echo "Expected missing sample Mac error, got: $missing_sample_err" >&2
+    exit 1
+  fi
+
+  build_synthetic_release_probe ', "--vetro-ui-test-black-picture"' "" 0
+  local picture_leak_err=""
+  if picture_leak_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 "$synthetic_dsym" 2>&1); then
+    echo "Expected leaked test picture negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$picture_leak_err" != *"forbidden DEBUG test marker"* ]]; then
+    echo "Expected forbidden DEBUG test marker error, got: $picture_leak_err" >&2
+    exit 1
+  fi
 
   build_synthetic_release_probe ', "vetro.uiTest.lastOpenedURL"' "" 0
   local debug_leak_err=""

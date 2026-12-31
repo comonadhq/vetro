@@ -375,6 +375,8 @@ extension WorkspaceRootView {
     func selectTool(_ tool: ScreenTool) {
         store.finishPhoneText()
         switch tool {
+        case .mac where store.isSample, .windows where store.isSample, .commands where store.isSample:
+            store.openPage = .ownMac
         case .mac:
             store.endGamepad()
             isMacPanelPresented = true

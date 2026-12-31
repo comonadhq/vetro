@@ -113,8 +113,8 @@ struct WorkspaceMessageView: View {
         case .surfaceNotice:
             dismissibleStatusBanner(
                 store.displayFocusState.surfaceNoticeBanner,
-                systemImage: "display.trianglebadge.exclamationmark",
-                tint: .caution,
+                systemImage: store.isSample ? "desktopcomputer" : "display.trianglebadge.exclamationmark",
+                tint: store.isSample ? .blue : .caution,
                 onDismiss: store.dismissSurfaceNotice
             )
         case .unlockNotice:

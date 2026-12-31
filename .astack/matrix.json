@@ -705,6 +705,11 @@
     "apps/ClientAppleUITests/AskVoiceUITests.swift",
     "apps/ClientAppleTests/SampleMacTests.swift",
     "apps/ClientAppleTests/SampleMacPictureTests.swift",
+    "apps/ClientAppleTests/SampleVisitTests.swift",
+    "apps/ClientAppleTests/SampleCoverTests.swift",
+    "apps/ClientAppleTests/SampleIsolationTests.swift",
+    "apps/ClientAppleTests/SampleWordsTests.swift",
+    "apps/ClientAppleUITests/SampleMacUITests.swift",
     "apps/HostMacTests/HostIPv6AddressTests.swift",
     "Tests/NetworkAdaptersTests/BonjourAccessTests.swift",
     "apps/ClientAppleTests/AwayAccessTests+Pages.swift",
@@ -7225,6 +7230,62 @@
         "sample-mac-picture",
         "sample-mac-picture-old",
         "sample-mac-picture-time"
+      ]
+    },
+    {
+      "criterion": "SAMPLE-VISIT-1",
+      "controls": [
+        "sample-visit-input",
+        "sample-visit-hold",
+        "sample-visit-touch",
+        "sample-visit-slide",
+        "sample-visit-notice",
+        "sample-visit-own-mac",
+        "sample-visit-line",
+        "sample-visit-hardware",
+        "sample-journey"
+      ]
+    },
+    {
+      "criterion": "SAMPLE-END-1",
+      "controls": [
+        "sample-visit-end",
+        "sample-visit-no-session",
+        "sample-page-ends-it"
+      ]
+    },
+    {
+      "criterion": "SAMPLE-COVER-1",
+      "controls": [
+        "sample-cover",
+        "sample-cover-picture",
+        "sample-microphone",
+        "sample-lock"
+      ]
+    },
+    {
+      "criterion": "SAMPLE-ALONE-1",
+      "controls": [
+        "sample-isolation"
+      ]
+    },
+    {
+      "criterion": "SAMPLE-WORDS-1",
+      "controls": [
+        "sample-words-fit"
+      ]
+    },
+    {
+      "criterion": "SAMPLE-BADGE-1",
+      "controls": [
+        "sample-badge-stays",
+        "sample-voiceover"
+      ]
+    },
+    {
+      "criterion": "SAMPLE-ARCHIVE-1",
+      "controls": [
+        "client-release-archive"
       ]
     },
     {

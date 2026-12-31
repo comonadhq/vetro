@@ -38,7 +38,7 @@
             case .step, .stepByAI:
                 .proposed
             case .finger:
-                Self.target("Share", kind: .button, around: SampleDesktop.shareButton)
+                Self.target("Share", kind: .button, around: SampleDesktop().shareButton)
                     .map { .ended(.forYourFinger($0, isFoundByAI: false)) }
             case .ended:
                 .ended(.nothingFound)

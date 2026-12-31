@@ -22,6 +22,7 @@ extension PairedHostRecord {
 
 extension WorkspaceStore {
     func startAttempt(to record: PairedHostRecord, preferredRoute: TransportRoute?, token: UUID) {
+        endSample()
         operationState = .connecting
         activeConnectToken = token
         useUpStart()

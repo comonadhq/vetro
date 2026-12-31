@@ -23,6 +23,9 @@ extension WorkspaceStore {
     }
 
     func hasPlanToStart(isStillWanted: () -> Bool = { !Task.isCancelled }) async -> Bool {
+        guard !isSample else {
+            return false
+        }
         if planAccess == .needsPlan {
             await refreshEntitlement()
         }

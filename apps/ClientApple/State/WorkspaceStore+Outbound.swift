@@ -9,6 +9,13 @@ private struct OutboundInputContext {
     let allowTransientAutoFill: Bool
     let scrollTag: ScrollDispatchTag
     let physicalKeyDown: OutboundPhysicalKeyDown?
+
+    func releases(_ event: InputEvent) -> Bool {
+        if sendsKeyUps, case .key(_, isDown: false, _) = event {
+            return true
+        }
+        return isCleanupBatch || event.isRelease
+    }
 }
 
 struct OutboundOrdinaryInput {
@@ -113,12 +120,19 @@ extension WorkspaceStore {
     }
 
     func dispatchDictatedInput(_ event: InputEvent, dictationEpoch: UInt64) async {
-        guard let transport = activeTransport,
+        guard canSendInput,
               connectionState.isConnected,
               isEffectiveInputEnabled,
               isWorkspaceFocused,
-              let surfaceRevision = readyInputSurfaceRevision,
-              let payload = try? SurfaceInput(surfaceRevision: surfaceRevision, event: event).encode(),
+              let surfaceRevision = readyInputSurfaceRevision
+        else {
+            return
+        }
+        guard let transport = activeTransport else {
+            playSample(event, isRelease: false, surfaceRevision: surfaceRevision)
+            return
+        }
+        guard let payload = try? SurfaceInput(surfaceRevision: surfaceRevision, event: event).encode(),
               let frame = try? WireFrame(channel: .input, payload: payload)
         else {
             return
@@ -158,7 +172,7 @@ extension WorkspaceStore {
         preferredSurfaceRevision: UInt64? = nil,
         physicalKeyDown: OutboundPhysicalKeyDown? = nil
     ) -> Task<Void, Never>? {
-        guard let transport = activeTransport,
+        guard canSendInput,
               connectionState.isConnected,
               isEffectiveInputEnabled || allowWhileViewOnly,
               isWorkspaceFocused || allowWhileUnfocused || allowTransientAutoFill
@@ -190,6 +204,17 @@ extension WorkspaceStore {
             scrollTag: scrollTag,
             physicalKeyDown: physicalKeyDown
         )
+        guard let transport = activeTransport else {
+            for event in eventsWithModifiers {
+                playSample(
+                    event,
+                    isRelease: context.releases(event),
+                    surfaceRevision: surfaceRevision,
+                    tag: scrollTag
+                )
+            }
+            return Task {}
+        }
         let entries: [OutboundFrameEntry] = eventsWithModifiers.compactMap { event in
             makeOutboundInputEntry(event: event, context: context)
         }
@@ -200,10 +225,7 @@ extension WorkspaceStore {
         event: InputEvent,
         context: OutboundInputContext
     ) -> OutboundFrameEntry? {
-        if context.isCleanupBatch || event.isRelease {
-            return .releaseInput(event, surfaceRevision: context.surfaceRevision)
-        }
-        if context.sendsKeyUps, case .key(_, isDown: false, _) = event {
+        if context.releases(event) {
             return .releaseInput(event, surfaceRevision: context.surfaceRevision)
         }
         guard let payload = try? SurfaceInput(surfaceRevision: context.surfaceRevision, event: event).encode(),

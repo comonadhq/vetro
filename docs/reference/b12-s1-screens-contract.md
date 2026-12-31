@@ -89,6 +89,9 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `lobby-waiting` | `#238` | The first screen while this device has no network. |
 | Client | `lobby-reconnecting` | `#238` | The first screen while the phone connects again after a lost Session. |
 | Client | `lobby-empty` | P2 | The first screen with two steps and the Scan the Code button. |
+| Client | `sample-mac`, `sample-notice` | `AR-1` | The sample Mac with its badge and a practice card, and the line about a thing that needs a real Mac. |
+| Client | `sample-own-mac` | `AR-1` | The page that names the functions of a real Mac, with one button for the setup. |
+| Client | `lobby-after-sample` | `AR-1` | The first screen after the sample, with its own headline. |
 | Client | `lobby-sent` | `PF-8` | The first screen after Send to Mac, while iOS asks for the network. |
 | Client | `lobby-same-wifi` | `PF-1` | A Mac with only a local address: the quiet line and the one offer of the device. |
 | Client | `lobby-away`, `lobby-back` | `PF-4` | The card away from the Wi-Fi of the Mac, and the reminder back at the Mac. |

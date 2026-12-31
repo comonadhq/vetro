@@ -84,6 +84,11 @@ The pointer that macOS draws on the Mac screen. The Host can leave it out of the
 _Avoid_: Host cursor, system cursor
 _Code_: `ControlMessage.setMacCursorShown`
 
+**Sample Mac**:
+A drawn Mac inside the Client that answers input with no Host and no Session.
+_Avoid_: Demo Mode, sample Host
+_Code_: `SampleMac`
+
 **Vetro Display**:
 A software display on the Host in the shape of the Client device, with a Mac text size that the person selects.
 _Avoid_: Dummy screen, fake monitor

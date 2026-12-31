@@ -13,6 +13,7 @@ struct WorkspaceLobbyView: View {
     let onOpenHome: (FunctionHit) -> Void
 
     @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.verticalSizeClass) private var height
     @Environment(\.dynamicTypeSize) private var textSize
 
     private var isSearching: Bool {
@@ -111,12 +112,20 @@ struct WorkspaceLobbyView: View {
     }
 
     private var scanButton: some View {
-        FirstMacScanButton(onScan: onOpenPairing)
-            .frame(maxWidth: KitMetrics.sheetWidth)
-            .padding(.horizontal, KitMetrics.rowInset)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity)
-            .background { KitBottomEdge() }
+        let layout = height == .compact
+            ? AnyLayout(HStackLayout(spacing: 12))
+            : AnyLayout(VStackLayout(spacing: 6))
+        return layout {
+            FirstMacScanButton(onScan: onOpenPairing)
+            if !textSize.isAccessibilitySize {
+                SampleMacButton(store: store)
+            }
+        }
+        .frame(maxWidth: KitMetrics.sheetWidth)
+        .padding(.horizontal, KitMetrics.rowInset)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+        .background { KitBottomEdge() }
     }
 
     @ViewBuilder

@@ -53,6 +53,7 @@ extension WorkspaceStore {
         for id in ids where openMessages.contains(where: { $0.id == id }) {
             switch id.kind {
             case .inputBlock, .passwordField: dismissInputBlockNotice()
+            case .surfaceNotice: dismissSurfaceNotice()
             case .unlockNotice: dismissMacUnlockNotice()
             case .passwordFillNotice: dismissPasswordFillNotice()
             case .biometricReconfirm: dismissBiometricReconfirmNotice()
@@ -154,7 +155,7 @@ extension WorkspaceStore {
     private var macMessages: [OpenMessage?] {
         [
             displayFocusState.surfaceNoticeBanner.map {
-                Self.notice(.surfaceNotice, $0, number: displayFocusState.noticeCount)
+                Self.notice(.surfaceNotice, $0, number: displayFocusState.noticeCount, endsByItself: isSample)
             },
             macUnlockState.noticeMessage.map {
                 Self.notice(

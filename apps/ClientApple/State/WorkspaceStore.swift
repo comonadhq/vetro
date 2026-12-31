@@ -77,7 +77,7 @@ final class WorkspaceStore {
         didSet { refreshConnectionActivity() }
     }
 
-    private(set) var isModalPresented = false
+    var isModalPresented = false
     var isResponderFocused = true
     var endedSession: EndedSession?
     var lastErrorMessage: LocalizedStringResource? {
@@ -135,6 +135,7 @@ final class WorkspaceStore {
     @ObservationIgnored var setScreenStaysOn: (Bool) -> Void = { UIApplication.shared.isIdleTimerDisabled = $0 }
     @ObservationIgnored var sessionStateMachine = SessionStateMachine(role: .client, requiresNegotiation: true)
     var activeTransport: (any ClientTransportSession)?
+    @ObservationIgnored var sampleReceiver: SampleReceiver?
     var receiveLoopTask: Task<Void, Never>?
     @ObservationIgnored var sendQueueTail: Task<Void, Never>?
     @ObservationIgnored var sendQueueGeneration: UInt64 = 0

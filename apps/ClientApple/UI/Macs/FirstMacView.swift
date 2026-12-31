@@ -11,6 +11,8 @@ struct FirstMacPage: View {
     let isWide: Bool
     let onScan: (String?) -> Void
 
+    @Environment(\.dynamicTypeSize) private var textSize
+
     var body: some View {
         if isWide {
             GeometryReader { proxy in
@@ -23,8 +25,11 @@ struct FirstMacPage: View {
             }
         } else {
             KitScrollPage {
-                FirstMacHeadline()
+                FirstMacHeadline(hasTriedSample: store.firstScreen.hasTriedSample)
                 steps
+                if textSize.isAccessibilitySize {
+                    SampleMacButton(store: store)
+                }
             }
         }
     }
@@ -34,10 +39,13 @@ struct FirstMacPage: View {
             ? AnyLayout(HStackLayout(spacing: 48))
             : AnyLayout(VStackLayout(spacing: KitMetrics.sectionSpacing))
         return layout {
-            FirstMacHeadline(markWidth: isLandscape ? 132 : 96)
+            FirstMacHeadline(markWidth: isLandscape ? 132 : 96, hasTriedSample: store.firstScreen.hasTriedSample)
             VStack(spacing: 20) {
                 steps
-                FirstMacScanButton(onScan: onScan)
+                VStack(spacing: 8) {
+                    FirstMacScanButton(onScan: onScan)
+                    SampleMacButton(store: store)
+                }
             }
         }
         .frame(maxWidth: isLandscape ? Self.widestPair : Self.widestColumn)
@@ -72,8 +80,32 @@ struct FirstMacScanButton: View {
     }
 }
 
+struct SampleMacButton: View {
+    let store: WorkspaceStore
+
+    var body: some View {
+        Button { store.openSample() } label: {
+            VStack(spacing: 2) {
+                Text("Try a Sample Mac")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(palette.textAction.color)
+                Text("No Mac needed.")
+                    .font(.footnote)
+                    .foregroundStyle(palette.textSecondary.color)
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("lobby.trySampleMac")
+    }
+}
+
 private struct FirstMacHeadline: View {
     var markWidth: CGFloat = 72
+    let hasTriedSample: Bool
 
     var body: some View {
         VStack(spacing: 8) {
@@ -81,10 +113,13 @@ private struct FirstMacHeadline: View {
                 .frame(width: markWidth, height: markWidth * 272 / 384)
                 .padding(.bottom, 10)
                 .accessibilityHidden(true)
-            Text("Control your Mac from here")
-                .font(.title2.weight(.bold))
-                .foregroundStyle(palette.textPrimary.color)
-                .accessibilityAddTraits(.isHeader)
+            Text(
+                hasTriedSample
+                    ? "That was a sample. Now connect your own Mac." : "Control your Mac from here"
+            )
+            .font(.title2.weight(.bold))
+            .foregroundStyle(palette.textPrimary.color)
+            .accessibilityAddTraits(.isHeader)
             Text("Keep both on the same Wi-Fi for the setup.")
                 .font(.subheadline)
                 .foregroundStyle(palette.textSecondary.color)

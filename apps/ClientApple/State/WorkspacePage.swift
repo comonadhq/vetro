@@ -18,12 +18,14 @@ enum WorkspacePage: Equatable, Identifiable, Sendable {
     case settings
     case macDetails(PairedHostRecord)
     case macDetailsPage(PairedHostRecord, MacDetailsPage)
+    case ownMac
 
     var id: String {
         switch self {
         case .settings: "settings"
         case let .macDetails(host): host.publicKeyHex
         case let .macDetailsPage(host, page): host.publicKeyHex + page.id
+        case .ownMac: "ownMac"
         }
     }
 }
