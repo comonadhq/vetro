@@ -4,12 +4,13 @@ This document gives the first screen on an iPad and an open iPhone Duo (`#262`).
 
 ## Two columns
 
-- A wide iPad window and the open iPhone Duo show a sidebar beside the selected Mac. The sidebar is on the right. Left-Handed Controls moves it to the left.
-- A vertical fold separates the columns. With a horizontal fold, the Mac is above the fold and the controls are below it.
+- A wide iPad window and the open iPhone Duo show a sidebar beside the selected Mac. The sidebar is always at the left, and the page of the Mac is at the right. Left-Handed Controls does not move them.
+- A vertical fold separates the columns, and the sidebar has the left half. With a horizontal fold, the Mac is above the fold and the controls are below it.
 - Narrow windows, the cover and other iPhones show one list. In landscape, Settings, Notifications and Add Mac stay beside the list.
 - The sidebar holds the Macs with their states, Settings, Notifications, Add Mac and the search. It also holds the filter of the groups and the Macs that this device found on the network.
 - With no paired Mac, the screen shows the first steps in one column.
 - The selected Mac stays the same when the person closes and opens the phone.
+- VoiceOver reads the sidebar before the page of the Mac.
 
 ## The Mac that shows
 
@@ -23,7 +24,7 @@ This document gives the first screen on an iPad and an open iPhone Duo (`#262`).
 
 ## The page of a Mac
 
-- The top holds the icon, the name, the state and Connect. It stays at the top while the page scrolls. At the largest text sizes, it scrolls with the page. When the name and the button do not fit in one row, the button goes below the name.
+- The top holds the icon, the name and the state at the left, and Connect at the right in the same row. It stays at the top while the page scrolls. At the largest text sizes, it scrolls with the page. When the name and the button do not fit in one row, the button goes below the name.
 - When the Mac needs Cloudflare, the button is Cloudflare Sign-In.
 - The last windows are large cards below the top. A tap opens the window, as on the iPhone.
 - The other parts are the same as in Mac Details, because both use `MacDetailsSections`. A wide page has two columns.
@@ -60,7 +61,7 @@ This document gives the first screen on an iPad and an open iPhone Duo (`#262`).
 
 ## Acceptance criteria
 
-- Given two Macs, then the Mac of the last Session shows at the start, and 1 tap shows the other Mac. The text of its row has a contrast of 4.5 or more [criterion:PAD-1].
+- Given two Macs, then the list is left of the page, for each hand. The Mac of the last Session shows at the start, and 1 tap shows the other Mac. The text of its row has a contrast of 4.5 or more [criterion:PAD-1].
 - Given a narrow window, then the list of the iPhone shows [criterion:PAD-2].
 - Given the Return key, then Vetro connects only to the Mac that shows [criterion:PAD-3].
 - Given a function of one Mac in the search, then its Mac shows, and 0 sheets open [criterion:PAD-4].
@@ -77,7 +78,7 @@ This document gives the first screen on an iPad and an open iPhone Duo (`#262`).
 
 | Criterion | Control | Test file |
 |---|---|---|
-| PAD-1 | `ipad-shown-mac`, `ipad-problem-place`, `ipad-group`, `ipad-icon`, `ipad-widget-mac` | `apps/ClientAppleTests/SidebarTests.swift` |
+| PAD-1 | `ipad-shown-mac`, `ipad-problem-place`, `ipad-group`, `ipad-icon`, `ipad-widget-mac`, `ipad-list-left`, `ipad-list-fold` | `apps/ClientAppleTests/SidebarTests.swift` |
 | PAD-1 | `ipad-selected-row` | `apps/ClientAppleUITests/SidebarUITests.swift` |
 | PAD-2 | `ipad-narrow-window` | `apps/ClientAppleTests/SidebarTests.swift` |
 | PAD-3 | `ipad-return-rule` | `apps/ClientAppleTests/SidebarTests.swift` |

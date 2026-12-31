@@ -7,7 +7,6 @@ struct MacNavigation: Equatable {
     let width: CGFloat?
     let height: CGFloat?
     let gap: CGFloat
-    let isLeading: Bool
 
     init?(
         size: CGSize,
@@ -15,8 +14,7 @@ struct MacNavigation: Equatable {
         division: FoldDivisionRegion?,
         isPad: Bool,
         isRegular: Bool,
-        largeText: Bool,
-        leftHanded: Bool
+        largeText: Bool
     ) {
         let narrowest: CGFloat = 300
         guard size.width >= 2 * narrowest, isPad ? isRegular : size.height + bottomInset >= 540 else { return nil }
@@ -28,23 +26,20 @@ struct MacNavigation: Equatable {
                 let left = crease.minX - margin
                 let right = size.width - crease.maxX - margin
                 guard min(left, right) >= narrowest else { return nil }
-                width = leftHanded ? left : right
+                width = left
                 height = nil
                 gap = crease.width + 2 * margin
-                isLeading = leftHanded
             case .horizontal:
                 let lower = size.height - crease.maxY - margin
                 guard min(crease.minY - margin, lower) >= 180 else { return nil }
                 width = nil
                 height = lower
                 gap = crease.height + 2 * margin
-                isLeading = false
             }
         } else {
             width = min(largeText ? 380 : 320, size.width - narrowest)
             height = nil
             gap = 0
-            isLeading = leftHanded
         }
     }
 }
@@ -61,14 +56,17 @@ struct MacSplitView: View {
     let onOpenHome: (FunctionHit) -> Void
 
     @FocusState private var isSearchFocused: Bool
+    @Environment(\.pixelLength) private var pixelLength
+
     var body: some View {
-        let layout = navigation.height == nil
+        let isBesidePage = navigation.height == nil
+        let layout = isBesidePage
             ? AnyLayout(HStackLayout(spacing: navigation.gap))
             : AnyLayout(VStackLayout(spacing: navigation.gap))
         layout {
-            if navigation.isLeading { navigationPanel }
+            if isBesidePage { navigationPanel }
             detail
-            if !navigation.isLeading { navigationPanel }
+            if !isBesidePage { navigationPanel }
         }
         .background(palette.canvas.color.ignoresSafeArea())
         .onChange(of: store.endedSession) {
@@ -87,6 +85,11 @@ struct MacSplitView: View {
                 }
             }
             .frame(width: navigation.width, height: navigation.height)
+            .overlay(alignment: .trailing) {
+                if navigation.height == nil, navigation.gap == 0 {
+                    palette.divider.color.frame(width: pixelLength).ignoresSafeArea()
+                }
+            }
             .accessibilitySortPriority(1)
     }
 

@@ -5,6 +5,7 @@ import Vision
 
 struct RecognizedLine: Equatable {
     let text: String
+    let midX: CGFloat
     let midYFromTop: CGFloat
     let height: CGFloat
 }
@@ -76,6 +77,7 @@ private func recognizedLines(in image: UIImage) throws -> [RecognizedLine] {
         }
         return RecognizedLine(
             text: text,
+            midX: observation.boundingBox.midX,
             midYFromTop: 1 - observation.boundingBox.midY,
             height: observation.boundingBox.height
         )

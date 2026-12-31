@@ -27,8 +27,7 @@ struct WorkspaceLobbyView: View {
                 division: FoldGeometryAdapter.activeDivisionRegion(in: proxy),
                 isPad: isPad,
                 isRegular: width == .regular,
-                largeText: textSize.isAccessibilitySize,
-                leftHanded: store.isLeftHanded
+                largeText: textSize.isAccessibilitySize
             )
             Group {
                 if let navigation, !store.pairedHosts.isEmpty {

@@ -5673,6 +5673,8 @@
         "ipad-group",
         "ipad-icon",
         "ipad-widget-mac",
+        "ipad-list-left",
+        "ipad-list-fold",
         "ipad-selected-row"
       ]
     },
