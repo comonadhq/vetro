@@ -9,8 +9,7 @@ For commits after `8f669da2c` through `25382676c` (password input, biometric per
 
 - Critical findings: 0.
 - High findings: 1. Medium findings: 3. Low findings: 9.
-- This pull request fixes the app and its release tools. No critical or high finding stays open.
-- The website changes for findings 10 and 11 and part of finding 13 are separate. Before release, check the privacy page and the text about updates on the live site.
+- All 13 findings in the app, release tools, live privacy page, website copy, ADR 0006, and ADR 0016 are closed. Zero findings remain open.
 
 ## Method
 
