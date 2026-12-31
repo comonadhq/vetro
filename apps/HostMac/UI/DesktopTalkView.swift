@@ -67,7 +67,7 @@ struct DesktopTalkView: View {
 
     private var undoable: Conversation.Turn.ID? {
         if case .window(_, true) = desktop.phase { return nil }
-        return desktop.isBusy ? nil : talk.undoableTurn
+        return desktop.isBusy || mac.ask.services.assistant.showOnly ? nil : talk.undoableTurn
     }
 
     private func undo() {

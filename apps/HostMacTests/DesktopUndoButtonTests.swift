@@ -45,9 +45,15 @@ struct DesktopUndoButtonTests {
             app: MenuApp(bundleID: FrontmostAppBundleID("com.apple.Notes"), name: "Notes"),
             opensWebPages: false
         )
-        let running = suite.withNotes.running
+        let running = suite.withNotes.running() + [OpenAppProcess(
+            processID: FakeJobWindows.processID,
+            launchDate: .distantPast,
+            name: "Letter",
+            bundleID: "com.example.letter",
+            bundlePath: "/Applications/Letter.app"
+        )]
         let mac = try suite.makeMac(windowServices: windowServices, applications: DesktopApplications(
-            running: running,
+            running: { running },
             activate: { [front = suite.front] _, _ in
                 Task { @MainActor in front.front = notes }
                 return true
@@ -186,6 +192,42 @@ struct DesktopUndoButtonTests {
         #expect(desktop.noticeLine(on: mac)?.text == "The front app changed, so Vetro cannot undo that switch.")
         #expect(desktop.talk.conversation.turns.count == 2 && desktop.phase == .idle)
         #expect(desktop.talk.conversation.turns.last?.result == .missed && desktop.talk.undoableTurn == nil)
+    }
+
+    @Test("Show Only offers no Undo, and says why [control:desktop-undo-show]")
+    func showOnly() async throws {
+        defer { suite.windows.state.withLock { $0.afterPress = nil } }
+        let mac = try makeMac(for: .toggle, DesktopAskTests.ScreenFixture(id: 4, title: "Letter"))
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        await desktop.take(utterance: "Turn on Grid", on: mac)
+        await desktop.approveShown(on: mac)
+        desktop.reset()
+        mac.ask.services.assistant.setShowOnly(true)
+        let view = VStack { DesktopTalkView(mac: mac, desktop: desktop) }.padding(16).frame(width: 560)
+        let text = try visibleText(of: view, expecting: ["Grid", "Done", "Undo"])
+        #expect(text.contains("Done") && text.lacks("Undo"), "\(text)")
+        await desktop.undoLastAction(on: mac, hand: DesktopHand(.hardware))
+        #expect(!desktop.awaitsApproval && suite.windows.pressed == ["Grid"])
+        #expect(desktop.noticeLine(on: mac)?.text == "Show Only is on, so Vetro takes nothing back.")
+    }
+
+    @Test("Undo goes back to the app also when a different kind of request is chosen [control:desktop-undo-mode]")
+    func otherMode() async throws {
+        defer { suite.windows.state.withLock { $0.afterPress = nil } }
+        let mac = try makeMac(for: .app, DesktopAskTests.ScreenFixture(id: 4, title: "Letter"))
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        await desktop.take(utterance: "Open Notes", on: mac)
+        await desktop.approveShown(on: mac)
+        #expect(desktop.talk.undoableTurn != nil, "\(desktop.phase)")
+        desktop.reset()
+        desktop.mode = .menus
+        await desktop.undoLastAction(on: mac, hand: DesktopHand(.hardware))
+        guard case .bringForward = desktop.phase else {
+            Issue.record("No way back, found \(desktop.phase)")
+            return
+        }
     }
 
     @Test("The row says Done with the button Undo")

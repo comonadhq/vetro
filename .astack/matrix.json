@@ -5559,6 +5559,8 @@
         "desktop-undo-row",
         "desktop-undo-hand",
         "desktop-undo-tool",
+        "desktop-undo-show",
+        "desktop-undo-mode",
         "desktop-undo-refused",
         "desktop-undo-waits"
       ]
