@@ -109,10 +109,11 @@ struct HostMenuBarView: View {
     }
 
     private var listeningCard: some View {
-        KitCard {
+        let isOpen = controller.ask.services.hasOpenMicrophone
+        return KitCard {
             KitRow(
-                glyph: KitRowGlyph(systemImage: "mic.fill", tint: .red),
-                title: "Vetro is listening",
+                glyph: KitRowGlyph(systemImage: "mic.fill", tint: isOpen ? .red : .blue),
+                title: isOpen ? "Vetro is listening" : "Vetro is about to listen",
                 subtitle: controller.ask.services.desktop.audioInput?.name
             ) {
                 Button("Stop") { controller.ask.services.stopListening() }

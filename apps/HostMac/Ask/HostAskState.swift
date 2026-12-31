@@ -64,6 +64,10 @@ struct HostAskServices {
     var model: (any AskModel)? { testModel ?? assistant.model }
 
     var isListening: Bool { desktop.isListening || calibration.isListening || voiceprint.isCapturingLine }
+    var hasOpenMicrophone: Bool {
+        desktop.microphone == .open || calibration.hasOpenMicrophone
+            || voiceprint.isCapturingLine && preferences.microphones.access() == .allowed
+    }
 
     func stopListening() {
         desktop.stopEverything()

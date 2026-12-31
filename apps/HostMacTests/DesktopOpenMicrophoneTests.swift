@@ -129,11 +129,38 @@ struct DesktopOpenMicrophoneTests {
         let backend = FakeDictationBackend()
         try await open(ear, on: mac, with: backend)
         #expect(services.isListening)
+        try await suite.waitUntil { services.hasOpenMicrophone }
         #expect(try menu(mac, expecting: ["Vetro is listening", "Stop"]).showsAll)
         services.stopListening()
         #expect(!services.isListening)
         try await suite.waitUntil { backend.latestSession?.cancelledCount == 1 }
         #expect(try menu(mac, expecting: ["Settings"]).lacks("Vetro is listening"))
+    }
+
+    @Test("While no microphone is open, the menu bar does not say that Vetro listens [control:desktop-mic-waits]")
+    func menuWaits() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let services = mac.ask.services
+        defer { services.stopListening() }
+        services.desktop.beginTalk(on: mac) { _ in FakeDictationBackend() }
+        try await suite.waitUntil { services.desktop.talk.ear.phase == .listening }
+        let letter = suite.front.front
+        suite.front.front = nil
+        try await suite.waitUntil { services.desktop.stage == .held }
+        let text = try menu(mac, expecting: ["Vetro is about to listen", "Stop", "Vetro is listening"])
+        #expect(text.contains("Vetro is about to listen") && text.contains("Stop"), "\(text)")
+        #expect(text.lacks("Vetro is listening"), "\(text)")
+        services.stopListening()
+        let backend = FakeDictationBackend()
+        backend.suspendNextStartDuringPreparation()
+        suite.front.front = letter
+        services.calibration.start()
+        services.calibration.listen(on: mac) { _ in backend }
+        await backend.waitUntilPreparationEntered()
+        #expect(services.isListening && !services.hasOpenMicrophone)
+        backend.resumePreparation()
+        try await suite.waitUntil { services.hasOpenMicrophone }
     }
 
     private func menu(_ mac: HostSessionController, expecting words: [String]) throws -> VisibleText {

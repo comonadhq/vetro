@@ -336,6 +336,7 @@ final class DesktopPhraseCalibration {
 
     var longestLine = Duration.seconds(10)
     var isListening: Bool { ear.isRecording }
+    var hasOpenMicrophone: Bool { ear.phase == .listening }
     var heard: String { ear.partial }
     var problem: LocalizedStringResource? { ear.problem }
 

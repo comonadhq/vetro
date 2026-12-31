@@ -52,7 +52,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 - The button turns only the microphone on and off. It never touches the card that waits. A click right after a sentence still takes that sentence.
 - The bar shows the live words and the level of the microphone. A right-click on the button opens the microphones.
 - The card shows what one Escape and two do now. In the bar, one stops everything. In a different app, one pauses the step and two stop everything. For added text, one ends the step.
-- While Vetro listens, the menu bar panel has the row **Vetro is listening** with **Stop**. Stop ends the microphone, the voice of Vetro and the open work.
+- While Vetro listens, the menu bar panel has the row **Vetro is listening** with **Stop**. Stop ends the microphone, the voice of Vetro and the open work. Before the microphone is open, the row is blue and says **Vetro is about to listen**.
 - While a connected tool waits, an open microphone hears one more sentence, for example “stop”. Then it closes and the button is blue. The bar says “Answer the connected tool first”.
 - After a finished step, one click on the button starts the next dictation. Some cards take no spoken word: added text, moved files and a window that waits to go back. Such a card stays and says: “Finish this step, then talk.”
 
@@ -239,7 +239,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 - Given Return while the Ask bar has the keyboard, then one press approves one card, 0.7 seconds after it came. A held key, a second fast press, a text field and a program approve nothing [criterion:TALK-14].
 - Given a finished step that Vetro can take back, then its row has the button **Undo**. A later step with nothing to take back has no button for the earlier one [criterion:TALK-15].
 - Given Ask turned off, then the card shows the nine facts before **Turn On and Talk**. Given the setup, then the key ⌃⇧Space stays off until one click [criterion:TALK-16].
-- Given a card that waits, then the microphone button is there and never changes the card. While a microphone is open, the menu bar panel says it and can stop it. [criterion:TALK-17].
+- Given a card that waits, then the microphone button is there and never changes the card. While a microphone is open, the menu bar panel says it and can stop it. Red shows only while a microphone is open [criterion:TALK-17].
 - Given a state of voice, then one card shows its step one time, and each choice of the voice page is still there [criterion:TALK-18].
 - Given a speech language, then each example of Vetro finds its step in that language [criterion:TALK-19].
 
@@ -277,7 +277,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-14 | `desktop-return-twice`, `desktop-return-held`, `desktop-return-place`, `desktop-return-rest`, `desktop-return-card` | `apps/HostMacTests/DesktopReturnTests.swift` |
 | TALK-15 | `desktop-undo-button`, `desktop-undo-row`, `desktop-undo-hand`, `desktop-undo-waits` | `apps/HostMacTests/DesktopUndoButtonTests.swift` |
 | TALK-16 | `desktop-turn-on`, `desktop-setup-guide` | `apps/HostMacTests/DesktopAskGalleryTests.swift` |
-| TALK-17 | `desktop-mic-menu`, `desktop-mic-card`, `desktop-mic-finish`, `desktop-escape-hint`, `desktop-mic-again`, `desktop-mic-tool` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
+| TALK-17 | `desktop-mic-menu`, `desktop-mic-card`, `desktop-mic-finish`, `desktop-escape-hint`, `desktop-mic-again`, `desktop-mic-tool`, `desktop-mic-waits` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
 | TALK-18 | `desktop-voice-states`, `desktop-voice-choices` | `apps/HostMacTests/DesktopVoiceGalleryTests.swift` |
 | TALK-19 | `voice-examples-english`, `voice-examples-limit`, `voice-examples-work` | `apps/HostMacTests/SpokenExamplesTests.swift` |
 

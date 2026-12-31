@@ -5575,7 +5575,8 @@
         "desktop-mic-finish",
         "desktop-escape-hint",
         "desktop-mic-again",
-        "desktop-mic-tool"
+        "desktop-mic-tool",
+        "desktop-mic-waits"
       ]
     },
     {
