@@ -41,19 +41,43 @@ public extension AccessibilityReader {
         return reachedWindow ? matched : nil
     }
 
-    nonisolated func immediateFieldName(for element: AccessibilityElement, in front: FrontApp) -> String? {
+    enum ImmediateFieldCheck: Equatable, Sendable {
+        case native(name: String?)
+        case excluded
+    }
+
+    nonisolated func immediateFieldCheck(
+        for element: AccessibilityElement,
+        in front: FrontApp
+    ) -> ImmediateFieldCheck {
         guard front.canAsk, (try? port.isFrontmost(front.processID)) == true,
+              port.processID(of: element) == front.processID,
               let part = try? port.windowPart(element),
               part.isEnabled,
-              Self.immediateKind(for: part) == .field else { return nil }
+              Self.immediateKind(for: part) == .field else { return .excluded }
         var current = element
+        var reachedWindow = false
         for _ in 0 ..< 32 {
             guard let parent = try? port.parent(of: current) else { break }
-            if (try? port.windowPart(parent).role) == "AXWebArea" { return nil }
+            guard port.processID(of: parent) == front.processID,
+                  let parentPart = try? port.windowPart(parent) else { return .excluded }
+            if parentPart.role == "AXWebArea" || WindowRules.isQuestion(parentPart) { return .excluded }
+            if parentPart.role == "AXWindow" {
+                reachedWindow = true
+                break
+            }
             current = parent
         }
+        guard reachedWindow else { return .excluded }
         let name = part.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return name.isEmpty ? nil : name
+        return .native(name: name.isEmpty ? nil : name)
+    }
+
+    nonisolated func immediateFieldName(for element: AccessibilityElement, in front: FrontApp) -> String? {
+        guard case let .native(name) = immediateFieldCheck(for: element, in: front) else {
+            return nil
+        }
+        return name
     }
 
     private static func immediateKind(for part: WindowPart) -> AskTargetKind? {

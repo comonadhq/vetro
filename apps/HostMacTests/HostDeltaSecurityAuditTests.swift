@@ -41,4 +41,66 @@ struct HostDeltaSecurityAuditTests {
         let valid = reader.immediateClickTarget(at: CGPoint(x: 120, y: 110), in: front)
         #expect(valid?.name == "Allow" && valid?.kind == .button)
     }
+
+    private func focusTextField(in recorderSuite: DesktopSkillRecorderTests, parts: [FakePart]) throws {
+        recorderSuite.windows.show([.window("Letter", parts)])
+        let element = try #require(recorderSuite.windows.state.withLock {
+            $0.parts.first { $0.value.role == "AXTextField" }?.key
+        })
+        recorderSuite.textFocus.state.withLock {
+            $0.focused = FocusedElement(element: element, role: "AXTextField", subrole: nil, isEditable: true)
+        }
+    }
+
+    @Test("Watch-and-Learn keyboard capture rejects web-area and modal-sheet fields")
+    func skillRecorderRejectsWebAreaAndModalTyping() async throws {
+        let recorderSuite = DesktopSkillRecorderTests()
+        try await recorderSuite.withHost { mac, _, _ in
+            let recorder = mac.ask.services.desktop.talk.recorder
+            #expect(recorder.start(on: mac))
+
+            let webField = FakePart(
+                role: "AXTextField", title: "Search", frame: CGRect(x: 100, y: 100, width: 120, height: 24)
+            )
+            try focusTextField(in: recorderSuite, parts: [FakePart(role: "AXWebArea", parts: [webField])])
+            #expect(recorder.validateKeyForEnqueue(
+                source: 0, keyCode: 0, characters: "a", modifiers: [], on: mac
+            ) == nil)
+            await recorder.recordHardwareKey(
+                source: 0, keyCode: 0, characters: "a", hasShortcutModifiers: false, on: mac
+            )
+            #expect(!recorder.canFinishRecording && recorder.typingBuffer.isEmpty)
+
+            let sheetField = FakePart(
+                role: "AXTextField", title: "Reason", frame: CGRect(x: 100, y: 120, width: 120, height: 24)
+            )
+            try focusTextField(in: recorderSuite, parts: [FakePart(role: "AXSheet", parts: [sheetField])])
+            #expect(recorder.validateKeyForEnqueue(
+                source: 0, keyCode: 0, characters: "b", modifiers: [], on: mac
+            ) == nil)
+            await recorder.recordHardwareKey(
+                source: 0, keyCode: 0, characters: "b", hasShortcutModifiers: false, on: mac
+            )
+            #expect(!recorder.canFinishRecording && recorder.typingBuffer.isEmpty)
+
+            let nativeField = FakePart(
+                role: "AXTextField", title: "Subject", frame: CGRect(x: 100, y: 140, width: 120, height: 24)
+            )
+            try focusTextField(in: recorderSuite, parts: [nativeField])
+            #expect(recorder.validateKeyForEnqueue(
+                source: 0, keyCode: 0, characters: "c", modifiers: [], on: mac
+            ) != nil)
+            await recorder.recordHardwareKey(
+                source: 0, keyCode: 0, characters: "c", hasShortcutModifiers: false, on: mac
+            )
+            #expect(await recorder.finishForReview(named: "Subject Entry", on: mac))
+            let actions = recorder.draft?.steps.map(\.action) ?? []
+            #expect(actions.count == 2 && actions.first == .openApp(bundleID: "com.example.letter", appName: "Letter"))
+            if case let .typeSlot(_, field) = actions.last {
+                #expect(field == "Subject")
+            } else {
+                Issue.record("Expected typeSlot step, got \(actions)")
+            }
+        }
+    }
 }

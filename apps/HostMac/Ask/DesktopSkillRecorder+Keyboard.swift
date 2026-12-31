@@ -23,9 +23,7 @@ extension DesktopSkillRecorder {
     }
 
     enum TypingMoveUnit {
-        case char
-        case word
-        case line
+        case char, word, line
     }
 
     struct TypingLineBuffer {
@@ -279,9 +277,16 @@ extension DesktopSkillRecorder {
             let isControl = isChord || controlCodes.contains(keyCode)
             let text = isControl ? (isChord ? characters : nil) : Self.printableCharacters(characters)
             guard isControl || text != nil else { return nil }
-            let capturedName = activeTypingTarget?.element == focused.element
-                ? activeTypingTarget?.fieldName
-                : mac.accessibilityReader.immediateFieldName(for: focused.element, in: front)
+            let capturedName: String?
+            if activeTypingTarget?.element == focused.element {
+                capturedName = activeTypingTarget?.fieldName
+            } else if case let .native(name) = mac.accessibilityReader.immediateFieldCheck(
+                for: focused.element, in: front
+            ) {
+                capturedName = name
+            } else {
+                return nil
+            }
             return .keyDown(QueuedKey(
                 front: front,
                 field: focused.element,
@@ -460,29 +465,28 @@ extension DesktopSkillRecorder {
         flushTypingBuffer(on: mac)
         guard isRecording else { return false }
         if let capturedName = expectedFieldName, expectedField != nil {
-            activeTypingTarget = ActiveTypingTarget(
-                bundleID: front.app.bundleID.value,
-                appName: front.app.name,
-                fieldName: capturedName,
-                element: targetElement
-            )
+            setTypingTarget(front: front, fieldName: capturedName, element: targetElement)
             return true
         }
         let screen = await mac.accessibilityReader.readScreen(front, includeWindowTitle: true)
         guard recordingGeneration == generation, isRecording else { return false }
-        guard canRecord(on: mac), case let .read(look) = screen,
-              let control = look.control(withElement: targetElement), control.kind == .field
-        else {
+        guard canRecord(on: mac), case let .read(look) = screen, !look.reading.isQuestion,
+              let control = look.control(withElement: targetElement),
+              control.kind == .field, !control.isInWebPage, !control.isMadeByPage else {
             activeTypingTarget = nil
             return false
         }
+        setTypingTarget(front: front, fieldName: control.name, element: targetElement)
+        return true
+    }
+
+    private func setTypingTarget(front: FrontApp, fieldName: String, element: AccessibilityElement) {
         activeTypingTarget = ActiveTypingTarget(
             bundleID: front.app.bundleID.value,
             appName: front.app.name,
-            fieldName: control.name,
-            element: targetElement
+            fieldName: fieldName,
+            element: element
         )
-        return true
     }
 
     static func printableCharacters(_ raw: String?) -> String? {
