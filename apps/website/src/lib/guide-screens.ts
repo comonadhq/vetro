@@ -98,7 +98,7 @@ export const guideScreens = {
   audioClipboard: screen(
     "client-settings-general", 750, 1631,
     "General settings in Vetro showing Mac Audio and Clipboard Sync switches",
-    "Mac Audio and Clipboard Sync are separate controls in Settings → General.",
+    "Mac Sound and Clipboard Sync are separate switches in This Mac.",
   ),
   dictation: screen(
     "ipad-workspace-dictation", 1280, 1707,
