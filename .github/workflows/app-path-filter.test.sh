@@ -469,6 +469,7 @@ grep -F -q "needs.changes.outputs.packages == 'true'" <<<"$go_setup" || fail "In
 # Linux fast checks and owner-bound ci:local-verified guard.
 changes_block=$(sed -n '/^  changes:/,/^  mac:/p' "$root/.github/workflows/ci.yml")
 grep -F -q './scripts/check-client-texts.py' <<<"$changes_block" || fail "changes job must run check-client-texts.py on Linux"
+grep -F -q './scripts/check-store-listing.py' <<<"$changes_block" || fail "changes job must run check-store-listing.py on Linux"
 grep -F -q 'github.event.sender.login' <<<"$changes_block" || fail "local-verified fast path must pass the event sender"
 grep -F -q 'vars.CI_LOCAL_VERIFIED_OWNERS' <<<"$changes_block" || fail "local-verified fast path must require admin-configured owners"
 grep -F -q 'github.event.pull_request.head.sha' <<<"$changes_block" || fail "local-verified fast path must pass the PR head commit SHA"

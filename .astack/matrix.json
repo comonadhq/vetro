@@ -711,6 +711,7 @@
     "apps/ClientAppleTests/SampleWordsTests.swift",
     "apps/ClientAppleUITests/SampleMacUITests.swift",
     "apps/HostMacTests/HostIPv6AddressTests.swift",
+    "scripts/check-store-listing.py",
     "Tests/NetworkAdaptersTests/BonjourAccessTests.swift",
     "apps/ClientAppleTests/AwayAccessTests+Pages.swift",
     "apps/ClientAppleTests/AwayAccessTests.swift",
@@ -2055,6 +2056,12 @@
       "controls": [
         "client-release-audit-isolation",
         "client-debug-test-bootstrap"
+      ]
+    },
+    {
+      "criterion": "CLIENT-LISTING-1",
+      "controls": [
+        "store-listing"
       ]
     },
     {
