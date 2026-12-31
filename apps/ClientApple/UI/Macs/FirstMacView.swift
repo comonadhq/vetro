@@ -178,17 +178,23 @@ private struct SetupStep<Content: View>: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    private var place: KitStepPlace {
+        KitStepPlace(number: number, count: 2)
+    }
+
     var body: some View {
         let isLargeText = dynamicTypeSize.isAccessibilitySize
         let layout = isLargeText
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
         layout {
-            KitStepIndex(place: KitStepPlace(number: number, count: 2), state: state)
+            KitStepIndex(place: place, state: state)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
                 Text(title)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(palette.textPrimary.color)
+                    .accessibilityValue(Text(place.spoken(state)))
                 content.font(.subheadline)
             }
             .fixedSize(horizontal: false, vertical: true)
