@@ -56,6 +56,69 @@ extension ClientBiometricUnlockTests {
         #expect(store.voiceRemote.phase == .idle)
         await store.disconnect(reason: "test complete")
     }
+
+    @Test(
+        "With no open work, a phrase with a stop word becomes a request [control:voice-halt-request]",
+        arguments: ["Pause the music", "End the call", "Para abrir el correo", "Cancel the order", "停止ボタンを押す"]
+    )
+    func haltWordStartsARequest(phrase: String) async throws {
+        let phone = try await askPhone()
+        var asked: [String] = []
+        await phone.store.voiceRemote.handleTranscript(phrase, on: phone.store) { words, _ in asked.append(words) }
+        #expect(asked == [phrase])
+        await phone.store.disconnect(reason: "test complete")
+    }
+
+    @Test(
+        "With no open work, only a stop word gives no request [control:voice-halt-only]",
+        arguments: ["Stop", "stop please", "Basta", "停止"]
+    )
+    func onlyAHaltWordGivesNoRequest(phrase: String) async throws {
+        let phone = try await askPhone()
+        var asked: [String] = []
+        await phone.store.voiceRemote.handleTranscript(phrase, on: phone.store) { words, _ in asked.append(words) }
+        #expect(asked.isEmpty)
+        #expect(phone.store.voiceRemote.notice?.key == "Stopped listening.")
+        await phone.store.disconnect(reason: "test complete")
+    }
+
+    @Test(
+        "While Ask works, each phrase that starts with a stop word stops it one time [control:voice-halt-stops]",
+        arguments: ["Stop", "Pause the music", "End the call", "Para abrir el correo"]
+    )
+    func haltWordStopsOpenWork(phrase: String) async throws {
+        let phone = try await askPhone()
+        let id = try await phone.start("press Save")
+        await phone.store.voiceRemote.handleTranscript(phrase, on: phone.store)
+        try await waitForCondition { await phone.requests().contains { $0.id == id && $0.request == .stop } }
+        #expect(await phone.requests().count { $0.request == .stop } == 1)
+        #expect(await phone.requests().count { $0.request.isStart } == 1)
+        #expect(phone.store.voiceRemote.notice?.key == "Stopped. Say it again if you meant a control in the app.")
+        await phone.store.disconnect(reason: "test complete")
+    }
+
+    @Test("A stop word alone closes the open microphone, and more words go on [control:voice-halt-microphone]")
+    func onlyAHaltWordClosesTheMicrophone() async throws {
+        let phone = try await askPhone()
+        let remote = phone.store.voiceRemote
+        let backend = FakeDictationBackend()
+        remote.startListening(on: phone.store, backend: backend)
+        try await waitForClientCondition { remote.draft.phase == .listening }
+        let session = try #require(backend.latestSession)
+        session.emit(.finalized("Stop"))
+        session.emit(.finalized("the music"))
+        try await Task.sleep(for: .milliseconds(1200))
+        #expect(remote.isActive && remote.draft.text == "Stop the music")
+        remote.cancelListening()
+
+        remote.startListening(on: phone.store, backend: backend)
+        try await waitForClientCondition { remote.draft.phase == .listening }
+        try #require(backend.latestSession).emit(.finalized("Stop"))
+        try await waitForClientCondition(timeout: .seconds(4), label: "the end") { !remote.isActive }
+        #expect(remote.notice?.key == "Stopped listening." && remote.draft.text.isEmpty)
+        #expect(await phone.requests().isEmpty)
+        await phone.store.disconnect(reason: "test complete")
+    }
 }
 
 private extension AskRequest {

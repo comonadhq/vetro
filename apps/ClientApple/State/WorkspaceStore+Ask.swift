@@ -70,6 +70,10 @@ extension WorkspaceStore {
             && inputBlockReason == nil && !needsActionOnMac
     }
 
+    var hasOpenAskWork: Bool {
+        ask.isRunning || ask.checkTask != nil || ask.nextStep != nil
+    }
+
     var visibleAsk: ClientAsk? {
         guard ask.id != nil || ask.problem != nil, !faceIDLockController.shouldBlockVideoFrames else {
             return nil

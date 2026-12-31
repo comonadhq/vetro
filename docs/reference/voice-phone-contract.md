@@ -22,10 +22,18 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 - The sentence goes away with the card. A person who only typed never sees it.
 - When a voice says yes to a card, both apps say: "Almost. Vetro needs your hand for this."
 
+## Stop words
+
+- While Ask works, a phrase that starts with a stop word stops the work one time. "Pause the music" also stops it.
+- With no open work, only a phrase of stop words stops something. It closes the microphone after one second with no more words, and it gives no request.
+- With no open work, each longer phrase is a request, for example "Pause the music".
+- Vetro tests the full text and not one part of it.
+
 ## Acceptance criteria
 
 - Given a first tap on a microphone and Allow, then Vetro listens one time and only in an active app. Given the background or a refusal, then it opens no microphone [criterion:VOICE-ASK-1].
 - Given a card, then no voice approves it. The sentence about the card goes away with the card [criterion:VOICE-CARD-1].
+- Given a stop word and open work, then the work stops one time. Given no open work, then "Pause the music" is one request and "Stop" is none [criterion:VOICE-HALT-1].
 
 ## Controls
 
@@ -35,6 +43,7 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 | VOICE-ASK-1 | `voice-question-ask` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 | VOICE-ASK-1 | `voice-question-companion`, `voice-words-companion` | `apps/ClientAppleTests/CompanionTests.swift` |
 | VOICE-CARD-1 | `voice-card-notice` | `apps/ClientAppleTests/AskVoiceTests.swift` |
+| VOICE-HALT-1 | `voice-halt-request`, `voice-halt-only`, `voice-halt-stops`, `voice-halt-microphone` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 
 ## Limits
 
