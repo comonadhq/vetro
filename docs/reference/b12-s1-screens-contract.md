@@ -124,7 +124,8 @@ The references are input only. This document uses a neutral key for each referen
 | Host | `ask-advanced`, `ask-advanced-voice`, `ask-advanced-highlight`, `ask-advanced-tools`, `ask-advanced-skills`, `ask-advanced-history` | `UT-5`, `VI-14` | The six pages of Advanced, with the cards of the other panes. |
 | Host | `approvals-alerts-on` | `UT-1` | The Approvals pane with alerts on, which names the switch on the phone. |
 | Host | `biometric-reconfirm` | `TR-10` | The window that asks the owner to trust the Face ID or Touch ID of a phone. |
-| Host | `permissions` | M2 | The Permissions pane with the time of the last screen check and Check Now. |
+| Host | `approvals` | `UT-12` | The Approvals pane with Unlock and Passwords as its second card. |
+| Host | `permissions` | M2, `UT-12` | The Permissions pane with the time of the last screen check, Check Now and the two optional rows. |
 | Host | `permissions-screen-refused` | M2 | The same pane after macOS got no Allow, with Ask Again. |
 | Host | `permissions-some-apps` | M2 | The same pane when macOS lets Vetro control only some apps. |
 | Host | `setup` | S5 | The setup window with its rail of 3 steps, at the request for the screen. |

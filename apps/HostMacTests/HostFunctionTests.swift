@@ -204,9 +204,9 @@ private extension HostSettingsPane {
             ]
         case .devices: ["DevicesPane.swift"]
         case .ask: ["AskPane.swift"]
-        case .approvals: ["ApprovalsPane.swift", "AgentHookSection.swift"]
+        case .approvals: ["ApprovalsPane.swift", "RemoteUnlockSection.swift", "AgentHookSection.swift"]
         case .general: ["GeneralPane.swift", "BlackScreensSection.swift", "SessionEndSection.swift"]
-        case .permissions: ["PermissionsPane.swift", "MicrophoneAccessRow.swift", "RemoteUnlockSection.swift"]
+        case .permissions: ["PermissionsPane.swift", "MicrophoneAccessRow.swift"]
         }
     }
 }

@@ -33,7 +33,7 @@ The facts are these:
 
 - A person cannot choose the Lock Screen as an app. So Vetro for Mac types the password only with a permission for all apps. It asks macOS before it gives the challenge and again directly before the keys (`canControlLockScreen`).
 - With only some apps, the Mac types nothing. The phone gets the present answer `refusedAccessibilityDenied` and says to open Vetro on the Mac and to allow control of all apps.
-- In Permissions, Unlock With iPhone says that it cannot work and points to the steps above it.
+- In Approvals, Unlock With iPhone says that it cannot work and names Permissions, which has the steps.
 - This rule comes from the files of macOS 27.3. Nobody measured if macOS really drops the keys at the Lock Screen.
 
 ## What the phone says

@@ -7612,6 +7612,14 @@
         "ask-verbs-guard",
         "ask-read-each-time"
       ]
+    },
+    {
+      "criterion": "MACHOME-10",
+      "controls": [
+        "permissions-optional",
+        "unlock-second-card",
+        "status-steps-once"
+      ]
     }
   ],
   "exemptions": []

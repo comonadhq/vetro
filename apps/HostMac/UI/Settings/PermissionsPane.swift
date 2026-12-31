@@ -15,7 +15,7 @@ extension HostPermission {
 
     var glyph: KitRowGlyph {
         switch self {
-        case .screenRecording: KitRowGlyph(systemImage: "rectangle.dashed.badge.record", tint: .red)
+        case .screenRecording: KitRowGlyph(systemImage: "rectangle.dashed.badge.record", tint: .indigo)
         case .accessibility: KitRowGlyph(systemImage: "accessibility", tint: .blue)
         case .localNetwork: KitRowGlyph(systemImage: "wifi", tint: .blue)
         }
@@ -64,10 +64,12 @@ struct PermissionsPane: View {
                     .home(permission.function)
                 }
                 MicrophoneAccessRow(mac: controller)
+            }
+            KitSectionHeader(title: "Optional")
+            KitCard {
                 appManagementRow
                 fullDiskAccessRow
             }
-            RemoteUnlockSection(controller: controller)
             gestureShortcutsSection
         }
         .watchesPermissions(of: controller)
@@ -178,10 +180,11 @@ struct PermissionsPane: View {
             subtitle: HostFunction.appManagement.sentence
         ) {
             if let url = Self.appManagementSettingsURL {
-                Button("Open Privacy & Security") {
+                Button("Open Settings") {
                     NSWorkspace.shared.open(url)
                 }
                 .buttonStyle(.kit())
+                .accessibilityLabel("Open Settings for App Management")
             }
         }
         .home(.appManagement)
@@ -194,10 +197,11 @@ struct PermissionsPane: View {
             subtitle: Self.diskAccessLine
         ) {
             if let url = Self.fullDiskAccessSettingsURL {
-                Button("Open Full Disk Access") {
+                Button("Open Settings") {
                     NSWorkspace.shared.open(url)
                 }
                 .buttonStyle(.kit())
+                .accessibilityLabel("Open Settings for Full Disk Access")
             }
         }
         .home(.fullDiskAccess)

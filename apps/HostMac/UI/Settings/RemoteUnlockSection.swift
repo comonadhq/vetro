@@ -34,7 +34,7 @@ struct RemoteUnlockSection: View {
                 glyphSystemImage: "exclamationmark.triangle.fill",
                 isWarning: true,
                 subtitle: "On, but it cannot work, because Vetro can control only some apps. "
-                    + "Follow the steps above to allow control of all apps.",
+                    + "Open Permissions and allow control of all apps.",
                 noticeMessage: state.lastErrorMessage,
                 showsRetryEraseAction: false
             )
@@ -74,7 +74,7 @@ struct RemoteUnlockSection: View {
             for: controller.biometricUnlock,
             permission: controller.accessibilityPermission
         )
-        KitSectionHeader(title: "Lock Screen and Passwords")
+        KitSectionHeader(title: "Unlock and Passwords")
         KitCard {
             KitRow(
                 glyph: KitRowGlyph(
@@ -87,22 +87,7 @@ struct RemoteUnlockSection: View {
                 actionControl(presentation: presentation)
             }
             .home(.unlockWithIPhone)
-            if controller.biometricUnlock.isReady {
-                KitRow(
-                    glyph: KitRowGlyph(
-                        systemImage: "key.fill",
-                        tint: controller.biometricUnlock.isPromptFillEnabled ? .green : .gray
-                    ),
-                    title: "Fill Mac Password Prompts",
-                    subtitle: "Let Face ID or Touch ID on your iPhone or iPad fill macOS admin and password prompts. "
-                        + "Turning this off deletes the saved password."
-                ) {
-                    Toggle("Fill Mac Password Prompts", isOn: promptFillBinding)
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                        .disabled(isWorking)
-                }
-            }
+            promptFillRow
             if let noticeMessage = presentation.noticeMessage {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
@@ -111,14 +96,26 @@ struct RemoteUnlockSection: View {
                 )
             }
         }
-        KitFooter(
-            text: HostFunction.unlockWithIPhone.sentence
-                + " Your login password stays in the Keychain of this Mac and never leaves this Mac."
-                + " When you turn this off or revoke a device, Vetro deletes the password."
-        )
         .sheet(isPresented: $isShowingSetupSheet) {
             RemoteUnlockSetupSheet(controller: controller)
                 .presentationPreventsAppTermination(false)
+        }
+    }
+
+    private var promptFillRow: some View {
+        let unlock = controller.biometricUnlock
+        return KitRow(
+            glyph: KitRowGlyph(systemImage: "key.fill", tint: unlock.isPromptFillEnabled ? .green : .gray),
+            title: "Fill Mac Password Prompts",
+            subtitle: unlock.isReady
+                ? "Face ID or Touch ID on your iPhone or iPad fills admin and password prompts of macOS. "
+                + "Turning this off also turns off the unlock and deletes the saved password."
+                : "Turn on Unlock With iPhone first. An iPad can then fill the prompts too."
+        ) {
+            Toggle("Fill Mac Password Prompts", isOn: promptFillBinding)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .disabled(isWorking || !unlock.isReady)
         }
     }
 

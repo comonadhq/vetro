@@ -24,11 +24,10 @@ extension HostFunction {
     private static let ask = [
         screenSteps, askApproval, askMicrophone, askShortcut, askSkippedApps, askAdvanced
     ]
-    private static let approvals = [phoneApproval, phoneAlerts, agentCommands]
+    private static let approvals = [phoneApproval, phoneAlerts, unlockWithIPhone, agentCommands]
     private static let general = [macAppUpdate, updateChannel, startWithMac, blackScreens, sessionEnd, licenses]
     private static let permissions = [
-        screenRecording, accessibility, localNetwork, microphone, appManagement, fullDiskAccess, unlockWithIPhone,
-        gestureShortcuts
+        screenRecording, accessibility, localNetwork, microphone, appManagement, fullDiskAccess, gestureShortcuts
     ]
 
     static let sharing = HostFunction(
@@ -123,6 +122,16 @@ extension HostFunction {
         sentence: "Your phone tells you that this Mac needs an answer, also when Vetro is closed there.",
         words: ["Notifications", "iCloud"]
     )
+    static let unlockWithIPhone = HostFunction(
+        id: "unlockWithIPhone",
+        pane: .approvals,
+        title: "Unlock With iPhone",
+        sentence: "Unlocks this Mac after Face ID or Touch ID on your iPhone.",
+        words: [
+            "Lock Screen", "Password", "Biometrics", "Face ID", "Touch ID", "Lock Screen and Passwords",
+            "Fill Mac Password Prompts"
+        ]
+    )
     static let agentCommands = HostFunction(
         id: "agentCommands",
         pane: .approvals,
@@ -206,22 +215,15 @@ extension HostFunction {
         id: "appManagement",
         pane: .permissions,
         title: "App Management",
-        sentence: "Optional. Lets your phone move a Mac app to the Trash.",
+        sentence: "Lets your phone move a Mac app to the Trash.",
         words: ["Privacy", "Remove App"]
     )
     static let fullDiskAccess = HostFunction(
         id: "fullDiskAccess",
         pane: .permissions,
         title: "Full Disk Access",
-        sentence: "Optional. Free Up Space then also finds the Trash, old installers and large files.",
+        sentence: "Free Up Space then also finds the Trash, old installers and large files.",
         words: ["Privacy", "Free Up Space", "Trash"]
-    )
-    static let unlockWithIPhone = HostFunction(
-        id: "unlockWithIPhone",
-        pane: .permissions,
-        title: "Unlock With iPhone",
-        sentence: "Unlocks this Mac after Face ID or Touch ID on your iPhone.",
-        words: ["Lock Screen", "Password", "Biometrics", "Face ID", "Touch ID"]
     )
     static let gestureShortcuts = HostFunction(
         id: "gestureShortcuts",
