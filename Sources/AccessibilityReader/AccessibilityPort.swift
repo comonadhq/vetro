@@ -94,6 +94,7 @@ public protocol AccessibilityPort: Sendable {
     func screenPart(_ element: AccessibilityElement) throws(AccessibilityFailure) -> ScreenPart
     func helpText(_ element: AccessibilityElement) throws(AccessibilityFailure) -> String?
     func element(at point: CGPoint) throws(AccessibilityFailure) -> AccessibilityElement?
+    func processID(of element: AccessibilityElement) -> Int32?
     func insertAtEnd(_ text: String, to element: AccessibilityElement) throws(AccessibilityFailure)
         -> (before: Int, after: Int?)
     func fieldEditState(of element: AccessibilityElement) throws(AccessibilityFailure) -> FieldEditState?
@@ -107,6 +108,7 @@ public protocol AccessibilityPort: Sendable {
 }
 
 public extension AccessibilityPort {
+    func processID(of element: AccessibilityElement) -> Int32? { element.processID }
     func pageAccess(in _: FrontApp) -> PageAccess? { nil }
     func helpText(_: AccessibilityElement) throws(AccessibilityFailure) -> String? { nil }
     func fieldEditState(of _: AccessibilityElement) throws(AccessibilityFailure) -> FieldEditState? { nil }

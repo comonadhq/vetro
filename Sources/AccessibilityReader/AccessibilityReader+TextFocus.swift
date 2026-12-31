@@ -11,10 +11,13 @@ public extension AccessibilityReader {
 
     nonisolated func immediateClickTarget(at point: CGPoint, in front: FrontApp) -> ImmediateClickTarget? {
         guard front.canAsk, (try? port.isFrontmost(front.processID)) == true,
-              var current = try? port.element(at: point) else { return nil }
+              var current = try? port.element(at: point),
+              port.processID(of: current) == front.processID else { return nil }
         var matched: ImmediateClickTarget?
+        var reachedWindow = false
         for depth in 0 ..< 32 {
-            guard let part = try? port.windowPart(current) else { break }
+            guard port.processID(of: current) == front.processID,
+                  let part = try? port.windowPart(current) else { return nil }
             if part.role == "AXWebArea" || WindowRules.isQuestion(part) { return nil }
             if matched == nil, depth < 4, part.isEnabled,
                let kind = Self.immediateKind(for: part) {
@@ -28,10 +31,14 @@ public extension AccessibilityReader {
                     isOn: isOn
                 )
             }
+            if part.role == "AXWindow" {
+                reachedWindow = true
+                break
+            }
             guard let parent = try? port.parent(of: current) else { break }
             current = parent
         }
-        return matched
+        return reachedWindow ? matched : nil
     }
 
     nonisolated func immediateFieldName(for element: AccessibilityElement, in front: FrontApp) -> String? {

@@ -62,6 +62,10 @@ final class FakeMenus: AccessibilityPort {
         state.withLock { $0.pressed }
     }
 
+    func processID(of _: AccessibilityElement) -> Int32? {
+        Self.processID
+    }
+
     func menuBar(of processID: Int32) throws(AccessibilityFailure) -> AccessibilityElement? {
         if let failure = state.withLock({ $0.barFailure }) {
             throw failure
