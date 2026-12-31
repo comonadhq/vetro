@@ -21,7 +21,7 @@ enum ClientLegalLinkKind: String, CaseIterable, Equatable, Identifiable, Sendabl
     var urlString: String {
         switch self {
         case .termsOfUse:
-            "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
+            "https://vetro.comonad.co.uk/terms"
         case .privacyPolicy:
             "https://vetro.comonad.co.uk/privacy"
         }

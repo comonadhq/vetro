@@ -94,6 +94,18 @@ struct GeneralPane: View {
                     .buttonStyle(.kit())
                     .disabled(noticesCatalog.entries.isEmpty)
                 }
+                KitRow(title: "Privacy Policy", subtitle: "How Vetro handles personal data.") {
+                    Button("Open") {
+                        openLegalPage("https://vetro.comonad.co.uk/privacy")
+                    }
+                    .buttonStyle(.kit())
+                }
+                KitRow(title: "Terms of Use", subtitle: "The terms for the Vetro apps we distribute.") {
+                    Button("Open") {
+                        openLegalPage("https://vetro.comonad.co.uk/terms")
+                    }
+                    .buttonStyle(.kit())
+                }
             }
             .home(.licenses)
         }
@@ -104,6 +116,13 @@ struct GeneralPane: View {
             HostThirdPartyNoticesSheet(catalog: noticesCatalog, initialSelectionID: selectedNoticeID)
                 .presentationPreventsAppTermination(false)
         }
+    }
+
+    private func openLegalPage(_ address: String) {
+        guard let url = URL(string: address) else {
+            return
+        }
+        NSWorkspace.shared.open(url)
     }
 
     private var thirdPartySummary: String {

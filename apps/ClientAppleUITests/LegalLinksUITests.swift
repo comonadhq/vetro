@@ -6,7 +6,7 @@ final class LegalLinksUITests: XCTestCase {
     private static let screenArgument = "--vetro-ui-test-screen"
     private static let appearanceArgument = "--vetro-ui-test-appearance"
     private static let captureURLsArgument = "--vetro-ui-test-capture-urls"
-    private static let expectedTermsURL = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
+    private static let expectedTermsURL = "https://vetro.comonad.co.uk/terms"
     private static let expectedPrivacyURL = "https://vetro.comonad.co.uk/privacy"
 
     override func setUpWithError() throws {

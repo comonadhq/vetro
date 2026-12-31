@@ -8,6 +8,7 @@ enum HostThirdPartyNoticeCategory: String, Codable, CaseIterable, Equatable, Sen
     case goModule
     case swiftPackage
     case optionalTool
+    case optionalModel
 
     var sectionTitle: String {
         switch self {
@@ -18,6 +19,7 @@ enum HostThirdPartyNoticeCategory: String, Codable, CaseIterable, Equatable, Sen
         case .goModule: "Linked Go Modules"
         case .swiftPackage: "Frameworks"
         case .optionalTool: "Optional Tools"
+        case .optionalModel: "Optional Models"
         }
     }
 }
@@ -85,7 +87,7 @@ struct HostThirdPartyNoticeCatalog: Codable, Equatable, Sendable {
         entries.filter { entry in
             switch entry.category {
             case .app, .specification: true
-            case .method, .goRuntime, .goModule, .swiftPackage, .optionalTool: false
+            case .method, .goRuntime, .goModule, .swiftPackage, .optionalTool, .optionalModel: false
             }
         }
     }
@@ -94,7 +96,7 @@ struct HostThirdPartyNoticeCatalog: Codable, Equatable, Sendable {
         entries.filter { entry in
             switch entry.category {
             case .app, .specification: false
-            case .method, .goRuntime, .goModule, .swiftPackage, .optionalTool: true
+            case .method, .goRuntime, .goModule, .swiftPackage, .optionalTool, .optionalModel: true
             }
         }
     }

@@ -7,8 +7,9 @@ The plan in `docs/plans/vetro-v1/B06.md` records the decisions of this block.
 ## Client legal links
 
 - `apps/ClientApple/UI/ClientLegalLinks.swift` defines `ClientLegalLinkKind`, `ClientLegalLink`, `ClientLegalLinks`, and `ClientLegalLinkRow`.
-- `Terms of Use` opens the standard Apple EULA at `https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`.
+- `Terms of Use` opens `https://vetro.comonad.co.uk/terms`.
 - `Privacy Policy` opens `https://vetro.comonad.co.uk/privacy`.
+- The website serves `/terms` with a `#cancel` anchor on the cancellation instructions.
 - `apps/ClientApple/UI/PersonalUpgradeSheetView.swift` places both legal links below the price rows and above `Restore Purchases`.
 - `apps/ClientApple/UI/Settings/SecuritySettingsView.swift` shows a `Legal` section with `Privacy Policy`.
 - `apps/ClientApple/UI/Settings/PlanSettingsView.swift` shows a `Legal` section with `Terms of Use` and `Privacy Policy`.

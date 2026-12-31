@@ -15,10 +15,23 @@ export const privacyPolicy = {
   documentTitle: "Privacy policy | Vetro for Mac",
   description:
     "How Vetro handles remote sessions, voice, model downloads, iCloud alerts, purchases and release emails. Learn what stays on your devices and how to remove it.",
-  updated: "2026-12-28",
+  updated: "2026-12-31",
   lead:
     "Comonad Limited makes Vetro (for iPhone and iPad) and Vetro for Mac. Vetro uses no Vetro account, runs no Comonad relay servers, and includes no analytics, ads, or tracking code of our own.",
   sections: [
+    {
+      id: "who-is-responsible",
+      heading: "Who is responsible",
+      paragraphs: [
+        [
+          text(
+            "Comonad Limited, company number 15713725, registered office 71-75 Shelton Street, Covent Garden, London WC2H 9JQ, is the controller for personal data described in this policy that we receive. ICO registration: ZB690438. Contact: ",
+          ),
+          link(site.securityEmail, `mailto:${site.securityEmail}`),
+          text("."),
+        ],
+      ],
+    },
     {
       id: "what-stays-on-your-devices",
       heading: "What stays on your devices",
@@ -56,6 +69,17 @@ export const privacyPolicy = {
         [
           text(
             "If you enable Unlock With iPhone, Vetro stores your Mac login password in the macOS Keychain. The password stays on the Mac and can remain in the Keychain after you delete the app.",
+          ),
+        ],
+      ],
+    },
+    {
+      id: "voiceprint",
+      heading: "Voice recognition on your Mac (voiceprint)",
+      paragraphs: [
+        [
+          text(
+            "If you turn on voiceprint checks for Ask, Vetro for Mac records a few short phrases and stores a mathematical profile of your voice in the Mac's Data Protection Keychain. No audio is saved. The profile stays on your Mac and is never sent to Comonad Limited or anyone else. You can turn voiceprint checks off or remove the profile at any time with Remove Voiceprint in the Mac settings. Removing it deletes the profile from the Keychain.",
           ),
         ],
       ],
@@ -122,7 +146,52 @@ export const privacyPolicy = {
         [text(websiteAnalyticsNote)],
         [
           text(
+            "Our signup forms use Cloudflare Turnstile to block automated abuse. Turnstile may store or read limited information on your device for security checks. Cloudflare processes your IP address and browser signals for this purpose.",
+          ),
+        ],
+        [
+          text(
             "Release waiting list: if you enter your email address on this website to receive a setup guide and a Vetro 1.0 App Store launch notice, we pass your email address to Resend to send a confirmation email containing a short-lived signed token, and our rate limiter briefly hashes your IP address and email in memory with an ephemeral key to stop abuse. When Cloudflare Turnstile verification is active on the signup forms, the form loads the Cloudflare Turnstile widget and our server sends the verification token and your IP address to Cloudflare, Inc. to block automated abuse. Nothing is stored in our contact list until you confirm on the verification page. After confirmation, Resend stores your email address and your selected setup guide preferences (Mac type, device, route preference, and workflow focus) so Comonad Limited can send your setup guide and release updates.",
+          ),
+        ],
+      ],
+    },
+    {
+      id: "lawful-bases",
+      heading: "Why we may use your data",
+      paragraphs: [
+        [
+          text("We use personal data only where UK GDPR gives us a lawful basis:"),
+        ],
+      ],
+      bullets: [
+        [
+          text(
+            "Release waiting list: your consent (UK GDPR Art 6(1)(a)). You can withdraw it at any time by unsubscribing or emailing us.",
+          ),
+        ],
+        [
+          text(
+            "Sending the confirmation email, preventing abuse of the signup forms (including Cloudflare Turnstile), serving downloads and updates, and counting site visits: our legitimate interests in running, securing and understanding the use of this website (Art 6(1)(f)).",
+          ),
+        ],
+        [
+          text(
+            "Answering your emails: our legitimate interests in responding to you, or taking steps at your request before a contract (Art 6(1)(b)).",
+          ),
+        ],
+        [
+          text("Keeping records we must keep by law: legal obligation (Art 6(1)(c))."),
+        ],
+      ],
+    },
+    {
+      id: "international-transfers",
+      heading: "Where your data is processed",
+      paragraphs: [
+        [
+          text(
+            "Some providers may process data outside the UK, including in the United States and the EU: Resend (email and contact list), Vercel (website hosting), Cloudflare (Turnstile and our DNS/CDN), Plausible (analytics) and GitHub (downloads and updates). Where data goes to a country without UK adequacy regulations, we rely on safeguards recognised under UK GDPR, such as the UK International Data Transfer Agreement, the UK Addendum to the EU standard contractual clauses, or the UK–US data bridge where the provider is certified. You can ask us for details.",
           ),
         ],
       ],
@@ -210,6 +279,34 @@ export const privacyPolicy = {
           text(
             "Local app files and preferences: delete the Vetro app from your iPhone or iPad, or remove Vetro for Mac and its preferences and application support files from your Mac.",
           ),
+        ],
+      ],
+    },
+    {
+      id: "your-rights",
+      heading: "Your rights",
+      paragraphs: [
+        [
+          text(
+            "You can ask us for access to your personal data, and to correct, erase or restrict it. You can object to processing based on legitimate interests, ask for portability, and withdraw consent at any time. Email ",
+          ),
+          link(site.securityEmail, `mailto:${site.securityEmail}`),
+          text(
+            ". We will reply within one month. Most Vetro data stays on your own devices, and the sections above explain how to remove it.",
+          ),
+        ],
+      ],
+    },
+    {
+      id: "complaints",
+      heading: "Complaints",
+      paragraphs: [
+        [
+          text(
+            "If you are unhappy with how we handle your data, please contact us first. You also have the right to complain to the Information Commissioner's Office, the UK regulator: ",
+          ),
+          link("ico.org.uk", "https://ico.org.uk"),
+          text(", or Wycliffe House, Water Lane, Wilmslow, Cheshire SK9 5AF."),
         ],
       ],
     },

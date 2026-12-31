@@ -36,6 +36,14 @@ struct HostThirdPartyNoticesTests {
         }
         #expect(catalog.thirdPartyEntries.contains { $0.id == "sparkle" && $0.version == embeddedSparkleVersion })
         #expect(catalog.thirdPartyEntries.contains { $0.id == "cloudflared" && $0.version == cloudflaredVersion })
+        let qwen = try #require(catalog.thirdPartyEntries.first { $0.id == "qwen3-4b-gguf" })
+        #expect(
+            qwen.notice == """
+            Qwen3-4B (GGUF), © Alibaba Cloud, Apache License 2.0. \
+            Optional model downloaded from Hugging Face when you choose it. \
+            Licence: https://huggingface.co/Qwen/Qwen3-4B-GGUF/blob/main/LICENSE
+            """
+        )
         for darwinOnlyModule in [
             "github.com/coder/websocket",
             "github.com/mitchellh/go-ps",
@@ -84,7 +92,9 @@ struct HostThirdPartyNoticesTests {
             "Vetro for Mac v1.0.0",
             "Open-Source Licenses",
             "Third-Party Licenses",
-            "View Licenses"
+            "View Licenses",
+            "Privacy Policy",
+            "Terms of Use"
         ]
         let sheetLabels = ["Open-Source Licenses", "Sparkle", "Andy Matuschak", "b13368", "cloudflared"]
 

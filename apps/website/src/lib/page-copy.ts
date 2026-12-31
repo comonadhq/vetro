@@ -342,7 +342,13 @@ export const specsRows: readonly SpecRow[] = [
 ];
 
 export const websiteAnalyticsNote =
-  "This site counts page views, outbound link clicks, and file downloads with Plausible. Plausible uses no cookies and stores no personal data. It derives a daily visitor identifier from the IP address and user agent and discards the raw values.";
+  "This site counts page views, outbound link clicks and file downloads with Plausible Analytics. Plausible uses no cookies and does not store information on your device. To count visits it processes your IP address and browser user agent to create a daily identifier, then discards the raw values. Plausible acts as our processor.";
+
+export const usdPriceNote =
+  "Prices shown in US dollars; the App Store shows the price you pay in your local currency, including any applicable taxes.";
+
+export const planDisclosure =
+  "Vetro plan. Yearly subscription: [UK price] a year after 3 free days. Your free days end on [date]. Unless you cancel at least 24 hours before then, Apple charges the yearly price, and the subscription renews automatically every year until you cancel. One-time purchase: [UK price], paid once, never renews, no trial. Cancel any time in your Apple Account under Subscriptions, or with Cancel Subscription in Vetro. See how to cancel: https://vetro.comonad.co.uk/terms#cancel. Refunds are handled by Apple at reportaproblem.apple.com and do not affect your statutory rights.";
 
 export const trademarkCredit =
   "Apple, iPhone, iPhone Duo, iPad, iPadOS, Mac, Mac mini, macOS, Face ID, Touch ID, FileVault, Bonjour, CryptoKit, Mission Control, Retina, Safari and Siri are trademarks of Apple Inc., registered in the U.S. and other countries and regions. App Store is a service mark of Apple Inc. Cloudflare, Cloudflare Tunnel and Cloudflare Access are trademarks of Cloudflare, Inc. Tailscale is a trademark of Tailscale Inc. WireGuard is a registered trademark of Jason A. Donenfeld. Vetro is not made or endorsed by these companies or people.";

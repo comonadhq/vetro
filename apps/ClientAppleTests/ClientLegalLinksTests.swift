@@ -8,7 +8,7 @@ import UIKit
 @MainActor
 @Suite("Client Legal Links")
 struct ClientLegalLinksTests {
-    private static let expectedTermsURL = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
+    private static let expectedTermsURL = "https://vetro.comonad.co.uk/terms"
     private static let expectedPrivacyURL = "https://vetro.comonad.co.uk/privacy"
 
     @Test(

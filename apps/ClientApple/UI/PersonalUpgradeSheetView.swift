@@ -149,6 +149,7 @@ struct PersonalUpgradeSheetView: View {
             ForEach(ClientLegalLinks.upgradeSheetLinks) { link in
                 ClientLegalLinkRow(link: link)
             }
+            PlanDisclosureView(summary: disclosure(state))
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("upgrade.plansSection")
@@ -227,6 +228,23 @@ struct PersonalUpgradeSheetView: View {
 
     private func selectedOffer(in offers: [PaymentOffer]) -> PaymentOffer? {
         offers.first { $0.productID == selectedID } ?? offers.first
+    }
+
+    private func disclosure(_ state: PaymentPageState) -> LocalizedStringResource {
+        let offers: [PaymentOffer]
+        if case let .offers(loaded) = state {
+            offers = loaded
+        } else {
+            offers = []
+        }
+        let yearly = offers.first { $0.productID == .personalYearly }
+        let once = offers.first { $0.productID == .personalLifetime }
+        return PlanDisclosureCopy.summary(
+            yearlyPrice: yearly?.price,
+            oncePrice: once?.price,
+            trialEnds: yearly?.trial?.firstPayment,
+            style: dateStyle
+        )
     }
 
     private func close() {

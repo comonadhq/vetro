@@ -989,6 +989,7 @@ func auditHostBundledTools(
 		"goRuntime":     {"go-runtime"},
 		"swiftPackage":  {"llama", "sparkle", "whisper"},
 		"optionalTool":  {"cloudflared"},
+		"optionalModel": {"qwen3-4b-gguf"},
 	} {
 		got := idsByCategory[cat]
 		slices.Sort(got)

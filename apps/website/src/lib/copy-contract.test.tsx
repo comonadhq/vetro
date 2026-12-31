@@ -773,7 +773,7 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
 
   const markup = renderToStaticMarkup(<PrivacyPolicyPage />);
   assert.match(markup, /<h1[^>]*>Privacy policy<\/h1>/);
-  assert.match(visibleText(markup), /Updated 28 December 2026/);
+  assert.match(visibleText(markup), /Updated 31 December 2026/);
 
   const sectionText = (id: string) => {
     const match = new RegExp(`<section[^>]*aria-labelledby="${id}"[^>]*>([\\s\\S]*?)<\\/section>`).exec(markup);
@@ -819,7 +819,7 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
   assert.match(websiteSection, /page views/);
   assert.match(websiteSection, /outbound link clicks/);
   assert.match(websiteSection, /file downloads/);
-  assert.match(websiteSection, /daily visitor identifier/);
+  assert.match(websiteSection, /daily identifier/);
   assert.match(websiteSection, /IP address/);
   assert.match(websiteSection, /user agent/);
   assert.match(websiteSection, /discards the raw values/);

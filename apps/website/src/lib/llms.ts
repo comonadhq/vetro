@@ -86,6 +86,7 @@ export function llmsTxt(release: MacRelease): string {
     `- [Releases](${site.releasesUrl})`,
     `- [Security policy](${site.securityUrl})`,
     `- [Privacy policy](${site.url}/privacy)`,
+    `- [Terms of Use](${site.url}/terms)`,
     `- [Licence (MIT)](${site.licenseUrl})`,
     "",
     "## Optional",

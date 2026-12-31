@@ -277,6 +277,26 @@ struct PaymentPageTests {
         #expect(StoreFailure(error) == failure)
     }
 
+    @Test("The plan summary names StoreKit prices, the trial end date, cancel and refund rights")
+    func planSummaryNamesPricesTrialEndCancelAndRefunds() {
+        let style = PlanDateStyle(locale: Locale(identifier: "en_GB"), calendar: london)
+        let withTrial = text(
+            PlanDisclosureCopy.summary(
+                yearlyPrice: "$24.99",
+                oncePrice: "$49.99",
+                trialEnds: trialEnd,
+                style: style
+            )
+        )
+        #expect(withTrial?.contains("Yearly subscription: $24.99 a year after 3 free days") == true)
+        #expect(withTrial?.contains("Your free days end on 27 December 2026") == true)
+        #expect(withTrial?.contains("One-time purchase: $49.99, paid once, never renews, no trial") == true)
+        #expect(withTrial?.contains("Cancel Subscription in Vetro") == true)
+        #expect(withTrial?.contains("do not affect your statutory rights") == true)
+        #expect(PlanDisclosureCopy.cancelPath == "https://vetro.comonad.co.uk/terms#cancel")
+        #expect(PlanDisclosureCopy.refundPath == "https://reportaproblem.apple.com")
+    }
+
     @Test("No text of the payment page names an old price, a free version or the self-build")
     func paymentTextsNameNoOldOffer() {
         let style = PlanDateStyle()

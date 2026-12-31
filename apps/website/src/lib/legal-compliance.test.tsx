@@ -1,0 +1,214 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import PrivacyLayout from "@/app/privacy/layout";
+import PrivacyPolicyPage from "@/app/privacy/page";
+import TermsLayout from "@/app/terms/layout";
+import TermsOfUsePage, { metadata as termsPageMetadata } from "@/app/terms/page";
+import sitemap from "@/app/sitemap";
+import { Plans } from "@/components/home/features";
+import { SiteFooter } from "@/components/site-footer";
+import { SiteHeader } from "@/components/site-header";
+import { WaitlistForm } from "@/components/ui/waitlist-form";
+import { companyDetails } from "@/lib/company";
+import { plans } from "@/lib/features";
+import { llmsTxt } from "@/lib/llms";
+import { usdPriceNote } from "@/lib/page-copy";
+import { privacyPolicy } from "@/lib/privacy-policy";
+import { site } from "@/lib/site";
+import { termsOfUse } from "@/lib/terms-of-use";
+import { publicRelease } from "@/lib/test-release";
+
+const release = publicRelease();
+
+function visibleText(markup: string) {
+  return markup
+    .replaceAll(/<[^>]+>/g, "")
+    .replaceAll("&amp;", "&")
+    .replaceAll("&#x27;", "'")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&apos;", "'")
+    .replaceAll("&#39;", "'")
+    .replaceAll(/\s+/g, " ")
+    .trim();
+}
+
+function sectionText(markup: string, id: string) {
+  const match = new RegExp(`<section[^>]*aria-labelledby="${id}"[^>]*>([\\s\\S]*?)<\\/section>`).exec(markup);
+  assert.ok(match?.[1], `missing section ${id}`);
+  return visibleText(match[1]);
+}
+
+const statutoryFooter =
+  "Vetro is made by Comonad Limited, a company registered in England and Wales, company number 15713725. Registered office: 71-75 Shelton Street, Covent Garden, London WC2H 9JQ. VAT number: GB 519 2326 95. Email: security@comonad.co.uk.";
+
+test("every website footer names the statutory company details [control:site-company-footer]", () => {
+  assert.equal(companyDetails, statutoryFooter);
+  const footer = visibleText(renderToStaticMarkup(<SiteFooter />));
+  assert.ok(footer.includes(statutoryFooter), footer);
+  const privacy = visibleText(
+    renderToStaticMarkup(
+      <PrivacyLayout>
+        <PrivacyPolicyPage />
+      </PrivacyLayout>,
+    ),
+  );
+  assert.ok(privacy.includes(statutoryFooter), privacy);
+  const terms = visibleText(
+    renderToStaticMarkup(
+      <TermsLayout>
+        <TermsOfUsePage />
+      </TermsLayout>,
+    ),
+  );
+  assert.ok(terms.includes(statutoryFooter), terms);
+});
+
+test("the privacy policy carries the UK GDPR Article 13 redlines [control:site-privacy-uk-gdpr]", () => {
+  const markup = renderToStaticMarkup(<PrivacyPolicyPage />);
+  assert.match(visibleText(markup), /Updated 31 December 2026/);
+
+  const controller = sectionText(markup, "who-is-responsible");
+  assert.ok(
+    controller.includes(
+      "Comonad Limited, company number 15713725, registered office 71-75 Shelton Street, Covent Garden, London WC2H 9JQ, is the controller for personal data described in this policy that we receive. ICO registration: ZB690438. Contact: security@comonad.co.uk.",
+    ),
+  );
+
+  const voiceprint = sectionText(markup, "voiceprint");
+  assert.ok(
+    voiceprint.includes(
+      "If you turn on voiceprint checks for Ask, Vetro for Mac records a few short phrases and stores a mathematical profile of your voice in the Mac's Data Protection Keychain. No audio is saved. The profile stays on your Mac and is never sent to Comonad Limited or anyone else. You can turn voiceprint checks off or remove the profile at any time with Remove Voiceprint in the Mac settings. Removing it deletes the profile from the Keychain.",
+    ),
+  );
+
+  const bases = sectionText(markup, "lawful-bases");
+  assert.ok(bases.includes("Release waiting list: your consent (UK GDPR Art 6(1)(a)). You can withdraw it at any time by unsubscribing or emailing us."));
+  assert.ok(
+    bases.includes(
+      "Sending the confirmation email, preventing abuse of the signup forms (including Cloudflare Turnstile), serving downloads and updates, and counting site visits: our legitimate interests in running, securing and understanding the use of this website (Art 6(1)(f)).",
+    ),
+  );
+  assert.ok(
+    bases.includes(
+      "Answering your emails: our legitimate interests in responding to you, or taking steps at your request before a contract (Art 6(1)(b)).",
+    ),
+  );
+  assert.ok(bases.includes("Keeping records we must keep by law: legal obligation (Art 6(1)(c))."));
+
+  const website = sectionText(markup, "website");
+  assert.ok(
+    website.includes(
+      "This site counts page views, outbound link clicks and file downloads with Plausible Analytics. Plausible uses no cookies and does not store information on your device. To count visits it processes your IP address and browser user agent to create a daily identifier, then discards the raw values. Plausible acts as our processor.",
+    ),
+  );
+  assert.ok(
+    website.includes(
+      "Our signup forms use Cloudflare Turnstile to block automated abuse. Turnstile may store or read limited information on your device for security checks. Cloudflare processes your IP address and browser signals for this purpose.",
+    ),
+  );
+
+  const transfers = sectionText(markup, "international-transfers");
+  assert.ok(
+    transfers.includes(
+      "Some providers may process data outside the UK, including in the United States and the EU: Resend (email and contact list), Vercel (website hosting), Cloudflare (Turnstile and our DNS/CDN), Plausible (analytics) and GitHub (downloads and updates). Where data goes to a country without UK adequacy regulations, we rely on safeguards recognised under UK GDPR, such as the UK International Data Transfer Agreement, the UK Addendum to the EU standard contractual clauses, or the UK–US data bridge where the provider is certified. You can ask us for details.",
+    ),
+  );
+
+  const rights = sectionText(markup, "your-rights");
+  assert.ok(
+    rights.includes(
+      "You can ask us for access to your personal data, and to correct, erase or restrict it. You can object to processing based on legitimate interests, ask for portability, and withdraw consent at any time. Email security@comonad.co.uk. We will reply within one month. Most Vetro data stays on your own devices, and the sections above explain how to remove it.",
+    ),
+  );
+
+  const complaints = sectionText(markup, "complaints");
+  assert.ok(
+    complaints.includes(
+      "If you are unhappy with how we handle your data, please contact us first. You also have the right to complain to the Information Commissioner's Office, the UK regulator: ico.org.uk, or Wycliffe House, Water Lane, Wilmslow, Cheshire SK9 5AF.",
+    ),
+  );
+  assert.equal(privacyPolicy.updated, "2026-12-31");
+});
+
+test("the website publishes Vetro Terms of Use at /terms with a cancel anchor [control:site-terms]", () => {
+  const urls = sitemap().map((entry) => entry.url);
+  assert.ok(urls.includes(`${site.url}/terms`), "sitemap must include /terms");
+  const footer = renderToStaticMarkup(<SiteFooter />);
+  assert.match(footer, /href="\/terms"/);
+  const header = renderToStaticMarkup(<SiteHeader />);
+  assert.match(header, /href="\/terms"/);
+  assert.match(llmsTxt(release), new RegExp(`${site.url.replaceAll(".", "\\.")}/terms`));
+
+  const markup = renderToStaticMarkup(<TermsOfUsePage />);
+  const text = visibleText(markup);
+  assert.match(markup, /<h1[^>]*>Vetro Terms of Use<\/h1>/);
+  assert.match(text, /Last updated: 31 December 2026/);
+  assert.equal(termsOfUse.updated, "2026-12-31");
+  assert.match(markup, /id="cancel"/);
+
+  const expected = [
+    "Vetro and Vetro for Mac are made by Comonad Limited, company number 15713725, registered office 71-75 Shelton Street, Covent Garden, London WC2H 9JQ, VAT GB 519 2326 95. Contact: security@comonad.co.uk.",
+    "The Vetro source code is licensed under the MIT License at github.com/comonadhq/vetro. If you build or use the source code, the MIT License applies to that code. These terms apply to the Vetro apps we distribute, including the App Store version of Vetro for iPhone and iPad and the Vetro for Mac downloads, and to this website. If you downloaded Vetro from the App Store, Apple's terms for App Store downloads also apply. If they conflict with these terms on a matter these terms cover, these terms apply between you and us, except where Apple's terms are required.",
+    "We give you a personal, non-exclusive, non-transferable licence to install and use the apps we distribute on Apple devices you own or control, for your own lawful purposes. The MIT License separately allows wider use of the source code.",
+    "Vetro for Mac is free. The App Store version of Vetro for iPhone and iPad needs a plan to control your Mac. You can choose a yearly subscription or a one-time purchase. The yearly subscription starts with 3 free days if you are eligible. When the free days end, Apple charges the yearly price unless you cancel at least 24 hours before they end. The subscription renews automatically each year at the price shown in the App Store until you cancel. The one-time purchase does not renew and has no trial. Prices are shown in your App Store currency and include any taxes Apple charges. Apple takes payment and manages subscriptions. You can cancel at any time in your Apple Account subscription settings, or with Cancel Subscription in Vetro. If your plan ends, your paired Macs stay in the app.",
+    "Apple handles refund requests for App Store purchases under its own policies. This does not affect your rights under the Consumer Rights Act 2015 or, where it applies, your cancellation rights under the Consumer Contracts (Information, Cancellation and Additional Charges) Regulations 2013 and the subscription rules in the Digital Markets, Competition and Consumers Act 2024.",
+    "If you are a consumer, the Consumer Rights Act 2015 gives you rights, including that digital content must be of satisfactory quality, fit for purpose and as described. Nothing in these terms or the MIT License limits those rights. If digital content we supply damages your device or other digital content because we failed to use reasonable care and skill, you may be entitled to repair or compensation under section 46 of that Act.",
+    "Only use Vetro to access Macs you own or are authorised to control. Do not use it to break the law, to access anyone else's device or data without permission, or to interfere with the security of any system.",
+    "Pre-release versions may contain faults. We may update the apps to fix problems, keep them secure or add features. Vetro for Mac checks for signed updates automatically.",
+    "Tailscale, Cloudflare, Apple iCloud, Hugging Face and GitHub are provided by those companies under their own terms. You are responsible for your accounts with them.",
+    "We do not exclude or limit liability for death or personal injury caused by our negligence, for fraud or fraudulent misrepresentation, or for anything else that cannot be excluded or limited under English law. Subject to that, if you are a consumer we are responsible for loss or damage you suffer that is a foreseeable result of our breaking these terms or failing to use reasonable care and skill, and we are not responsible for business losses. If you use Vetro for business, we are not liable for loss of profit, revenue, business, goodwill or data, or for indirect or consequential loss, and our total liability is limited to the greater of the amount you paid for Vetro in the 12 months before the claim and £50.",
+    'To the extent the MIT License applies to source code you obtain and use under it, it is provided "as is". This does not affect the rights of consumers under section 6 above.',
+    "We may change these terms. If a change materially affects a paid plan, we will give reasonable notice where we can.",
+    "These terms are governed by the law of England and Wales. If you are a consumer living in Scotland or Northern Ireland, you may also bring proceedings in your local courts, and you keep the protection of any mandatory consumer laws of the place where you live.",
+  ];
+  for (const sentence of expected) {
+    assert.ok(text.includes(sentence), sentence);
+  }
+  assert.equal(termsPageMetadata.alternates?.canonical, `${site.url}/terms`);
+});
+
+test("the pricing section and waitlist form carry the launch disclosures [control:site-plan-disclosure]", () => {
+  assert.equal(
+    usdPriceNote,
+    "Prices shown in US dollars; the App Store shows the price you pay in your local currency, including any applicable taxes.",
+  );
+  const plansMarkup = visibleText(renderToStaticMarkup(<Plans />));
+  assert.ok(plansMarkup.includes(usdPriceNote), plansMarkup);
+  assert.ok(plansMarkup.includes("Vetro plan."), plansMarkup);
+  assert.ok(plansMarkup.includes("[UK price]"), plansMarkup);
+  assert.ok(plansMarkup.includes("[date]"), plansMarkup);
+  assert.ok(plansMarkup.includes("https://vetro.comonad.co.uk/terms#cancel"), plansMarkup);
+  assert.ok(
+    plansMarkup.includes(
+      "Refunds are handled by Apple at reportaproblem.apple.com and do not affect your statutory rights.",
+    ),
+    plansMarkup,
+  );
+  assert.ok(plans.some((plan) => plan.cadence.includes("US dollars") || plan.body.some((run) => run.text.includes("US dollars"))));
+
+  const form = visibleText(renderToStaticMarkup(<WaitlistForm source="hero" turnstileSiteKey={null} />));
+  assert.ok(
+    form.includes(
+      "We'll email you a link to confirm. After that, you get your setup guide and emails about the Vetro 1.0 App Store launch. We won't use your address for anything else. Unsubscribe or ask for deletion at any time. Privacy policy.",
+    ),
+    form,
+  );
+  assert.match(renderToStaticMarkup(<WaitlistForm source="hero" turnstileSiteKey={null} />), /href="\/privacy"/);
+});
+
+test("README and self-build docs match the live Mac release and the privacy policy", () => {
+  const readme = readFileSync(join("..", "..", "README.md"), "utf8");
+  assert.match(readme, /v1\.0\.0-rc\.14/);
+  assert.doesNotMatch(readme, /v1\.0\.0-rc\.5/);
+  assert.match(readme, /macOS 27/);
+  assert.doesNotMatch(readme, /macOS 26/);
+  assert.ok(readme.includes(usdPriceNote));
+
+  const selfBuild = readFileSync(join("..", "..", "docs", "self-building.md"), "utf8");
+  assert.doesNotMatch(selfBuild, /Relays that Comonad hosts/);
+  assert.match(selfBuild, /Comonad Limited hosts no relay servers/);
+});

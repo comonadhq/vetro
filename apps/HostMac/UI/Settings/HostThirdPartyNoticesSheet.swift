@@ -32,6 +32,7 @@ struct HostThirdPartyNoticesSheet: View {
             .goRuntime,
             .swiftPackage,
             .optionalTool,
+            .optionalModel,
             .goModule
         ]
         return order.compactMap { category in

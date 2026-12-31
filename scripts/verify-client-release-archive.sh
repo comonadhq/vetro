@@ -162,7 +162,7 @@ if check_legal_links == "1":
 
 if check_legal_links == "1":
     required_legal_markers = (
-        "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/",
+        "https://vetro.comonad.co.uk/terms",
         "https://vetro.comonad.co.uk/privacy",
         "legal.termsOfUse",
         "legal.privacyPolicy",
@@ -1370,7 +1370,7 @@ __attribute__((noinline)) int ClientAppBootstrap(void) { return 1; }
 __attribute__((noinline)) int ThirdPartyNoticeCatalog(void) { return 2; }
 ${extra_symbol}
 static const char *const kMarkers[] = {
-    "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/",
+    "https://vetro.comonad.co.uk/terms",
     "https://vetro.comonad.co.uk/privacy",
     "legal.termsOfUse",
     "legal.privacyPolicy",

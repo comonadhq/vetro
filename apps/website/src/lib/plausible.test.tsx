@@ -57,16 +57,17 @@ test("a content security policy allows plausible when the site sets one", () => 
 });
 
 test("website copy says the site uses cookieless plausible and the app privacy line does not", () => {
-  assert.match(websiteAnalyticsNote, /Plausible/);
+  assert.match(websiteAnalyticsNote, /Plausible Analytics/);
   assert.match(websiteAnalyticsNote, /page views/i);
   assert.match(websiteAnalyticsNote, /outbound link clicks/i);
   assert.match(websiteAnalyticsNote, /file downloads/i);
   assert.match(websiteAnalyticsNote, /no cookies/i);
-  assert.match(websiteAnalyticsNote, /no personal data/i);
-  assert.match(websiteAnalyticsNote, /daily visitor identifier/i);
+  assert.match(websiteAnalyticsNote, /does not store information on your device/i);
+  assert.match(websiteAnalyticsNote, /daily identifier/i);
   assert.match(websiteAnalyticsNote, /IP address/i);
   assert.match(websiteAnalyticsNote, /user agent/i);
   assert.match(websiteAnalyticsNote, /discards the raw values/i);
+  assert.match(websiteAnalyticsNote, /processor/i);
   assert.doesNotMatch(websiteAnalyticsNote, /no telemetry/i);
   assert.ok(renderToStaticMarkup(<SiteFooter />).includes(websiteAnalyticsNote));
   assert.ok(llmsTxt(publicRelease()).includes(websiteAnalyticsNote));

@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { VetroMark } from "@/components/vetro-mark";
 import { guidePath, guides, selfBuildGuideSlug } from "@/lib/guides";
+import { companyDetails } from "@/lib/company";
 import { trademarkCredit, websiteAnalyticsNote } from "@/lib/page-copy";
 import { site } from "@/lib/site";
 
@@ -24,6 +25,7 @@ export function SiteFooter() {
             </a>
             . Not related to other apps that use the name Vetro.
           </p>
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">{companyDetails}</p>
           <p className="mt-4 text-xs text-muted-foreground">© 2026 Comonad Limited.</p>
         </div>
         <div>
@@ -82,6 +84,11 @@ export function SiteFooter() {
                 href="/privacy"
               >
                 Privacy policy
+              </Link>
+            </li>
+            <li>
+              <Link className="transition-colors hover:text-foreground hover:underline" href="/terms">
+                Terms of Use
               </Link>
             </li>
             <li>
