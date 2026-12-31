@@ -88,10 +88,10 @@ extension VetroFunction {
     static let remoteAccess = VetroFunction(
         id: "remoteAccess",
         place: .settings(.tailscale),
-        title: "Remote Access",
+        title: "Use Tailscale",
         sentence: "Connects to your Macs from anywhere through Tailscale.",
         glyph: KitRowGlyph(systemImage: "antenna.radiowaves.left.and.right", tint: .blue),
-        words: ["Tailscale", "VPN"]
+        words: ["Remote Access", "VPN"]
     )
     static let tailscaleAccount = VetroFunction(
         id: "tailscaleAccount",

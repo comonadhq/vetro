@@ -165,7 +165,7 @@ struct TailnetJoinCardContent: View {
             KitRow(
                 glyph: glyph,
                 title: card.title,
-                subtitle: card.line
+                verbatimSubtitle: String(localized: card.line)
             ) {
                 trailingIndicator
             }

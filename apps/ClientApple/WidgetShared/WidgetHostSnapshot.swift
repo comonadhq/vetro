@@ -141,9 +141,9 @@ enum WidgetPowerStatusCopy {
         let isStale = host.isPowerStateStale(atUnixSeconds: Int64(date.timeIntervalSince1970))
         switch (host.powerState, isStale) {
         case (.awake, false):
-            return "Awake"
+            return "Ready"
         case (.awake, true):
-            return "Awake · Stale"
+            return "Ready · Stale"
         case (.locked, false):
             return "Locked"
         case (.locked, true):

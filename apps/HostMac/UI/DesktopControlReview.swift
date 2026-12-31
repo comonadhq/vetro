@@ -55,11 +55,17 @@ struct DesktopControlReview: View {
                 .foregroundStyle(palette.textPrimary.color)
                 .accessibilityAddTraits(.isHeader)
             ForEach(Array(desktop.remaining.enumerated()), id: \.offset) { offset, next in
-                Label {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    KitStepIndex(
+                        place: KitStepPlace(
+                            number: desktop.number + offset + 1,
+                            count: desktop.number + desktop.remaining.count
+                        ),
+                        state: .next
+                    )
                     Text(verbatim: desktop.title(of: next)).lineLimit(2)
-                } icon: {
-                    Image(systemName: "\(desktop.number + offset + 1).circle")
                 }
+                .accessibilityElement(children: .combine)
             }
         }
     }
@@ -78,8 +84,8 @@ struct DesktopExactText: View {
             )
             .textFieldStyle(.plain).font(.title3).lineLimit(1 ... 6)
             .padding(12)
-            .background(palette.card.color, in: .rect(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(KitTone.copper.color.opacity(0.55)))
+            .background(palette.card.color, in: .rect(cornerRadius: KitRadius.inner))
+            .overlay(RoundedRectangle(cornerRadius: KitRadius.inner).strokeBorder(KitTone.copper.color.opacity(0.55)))
             .accessibilityIdentifier("desktopAsk.exactText")
             HStack(spacing: 10) {
                 Text("\(text.count) characters").monospacedDigit()

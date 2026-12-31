@@ -5,14 +5,8 @@ import TransportCore
 extension TransportRoute {
     var localizedDisplayName: LocalizedStringResource {
         switch self {
-        case .localNetwork:
-            "Local Network"
-        case .tailnet:
-            "Tailscale"
-        case .cloudflareNamedTunnel:
-            "Cloudflare Tunnel"
-        case .cloudflareQuickTunnel:
-            "Quick Tunnel"
+        case .cloudflareQuickTunnel: "Quick Tunnel"
+        case .localNetwork, .tailnet, .cloudflareNamedTunnel: MacWay(self).name
         }
     }
 }

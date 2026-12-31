@@ -51,7 +51,7 @@ private struct SharingBadgePillView: View {
                     .foregroundStyle(KitRGB(hex: 0x8AAEFF).color)
                     .accessibilityHidden(true)
             } else {
-                Circle().fill(.red).frame(width: 8, height: 8)
+                Circle().fill(KitTint.red.color).frame(width: 8, height: 8)
             }
             Text(isViewOnly ? "Vetro Sharing (View-Only)" : "Vetro Sharing Active")
                 .font(.caption.weight(.semibold))

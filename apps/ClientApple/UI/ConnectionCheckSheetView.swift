@@ -193,8 +193,8 @@ private struct ConnectionCheckRouteRow: View {
             : AnyLayout(HStackLayout(alignment: .top, spacing: KitMetrics.tileGap))
         row {
             KitGlyphTile(
-                systemImage: glyphName,
-                tint: glyphTint,
+                systemImage: MacWay(result.route).systemImage,
+                tint: result.status.isReachable ? .blue : .gray,
                 size: isStacked ? min(tileSize, KitMetrics.largestTile) : tileSize
             )
             .padding(.top, 2)
@@ -258,28 +258,6 @@ private struct ConnectionCheckRouteRow: View {
         }
     }
 
-    private var glyphName: String {
-        switch result.route {
-        case .localNetwork:
-            "wifi"
-        case .tailnet:
-            "point.3.connected.trianglepath.dotted"
-        case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
-            "cloud.fill"
-        }
-    }
-
-    private var glyphTint: KitTint {
-        switch result.route {
-        case .localNetwork:
-            .blue
-        case .tailnet:
-            .teal
-        case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
-            .indigo
-        }
-    }
-
     private var detailLine: LocalizedStringResource? {
         result.status.localizedDetail
     }
@@ -311,19 +289,18 @@ private struct ConnectionCheckRouteRow: View {
             KitTint.gray.color
         }
         return HStack(spacing: 5) {
+            Circle()
+                .fill(dotColor)
+                .frame(width: 7, height: 7)
+                .accessibilityHidden(true)
             if let guide {
-                RouteGuideView(guide: guide, namesRoute: false)
-            } else {
-                Circle()
-                    .fill(dotColor)
-                    .frame(width: 7, height: 7)
-                    .accessibilityHidden(true)
+                RoutePathWord(guide: guide)
             }
             Text(result.status.localizedBadgeTitle)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(palette.textBadge.color)
-                .fixedSize(horizontal: false, vertical: true)
         }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(palette.textBadge.color)
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 9)
         .padding(.vertical, 4)
         .background(palette.badge.color, in: .capsule)

@@ -165,6 +165,8 @@ struct VetroPowerIntentsTests {
         }
         let preserved = try #require(try store.load().host(withID: hostID))
         #expect(preserved.powerState == .awake)
+        let recorded = Date(timeIntervalSince1970: TimeInterval(preserved.powerStateUpdatedAtUnixSeconds ?? 0))
+        #expect(WidgetPowerStatusCopy.homeScreenBadge(for: preserved, at: recorded) == "Ready")
         #expect(preserved.powerStateUpdatedAtUnixSeconds == recordedAt)
 
         try store.updatePowerStateSnapshot(hostID: hostID, powerState: .locked, nowUnixSeconds: recordedAt + 20)

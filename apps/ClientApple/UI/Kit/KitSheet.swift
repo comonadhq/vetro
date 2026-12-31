@@ -201,6 +201,7 @@ struct KitFieldRow<Field: View>: View {
 
 enum KitActionRole: Sendable {
     case standard
+    case refusal
     case destructive
 }
 
@@ -244,6 +245,7 @@ struct KitActionRow: View {
         }
         return switch role {
         case .standard: palette.textAction.color
+        case .refusal: palette.textPrimary.color
         case .destructive: palette.textDestructive.color
         }
     }

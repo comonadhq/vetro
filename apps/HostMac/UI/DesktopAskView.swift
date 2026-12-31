@@ -67,7 +67,7 @@ struct DesktopAskView: View {
         .tint(KitTint.blue.color)
         .padding(2)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: layout)
+        .animation(KitMotion.quick.animation(reduceMotion: reduceMotion), value: layout)
         .onChange(of: layout, initial: true) { _, next in
             panel.resize(next, height: height, animated: !reduceMotion)
         }
@@ -191,9 +191,9 @@ struct DesktopAskView: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .frame(maxHeight: max(100, height - 74))
-        .background(palette.card.color, in: .rect(cornerRadius: 23))
-        .overlay(RoundedRectangle(cornerRadius: 23).strokeBorder(.primary.opacity(0.09)))
-        .clipShape(.rect(cornerRadius: 23))
+        .background(palette.card.color, in: .rect(cornerRadius: KitRadius.panel))
+        .overlay(RoundedRectangle(cornerRadius: KitRadius.panel).strokeBorder(.primary.opacity(0.09)))
+        .clipShape(.rect(cornerRadius: KitRadius.panel))
     }
 }
 
@@ -387,7 +387,7 @@ private extension DesktopAskView {
                 Text(verbatim: desktop.words).font(.body.weight(.medium))
                 if desktop.pageOffer != nil {
                     HStack(spacing: 12) {
-                        Image(systemName: "safari").font(.title2).foregroundStyle(.tint)
+                        Image(systemName: "safari").font(.title2).foregroundStyle(palette.textAction.color)
                         Text("Let Vetro read this page’s controls once using Accessibility.")
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Button("Find Page Controls") {
@@ -397,7 +397,7 @@ private extension DesktopAskView {
                         .accessibilityIdentifier("desktopAsk.findPage")
                     }
                     .padding(12)
-                    .background(.tint.opacity(0.08), in: .rect(cornerRadius: 12))
+                    .background(palette.textAction.color.opacity(0.08), in: .rect(cornerRadius: KitRadius.outer))
                 }
                 if let title = desktop.revealTitle {
                     Button("Review “\(title)”…") { go { await desktop.lookFurther(on: mac, expand: true) } }
@@ -445,7 +445,7 @@ private extension DesktopAskView {
     var header: some View {
         HStack(spacing: 10) {
             if desktop.filing != nil {
-                Image(systemName: "folder.fill").foregroundStyle(.tint).font(.title2)
+                Image(systemName: "folder.fill").foregroundStyle(palette.textAction.color).font(.title2)
             } else if let icon = desktop.appIcon ?? frontIcon {
                 Image(decorative: icon, scale: 2).resizable().frame(width: 36, height: 36)
             } else {
@@ -460,7 +460,7 @@ private extension DesktopAskView {
             Spacer()
             if desktop.hasResult, desktop.remaining.isEmpty {
                 Button("Close", systemImage: "xmark.circle.fill") { desktop.reset() }
-                    .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
+                    .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(palette.textSecondary.color)
             } else if desktop.isBusy || !desktop.remaining.isEmpty {
                 if !mac.ask.services.link.isPending, desktop.replacement == nil, !desktop.talk.isOn {
                     DesktopVoiceControls(mac: mac, desktop: desktop)
@@ -481,7 +481,7 @@ private extension DesktopAskView {
                         .foregroundStyle(palette.textSecondary.color)
                 }
                 Button("Close", systemImage: "xmark.circle.fill") { panel.fold() }
-                    .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
+                    .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(palette.textSecondary.color)
             }
         }
     }

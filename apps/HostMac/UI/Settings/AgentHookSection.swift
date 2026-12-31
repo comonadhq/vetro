@@ -126,13 +126,13 @@ struct AgentHookSheet: View {
                 "When Claude Code needs a permission for a command, it asks this helper of Vetro. "
                     + "Vetro changes only these lines in its settings file. Turn Off takes them out again."
             )
-            .font(.subheadline)
+            .kitType(.detail)
             .foregroundStyle(palette.textSecondary.color)
             .fixedSize(horizontal: false, vertical: true)
 
             HStack(alignment: .firstTextBaseline) {
                 Text(change.file.abbreviatedPath)
-                    .font(.system(.callout, design: .monospaced))
+                    .kitType(.data)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Other Folder...") { isChoosingFolder = true }
@@ -144,12 +144,12 @@ struct AgentHookSheet: View {
             block(title: change.addedTitle, text: change.addedText)
             if let problem = controller.agentHook.problem {
                 Text(problem.line)
-                    .font(.footnote)
+                    .kitType(.note)
                     .foregroundStyle(palette.textDestructive.color)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Text("Start a new session of Claude Code after this change.")
-                .font(.footnote)
+                .kitType(.note)
                 .foregroundStyle(palette.textSecondary.color)
             HStack {
                 Spacer()
@@ -157,18 +157,17 @@ struct AgentHookSheet: View {
                     .buttonStyle(.kit())
                     .keyboardShortcut(.cancelAction)
                 Button("Turn On") { controller.turnOnAgentHook(change) }
-                    .buttonStyle(.kit(.prominent))
+                    .buttonStyle(.kit(.consent))
             }
         }
-        .padding(20)
-        .frame(width: 520)
+        .kitWindow(width: 520)
         .agentFolderImporter(isPresented: $isChoosingFolder, controller: controller)
     }
 
     private func block(title: String, text: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.footnote)
+                .kitType(.note)
                 .foregroundStyle(palette.textSecondary.color)
             ScrollView {
                 Text(text)
@@ -180,7 +179,7 @@ struct AgentHookSheet: View {
             .frame(maxHeight: 180)
             .fixedSize(horizontal: false, vertical: true)
             .padding(10)
-            .background(palette.card.color, in: .rect(cornerRadius: 8, style: .continuous))
+            .background(palette.card.color, in: .rect(cornerRadius: KitRadius.inner, style: .continuous))
         }
     }
 }

@@ -3,7 +3,7 @@ import SwiftUI
 private let palette = KitPalette.standard
 
 enum KitMetrics {
-    static let cardRadius: CGFloat = 26
+    static let cardRadius = KitRadius.outer
     static let rowInset: CGFloat = 16
     static let largestTile: CGFloat = 48
     static let tileGap: CGFloat = 14
@@ -43,7 +43,7 @@ struct KitCard<Content: View>: View {
                 }
             }
         }
-        .background(palette.card.color, in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
+        .background(palette.card.color, in: .rect(cornerRadius: KitRadius.outer, style: .continuous))
     }
 }
 
@@ -52,7 +52,7 @@ struct KitSectionHeader: View {
 
     var body: some View {
         Text(title)
-            .font(.headline)
+            .kitType(.section)
             .foregroundStyle(palette.textPrimary.color)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, KitMetrics.rowInset)
@@ -65,7 +65,7 @@ struct KitFooter: View {
 
     var body: some View {
         Text(text)
-            .font(.footnote)
+            .kitType(.note)
             .foregroundStyle(palette.textSecondary.color)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -5,10 +5,14 @@ on:
     branches: [main]
     paths:
       - "apps/website/**"
+      - "apps/Shared/KitPalette.swift"
+      - "docs/brand.md"
       - ".github/workflows/**"
   pull_request:
     paths:
       - "apps/website/**"
+      - "apps/Shared/KitPalette.swift"
+      - "docs/brand.md"
       - ".github/workflows/**"
 
 permissions:

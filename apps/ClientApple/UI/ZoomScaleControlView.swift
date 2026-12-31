@@ -34,9 +34,9 @@ struct ZoomScaleControlView: View {
             gesturePhase.isScrubbing
                 ? KitTint.blue.color
                 : KitTint.blue.color.opacity(gesturePhase.isPressed ? 0.18 : 0),
-            in: .rect(cornerRadius: 18, style: .continuous)
+            in: .rect(cornerRadius: KitRadius.tile, style: .continuous)
         )
-        .background(palette.card.color, in: .rect(cornerRadius: 18, style: .continuous))
+        .background(palette.card.color, in: .rect(cornerRadius: KitRadius.tile, style: .continuous))
         .contentShape(.rect)
         .gesture(
             DragGesture(minimumDistance: 0, coordinateSpace: .global)

@@ -87,12 +87,12 @@ struct DesktopAppList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Choose an app").font(.title3.bold())
+            Text("Choose an app").kitType(.question)
             Text("Add it to the start of your request. You’ll review the change before it happens.")
                 .font(.callout).foregroundStyle(palette.textSecondary.color)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                Image(systemName: "magnifyingglass").foregroundStyle(palette.textSecondary.color)
                 TextField("Search apps on this Mac", text: $filter)
                     .textFieldStyle(.plain).focused($focused)
                     .onSubmit { if shown.count == 1, let only = shown.first { select(only) } }
@@ -100,10 +100,10 @@ struct DesktopAppList: View {
                     ProgressView().controlSize(.small)
                 } else if !filter.isEmpty {
                     Button("Clear search", systemImage: "xmark.circle.fill") { filter = "" }
-                        .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
+                        .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(palette.textSecondary.color)
                 }
             }
-            .padding(8).background(.quaternary.opacity(0.7), in: .rect(cornerRadius: 9))
+            .padding(8).background(palette.badge.color.opacity(0.7), in: .rect(cornerRadius: KitRadius.inner))
             if let error { Text(error).foregroundStyle(palette.textSecondary.color) }
             if let current, filter.isEmpty {
                 Button(action: windows) {
@@ -113,7 +113,10 @@ struct DesktopAppList: View {
                         Spacer()
                         Image(systemName: "chevron.right").font(.caption)
                     }
-                    .padding(9).background(.tint.opacity(0.08), in: .rect(cornerRadius: 9))
+                    .padding(9).background(
+                        palette.textAction.color.opacity(0.08),
+                        in: .rect(cornerRadius: KitRadius.inner)
+                    )
                     .foregroundStyle(palette.textAction.color)
                 }.buttonStyle(.plain)
             }
@@ -151,11 +154,11 @@ private struct AppChoice: View {
             Spacer()
             Text(app.needsLaunch ? "Open" : "Switch").font(.callout)
                 .foregroundStyle(highlighted ? palette.textAction.color : palette.textSecondary.color)
-            Image(systemName: "plus").foregroundStyle(.secondary)
+            Image(systemName: "plus").foregroundStyle(palette.textSecondary.color)
         }
         .padding(.horizontal, 8)
         .frame(height: 44)
-        .background(.quaternary.opacity(highlighted ? 0.8 : 0), in: .rect(cornerRadius: 9))
+        .background(palette.badge.color.opacity(highlighted ? 0.8 : 0), in: .rect(cornerRadius: KitRadius.inner))
         .contentShape(.rect)
         .onHover { highlighted = $0 }
     }

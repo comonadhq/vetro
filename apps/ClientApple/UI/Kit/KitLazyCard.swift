@@ -24,6 +24,6 @@ struct KitLazyCard<Item: Identifiable, Row: View>: View {
                 }
             }
         }
-        .background(palette.card.color, in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
+        .background(palette.card.color, in: .rect(cornerRadius: KitRadius.outer, style: .continuous))
     }
 }

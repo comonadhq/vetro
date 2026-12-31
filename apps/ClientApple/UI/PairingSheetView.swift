@@ -139,7 +139,7 @@ private extension PairingSheetView {
                         .padding(24)
                         .accessibilityHidden(true)
                 }
-                .clipShape(.rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
+                .clipShape(.rect(cornerRadius: KitRadius.outer, style: .continuous))
                 .frame(maxWidth: 440)
                 .frame(maxWidth: .infinity)
             Button {

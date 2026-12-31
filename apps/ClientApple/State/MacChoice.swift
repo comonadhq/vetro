@@ -30,18 +30,18 @@ struct MacChoice: Equatable, Identifiable, Sendable {
         self.facts = facts
         name = host.hostName
         if facts.isOfSession {
-            detail = facts.sessionRoute?.word ?? "Connected"
+            detail = facts.sessionRoute?.localizedDisplayName ?? "Connected"
             state = "Connected"
             isPresent = true
         } else if facts.refusesThisDevice {
             detail = "\(host.hostName) refused the connection."
             state = "Refused"
         } else if facts.isNearby {
-            detail = "Local Network"
+            detail = MacWay.wifi.name
             state = "Ready"
             canSwitch = true
         } else if facts.reach == .ready || facts.reach == .connected {
-            detail = "Tailscale"
+            detail = MacWay.tailscale.name
             state = "Ready"
             canSwitch = true
         } else if case .known(.asleep, _) = facts.known {
@@ -51,12 +51,12 @@ struct MacChoice: Equatable, Identifiable, Sendable {
             detail = facts.known.line
             state = "Sign in"
         } else if let saved = host.parsedRoutes.first(where: \.isCloudflare) {
-            detail = saved.word
+            detail = saved.localizedDisplayName
             state = "Saved"
             canSwitch = true
         } else if facts.hasAnswered, let saved = host.parsedRoutes.first(where: \.isLocalNetwork) {
-            detail = saved.word
-            state = "Awake"
+            detail = saved.localizedDisplayName
+            state = "Ready"
             canSwitch = true
         } else if facts.reach != .lanOnly {
             let summary = TailnetReachSummary(
@@ -113,15 +113,6 @@ struct MacChoiceGroup: Equatable, Identifiable, Sendable {
 }
 
 private extension TransportRoute {
-    var word: LocalizedStringResource {
-        switch self {
-        case .localNetwork: "Local Network"
-        case .tailnet: "Tailscale"
-        case .cloudflareNamedTunnel: "Cloudflare Tunnel"
-        case .cloudflareQuickTunnel: "Quick Tunnel"
-        }
-    }
-
     var isCloudflare: Bool {
         switch self {
         case .cloudflareNamedTunnel, .cloudflareQuickTunnel: true

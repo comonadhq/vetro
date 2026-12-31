@@ -3,6 +3,8 @@ import AgentHook
 import AskEngine
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct DesktopLinkView: View {
     let mac: HostSessionController
     let close: () -> Void
@@ -13,7 +15,7 @@ struct DesktopLinkView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Local Tool Access", systemImage: "link").font(.title3.bold())
+            Label("Local Tool Access", systemImage: "link").kitType(.question)
             if let target {
                 Text(
                     "Connect one local MCP tool to \(target.app.name) for this session. "
@@ -26,7 +28,7 @@ struct DesktopLinkView: View {
                     }
                 }
                 Text("Apps supply their own names and can share data with other services. Review each request.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(palette.textSecondary.color)
                 Picker("Disconnect after", selection: $options.minutes) {
                     Text("1 minute").tag(1)
                     Text("5 minutes").tag(5)
@@ -36,7 +38,7 @@ struct DesktopLinkView: View {
                     .disabled(!mac.screenRecordingChecker.isScreenRecordingGranted())
                 if options.images {
                     Text("Preview the image before you decide whether to share it.")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(.callout).foregroundStyle(palette.textSecondary.color)
                 }
                 Toggle("Allow proposals for actions", isOn: Binding(
                     get: { !readOnly }, set: { readOnly = !$0 }
@@ -49,7 +51,7 @@ struct DesktopLinkView: View {
                     Toggle("Open apps and HTTPS links", isOn: $options.destinations)
                     Toggle("Draw inside a canvas", isOn: $options.drawing)
                     Text("Every action needs your click. Changing apps ends the connection.")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(.callout).foregroundStyle(palette.textSecondary.color)
                 }
                 Button("Connect to \(target.app.name)") {
                     mac.ask.services.link.connect(on: mac, to: target, readOnly: readOnly, options: options)
@@ -74,7 +76,7 @@ struct DesktopLinkView: View {
             HStack {
                 Button("Copy JSON") { copy(setup.configuration, confirmation: "Copied JSON") }
                 Button("Copy Command") { copy(setup.command, confirmation: "Copied command") }
-                if let copied { Text(verbatim: copied).font(.caption).foregroundStyle(.secondary) }
+                if let copied { Text(verbatim: copied).font(.caption).foregroundStyle(palette.textSecondary.color) }
             }
         }
     }
@@ -111,9 +113,9 @@ struct DesktopShareView: View {
     let controls: [ScreenControl]
 
     var body: some View {
-        Text("Share these control names?").font(.title3.bold())
+        Text("Share these control names?").kitType(.question)
         Text("A connected tool can send these names to another service. Each reference expires in 30 seconds.")
-            .foregroundStyle(.secondary)
+            .foregroundStyle(palette.textSecondary.color)
         ForEach(controls) { control in
             Label { Text(verbatim: control.name) } icon: { Image(systemName: control.symbol) }
         }

@@ -115,6 +115,7 @@ test("the Vetro Glass tokens meet WCAG AA contrast across light, dark, obsidian,
     root["--badge-foreground"],
     root["--action"],
     root["--caution"],
+    root["--consent"],
     root["--destructive"],
   ];
   for (const text of lightTexts) {
@@ -130,6 +131,7 @@ test("the Vetro Glass tokens meet WCAG AA contrast across light, dark, obsidian,
     dark["--badge-foreground"],
     dark["--action"],
     dark["--caution"],
+    dark["--consent"],
     dark["--destructive"],
   ];
   for (const text of darkTexts) {

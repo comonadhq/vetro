@@ -111,7 +111,9 @@ struct PrivacySettingsView: View {
         KitCard {
             KitRow(
                 title: "Customize",
-                action: { withAnimation(reduceMotion ? nil : .snappy) { isCustomizing.toggle() } },
+                action: {
+                    withAnimation(KitMotion.follow.animation(reduceMotion: reduceMotion)) { isCustomizing.toggle() }
+                },
                 trailing: {
                     Image(systemName: isCustomizing ? "chevron.up" : "chevron.down")
                         .font(.footnote.weight(.semibold))

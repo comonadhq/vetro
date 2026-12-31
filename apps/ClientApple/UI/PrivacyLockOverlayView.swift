@@ -41,7 +41,7 @@ struct PrivacyLockLayer: View {
         guard !lock.isLocked, lock.lockGeneration == generation else {
             return
         }
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.24), completionCriteria: .removed) {
+        withAnimation(KitMotion.quick.animation(reduceMotion: reduceMotion), completionCriteria: .removed) {
             isFading = true
         } completion: {
             guard !lock.isLocked, lock.lockGeneration == generation else {
@@ -58,7 +58,6 @@ struct PrivacyLockOverlayView: View {
     let store: WorkspaceStore
     var isClearing = false
     @Environment(\.openURL) private var openURL
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var isReasonFocused: Bool
 
     private var lock: FaceIDLockController {
@@ -91,7 +90,7 @@ struct PrivacyLockOverlayView: View {
                 .transition(.opacity)
             }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: showsPlate)
+        .kitAnimation(.quick, value: showsPlate)
         .accessibilityHidden(isClearing)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(isClearing ? [] : .isModal)
@@ -99,50 +98,51 @@ struct PrivacyLockOverlayView: View {
     }
 
     private var plate: some View {
-        VStack(spacing: 10) {
-            if store.approvals.inbox.isWaitingForAnswer {
-                Text("A Mac waits for your answer. Unlock Vetro to see it.")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(palette.textPrimary.color)
-            }
+        KitPlate {
             VStack(spacing: 10) {
-                Text("Vetro Locked")
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(palette.textPrimary.color)
-                message
-                    .font(.subheadline)
-                    .foregroundStyle(palette.textSecondary.color)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityFocused($isReasonFocused)
-            button
-                .padding(.top, 8)
-            if store.privacyChoice.takesPasscode {
-                Button("Use Passcode") {
-                    Task { await store.unlockWithPasscode() }
+                if store.approvals.inbox.isWaitingForAnswer {
+                    Text("A Mac waits for your answer. Unlock Vetro to see it.")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.textPrimary.color)
                 }
-                .buttonStyle(.plain)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(palette.textAction.color)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .contentShape(.rect)
-                .accessibilityIdentifier("workspace.usePasscode")
+                VStack(spacing: 10) {
+                    Text("Vetro Locked")
+                        .kitType(.question)
+                        .foregroundStyle(palette.textPrimary.color)
+                    message
+                        .kitType(.detail)
+                        .foregroundStyle(palette.textSecondary.color)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($isReasonFocused)
+                button
+                    .padding(.top, 8)
+                if store.privacyChoice.takesPasscode {
+                    passcodeButton
+                }
             }
-        }
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(24)
-        .background(palette.card.color, in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: KitMetrics.cardRadius, style: .continuous)
-                .strokeBorder(palette.divider.color)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(24)
         }
         .shadow(color: .black.opacity(0.14), radius: 24, y: 10)
         .task {
             try? await Task.sleep(for: .milliseconds(400))
             isReasonFocused = true
         }
+    }
+
+    private var passcodeButton: some View {
+        Button("Use Passcode") {
+            Task { await store.unlockWithPasscode() }
+        }
+        .buttonStyle(.plain)
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(palette.textAction.color)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .contentShape(.rect)
+        .accessibilityIdentifier("workspace.usePasscode")
     }
 
     private var message: Text {

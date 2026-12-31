@@ -151,7 +151,7 @@ export function MacVoiceBand() {
                           <span
                             className={cn(
                               "mr-1.5 font-mono text-xs",
-                              isConsentStage ? "text-caution" : "text-action",
+                              isConsentStage ? "text-consent" : "text-action",
                             )}
                           >
                             {stage.step}

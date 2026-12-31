@@ -42,7 +42,7 @@ struct MacChoiceTests {
         #expect(reached.canSwitch)
 
         let saved = MacChoice(host: mac(endpoints: [Self.lan, Self.tunnel]), facts: .init(reach: .offline))
-        #expect(words(saved) == ["Cloudflare Tunnel", "Saved"])
+        #expect(words(saved) == ["Cloudflare", "Saved"])
         #expect(saved.canSwitch)
 
         let offline = MacChoice(host: mac(), facts: .init(reach: .offline))
@@ -50,7 +50,7 @@ struct MacChoiceTests {
         #expect(!offline.canSwitch)
 
         let answered = MacChoice(host: mac(), facts: .init(reach: .offline, hasAnswered: true))
-        #expect(words(answered) == ["Local Network", "Awake"])
+        #expect(words(answered) == ["Wi-Fi", "Ready"])
         #expect(answered.canSwitch)
 
         let unreachable = MacChoice(host: mac(), facts: .init(reach: .lanOnly))
@@ -73,7 +73,7 @@ struct MacChoiceTests {
                 reach: .ready
             )
         )
-        #expect(words(present) == ["Local Network", "Connected"])
+        #expect(words(present) == ["Wi-Fi", "Connected"])
         #expect(present.isPresent)
         #expect(!present.canSwitch)
     }
@@ -89,7 +89,7 @@ struct MacChoiceTests {
         #expect(try words(choice()) == ["Studio went to sleep.", "Asleep"])
         #expect(try !choice().canSwitch)
         store.firstScreen.now = 1000 + 1800
-        #expect(try words(choice()) == ["Cloudflare Tunnel", "Saved"])
+        #expect(try words(choice()) == ["Cloudflare", "Saved"])
 
         func miss(_ reason: MissedMac) {
             store.firstScreen.missedChecks[studio.publicKeyHex] = MissedMacChecks(
@@ -103,13 +103,13 @@ struct MacChoiceTests {
         #expect(try !choice().canSwitch)
         for reason in [MissedMac.refused, .noAnswer, .outOfReach] {
             miss(reason)
-            #expect(try words(choice()) == ["Cloudflare Tunnel", "Saved"])
+            #expect(try words(choice()) == ["Cloudflare", "Saved"])
             #expect(try choice().canSwitch)
         }
 
         for known in [MacState.known(.asleep, battery: nil), .missed(.needsSignIn)] {
             let nearby = MacChoice(host: studio, facts: .init(isNearby: true, reach: .lanOnly, known: known))
-            #expect(words(nearby) == ["Local Network", "Ready"])
+            #expect(words(nearby) == ["Wi-Fi", "Ready"])
             #expect(nearby.canSwitch)
             let reached = MacChoice(host: studio, facts: .init(reach: .ready, known: known))
             #expect(words(reached) == ["Tailscale", "Ready"])
@@ -128,7 +128,7 @@ struct MacChoiceTests {
             endpoint: .hostPort(host: "127.0.0.1", port: 47800)
         )])
         let nearby = try #require(store.macChoices.first { $0.host.hostName == "Work" })
-        #expect(words(nearby) == ["Local Network", "Ready"])
+        #expect(words(nearby) == ["Wi-Fi", "Ready"])
         var facts = store.functionFacts
         facts.isConnected = true
         let result = try #require(switchResults(of: store, facts: facts).first)

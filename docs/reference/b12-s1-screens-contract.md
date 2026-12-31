@@ -61,7 +61,7 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `settings-about` | P1 | The About page with version, build mode and open-source licenses, with 0 web addresses. |
 | Client | `settings-device-groups` | `#262` | The Device Groups page with each group, its count of Macs and an Add row. |
 | Client | `mac-details` | P5 | The Mac details sheet with reach card, saved routes, Connection Check, Cloudflare Sign-In, Wake Mac, Mac Icon, group and Remove Mac. |
-| Client | `tailscale-page` | P3 | The Tailscale page with signed-in card, remote access switch, device name, Connection, Paired Macs and Sign Out. |
+| Client | `tailscale-page` | P3 | The Tailscale page with signed-in card, the switch Use Tailscale, device name, Connection, Paired Macs and Sign Out. |
 | Client | `tailnet-join-card` | P5 | The reach cards for Sign In, account mismatch and Ready states. |
 | Client | `upgrade` | P1, `#267` | The payment page with the 3 free days, both prices, the first payment date and one button. |
 | Client | `upgrade-no-free-days` | `#267` | The same page for a person who used the free days. |
@@ -84,6 +84,10 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `lobby-reconnecting` | `#238` | The first screen while the phone connects again after a lost Session. |
 | Client | `lobby-empty` | P2 | The first screen with two steps and the Scan the Code button. |
 | Client | `workspace-ipad-keyboard` | W4 | The full-screen iPad workspace with a hardware keyboard, hidden deck and floating More button. |
+| Client | `kit-steps` | S3 | The shared plate with 3 numbered steps, and the 7 text roles. |
+| Client | `kit-ways` | S3 | The shared drawing for Wi-Fi, Tailscale and Cloudflare in different states. |
+| Client | `kit-moment` | S3 | The shared success moment at its end. |
+| Host | `kit-steps`, `kit-ways`, `kit-moment` | S3 | The same 3 pages as on the Client. |
 | Host | `remote-access` | M2 | The Remote Access pane with the hosting card, the Remote Address row and the 6 groups. |
 | Host | `remote-access-signed-out` | M2 | The same pane before sign-in. |
 | Host | `remote-access-expiring` | M2 | The same pane with a key that expires soon. |
@@ -105,8 +109,17 @@ The references are input only. This document uses a neutral key for each referen
 
 ## Client kit and gallery
 
-- `KitPalette.standard` holds the canvas, card, divider and text tokens for light and dark (`apps/ClientApple/UI/Kit/KitPalette.swift`).
-- `KitContrast.failures(in:)` lists each text token on each of its surfaces below 4.5:1, in each appearance (`apps/ClientApple/UI/Kit/KitContrast.swift`).
+- `KitPalette.standard` holds the canvas, card, divider and text tokens for light and dark, for the Client and the Host (`apps/Shared/KitPalette.swift`). The values are the table in `docs/brand.md`.
+- `KitContrast.failures(in:)` lists each text token on each of its surfaces below 4.5:1, in each appearance (`apps/Shared/KitContrast.swift`).
+- The accent color of the Client is `textAction`, because the system draws words with it. The accent color of the Host is the Cobalt fill, because the system puts white words on it.
+- The launch screen of the Client has the canvas color.
+- `apps/Shared/Kit/` holds the parts that both apps draw in the same way. `KitStepRow` is one numbered step with the states next, now and done. `KitPlate` is a card for steps, with the edge light at its top. `KitType` has 7 text roles, `KitMotion` has 3 times, and `KitRadius` has the corner sizes.
+- `VetroPrismEdge` draws the edge light of `docs/brand.md`. Its light is only on the plate, on the QR tile, on the phone of `WayDiagram` and in the success moment. With no glass, it has the divider color.
+- `VetroMoment` closes the two panes into the V one time. With Reduce Motion, it shows the closed V at once.
+- `kitWindow` gives each sheet of the Host the canvas color, one inset and the tint of the Settings window (`apps/HostMac/UI/Kit/KitCard.swift`). The floating Ask panel keeps its card color.
+- SwiftLint refuses a color of the system and a literal corner size in both apps (`.swiftlint.yml`). The keys of the keyboard and the gamepad keep their own sizes.
+- `MacWay` gives each way its name, line and symbol (`apps/Shared/MacWay.swift`, `CONTEXT.md`). `WayDiagram` draws the way from the Mac at the left to the phone at the right (`apps/Shared/Optics/WayDiagram.swift`).
+- The payment page does not use the text roles, because its prices are the largest texts (`docs/reference/b11-s3-payment-page-contract.md`).
 - `KitSheet`, `KitScrollPage`, `KitSection`, `KitRow`, `KitFieldRow`, `KitActionRow` and `KitPrimaryButton` give each sheet a round close button, grouped cards and footnotes (`apps/ClientApple/UI/Kit/KitSheet.swift`).
 - In DEBUG builds, `--vetro-ui-test-screen <name>` opens one screen of `ClientScreen` in the gallery (`apps/ClientApple/VetroClientApp.swift`, `apps/ClientApple/ScreenFixtures/`). A Release build holds 0 copies of that argument.
 - `ScreenGalleryUITests` saves a light and a dark screenshot of each requested Client screen (`apps/ClientAppleUITests/ScreenGalleryUITests.swift`).
@@ -177,6 +190,12 @@ The references are input only. This document uses a neutral key for each referen
 ## Acceptance criteria
 
 - Each text token on each of its surfaces has a contrast ratio of 4.5:1 or more in light and in dark. A text token set to its card color fails [criterion:KIT-1].
+- The Client, the Host and the website have each color of the table in `docs/brand.md`, and no app has a second copy. The accent color and the launch color come from the same table [criterion:KIT-2].
+- A step shows 01, 02, 03 and says "Step 2 of 3". A done step shows a check mark and says "done". The edge light has the 3 colors of the brand, and it is plain with no glass. Nothing moves with Reduce Motion [criterion:KIT-3].
+- Copper is on each button that lets the Mac act or gives a right, and on no button that only goes to the next page. "Confirm on Mac" is Cobalt, because it gives no right to act [criterion:KIT-4].
+- Both apps give the 3 ways in the same order, with the same names, lines and symbols. Each address belongs to 1 way [criterion:WAY-1].
+- In the drawing, the Mac is at the left of the phone. Only the Wi-Fi house holds the phone. Only a broken way has a gap [criterion:WAY-2].
+- The connecting page draws the way that the Client dials. On cellular, it never draws Wi-Fi for a Mac with a different way [criterion:WAY-3].
 - An empty search lists Remote Access, Devices, General and Permissions in that order. "updat" finds the two update functions. "zzz" finds nothing and shows one empty line [criterion:PANES-1].
 - 0 keys share a keycode outside the paired modifiers, and the 4 arrows send 0x7B to 0x7E [criterion:KEYS-1].
 - A QR detector reads the same pairing URI from the rendered tile with the mark, in light and in dark. A blank tile decodes to nothing [criterion:QR-1].
@@ -190,6 +209,22 @@ The references are input only. This document uses a neutral key for each referen
 |---|---|---|---|
 | KIT-1 | `kit-text-contrast` | `apps/ClientAppleTests/ClientKitTokensTests.swift` | "Each text token reaches 4.5:1 on each of its surfaces in light and in dark" |
 | KIT-1 | `kit-contrast-negative` | `apps/ClientAppleTests/ClientKitTokensTests.swift` | "A text token set to its card color fails on the card in light and in dark" |
+| KIT-2 | `brand-tokens` | `apps/SharedTests/BrandTokensTests.swift` | "Each color of the app is the color of the brand table, and no row is missing" |
+| KIT-2 | `brand-system-colors` | `apps/SharedTests/BrandTokensTests.swift` | "The system draws its own menus and buttons in the Cobalt of Vetro" |
+| KIT-2 | `brand-launch-color` | `apps/SharedTests/BrandTokensTests.swift` | "The first moment of the app has the color of its first page" |
+| KIT-2 | `site-brand-tokens` | `apps/website/src/lib/brand-tokens.test.ts` | "the website has the colors of the brand table in light and in both dark blocks" |
+| KIT-2 | `site-app-tokens` | `apps/website/src/lib/brand-tokens.test.ts` | "the shared palette of the apps has the colors of the brand table" |
+| KIT-3 | `kit-step-place` | `apps/SharedTests/KitPartsTests.swift` | "A step has a number of two digits and says its place and its end" |
+| KIT-3 | `kit-prism-edge` | `apps/SharedTests/KitPartsTests.swift` | "The edge has the three colors of the brand, and it is plain without glass" |
+| KIT-3 | `kit-motion-scale` | `apps/SharedTests/KitPartsTests.swift` | "Motion has the two times of the brand, and nothing moves with Reduce Motion" |
+| KIT-4 | `consent-buttons` | `apps/SharedTests/ConsentButtonTests.swift` | "Copper is on each button that lets the Mac act or gives a right" |
+| KIT-4 | `navigation-buttons` | `apps/SharedTests/ConsentButtonTests.swift` | "A button that only goes to the next page has no Copper" |
+| KIT-4 | `consent-buttons-count` | `apps/SharedTests/ConsentButtonTests.swift` | "A new Copper button gets its row in the table" |
+| WAY-1 | `mac-way-table` | `apps/SharedTests/MacWayTests.swift` | "The three ways keep their order, names, lines and symbols on both apps" |
+| WAY-1 | `mac-way-of-route` | `apps/SharedTests/MacWayTests.swift` | "Each address belongs to one way, and a Quick Tunnel is Cloudflare" |
+| WAY-2 | `way-diagram-places` | `apps/SharedTests/MacWayTests.swift` | "The Mac is at the left, and only the Wi-Fi house holds the phone" |
+| WAY-2 | `way-diagram-gap` | `apps/SharedTests/MacWayTests.swift` | "Only a broken way has a gap, and the gap is between the sign and the phone" |
+| WAY-3 | `connecting-way` | `apps/ClientAppleTests/ConnectingWayTests.swift` | "The page draws the way that Vetro dials, also on cellular" |
 | PANES-1 | `settings-pane-search` | `apps/HostMacTests/HostSettingsPaneTests.swift` | "The search keeps each pane and each function whose name holds the query" |
 | KEYS-1 | `keyboard-unique-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "Only the two Space keys of the halves send the same key" |
 | KEYS-1 | `keyboard-arrow-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "The arrows move the cursor, and with fn they move by page" |

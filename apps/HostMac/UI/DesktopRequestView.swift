@@ -1,6 +1,8 @@
 import CoreProtocol
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct DesktopRequestView: View {
     let mac: HostSessionController
     @Bindable var desktop: DesktopAsk
@@ -35,7 +37,7 @@ struct DesktopRequestView: View {
             plan
             if !hasTarget {
                 Text("Choose an app you can control and check Accessibility in Vetro.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary.color)
             }
             if desktop.words.isEmpty, desktop.mode == .review {
                 practice
@@ -49,11 +51,11 @@ struct DesktopRequestView: View {
     private var practice: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "scope").font(.title2).foregroundStyle(.tint)
+                Image(systemName: "scope").font(.title2).foregroundStyle(palette.textAction.color)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Try it in this window").font(.headline)
                     Text("Choose a control to see where it is. Nothing will be pressed.")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(.callout).foregroundStyle(palette.textSecondary.color)
                 }
                 Spacer()
                 Button("Try Explore") {
@@ -62,7 +64,7 @@ struct DesktopRequestView: View {
                 }.buttonStyle(.kit(.prominent)).disabled(!hasTarget)
             }
         }
-        .padding(14).background(.tint.opacity(0.08), in: .rect(cornerRadius: 14))
+        .padding(14).background(palette.textAction.color.opacity(0.08), in: .rect(cornerRadius: KitRadius.outer))
     }
 
     private var examples: some View {
@@ -103,7 +105,7 @@ struct DesktopRequestView: View {
         } label: {
             Label(title, systemImage: symbol)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(12)
-                .background(.quaternary.opacity(0.55), in: .rect(cornerRadius: 10))
+                .background(palette.badge.color.opacity(0.55), in: .rect(cornerRadius: KitRadius.inner))
         }
         .buttonStyle(.plain)
     }
@@ -114,23 +116,23 @@ struct DesktopRequestView: View {
             if let stages = GoalSeries.parse(desktop.words), stages.count > 1 {
                 DesktopGoalsList(stages: stages[...])
                 Text("Vetro plans each goal in its own window. Review each app switch first.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(palette.textSecondary.color)
             } else if desktop.words.isEmpty {
                 Text("Use this window or name another app. Review the switch before Vetro reads the new window.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary.color)
                 example("rectangle.lefthalf.inset.filled", "Put this window on the left and show a preview")
                 example("text.viewfinder", "Center this window and read the visible text")
                 example("photo.on.rectangle", "Open Photos then fit the image to the window")
                 example("square.stack", "Center this window then switch to Calendar and show next month")
             } else if !desktop.canStart {
                 Text("Use a short goal for navigation or reading. Use Review & Act to enter text.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary.color)
             } else {
-                Text("Review the plan before you choose the first step.").foregroundStyle(.secondary)
+                Text("Review the plan before you choose the first step.").foregroundStyle(palette.textSecondary.color)
             }
         } else if desktop.mode == .read {
             Text("Read visible rows once. Search, compare dates or add amounts on this Mac.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.textSecondary.color)
             if desktop.words.isEmpty {
                 HStack {
                     Button("Read this window") { desktop.words = "Read this window" }
@@ -141,10 +143,10 @@ struct DesktopRequestView: View {
             }
         } else if desktop.mode == .explore {
             if !desktop.canStart {
-                Text("Use a shorter question.").foregroundStyle(.red)
+                Text("Use a shorter question.").foregroundStyle(palette.textDestructive.color)
             } else {
                 Text("Browse without changing anything. Ask where a control is or how many there are.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary.color)
                 if desktop.words.isEmpty {
                     HStack {
                         Button("How many buttons?") { desktop.words = "How many buttons?" }
@@ -155,27 +157,30 @@ struct DesktopRequestView: View {
             }
         } else if desktop.mode == .menus {
             if !desktop.words.isEmpty, desktop.menuQuery == nil {
-                Text("Use a shorter menu name on one line.").foregroundStyle(.red)
+                Text("Use a shorter menu name on one line.").foregroundStyle(palette.textDestructive.color)
             } else {
                 Text("See the menu path and keyboard shortcut before choosing a command.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary.color)
             }
         } else if desktop.words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             Text(
                 desktop.mode == .show ? "Highlight one control without using it."
                     : "Separate steps with “then”. You review each action before it runs."
             )
-            .foregroundStyle(.secondary)
+            .foregroundStyle(palette.textSecondary.color)
         } else {
             switch desktop.preview {
             case let .failure(problem):
-                Text(problem.message).foregroundStyle(.red)
+                Text(problem.message).foregroundStyle(palette.textDestructive.color)
             case let .success(plan) where desktop.mode == .show && !desktop.isGuideDraft && plan.steps.count > 1:
-                Text("Ask for one control at a time in Show Me.").foregroundStyle(.red)
+                Text("Ask for one control at a time in Show Me.").foregroundStyle(palette.textDestructive.color)
             case let .success(plan):
                 ForEach(plan.steps.indices, id: \.self) { index in
-                    Label(plan.steps[index].value, systemImage: "\(index + 1).circle.fill")
-                        .foregroundStyle(.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        KitStepIndex(place: KitStepPlace(number: index + 1, count: plan.steps.count), state: .next)
+                        Text(verbatim: plan.steps[index].value).foregroundStyle(palette.textSecondary.color)
+                    }
+                    .accessibilityElement(children: .combine)
                 }
             }
         }
@@ -190,12 +195,12 @@ struct DesktopGoalsList: View {
             ForEach(stages.indices, id: \.self) { index in
                 let text = stages[index].value
                 let destination = DestinationGoal(text)
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "\(index + 1).circle.fill")
-                        .font(.title3).foregroundStyle(.tint).accessibilityHidden(true)
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    KitStepIndex(place: KitStepPlace(number: index + 1, count: stages.endIndex), state: .now)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(verbatim: destination?.command ?? "This window").font(.body.weight(.medium))
-                        Text(verbatim: destination?.goal ?? text).font(.callout).foregroundStyle(.secondary)
+                        Text(verbatim: destination?.goal ?? text).font(.callout)
+                            .foregroundStyle(palette.textSecondary.color)
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -203,7 +208,7 @@ struct DesktopGoalsList: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(.quaternary.opacity(0.45), in: .rect(cornerRadius: 12))
+        .background(palette.badge.color.opacity(0.45), in: .rect(cornerRadius: KitRadius.outer))
     }
 }
 
@@ -230,10 +235,10 @@ struct DesktopReplacementView: View {
             .onSubmit { replace() }
             .accessibilityIdentifier("desktopAsk.replacement")
             if case let .failure(problem) = preview, !text.isEmpty {
-                Text(problem.message).foregroundStyle(.red)
+                Text(problem.message).foregroundStyle(palette.textDestructive.color)
             } else {
                 Text("Resume keeps the paused request. Review Instead replaces its remaining steps.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(palette.textSecondary.color)
             }
             HStack {
                 Button("Resume") {

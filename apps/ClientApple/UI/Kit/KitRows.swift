@@ -149,7 +149,7 @@ struct KitRow<Trailing: View>: View {
                 .foregroundStyle(isDimmed ? palette.textSecondary.color : palette.textPrimary.color)
             if let subtitleText {
                 subtitleText
-                    .font(.subheadline)
+                    .kitType(.detail)
                     .foregroundStyle(palette.textSecondary.color)
             }
         }

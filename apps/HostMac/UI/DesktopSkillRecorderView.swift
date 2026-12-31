@@ -23,7 +23,7 @@ struct DesktopSkillRecorderView: View {
     private func recordingBanner(steps: Int, skippedSensitive: Int, lastStep: String?) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Circle().fill(Color.red).frame(width: 9, height: 9)
+                Circle().fill(KitTint.red.color).frame(width: 9, height: 9)
                 Text("Watch and Learn").font(.headline)
                 Spacer()
                 Text("\(steps) of \(SkillRecorderSession.maxSteps) steps")
@@ -58,7 +58,7 @@ struct DesktopSkillRecorderView: View {
             }
         }
         .padding(12)
-        .background(.primary.opacity(0.04), in: .rect(cornerRadius: 14))
+        .background(.primary.opacity(0.04), in: .rect(cornerRadius: KitRadius.outer))
     }
 
     private func reviewCard(_ draft: SkillDraft) -> some View {
@@ -98,7 +98,7 @@ struct DesktopSkillRecorderView: View {
                 .foregroundStyle(palette.textCaution.color)
             }
             if let message = errorMessage(preview: preview) {
-                Text(message).font(.caption).foregroundStyle(.red)
+                Text(message).font(.caption).foregroundStyle(palette.textDestructive.color)
             }
             Text("Saved skills stay on this Mac, are digest-verified, and follow your approval rules.")
                 .font(.caption)
@@ -117,7 +117,7 @@ struct DesktopSkillRecorderView: View {
             }
         }
         .padding(12)
-        .background(.primary.opacity(0.04), in: .rect(cornerRadius: 14))
+        .background(.primary.opacity(0.04), in: .rect(cornerRadius: KitRadius.outer))
     }
 
     private func reviewFields(_ draft: SkillDraft) -> some View {
@@ -142,12 +142,13 @@ struct DesktopSkillRecorderView: View {
             .accessibilityIdentifier("desktopRecorder.phrase")
             if !draft.slots.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Spoken placeholders").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Text("Spoken placeholders").font(.caption.weight(.semibold))
+                        .foregroundStyle(palette.textSecondary.color)
                     ForEach(draft.slots) { slot in
                         HStack {
                             Text("{\(slot.name)}").font(.caption.monospaced())
                             if let field = slot.fieldName {
-                                Text("for \(field)").font(.caption).foregroundStyle(.secondary)
+                                Text("for \(field)").font(.caption).foregroundStyle(palette.textSecondary.color)
                             }
                             Spacer()
                             TextField(
@@ -168,13 +169,14 @@ struct DesktopSkillRecorderView: View {
 
     private func reviewSteps(_ draft: SkillDraft) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Steps (\(draft.steps.count))").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Text("Steps (\(draft.steps.count))").font(.caption.weight(.semibold))
+                .foregroundStyle(palette.textSecondary.color)
             ForEach(Array(draft.steps.enumerated()), id: \.element.id) { index, step in
                 HStack(spacing: 8) {
-                    Text("\(index + 1).").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Text("\(index + 1).").font(.caption.monospacedDigit()).foregroundStyle(palette.textSecondary.color)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(verbatim: step.summary).font(.callout)
-                        Text(verbatim: step.appName).font(.caption2).foregroundStyle(.secondary)
+                        Text(verbatim: step.appName).font(.caption2).foregroundStyle(palette.textSecondary.color)
                     }
                     Spacer()
                     Button("Remove", systemImage: "minus.circle") {
@@ -182,7 +184,7 @@ struct DesktopSkillRecorderView: View {
                     }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary.color)
                 }
             }
         }
@@ -190,7 +192,7 @@ struct DesktopSkillRecorderView: View {
 
     private func reviewPermissions(_ skill: Skill) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Declared permissions").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Text("Declared permissions").font(.caption.weight(.semibold)).foregroundStyle(palette.textSecondary.color)
             ForEach(Capability.allCases.filter(skill.capabilities.contains), id: \.self) { item in
                 Label(item.title, systemImage: item.symbol).font(.caption)
             }
@@ -199,7 +201,7 @@ struct DesktopSkillRecorderView: View {
 
     private func reviewApps(_ apps: [Skill.App]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Only in").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Text("Only in").font(.caption.weight(.semibold)).foregroundStyle(palette.textSecondary.color)
             ForEach(apps, id: \.bundleID) { DesktopSkillApp(name: SkillAppName($0)) }
         }
     }

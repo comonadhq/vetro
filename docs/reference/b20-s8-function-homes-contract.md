@@ -38,7 +38,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Pairing | First screen, Add Mac. With no Mac, Scan the Code |
 | Connection Check, Cloudflare Sign-In, Wake Mac (only in a build that can wake a Mac) | Mac Details |
 | Mac Icon, Group of This Mac, When This Mac Opens, Remove Mac | Mac Details |
-| Remote Access, Tailscale Account, Device Name | Settings, Tailscale |
+| Use Tailscale, Tailscale Account, Device Name | Settings, Tailscale |
 | Device Groups | Settings, Device Groups |
 | Appearance | Settings, General |
 | What Opens First, Pointer or Touch, View | Settings, When Vetro Opens |
@@ -88,7 +88,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 
 ## Tailscale during a Session
 
-- Settings opens during a Session. When this Session uses Tailscale, Remote Access asks before it turns off, because the Session stops (`WorkspaceStore.changeRemoteAccess(to:)`).
+- Settings opens during a Session. When this Session uses Tailscale, Use Tailscale asks before it turns off, because the Session stops (`WorkspaceStore.changeRemoteAccess(to:)`).
 - In such a Session, the device name stays. A new name starts the Tailnet Node again, and this stops the Session.
 
 ## Bar buttons and titles
@@ -118,7 +118,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 - Given each switch and each mode of This Mac, then it changes one state, and 1 sentence says what it does [criterion:HOME-3].
 - Given two Macs and a Session, then Mac Details shows and changes only its own Mac [criterion:HOME-4].
 - Given the Device Groups page, then a person adds and deletes a group with no second sheet [criterion:HOME-5].
-- Given a Session over Tailscale, then Remote Access asks before it turns off, and the device name stays [criterion:HOME-6].
+- Given a Session over Tailscale, then Use Tailscale asks before it turns off, and the device name stays [criterion:HOME-6].
 - Given the largest text size, then a sheet shows its full title, and the words of a switch and a row stay whole [criterion:HOME-7].
 - Given the full picture, when a person opens This Mac fully, then the page reaches the top and rests there [criterion:HOME-8].
 - Given This Mac, then its tiles have the one order, and a mode shows with more than a color that it is on [criterion:HOME-9].

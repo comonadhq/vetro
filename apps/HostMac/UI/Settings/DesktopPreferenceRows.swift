@@ -4,6 +4,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 import VetroLocalModel
 
+private let palette = KitPalette.standard
+
 struct DesktopPreferenceRows: View {
     let mac: HostSessionController
     @Bindable var options: DesktopPreferences
@@ -36,7 +38,7 @@ struct DesktopPreferencesView: View {
         VStack(spacing: 14) {
             HStack {
                 DesktopMark()
-                Text("Ask Vetro").font(.title2.bold())
+                Text("Ask Vetro").kitType(.question)
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }
@@ -62,8 +64,7 @@ struct DesktopPreferencesView: View {
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
         }
-        .padding(20)
-        .frame(width: 535, height: max(400, min(710, (NSScreen.main?.visibleFrame.height ?? 820) - 100)))
+        .kitWindow(width: 535, height: max(400, min(710, (NSScreen.main?.visibleFrame.height ?? 820) - 100)))
         .task {
             microphones = DictationMicrophone.available
             voices = AVSpeechSynthesisVoice.speechVoices().sorted { $0.name < $1.name }
@@ -123,11 +124,11 @@ struct DesktopPreferencesView: View {
                 DesktopLanguageRow(mac: mac, options: options)
             }
         } footer: {
-            Text(verbatim: listeningHelp).foregroundStyle(.secondary)
+            Text(verbatim: listeningHelp).foregroundStyle(palette.textSecondary.color)
         }
         Section {
             Text("Unlock the iPhone, keep it near this Mac and choose it above. macOS connects it through Continuity.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(palette.textSecondary.color)
         } header: {
             Text("Use an iPhone as the microphone")
         } footer: {
@@ -261,7 +262,7 @@ struct DesktopPreferencesView: View {
                 "For a named button, choose Review Press and check its effect. "
                     + "Web pages, dialogs and protected actions stay manual."
             )
-            .font(.callout).foregroundStyle(.secondary)
+            .font(.callout).foregroundStyle(palette.textSecondary.color)
         } header: {
             Text("Action review")
         }
@@ -300,7 +301,7 @@ struct DesktopPreferencesView: View {
             HStack {
                 VStack(alignment: .leading) {
                     Text(verbatim: list.wrappedValue[identifier] ?? identifier)
-                    Text(verbatim: identifier).font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: identifier).font(.caption).foregroundStyle(palette.textSecondary.color)
                 }
                 Spacer()
                 Button("Remove") { list.wrappedValue[identifier] = nil }
@@ -327,16 +328,16 @@ struct DesktopHistoryRows: View {
         .onAppear { activity.prune() }
         if activity.days > 0 {
             Section {
-                if activity.items.isEmpty { Text("No recent actions.").foregroundStyle(.secondary) }
+                if activity.items.isEmpty { Text("No recent actions.").foregroundStyle(palette.textSecondary.color) }
                 ForEach(activity.items) { item in
                     HStack {
                         VStack(alignment: .leading) {
                             Text(verbatim: item.kind.rawValue)
                             Text(item.date.formatted(date: .abbreviated, time: .shortened))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.caption).foregroundStyle(palette.textSecondary.color)
                         }
                         Spacer()
-                        Text(verbatim: item.result.rawValue).foregroundStyle(.secondary)
+                        Text(verbatim: item.result.rawValue).foregroundStyle(palette.textSecondary.color)
                     }
                 }
             } header: {
@@ -364,7 +365,7 @@ private struct DesktopSpokenNames: View {
     var body: some View {
         DisclosureGroup("Speech corrections (\(options.spokenNames.count))") {
             Text("Correct an app or control name in a spoken command. Vetro leaves text for fields unchanged.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(palette.textSecondary.color)
             TextField("Heard", text: $heard, prompt: Text("cal ender"))
             TextField("Use", text: $name, prompt: Text("Calendar"))
             Button(options.spokenNames[key] == nil ? "Add Name" : "Update Name") {
@@ -404,7 +405,7 @@ private struct DesktopPointerSample: View {
         Text("Preview")
             .font(.body.weight(.medium))
             .frame(width: target.width, height: target.height)
-            .background(.quaternary, in: .rect(cornerRadius: 6))
+            .background(palette.badge.color, in: .rect(cornerRadius: KitRadius.small))
             .overlay {
                 highlight.frame(width: highlight.frame.width, height: highlight.frame.height)
                     .offset(y: target.midY - highlight.frame.midY)

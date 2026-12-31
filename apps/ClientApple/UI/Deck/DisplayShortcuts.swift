@@ -51,7 +51,7 @@ struct DisplayShortcuts: View {
         .padding(.horizontal, asList ? 14 : 6)
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity, minHeight: asList ? 48 : 56, alignment: asList ? .leading : .center)
-        .background(color.opacity(choice.isSelected ? 0.13 : 0), in: .rect(cornerRadius: 12))
+        .background(color.opacity(choice.isSelected ? 0.13 : 0), in: .rect(cornerRadius: KitRadius.inner))
         .contentShape(.rect)
     }
 }

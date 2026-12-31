@@ -113,10 +113,10 @@ It also maps the criteria of B10/S1 to automated controls.
 
 ## Client node
 
-- `clientNodeCommand` gives `run` in the foreground when the Remote access switch is on (`Sources/TransportCore/TailnetNodeState.swift`). It needs no plan.
+- `clientNodeCommand` gives `run` in the foreground when the Use Tailscale switch is on (`Sources/TransportCore/TailnetNodeState.swift`). It needs no plan.
 - It gives `stop` in the background, and when the switch is off.
 - `stop` closes each node socket and keeps the sign-in. `logout` removes the sign-in (`TailnetNodeDriver` in `Sources/NetworkAdapters/TailnetNodeDriver.swift`).
-- The Remote access switch also gives `stop` when it is off (`ClientTailnet.apply` in `Sources/NetworkAdapters/ClientTailnet.swift`).
+- The Use Tailscale switch also gives `stop` when it is off (`ClientTailnet.apply` in `Sources/NetworkAdapters/ClientTailnet.swift`).
 - With `run`, the node starts at launch or at foreground return only when the device has a stored sign-in (`hasStoredSignIn` in `apps/ClientApple/State/ClientTailnetSettings.swift`).
 - With no stored sign-in, the node starts only when the user starts the join flow. So the device contacts Tailscale only after the user asks.
 - The Host follows the same rule at hosting start (`hasStoredSignIn` in `apps/HostMac/State/HostTailnetSettings.swift`). Its node starts on Sign in to your tailnet.
@@ -133,4 +133,4 @@ It also maps the criteria of B10/S1 to automated controls.
 - The QR of the Host advertises `ts://<node>.<tailnet>.ts.net` with no port and with the `nid` field. The Client pairs and reconnects on that route [criterion:TN-ROUTE-1].
 - The encoded QR keys are equal to the v2 allowlist, and no field value starts with `tskey-` [criterion:TN-QR-1].
 - When whois denies a tailnet peer, its dial fails before Noise with 0 saved Pairings. A dial from the LAN does no whois [criterion:TN-WHOIS-1].
-- A Client in the background and a Client with the Remote access switch off run no node. A device with no stored sign-in starts its node only after the user asks [criterion:TN-CLIENT-1].
+- A Client in the background and a Client with the Use Tailscale switch off run no node. A device with no stored sign-in starts its node only after the user asks [criterion:TN-CLIENT-1].

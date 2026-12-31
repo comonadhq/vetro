@@ -55,7 +55,7 @@ struct TailnetPageView: View {
                     tint: statusTint(for: status)
                 ),
                 title: status.title,
-                subtitle: status.line
+                verbatimSubtitle: String(localized: status.line)
             ) {
                 if status.showsProgress {
                     ProgressView()
@@ -112,7 +112,7 @@ struct TailnetPageView: View {
             )
         )
         .confirmationDialog(
-            "Turn Off Remote Access?",
+            "Turn Off Tailscale?",
             isPresented: Binding(get: { macNameToAsk != nil }, set: { if !$0 { macNameToAsk = nil } }),
             titleVisibility: .visible,
             presenting: macNameToAsk

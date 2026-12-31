@@ -18,7 +18,7 @@ struct AboutSettingsView: View {
                     .foregroundStyle(palette.textPrimary.color)
                     .accessibilityHidden(true)
                 Text("Vetro")
-                    .font(.title2.bold())
+                    .kitType(.question)
                     .foregroundStyle(palette.textPrimary.color)
                 Text("Version \(content.version) (\(content.build))")
                     .font(.subheadline)

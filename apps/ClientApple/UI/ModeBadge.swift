@@ -72,13 +72,13 @@ struct ModeBadge: View {
             }
             let rest = choice == nil ? Self.openTime - start.duration(to: .now) : Self.openTime
             if await (try? Task.sleep(for: rest)) != nil {
-                withAnimation(reduceMotion ? nil : .snappy) { choice = false }
+                withAnimation(KitMotion.quick.animation(reduceMotion: reduceMotion)) { choice = false }
             }
         }
     }
 
     private func open() {
-        withAnimation(reduceMotion ? nil : .snappy) { choice = true }
+        withAnimation(KitMotion.quick.animation(reduceMotion: reduceMotion)) { choice = true }
     }
 }
 

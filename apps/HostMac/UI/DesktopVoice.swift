@@ -2,6 +2,8 @@ import AVFAudio
 import NaturalLanguage
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 @MainActor
 protocol AnswerSpeech: AnyObject {
     var isSpeaking: Bool { get }
@@ -86,7 +88,7 @@ struct DesktopRecording: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 if draft.phase == .listening {
-                    Image(systemName: "waveform").font(.title2).foregroundStyle(.red)
+                    Image(systemName: "waveform").font(.title2).foregroundStyle(palette.textDestructive.color)
                 } else {
                     ProgressView().controlSize(.small)
                 }
@@ -107,7 +109,8 @@ struct DesktopRecording: View {
             }
             if !draft.text.isEmpty || !draft.partial.isEmpty {
                 let partial = DictationLanguages.spaced(draft.partial, after: draft.text.last, in: language)
-                Text("\(Text(verbatim: draft.text))\(Text(verbatim: partial).foregroundStyle(.secondary))")
+                let shownPartial = Text(verbatim: partial).foregroundStyle(palette.textSecondary.color)
+                Text("\(Text(verbatim: draft.text))\(shownPartial)")
                     .font(.title3).lineLimit(4).truncationMode(.head)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("desktopAsk.transcript")
@@ -127,13 +130,13 @@ struct DesktopRecording: View {
                                 .foregroundStyle(KitPalette.standard.textCaution.color)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("No microphone signal").font(.headline)
-                                Text(verbatim: message).foregroundStyle(.secondary)
+                                Text(verbatim: message).foregroundStyle(palette.textSecondary.color)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12).background(
                             KitPalette.standard.textCaution.color.opacity(0.1),
-                            in: .rect(cornerRadius: 12)
+                            in: .rect(cornerRadius: KitRadius.outer)
                         )
                         .accessibilityElement(children: .combine)
                     }
@@ -173,9 +176,9 @@ struct DesktopVoice: View {
                 .disabled(!canListen)
                 .accessibilityIdentifier("desktopAsk.dictate")
                 if draft.missingLanguage != nil {
-                    Text("Start dictation again to use Whisper Base.").foregroundStyle(.secondary)
+                    Text("Start dictation again to use Whisper Base.").foregroundStyle(palette.textSecondary.color)
                 } else if let problem = draft.problem {
-                    Text(problem).foregroundStyle(.secondary)
+                    Text(problem).foregroundStyle(palette.textSecondary.color)
                 }
             }
         }
@@ -311,7 +314,7 @@ struct DesktopVoiceControls: View {
                 let command = desktop.isPaused ? phrases.resume : phrases.pause
                 let status = listener.phase == .preparing ? "Starting mic…" : desktop.canPause || desktop.isPaused
                     ? "Say \(command) or \(phrases.stop)" : "Say \(phrases.stop)"
-                Label(status, systemImage: "mic.fill").font(.callout).foregroundStyle(.red)
+                Label(status, systemImage: "mic.fill").font(.callout).foregroundStyle(palette.textDestructive.color)
             }
             .help("Stop listening for voice commands")
             .accessibilityIdentifier("desktopAsk.muteCommands")

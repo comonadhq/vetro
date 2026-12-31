@@ -47,7 +47,6 @@ struct HostMenuBarView: View {
                 controller: controller,
                 lifecycleStore: lifecycleStore,
                 stepsOnThisScreen: [.pairDevice],
-                showsStatusEdge: true,
                 openRoute: openSettings
             )
             if let errorMessage = controller.lastErrorMessage {
@@ -82,7 +81,7 @@ struct HostMenuBarView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 KitTint.caution.color.opacity(0.14),
-                in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous)
+                in: .rect(cornerRadius: KitRadius.outer, style: .continuous)
             )
         }
     }
@@ -145,6 +144,7 @@ struct HostMenuBarView: View {
             Button { showsNotifications.toggle() } label: {
                 NotificationsLabel(history: controller.history).labelStyle(.iconOnly)
             }
+            .buttonStyle(.kit())
             .accessibilityIdentifier("notifications.open")
             .popover(isPresented: $showsNotifications) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -177,9 +177,8 @@ private extension HostMenuBarView {
     var routeName: String {
         switch controller.activeTransportKind {
         case .localNetwork: "This network"
-        case .tailscaleDirect: "Tailscale"
-        case .cloudflareNamedTunnel: "Cloudflare"
-        case .cloudflareQuickTunnel: "Quick Tunnel"
+        case .tailscaleDirect: String(localized: MacWay.tailscale.name)
+        case .cloudflareNamedTunnel, .cloudflareQuickTunnel: String(localized: MacWay.cloudflare.name)
         }
     }
 }

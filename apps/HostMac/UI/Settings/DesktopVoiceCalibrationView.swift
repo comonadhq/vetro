@@ -1,6 +1,8 @@
 import Commander
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct DesktopVoiceCalibrationView: View {
     let mac: HostSessionController
     let options: DesktopPreferences
@@ -28,7 +30,7 @@ struct DesktopVoiceCalibrationView: View {
                     + "and destructive steps always require a hand."
             )
             .font(.callout)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(palette.textSecondary.color)
             if voiceprint.isEnrolled || voiceprint.isEnabled {
                 Toggle(
                     "Require my voice for unasked steps",
@@ -45,7 +47,7 @@ struct DesktopVoiceCalibrationView: View {
             }
             if !voiceprint.isEnrolled, case let .enrolling(step, total, prompt, error) = voiceprint.enrollmentState {
                 Text("Line \(step) of \(total): “\(prompt)”").font(.callout.weight(.medium))
-                if let error { Text(error).font(.caption).foregroundStyle(.red) }
+                if let error { Text(error).font(.caption).foregroundStyle(palette.textDestructive.color) }
                 HStack {
                     Button(voiceprint.isCapturingLine ? "Listening…" : "Record Line") {
                         _ = voiceprint.captureNextLine(on: mac, hand: DesktopHand())
@@ -60,7 +62,7 @@ struct DesktopVoiceCalibrationView: View {
                 }
             }
             if let failure = voiceprint.failure {
-                Text(failure).font(.caption).foregroundStyle(.red)
+                Text(failure).font(.caption).foregroundStyle(palette.textDestructive.color)
             }
         }
     }
@@ -69,7 +71,7 @@ struct DesktopVoiceCalibrationView: View {
         DisclosureGroup("Phrase calibration (3 lines)") {
             Text("Improve command recognition with 3 sample phrases. Raw audio is never saved.")
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.textSecondary.color)
             switch calibration.state {
             case .idle:
                 Button("Start 3-Line Calibration") {
@@ -82,12 +84,12 @@ struct DesktopVoiceCalibrationView: View {
                 TextField("Heard phrase", text: $calibrationInput)
                     .disabled(calibrationDraft.isRecording)
                 if !calibrationDraft.partial.isEmpty {
-                    Text(verbatim: calibrationDraft.partial).font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: calibrationDraft.partial).font(.caption).foregroundStyle(palette.textSecondary.color)
                 }
                 if let problem = calibrationDraft.problem {
-                    Text(problem).font(.caption).foregroundStyle(.red)
+                    Text(problem).font(.caption).foregroundStyle(palette.textDestructive.color)
                 }
-                if let error { Text(error).font(.caption).foregroundStyle(.red) }
+                if let error { Text(error).font(.caption).foregroundStyle(palette.textDestructive.color) }
                 HStack {
                     Button(calibrationDraft.isRecording ? "Stop Listening" : "Speak Line") {
                         toggleCalibrationDictation()

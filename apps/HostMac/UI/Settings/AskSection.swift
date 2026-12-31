@@ -303,7 +303,7 @@ struct AskConsentSheet: View {
                         .foregroundStyle(palette.textSecondary.color)
                         .frame(width: 20)
                     Text(text)
-                        .font(.subheadline)
+                        .kitType(.detail)
                         .foregroundStyle(palette.textPrimary.color)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -320,8 +320,7 @@ struct AskConsentSheet: View {
                 .buttonStyle(.kit(.consent))
             }
         }
-        .padding(20)
-        .frame(width: 520)
+        .kitWindow(width: 520)
     }
 }
 
@@ -351,7 +350,7 @@ struct AskSetupGuide: View {
             HStack(spacing: 12) {
                 DesktopMark(side: 42)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Ask Vetro on This Mac").foregroundStyle(.secondary)
+                    Text("Ask Vetro on This Mac").foregroundStyle(palette.textSecondary.color)
                     Text(verbatim: step.title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 }
                 Spacer()
@@ -374,11 +373,10 @@ struct AskSetupGuide: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .id(step)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: step)
+            .animation(KitMotion.quick.animation(reduceMotion: reduceMotion), value: step)
             actions
         }
-        .padding(22)
-        .frame(width: 560, height: 484)
+        .kitWindow(width: 560, height: 484)
         .task {
             repeat {
                 access = mac.accessibilityChecker.isAccessibilityTrusted()
@@ -395,18 +393,18 @@ struct AskSetupGuide: View {
                 permission(.accessibility, allowed: access, detail: "Find controls and review actions in allowed apps.")
                 permission(.screenRecording, allowed: screen, detail: "Optional for picture search and previews.")
                 KitRow(title: "Microphone", subtitle: "Optional. Click the mic in Ask to start dictation.") {
-                    Text(microphone ? "Allowed" : "Set up later").foregroundStyle(.secondary)
+                    Text(microphone ? "Allowed" : "Set up later").foregroundStyle(palette.textSecondary.color)
                 }
             }
             Text("After changing Screen Recording, macOS may ask you to reopen Vetro.")
-                .foregroundStyle(.secondary).font(.callout)
+                .foregroundStyle(palette.textSecondary.color).font(.callout)
         }
     }
 
     private func permission(_ permission: HostPermission, allowed: Bool, detail: String) -> some View {
         KitRow(glyph: permission.glyph, title: permission.function.title, subtitle: detail) {
             if allowed {
-                Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(palette.textReady.color)
             } else {
                 Button("Open Settings") { mac.openSystemSettings(for: permission.connectStep) }.buttonStyle(.kit())
             }
@@ -425,7 +423,7 @@ struct AskSetupGuide: View {
                 if mac.ask.services.assistant.provider == .downloaded { settings.confidence }
             }
             Text(mac.ask.services.assistant.failure ?? mac.ask.services.assistant.availability)
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(palette.textSecondary.color)
         }
     }
 
@@ -437,9 +435,9 @@ struct AskSetupGuide: View {
             Label("Select a name to see its location. Press Escape to stop.", systemImage: "scope")
             Label("Click the microphone and say “Open Notes and put it on the left”.", systemImage: "mic")
             Text("Use Review & Act to make a change. Every action needs your approval.")
-                .foregroundStyle(.secondary).font(.callout)
+                .foregroundStyle(palette.textSecondary.color).font(.callout)
         }
-        .padding(16).background(.tint.opacity(0.07), in: .rect(cornerRadius: 16))
+        .padding(16).background(palette.textAction.color.opacity(0.07), in: .rect(cornerRadius: KitRadius.outer))
     }
 
     private var actions: some View {

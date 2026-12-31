@@ -74,20 +74,6 @@ struct LobbyMacCard: View {
             }
             if isReconnecting { ReconnectionCardView(store: store).cancel }
         }
-        .overlay(alignment: .leading) {
-            if case .known = state, !isReconnecting {
-                Capsule()
-                    .fill(LinearGradient(
-                        colors: [.clear, state.tint.color, .clear],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ))
-                    .frame(width: 1)
-                    .padding(.vertical, 10)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-        }
     }
 }
 
@@ -256,7 +242,7 @@ extension MacState {
 
     var line: LocalizedStringResource {
         switch self {
-        case .known(.awake, _): "Awake"
+        case .known(.awake, _): "Ready"
         case .known(.locked, _): "Locked"
         case .known(.asleep, _): "Asleep"
         case .checking: "Checking"

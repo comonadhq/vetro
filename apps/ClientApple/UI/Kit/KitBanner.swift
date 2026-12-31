@@ -22,7 +22,10 @@ struct KitBanner<Icon: View, Message: View, Actions: View>: View {
         .padding(.leading, 16)
         .padding(.trailing, 8)
         .padding(.vertical, 3)
-        .glassEffect(.regular.tint(palette.barButton.color), in: .rect(cornerRadius: 22, style: .continuous))
+        .glassEffect(
+            .regular.tint(palette.barButton.color),
+            in: .rect(cornerRadius: KitRadius.panel, style: .continuous)
+        )
         .padding(.horizontal, 12)
         .padding(.top, 6)
     }

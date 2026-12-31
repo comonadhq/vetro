@@ -110,8 +110,11 @@ struct TrackingSpeedCard: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .contentShape(.rect(cornerRadius: 26, style: .continuous))
-        .glassEffect(.regular.tint(palette.barButton.color), in: .rect(cornerRadius: 26, style: .continuous))
+        .contentShape(.rect(cornerRadius: KitRadius.outer, style: .continuous))
+        .glassEffect(
+            .regular.tint(palette.barButton.color),
+            in: .rect(cornerRadius: KitRadius.outer, style: .continuous)
+        )
         .gesture(PalmGuard(store: store))
         .accessibilityElement(children: .contain)
         .onAppear { isFocused = true }

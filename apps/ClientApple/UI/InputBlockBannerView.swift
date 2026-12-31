@@ -171,7 +171,7 @@ struct InputBlockBannerView: View {
         .padding(.vertical, 5)
         .glassEffect(
             .regular.tint(palette.barButton.color),
-            in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous)
+            in: .rect(cornerRadius: KitRadius.outer, style: .continuous)
         )
         .contentShape(.rect)
         .onTapGesture { store.runUnlessPalm(store.dismissInputBlockNotice) }

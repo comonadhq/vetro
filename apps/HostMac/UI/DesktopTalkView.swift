@@ -140,7 +140,7 @@ struct DesktopTalkLine: View {
             }
         }
         .padding(12)
-        .background(KitTone.cobalt.color.opacity(0.07), in: .rect(cornerRadius: 12))
+        .background(KitTone.cobalt.color.opacity(0.07), in: .rect(cornerRadius: KitRadius.outer))
     }
 
     private var hint: String {

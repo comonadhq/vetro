@@ -11,7 +11,7 @@ struct VetroMarkShape: Shape {
         set { open = newValue }
     }
 
-    private static let box = CGRect(x: 64, y: 138, width: 384, height: 272)
+    fileprivate static let box = CGRect(x: 64, y: 138, width: 384, height: 272)
 
     static func refraction(at width: CGFloat) -> CGFloat {
         let paneThickness = 107.9 * width / box.width
@@ -55,6 +55,20 @@ struct VetroMarkShape: Shape {
             path.addQuadCurve(to: lid(432, 138, 250, 138), control: lid(432, 138, 256, 138))
             path.closeSubpath()
         }
+        return path
+    }
+}
+
+struct VetroSeam: Shape {
+    func path(in rect: CGRect) -> Path {
+        let box = VetroMarkShape.box
+        let scale = min(rect.width / box.width, rect.height / box.height)
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: rect.midX + (x - box.midX) * scale, y: rect.midY + (y - box.midY) * scale)
+        }
+        var path = Path()
+        path.move(to: point(256, 250))
+        path.addLine(to: point(312.3, 366))
         return path
     }
 }

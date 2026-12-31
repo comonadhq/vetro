@@ -28,7 +28,7 @@ extension MacSwitchTests {
         (.hostStopped, "No Answer"),
         (.peerRevoked, "Refused"),
         (.policyDenied, "Refused"),
-        (.sessionPreempted, "Awake")
+        (.sessionPreempted, "Ready")
     ])
     func macThatClosedCannotBeChosen(reason: RevokeSessionReason, state: String) async throws {
         let phone = try await SessionPhone.start()
@@ -44,7 +44,7 @@ extension MacSwitchTests {
             store.macOfSession?.publicKeyHex == phone.laptop.publicKeyHex
         }
         let studio = try #require(store.macChoices.first { $0.id == phone.studio.publicKeyHex })
-        #expect(studio.canSwitch == (state == "Awake"))
+        #expect(studio.canSwitch == (state == "Ready"))
         #expect(String(localized: studio.state) == state)
         await phone.stop()
     }

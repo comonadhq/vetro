@@ -190,7 +190,7 @@ struct ApprovalStripView: View {
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, minHeight: 38)
             .padding(.horizontal, 10)
-            .background(Color.accentColor.opacity(0.75), in: .capsule)
+            .background(KitButtonFill.consent.color(pressed: true), in: .capsule)
         } else if case .refused = store.biometricDecisionForMacAction {
             inlineRefusedControl(biometry: biometry)
         } else {
@@ -226,7 +226,7 @@ struct ApprovalStripView: View {
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, minHeight: 38)
                 .padding(.horizontal, 10)
-                .background(Color.accentColor, in: .capsule)
+                .background(KitButtonFill.action.color(), in: .capsule)
                 .contentShape(.capsule)
             }
             .accessibilityIdentifier("approval.inlineConfirmOnMac")
@@ -265,7 +265,7 @@ struct ApprovalStripView: View {
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, minHeight: 38)
             .padding(.horizontal, 10)
-            .background(Color.accentColor, in: .capsule)
+            .background(KitButtonFill.consent.color(), in: .capsule)
             .contentShape(.capsule)
         }
         .disabled(isDisabled)

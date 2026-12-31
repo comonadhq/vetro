@@ -8,7 +8,7 @@ extension WorkspaceRootView {
     static let workspaceCoordinateSpace = "WorkspaceLayoutSpace"
 
     static func layoutAnimation(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .spring(duration: 0.38, bounce: 0.12)
+        KitMotion.follow.animation(reduceMotion: reduceMotion)
     }
 
     private var slideFromBottom: AnyTransition {
@@ -209,7 +209,7 @@ extension WorkspaceRootView {
             )
             .overlay {
                 if case .tabletop = layout.pose {
-                    VetroOpticalEdge(outline: RoundedRectangle(cornerRadius: 18)).padding(4)
+                    VetroOpticalEdge(outline: RoundedRectangle(cornerRadius: KitRadius.tile)).padding(4)
                         .allowsHitTesting(false)
                 }
             }

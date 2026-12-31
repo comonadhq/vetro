@@ -51,7 +51,7 @@ struct TailnetSignInSheetView: View {
 
     var body: some View {
         KitSheet(
-            title: "Remote Access",
+            title: "Tailscale",
             subtitle: "Sign in one time, and Vetro reaches your Macs from anywhere.",
             onClose: { dismiss() },
             content: {

@@ -203,7 +203,7 @@ struct RemoteUnlockSetupSheet: View {
                     + "It stays in the Keychain of this Mac. Vetro never sends it to your iPhone, iPad, or iCloud. "
                     + "When you turn this off or revoke a device, Vetro deletes the password."
             )
-            .font(.subheadline)
+            .kitType(.detail)
             .foregroundStyle(palette.textSecondary.color)
             .fixedSize(horizontal: false, vertical: true)
 
@@ -215,16 +215,16 @@ struct RemoteUnlockSetupSheet: View {
             }
 
             Toggle("Also fill Mac password prompts with Face ID or Touch ID", isOn: $draft.enablePromptFill)
-                .font(.subheadline)
+                .kitType(.detail)
 
             if !draft.confirmation.isEmpty, draft.password != draft.confirmation {
                 Text("The two passwords are not the same. Type them again.")
-                    .font(.footnote)
+                    .kitType(.note)
                     .foregroundStyle(palette.textDestructive.color)
             }
             if let errorMessage {
                 Text(errorMessage)
-                    .font(.footnote)
+                    .kitType(.note)
                     .foregroundStyle(palette.textDestructive.color)
             }
 
@@ -239,12 +239,11 @@ struct RemoteUnlockSetupSheet: View {
                 Button("Save Password") {
                     savePassword()
                 }
-                .buttonStyle(.kit(.prominent))
+                .buttonStyle(.kit(.consent))
                 .disabled(!draft.isComplete || isSaving)
             }
         }
-        .padding(20)
-        .frame(width: 440)
+        .kitWindow(width: 440)
         .onDisappear {
             draft.clear()
         }

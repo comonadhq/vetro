@@ -56,7 +56,7 @@ struct ShortcutRecorderView: View {
                     .submitLabel(.done)
                     .padding(.horizontal, 16)
                     .frame(minHeight: 52)
-                    .background(palette.card.color, in: .rect(cornerRadius: 18, style: .continuous))
+                    .background(palette.card.color, in: .rect(cornerRadius: KitRadius.tile, style: .continuous))
                     .accessibilityIdentifier("shortcutRecorder.name")
             }
             Button {
@@ -68,7 +68,7 @@ struct ShortcutRecorderView: View {
                     .font(.headline)
                     .foregroundStyle(palette.textAction.color)
                     .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(palette.card.color, in: .rect(cornerRadius: 18, style: .continuous))
+                    .background(palette.card.color, in: .rect(cornerRadius: KitRadius.tile, style: .continuous))
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -94,7 +94,7 @@ struct ShortcutRecorderView: View {
         }
         .foregroundStyle(palette.textPrimary.color)
         .frame(maxWidth: .infinity, minHeight: 76)
-        .background(palette.card.color, in: .rect(cornerRadius: 18, style: .continuous))
+        .background(palette.card.color, in: .rect(cornerRadius: KitRadius.tile, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Shortcut")
         .accessibilityValue(shown.map { Text(verbatim: $0.spokenName) } ?? Text("Press the keys of the shortcut."))

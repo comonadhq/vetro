@@ -1,34 +1,37 @@
 import AccessibilityReader
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct DesktopLayoutView: View {
     let layout: WindowPair.Review
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label(layout.suggestion.title, systemImage: "display")
-                .font(.title3.weight(.semibold))
+                .kitType(.question)
             HStack(spacing: 6) {
                 tile(layout.left, title: "Left half", symbol: "rectangle.lefthalf.inset.filled")
                 tile(layout.right, title: "Right half", symbol: "rectangle.righthalf.inset.filled")
             }
             .environment(\.layoutDirection, .leftToRight)
             .padding(6)
-            .background(.quaternary, in: .rect(cornerRadius: 15))
+            .background(palette.badge.color, in: .rect(cornerRadius: KitRadius.outer))
         }
     }
 
     private func tile(_ app: DesktopAppTarget, title: String, symbol: String) -> some View {
         VStack(spacing: 6) {
-            Label(title, systemImage: symbol).font(.callout).foregroundStyle(.secondary)
+            Label(title, systemImage: symbol).font(.callout).foregroundStyle(palette.textSecondary.color)
             Image(nsImage: NSWorkspace.shared.icon(forFile: app.path))
                 .resizable().frame(width: 52, height: 52).accessibilityHidden(true)
             Text(verbatim: app.name).font(.headline).lineLimit(2).truncationMode(.middle)
-            Text(app.needsLaunch ? "Open app" : "Use open window").font(.callout).foregroundStyle(.secondary)
+            Text(app.needsLaunch ? "Open app" : "Use open window").font(.callout)
+                .foregroundStyle(palette.textSecondary.color)
         }
         .frame(maxWidth: .infinity)
         .padding(12)
-        .background(.background, in: .rect(cornerRadius: 10))
+        .background(.background, in: .rect(cornerRadius: KitRadius.inner))
         .accessibilityElement(children: .combine)
     }
 }
@@ -43,20 +46,20 @@ struct DesktopWindowChoice: View {
             if let place {
                 ControlPlaceMap(place: place)
             } else {
-                Image(systemName: "macwindow").font(.title2).foregroundStyle(.tint)
+                Image(systemName: "macwindow").font(.title2).foregroundStyle(palette.textAction.color)
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: choice.title).font(.body.weight(.semibold))
                     .lineLimit(reviewing ? nil : 2).truncationMode(.middle)
                 let size = "\(Int(choice.frame.width)) × \(Int(choice.frame.height)) pt"
                 Text(verbatim: place.map { $0.label + " · " + size } ?? size)
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(palette.textSecondary.color)
             }
             Spacer(minLength: 2)
-            if !reviewing { Image(systemName: "chevron.right").foregroundStyle(.secondary) }
+            if !reviewing { Image(systemName: "chevron.right").foregroundStyle(palette.textSecondary.color) }
         }
         .padding(12)
-        .background(.quaternary.opacity(0.55), in: .rect(cornerRadius: 12))
+        .background(palette.badge.color.opacity(0.55), in: .rect(cornerRadius: KitRadius.outer))
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
     }
@@ -73,27 +76,28 @@ struct DesktopWindowPreview: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text(verbatim: move.title.isEmpty ? "Front window" : move.title)
-                    .font(.title3.weight(.semibold)).lineLimit(2)
+                    .kitType(.question).lineLimit(2)
                 Spacer()
                 if restore {
                     Label(
                         move.alreadyInPlace ? "Already in position" : "Window moved",
                         systemImage: "checkmark.circle.fill"
                     )
-                    .foregroundStyle(.green)
+                    .foregroundStyle(palette.textReady.color)
                 }
             }
             HStack(spacing: 16) {
                 if !move.alreadyInPlace {
                     diagram(move.original, proposed: false)
-                    Image(systemName: "arrow.right").foregroundStyle(.secondary).accessibilityHidden(true)
+                    Image(systemName: "arrow.right").foregroundStyle(palette.textSecondary.color)
+                        .accessibilityHidden(true)
                 }
                 diagram(move.proposed, proposed: true)
             }
-            if !move.alreadyInPlace { Text(explanation).font(.callout).foregroundStyle(.secondary) }
+            if !move.alreadyInPlace { Text(explanation).font(.callout).foregroundStyle(palette.textSecondary.color) }
             if let next {
                 Label("Next, review “\(next)”", systemImage: "arrow.turn.down.right")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary.color)
             }
             HStack {
                 if restore {
@@ -119,30 +123,30 @@ struct DesktopWindowPreview: View {
     private func diagram(_ frame: CGRect, proposed: Bool) -> some View {
         let area = proposed ? move.area : WindowPlacement.display(of: frame, in: move.areas) ?? move.area
         let number = (move.areas.firstIndex(of: area) ?? 0) + 1
-        let color = proposed ? Color.accentColor : Color.secondary
+        let color = proposed ? palette.textAction.color : palette.textSecondary.color
         let label = proposed ? (restore ? "Now" : "Proposed") : (restore ? "Before" : "Now")
         return VStack(alignment: .leading, spacing: 6) {
             Text("\(label) · Display \(number)").font(.callout.weight(.semibold))
             GeometryReader { proxy in
                 let scale = min(proxy.size.width / area.frame.width, proxy.size.height / area.frame.height)
                 ZStack(alignment: .topLeading) {
-                    RoundedRectangle(cornerRadius: 7).fill(.quaternary.opacity(0.65))
-                    RoundedRectangle(cornerRadius: 5)
+                    RoundedRectangle(cornerRadius: KitRadius.inner).fill(palette.badge.color.opacity(0.65))
+                    RoundedRectangle(cornerRadius: KitRadius.small)
                         .fill(color.opacity(0.25))
-                        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(color, lineWidth: 1.5))
+                        .overlay(RoundedRectangle(cornerRadius: KitRadius.small).strokeBorder(color, lineWidth: 1.5))
                         .frame(width: frame.width * scale, height: frame.height * scale)
                         .offset(x: (frame.minX - area.frame.minX) * scale, y: (frame.minY - area.frame.minY) * scale)
                 }
                 .frame(width: area.frame.width * scale, height: area.frame.height * scale)
-                .clipShape(.rect(cornerRadius: 7))
+                .clipShape(.rect(cornerRadius: KitRadius.inner))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .frame(height: next == nil ? 100 : 82)
             Text("\(Int(frame.width)) × \(Int(frame.height)) pt").font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.textSecondary.color)
         }
         .padding(12)
-        .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 13))
+        .background(palette.badge.color.opacity(0.5), in: .rect(cornerRadius: KitRadius.outer))
         .accessibilityElement(children: .combine)
     }
 }
@@ -194,7 +198,7 @@ struct DesktopWindowReview: View {
             DesktopWindowChoice(choice: choice, reviewing: true)
             if let next = desktop.remaining.first {
                 Label("Next, review “\(desktop.title(of: next))”", systemImage: "arrow.turn.down.right")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary.color)
             }
             DesktopApproveButton(title: "Bring Window to Front", mac: mac, desktop: desktop, work: $work) {
                 await desktop.focusWindow(choice, on: $0)
@@ -205,10 +209,10 @@ struct DesktopWindowReview: View {
             Text(app.needsLaunch ? "Open this app on your Mac?" : "Bring this running app to the front?")
             if let destination = desktop.request?.destinationGoal {
                 Label("Plan in \(app.name) after switching", systemImage: "list.number").font(.headline)
-                Text(verbatim: destination.goal).foregroundStyle(.secondary)
+                Text(verbatim: destination.goal).foregroundStyle(palette.textSecondary.color)
             } else if let next = desktop.remaining.first {
                 Label("Next, review “\(desktop.title(of: next))”", systemImage: "arrow.turn.down.right")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary.color)
             }
             DesktopApproveButton(
                 title: app.needsLaunch ? "Open \(app.name)" : "Switch to \(app.name)",

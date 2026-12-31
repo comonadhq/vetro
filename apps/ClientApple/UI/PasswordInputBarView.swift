@@ -192,11 +192,11 @@ struct PasswordInputBarView: View {
                 } label: {
                     Text(kind.title)
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(isSelected ? Color.accentColor : palette.textSecondary.color)
+                        .foregroundStyle(isSelected ? palette.textAction.color : palette.textSecondary.color)
                         .padding(.horizontal, 9)
                         .frame(height: 26)
                         .background(
-                            isSelected ? Color.accentColor.opacity(0.16) : Color.clear,
+                            isSelected ? palette.textAction.color.opacity(0.16) : Color.clear,
                             in: .capsule
                         )
                         .contentShape(.capsule)
@@ -274,7 +274,7 @@ struct PasswordInputBarView: View {
                 .foregroundStyle(.white)
                 .padding(.horizontal, 11)
                 .frame(height: 28)
-                .background(Color.accentColor, in: .capsule)
+                .background(KitButtonFill.consent.color(), in: .capsule)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(accessibilityTitle))

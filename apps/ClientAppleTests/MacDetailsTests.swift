@@ -39,7 +39,7 @@ struct MacDetailsTests {
 
         let rows = MacDetailsModel.routeRows(for: host, in: store)
 
-        #expect(rows.map(\.title) == ["Local Network", "Tailscale", "Cloudflare Tunnel"])
+        #expect(rows.map(\.title) == ["Wi-Fi", "Tailscale", "Cloudflare"])
         #expect(rows.map(\.address) == [
             "192.168.1.24:47800",
             "studio-vetro.tail1a2b3.ts.net",

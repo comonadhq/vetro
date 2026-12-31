@@ -318,7 +318,7 @@ struct DesktopHighlight: View {
     var body: some View {
         VStack(spacing: 0) {
             if style == .tag, !below { tag }
-            RoundedRectangle(cornerRadius: 7).strokeBorder(color, lineWidth: thickness)
+            RoundedRectangle(cornerRadius: KitRadius.inner).strokeBorder(color, lineWidth: thickness)
                 .shadow(color: color.opacity(style == .glow ? 1 : 0), radius: 5)
                 .frame(width: target.width + 10, height: target.height + 10)
             if style == .tag, below { tag }

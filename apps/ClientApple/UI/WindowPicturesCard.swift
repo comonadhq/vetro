@@ -127,7 +127,7 @@ struct WindowPicture: View {
             : AnyLayout(VStackLayout(spacing: Self.gap))
         layout {
             ForEach(0 ..< panes, id: \.self) { index in
-                RoundedRectangle(cornerRadius: 4)
+                RoundedRectangle(cornerRadius: KitRadius.small / 2)
                     .fill(KitTint.indigo.color.gradient)
                     .overlay {
                         if apps.count == panes {
@@ -142,7 +142,7 @@ struct WindowPicture: View {
         .padding(Self.gap)
         .frame(width: size.width, height: size.height)
         .overlay {
-            RoundedRectangle(cornerRadius: 6)
+            RoundedRectangle(cornerRadius: KitRadius.small)
                 .strokeBorder(palette.textSecondary.color, lineWidth: 1)
         }
         .frame(height: Self.box.height)
