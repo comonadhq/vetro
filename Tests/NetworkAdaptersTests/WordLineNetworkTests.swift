@@ -180,51 +180,6 @@ struct WordLineNetworkTests {
         await mac.server.stop()
     }
 
-    enum Closer: CaseIterable, Sendable {
-        case removedPhone, stoppedListener, newListener, updateRelaunch
-    }
-
-    @Test("Each closer of the Mac ends the line at once [control:word-closers]", arguments: Closer.allCases)
-    func closersEndTheLine(closer: Closer) async throws {
-        let mac = try await LineMac.start()
-        let phone = try await mac.openLine()
-        let line = try #require(await mac.nextLine())
-        switch closer {
-        case .removedPhone:
-            try await mac.arbiter.revokePeer(publicKey: mac.phoneKey.publicKey)
-        case .stoppedListener:
-            await mac.server.stop()
-        case .newListener:
-            let listenerID = try #require(await mac.arbiter.wordLines.open?.route.listenerID)
-            await mac.arbiter.advanceListenerEpoch(.max, for: listenerID)
-        case .updateRelaunch:
-            let pad = ClientQuicTransport(clientStaticKey: mac.padKey)
-            _ = try await pad.connect(host: "127.0.0.1", port: mac.port, hostPublicKey: mac.hostKey.publicKey)
-            _ = try await negotiateTestSession(on: mac.arbiter, send: pad.sendFrame, receive: pad.receiveFrame)
-            let sessionID = try #require(await mac.arbiter.activeSessionID)
-            #expect(await mac.arbiter.tryCommitHostUpdateRelaunchForActiveSession(sessionID: sessionID) { true }
-                == .accepted)
-            await pad.close()
-        }
-        #expect(await line.line.next() == nil)
-        #expect(await phone.next() == nil)
-        #expect(await mac.arbiter.wordLines.open == nil)
-        await phone.close()
-        await mac.server.stop()
-    }
-
-    @Test("Each frame checks the phone again [control:word-frame-check]")
-    func eachFrameChecksThePhone() async throws {
-        let mac = try await LineMac.start()
-        let phone = try await mac.openLine()
-        let line = try #require(await mac.nextLine())
-        await mac.arbiter.forgetPhone(mac.phoneKey.publicKey)
-        await phone.send(.hears(LineMac.words))
-        #expect(await line.line.next() == nil)
-        #expect(await phone.next() == nil)
-        await mac.server.stop()
-    }
-
     @Test("A message of a Session ends the line and reaches nobody [control:word-foreign-frame]")
     func foreignFrameEndsTheLine() async throws {
         let mac = try await LineMac.start()

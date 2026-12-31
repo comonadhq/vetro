@@ -2,6 +2,7 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import Synchronization
+import Testing
 @testable import NetworkAdapters
 
 struct LineMac: Sendable {
@@ -169,7 +170,87 @@ struct LineMac: Sendable {
     }
 }
 
+final class SlowClosingChannel: HostSessionWireChannel {
+    private let farewell: @Sendable () -> Void
+    private let closing: @Sendable () async -> Void
+
+    init(farewell: @escaping @Sendable () -> Void = {}, closing: @escaping @Sendable () async -> Void = {}) {
+        self.farewell = farewell
+        self.closing = closing
+    }
+
+    func closeWithFinalFrame(_: Data) async {
+        farewell()
+    }
+
+    func sendHandshakeBytes(_: Data) async throws(NetworkAdapterError) {}
+
+    func readHandshakeConfirmation() async throws(NetworkAdapterError) -> Data {
+        throw .connectionClosed
+    }
+
+    func sendEncryptedFrame(
+        _: Data,
+        performAuthorizedSubmit _: (@Sendable (() -> Void) -> Bool)?
+    ) async throws(NetworkAdapterError) -> Bool {
+        false
+    }
+
+    func sendSelectedEncryptedFrame(_: @escaping SelectedCiphertextSubmit) async throws(NetworkAdapterError) {}
+
+    func readEncryptedFrame() async throws(NetworkAdapterError) -> Data {
+        throw .connectionClosed
+    }
+
+    func setDisconnectHandler(_: (@Sendable () -> Void)?) async {}
+
+    func close() async {
+        await closing()
+    }
+}
+
 extension HostSessionArbiter {
+    func holdASend(on channel: any HostSessionWireChannel) throws -> UUID {
+        let session = try #require(activeConnection)
+        activeConnection = ActiveConnection(
+            id: session.id,
+            listenerID: session.listenerID,
+            listenerEpoch: session.listenerEpoch,
+            peerPublicKey: session.peerPublicKey,
+            revocationGeneration: session.revocationGeneration,
+            channel: channel,
+            mediaSender: nil,
+            transport: session.transport,
+            stateMachine: session.stateMachine,
+            shortAuthenticationString: session.shortAuthenticationString,
+            transportKind: session.transportKind,
+            remoteAddress: nil,
+            tailscalePeerIdentity: nil,
+            tailscalePolicyGeneration: session.tailscalePolicyGeneration,
+            tailscaleLocalAPIGeneration: nil
+        )
+        inFlightControlSends.insert(session.id)
+        return session.id
+    }
+
+    func openLine(of key: NoisePublicKey, on channel: any HostSessionWireChannel) throws {
+        let session = try #require(activeConnection)
+        wordLines.open = HostWordLines.Open(
+            id: UUID(),
+            peerPublicKey: key,
+            route: PeerRouteContext(
+                listenerID: session.listenerID,
+                acceptedEpoch: session.listenerEpoch,
+                transportKind: .localNetwork,
+                remoteAddress: nil,
+                tailscalePeerIdentity: nil,
+                tailscaleLocalAPIGeneration: nil,
+                requiresQuickTunnelApproval: false
+            ),
+            link: WordLineLink(channel: channel, transport: session.transport)
+        )
+    }
+
     func forgetPhone(_ key: NoisePublicKey) {
         revocationGenerations[key, default: 0] += 1
     }

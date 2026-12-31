@@ -60,8 +60,8 @@ extension HostSessionArbiter {
             sessions += evictSessions(for: publicKey)
             attempts += invalidatePendingHandshakes(for: publicKey)
         }
-        await endWordLine { publicKeys.contains($0.peerPublicKey) }
         let busy = inFlightControlSends
+        await endWordLine { publicKeys.contains($0.peerPublicKey) }
         for session in sessions {
             let transport = busy.contains(session.id) ? nil : session.transport
             await closeRevokedChannel(session.channel, reason: reason, transport: transport)
