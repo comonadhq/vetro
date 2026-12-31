@@ -73,10 +73,13 @@ extension WorkspaceStore {
     }
 
     private var biometricStateRefusal: LocalizedStringResource? {
-        switch pairingBiometrics {
-        case .same: nil
-        case .unavailable: faceIDLockController.biometryProblem
-        case .changed, .neverSaved: Self.pairMacAgainNotice
+        guard case let .refused(state) = biometricDecisionForMacAction else {
+            return nil
+        }
+        switch state {
+        case .same: return nil
+        case .unavailable: return faceIDLockController.biometryProblem
+        case .changed, .neverSaved: return Self.pairMacAgainNotice
         }
     }
 
@@ -135,21 +138,21 @@ extension WorkspaceStore {
             }
             return
         }
+        if biometricDecisionForMacAction == .proceedWithoutPrompt {
+            await submitTrustedUnlockApproval(challenge, token: token)
+            return
+        }
         let startLockGeneration = faceIDLockController.lockGeneration
-        let hostName = macDisplayName
-        let hostPublicKeyHex = activeConnectedHostPublicKeyHex
+        let (hostName, hostPublicKeyHex) = (macDisplayName, activeConnectedHostPublicKeyHex)
         let binding = activePairingBiometricBinding
         macUnlockRuntime.timeoutTask?.cancel()
         macUnlockRuntime.timeoutTask = nil
-        macUnlockState.isAwaitingChallenge = false
-        macUnlockState.isAuthenticating = true
+        (macUnlockState.isAwaitingChallenge, macUnlockState.isAuthenticating) = (false, true)
         let promptToken = faceIDLockController.beginExternalBiometricPrompt()
         macUnlockRuntime.promptTask?.cancel()
         macUnlockRuntime.externalPromptToken = promptToken
         macUnlockRuntime.promptTask = Task<Void, Never> { @MainActor [weak self] in
-            guard let self else {
-                return
-            }
+            guard let self else { return }
             let result = await self.macUnlockAuthenticator.buildApproval(
                 for: challenge,
                 hostName: hostName,
@@ -163,7 +166,7 @@ extension WorkspaceStore {
                 token: token,
                 startLockGeneration: startLockGeneration
             )
-            self.endBiometricPrompt(promptToken, ownerApproved: approval?.biometricOutcome == .authenticated)
+            self.endBiometricPrompt(promptToken, ownerApproved: answer?.biometricOutcome == .authenticated)
             if self.macUnlockRuntime.externalPromptToken == promptToken {
                 self.macUnlockRuntime.externalPromptToken = nil
             }
@@ -178,6 +181,28 @@ extension WorkspaceStore {
                         || self?.macUnlockState.activeRequestID == answer.requestID
                 })
             }
+        }
+    }
+
+    private func submitTrustedUnlockApproval(
+        _ challenge: UnlockChallengePayload,
+        token: UUID
+    ) async {
+        macUnlockRuntime.timeoutTask?.cancel()
+        macUnlockRuntime.timeoutTask = nil
+        macUnlockState.isAwaitingChallenge = false
+        macUnlockState.isAuthenticating = false
+        macUnlockState.isAwaitingHostResult = true
+        scheduleMacUnlockTimeout(for: challenge.requestID, sessionToken: token)
+        if let approval = try? UnlockApprovalPayload(
+            requestID: challenge.requestID,
+            challengeID: challenge.challengeID,
+            nonce: challenge.nonce,
+            biometricOutcome: .authenticated
+        ) {
+            await sendControlMessage(.submitUnlockApproval(approval), while: { [weak self] in
+                self?.macUnlockState.activeRequestID == approval.requestID
+            })
         }
     }
 

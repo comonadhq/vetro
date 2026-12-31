@@ -68,6 +68,8 @@ Each record includes device name, SHA-256 peer fingerprint, timestamp, session I
 
 > Amended 2026-12-24: Each answer ends its challenge and counts as an attempt. The Host writes a record before it types, and types 0 keys when it cannot write. Each of the 3 attempts writes its own records, and all other requests write at most 10 records each minute. The unlock records have their own log. A monotonic clock measures the 30 and the 60 seconds. An unlock at the Mac ends the open challenge.
 
+> Amended 2026-12-31: The Client adds `MacActionBiometricPolicy` (`oncePerSession`, `off`, `everyAction`) in Security Settings, defaulting to `oncePerSession`. In `oncePerSession`, unlocking Vetro with App Lock or finishing one foreground biometric check covers later Mac unlocks in that foreground visit. Backgrounding or locking Vetro clears foreground trust at once. Across every policy, `SessionBiometricTrust` still enforces `PairingBiometrics == .same` before each unlock request. Finishing a biometric prompt while the scene is briefly `.inactive` keeps live video visible and does not lock App Lock.
+
 ### D4. Threat model and forbidden boundaries
 
 `SECURITY.md` and `AGENTS.md` allow this single opt-in Lock Screen unlock path and keep all other bypasses forbidden.

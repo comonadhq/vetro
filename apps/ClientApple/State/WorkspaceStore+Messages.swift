@@ -175,14 +175,24 @@ extension WorkspaceStore {
             canOfferBiometricMacUnlock
                 ? OpenMessage(.unlock, words: String(localized: "Mac is locked")) : nil,
             blockMessage,
-            visibleMacPrompt.map { prompt in
-                OpenMessage(
+            visibleMacPrompt.flatMap { prompt -> OpenMessage? in
+                guard !isMacPromptHandledInPasswordBar(prompt) else {
+                    return nil
+                }
+                return OpenMessage(
                     .macPrompt,
                     key: "\(screenState.macPromptCount)",
                     words: String(localized: macPromptMessage(for: prompt))
                 )
             }
         ]
+    }
+
+    private func isMacPromptHandledInPasswordBar(_ prompt: MacPrompt) -> Bool {
+        guard prompt.supportsBiometricPasswordFill, isPasswordInputActive else {
+            return false
+        }
+        return textFocus?.isPassword == true || canOfferBiometricPasswordFill(for: .systemPrompt)
     }
 
     private var biometricReconfirmMessage: OpenMessage? {

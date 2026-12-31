@@ -42,7 +42,7 @@ private final class StubBiometricAuthPort: BiometricAuthPort, Sendable {
     }
 }
 
-private actor GatedBiometricAuthPort: BiometricAuthPort {
+actor GatedBiometricAuthPort: BiometricAuthPort {
     private var promptStarted = false
     private var promptStartedWaiter: CheckedContinuation<Void, Never>?
     private var pendingAuthContinuation: CheckedContinuation<BiometricAuthOutcome, Never>?
@@ -264,6 +264,7 @@ struct FaceIDLockTests {
         await store.handleScenePhaseChange(.active)
         try #require(lockController.isLocked)
         #expect(lockController.shouldBlockVideoFrames)
+        #expect(!store.sessionBiometricTrust.hasForegroundTrust(for: lockController.lockGeneration))
 
         let liveUnlockTask = Task { @MainActor in
             await store.unlockWithFaceID()
@@ -278,6 +279,7 @@ struct FaceIDLockTests {
         await store.handleScenePhaseChange(.active)
         #expect(lockController.isLocked == false)
         #expect(lockController.shouldBlockVideoFrames == false)
+        #expect(store.sessionBiometricTrust.hasForegroundTrust(for: lockController.lockGeneration))
     }
 
     @Test("Face ID preference rejects enabling without biometrics and rejects changes while locked")

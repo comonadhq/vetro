@@ -323,14 +323,34 @@ extension WorkspaceStore {
         }
     }
 
+    private var allowsTransientAutoFillDelivery: Bool {
+        !isWorkspaceFocused
+            && faceIDLockController.sceneState == .inactive
+            && !faceIDLockController.shouldBlockVideoFrames
+            && !isModalPresented
+            && !displayFocusState.isDisplayFocusSheetPresented
+            && tailnetSignInSheet == nil
+            && !isAnswerPanelOpen
+            && (isResponderFocused || phoneTyping.passwordInput?.isFirstResponder == true)
+    }
+
     private func sendPasswordDeletes(_ count: Int) -> Bool {
+        let allowAutoFill = allowsTransientAutoFillDelivery
         if count > 1 {
             let events = Self.events(typing: [], deleting: count)
             keyboardForwarder.clearTappedModifiers()
             noteTyping()
-            return enqueueInputEvents(events) != nil
+            return enqueueInputEvents(events, allowTransientAutoFill: allowAutoFill) != nil
         }
         noteTyping()
+        if allowAutoFill {
+            let code = MacKeyboardView.deleteBackward.scancode
+            let tap: [InputEvent] = [
+                .key(scancode: code, isDown: true, modifiers: []),
+                .key(scancode: code, isDown: false, modifiers: [])
+            ]
+            return enqueueInputEvents(tap, allowTransientAutoFill: true) != nil
+        }
         return tapOnScreenKey(scancode: MacKeyboardView.deleteBackward.scancode) != nil
     }
 
@@ -341,7 +361,10 @@ extension WorkspaceStore {
         }
         keyboardForwarder.clearTappedModifiers()
         noteTyping()
-        return enqueueInputEvents(Self.events(typing: pieces, deleting: 0)) != nil
+        return enqueueInputEvents(
+            Self.events(typing: pieces, deleting: 0),
+            allowTransientAutoFill: allowsTransientAutoFillDelivery
+        ) != nil
     }
 
     private func sendTypedText(_ text: String, deleting count: Int = 0) {

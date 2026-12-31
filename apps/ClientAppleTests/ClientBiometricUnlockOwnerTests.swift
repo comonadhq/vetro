@@ -16,7 +16,7 @@ struct OtherBiometrics: Sendable {
 
 extension ClientBiometricUnlockTests {
     @Test(
-        "An unlock prompt that ends in an inactive app locks Vetro at once [control:app-lock-after-prompt]",
+        "Unlock prompt ending while inactive stays visible until backgrounded [control:app-lock-after-prompt]",
         arguments: [BiometricUnlockClientOutcome.authenticated, .cancelled]
     )
     func promptThatEndsInactiveLocksTheApp(outcome: BiometricUnlockClientOutcome) async throws {
@@ -42,14 +42,21 @@ extension ClientBiometricUnlockTests {
         await gate.resume(with: outcome)
         await store.awaitPendingMacUnlockTaskForTesting()
 
+        #expect(!lock.isLocked)
+        #expect(!lock.isPrivacyBlanked)
+        #expect(lock.lockGeneration == generation)
+        #expect(store.privacyCoverCoordinator.hasInstalledCover == (outcome != .authenticated))
+        #expect(await sentOutcomes(on: transport) == [outcome])
+
+        await store.handleScenePhaseChange(.active)
+        #expect(!lock.isLocked)
+        #expect(!store.privacyCoverCoordinator.hasInstalledCover)
+
+        await store.handleScenePhaseChange(.background)
         #expect(lock.isLocked)
         #expect(lock.isPrivacyBlanked)
         #expect(lock.lockGeneration == generation + 1)
         #expect(store.privacyCoverCoordinator.hasInstalledCover)
-        #expect(await sentOutcomes(on: transport) == [outcome])
-
-        await store.handleScenePhaseChange(.active)
-        #expect(lock.isLocked == (outcome != .authenticated))
         await store.disconnect(reason: "test complete")
     }
 

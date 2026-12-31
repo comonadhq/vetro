@@ -13,47 +13,7 @@ extension WorkspaceStore {
         }
         switch phase {
         case .active:
-            enqueueTailnetPolicy(presence: .foreground)
-            isSceneActive = true
-            if let alertDelivery { Task { await alertDelivery.resume() } }
-            clearLeftOpenMac()
-            faceIDLockController.handleSceneDidBecomeActive()
-            reconcileSurfaceLaunchLifecycle(didEnterBackground: false)
-            let requiresSubscriptionCheck = entitlementAdapter.entitlementMode.requiresSubscriptionCheck
-            if !faceIDLockController.shouldBlockVideoFrames {
-                privacyCoverCoordinator.removeCovers()
-                performPendingAlertActionIfReady()
-                let audioTask = syncAudioLifecycleSynchronously()
-                let focusTask: Task<Void, Never>?
-                if connectionState.isConnected {
-                    videoRenderer.handleSceneDidBecomeActive()
-                    focusTask = enqueueReconcileWorkspaceFocus(pauseReason: .sceneInactive)
-                } else {
-                    focusTask = nil
-                }
-                return Task { @MainActor [weak self] in
-                    await focusTask?.value
-                    await audioTask?.value
-                    await self?.askAgainForWantedWindow()
-                    if requiresSubscriptionCheck {
-                        await self?.refreshEntitlement()
-                    }
-                }
-            }
-            let audioTask = syncAudioLifecycleSynchronously()
-            return Task { @MainActor [weak self] in
-                await audioTask?.value
-                await Task.yield()
-                guard let self else {
-                    return
-                }
-                if self.isSceneActive {
-                    self.privacyCoverCoordinator.removeCovers()
-                }
-                if requiresSubscriptionCheck {
-                    await self.refreshEntitlement()
-                }
-            }
+            return applySceneDidBecomeActive()
         case .inactive:
             return applyDeactivationPrivacy(didEnterBackground: false, targetWindows: targetWindows)
         case .background:
@@ -64,19 +24,84 @@ extension WorkspaceStore {
         }
     }
 
+    private func applySceneDidBecomeActive() -> Task<Void, Never>? {
+        enqueueTailnetPolicy(presence: .foreground)
+        isSceneActive = true
+        if let alertDelivery { Task { await alertDelivery.resume() } }
+        clearLeftOpenMac()
+        if faceIDLockController.handleSceneDidBecomeActive() {
+            grantForegroundBiometricTrust()
+        }
+        reconcileSurfaceLaunchLifecycle(didEnterBackground: false)
+        let requiresSubscriptionCheck = entitlementAdapter.entitlementMode.requiresSubscriptionCheck
+        if !faceIDLockController.shouldBlockVideoFrames {
+            privacyCoverCoordinator.removeCovers()
+            performPendingAlertActionIfReady()
+            let audioTask = syncAudioLifecycleSynchronously()
+            let focusTask: Task<Void, Never>?
+            if connectionState.isConnected {
+                videoRenderer.handleSceneDidBecomeActive()
+                focusTask = enqueueReconcileWorkspaceFocus(pauseReason: .sceneInactive)
+            } else {
+                focusTask = nil
+            }
+            return Task { @MainActor [weak self] in
+                await focusTask?.value
+                await audioTask?.value
+                await self?.askAgainForWantedWindow()
+                if requiresSubscriptionCheck {
+                    await self?.refreshEntitlement()
+                }
+            }
+        }
+        let audioTask = syncAudioLifecycleSynchronously()
+        return Task { @MainActor [weak self] in
+            await audioTask?.value
+            await Task.yield()
+            guard let self else {
+                return
+            }
+            if self.isSceneActive {
+                self.privacyCoverCoordinator.removeCovers()
+            }
+            if requiresSubscriptionCheck {
+                await self.refreshEntitlement()
+            }
+        }
+    }
+
+    var keepsLiveScreenDuringTransientInactive: Bool {
+        isPasswordInputActive
+            || passwordFillState.isAwaitingChallenge
+            || passwordFillState.isAuthenticating
+            || macUnlockState.isAwaitingChallenge
+            || macUnlockState.isAuthenticating
+            || isApprovalPromptOpen
+            || ask.isCheckingPerson
+            || isCheckingWindowButton
+    }
+
     private func applyDeactivationPrivacy(
         didEnterBackground: Bool,
         targetWindows: [UIWindow]?
     ) -> Task<Void, Never>? {
+        let preservesLiveOverlay = !didEnterBackground && keepsLiveScreenDuringTransientInactive
         rememberOpenMac()
         finishPhoneText()
-        phoneTyping.passwordInput?.clearAndForget()
+        if !preservesLiveOverlay {
+            phoneTyping.passwordInput?.clearAndForget()
+        }
         voiceRemote.stopForBoundary()
-        faceIDLockController.handleSceneWillDeactivateOrBackground(isBackground: didEnterBackground)
+        faceIDLockController.handleSceneWillDeactivateOrBackground(
+            isBackground: didEnterBackground,
+            preservesActiveOverlay: preservesLiveOverlay
+        )
         var reconfirmCancelTask: Task<Void, Never>?
         if didEnterBackground {
+            revokeForegroundBiometricTrust()
             saveLeftOpenMac()
             cancelWindowCheck()
+            cancelPendingAskCheck()
             cancelPendingMacUnlockFlow(clearNotice: false)
             cancelPendingPasswordFillFlow(clearNotice: false)
             reconfirmCancelTask = enqueueBiometricReconfirmCancel(clearNotice: false)
@@ -89,16 +114,15 @@ extension WorkspaceStore {
             }
         }
         if faceIDLockController.shouldBlockVideoFrames {
+            revokeForegroundBiometricTrust()
+            cancelPendingAskCheck()
             cancelPendingMacUnlockFlow(clearNotice: false)
             cancelPendingPasswordFillFlow(clearNotice: false)
             reconfirmCancelTask = reconfirmCancelTask ?? enqueueBiometricReconfirmCancel(clearNotice: false)
             closeManualPasswordInput()
             stopApprovalCheck()
             hideSessionForLock(in: targetWindows)
-        } else if !macUnlockState.isAuthenticating,
-                  !passwordFillState.isAuthenticating,
-                  !isApprovalPromptOpen,
-                  !isCheckingWindowButton {
+        } else if !preservesLiveOverlay {
             coverMacs(in: targetWindows)
         }
         isSceneActive = false
@@ -147,7 +171,12 @@ extension WorkspaceStore {
 
     func endBiometricPrompt(_ token: UUID?, ownerApproved: Bool) {
         guard faceIDLockController.endExternalBiometricPrompt(token, ownerApproved: ownerApproved) else {
-            if !ownerApproved, !isSceneActive {
+            if ownerApproved,
+               faceIDLockController.sceneState != .background,
+               !faceIDLockController.shouldBlockVideoFrames {
+                grantForegroundBiometricTrust()
+            }
+            if !ownerApproved, !isSceneActive, !keepsLiveScreenDuringTransientInactive {
                 coverMacs(in: nil)
             }
             return
@@ -168,6 +197,9 @@ extension WorkspaceStore {
         guard unlocked else {
             handleSurfaceLaunchBiometricOutcome(unlocked: false)
             return false
+        }
+        if faceIDLockController.lastAuthOutcome == .authenticated {
+            grantForegroundBiometricTrust()
         }
         await resumeAfterLockCleared()
         handleSurfaceLaunchBiometricOutcome(unlocked: true)

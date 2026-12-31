@@ -110,6 +110,7 @@ extension ClientBiometricUnlockTests {
     func approveOneStepAtATime(lock: AppLock) async throws {
         let phone = try await askPhone(lock)
         let store = phone.store
+        store.setMacActionBiometricPolicy(.everyAction)
         let id = try await phone.start("Save then Next Month")
         let request = try await phone.receiveStep(id)
         try await waitForClientCondition { store.isApprovalPanelOpen }

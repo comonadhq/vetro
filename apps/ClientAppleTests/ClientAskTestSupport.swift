@@ -68,8 +68,13 @@ struct AskPhone {
 
     @MainActor
     func start(_ words: String) async throws -> UUID {
+        let needsCheck = store.needsBiometricCheckForMacAction
         store.startAsk(words)
-        try await finishCheck(.authenticated)
+        if needsCheck {
+            try await finishCheck(.authenticated)
+        } else {
+            try await waitForClientCondition { store.ask.id != nil && store.ask.checkTask == nil }
+        }
         return try #require(store.ask.id)
     }
 

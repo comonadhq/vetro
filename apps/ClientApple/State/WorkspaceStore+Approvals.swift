@@ -90,7 +90,12 @@ extension WorkspaceStore {
             if let earlier = approvals.inbox.shown, earlier.phase.isOver, approvals.openID != earlier.id {
                 closeApproval(earlier.id)
             }
+            let previousID = approvals.inbox.shown?.id
             changeInbox { $0.receive(request, at: .now) }
+            if approvals.inbox.shown?.id != previousID {
+                approvals.problem = nil
+                approvals.canApprove = true
+            }
             approvals.macName = macDisplayName
             approvals.arrivals += 1
             if voiceRemote.isActive { voiceRemote.pauseForApproval() }
@@ -141,7 +146,11 @@ extension WorkspaceStore {
         guard isApprovalPanelOpen, approvalCard?.phase == .asking else {
             return
         }
-        let refusal = pairingBiometrics.approvalRefusal
+        let refusal: LocalizedStringResource? = if case let .refused(state) = biometricDecisionForMacAction {
+            state.approvalRefusal
+        } else {
+            nil
+        }
         if refusal != nil || !approvals.canApprove {
             approvals.problem = refusal
         }
@@ -156,7 +165,47 @@ extension WorkspaceStore {
         guard approvals.canApprove, let request = approvals.inbox.startCheck(of: id, at: .now) else {
             return
         }
-        guard !isAskCheckFresh(for: request) else {
+        startApprovalExecution(for: request)
+    }
+
+    func approveInline(_ id: UUID) {
+        guard approvalCard?.id == id,
+              approvalCard?.request.subject.isMacPrompt == true,
+              approvalCard?.phase == .asking,
+              isSceneActive,
+              !macUnlockState.isInProgress,
+              !passwordFillState.isInProgress,
+              !isCheckingWindowButton
+        else {
+            return
+        }
+        if case .refused = biometricDecisionForMacAction {
+            openApproval(id)
+            return
+        }
+        approvals.problem = nil
+        approvals.canApprove = true
+        approvals.inbox.noteEndWasSeen(of: id)
+        guard let request = approvals.inbox.startCheck(of: id, at: .now) else {
+            return
+        }
+        startApprovalExecution(for: request)
+    }
+
+    func denyInline(_ id: UUID) async {
+        guard approvalCard?.id == id,
+              approvalCard?.request.subject.isMacPrompt == true,
+              approvalCard?.phase == .asking
+        else {
+            return
+        }
+        stopApprovalCheck()
+        await sendApprovalAnswer(to: id, .denied)
+    }
+
+    private func startApprovalExecution(for request: ApprovalRequest) {
+        let id = request.id
+        if biometricDecisionForMacAction == .proceedWithoutPrompt || isAskCheckFresh(for: request) {
             approvals.checkTask = Task { await sendApprovalAnswer(to: id, .approved) }
             return
         }
@@ -309,6 +358,11 @@ extension WorkspaceStore {
     }
 
     private func explainFailedCheck() {
+        if case let .refused(state) = biometricDecisionForMacAction {
+            approvals.problem = state.approvalRefusal
+            approvals.canApprove = false
+            return
+        }
         readApprovalBiometrics()
         if approvals.canApprove {
             approvals.problem = "Not approved yet. Try again, or tap Deny."

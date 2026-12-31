@@ -254,9 +254,17 @@ struct ApprovalPanelView: View {
     private var approveButton: some View {
         let biometry = store.faceIDLockController.lockPresentation
         let isChecking = card.phase == .checkingPerson
-        let needsCheck = !store.isAskCheckFresh(for: card.request)
+        let needsCheck = store.needsBiometricCheckForMacAction && !store.isAskCheckFresh(for: card.request)
+        let readyTitle: LocalizedStringResource = if isAskStep {
+            "Do It"
+        } else if isMacPrompt {
+            "Allow"
+        } else {
+            "Approve"
+        }
         let title: LocalizedStringResource = needsCheck
-            ? isLargeText ? "Approve" : biometry.approveButtonTitle : "Do It"
+            ? isLargeText ? "Approve" : biometry.approveButtonTitle
+            : readyTitle
         return KitPrimaryButton(
             title: isChecking ? biometry.verifyingButtonTitle : title,
             systemImage: needsCheck ? biometry.systemImage : nil,
@@ -267,9 +275,9 @@ struct ApprovalPanelView: View {
         .disabled(isChecking || !card.isRead || store.macUnlockState.isInProgress)
         .accessibilityLabel(Text(
             isChecking ? biometry.verifyingButtonTitle
-                : needsCheck ? biometry.approveButtonTitle : "Do It"
+                : needsCheck ? biometry.approveButtonTitle : readyTitle
         ))
-        .accessibilityInputLabels([needsCheck ? Text("Approve") : Text("Do It")])
+        .accessibilityInputLabels([needsCheck ? Text("Approve") : Text(readyTitle)])
         .accessibilityIdentifier("approval.approve")
     }
 

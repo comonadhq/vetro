@@ -25,6 +25,7 @@ struct ClientAsk {
     var typed = ""
     var signTask: Task<Void, Never>?
     var checkTask: Task<Void, Never>?
+    var isCheckingPerson = false
     var promptToken: UUID?
     var pictureRevision: UInt64?
     var isStepApproved = false
@@ -106,12 +107,15 @@ extension WorkspaceStore {
 
     private var reasonForNoAsk: LocalizedStringResource? {
         if !canAsk {
-            Self.macNotReady
-        } else if isApprovalPromptOpen || macUnlockState.isInProgress || isCheckingWindowButton {
-            "Finish the open Face ID or Touch ID check first. Then ask again."
-        } else {
-            pairingBiometrics.askRefusal
+            return Self.macNotReady
         }
+        if isApprovalPromptOpen || macUnlockState.isInProgress || isCheckingWindowButton {
+            return "Finish the open Face ID or Touch ID check first. Then ask again."
+        }
+        if case let .refused(state) = biometricDecisionForMacAction {
+            return state.askRefusal
+        }
+        return nil
     }
 
     var supportsGuidance: Bool {
@@ -141,8 +145,26 @@ extension WorkspaceStore {
         }
         let context = askContext
         let macName = macDisplayName
+        if biometricDecisionForMacAction == .proceedWithoutPrompt {
+            ask.isGuidance = guidance
+            ask.remaining = steps.dropFirst()
+            ask.context = context
+            ask.checkTask = Task { @MainActor [weak self] in
+                guard let self, !Task.isCancelled, self.activeSessionToken == context.session else {
+                    return
+                }
+                self.ask.checkTask = nil
+                guard self.canAsk, self.askContext == context else {
+                    self.ask.problem = Self.macNotReady
+                    return
+                }
+                await self.sendAskStart(text, macName: macName, checkedAt: nil)
+            }
+            return
+        }
         let hostPublicKeyHex = activeConnectedHostPublicKeyHex
         let binding = activePairingBiometricBinding
+        ask.isCheckingPerson = true
         ask.promptToken = faceIDLockController.beginExternalBiometricPrompt()
         ask.checkTask = Task { @MainActor [weak self] in
             let reason = String(localized: "Let Vetro look at the screen of \(macName)")
@@ -167,7 +189,7 @@ extension WorkspaceStore {
             self.ask.isGuidance = guidance
             self.ask.remaining = steps.dropFirst()
             self.ask.context = self.askContext
-            await self.sendAskStart(text, macName: macName)
+            await self.sendAskStart(text, macName: macName, checkedAt: .now)
         }
     }
 
@@ -290,20 +312,29 @@ extension WorkspaceStore {
         showAskPanel(false)
     }
 
+    func cancelPendingAskCheck() {
+        guard let check = ask.checkTask else {
+            return
+        }
+        check.cancel()
+        endAskCheck(ownerApproved: false)
+    }
+
     private func endAskCheck(ownerApproved: Bool) {
         let token = ask.promptToken
         ask.promptToken = nil
         ask.checkTask = nil
+        ask.isCheckingPerson = false
         endBiometricPrompt(token, ownerApproved: ownerApproved)
     }
 
-    private func sendAskStart(_ text: AskText, macName: String) async {
+    private func sendAskStart(_ text: AskText, macName: String, checkedAt: ContinuousClock.Instant?) async {
         let id = UUID()
         ask.id = id
         ask.request = text.value
         ask.macName = macName
         ask.state = .looking
-        ask.checkedAt = .now
+        ask.checkedAt = checkedAt
         ask.signTask = Task { @MainActor [weak self] in
             while await (try? Task.sleep(for: Self.askSignInterval)) != nil {
                 guard let self, self.ask.id == id, self.ask.isRunning else {
