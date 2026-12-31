@@ -67,7 +67,7 @@ extension WorkspaceStore {
 
     var canAsk: Bool {
         negotiatedProtocolFeatures?.contains(.ask) == true && isEffectiveInputEnabled
-            && inputBlockReason == nil && !needsActionOnMac
+            && inputBlockReason == nil && !needsActionOnMac && screenState.isAskOnMac != false
     }
 
     var nameOfTheFrontApp: String? {
@@ -118,6 +118,9 @@ extension WorkspaceStore {
     }
 
     private var reasonForNoAsk: LocalizedStringResource? {
+        if let askOffLine {
+            return askOffLine
+        }
         if !canAsk {
             return Self.macNotReady
         }

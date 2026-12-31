@@ -288,7 +288,7 @@ extension HostSessionController {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens, .touch,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt, .leaveField, .device:
+             .askRequest, .askState, .askReadiness, .macPrompt, .leaveField, .device:
             break
         }
     }
@@ -351,6 +351,7 @@ extension HostSessionController {
         await sendInitialPasswordFillStateIfNegotiated(sessionID: sessionID, on: host)
         await publishInputBlockIfChanged(sessionID: sessionID, on: host)
         await followNewAddresses(sessionID: sessionID, on: host)
+        tellThePhoneIfAskIsOn()
         finishFirstPicture(first, from: start, sessionID: sessionID, on: host)
         await watchInputBlock(sessionID: sessionID, on: host)
         await runDeferredDisplayCheckIfNeeded()

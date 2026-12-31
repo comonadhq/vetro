@@ -86,6 +86,9 @@ extension ControlMessage {
             writer.writeUInt8(Tag.askState.rawValue)
             writer.writeUUID(id)
             try Self.encodeAskState(state, into: &writer)
+        case let .askReadiness(isOn):
+            writer.writeUInt8(Tag.askReadiness.rawValue)
+            writer.writeBool(isOn)
         case let .macPrompt(prompt):
             writer.writeUInt8(Tag.macPrompt.rawValue)
             writer.writeUInt8(prompt?.rawValue ?? 0)
@@ -105,6 +108,7 @@ extension ControlMessage {
         switch tag {
         case .askRequest: try .askRequest(id: reader.readUUID(), decodeAskRequest(&reader))
         case .askState: try .askState(id: reader.readUUID(), decodeAskState(&reader))
+        case .askReadiness: try .askReadiness(isOn: reader.readBool())
         case .macPrompt: try .macPrompt(decodeMacPrompt(&reader))
         case .leaveField: try .leaveField(decodeLeaveField(&reader))
         case .passwordFill: try .passwordFill(decodePasswordFill(&reader))

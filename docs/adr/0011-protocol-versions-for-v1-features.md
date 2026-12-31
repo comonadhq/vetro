@@ -140,6 +140,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-31: Version 11 allocates `ProtocolFeatureSet` bit 48 (`biometricReconfirm`) inside `v1Baseline`. Tag 113 (`biometricReconfirm`) in `BiometricReconfirm.swift` holds kinds 1 to 3 (`request`, `cancel`, `result`) with a 16-byte `requestID` and 0 password bytes. Result status bytes 1 to 7 are `approved`, `denied`, `expired`, `refusedScreenLocked`, `refusedRateLimited`, `refusedNotPaired`, and `refusedPending`, and any other byte fails with `valueOutOfRange`. `SessionStateMachine` checks direction, post-negotiation state, and bit 48 on all three kinds. ADR 0017 records the re-confirmation rules.
 
+> Amended 2026-12-31: Version 11 allocates `ProtocolFeatureSet` bit 49 (`askReadiness`) inside `v1Baseline`. Tag 114 (`askReadiness`) holds 1 `Bool`: the Host tells the Client if Ask is on. The Host sends it after `welcome` and after each change. An older Host sends nothing, and the Client then offers Ask as before. The Client cannot turn Ask on. `SessionStateMachine` checks the direction, the negotiation, and bits 29 and 49.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

@@ -70876,61 +70876,120 @@
         }
       }
     },
-    "Turn it on in Vetro on the Mac, under Approvals." : {
+    "Off on %@. Turn it on there in Vetro, Settings, Ask." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schalte es in Vetro auf dem Mac unter „Approvals“ ein."
+            "value" : "Auf %@ ausgeschaltet. Schalte es dort in Vetro unter „Settings“, „Ask“ ein."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turn it on in Vetro on the Mac, under Approvals."
+            "value" : "Off on %@. Turn it on there in Vetro, Settings, Ask."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Actívalo en Vetro en el Mac, en «Approvals»."
+            "value" : "Desactivado en %@. Actívalo allí en Vetro, en «Settings», «Ask»."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activez-la dans Vetro sur le Mac, sous « Approvals »."
+            "value" : "Désactivée sur %@. Activez-la sur ce Mac dans Vetro, « Settings », « Ask »."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Attivala in Vetro sul Mac, in “Approvals”."
+            "value" : "Disattivata su %@. Attivala lì in Vetro, in “Settings”, “Ask”."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MacのVetroの「Approvals」でオンにしてください。"
+            "value" : "%@ではオフです。そのMacのVetroで「Settings」、「Ask」の順に開き、オンにしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac의 Vetro에서 ‘Approvals’ 항목을 열고 켜세요."
+            "value" : "%@에서 꺼져 있습니다. 그 Mac의 Vetro에서 “Settings”, “Ask”를 차례로 열고 켜세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ative no Vetro do Mac, em “Approvals”."
+            "value" : "Desativado em %@. Ative no Vetro desse Mac, em “Settings”, “Ask”."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在 Mac 上的 Vetro 中打开“Approvals”并开启。"
+            "value" : "在 %@ 上已关闭。请在那台 Mac 上的 Vetro 中依次打开“Settings”和“Ask”，然后开启。"
+          }
+        }
+      }
+    },
+    "Turn it on in Vetro on the Mac, under Ask." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schalte es in Vetro auf dem Mac unter „Ask“ ein."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn it on in Vetro on the Mac, under Ask."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actívalo en Vetro en el Mac, en «Ask»."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez-la dans Vetro sur le Mac, sous « Ask »."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attivala in Vetro sul Mac, in “Ask”."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MacのVetroの「Ask」でオンにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac의 Vetro에서 ‘Ask’ 항목을 열고 켜세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ative no Vetro do Mac, em “Ask”."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在 Mac 上的 Vetro 中打开“Ask”并开启。"
           }
         }
       }

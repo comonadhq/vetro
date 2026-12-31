@@ -20,6 +20,7 @@ struct ClientScreenState {
     var fieldLeave = ClientFieldLeave()
     var handoff = MacHandoff()
     var macPrompt: MacPrompt?
+    var isAskOnMac: Bool?
     var passwordPromptNoticeID: UUID?
     var isMacPromptNoticeVisible = false
     var macPromptCount = 0

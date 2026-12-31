@@ -735,7 +735,10 @@
     "apps/HostMacTests/DesktopAskGalleryTests.swift",
     "apps/HostMacTests/DesktopVoiceGalleryTests.swift",
     "apps/HostMacTests/DesktopFilingTests.swift",
-    "apps/HostMacTests/SpokenExamplesTests.swift"
+    "apps/HostMacTests/SpokenExamplesTests.swift",
+    "Tests/CoreProtocolTests/AskReadinessProtocolTests.swift",
+    "apps/HostMacTests/HostAskReadinessTests.swift",
+    "apps/ClientAppleTests/AskReadinessTests.swift"
   ],
   "links": [
     {
@@ -5275,7 +5278,9 @@
       "controls": [
         "ask-wire",
         "ask-limits",
-        "ask-direction"
+        "ask-direction",
+        "ask-readiness-bytes",
+        "ask-readiness-direction"
       ]
     },
     {
@@ -5423,7 +5428,13 @@
     {
       "criterion": "ASK-8",
       "controls": [
-        "host-ask-off"
+        "host-ask-off",
+        "host-ask-readiness",
+        "host-ask-readiness-newest",
+        "host-ask-readiness-older",
+        "client-ask-off",
+        "client-ask-off-next-mac",
+        "client-ask-off-row"
       ]
     },
     {

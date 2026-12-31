@@ -375,7 +375,7 @@ func sendHelloAndAwaitWelcomeWithSurface(
         HelloPayload(
             deviceName: deviceName,
             supportsHEVC: supportsHEVC,
-            features: .v1Baseline.subtracting(.newAddresses)
+            features: .v1Baseline.subtracting([.newAddresses, .askReadiness])
         )
     ).encode()
     try await client.sendFrame(WireFrame(channel: .control, payload: payload))

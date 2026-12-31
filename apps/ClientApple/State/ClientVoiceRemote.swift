@@ -253,7 +253,7 @@ final class ClientVoiceRemote {
               store.isSceneActive,
               store.canAsk else {
             closeMicrophone()
-            notice = "\(store.macDisplayName) takes no requests now."
+            notice = store.askOffLine ?? "\(store.macDisplayName) takes no requests now."
             return
         }
         if isHalt(trimmed, on: store) {

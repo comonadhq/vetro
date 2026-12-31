@@ -109,7 +109,8 @@ public struct ControlHeartbeat: Sendable {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens, .touch,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt, .leaveField, .passwordFill, .biometricReconfirm, .device:
+             .askRequest, .askState, .askReadiness, .macPrompt, .leaveField,
+             .passwordFill, .biometricReconfirm, .device:
             return .none
         }
     }

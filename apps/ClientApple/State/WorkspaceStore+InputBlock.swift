@@ -177,6 +177,7 @@ extension WorkspaceStore {
         screenState.handoff = MacHandoff()
         screenState.reportedBlock = nil
         screenState.macPrompt = nil
+        screenState.isAskOnMac = nil
         screenState.passwordPromptNoticeID = nil
         screenState.isMacPromptNoticeVisible = false
         screenState.isBlockNoticeVisible = false

@@ -198,6 +198,15 @@ final class FunctionHomesUITests: XCTestCase {
         XCTAssertFalse(sleep.isEnabled)
     }
 
+    // [control:client-ask-off-row]
+    func testCommandsSayThatAskIsOffOnTheMac() {
+        let app = launch("workspace-commands-ask-off")
+        let ask = app.buttons["commands.composeAsk"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 10))
+        XCTAssertEqual(ask.label, "Ask Vetro, Off on Studio Mac. Turn it on there in Vetro, Settings, Ask.")
+        XCTAssertFalse(ask.isEnabled)
+    }
+
     // [control:device-groups-page]
     func testDeviceGroupsPageAddsAndDeletesAGroup() {
         let app = launch("settings-device-groups")

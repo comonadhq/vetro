@@ -165,7 +165,9 @@ Speech recognition runs on the phone. Only the text you choose to type goes to t
 ## Phone
 
 - The row Find This on the Screen is in Commands, below the matches. It is there when the Mac knows Ask and takes input now.
-- When Ask is off on the Mac, the phone says where to turn it on.
+- The Mac tells the phone if Ask is on, after the start of the Session and after each change (tag 114, bits 29 and 49). While Ask is off, the row Ask Vetro in Commands is dim and says where to turn it on. The phone then runs no check and sends no request.
+- An older Mac sends no such state. The row then works as before, and the phone says where to turn Ask on after the first request.
+- The phone cannot turn Ask on, because the page before Turn On stands on the Mac.
 - Face ID or Touch ID runs before the first request of a visit goes out, and before each one with Strict. The phone decides before the end of the prompt if Ask can start, because the background can lock Vetro in that moment. Each test of Ask and of the approvals runs with App Lock on and off.
 - The check belongs to its Session. The end of the Session stops the check, and the phone says that the Mac was not ready. So a request never goes to the next Mac.
 - Each refused start has its reason in the strip. The reasons are a check with no match, a Mac that is not ready, an open check and a request that is too long. A text that is too long also says so, in the place of the title, and VoiceOver speaks the reason. So the keyboard covers neither the reason nor the last line of the text.
@@ -239,9 +241,9 @@ The report checks the first choice of control. A correct result includes a refus
 - Given a step that the Mac does not know as harmless, then only the finger can do it [criterion:ASK-5].
 - Given two targets, no clear target or a web page, then the phone says so before the approval [criterion:ASK-6].
 - Given Stop, a lost phone, View-Only, a lock, a password field or a finger, then the task ends with 0 later steps [criterion:ASK-7].
-- Given Ask is off, which is the default, then the Mac reads nothing, and the phone says where to turn it on [criterion:ASK-8].
+- Given Ask is off, which is the default, then the Mac reads nothing. The phone knows it from the start of the Session and says where to turn it on [criterion:ASK-8].
 - Given a step from a phone, then the log has its kind, the app and the result, and no word of the person [criterion:ASK-9].
-- Given an Ask message, then it keeps its bytes, its limits, its direction and bit 29 [criterion:ASK-10].
+- Given an Ask message, then it keeps its bytes, its limits, its direction and its bits, 29 and 49 [criterion:ASK-10].
 - Given a Mac with no Session, then only a local approval can act on the selected control. A stop or a new Session cancels the request [criterion:ASK-11].
 - Given a paired phone and bit 39, then the phone can open the signed app and type a line in the selected field. A block or a different field stops the action [criterion:ASK-12].
 
@@ -279,8 +281,12 @@ The report checks the first choice of control. A correct result includes a refus
 | ASK-7 | `client-ask-stop`, `client-ask-rest`, `client-ask-blocked`, `client-ask-both-strips`, `client-ask-behind-job` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-7 | `client-ask-lost` | `apps/ClientAppleTests/MessagePlanTests.swift` |
 | ASK-8 | `host-ask-off` | `apps/HostMacTests/HostAskTests.swift` |
+| ASK-8 | `host-ask-readiness`, `host-ask-readiness-newest`, `host-ask-readiness-older` | `apps/HostMacTests/HostAskReadinessTests.swift` |
+| ASK-8 | `client-ask-off`, `client-ask-off-next-mac` | `apps/ClientAppleTests/AskReadinessTests.swift` |
+| ASK-8 | `client-ask-off-row` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | ASK-9 | `host-ask-step` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-10 | `ask-wire`, `ask-limits`, `ask-direction` | `Tests/CoreProtocolTests/AskProtocolTests.swift` |
+| ASK-10 | `ask-readiness-bytes`, `ask-readiness-direction` | `Tests/CoreProtocolTests/AskReadinessProtocolTests.swift` |
 | ASK-11 | `desktop-ask-local`, `desktop-ask-outline`, `desktop-ask-ai`, `desktop-ask-stop`, `desktop-ask-show` | `apps/HostMacTests/DesktopAskTests.swift` |
 | ASK-12 | `companion-wire` | `Tests/CoreProtocolTests/AskProtocolTests.swift` |
 | ASK-12 | `client-companion-open`, `client-companion-voice`, `client-companion-block` | `apps/ClientAppleTests/CompanionTests.swift` |

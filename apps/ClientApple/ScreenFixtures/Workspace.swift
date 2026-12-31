@@ -20,6 +20,7 @@
         case macPanelBlackScreens
         case commands
         case commandsStart
+        case commandsAskOff
         case shortcutEditor
         case tabletop
         case surfaceNotice
@@ -59,8 +60,8 @@
         fileprivate var setup: ScreenSetup {
             switch self {
             case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .locked, .fan, .macPanel,
-                 .macPanelViewOnly, .commands, .commandsStart, .shortcutEditor, .practice, .macPanelBlackScreens,
-                 .macPanelSimulator, .macPrompt:
+                 .macPanelViewOnly, .commands, .commandsStart, .commandsAskOff, .shortcutEditor, .practice,
+                 .macPanelBlackScreens, .macPanelSimulator, .macPrompt:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
             case .splitTouch: ScreenSetup(model: .touch, view: .split, isKeyboardShown: false)
             case .splitTouchKeyboard: ScreenSetup(model: .touch, view: .split, isKeyboardShown: true)
@@ -357,9 +358,10 @@
                 store.handleIncomingFrontmostApp(try? FrontmostAppBundleID("com.apple.Safari"))
                 store.openShortcutEditor()
             }
-            guard fixture == .commands || fixture == .commandsStart || flags.showsKeptCommands else {
+            guard [.commands, .commandsStart, .commandsAskOff].contains(fixture) || flags.showsKeptCommands else {
                 return
             }
+            store.screenState.isAskOnMac = fixture == .commandsAskOff ? false : nil
             store.setShortcutBarVisible(true)
             store.productivity.menus = MenuFixture.state(
                 isSheetPresented: !flags.showsKeptCommands,

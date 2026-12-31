@@ -52,12 +52,12 @@ struct CommandsSheetView: View {
                         KitRow(
                             glyph: KitRowGlyph(systemImage: "sparkle.magnifyingglass", tint: .purple),
                             title: "Ask Vetro",
-                            subtitle: store.canAsk ? "Say or type what you want on this Mac."
-                                : store.inputBlockReason.map(store.nextStep(for:)) ?? "Control is unavailable.",
+                            subtitle: askLine,
                             action: { editor = .ask },
-                            trailing: { KitChevron() }
+                            trailing: { if store.askOffLine == nil { KitChevron() } }
                         )
                         .disabled(!store.canAsk)
+                        .environment(\.isKitRowDimmed, store.askOffLine != nil)
                         .accessibilityIdentifier("commands.composeAsk")
                     }
                 } else if !word.isEmpty, store.canAsk {
@@ -102,6 +102,16 @@ struct CommandsSheetView: View {
         }
         .onAppear { isFieldFocused = true }
         .onChange(of: store.canUseMenuCommands) { store.searchMenus() }
+    }
+
+    private var askLine: LocalizedStringResource {
+        if let line = store.askOffLine {
+            return line
+        }
+        guard !store.canAsk else {
+            return "Say or type what you want on this Mac."
+        }
+        return store.inputBlockReason.map(store.nextStep(for:)) ?? "Control is unavailable."
     }
 
     private var askCard: some View {
