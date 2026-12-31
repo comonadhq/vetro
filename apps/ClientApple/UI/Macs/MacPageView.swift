@@ -87,7 +87,7 @@ struct MacPageView: View {
         let activity = store.activity(of: host)
         return VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: host.hostName)
-                .font(.title.weight(.bold))
+                .kitType(.question)
                 .foregroundStyle(palette.textPrimary.color)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("lobby.shownMac")
@@ -181,7 +181,7 @@ private struct MacWindowCard: View {
             .multilineTextAlignment(.leading)
             .padding(KitMetrics.rowInset)
             .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
-            .background(palette.card.color, in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
+            .background(palette.card.color, in: .rect(cornerRadius: KitRadius.outer, style: .continuous))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

@@ -7,6 +7,7 @@ enum KitRadius {
         static let small: CGFloat = 5
     #else
         static let outer: CGFloat = 26
+        static let tile: CGFloat = 18
         static let inner: CGFloat = 12
         static let small: CGFloat = 8
     #endif

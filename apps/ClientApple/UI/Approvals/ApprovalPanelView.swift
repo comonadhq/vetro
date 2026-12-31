@@ -116,7 +116,7 @@ struct ApprovalPanelView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(card.request.subject.title)
-                        .font(.title2.weight(.semibold))
+                        .kitType(.question)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityFocused($isTitleFocused)
                     if isLargeText, !pinsAnswers, store.approvals.problem != nil {
@@ -227,14 +227,14 @@ struct ApprovalPanelView: View {
                 KitPrimaryButton(
                     title: "Confirm on Mac",
                     systemImage: store.faceIDLockController.lockPresentation.systemImage,
-                    role: .consent
+                    role: .action
                 ) {
                     Task { _ = await store.requestBiometricReconfirm() }
                 }
                 .accessibilityIdentifier("approval.confirmOnMac")
             }
             KitCard {
-                KitActionRow(title: denyButtonTitle) {
+                KitActionRow(title: denyButtonTitle, role: .refusal) {
                     Task { await store.deny(card.id) }
                 }
                 .accessibilityInputLabels([Text(denyButtonTitle)])
@@ -290,7 +290,7 @@ struct ApprovalPanelView: View {
                         .foregroundStyle(result.glyph.tint.color)
                         .accessibilityHidden(true)
                     Text(result.title)
-                        .font(.title2.weight(.semibold))
+                        .kitType(.question)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityFocused($isTitleFocused)
                     Text(result.sentence)

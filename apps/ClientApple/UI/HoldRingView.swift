@@ -17,7 +17,7 @@ struct HoldRingView: View {
                     .id(hold.number)
             }
         }
-        .animation(.easeOut(duration: 0.2), value: hold?.number)
+        .kitAnimation(.quick, value: hold?.number)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .sensoryFeedback(trigger: hold?.number) { _, number in

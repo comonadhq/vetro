@@ -68,10 +68,10 @@ struct AskTargetFrames: View {
     }
 
     private var mark: some View {
-        RoundedRectangle(cornerRadius: 8, style: .continuous)
+        RoundedRectangle(cornerRadius: KitRadius.small, style: .continuous)
             .strokeBorder(tint, lineWidth: 3)
             .background {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: KitRadius.small, style: .continuous)
                     .strokeBorder(.white.opacity(0.9), lineWidth: 1.5)
                     .padding(-1.5)
             }
@@ -102,7 +102,7 @@ struct AskTargetFrames: View {
         }
         line.stroke(.white, lineWidth: 4)
         line.stroke(tint, lineWidth: 2)
-        RoundedRectangle(cornerRadius: 4)
+        RoundedRectangle(cornerRadius: KitRadius.small / 2)
             .stroke(tint, lineWidth: 2)
             .frame(width: rect.width + 4, height: rect.height + 3)
             .position(x: rect.midX, y: rect.midY)

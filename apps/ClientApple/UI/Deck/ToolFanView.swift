@@ -116,7 +116,7 @@ struct ToolFanView: View {
                 guard !Task.isCancelled else {
                     return
                 }
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.6)) {
+                withAnimation(KitMotion.settle.animation(reduceMotion: reduceMotion)) {
                     isResting = true
                 }
             }
@@ -178,8 +178,8 @@ struct ToolFanView: View {
         }
         .frame(width: width)
         .background(palette.card.color)
-        .clipShape(.rect(cornerRadius: 22, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(.primary.opacity(0.08)) }
+        .clipShape(.rect(cornerRadius: KitRadius.panel, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: KitRadius.panel).strokeBorder(.primary.opacity(0.08)) }
         .shadow(color: .black.opacity(0.22), radius: 18, y: 8)
         .frame(height: listFrame.height, alignment: alignment)
         .offset(x: x, y: listFrame.midY)
@@ -264,7 +264,7 @@ struct ToolFanView: View {
                 .padding(.horizontal, 6)
                 .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, minHeight: 48)
-                .background(ink.opacity(active ? 0.13 : 0.055), in: .rect(cornerRadius: 13))
+                .background(ink.opacity(active ? 0.13 : 0.055), in: .rect(cornerRadius: KitRadius.inner))
                 .contentShape(.rect)
             }
         }
@@ -274,7 +274,7 @@ struct ToolFanView: View {
         .accessibilityHint(block.map { Text(verbatim: $0.text) } ?? Text(tool.hint))
         .accessibilityAddTraits(active ? [.isSelected] : [])
         .accessibilityIdentifier("workspace.tool.\(tool.rawValue)")
-        .home(ofTool: tool, shape: .rect(cornerRadius: 12), tint: KitTint.blue.color)
+        .home(ofTool: tool, shape: .rect(cornerRadius: KitRadius.inner), tint: KitTint.blue.color)
     }
 
     private func stackedLabel(_ title: LocalizedStringResource, symbol: String, accessory: String?) -> some View {

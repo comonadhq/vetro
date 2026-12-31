@@ -85,7 +85,7 @@ struct GuideCardView: View {
             Color.clear
                 .glassEffect(
                     .regular.tint(palette.barButton.color),
-                    in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous)
+                    in: .rect(cornerRadius: KitRadius.outer, style: .continuous)
                 )
                 .allowsHitTesting(false)
         }
@@ -96,10 +96,10 @@ struct GuideCardView: View {
     }
 
     @ViewBuilder private var progressLabel: some View {
-        if let progress = card.progress {
-            Text(progress)
-                .font(.caption)
-                .foregroundStyle(palette.textSecondary.color)
+        if let place = card.place {
+            Text(verbatim: place.short)
+                .font(.caption.monospaced().weight(.semibold))
+                .foregroundStyle(palette.textAction.color)
                 .minimumScaleFactor(0.5)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -191,11 +191,15 @@ extension PracticeStep {
 }
 
 private extension GuideCard {
-    var progress: LocalizedStringResource? {
+    var place: KitStepPlace? {
         guard case let .practice(.step(_, number, count)) = self else {
             return nil
         }
-        return "\(number) of \(count)"
+        return KitStepPlace(number: number, count: count)
+    }
+
+    var progress: LocalizedStringResource? {
+        place.map { "\($0.number) of \($0.count)" }
     }
 
     var systemImage: String {

@@ -14,6 +14,7 @@ struct KitPartsTests {
         #expect(KitStepPlace(number: 10, count: 12).index == "10")
 
         let place = KitStepPlace(number: 2, count: 3)
+        #expect(place.short == "02 / 03")
         #expect(String(localized: place.spoken(.now)) == "Step 2 of 3")
         #expect(String(localized: place.spoken(.next)) == "Step 2 of 3")
         #expect(String(localized: place.spoken(.done)) == "Step 2 of 3, done")

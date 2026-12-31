@@ -166,7 +166,7 @@ struct MacPanelView: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: hostName)
-                    .font(.title2.weight(.bold))
+                    .kitType(.question)
                     .foregroundStyle(palette.textPrimary.color)
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                 Text(connectionLine)
@@ -244,7 +244,7 @@ struct MacPanelView: View {
                 .font(.headline)
                 .foregroundStyle(palette.textDestructive.color)
                 .frame(maxWidth: .infinity, minHeight: 52)
-                .background(palette.card.color, in: .rect(cornerRadius: 18, style: .continuous))
+                .background(palette.card.color, in: .rect(cornerRadius: KitRadius.tile, style: .continuous))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -307,7 +307,10 @@ struct MacPanelView: View {
                         .accessibilityHidden(true)
                 }
             }
-            .background(isOn ? KitTint.blue.solid : palette.card.color, in: .rect(cornerRadius: 18, style: .continuous))
+            .background(
+                isOn ? KitTint.blue.solid : palette.card.color,
+                in: .rect(cornerRadius: KitRadius.tile, style: .continuous)
+            )
             .contentShape(.rect)
         }
         .buttonStyle(TileButtonStyle())

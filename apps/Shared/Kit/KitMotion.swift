@@ -27,6 +27,12 @@ enum KitMotion: CaseIterable, Sendable {
     }
 }
 
+extension KitMotion {
+    func animation(reduceMotion: Bool) -> Animation? {
+        animation(in: VetroOpticalPolicy(reduceMotion: reduceMotion))
+    }
+}
+
 extension View {
     func kitAnimation(_ motion: KitMotion, value: some Equatable) -> some View {
         modifier(KitAnimation(motion: motion, value: value))

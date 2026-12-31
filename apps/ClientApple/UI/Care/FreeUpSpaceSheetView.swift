@@ -251,7 +251,7 @@ struct CleanupHeadline: View {
                     .font(.headline)
                     .foregroundStyle(palette.textSecondary.color)
                     .contentTransition(.opacity)
-                    .animation(.easeInOut(duration: 0.4), value: model.presentKind)
+                    .kitAnimation(.settle, value: model.presentKind)
             }
             ForEach(CleanupSpeech.notes(for: model), id: \.self) { note in
                 Text(verbatim: note)
@@ -280,12 +280,12 @@ struct CleanupHeadline: View {
                     .foregroundStyle(palette.textPrimary.color)
                     .monospacedDigit()
                     .contentTransition(reduceMotion ? .identity : .numericText())
-                    .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: text)
+                    .animation(KitMotion.quick.animation(reduceMotion: reduceMotion), value: text)
             }
-            .font(.largeTitle.bold())
+            .kitType(.moment)
         } else if model.phase == .scanning {
             Text(verbatim: "00.0 GB")
-                .font(.largeTitle.bold())
+                .kitType(.moment)
                 .redacted(reason: .placeholder)
                 .accessibilityHidden(true)
         }

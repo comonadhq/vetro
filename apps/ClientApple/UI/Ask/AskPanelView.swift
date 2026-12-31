@@ -107,7 +107,7 @@ struct AskPanelView: View {
             .lineLimit(1 ... (dynamicTypeSize.isAccessibilitySize ? 3 : 4))
             .focused($isFieldFocused)
             .padding(12)
-            .background(palette.card.color, in: .rect(cornerRadius: 12, style: .continuous))
+            .background(palette.card.color, in: .rect(cornerRadius: KitRadius.inner, style: .continuous))
             .accessibilityIdentifier("ask.text")
             .onAppear { isFieldFocused = true }
             sendButton

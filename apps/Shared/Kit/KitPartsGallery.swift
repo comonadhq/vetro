@@ -9,6 +9,15 @@
         case moment
 
         var body: some View {
+            ViewThatFits(in: .vertical) {
+                page
+                ScrollView { page }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(palette.canvas.color)
+        }
+
+        private var page: some View {
             Group {
                 switch self {
                 case .steps: steps
@@ -16,10 +25,9 @@
                 case .moment: moment
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
             .padding(KitMetrics.rowInset)
             .frame(maxWidth: 440)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(palette.canvas.color)
         }
 
         private var steps: some View {
@@ -74,7 +82,8 @@
                     .background(palette.card.color, in: .rect(cornerRadius: KitRadius.outer, style: .continuous))
                 }
                 WayDiagram(way: .wifi, state: .looking)
-                    .frame(maxWidth: .infinity, maxHeight: 56)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 56)
             }
         }
 

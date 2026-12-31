@@ -143,7 +143,7 @@ struct MacSplitView: View {
                 )
                 .accessibilityAddTraits(isShown ? [.isButton, .isSelected] : .isButton)
                 .listRowBackground(
-                    RoundedRectangle(cornerRadius: KitMetrics.cardRadius, style: .continuous)
+                    RoundedRectangle(cornerRadius: KitRadius.outer, style: .continuous)
                         .fill(isShown ? palette.card.color : .clear)
                 )
             }

@@ -6,6 +6,14 @@ enum KitStepState: CaseIterable, Sendable {
     case next
     case now
     case done
+
+    var color: Color {
+        switch self {
+        case .next: palette.textSecondary.color
+        case .now: palette.textAction.color
+        case .done: palette.textReady.color
+        }
+    }
 }
 
 struct KitStepPlace: Equatable, Sendable {
@@ -13,7 +21,15 @@ struct KitStepPlace: Equatable, Sendable {
     let count: Int
 
     var index: String {
-        number.formatted(.number.precision(.integerLength(2...)).grouping(.never))
+        Self.digits(number)
+    }
+
+    var short: String {
+        "\(Self.digits(number)) / \(Self.digits(count))"
+    }
+
+    private static func digits(_ value: Int) -> String {
+        value < 10 ? "0\(value)" : "\(value)"
     }
 
     func spoken(_ state: KitStepState) -> LocalizedStringResource {
@@ -24,6 +40,27 @@ struct KitStepPlace: Equatable, Sendable {
     }
 }
 
+struct KitStepIndex: View {
+    let place: KitStepPlace
+    let state: KitStepState
+    @ScaledMetric(relativeTo: .footnote) private var width: CGFloat = 22
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Text(verbatim: place.index)
+                .monospaced()
+                .opacity(state == .done ? 0 : 1)
+            Image(systemName: "checkmark")
+                .opacity(state == .done ? 1 : 0)
+        }
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(state.color)
+        .frame(minWidth: width, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(place.spoken(state)))
+    }
+}
+
 struct KitStepRow<Control: View>: View {
     private let place: KitStepPlace
     private let state: KitStepState
@@ -31,7 +68,6 @@ struct KitStepRow<Control: View>: View {
     private let detail: Text?
     private let control: Control
 
-    @ScaledMetric(relativeTo: .footnote) private var indexWidth: CGFloat = 22
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(
@@ -54,9 +90,12 @@ struct KitStepRow<Control: View>: View {
         let parts = isStacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
             : AnyLayout(HStackLayout(spacing: 12))
+        let words = isStacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
         parts {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                index
+            words {
+                KitStepIndex(place: place, state: state)
                 VStack(alignment: .leading, spacing: 3) {
                     title
                         .font(KitType.row.font.weight(.semibold))
@@ -77,22 +116,6 @@ struct KitStepRow<Control: View>: View {
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .kitAnimation(.quick, value: state)
-    }
-
-    private var index: some View {
-        ZStack(alignment: .leading) {
-            Text(verbatim: place.index)
-                .monospaced()
-                .foregroundStyle(state == .now ? palette.textAction.color : palette.textSecondary.color)
-                .opacity(state == .done ? 0 : 1)
-            Image(systemName: "checkmark")
-                .foregroundStyle(palette.textReady.color)
-                .opacity(state == .done ? 1 : 0)
-        }
-        .font(.footnote.weight(.semibold))
-        .frame(minWidth: indexWidth, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(place.spoken(state)))
     }
 }
 
