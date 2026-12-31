@@ -13,7 +13,7 @@ struct SpokenExamples: Equatable {
         let name = Locale(identifier: "en").localizedString(forLanguageCode: code) ?? "this language"
         limit = "Vetro listens in \(name). Names of buttons, menus and switches work. To open apps and move windows, "
             + "speak English."
-        examples = Self.known[code] ?? []
+        examples = locale.language.script == .hanTraditional ? [] : Self.known[code] ?? []
     }
 
     static let known = [

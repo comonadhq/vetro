@@ -33,6 +33,14 @@ struct SpokenExamplesTests {
         )
     }
 
+    @Test("With no example that works, Vetro gives none [control:voice-examples-none]", arguments: [
+        ("zh-TW", 0), ("zh-HK", 0), ("zh-CN", 2), ("ru-RU", 0)
+    ])
+    func none(identifier: String, count: Int) {
+        let speech = SpokenExamples(Locale(identifier: identifier))
+        #expect(speech.examples.count == count && speech.limit != nil)
+    }
+
     @Test("Each example finds its control [control:voice-examples-work]", arguments: SpokenExamples.known.keys.sorted())
     func work(code: String) async throws {
         let (button, toggle) = try #require(Self.names[code])

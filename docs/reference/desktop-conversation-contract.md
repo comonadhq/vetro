@@ -61,7 +61,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 
 - In English, the first example is “Open Notes”. It is one step with one yes.
 - In a different language, one line says the limit: names of buttons, menus and switches work, and opening apps and moving windows needs English. The button **Switch to English** changes the language.
-- The examples then use verbs of that language that Ask knows. `SpokenExamples` holds them, and a test finds a control with each one.
+- The examples then use verbs of that language that Ask knows. `SpokenExamples` holds them, and a test finds a control with each one. A language with no such verb, for example Traditional Chinese, gets no example.
 
 ## Your yes
 
@@ -281,7 +281,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-16 | `desktop-turn-on`, `desktop-setup-guide` | `apps/HostMacTests/DesktopAskGalleryTests.swift` |
 | TALK-17 | `desktop-mic-menu`, `desktop-mic-card`, `desktop-mic-finish`, `desktop-escape-hint`, `desktop-mic-again`, `desktop-mic-tool`, `desktop-mic-point`, `desktop-mic-waits`, `desktop-escape-tool` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
 | TALK-18 | `desktop-voice-states`, `desktop-voice-choices` | `apps/HostMacTests/DesktopVoiceGalleryTests.swift` |
-| TALK-19 | `voice-examples-english`, `voice-examples-limit`, `voice-examples-work` | `apps/HostMacTests/SpokenExamplesTests.swift` |
+| TALK-19 | `voice-examples-english`, `voice-examples-limit`, `voice-examples-work`, `voice-examples-none` | `apps/HostMacTests/SpokenExamplesTests.swift` |
 | TALK-14 | `desktop-files-rest` | `apps/HostMacTests/DesktopFilingTests.swift` |
 
 ## Measurements

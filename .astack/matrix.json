@@ -5602,7 +5602,8 @@
       "controls": [
         "voice-examples-english",
         "voice-examples-limit",
-        "voice-examples-work"
+        "voice-examples-work",
+        "voice-examples-none"
       ]
     },
     {
