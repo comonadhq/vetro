@@ -660,8 +660,8 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         NSSupportsLiveActivities: true
-        NSLocalNetworkUsageDescription: "Vetro uses your Wi-Fi to find your Mac and to connect to it directly."
-        NSCameraUsageDescription: "Vetro uses the camera to scan pairing QR codes from your Mac."
+        NSLocalNetworkUsageDescription: "Vetro finds your Mac on this network and connects to it, for example to show its screen here."
+        NSCameraUsageDescription: "Vetro uses the camera to scan the code that your Mac shows when you pair it."
         NSMicrophoneUsageDescription: "After you tap the microphone, Vetro turns your speech into text on this device, to type it on your Mac or to ask your Mac for a step, such as “press Save”."
         NSFaceIDUsageDescription: "Vetro uses Face ID to hide your Macs, to unlock a Mac and to approve what a Mac asks."
         NSBonjourServices:
