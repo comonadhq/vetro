@@ -32,8 +32,8 @@ final class DesktopBar {
         }
     }
 
-    enum Page: Int, Identifiable {
-        case voice = 0, appAccess = 2
+    enum Page: Identifiable {
+        case microphone, skippedApps
 
         var id: Self { self }
     }

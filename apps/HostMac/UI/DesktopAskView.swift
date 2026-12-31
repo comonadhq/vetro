@@ -77,7 +77,10 @@ struct DesktopAskView: View {
         .onChange(of: bar.focus) { if !desktop.isBusy { editing = true } }
         .onExitCommand { escape() }
         .sheet(item: Bindable(bar).page) { page in
-            DesktopPreferencesView(mac: mac, options: mac.ask.services.preferences, tab: page.rawValue)
+            switch page {
+            case .microphone: AskMicrophoneSheet(mac: mac, options: mac.ask.services.preferences)
+            case .skippedApps: AskSkippedAppsSheet(mac: mac, options: mac.ask.services.preferences)
+            }
         }
         .modifier(DesktopVoiceSafetyModifier(mac: mac, desktop: desktop, panel: panel))
         .onChange(of: desktop.phase, initial: true) { _, phase in

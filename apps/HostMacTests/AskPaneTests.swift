@@ -1,0 +1,183 @@
+import AppKit
+import AskEngine
+import Foundation
+import SwiftUI
+import Testing
+@testable import VetroHost
+
+@MainActor
+@Suite("Ask has one pane, and each rare choice is one level below")
+struct AskPaneTests {
+    private static let gone = [
+        "Measure response time", "Test on This Mac", "Try Sample", "Suggestion Threshold",
+        "Prepare the Model at Startup", "Line width"
+    ]
+
+    @Test(
+        "The pane has five rows and Advanced, also while Ask is off [control:ask-pane-rows]",
+        arguments: [true, false]
+    )
+    func paneHasFiveRows(isOn: Bool) throws {
+        let host = makeRemoteSetupHost(hostTailnet: nil)
+        host.turnAsk(isOn)
+        let rows = [
+            "Ask Vetro", "Ask for Approval", "Microphone and Language", "Shortcut", "Apps That Ask Skips", "Advanced"
+        ]
+        let text = try visibleText(
+            of: AskPane(controller: host), size: CGSize(width: 640, height: 560), expecting: rows
+        )
+        #expect(text.showsAll, "\(text)")
+        for name in ["Command Model", "Whisper Base", "Read Button Labels", "Add Skill", "Pause and Type"] + Self.gone {
+            #expect(text.lacks(name), "\(name)")
+        }
+    }
+
+    @Test("The first row gives the one next step of Ask [control:ask-pane-next-step]")
+    func firstRowGivesTheNextStep() {
+        for hasRequest in [true, false] {
+            for hasAccess in [true, false] {
+                #expect(AskNextStep(isOn: false, hasRequest: hasRequest, hasAccess: hasAccess) == .turnOn)
+            }
+            #expect(AskNextStep(isOn: true, hasRequest: true, hasAccess: hasRequest) == .stopRequest)
+        }
+        #expect(AskNextStep(isOn: true, hasRequest: true, hasAccess: false) == .stopRequest)
+        #expect(AskNextStep(isOn: true, hasRequest: false, hasAccess: false) == .allowAccess)
+        #expect(AskNextStep(isOn: true, hasRequest: false, hasAccess: true) == .ready)
+    }
+
+    @Test("The row of the skipped apps counts both lists [control:ask-pane-skipped-line]")
+    func skippedLine() {
+        let always = "always System Settings, password apps and terminals."
+        #expect(DesktopPreferences.skippedLine(blocked: 0, guided: 0).lowercased() == always.lowercased())
+        #expect(DesktopPreferences.skippedLine(blocked: 1, guided: 0) == "1 app that you chose, and " + always)
+        #expect(DesktopPreferences.skippedLine(blocked: 3, guided: 1)
+            == "3 apps that you chose, and " + always + " Vetro only points in 1 more.")
+        #expect(DesktopPreferences.skippedLine(blocked: 0, guided: 2).hasSuffix("Vetro only points in 2 more."))
+    }
+
+    @Test("The search finds Ask by each old name of its settings [control:ask-search-old-names]", arguments: [
+        ("Find a Step on the Screen", "screenSteps"), ("Set Up Ask on This Mac", "screenSteps"),
+        ("Every step", "askApproval"), ("Destructive steps only", "askApproval"),
+        ("Voice, Pointer & Privacy", "askMicrophone"), ("Ask Vetro Shortcut", "askShortcut"),
+        ("Pause and Type", "askShortcut"), ("App Access", "askSkippedApps"), ("Excluded apps", "askSkippedApps"),
+        ("Show Me only", "askSkippedApps"), ("Command Model", "askAdvanced"), ("Dictate With", "askAdvanced"),
+        ("Speech engine", "askAdvanced"), ("Whisper Base", "askAdvanced"), ("Qwen Vision", "askAdvanced"),
+        ("Suggestion Threshold", "askAdvanced"), ("Prepare the Model at Startup", "askAdvanced"),
+        ("Test on This Mac", "askAdvanced"), ("Measure response time", "askAdvanced"), ("Line width", "askAdvanced"),
+        ("Show Only", "askAdvanced"), ("Read Button Labels in the Picture", "askAdvanced"),
+        ("Check for Model Updates Daily", "askAdvanced"), ("Speech corrections", "askAdvanced"),
+        ("Phrase calibration", "askAdvanced"), ("Speaker verification", "askAdvanced"),
+        ("Hold to talk", "askAdvanced"), ("Keep local activity", "askAdvanced"), ("Skills", "askAdvanced"),
+        ("Local MCP apps", "askAdvanced"), ("Glide between controls", "askAdvanced")
+    ])
+    func searchFindsOldNames(name: String, function: String) throws {
+        let found = try #require(HostFunction.matching(name).first)
+        #expect(found.id == function)
+        #expect(found.pane == .ask)
+    }
+
+    @Test("A deleted setting has its fixed value, also after an old choice [control:ask-settings-fixed]")
+    func oldChoicesDoNoHarm() throws {
+        let name = "vetro-ask-old-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let base = "uk.co.comonad.vetro.host."
+        defaults.set(99, forKey: base + "askConfidence")
+        defaults.set(true, forKey: base + "prepareModel")
+        defaults.set(false, forKey: base + "askShortcut.typing")
+        defaults.set(6.0, forKey: base + "desktop.thickness")
+        defaults.set(true, forKey: base + "desktop.timings")
+        defaults.set("hold", forKey: base + "desktop.listening")
+        let services = HostAskServices(settings: HostAskSettings(defaults: defaults), defaults: defaults)
+        #expect(services.preferences.listening == .hold)
+        #expect(services.assistant.provider == .exact && services.model == nil)
+
+        let mac = makeRemoteSetupHost(hostTailnet: nil)
+        mac.turnAsk(true)
+        var typing: [DesktopShortcut.Key] = []
+        let accept: DesktopShortcut.Register = { _, _ in true }
+        let shortcut = DesktopShortcut(
+            defaults: defaults,
+            register: accept,
+            registerTyping: { key, _ in
+                typing.append(key)
+                return true
+            },
+            registerApproval: accept,
+            registerUndo: accept,
+            registerWatch: accept
+        )
+        shortcut.select(.space, on: mac)
+        #expect(typing == [.space])
+        shortcut.select(.off, on: mac)
+        #expect(typing == [.space, .off])
+    }
+
+    @Test("The model gets ready early only with enough free memory [control:ask-model-room]")
+    func modelNeedsRoom() {
+        let gigabyte: UInt64 = 1 << 30
+        #expect(ModelRoom.isFree(memory: 16 * gigabyte, pressure: 1))
+        #expect(!ModelRoom.isFree(memory: 16 * gigabyte - 1, pressure: 1))
+        for pressure in [2, 4, nil] as [Int32?] {
+            #expect(!ModelRoom.isFree(memory: 64 * gigabyte, pressure: pressure))
+        }
+    }
+
+    @Test("The early start of the model uses sample data and accepts an answer [control:ask-model-warm-up]")
+    func modelWarmsUpWithSampleData() async {
+        #expect(await AskAssistant.warmUp(FixedAnswer("Today (button)")))
+        #expect(await AskAssistant.warmUp(UnsureModel()))
+        #expect(await !AskAssistant.warmUp(BrokenModel()))
+        let assistant = AskAssistant(defaults: nil)
+        assistant.setActive(true)
+        assistant.prepare(hasRoom: true)
+        #expect(assistant.provider == .exact && assistant.model == nil)
+    }
+
+    @Test("Advanced holds each other setting one time, and none of the deleted ones [control:ask-advanced-pages]")
+    func advancedHoldsTheRest() throws {
+        let mac = makeRemoteSetupHost(hostTailnet: nil)
+        mac.turnAsk(true)
+        let expected: [AskAdvancedSheet.Page: [String]] = [
+            .understanding: [
+                "Understanding", "Qwen 3", "Hugging Face", "Qwen Vision", "Read Button Labels",
+                "Only Point, Never Press", "Offer a Review for More Buttons", "Look for the Next Step",
+                "After 30 Quiet Seconds", "Setup Guide"
+            ],
+            .voice: [
+                "Listen", "Preview Requests After Dictation", "Use Names in the Front Window", "Reduce Echo",
+                "Speech Engine", "Whisper Base", "Speak Answers", "Voice of the Answers", "Speed",
+                "Your Corrections", "Find Corrections With 3 Phrases", "Speaker Verification"
+            ],
+            .highlight: ["Highlight", "Style", "Color", "Glide Between Controls", "Use the Pointer With the Shortcut"],
+            .tools: ["Local MCP Apps", "Manage MCP Apps"],
+            .skills: ["Built In", "Notes", "Added by You", "Add Skill", "Record a Skill"],
+            .history: ["Keep Local Activity"]
+        ]
+        #expect(Set(expected.keys) == Set(AskAdvancedSheet.Page.allCases))
+        for (page, words) in expected {
+            let view = VStack(alignment: .leading) {
+                AskAdvancedPage(page: page, mac: mac, options: mac.ask.services.preferences)
+            }
+            let text = try visibleText(of: view, size: CGSize(width: 600, height: 1300), expecting: words)
+            #expect(text.showsAll, "\(page) \(text)")
+            for name in Self.gone + ["Dictate With", "Show Only"] {
+                #expect(text.lacks(name), "\(page) \(name)")
+            }
+        }
+    }
+}
+
+private struct UnsureModel: AskModel {
+    let state = AskModelState.ready
+
+    func pick(from _: [String], for _: String, in _: String) async throws(AskModelFailure) -> String? { nil }
+}
+
+private struct BrokenModel: AskModel {
+    let state = AskModelState.ready
+
+    func pick(from _: [String], for _: String, in _: String) async throws(AskModelFailure) -> String? {
+        throw .failed
+    }
+}

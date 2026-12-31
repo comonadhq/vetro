@@ -123,23 +123,6 @@ extension DesktopAskTests {
         #expect(try Data(contentsOf: source) == Data("{}".utf8))
     }
 
-    @Test("Early preparation persists but never starts a sample when Ask is off or set to exact names")
-    func prepareAtStartup() throws {
-        let name = "Vetro.EarlyPrepare.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
-        let assistant = AskAssistant(defaults: defaults)
-        #expect(!assistant.preparesOnStart)
-        assistant.setPreparingOnStart(true)
-        #expect(assistant.sample == .idle)
-        let next = AskAssistant(defaults: defaults)
-        #expect(next.preparesOnStart)
-        next.setActive(true)
-        #expect(next.sample == .idle)
-        next.setActive(false)
-        #expect(next.sample == .idle)
-    }
-
     @Test("Automatic checks respect opt-in and stop when Ask is off")
     func modelCheckSchedule() async throws {
         let calls = Mutex(0)
@@ -170,12 +153,13 @@ extension DesktopAskTests {
         options.speech.select(.whisper)
         #expect(options.speech.selected == .apple)
         try setupScreen(
-            DesktopPreferencesView(mac: mac, options: options),
+            AskMicrophoneSheet(mac: mac, options: options),
             "speech",
-            ["Microphone", "Language", "Key", "Speak answers", "Advanced"]
+            ["Microphone and Language", "System language", "Use Your iPhone as the Microphone", "Done"]
         )
-        let view = KitCard { DesktopModelRows(assistant: mac.ask.services.assistant) }.padding(18).frame(width: 520)
-        try setupScreen(view, "updates", ["Check Now", "Model Updates"])
+        let view = KitCard { DesktopModelUpdateRow(updates: mac.ask.services.assistant.updates) }
+            .padding(18).frame(width: 520)
+        try setupScreen(view, "updates", ["Check Now", "Check for Model Updates Daily"])
         #expect(!mac.ask.services.desktop.draft.isRecording)
         #expect(!mac.ask.services.desktop.commands.isRecording)
         #expect(!mac.ask.services.link.connected)

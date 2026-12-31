@@ -17,26 +17,28 @@ struct DesktopSkillRows: View {
     @State var candidate: Candidate?
 
     var body: some View {
-        Section {
-            ForEach(SkillBook.builtIn) { row($0) }
-        } header: {
-            Text("Built in")
-        } footer: {
-            Text("A skill turns a phrase into steps for one app. \(mac.ask.services.preferences.approval.promise)")
-        }
-        Section {
+        KitSectionHeader(title: "Built In")
+        KitCard { ForEach(SkillBook.builtIn) { row($0).kitRowInset() } }
+        KitFooter(
+            text: "A skill turns a phrase into steps for one app. \(mac.ask.services.preferences.approval.promise)"
+        )
+        KitSectionHeader(title: "Added by You")
+        KitCard {
             ForEach(skills.added) { added in
-                row(added.skill)
-                Button("Remove “\(added.skill.name)”", role: .destructive) { skills.remove(added.id) }
+                VStack(alignment: .leading, spacing: 10) {
+                    row(added.skill)
+                    Button("Remove “\(added.skill.name)”", role: .destructive) { skills.remove(added.id) }
+                        .buttonStyle(.kit(.destructive))
+                }
+                .kitRowInset()
             }
             ForEach(skills.changed, id: \.self) { id in
-                HStack {
-                    Label(
-                        "“\(id)” changed after you added it. Vetro does not use it.",
-                        systemImage: "exclamationmark.shield"
-                    )
-                    Spacer()
-                    Button("Remove") { skills.remove(id) }
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "exclamationmark.shield", tint: .caution),
+                    title: "“\(id)” changed after you added it",
+                    subtitle: "Vetro does not use it."
+                ) {
+                    Button("Remove") { skills.remove(id) }.buttonStyle(.kit())
                 }
             }
             HStack {
@@ -46,21 +48,20 @@ struct DesktopSkillRows: View {
                 }
                 .disabled(!mac.ask.isOn || mac.activeSessionID != nil)
             }
-            if let failure = skills.failure { Text(failure).foregroundStyle(palette.textDestructive.color) }
-        } header: {
-            Text("Added by you")
-        } footer: {
-            Text("A skill file holds phrases and named steps. It holds no code, no keys and no text to type.")
+            .buttonStyle(.kit())
+            .kitRowInset()
+            if let failure = skills.failure { KitErrorText(text: failure).kitRowInset() }
         }
-        .sheet(item: $candidate) { item in
-            DesktopSkillReview(skill: item.skill) {
-                mac.interruptAsk(.stopped)
-                skills.add(item.skill, from: item.data)
-                candidate = nil
-            } cancel: {
-                candidate = nil
+        KitFooter(text: "A skill file holds phrases and named steps. It holds no code, no keys and no text to type.")
+            .sheet(item: $candidate) { item in
+                DesktopSkillReview(skill: item.skill) {
+                    mac.interruptAsk(.stopped)
+                    skills.add(item.skill, from: item.data)
+                    candidate = nil
+                } cancel: {
+                    candidate = nil
+                }
             }
-        }
     }
 
     private func row(_ skill: Skill) -> some View {

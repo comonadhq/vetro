@@ -10,7 +10,7 @@ This document gives the rules of Ask (`#266`). A person types or dictates a requ
 - `Packages/VetroLocalModel` runs the optional text, vision and speech models on the Mac. The owner chooses which models to download and use.
 - `Sources/Commander` holds the memory of a conversation, the follow-ups and the skills. `desktop-conversation-contract.md` has the rules.
 - `AccessibilityReader+Screen.swift` reads the controls of the front window, and it prepares one press or one text.
-- `HostSessionController+Ask.swift` runs a task. `AskSection.swift` turns Ask on and off.
+- `HostSessionController+Ask.swift` runs a task. `AskPane.swift` turns Ask on and off, and `AskAdvancedSheet.swift` holds the rare choices.
 - `WorkspaceStore+Ask.swift` holds the state on the phone.
 
 ## Voice control in Vetro 1.0
@@ -20,13 +20,13 @@ This document gives the rules of Ask (`#266`). A person types or dictates a requ
 3. Say “Open Notes”. The card shows the step. Press Return or click **Do It**. Exact names work without a planning model.
 4. If several controls match, say “the first one” or select a row. Check the highlight. Only **Do It** lets Vetro perform that step. For a manual step, click the highlighted control yourself.
 
-**Settings** → **Approvals** also turns Ask on. The page after that has three rows: Accessibility, the speech file and a key to talk. The key ⌃⇧Space is off until a click, because some code editors use it.
+**Settings** → **Ask** also turns Ask on. The page after that has three rows: Accessibility, the speech file and a key to talk. The key ⌃⇧Space is off until a click, because some code editors use it.
 
-**Have a conversation** is the first choice. `desktop-conversation-contract.md` holds its rules. The other ways are in the group **Advanced** of **Customize** → **Voice**. They are **Hold to talk**, **Stop after a pause**, **Start and stop manually**, **Listen until stopped** and **Wait for “Hey Vetro”**. In these ways, the microphone button of the bar hears “pause”, “stop” and a number while a card waits. A lock or a change of the front app stops capture.
+**Have a conversation** is the first choice. `desktop-conversation-contract.md` holds its rules. The other ways are in **Settings** → **Ask** → **Advanced** → **Voice**. They are **Hold to talk**, **Stop after a pause**, **Start and stop manually**, **Listen until stopped** and **Wait for “Hey Vetro”**. In these ways, the microphone button of the bar hears “pause”, “stop” and a number while a card waits. A lock or a change of the front app stops capture.
 
 ## Test optional models and phone requests
 
-1. Open Approvals in the Mac settings. Turn on Ask and choose how it finds controls. Exact names work without a model. Show Only marks a control for a tap and never presses it.
+1. Open Ask in the Mac settings and turn it on. Open Advanced and choose how it finds controls. Exact names work without a model. **Only Point, Never Press** marks a control for a click and never presses it.
 2. For Apple Intelligence, check that the Mac says it is ready. For Qwen, choose Download and wait for verification. Select the model after the download. Remove deletes the weights and restores exact matching if that model was in use.
 3. On the paired iPhone or iPad, open Commands and choose Ask Vetro. Type a request, or tap the microphone in the field and speak. The speech files are on that device. Tap the microphone again and check the text. `voice-phone-contract.md` has the rules of this microphone.
 4. Try `Preview then Search` in a window that offers these controls. Check the numbered steps. Only the current step goes to the Mac after the biometric check. The Mac reads the current window again for each request.
@@ -94,23 +94,23 @@ The Mac can move a window or organize files before another step. Continue checks
 
 A side-by-side layout names two apps and a display. The first app gets the left half. The second gets the right half. Vetro checks both apps and the display before it offers the layout. An app switch and a window move each need their own approval. A request to tile two running apps cannot launch a missing app. Restore applies to the current window and ends the request.
 
-The blue outline shows the control. If the Ask panel covers the control, move the panel aside before you approve the step. Choose a suggestion before you approve it. In Show Only, click the control yourself.
+The blue outline shows the control. If the Ask panel covers the control, move the panel aside before you approve the step. Choose a suggestion before you approve it. With **Only Point, Never Press**, click the control yourself.
 
 During a review, a click, scroll or key press in another app can pause the step. Vetro checks the source of the event. It reads no key text. Resume reads the app again. A pending text insertion or local tool request ends on this input.
 
-With **Pause and Type** on, hold Option with the Ask shortcut during a review. The Mac releases the target and keeps the current request. Resume reads the window again. Review Instead discards the paused steps and starts a new lookup. A pending text edit or a request from a local tool cannot use this shortcut. The regular Ask shortcut still stops work.
+Hold Option with the Ask shortcut during a review to pause and type. The Mac releases the target and keeps the current request. Resume reads the window again. Review Instead discards the paused steps and starts a new lookup. A pending text edit or a request from a local tool cannot use this shortcut. The regular Ask shortcut still stops work.
 
 Stop or close the panel to cancel. A lock, a password field, a change of app or a new Session ends the request. Before each action on a control, the Mac checks the control, the app, its focused window and the permission again. When a review includes the window title, the title must also match.
 
 ### Dictate on the Mac
 
-In **Voice**, Vetro checks whether Apple Speech has the files for the chosen language. This check does not open the microphone. Turning Ask on starts the download of a missing file. You can cancel it or try again if it fails.
+In **Microphone and Language**, Vetro checks whether Apple Speech has the files for the chosen language. This check does not open the microphone. Turning Ask on starts the download of a missing file. You can cancel it or try again if it fails.
 
-To use the other engine, open **Advanced** in **Voice**, download Whisper Base and choose it as the speech engine. Both engines use the chosen microphone. A change of app or a lock ends capture and clears the recording draft. This also applies during recovery after a microphone change. Remove the speech model to return to Apple Speech.
+To use the other engine, open **Advanced** → **Voice**, download Whisper Base and choose it as the speech engine. Both engines use the chosen microphone. A change of app or a lock ends capture and clears the recording draft. This also applies during recovery after a microphone change. Remove the speech model to return to Apple Speech.
 
 Voice controls can select a numbered choice, pause, resume or stop a review. They cannot approve it. For these commands, Whisper checks the same recording with different amounts of silence. Two readings must agree. Conflicting commands give no result. A choice or a request to resume must match on the first reading. Partial words cannot select a choice. If both readings miss a short word, Ask can try again for Stop or Pause only. A missed command leaves the review in place.
 
-**Speak answers automatically** starts off. A spoken answer can include control names, help, a total, a suggested row of visible text or a complete explanation. Vetro waits for reading access before it speaks about text. It skips automatic replies during capture and local tool requests. With **Automatic**, the voice follows the language of the answer. A short or unclear answer uses the dictation language. You can choose a particular voice instead.
+**Speak Answers** starts off. A spoken answer can include control names, help, a total, a suggested row of visible text or a complete explanation. Vetro waits for reading access before it speaks about text. It skips automatic replies during capture and local tool requests. With **Automatic**, the voice follows the language of the answer. A short or unclear answer uses the dictation language. You can choose a particular voice instead.
 
 ### Set up a local client
 

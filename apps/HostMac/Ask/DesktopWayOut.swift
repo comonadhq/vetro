@@ -32,11 +32,11 @@ enum DesktopWayOut: Equatable {
     case talkWithWhisper
     case speakEnglish
 
-    static let appAccess = page(.appAccess, title: "Change…")
+    static let skippedApps = page(.skippedApps, title: "Change…")
     static let microphoneAccess = macOS(.microphone)
     static let sound = macOS(.sound)
 
-    static func voiceSettings(_ title: String) -> Self { page(.voice, title: title) }
+    static func voiceSettings(_ title: String) -> Self { page(.microphone, title: title) }
 
     var opensMicrophone: Bool {
         switch self {

@@ -20,6 +20,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
     func show(_ mac: HostSessionController) {
         let talk = mac.ask.services.desktop.talk
         if !talk.isOn, talk.notice?.isAboutVoice == true { talk.notice = nil }
+        mac.ask.services.assistant.prepare()
         if let panel {
             expand()
             panel.orderFrontRegardless()
@@ -251,7 +252,6 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
             visible: screenArea?.visibleFrame ?? screen.visibleFrame,
             style: preferences?.pointer ?? .outline,
             tint: preferences?.tint ?? .blue,
-            thickness: preferences?.thickness ?? 3,
             label: desktop?.highlightLabel ?? "Here"
         )
         if let marker, preferences?.glide == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
@@ -303,8 +303,9 @@ struct DesktopHighlight: View {
     let visible: CGRect
     let style: DesktopPreferences.Pointer
     let tint: DesktopPreferences.Tint
-    let thickness: CGFloat
     let label: String
+
+    private static let lineWidth: CGFloat = 3
 
     private var tagHeight: CGFloat { style == .tag ? 24 : 0 }
     var below: Bool { target.maxY + 5 + tagHeight > visible.maxY }
@@ -330,7 +331,7 @@ struct DesktopHighlight: View {
     var body: some View {
         VStack(spacing: 0) {
             if style == .tag, !below { tag }
-            RoundedRectangle(cornerRadius: KitRadius.inner).strokeBorder(color, lineWidth: thickness)
+            RoundedRectangle(cornerRadius: KitRadius.inner).strokeBorder(color, lineWidth: Self.lineWidth)
                 .shadow(color: color.opacity(style == .glow ? 1 : 0), radius: 5)
                 .frame(width: target.width + 10, height: target.height + 10)
             if style == .tag, below { tag }

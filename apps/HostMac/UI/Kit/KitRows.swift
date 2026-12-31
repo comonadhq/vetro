@@ -85,6 +85,14 @@ extension KitRow where Trailing == EmptyView {
     }
 }
 
+extension View {
+    func kitRowInset() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, KitMetrics.rowInset)
+            .padding(.vertical, 10)
+    }
+}
+
 struct KitValueRow: View {
     let title: String
     let value: String

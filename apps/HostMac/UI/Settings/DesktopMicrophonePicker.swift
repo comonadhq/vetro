@@ -1,7 +1,5 @@
 import SwiftUI
 
-private let palette = KitPalette.standard
-
 @MainActor
 @Observable
 final class MicrophoneList {
@@ -44,39 +42,5 @@ struct DesktopMicrophonePicker: View {
             if let missing = shown.missing { Text(verbatim: missing.title).tag(missing.id) }
         }
         .task(id: options.input) { await list.follow() }
-    }
-}
-
-struct DesktopPhoneMicrophoneSteps: View {
-    let sound: () -> Void
-
-    var body: some View {
-        Section {
-            Text(
-                "Lock your iPhone, lay it on its side near this Mac, and choose it above. macOS connects it by itself."
-            )
-        } header: {
-            Text("Use your iPhone as the microphone")
-        } footer: {
-            Text(
-                "Both need the same Apple Account, Wi-Fi and Bluetooth. If you unlock the iPhone, it stops listening. "
-                    + "Personal Hotspot must be off. During a session, talk to Ask on the iPhone itself."
-            )
-            .foregroundStyle(palette.textSecondary.color)
-        }
-        Section {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("For calls and other Mac apps")
-                    Text(
-                        "macOS can do this. Lock your iPhone near this Mac, then choose it as the microphone in the "
-                            + "app or in System Settings."
-                    )
-                    .font(.callout).foregroundStyle(palette.textSecondary.color)
-                }
-                Spacer(minLength: 12)
-                Button("Open Sound Settings", action: sound)
-            }
-        }
     }
 }

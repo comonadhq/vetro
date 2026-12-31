@@ -72,7 +72,6 @@ struct ApprovalsPane: View {
             }
             .home(.phoneApproval)
             KitFooter(text: footer)
-            AskSection(controller: controller)
             AgentHookSection(controller: controller)
         }
     }

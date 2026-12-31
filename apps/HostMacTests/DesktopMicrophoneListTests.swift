@@ -99,10 +99,10 @@ struct DesktopMicrophoneListTests {
     @Test("The page gives the steps of Apple for an iPhone and never says to unlock it [control:desktop-mic-steps]")
     func steps() throws {
         let size = CGSize(width: 520, height: 420)
-        let page = Form { DesktopPhoneMicrophoneSteps {} }.formStyle(.grouped)
+        let page = VStack { DesktopPhoneMicrophoneSteps {} }.padding(16)
         let text = try visibleText(of: page, size: size, expecting: [
             "Lock your iPhone, lay it on its side near this Mac", "If you unlock the iPhone, it stops listening",
-            "Personal Hotspot must be off", "For calls and other Mac apps", "Open Sound Settings"
+            "Personal Hotspot must be off", "For Calls and Other Mac Apps", "Open Sound Settings"
         ])
         #expect(text.showsAll, "\(text)")
         #expect(text.lacks("Unlock the iPhone, keep"))

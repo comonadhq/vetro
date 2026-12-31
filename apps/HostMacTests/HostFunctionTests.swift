@@ -124,7 +124,7 @@ struct HostSources {
         "revokePeer(": ["DevicesPane.swift"],
         "sendTestApproval(": ["ApprovalsPane.swift"],
         "controller.turnAlerts": ["ApprovalsPane.swift"],
-        "turnAsk(": ["AskSection.swift"],
+        "turnAsk(": ["AskPane.swift"],
         "previewAgentHook(": ["AgentHookSection.swift"],
         "turnOffAgentHook(": ["AgentHookSection.swift"],
         "checkForUpdates(": ["GeneralPane.swift"],
@@ -203,7 +203,8 @@ private extension HostSettingsPane {
                 "HostCloudflareSectionView.swift", "CloudflareSetupSheet.swift"
             ]
         case .devices: ["DevicesPane.swift"]
-        case .approvals: ["ApprovalsPane.swift", "AskSection.swift", "AgentHookSection.swift"]
+        case .ask: ["AskPane.swift"]
+        case .approvals: ["ApprovalsPane.swift", "AgentHookSection.swift"]
         case .general: ["GeneralPane.swift", "BlackScreensSection.swift", "SessionEndSection.swift"]
         case .permissions: ["PermissionsPane.swift", "MicrophoneAccessRow.swift", "RemoteUnlockSection.swift"]
         }

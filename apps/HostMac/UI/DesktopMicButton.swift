@@ -38,7 +38,7 @@ struct DesktopMicButton: View {
         .accessibilityIdentifier("desktopAsk.dictate")
         .contextMenu {
             DesktopMicrophonePicker(options: mac.ask.services.preferences).pickerStyle(.inline)
-            Button("Voice Settings…") { mac.ask.services.panel.bar.page = .voice }
+            Button("Microphone and Language…") { mac.ask.services.panel.bar.page = .microphone }
         }
     }
 

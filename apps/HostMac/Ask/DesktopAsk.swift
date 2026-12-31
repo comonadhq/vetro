@@ -184,7 +184,6 @@ final class DesktopAsk {
         feedback = nil
         words = text
         if isOutOfScope(text, in: front.app.bundleID.value) { return stopOutsideSkill() }
-        let began = ContinuousClock.now
         let next = Request(front, words: text)
         request = next
         phase = .looking
@@ -199,7 +198,6 @@ final class DesktopAsk {
         await route(next, on: mac)
         guard request === next || request == nil else { return }
         keepsSkillLimits()
-        if request === next { mac.ask.services.preferences.record(began.duration(to: .now)) }
         await proceed(on: mac)
     }
 

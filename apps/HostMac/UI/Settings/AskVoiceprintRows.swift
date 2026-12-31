@@ -3,25 +3,13 @@ import SwiftUI
 
 private let palette = KitPalette.standard
 
-struct DesktopVoiceCalibrationView: View {
+struct DesktopVoiceprintRows: View {
     let mac: HostSessionController
-    let options: DesktopPreferences
-    @State private var calibrationInput = ""
 
     private var voiceprint: DesktopVoiceprint { mac.ask.services.voiceprint }
-    private var calibration: DesktopPhraseCalibration { mac.ask.services.calibration }
 
     var body: some View {
-        voiceprintSection
-        calibrationSection
-            .onDisappear {
-                voiceprint.cancelEnrollment()
-                calibration.cancel()
-            }
-    }
-
-    private var voiceprintSection: some View {
-        DisclosureGroup("Speaker verification (Destructive steps only)") {
+        DisclosureGroup("Speaker Verification") {
             Text(
                 "Optional on-device check for reversible steps under Destructive steps only. "
                     + "Voiceprints stay in the Data Protection Keychain with zero saved audio, "
@@ -63,10 +51,19 @@ struct DesktopVoiceCalibrationView: View {
                 Text(failure).font(.caption).foregroundStyle(palette.textDestructive.color)
             }
         }
+        .onDisappear { voiceprint.cancelEnrollment() }
     }
+}
 
-    private var calibrationSection: some View {
-        DisclosureGroup("Phrase calibration (3 lines)") {
+struct DesktopPhraseRows: View {
+    let mac: HostSessionController
+    let options: DesktopPreferences
+    @State private var calibrationInput = ""
+
+    private var calibration: DesktopPhraseCalibration { mac.ask.services.calibration }
+
+    var body: some View {
+        DisclosureGroup("Find Corrections With 3 Phrases") {
             Text("Improve command recognition with 3 sample phrases. Raw audio is never saved.")
                 .font(.callout)
                 .foregroundStyle(palette.textSecondary.color)
@@ -121,5 +118,6 @@ struct DesktopVoiceCalibrationView: View {
                 }
             }
         }
+        .onDisappear { calibration.cancel() }
     }
 }

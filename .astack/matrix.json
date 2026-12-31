@@ -738,7 +738,8 @@
     "apps/HostMacTests/SpokenExamplesTests.swift",
     "Tests/CoreProtocolTests/AskReadinessProtocolTests.swift",
     "apps/HostMacTests/HostAskReadinessTests.swift",
-    "apps/ClientAppleTests/AskReadinessTests.swift"
+    "apps/ClientAppleTests/AskReadinessTests.swift",
+    "apps/HostMacTests/AskPaneTests.swift"
   ],
   "links": [
     {
@@ -7562,6 +7563,29 @@
         "voice-examples-limit",
         "voice-examples-work",
         "voice-examples-none"
+      ]
+    },
+    {
+      "criterion": "MACHOME-7",
+      "controls": [
+        "ask-pane-rows",
+        "ask-pane-next-step",
+        "ask-pane-skipped-line",
+        "ask-advanced-pages"
+      ]
+    },
+    {
+      "criterion": "MACHOME-8",
+      "controls": [
+        "ask-search-old-names"
+      ]
+    },
+    {
+      "criterion": "MACHOME-9",
+      "controls": [
+        "ask-settings-fixed",
+        "ask-model-room",
+        "ask-model-warm-up"
       ]
     }
   ],

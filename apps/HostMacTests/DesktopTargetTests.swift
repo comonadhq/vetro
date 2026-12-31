@@ -20,7 +20,7 @@ struct DesktopTargetTests {
             case .noWindow: ("Click a window of the app that you want to use, then talk.", nil)
             case .terminal: ("Vetro does not work in Terminal. Click another window, then talk.", nil)
             case .settings: ("Vetro does not work in System Settings. Click another window, then talk.", nil)
-            case .excluded: ("You told Vetro to skip Letter.", .appAccess)
+            case .excluded: ("You told Vetro to skip Letter.", .skippedApps)
             case .noAccess: ("Vetro needs Accessibility to find buttons.", .access(.accessibility))
             case .oneApp: ("Vetro may not control Letter. Allow it in Accessibility.", .access(.accessibility))
             }

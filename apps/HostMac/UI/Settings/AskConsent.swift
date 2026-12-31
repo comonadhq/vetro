@@ -134,7 +134,7 @@ struct AskSetupGuide: View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Ask is on").kitType(.question).accessibilityAddTraits(.isHeader)
-                Text("Exact names need no model. You can add one in these settings.")
+                Text("Exact names need no model. You can add one in Settings, Ask, Advanced.")
                     .foregroundStyle(palette.textSecondary.color)
             }
             KitPlate {
@@ -212,7 +212,7 @@ private extension DesktopLanguageSetup.Status {
     var guideLine: String {
         switch self {
         case .checking: "Checking the speech file…"
-        case .unavailable: "Apple Speech does not know this language. Choose another one in Voice settings."
+        case .unavailable: "Apple Speech does not know this language. Choose another one in Microphone and Language."
         case let .ready(name): "\(DictationLanguages.title(of: name)) is ready. Your speech stays on this Mac."
         case let .downloading(name, percent): "Getting \(DictationLanguages.title(of: name)) from Apple… \(percent)%"
         case let .missing(name): "\(DictationLanguages.title(of: name)) needs a file from Apple."

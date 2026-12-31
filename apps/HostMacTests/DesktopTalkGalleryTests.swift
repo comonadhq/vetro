@@ -83,8 +83,8 @@ extension DesktopAskTests {
         let mac = try makeMac()
         let skills = mac.ask.services.skills
         let size = CGSize(width: 520, height: 620)
-        let page = Form { DesktopSkillRows(mac: mac, skills: skills) }.formStyle(.grouped)
-        try gallery(page, "skills", size, ["Built in", "Notes", "Finder", "Add Skill"])
+        let page = KitPage { DesktopSkillRows(mac: mac, skills: skills) }
+        try gallery(page, "skills", size, ["Built In", "Notes", "Finder"])
         let mail = try #require(SkillBook.builtIn.first { $0.id == "mail" })
         try gallery(
             DesktopSkillReview(skill: mail, add: {}, cancel: {}),
