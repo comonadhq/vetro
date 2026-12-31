@@ -88,8 +88,10 @@ struct SampleMacTests {
         let full = (0 ..< 5).reduce(SampleMac()) { mac, _ in
             mac.after(.dictatedText("one")).after(key(MacKeycodeMap.returnKey))
         }
-        #expect(full.desktop.tasks.count == SampleMac.mostTasks)
+        #expect(full.desktop.tasks.count == SampleDesktop.mostTasks)
         #expect(full.desktop.typed == "oneone")
+        #expect(full.refusals == 2)
+        #expect(SampleMac().after(key(MacKeycodeMap.space)).after(key(MacKeycodeMap.returnKey)).desktop.typed.isEmpty)
         let long = SampleMac().after(.dictatedText(String(repeating: "a", count: 390) + "end of the line"))
         #expect(long.desktop.typed.count == SampleMac.longestLine)
         #expect(long.desktop.typed.hasSuffix("end of the line"))
@@ -108,7 +110,7 @@ struct SampleMacTests {
         #expect(end.desktop.scroll > 200)
 
         let elsewhere = SampleMac().after(move(to: Self.budgetPage))
-        #expect(elsewhere.after(.scroll(deltaX: 0, deltaY: -120, isPrecise: true)).desktop.scroll == 0)
+        #expect(elsewhere.after(.scroll(deltaX: 0, deltaY: -120, isPrecise: true)).desktop.scroll == 120)
         let far = SampleMac().after(.dictatedText(String(repeating: "water the plants ", count: 23)))
         let page = SampleDesktop.Window.tripPlan.frame
         #expect(far.desktop.lastLine.upperBound - far.desktop.scroll <= page.maxY)
@@ -146,7 +148,7 @@ struct SampleMacTests {
             #expect(Set(next.desktop.order) == Set(SampleDesktop.Window.allCases), "\(step) \(event)")
             #expect(next.desktop.order.count == 3, "\(step) \(event)")
             #expect((0 ... next.desktop.longestScroll).contains(next.desktop.scroll), "\(step) \(event)")
-            #expect(next.desktop.tasks.count <= SampleMac.mostTasks, "\(step) \(event)")
+            #expect(next.desktop.tasks.count <= SampleDesktop.mostTasks, "\(step) \(event)")
             #expect(next.refusals >= mac.refusals, "\(step) \(event)")
             #expect(CGRect(origin: .zero, size: SampleDesktop.size).insetBy(dx: -1, dy: -1).contains(next.pointer))
             for window in SampleDesktop.Window.allCases {

@@ -44,6 +44,7 @@ extension WorkspaceStore {
             let audioTask = syncAudioLifecycleSynchronously()
             let focusTask: Task<Void, Never>?
             clearCovers()
+            firstScreen.sample?.follow(.active)
             if connectionState.isConnected {
                 videoRenderer.handleSceneDidBecomeActive()
                 focusTask = enqueueReconcileWorkspaceFocus(pauseReason: .sceneInactive)
@@ -98,7 +99,7 @@ extension WorkspaceStore {
             || faceIDLockController.isConfirmingPerson
             || payment.isAtTheStore
             || alerts.isAsking
-            || isMicrophoneQuestionOpen
+            || shownStore.isMicrophoneQuestionOpen
             || nearby.access == .asking
             || (pairingEntry != nil && firstScreen.isCameraQuestionDue())
     }
@@ -138,6 +139,7 @@ extension WorkspaceStore {
             coverMacs(in: targetWindows)
         }
         isSceneActive = false
+        firstScreen.sample?.follow(didEnterBackground ? .background : .inactive)
         reconcileSurfaceLaunchLifecycle(didEnterBackground: didEnterBackground)
         let audioTask = syncAudioLifecycleSynchronously()
         if didEnterBackground, connectionState.isConnected {
@@ -169,7 +171,7 @@ extension WorkspaceStore {
 
     private func coverMacs(in targetWindows: [UIWindow]?) {
         let showsMacs = !pairedHosts.isEmpty || !discoveredHosts.isEmpty || pendingTailnetPairing != nil
-        if showsMacs || pairingEntry != nil || faceIDLockController.isLockEnabled {
+        if showsMacs || firstScreen.sample != nil || pairingEntry != nil || faceIDLockController.isLockEnabled {
             installCovers(in: targetWindows, isLockPageOpen: faceIDLockController.isLocked)
         }
     }
@@ -178,8 +180,8 @@ extension WorkspaceStore {
         privacy.settleTask?.cancel()
         privacyCoverCoordinator.installCoversSynchronously(
             in: targetWindows,
-            cells: frostCells(privacyChoice.cover, zoom: Double(cursorState.zoomScale)),
-            picture: videoRenderer.displayLayer,
+            cells: frostCells(privacyChoice.cover, zoom: Double(shownStore.cursorState.zoomScale)),
+            picture: shownStore.videoRenderer.displayLayer,
             keepsFrost: isLockPageOpen
         )
     }
@@ -199,7 +201,8 @@ extension WorkspaceStore {
         hideWindowsForLock()
         productivity.photos.isPickerPresented = false
         clearHostUpdateStateForLockOrPolicy()
-        videoRenderer.blankForPrivacy()
+        shownStore.videoRenderer.blankForPrivacy()
+        firstScreen.sample?.store.closePageForLock()
     }
 
     func endBiometricPrompt(ownerApproved: Bool) {
@@ -241,7 +244,7 @@ extension WorkspaceStore {
 
     private func clearCovers() {
         privacy.settleTask?.cancel()
-        guard videoRenderer.isWaitingForPicture else {
+        guard shownStore.videoRenderer.isWaitingForPicture else {
             privacyCoverCoordinator.removeCovers()
             return
         }
@@ -254,7 +257,9 @@ extension WorkspaceStore {
 
     func waitForPicture() async {
         let end = ContinuousClock.now + .milliseconds(900)
-        while connectionState.isConnected, videoRenderer.isWaitingForPicture, !Task.isCancelled, end > .now {
+        let shown = shownStore
+        while shown.connectionState.isConnected, shown.videoRenderer.isWaitingForPicture, !Task.isCancelled,
+              end > .now {
             try? await Task.sleep(for: .milliseconds(16))
         }
     }
@@ -297,6 +302,9 @@ extension WorkspaceStore {
     func resumeAfterLockCleared() async {
         privacyCoverCoordinator.removeCovers()
         performPendingAlertActionIfReady()
+        if isSceneActive {
+            firstScreen.sample?.follow(.active)
+        }
         if connectionState.isConnected, isSceneActive {
             videoRenderer.handleSceneDidBecomeActive()
             await reconcileWorkspaceFocus(pauseReason: .sceneInactive)

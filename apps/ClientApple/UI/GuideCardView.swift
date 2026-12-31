@@ -166,13 +166,13 @@ extension PracticeStep {
         rules: PictureTouchRules
     ) -> LocalizedStringResource {
         switch (self, model) {
-        case (.move, _): "Slide one finger to move the pointer on your Mac."
+        case (.move, _): "Slide one finger to move the pointer."
         case (.click, .pointer): "Tap with one finger to click."
         case (.click, .touch): "Tap the Mac picture to click there."
         case (.scroll, .touch) where rules == .content: "Slide one finger up or down on the Mac picture to scroll."
         case (.scroll, _): "Slide two fingers up or down to scroll."
         case (.type, _) where needsKeyboard: "Pull the V button up. Type a letter."
-        case (.type, _): "Type a letter. It goes to your Mac."
+        case (.type, _): "Type a letter."
         case (.drag, .pointer): "Hold one finger still, then slide a second finger to drag."
         case (.drag, .touch) where rules == .content: "Hold the Mac picture until a ring shows, then slide to drag."
         case (.drag, .touch): "Slide one finger on the Mac picture to drag."

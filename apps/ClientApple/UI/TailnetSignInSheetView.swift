@@ -95,7 +95,11 @@ struct TailnetSignInSheetView: View {
                     }
                     content
                     KitFooter(text: """
-                    This device joins as \(nodeName). Tailscale carries the data, but it cannot read it. \
+                    Tailscale gets the name \(nodeName), the network addresses of this device and a key. \
+                    It carries the data, but it cannot read it.
+                    """)
+                    KitFooter(text: """
+                    Only Vetro uses this connection. Your other apps stay as they are. \
                     Vetro is not made by Tailscale.
                     """)
                 }

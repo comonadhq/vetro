@@ -7,55 +7,55 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro verwendet die Kamera, um Kopplungs-QR-Codes von deinem Mac zu scannen."
+            "value" : "Vetro verwendet die Kamera, um den Code zu scannen, den dein Mac beim Koppeln zeigt."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro uses the camera to scan pairing QR codes from your Mac."
+            "value" : "Vetro uses the camera to scan the code that your Mac shows when you pair it."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro usa la cámara para escanear códigos QR de enlace desde tu Mac."
+            "value" : "Vetro usa la cámara para escanear el código que tu Mac muestra cuando lo enlazas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro utilise l’appareil photo pour scanner les codes QR de jumelage depuis votre Mac."
+            "value" : "Vetro utilise l’appareil photo pour scanner le code que votre Mac affiche lors du jumelage."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro usa la fotocamera per scansionare i codici QR di abbinamento dal tuo Mac."
+            "value" : "Vetro usa la fotocamera per scansionare il codice che il tuo Mac mostra durante l’abbinamento."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VetroはMacのペアリングQRコードをスキャンするためにカメラを使用します。"
+            "value" : "Vetroは、ペアリングのときにMacに表示されるコードをスキャンするためにカメラを使用します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro는 Mac의 페어링 QR 코드를 스캔하기 위해 카메라를 사용합니다."
+            "value" : "Vetro는 페어링할 때 Mac에 표시되는 코드를 스캔하기 위해 카메라를 사용합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Vetro usa a câmera para ler códigos QR de emparelhamento do seu Mac."
+            "value" : "O Vetro usa a câmera para ler o código que o seu Mac mostra ao emparelhar."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro 使用相机扫描 Mac 上的配对二维码。"
+            "value" : "Vetro 使用相机扫描配对时 Mac 显示的二维码。"
           }
         }
       }
@@ -125,55 +125,55 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro nutzt dein WLAN, um deinen Mac zu finden und sich direkt mit ihm zu verbinden."
+            "value" : "Vetro findet deinen Mac in diesem Netzwerk und verbindet sich mit ihm, zum Beispiel um seinen Bildschirm hier zu zeigen."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro uses your Wi-Fi to find your Mac and to connect to it directly."
+            "value" : "Vetro finds your Mac on this network and connects to it, for example to show its screen here."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro usa tu red Wi-Fi para encontrar tu Mac y conectarse directamente a él."
+            "value" : "Vetro encuentra tu Mac en esta red y se conecta a él, por ejemplo para mostrar aquí su pantalla."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro utilise votre Wi-Fi pour trouver votre Mac et s’y connecter directement."
+            "value" : "Vetro trouve votre Mac sur ce réseau et s’y connecte, par exemple pour afficher son écran ici."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro usa la tua rete Wi-Fi per trovare il tuo Mac e collegarsi direttamente."
+            "value" : "Vetro trova il tuo Mac su questa rete e si collega, per esempio per mostrarne qui lo schermo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VetroはWi-Fiを使ってMacを見つけ、直接接続します。"
+            "value" : "Vetroはこのネットワーク上のMacを見つけて接続します。たとえば、Macの画面をここに表示するためです。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro는 Wi-Fi를 사용해 Mac을 찾고 직접 연결합니다."
+            "value" : "Vetro는 이 네트워크에서 Mac을 찾아 연결합니다. 예를 들어 Mac 화면을 여기에 표시합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Vetro usa seu Wi-Fi para encontrar seu Mac e se conectar diretamente a ele."
+            "value" : "O Vetro encontra o seu Mac nesta rede e se conecta a ele, por exemplo para mostrar a tela dele aqui."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro 使用你的 Wi-Fi 查找 Mac 并直接连接。"
+            "value" : "Vetro 会在此网络上查找你的 Mac 并与其连接，例如在这里显示 Mac 的屏幕。"
           }
         }
       }

@@ -247,7 +247,7 @@ final class VoiceOverUITests: XCTestCase {
         XCTAssertEqual(skip.label, "Skip Practice")
         XCTAssertGreaterThanOrEqual(skip.frame.height, Self.minTargetPoints)
         let step = app.descendants(matching: .any)["workspace.guideCard.text"]
-        XCTAssertEqual(step.label, "Slide one finger to move the pointer on your Mac.")
+        XCTAssertEqual(step.label, "Slide one finger to move the pointer.")
         XCTAssertEqual(step.value as? String, "1 of 5")
         try performStrictAudit(on: app, screen: "workspace-practice")
 

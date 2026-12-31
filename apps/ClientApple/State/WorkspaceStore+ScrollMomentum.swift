@@ -132,6 +132,14 @@ extension WorkspaceStore {
     }
 
     func resolvedReleaseFrame(for event: InputEvent, surfaceRevision: UInt64) -> WireFrame? {
+        let release = resolvedRelease(of: event, surfaceRevision: surfaceRevision)
+        guard let payload = try? SurfaceInput(surfaceRevision: surfaceRevision, event: release).encode() else {
+            return nil
+        }
+        return try? WireFrame(channel: .input, payload: payload)
+    }
+
+    func resolvedRelease(of event: InputEvent, surfaceRevision: UInt64) -> InputEvent {
         let resolvedEvent: InputEvent
         let canUseEventPosition = isEffectiveInputEnabled
             && isWorkspaceFocused
@@ -148,11 +156,6 @@ extension WorkspaceStore {
         } else {
             resolvedEvent = event
         }
-        guard let payload = try? SurfaceInput(surfaceRevision: surfaceRevision, event: resolvedEvent).encode(),
-              let frame = try? WireFrame(channel: .input, payload: payload)
-        else {
-            return nil
-        }
         switch resolvedEvent {
         case let .pointerButton(_, _, normalizedX, normalizedY),
              let .pointerMove(normalizedX, normalizedY):
@@ -160,7 +163,7 @@ extension WorkspaceStore {
         case .key, .scroll, .dictatedText, .typedText, .systemAction, .contentZoom, .device:
             break
         }
-        return frame
+        return resolvedEvent
     }
 
     func enqueueButtonReleases(_ events: [InputEvent], preferredSurfaceRevision: UInt64?) {

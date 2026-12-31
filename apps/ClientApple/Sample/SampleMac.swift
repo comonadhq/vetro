@@ -7,7 +7,6 @@ struct SampleMac: Equatable, Sendable {
         let hold: CGPoint
     }
 
-    static let mostTasks = 6
     static let longestLine = 400
     static let reachableTitle: CGFloat = 80
 
@@ -117,8 +116,7 @@ private extension SampleMac {
     }
 
     mutating func scroll(by deltaY: Float) {
-        let window = desktop.order.last { desktop.frame(of: $0).contains(pointer) }
-        guard deltaY.isFinite, window == .tripPlan else {
+        guard deltaY.isFinite else {
             return
         }
         desktop.scroll = min(max(desktop.scroll - CGFloat(deltaY), 0), desktop.longestScroll)
@@ -142,9 +140,13 @@ private extension SampleMac {
 
     mutating func keepLine() {
         let line = desktop.typed.trimmingCharacters(in: .whitespaces)
-        if !line.isEmpty, desktop.tasks.count < Self.mostTasks {
+        if line.isEmpty {
+            desktop.typed = ""
+        } else if desktop.tasks.count < SampleDesktop.mostTasks {
             desktop.tasks.append(line)
             desktop.typed = ""
+        } else {
+            refusals += 1
         }
         showLastLine()
     }

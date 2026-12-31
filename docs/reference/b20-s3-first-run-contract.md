@@ -5,7 +5,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 
 ## First screen
 
-- With no paired Mac, the Client shows one line about the same Wi-Fi and two steps (`apps/ClientApple/UI/Macs/FirstMacView.swift`). The first step opens an address on the Mac. The second step follows the setup of the Mac until it shows a code. This step also names Pair Device, because a Mac with a finished setup shows no code by itself. One button, Scan the Code, opens the scanner.
+- With no paired Mac, the Client shows one line about the same Wi-Fi and two steps (`apps/ClientApple/UI/Macs/FirstMacView.swift`). The first step opens an address on the Mac. The second step follows the setup of the Mac until it shows a code. This step also names Pair Device, because a Mac with a finished setup shows no code by itself. One button, Scan the Code, opens the scanner. A quiet button below it, Try a Sample Mac, opens a drawn Mac for a person with no Mac near them (`docs/reference/sample-mac-contract.md`).
 - On a wide iPad, the steps and the button stay together in the middle of the screen. A narrow window and the largest text sizes keep the button at the bottom.
 - The first step shows the address `vetro.comonad.co.uk/mac` as text. Send to Mac opens the share sheet of iOS with that address, for example for AirDrop (`MacSetupCard`). After Send to Mac, the step has a check mark until a Mac is paired. An action that stays on this device, such as Copy or Print, gives no check mark.
 - On a Mac, the address starts the download. On each other device, it shows a page with no guide and no source link (`apps/website/src/app/mac/page.tsx`).

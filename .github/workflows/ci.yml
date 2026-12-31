@@ -42,6 +42,9 @@ jobs:
       - name: Check the localized texts of VetroClient
         run: ./scripts/check-client-texts.py
 
+      - name: Check the texts for the App Store
+        run: ./scripts/check-store-listing.py
+
       - name: Classify the diff
         id: filter
         env:

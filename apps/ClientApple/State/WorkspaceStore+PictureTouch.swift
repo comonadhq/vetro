@@ -249,6 +249,7 @@ extension WorkspaceStore {
     }
 
     private func sendTouch(_ message: TouchMessage) {
+        answerSampleTouch(message)
         guard let transport = activeTransport,
               let payload = try? ControlMessage.touch(message).encode(),
               let frame = try? WireFrame(channel: .control, payload: payload)

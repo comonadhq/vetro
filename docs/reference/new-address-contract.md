@@ -12,8 +12,9 @@ With this function it also learns each new address inside a Session, with no sec
 - The list holds no token, no password and no key.
 - `pausedKinds` names each kind that still belongs to the Mac and has no address at this moment. Examples are a tunnel that is off, a sign-in with no connection to Tailscale and a Mac with no local network.
 - A temporary tunnel has no pause. Its name never comes back.
-- The list holds only a private address of the local network (10/8, 172.16/12 and 192.168/16). A network can give a Mac a public address of its choice. The phone would then call this address from everywhere. With such an address, the local network has a pause.
+- The list holds only a private address of the local network (10/8, 172.16/12, 192.168/16, and fc00::/7 for IPv6). A network can give a Mac a public address of its choice. The phone would then call this address from everywhere. With such an address, the local network has a pause.
 - The address of a real network interface comes before the address of a virtual one, also in the pairing code.
+- With no usable IPv4 address on Wi-Fi or Ethernet, the Mac takes an IPv6 address there (`HostNetworkAddressResolver.selectPreferredAddress`). A private one comes first, and a permanent one comes before a temporary one. A link-local address or an old one is no such address. The IPv4 address of a virtual network comes last. An IPv4 address that macOS makes only for the translation on an IPv6 network (192.0.0.0/29) does not count.
 - A named tunnel belongs to the Mac from its first start until the owner signs out (`HostCloudflareState.ownsNamedTunnel`). Sign Out is there for a tunnel of a browser sign-in and for a tunnel with a typed token. The text fields of the form do not count. When the Mac cannot read its saved tunnel, the tunnel also has a pause. After a hidden Keychain comes back, the Mac reads the tunnel again.
 
 ## What the phone does
@@ -57,6 +58,8 @@ With this function it also learns each new address inside a Session, with no sec
 - After a temporary tunnel ends, the phone keeps no address for it. It learns the next one in the next Session.
 - When the owner changes the name of a tunnel that is off, the phone keeps the old name until the new tunnel runs.
 - The phone learns nothing without a Session. A person who is away and has no working address must first come back to the network of the Mac. On cellular, the card of the Mac says so and offers a reminder. On another Wi-Fi, the page behind Use It Anywhere offers it (`docs/reference/b20-s10-first-screen-macs-contract.md`).
+- A temporary IPv6 address of a Mac can change after a day. The pairing code has the present one, and a Session teaches only a private one.
+- Nobody tried a phone and a Mac on a real network with only IPv6 (NAT64) yet. Internet Sharing on a Mac can make one.
 - Nobody walked this with a real tunnel yet. A person pairs at home, starts a tunnel, opens one Session at home and then connects over cellular data.
 
 ## Formal model
@@ -71,6 +74,7 @@ With this function it also learns each new address inside a Session, with no sec
 - Given a list with a wrong address, of another Session or of another Mac, then the phone saves nothing [criterion:NEW-ADDR-4].
 - Given an earlier app on one side or an earlier record, then pairing, Sessions and saved Macs stay as they are [criterion:NEW-ADDR-5].
 - Given a Mac with addresses of two local networks, then the first screen asks Tailscale before the older one. A wake asks both, and the reason of a failure stays correct [criterion:NEW-ADDR-6].
+- Given a Mac with only IPv6, then its pairing code has a routable address, and a phone connects to it. A Session teaches only a private address [criterion:NEW-ADDR-7].
 
 ## Tests
 
@@ -87,3 +91,4 @@ With this function it also learns each new address inside a Session, with no sec
 | NEW-ADDR-6 | `new-address-dial-order` | `Tests/TransportCoreTests/SavedHostAddressesTests.swift` |
 | NEW-ADDR-6 | `new-address-wake` | `Tests/NetworkAdaptersTests/WakeOnLANClientTests.swift` |
 | NEW-ADDR-6 | `new-address-reason` | `apps/ClientAppleTests/ClientNewAddressTests.swift` |
+| NEW-ADDR-7 | `host-ipv6-address`, `host-ipv6-learn`, `host-ipv6-connect` | `apps/HostMacTests/HostIPv6AddressTests.swift` |

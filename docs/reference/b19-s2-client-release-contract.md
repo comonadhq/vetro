@@ -39,6 +39,7 @@ The plan in `docs/plans/vetro-v1/B19.md` records the decisions of this change.
 - `apps/ClientApple/PrivacyInfo.xcprivacy` bundles into `VetroClient.app` and declares `CA92.1`, `1C8F.1`, `C617.1`, `3B52.1`, `35F9.1`, `DeviceID`, `UserID`, and zero tracking [criterion:CLIENT-PRIVACY-1].
 - Third-Party Licenses lists every linked library with verbatim licence text and zero self-build links. Automated Go and Swift tests fail on any missing dependency [criterion:CLIENT-NOTICES-1].
 - Release `VetroClient` archives exclude `ThirdPartyNoticeAudit` symbols, test bootstrap paths (`isRunningUnderTests` and `makeInMemoryStore`), and `VETRO_DISABLE_BILLING` tokens. `DEBUG` builds keep test store isolation [criterion:CLIENT-ISOLATION-1].
+- The App Store listing has all 9 languages and stays inside the limits of Apple. It links the Terms of Use and the Privacy Policy of the app. The notes for App Review have 4,000 bytes or fewer [criterion:CLIENT-LISTING-1].
 
 - `scripts/verify-client-release-archive.sh` runs in CI and archives `VetroClient` unsigned. It inspects version `1.0`, exact `PrivacyInfo.xcprivacy`, `ThirdPartyNotices.json`, `nm` symbols, Objective-C selectors, archived `dSYM` symbols, and zero web client, notice-audit, test-bootstrap, self-build, or `DEBUG` test assets.
 - The owner runs App Store Connect upload validation after merge. That step requires Apple Developer credentials and App Store Connect access.
@@ -56,6 +57,7 @@ The plan in `docs/plans/vetro-v1/B19.md` records the decisions of this change.
 | CLIENT-NOTICES-1 | `client-release-archive` | `scripts/verify-client-release-archive.sh` | "VetroClient Release archive verified" |
 | CLIENT-ISOLATION-1 | `client-release-audit-isolation` | `scripts/verify-client-release-archive.sh` | "VetroClient Release archive verified" |
 | CLIENT-ISOLATION-1 | `client-debug-test-bootstrap` | `apps/ClientAppleTests/ClientReleaseComplianceTests.swift` | "ClientAppBootstrap isolates test stores under DEBUG" |
+| CLIENT-LISTING-1 | `store-listing` | `scripts/check-store-listing.py` | "planted_faults" |
 
 ## Formal model
 

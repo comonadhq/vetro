@@ -24,6 +24,7 @@ A higher level needs no check until App Lock goes on. A lower level always needs
 - When the drawing fails, the cover is the plain page.
 - A locked Vetro uses its first cover again, so the blur does not get paler with each check.
 - The cover stays above each page that opens later in the same window.
+- The sample Mac gets the same cover as a real Mac, also with no paired Mac and with App Lock off.
 - With Reduce Transparency or Increase Contrast, the cover is the plain page.
 
 ## Lock

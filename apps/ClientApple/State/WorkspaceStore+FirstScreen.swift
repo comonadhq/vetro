@@ -37,6 +37,8 @@ struct FirstScreenRuntime {
     var arrived: VetroFunction?
     var hasSidebar = false
     var chosenMac: String?
+    var sample: SampleVisit?
+    var hasTriedSample = false
     var icons: [String: MacDeviceKind] = [:]
     var isCameraQuestionDue: @MainActor () -> Bool = {
         AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined

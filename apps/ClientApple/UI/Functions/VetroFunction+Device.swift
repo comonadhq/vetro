@@ -91,7 +91,7 @@ extension VetroFunction {
         title: "Use Tailscale",
         sentence: "Connects to your Macs from anywhere through Tailscale.",
         glyph: KitRowGlyph(systemImage: "antenna.radiowaves.left.and.right", tint: .blue),
-        words: ["Remote Access", "VPN"]
+        words: ["Remote Access"]
     )
     static let tailscaleAccount = VetroFunction(
         id: "tailscaleAccount",

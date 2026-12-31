@@ -226,7 +226,7 @@ final class HostSessionController {
         virtualDisplayManager: any VirtualDisplayProviding = PhysicalDisplayOnly(),
         windowGeometryChecker: (any LiveWindowGeometryChecking)? = SystemWindowGeometryChecker(),
         lanAddressResolver: @escaping @Sendable ()
-            -> String? = { HostNetworkAddressResolver.preferredLANIPv4Address() },
+            -> String? = { HostNetworkAddressResolver.preferredLANAddress() },
         wakeMACResolver: (@Sendable () -> [MACAddress])? = nil,
         tailnetPeerVerifier: (any TailnetPeerVerifier)? = nil,
         hostTailnet: HostTailnet? = nil,
