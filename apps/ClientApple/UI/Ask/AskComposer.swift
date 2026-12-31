@@ -125,7 +125,21 @@ struct AskComposer: View {
         .disabled(draft.isRecording)
         .accessibilityIdentifier("ask.mode")
         if textSize.isAccessibilitySize {
-            mode.pickerStyle(.menu)
+            Menu {
+                mode.pickerStyle(.inline)
+            } label: {
+                HStack(spacing: 12) {
+                    Text(guidance ? "Show Me" : "Review & Act")
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                }
+                .padding(.horizontal, KitMetrics.rowInset)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+            }
+            .disabled(draft.isRecording)
         } else {
             mode.pickerStyle(.segmented)
         }
