@@ -146,20 +146,25 @@ struct AskComposer: View {
     }
 
     private var canOnlyType: Bool {
+        let ownLanguage = draft.missingLanguage ?? store.dictationLocale.identifier(.bcp47)
         switch VoiceFile(missing: draft.missingLanguage, download: store.productivity.dictationDownload) {
-        case .missing, .loading, .failed: true
-        case .ready, nil: draft.failure == .permissionDenied
+        case .missing: return true
+        case let .loading(name, _), let .failed(name): return name == ownLanguage
+        case .ready, nil: return draft.failure == .permissionDenied
         }
     }
 
     private var hint: LocalizedStringResource {
+        if draft.phase == .finishing {
+            return "One moment…"
+        }
         if draft.isRecording {
             return voice.isHeld ? "Lift your finger to send." : "Tap the button again when you are done."
         }
         if guidance {
             return "Highlight one control without using it."
         }
-        if canOnlyType {
+        if canOnlyType || !canListen || draft.failure == .unsupportedLocale {
             return "You can type your request here."
         }
         return draft.text.isEmpty
@@ -172,6 +177,7 @@ struct AskComposer: View {
             SpokenField(
                 draft: draft,
                 prompt: guidance ? "Which control should Vetro highlight?" : "What should the Mac do?",
+                spokenPrompt: guidance ? "Which control should Vetro highlight?" : "Say what to do on this Mac.",
                 identifier: "ask.draft",
                 canListen: canListen,
                 isEditing: $isEditing
@@ -205,7 +211,7 @@ struct AskComposer: View {
         let request = draft.text
         switch Result(catching: { () throws(AskPlan.Problem) in try AskPlan(request) }) {
         case let .success(plan) where guidance && plan.steps.count != 1:
-            KitFooter(text: "Ask for one control at a time in Show Me.")
+            problemLine("Ask for one control at a time in Show Me.")
         case let .success(plan):
             KitSection(header: "Review") {
                 ForEach(plan.steps.indices, id: \.self) { index in
@@ -217,7 +223,11 @@ struct AskComposer: View {
                 }
             }
         case let .failure(problem):
-            KitFooter(text: problem.message)
+            problemLine(problem.message)
         }
+    }
+
+    private func problemLine(_ text: LocalizedStringResource) -> some View {
+        KitFooter(text: text).kitAnnouncing(text, isInitial: true)
     }
 }

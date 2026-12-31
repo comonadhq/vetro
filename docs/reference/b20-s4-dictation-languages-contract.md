@@ -37,7 +37,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 - The reason why dictation stopped shows before a download. Dismiss clears only the notice that shows.
 - App Lock closes the question. A running download continues.
 - One download runs at a time, and it holds the second place. A tap on the microphone during a download asks nothing. The row and the banner show the percent. Stop ends it at once, and late progress does nothing.
-- At the end of a download, VoiceOver says the text of the banner (`spokenDownloadEnd`). It says nothing while App Lock covers the app, and nothing into a dictation. It says the text after that.
+- At the end of a download, VoiceOver says the text of the banner (`spokenDownloadEnd`). While the list of languages is open, the text asks for no tap, because the focus is on a row there. It says nothing while App Lock covers the app, and nothing into a dictation. It says the text after that.
 - After a failure or a stop, the phone frees the place of the language. The text gives the next step.
 - In the sheet, a tap on a failed language or on the only language with no files asks again.
 - At the limit of iOS, a download frees only the places of languages that are not chosen.

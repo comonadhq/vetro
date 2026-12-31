@@ -99,7 +99,77 @@ struct CompanionTests {
         #expect(words.draft.text.isEmpty)
     }
 
-    @Test("An inactive moment keeps the field of the app and its words [control:voice-question-companion]")
+    @Test("Allow starts the microphone of this page only in an active Vetro [control:voice-question-companion]")
+    func allowStartsThePage() async throws {
+        for goesAway in [false, true] {
+            let backend = FakeDictationBackend()
+            let (store, words) = try await listeningPage(backend) { backend in
+                backend.holdMicrophoneQuestion()
+            }
+            try await waitForClientCondition(label: "the question") { backend.isMicrophoneQuestionShown }
+            await store.handleScenePhaseChange(.inactive)
+            #expect(words.canListen(on: store))
+            if goesAway { await store.handleScenePhaseChange(.background) }
+            backend.answerMicrophoneQuestion(.granted)
+            try await Task.sleep(for: .milliseconds(60))
+            #expect(backend.openedMicrophoneCount == 0)
+            await store.handleScenePhaseChange(.active)
+            if goesAway {
+                try await Task.sleep(for: .milliseconds(60))
+            } else {
+                try await waitForClientCondition(label: "the microphone") { words.draft.phase == .listening }
+            }
+            #expect(backend.openedMicrophoneCount == (goesAway ? 0 : 1))
+            await store.disconnect(reason: "test complete")
+        }
+    }
+
+    @Test("An inactive moment keeps the tentative words and says why [control:voice-companion-left]")
+    func inactiveMomentKeepsTheTentativeWords() async throws {
+        let backend = FakeDictationBackend()
+        let (store, words) = try await listeningPage(backend)
+        try await waitForClientCondition { words.draft.phase == .listening }
+        let session = try #require(backend.latestSession)
+        session.emit(.finalized("Show my calendar"))
+        session.emit(.volatile("for Friday"))
+        try await waitForClientCondition { !words.draft.partial.isEmpty }
+        await store.handleScenePhaseChange(.inactive)
+        #expect(!words.canListen(on: store))
+        words.stopListening(on: store)
+        #expect(words.draft.text == "Show my calendar for Friday")
+        #expect(words.draft.problem?.key == "You left Vetro, so it stopped listening.")
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("A password field gets no microphone and no words from this page [control:voice-companion-password]")
+    func passwordFieldGetsNothing() async throws {
+        let backend = FakeDictationBackend()
+        let (store, words) = try await listeningPage(backend)
+        try await waitForClientCondition { words.draft.phase == .listening }
+        store.handleIncomingTextFocus(TextFocus(field: 8, isOneLine: true, isPassword: true, cursor: nil))
+        #expect(store.companionField == nil && !store.canUseCompanion && !words.canListen(on: store))
+        store.insertCompanionDraft("Show my calendar", field: 8)
+        #expect(store.companion.pending == nil)
+        await store.disconnect(reason: "test complete")
+    }
+
+    private func listeningPage(
+        _ backend: FakeDictationBackend,
+        prepare: (FakeDictationBackend) -> Void = { _ in }
+    ) async throws -> (WorkspaceStore, CompanionWords) {
+        prepare(backend)
+        let store = try await makeDisplayFocusClientFixture(
+            productivityConfig: ClientProductivityConfiguration(dictationBackend: backend)
+        ).store
+        try store.handleIncomingFrontmostApp(FrontmostAppBundleID(CompanionCommand.applicationID))
+        store.handleIncomingTextFocus(TextFocus(field: 7, isOneLine: true, cursor: nil))
+        let words = CompanionWords()
+        words.fieldChanged(to: store.companionField)
+        words.touch(.tap, on: store) { store.companionField == 7 }
+        return (store, words)
+    }
+
+    @Test("An inactive moment keeps the field of the app and its words [control:voice-companion-field]")
     func inactiveMomentKeepsTheField() async throws {
         let phone = try await makeDisplayFocusClientFixture()
         let store = phone.store

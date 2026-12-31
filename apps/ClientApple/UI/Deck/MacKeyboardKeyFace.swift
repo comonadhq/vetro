@@ -232,3 +232,9 @@ struct MacKeyboardKeyCapView: View {
         return isCharacter ? min(22, size.height * 0.5) : min(15, size.height * 0.38)
     }
 }
+
+extension ClientDictationState {
+    var microphoneTint: KitTint {
+        isMicrophoneOpen ? .red : .blue
+    }
+}

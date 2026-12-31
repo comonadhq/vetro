@@ -121,7 +121,7 @@ struct MacKeyboardView: View {
             isActive: isActive,
             isPressed: touches.engine.pressedKeyIDs.contains(key.id),
             isFloating: isFloating,
-            activeTint: key.role == .dictation && store.dictationState.isMicrophoneOpen ? .red : .blue
+            activeTint: key.role == .dictation ? store.dictationState.microphoneTint : .blue
         )
         if coveredByControls {
             cap.accessibilityHidden(true)

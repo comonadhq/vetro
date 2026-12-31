@@ -152,6 +152,7 @@ final class ClientProductivityState {
 
     private(set) var isDictationActive = false
     var isAskingForMicrophone = false
+    var isMicrophoneQuestionOpen = false
     @ObservationIgnored var dictationEnd: DictationCancellationReason?
     @ObservationIgnored var dictationQuiet: Task<Void, Never>?
     @ObservationIgnored var hasDictatedWords = false
@@ -304,7 +305,7 @@ extension WorkspaceStore {
             clearClipboardPush()
             productivity.activeClipboardSyncGeneration = 0
         } else if !isSceneActive {
-            if !isMicrophoneQuestionOpen {
+            if !isAskingForMicrophone {
                 cancelDictationSynchronously(reason: .backgrounded)
             }
             productivity.activeClipboardSyncGeneration = 0

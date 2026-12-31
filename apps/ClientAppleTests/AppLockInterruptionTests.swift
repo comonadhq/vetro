@@ -20,7 +20,7 @@ enum OwnQuestion: CaseIterable {
             store.firstScreen.isCameraQuestionDue = { isOpen }
             store.pairingEntry = PairingEntry()
         case .microphone:
-            store.productivity.isAskingForMicrophone = isOpen
+            store.productivity.isMicrophoneQuestionOpen = isOpen
         }
     }
 }

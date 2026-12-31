@@ -20,7 +20,7 @@ extension WorkspaceStore {
             isEffectiveInputEnabled: isEffectiveInputEnabled,
             isSceneActive: isActiveOrAsking,
             isPrivacyLocked: faceIDLockController.shouldBlockVideoFrames,
-            isWorkspaceFocused: isWorkspaceFocused || isMicrophoneQuestionOpen,
+            isWorkspaceFocused: isWorkspaceFocused || isAskingForMicrophone,
             block: inputBlockReason,
             isPasswordField: textFocus?.isPassword == true
         )
@@ -53,7 +53,7 @@ extension WorkspaceStore {
         let sessionToken = activeSessionToken
         productivity.dictationState = .preparing
         productivity.dictationEnd = nil
-        productivity.hasDictatedWords = false
+        productivity.hasDictatedWords = productivity.hasDictatedWords && productivity.dictationJoinsNextText
 
         let startTask = Task<Void, Never> { @MainActor [weak self] in
             await self?.runDictationStart(expectedEpoch: expectedEpoch, sessionToken: sessionToken)
@@ -179,6 +179,7 @@ extension WorkspaceStore {
                 return
             }
             cancelDictationRestart()
+            productivity.dictationQuiet = nil
             await finishDictation(because: .quiet)
         }
     }
@@ -247,7 +248,7 @@ extension WorkspaceStore {
     }
 
     func cancelDictationForFocusLoss(_ pauseReason: KeyboardPauseReason) {
-        if isMicrophoneQuestionOpen, pauseReason == .sceneInactive || pauseReason == .workspaceBlurred {
+        if isAskingForMicrophone, pauseReason == .sceneInactive || pauseReason == .workspaceBlurred {
             return
         }
         let reason: DictationCancellationReason = switch pauseReason {

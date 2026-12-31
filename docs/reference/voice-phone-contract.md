@@ -8,6 +8,7 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 - `askForMicrophone` is the one place that asks iOS for the microphone. Each start uses it.
 - While the question is open, it is a question of Vetro (`privacy-level-contract.md`). The page stays sharp, and the start stays valid.
 - After Allow, Vetro waits for 2 seconds at most until the app is active and has its focus again. Then it listens with no second tap.
+- The question of Vetro ends with the answer and not with this wait. An app that stays inactive after the answer thus gets its cover, and the clock of App Lock starts.
 - The microphone never opens while the app is inactive.
 - The background, App Lock and the end of the Session stop the start.
 - After a refusal, one sentence and Open Settings show. Typing always works.
@@ -15,13 +16,14 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 ## Page for the ChatGPT app
 
 - The title is Dictate to a Mac App, and no title or button has a brand. The last line is: "Vetro is not made by OpenAI."
-- Another text field on the Mac, another Session and App Lock clear the words. An inactive moment keeps them.
+- Another text field on the Mac, another Session and App Lock clear the words. An inactive moment keeps them, also the tentative words, and the page says why the microphone closed.
+- In a password field or during Secure Input, the page has no field, no microphone and no way to send. It says why.
 
 ## Voice and an approval card
 
 - When a card opens, the microphone closes. The page says: "Answer the card by hand first. Your voice can’t approve."
 - The sentence goes away with the card. A person who only typed never sees it.
-- When a voice says yes to a card, the phone says: "Almost. Vetro needs your hand for this."
+- When a yes reaches Vetro after a card opened, the phone says: "Almost. Vetro needs your hand for this." The request stays in the field.
 
 ## Stop words
 
@@ -35,7 +37,8 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 - The microphone closes when the Mac locks, when View-Only goes on, and at each other `InputBlockReason`. The message of the block says why and gives the next step.
 - A tap on the microphone during a block opens no microphone. It shows the same message.
 - In a password field, the microphone closes. The message is: "Vetro does not listen in a password field. Type it instead." It goes away with the field.
-- `sendDictatedInput` checks the block and the password field again, as typed text does. So no spoken word goes into a password field.
+- `sendDictatedInput` checks the block and the password field again, as typed text does.
+- The phone can learn about a password field later than the last words arrive. For this reason, `handleSurfaceInput` on the Mac refuses `dictatedText` during Secure Input. Typed text and keys still pass, because a person sends them by hand. So no spoken word goes into a password field.
 - The message of an open microphone has its own kind, `openMicrophone`. It stays in reach below each other message, with Stop.
 - Red shows an open microphone and no other thing about the microphone. The key and the symbol are blue while the microphone starts or finishes.
 
@@ -55,6 +58,7 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 
 - A page shows one card for the file (`VoiceFile`). It has the name of the language, one sentence and one button.
 - The steps of the card are Download, the percent with Stop, and "English (UK) is ready. Tap to speak." After a real failure, it has Try Again.
+- The download of another language does not hide a reason, and it does not change the hint of the field.
 - Only a real failure says that a download failed.
 - The page opens no question above itself. The question of the Session stays for the microphone key (`b20-s4-dictation-languages-contract.md`).
 - At the end of a download, the microphone stays closed until a tap.
@@ -74,6 +78,9 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 
 - Each end that the person did not ask for gives one sentence (`DictationCancellationReason`). Examples are "You left Vetro, so it stopped listening." and "A page covered the Mac, so Vetro stopped listening."
 - An end with no word at all says: "Vetro heard nothing. Tap to try again."
+- Vetro shows one reason one time. A request that does not pass shows its reason below its text, and not a second time.
+- When a call also makes Vetro inactive, the reason names the call.
+- When the display of the Mac changes, Ask says: "The Mac display changed. Tap to go on."
 - A reason that needs no answer has the life of news (`phone-messages-contract.md`). A failure stays until Dismiss.
 - A sentence that asks for a tap has the button Speak, because the microphone key can be out of view.
 - The text of a request stays on the phone when the display, the front app or a block changes, and at an inactive moment. The tentative words stay too, because the person checks the request before it goes out.
@@ -103,21 +110,34 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 
 | Criterion | Control | Test file |
 |---|---|---|
+| VOICE-ASK-1 | `voice-question-ends` | `apps/ClientAppleTests/DictationSwitchTests+Ends.swift` |
 | VOICE-ASK-1 | `voice-question-key`, `voice-question-background`, `voice-question-refused` | `apps/ClientAppleTests/DictationSwitchTests+Microphone.swift` |
 | VOICE-ASK-1 | `voice-question-ask` | `apps/ClientAppleTests/AskVoiceTests.swift` |
-| VOICE-ASK-1 | `voice-question-companion`, `voice-words-companion` | `apps/ClientAppleTests/CompanionTests.swift` |
+| VOICE-ASK-1 | `voice-question-companion`, `voice-companion-field`, `voice-words-companion` | `apps/ClientAppleTests/CompanionTests.swift` |
 | VOICE-CARD-1 | `voice-card-notice` | `apps/ClientAppleTests/AskVoiceTests.swift` |
+| VOICE-CARD-1 | `voice-card-microphone` | `apps/ClientAppleTests/AskVoiceEndTests.swift` |
 | VOICE-HALT-1 | `voice-halt-request`, `voice-halt-only`, `voice-halt-stops`, `voice-halt-microphone` | `apps/ClientAppleTests/AskVoiceTests.swift` |
+| VOICE-HALT-1 | `voice-halt-open` | `apps/ClientAppleTests/AskVoiceEndTests.swift` |
 | VOICE-BLOCK-1 | `voice-block-closes`, `voice-block-password`, `voice-block-lock`, `voice-in-reach` | `apps/ClientAppleTests/DictationSwitchTests+Microphone.swift` |
+| VOICE-BLOCK-1 | `voice-password-once`, `voice-red` | `apps/ClientAppleTests/DictationSwitchTests+Ends.swift` |
+| VOICE-BLOCK-1 | `voice-companion-password` | `apps/ClientAppleTests/CompanionTests.swift` |
+| VOICE-BLOCK-1 | `input-dictation-secure` | `Tests/InputEngineTests/InputEngineLockSecurityTests.swift` |
 | VOICE-CHANGE-1 | `voice-engine-watch` | `apps/ClientAppleTests/MicrophoneWatchTests.swift` |
 | VOICE-CHANGE-1 | `voice-microphone-changed` | `apps/ClientAppleTests/DictationSwitchTests+Microphone.swift` |
 | VOICE-CHANGE-1 | `voice-microphone-changed-ask` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 | VOICE-TIME-1 | `voice-quiet-end`, `voice-finish-limit` | `apps/ClientAppleTests/DictationSwitchTests+Microphone.swift` |
 | VOICE-TIME-1 | `voice-limits-ask` | `apps/ClientAppleTests/AskVoiceTests.swift` |
+| VOICE-TIME-1 | `voice-quiet-words` | `apps/ClientAppleTests/AskVoiceEndTests.swift` |
 | VOICE-FILE-1 | `voice-file-name`, `voice-file-card`, `voice-file-download` | `apps/ClientAppleTests/AskVoiceTests.swift` |
+| VOICE-FILE-1 | `voice-file-button` | `apps/ClientAppleUITests/AskVoiceUITests.swift` |
+| VOICE-FILE-1 | `voice-ready-in-the-list`, `voice-message-buttons` | `apps/ClientAppleTests/DictationSwitchTests+Ends.swift` |
 | VOICE-FIELD-1 | `voice-touch-steps` | `apps/ClientAppleTests/MicrophoneHoldTests.swift` |
 | VOICE-FIELD-1 | `voice-real-touches` | `apps/ClientAppleUITests/AskVoiceUITests.swift` |
 | VOICE-FIELD-1 | `voice-one-microphone`, `voice-tap-and-hold`, `voice-hold-early-lift`, `voice-words-colors` | `apps/ClientAppleTests/AskVoiceTests.swift` |
+| VOICE-FIELD-1 | `voice-hint` | `apps/ClientAppleTests/AskVoiceEndTests.swift` |
+| VOICE-END-1 | `voice-end-display`, `voice-end-front-app`, `voice-end-call`, `voice-one-reason` | `apps/ClientAppleTests/AskVoiceEndTests.swift` |
+| VOICE-END-1 | `voice-switch-words` | `apps/ClientAppleTests/DictationSwitchTests+Ends.swift` |
+| VOICE-END-1 | `voice-companion-left` | `apps/ClientAppleTests/CompanionTests.swift` |
 | VOICE-END-1 | `voice-end-reason`, `voice-end-news` | `apps/ClientAppleTests/DictationSwitchTests+Microphone.swift` |
 | VOICE-END-1 | `voice-words-stay`, `voice-words-lock`, `voice-heard-nothing` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 | VOICE-TEXT-1 | `voice-purpose-text` | `apps/ClientAppleTests/AskVoiceTests.swift` |

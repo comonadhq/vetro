@@ -38,14 +38,21 @@ struct VoiceHelp: View {
         Group {
             if draft.failure == .permissionDenied {
                 RefusedMicrophoneCard()
-            } else if !draft.isRecording, let file {
-                VoiceFileCard(store: store, file: file)
-            } else if let line = notice ?? draft.problem {
-                KitFooter(text: line)
-                    .accessibilityIdentifier("voice.notice")
+            } else {
+                if !draft.isRecording, let file {
+                    VoiceFileCard(store: store, file: file)
+                }
+                if let line {
+                    KitFooter(text: line)
+                        .accessibilityIdentifier("voice.notice")
+                }
             }
         }
         .kitAnnouncing(notice ?? draft.problem)
+    }
+
+    private var line: LocalizedStringResource? {
+        notice ?? (draft.missingLanguage == nil ? draft.problem : nil)
     }
 }
 

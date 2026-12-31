@@ -86,7 +86,7 @@ When View-Only ends, the phone gets the question again. The same holds after an 
 
 - The capture on the phone needs the cancellation of the echo of the Mac sound. Only an iPhone shows if it works.
 - The device on the Mac needs a buffer that follows the clock of the phone, because the two clocks are never the same.
-- The text of the iOS question names only dictation now. It must name this use too before the capture ships.
+- The text of the iOS question names typing on the Mac and asking for a step (`voice-phone-contract.md`). It must also name the voice for Mac apps before the capture ships.
 - A person can move the controls of the gamepad on a phone on its side. The red badge then lies over a part of `Original Places` and `Done`.
 - The red badge covers a part of a message at the top. With the largest text, it hides most of the first line.
 - No person measured the delay of the voice.

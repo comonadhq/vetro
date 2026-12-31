@@ -57,7 +57,7 @@ final class ClientVoiceRemote {
         backend: (any OnDeviceDictationBackend)? = nil,
         dispatch: (@MainActor (String, Bool) -> Void)? = nil
     ) {
-        switch hold.take(touch, phase: draft.phase, isAsking: store.isMicrophoneQuestionOpen) {
+        switch hold.take(touch, phase: draft.phase, isAsking: store.isAskingForMicrophone) {
         case .start:
             startListening(on: store, guidance: guidance, isHeld: hold.isHeld, backend: backend, dispatch: dispatch)
         case .finish:
@@ -70,14 +70,23 @@ final class ClientVoiceRemote {
     }
 
     func frontAppChanged(to name: String?) {
+        let wasOpen = phase == .listening
         closeMicrophone()
-        guard !draft.text.allSatisfy(\.isWhitespace) else { return }
+        guard wasOpen || !draft.text.allSatisfy(\.isWhitespace) else { return }
         notice = name.map { "\($0) is in front now. Check your request." }
             ?? "Another app is in front now. Check your request."
     }
 
     func contextChanged(from old: AskContext, to next: AskContext) {
-        if old.isSameVisit(as: next) { closeMicrophone() } else { forget() }
+        guard old.isSameVisit(as: next) else {
+            forget()
+            return
+        }
+        closeMicrophone(saying: Self.reason(from: old, to: next))
+    }
+
+    private static func reason(from old: AskContext, to next: AskContext) -> LocalizedStringResource? {
+        old.revision != next.revision && old.blocks == next.blocks ? "The Mac display changed. Tap to go on." : nil
     }
 
     private struct ListenScope {
@@ -125,10 +134,12 @@ final class ClientVoiceRemote {
                     self.dispatchIfUnchanged(self.draft.text, scope: scope, on: store)
                 }
             },
-            ended: { [weak self] _ in
+            ended: { [weak self, weak store] _ in
                 guard let self, self.generation == scope.generation else { return }
                 self.hold.isHeld = false
-                if self.phase == .listening { self.phase = .idle }
+                guard self.phase == .listening else { return }
+                self.phase = .idle
+                if let store { self.notice = Self.reason(from: scope.context, to: store.askContext) }
             },
             transcript: { [weak self, weak store] words, final in
                 guard let self, let store, self.generation == scope.generation else { return "" }
@@ -198,10 +209,11 @@ final class ClientVoiceRemote {
     func closeMicrophone(saying reason: LocalizedStringResource? = nil) {
         guard phase == .listening else { return }
         generation &+= 1
+        let ownReason = draft.lastWordsReason?.sentence
         draft.close()
         hold.isHeld = false
         phase = .idle
-        notice = reason
+        notice = ownReason ?? reason
     }
 
     func pauseForApproval() {
@@ -255,7 +267,7 @@ final class ClientVoiceRemote {
         }
         if store.isApprovalPanelOpen || store.isApprovalPromptOpen || store.approvalCard?.phase == .asking {
             generation &+= 1
-            draft.clear()
+            draft.close()
             phase = .pausedForApproval
             notice = Self.isConsentPhrase(trimmed) ? "Almost. Vetro needs your hand for this." : Self.answerByHand
             return
@@ -269,7 +281,7 @@ final class ClientVoiceRemote {
             let plan = try AskPlan(trimmed)
             guard !guidance || (store.supportsGuidance && plan.steps.count == 1) else {
                 phase = .idle
-                notice = "Ask for one control at a time in Show Me."
+                notice = nil
                 return
             }
             lastTranscript = trimmed
@@ -279,7 +291,7 @@ final class ClientVoiceRemote {
             runDispatch(trimmed, guidance)
         } catch {
             phase = .idle
-            notice = error.message
+            notice = nil
         }
     }
 

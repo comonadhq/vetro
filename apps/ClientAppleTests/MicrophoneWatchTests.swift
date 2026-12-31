@@ -17,8 +17,10 @@ struct MicrophoneWatchTests {
         #expect(ends.withLock(\.self).isEmpty)
         center.post(name: .AVAudioEngineConfigurationChange, object: engine)
         #expect(ends.withLock(\.self) == [.microphoneChanged])
+        center.post(name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
+        #expect(ends.withLock(\.self) == [.microphoneChanged, .audioUnavailable])
         watch.stop()
         center.post(name: .AVAudioEngineConfigurationChange, object: engine)
-        #expect(ends.withLock(\.self).count == 1)
+        #expect(ends.withLock(\.self).count == 2)
     }
 }

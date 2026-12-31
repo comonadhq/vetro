@@ -192,7 +192,7 @@ extension ClientBiometricUnlockTests {
         #expect(VoiceFile(missing: en, download: .ready(de)) == .missing(en))
     }
 
-    @Test("The card names the file, and its one button starts one download [control:voice-file-download]")
+    @Test("The card names the file, its progress and its end [control:voice-file-download]")
     func cardOffersTheDownload() async throws {
         let backend = FakeDictationBackend()
         backend.setStartError(.needsDownload("en-GB"))

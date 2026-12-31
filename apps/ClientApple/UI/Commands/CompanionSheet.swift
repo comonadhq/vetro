@@ -14,10 +14,7 @@ struct CompanionSheet: View {
     private var draft: AskDraft { words.draft }
     private var key: ShortcutKeyStroke { shortcut ?? store.companionShortcut }
     private var pending: Bool { store.companion.pending != nil }
-    private var canListen: Bool {
-        store.companionField != nil && !pending && store.isActiveOrAsking && !store.isDictationInUse
-            && !store.isMicrophoneRunning
-    }
+    private var canListen: Bool { words.canListen(on: store) }
 
     var body: some View {
         Group {
@@ -34,11 +31,7 @@ struct CompanionSheet: View {
                             command(field)
                             VoiceHelp(store: store, draft: draft)
                         } else {
-                            KitFooter(
-                                text: store.canUseCompanion
-                                    ? "Tap the Skydive text box on the Mac screen, then return here to speak."
-                                    : "Share a display and allow input to use Skydive."
-                            )
+                            KitFooter(text: nextStep)
                         }
                         KitFooter(text: "Vetro is not made by OpenAI.")
                     }
@@ -55,10 +48,19 @@ struct CompanionSheet: View {
         }
         .onChange(of: store.companionField, initial: true) { words.fieldChanged(to: $1) }
         .onChange(of: store.canUseCompanion) { _, ready in if !ready { store.clearCompanion() } }
-        .onChange(of: canListen) { _, ready in if !ready { draft.cancel() } }
+        .onChange(of: canListen) { _, ready in if !ready { words.stopListening(on: store) } }
         .onChange(of: store.companion.result) { _, result in
             if result == .inserted { store.closeMenuSearch() }
         }
+    }
+
+    private var nextStep: LocalizedStringResource {
+        if store.textFocus?.isPassword == true {
+            return DictationCancellationReason.passwordField.sentence
+        }
+        return store.canUseCompanion
+            ? "Tap the Skydive text box on the Mac screen, then return here to speak."
+            : "Share a display and allow input to use Skydive."
     }
 
     private var launch: some View {
@@ -94,11 +96,12 @@ struct CompanionSheet: View {
             SpokenField(
                 draft: draft,
                 prompt: "Command",
+                spokenPrompt: "Say what to type.",
                 identifier: "companion.draft",
                 canListen: canListen,
                 isEditing: $editing
             ) { touch in
-                words.touch(touch, on: store) { store.companionField == field && !pending }
+                words.touch(touch, on: store) { store.companionField == field }
             }
             .disabled(pending)
             if !request.isEmpty, (try? AskText(request)) == nil {

@@ -15,7 +15,7 @@ final class CompanionWords {
         on store: WorkspaceStore,
         while allowed: @escaping @MainActor @Sendable () -> Bool
     ) {
-        switch hold.take(touch, phase: draft.phase, isAsking: store.isMicrophoneQuestionOpen) {
+        switch hold.take(touch, phase: draft.phase, isAsking: store.isAskingForMicrophone) {
         case .start:
             store.dismissDictationDownload()
             let context = store.askContext
@@ -23,10 +23,9 @@ final class CompanionWords {
                 with: AskingDictationInput(store: store, backend: store.dictationBackend),
                 locale: store.dictationLocale,
                 rules: .phone(store.productivityConfig.voiceClock)
-            ) { [weak store] in
-                guard let store else { return false }
-                return allowed() && store.isActiveOrAsking && store.askContext == context
-                    && !store.isDictationInUse && !store.isMicrophoneRunning
+            ) { [weak self, weak store] in
+                guard let self, let store else { return false }
+                return allowed() && self.canListen(on: store) && store.askContext == context
             }
         case .finish:
             Task { await draft.stop() }
@@ -35,6 +34,15 @@ final class CompanionWords {
         case .goOn:
             break
         }
+    }
+
+    func canListen(on store: WorkspaceStore) -> Bool {
+        store.companionField != nil && store.companion.pending == nil && store.isActiveOrAsking
+            && !store.isDictationInUse && !store.isMicrophoneRunning
+    }
+
+    func stopListening(on store: WorkspaceStore) {
+        draft.close(because: store.isActiveOrAsking ? nil : .backgrounded)
     }
 
     func fieldChanged(to next: UInt32?) {
@@ -80,7 +88,8 @@ extension WorkspaceStore {
 
     private var hasCompanion: Bool {
         negotiatedProtocolFeatures?.contains(.companion) == true && isEffectiveInputEnabled
-            && inputBlockReason == nil && readyInputSurfaceRevision != nil && focusedWindowInfo == nil
+            && inputBlockReason == nil && !needsActionOnMac && readyInputSurfaceRevision != nil && focusedWindowInfo ==
+            nil
             && !ask.isRunning && !isApprovalPromptOpen && !macUnlockState.isInProgress
     }
 

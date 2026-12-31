@@ -239,7 +239,7 @@ struct WorkspaceMessageView: View {
 
     private var dictationGlyph: (name: String, tint: KitTint) {
         guard !store.dictationState.isActive else {
-            return ("mic.fill", store.dictationState.isMicrophoneOpen ? .red : .blue)
+            return ("mic.fill", store.dictationState.microphoneTint)
         }
         guard !store.hasDictationFailed else {
             return ("mic.slash", .caution)

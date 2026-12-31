@@ -36,7 +36,10 @@ extension WorkspaceStore {
     }
 
     var canGoOnDictating: Bool {
-        dictationEnd?.asksForATap == true
+        if case .ready = productivity.dictationDownload, !dictationState.isActive, !hasDictationFailed {
+            return true
+        }
+        return dictationEnd?.asksForATap == true
     }
 
     var isMicrophoneRefused: Bool {
@@ -203,7 +206,9 @@ extension WorkspaceStore {
         guard !faceIDLockController.shouldBlockVideoFrames, !isDictationInUse, !hasDictationFailed else {
             return nil
         }
-        return productivity.dictationDownload?.endSentence
+        let download = productivity.dictationDownload
+        return productivity.isDictationSheetOpen ? download?.readySentence ?? download?.endSentence : download?
+            .endSentence
     }
 
     private func addLoadedLanguage(_ name: String, to chosen: DictationLanguages) {

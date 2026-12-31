@@ -143,6 +143,7 @@ final class AskDraft {
         guard let limit = rules.longestQuiet else { return }
         quiet = Task { [weak self, clock = rules.clock, id = generation] in
             guard await (try? clock.sleep(for: limit)) != nil, let self, self.generation == id else { return }
+            self.quiet = nil
             await self.finish(because: .quiet)
         }
     }
@@ -203,8 +204,8 @@ final class AskDraft {
     private func limitTheFinish(_ limit: Duration) -> Task<Void, Never> {
         Task { [weak self, clock = rules.clock, id = generation] in
             guard await (try? clock.sleep(for: limit)) != nil, let self, self.generation == id else { return }
-            self.failure = .ended(.lateWords)
             self.close()
+            self.failure = .ended(.lateWords)
         }
     }
 
@@ -219,7 +220,14 @@ final class AskDraft {
         failure = nil
     }
 
-    func close() {
+    var lastWordsReason: DictationCancellationReason? {
+        end.flatMap { phase == .finishing && $0.keepsLastWords ? $0 : nil }
+    }
+
+    func close(because reason: DictationCancellationReason? = nil) {
+        if isRecording, let reason {
+            failure = .ended(lastWordsReason ?? reason)
+        }
         if !partial.isEmpty {
             text += DictationLanguages.spaced(partial, after: text.last, in: language)
         }

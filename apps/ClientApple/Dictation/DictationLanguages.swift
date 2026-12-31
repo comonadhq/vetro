@@ -123,6 +123,13 @@ enum DictationDownload: Equatable, Sendable {
         }
     }
 
+    var readySentence: LocalizedStringResource? {
+        switch self {
+        case .asking, .running, .failed: nil
+        case let .ready(name): "\(DictationLanguages.title(of: name)) is ready."
+        }
+    }
+
     var endSentence: LocalizedStringResource? {
         switch self {
         case .asking, .running: nil

@@ -112,7 +112,7 @@ extension WorkspaceStore {
         if !preservesLiveOverlay {
             phoneTyping.passwordInput?.clearAndForget()
         }
-        if didEnterBackground || !isMicrophoneQuestionOpen {
+        if didEnterBackground || !isAskingForMicrophone {
             voiceRemote.closeMicrophone(saying: DictationCancellationReason.backgrounded.sentence)
         }
         faceIDLockController.handleSceneWillDeactivateOrBackground(

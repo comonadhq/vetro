@@ -711,7 +711,9 @@
     "apps/ClientAppleTests/FirstMacPageTests.swift",
     "apps/ClientAppleTests/LocalNetworkTests.swift",
     "apps/ClientAppleTests/MacAfterPlanTests.swift",
-    "apps/ClientAppleUITests/FirstRunUITests.swift"
+    "apps/ClientAppleUITests/FirstRunUITests.swift",
+    "apps/ClientAppleTests/AskVoiceEndTests.swift",
+    "apps/ClientAppleTests/DictationSwitchTests+Ends.swift"
   ],
   "links": [
     {
@@ -7119,13 +7121,16 @@
         "voice-question-refused",
         "voice-question-ask",
         "voice-question-companion",
-        "voice-words-companion"
+        "voice-words-companion",
+        "voice-question-ends",
+        "voice-companion-field"
       ]
     },
     {
       "criterion": "VOICE-CARD-1",
       "controls": [
-        "voice-card-notice"
+        "voice-card-notice",
+        "voice-card-microphone"
       ]
     },
     {
@@ -7134,7 +7139,8 @@
         "voice-halt-request",
         "voice-halt-only",
         "voice-halt-stops",
-        "voice-halt-microphone"
+        "voice-halt-microphone",
+        "voice-halt-open"
       ]
     },
     {
@@ -7143,7 +7149,11 @@
         "voice-block-closes",
         "voice-block-password",
         "voice-block-lock",
-        "voice-in-reach"
+        "voice-in-reach",
+        "voice-password-once",
+        "voice-red",
+        "voice-companion-password",
+        "input-dictation-secure"
       ]
     },
     {
@@ -7159,7 +7169,8 @@
       "controls": [
         "voice-quiet-end",
         "voice-finish-limit",
-        "voice-limits-ask"
+        "voice-limits-ask",
+        "voice-quiet-words"
       ]
     },
     {
@@ -7167,7 +7178,10 @@
       "controls": [
         "voice-file-name",
         "voice-file-card",
-        "voice-file-download"
+        "voice-file-download",
+        "voice-file-button",
+        "voice-ready-in-the-list",
+        "voice-message-buttons"
       ]
     },
     {
@@ -7178,7 +7192,8 @@
         "voice-tap-and-hold",
         "voice-hold-early-lift",
         "voice-words-colors",
-        "voice-real-touches"
+        "voice-real-touches",
+        "voice-hint"
       ]
     },
     {
@@ -7188,7 +7203,13 @@
         "voice-end-news",
         "voice-words-stay",
         "voice-words-lock",
-        "voice-heard-nothing"
+        "voice-heard-nothing",
+        "voice-end-display",
+        "voice-end-front-app",
+        "voice-end-call",
+        "voice-one-reason",
+        "voice-switch-words",
+        "voice-companion-left"
       ]
     },
     {

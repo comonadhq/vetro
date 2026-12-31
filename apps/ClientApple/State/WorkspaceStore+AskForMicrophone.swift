@@ -20,11 +20,15 @@ extension WorkspaceStore {
     private static let longestReturn = Duration.seconds(2)
 
     var isMicrophoneQuestionOpen: Bool {
+        productivity.isMicrophoneQuestionOpen && faceIDLockController.sceneState != .background
+    }
+
+    var isAskingForMicrophone: Bool {
         productivity.isAskingForMicrophone && faceIDLockController.sceneState != .background
     }
 
     var isActiveOrAsking: Bool {
-        isSceneActive || isMicrophoneQuestionOpen
+        isSceneActive || isAskingForMicrophone
     }
 
     func askForMicrophone(
@@ -39,9 +43,11 @@ extension WorkspaceStore {
         }
         productivity.isAskingForMicrophone = true
         defer { productivity.isAskingForMicrophone = false }
+        productivity.isMicrophoneQuestionOpen = true
         let answer = await backend.requestMicrophonePermission()
+        productivity.isMicrophoneQuestionOpen = false
         let end = ContinuousClock.now + Self.longestReturn
-        while !isReady(self), isMicrophoneQuestionOpen, !Task.isCancelled, end > .now {
+        while !isReady(self), isAskingForMicrophone, !Task.isCancelled, end > .now {
             try? await Task.sleep(for: .milliseconds(20))
         }
         return isReady(self) ? answer : .left

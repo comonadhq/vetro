@@ -6,6 +6,7 @@ private let palette = KitPalette.standard
 struct SpokenField: View {
     @Bindable var draft: AskDraft
     let prompt: LocalizedStringResource
+    let spokenPrompt: LocalizedStringResource
     let identifier: String
     let canListen: Bool
     var isEditing: FocusState<Bool>.Binding
@@ -42,7 +43,7 @@ struct SpokenField: View {
 
     @ViewBuilder private var words: some View {
         if draft.text.isEmpty, draft.partial.isEmpty {
-            Text(draft.phase.hint)
+            Text(draft.phase.waitingLine ?? spokenPrompt)
                 .foregroundStyle(palette.textSecondary.color)
                 .lineLimit(2 ... 5)
         } else {
@@ -61,10 +62,10 @@ struct SpokenField: View {
     }
 }
 
-private extension AskDraft.Phase {
-    var hint: LocalizedStringResource {
+extension AskDraft.Phase {
+    var waitingLine: LocalizedStringResource? {
         switch self {
-        case .idle, .listening: "Say what to do on this Mac."
+        case .idle, .listening: nil
         case .preparing: "Starting the microphone…"
         case .finishing: "One moment…"
         }
