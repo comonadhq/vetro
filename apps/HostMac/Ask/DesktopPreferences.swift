@@ -159,6 +159,7 @@ final class MacAudioInput: Sendable {
     let hints: [String]
     let names: [String]
     let name: String
+    let isPhone: Bool
     let captureAudio: Bool
     private struct Signal {
         var channel = 0
@@ -200,19 +201,23 @@ final class MacAudioInput: Sendable {
     }
 
     var silentMessage: String? {
-        switch health {
-        case let .silentHardware(device):
-            "No signal from \(device). Check mute and System Settings → Sound → Input."
-        case let .disconnected(device):
-            "\(device) stopped sending audio. Check System Settings → Sound → Input."
-        case .active, .quietRoom:
-            nil
+        guard isSilent else { return nil }
+        return isPhone ? "Your iPhone is not sending sound yet. Keep it locked and still."
+            : "No sound from \(name) yet. Is it muted?"
+    }
+
+    func isDead(for limit: Duration, at now: ContinuousClock.Instant = .now) -> Bool {
+        signal.withLock { state in
+            if .seconds(state.silence) >= limit { return true }
+            guard let last = state.lastFrameAt ?? state.configuredAt else { return false }
+            return last.duration(to: now) >= limit
         }
     }
 
     init(uid: String, echo: Bool, hints: [String] = [], names: [String] = [], captureAudio: Bool = false) {
-        name = uid.isEmpty ? "System input" :
-            DictationMicrophone.available.first(where: { $0.id == uid })?.name ?? "Selected microphone"
+        let device = uid.isEmpty ? nil : DictationMicrophone.available.first { $0.id == uid }
+        name = uid.isEmpty ? "System input" : device?.name ?? "Selected microphone"
+        isPhone = device?.isPhone ?? false
         self.hints = hints + names
         self.names = names
         self.uid = uid

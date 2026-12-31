@@ -131,7 +131,7 @@ extension DesktopAsk {
         draft.cancel()
         commands.clear()
         if filing?.stopAfterCurrentFile() != true { cancel(.stopped) }
-        talk.notice = .missed("Stopped by double Escape.")
+        talk.notice = .ended(.halted)
     }
 
     @discardableResult

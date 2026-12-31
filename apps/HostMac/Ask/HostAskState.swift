@@ -68,6 +68,7 @@ struct HostAskServices {
         desktop.endTalk()
         desktop.reset()
         desktop.talk.forgetAll()
+        desktop.talk.notice = nil
         panel.close()
     }
 

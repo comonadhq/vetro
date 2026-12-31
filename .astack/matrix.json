@@ -695,6 +695,7 @@
     "apps/HostMacTests/DesktopOpenMicrophoneTests.swift",
     "apps/HostMacTests/DesktopTargetTests.swift",
     "apps/HostMacTests/DesktopVoiceFaultTests.swift",
+    "apps/HostMacTests/DesktopVoiceEndTests.swift",
     "apps/HostMacTests/HostSetupLookTests.swift"
   ],
   "links": [
@@ -5386,7 +5387,8 @@
         "desktop-talk-front",
         "desktop-talk-split",
         "desktop-talk-pause",
-        "desktop-commander-review"
+        "desktop-commander-review",
+        "desktop-talk-between"
       ]
     },
     {
@@ -5508,6 +5510,19 @@
         "desktop-voice-file",
         "desktop-voice-settings",
         "desktop-voice-question"
+      ]
+    },
+    {
+      "criterion": "TALK-12",
+      "controls": [
+        "desktop-end-quiet",
+        "desktop-end-silent",
+        "desktop-end-iphone",
+        "desktop-end-closed",
+        "desktop-end-app",
+        "desktop-end-dictation",
+        "desktop-end-time",
+        "desktop-end-old"
       ]
     },
     {

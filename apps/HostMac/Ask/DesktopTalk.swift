@@ -95,6 +95,7 @@ final class DesktopTalk {
     }
 
     static let longestQuiet = Duration.seconds(45)
+    static let longestSilence = Duration.seconds(15)
     static let rest = Duration.milliseconds(700)
     static let speechUntrustedTail = Duration.milliseconds(3100)
 
@@ -122,6 +123,8 @@ final class DesktopTalk {
     @ObservationIgnored var hold: UUID?
     @ObservationIgnored var earFront: FrontApp?
     var asksForMicrophone = false
+    var hasListened = false
+    var longestDictation = Duration.seconds(120)
     var isSpoken = false
     var isFromVoice = false
     var isSpeakerVerified = false
@@ -229,6 +232,12 @@ final class DesktopTalk {
         changedAt.duration(to: now) >= Self.rest
     }
 
+    func hear(_ spoken: String) {
+        heard = spoken
+        lastHeard = .now
+        if notice == .sayAgain { notice = nil }
+    }
+
     func forgetPicture() {
         if notice == .noPicture { notice = nil }
     }
@@ -285,7 +294,7 @@ final class DesktopTalk {
         pendingFileChoices = []
         pendingFileChoicesComplete = true
         guideRequested = false
-        notice = nil
+        if notice?.isAboutVoice != true { notice = nil }
         clearUndoHistory()
         recentSpeech = nil
         lastSpeechEndedAt = nil

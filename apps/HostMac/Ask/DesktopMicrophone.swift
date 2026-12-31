@@ -75,6 +75,7 @@ extension DesktopAsk {
     }
 
     func dropWords() {
+        if !talk.heard.isEmpty { talk.notice = .sayAgain }
         talk.ear.cancel()
         talk.ear.text = ""
         talk.heard = ""

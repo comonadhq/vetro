@@ -18,6 +18,8 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
     private weak var desktop: DesktopAsk?
 
     func show(_ mac: HostSessionController) {
+        let talk = mac.ask.services.desktop.talk
+        if !talk.isOn, talk.notice?.isAboutVoice == true { talk.notice = nil }
         if let panel {
             expand()
             panel.orderFrontRegardless()
@@ -124,6 +126,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         desktop.talk.recorder.cancel()
         desktop.reset()
         desktop.talk.clearUndoHistory()
+        desktop.talk.notice = nil
         bar.fold()
         yieldKeyFocus()
     }
@@ -220,6 +223,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         desktop?.cancel()
         desktop?.reset()
         desktop?.talk.forgetAll()
+        desktop?.talk.notice = nil
         bar.options = false
         mark(nil)
         panel?.contentView = nil

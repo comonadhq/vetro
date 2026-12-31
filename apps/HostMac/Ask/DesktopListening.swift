@@ -76,15 +76,25 @@ extension DesktopAsk {
     func monitorVoice(_ style: DesktopPreferences.Listening, on mac: HostSessionController, front: FrontApp) {
         voiceWatch?.cancel()
         voiceWatch = Task { [weak self, weak mac] in
-            let deadline = ContinuousClock.now + .seconds(120)
+            guard let limit = self?.talk.longestDictation else { return }
+            let deadline = ContinuousClock.now + limit
             while await (try? Task.sleep(for: .milliseconds(100))) != nil {
-                guard !Task.isCancelled, let self, let mac, self.draft.isRecording else { return }
+                guard !Task.isCancelled, let self, let mac else { return }
                 guard self.availableTarget(on: mac) == front else {
                     self.draft.clear()
+                    self.talk.notice = .ended(DesktopVoiceEnd(leaving: self.target(on: mac)))
+                    return
+                }
+                guard self.draft.isRecording else { return }
+                if self.draft.phase == .listening, let end = self.deadMicrophone {
+                    self.draft.cancel()
+                    self.talk.notice = .ended(end)
                     return
                 }
                 guard style == .continuous || deadline > .now else {
+                    let end = self.waitingForWake ? DesktopVoiceEnd.wakeTime : .timeUp
                     await self.draft.stop()
+                    self.talk.notice = .ended(end)
                     return
                 }
                 guard style == .pause || style == .wake, let last = self.lastPhrase,

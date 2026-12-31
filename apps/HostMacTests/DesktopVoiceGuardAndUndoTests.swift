@@ -182,7 +182,7 @@ struct DesktopVoiceGuardAndUndoTests {
 
         #expect(desktop.handleHardwareEscape(at: t0 + .milliseconds(2000)))
         #expect(!desktop.talk.isOn && !desktop.awaitsApproval)
-        #expect(desktop.talk.notice == .missed("Stopped by double Escape."))
+        #expect(desktop.talk.notice == .ended(.halted))
     }
 
     @Test("Spoken undo reverses two distinct steps LIFO including edge scroll restore")
