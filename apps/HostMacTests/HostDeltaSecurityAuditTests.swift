@@ -313,6 +313,42 @@ struct HostDeltaSecurityAuditTests {
         try await suite.waitUntil { desktop.awaitsApproval }
         #expect(suite.windows.pressed.isEmpty && !desktop.talk.isTrusted)
     }
+
+    @Test("Surface change during biometric confirmation restores both arbiter and engine input after close")
+    func surfaceChangeDuringConfirmationRestoresArbiterAndEngineInput() async throws {
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil
+        )
+        defer { Task { await harness.stop() } }
+        let initialSurface = try await harness.awaitNextSurfaceOutcome()
+        let requestID = UUID()
+
+        try await harness.send(.biometricReconfirm(.request(requestID: requestID)))
+        try await suite.waitUntil { harness.controller.biometricReconfirm.prompt?.requestID == requestID }
+
+        let switched = try await harness.requestSurface { .selectDisplay(requestID: $0, displayID: 1) }
+        #expect(switched.surfaceRevision >= initialSurface.surfaceRevision)
+
+        let blocked = try SurfaceInput(
+            surfaceRevision: switched.surfaceRevision,
+            event: .key(scancode: 0, isDown: true, modifiers: [])
+        )
+        try await harness.client.sendFrame(WireFrame(channel: .input, payload: blocked.encode()))
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(harness.injector.count() == 0)
+
+        await harness.controller.resolveBiometricReconfirmDenial(requestID: requestID)
+        try await suite.waitUntil { !harness.controller.isRemoteInputPausedForLocalConfirmation }
+
+        let restored = try SurfaceInput(
+            surfaceRevision: switched.surfaceRevision,
+            event: .key(scancode: 0, isDown: true, modifiers: [])
+        )
+        try await harness.client.sendFrame(WireFrame(channel: .input, payload: restored.encode()))
+        try await suite.waitUntil { harness.injector.count() > 0 }
+        #expect(harness.injector.count() > 0)
+    }
 }
 
 @MainActor

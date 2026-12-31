@@ -370,9 +370,14 @@ extension HostSessionController {
         guard isHosting, let sessionID = activeSessionID, let host = sessionArbiter else {
             return
         }
-        if !isRemoteControlBlocked, hasReadySurface, accessibilityChecker.isAccessibilityTrusted() {
-            await inputEngine.setInputEnabled(true, forSession: sessionID)
+        var syncResult = SessionInputSyncResult(inputEnabled: nil, revokedSessionID: nil, revokedGrant: nil)
+        await enqueueInputPolicyUpdate(supersedesPrevious: false) { [weak self] _ in
+            guard let self, self.activeSessionID == sessionID else {
+                return
+            }
+            syncResult = await self.syncStableSessionInputState(for: sessionID, on: host)
         }
+        await finishInlineRevokedTransfer(from: syncResult, notifyClient: true)
         await publishInputBlockIfChanged(sessionID: sessionID, on: host)
     }
 
