@@ -12,6 +12,7 @@ struct CommandsSheetView: View {
 
     @FocusState private var isFieldFocused: Bool
     private enum Editor { case ask, companion }
+    private static let companionWords = String(localized: "Dictate to a Mac App") + " Skydive ChatGPT"
     @State private var editor: Editor?
 
     private var word: String {
@@ -51,7 +52,7 @@ struct CommandsSheetView: View {
                         KitRow(
                             glyph: KitRowGlyph(systemImage: "sparkle.magnifyingglass", tint: .purple),
                             title: "Ask Vetro",
-                            subtitle: store.canAsk ? "Type or dictate a task for this Mac."
+                            subtitle: store.canAsk ? "Say or type what you want on this Mac."
                                 : store.inputBlockReason.map(store.nextStep(for:)) ?? "Control is unavailable.",
                             action: { editor = .ask },
                             trailing: { KitChevron() }
@@ -63,12 +64,12 @@ struct CommandsSheetView: View {
                     askCard
                 }
                 if store.negotiatedProtocolFeatures?.contains(.companion) == true,
-                   word.isEmpty || "Skydive ChatGPT".localizedCaseInsensitiveContains(word) {
+                   word.isEmpty || Self.companionWords.localizedCaseInsensitiveContains(word) {
                     KitCard {
                         KitRow(
                             glyph: store.companionGlyph,
-                            title: "Skydive",
-                            subtitle: "Open ChatGPT on your Mac and dictate a command.",
+                            title: "Dictate to a Mac App",
+                            subtitle: "Open ChatGPT on your Mac and speak a command.",
                             action: { editor = .companion },
                             trailing: { KitChevron() }
                         )

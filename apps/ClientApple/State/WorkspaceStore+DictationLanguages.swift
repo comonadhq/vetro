@@ -10,8 +10,8 @@ extension WorkspaceStore {
     }
 
     var dictationBanner: ClientDictationBanner? {
-        if let download = productivity.dictationDownload?.banner, !dictationState.isActive, !hasDictationFailed {
-            return download
+        guard dictationState.isActive || hasDictationFailed else {
+            return productivity.dictationDownload?.banner
         }
         if dictationState == .listening(volatileText: ""), dictationLanguages.next != nil,
            let active = dictationLanguages.active {
@@ -21,7 +21,26 @@ extension WorkspaceStore {
     }
 
     var hasDictationFailed: Bool {
-        if case .failed = dictationState { true } else { false }
+        guard case let .failed(error) = dictationState else {
+            return false
+        }
+        return error != .ended(.passwordField) || textFocus?.isPassword == true
+    }
+
+    private var dictationEnd: DictationCancellationReason? {
+        if case let .failed(.ended(reason)) = dictationState { reason } else { nil }
+    }
+
+    var isDictationNews: Bool {
+        dictationEnd?.isNews == true
+    }
+
+    var canGoOnDictating: Bool {
+        dictationEnd?.asksForATap == true
+    }
+
+    var isMicrophoneRefused: Bool {
+        dictationState == .failed(.permissionDenied)
     }
 
     var isDictationBannerRunning: Bool {

@@ -103,7 +103,8 @@
     "docs/reference/leave-field-contract.md",
     "docs/reference/b06-s6-release-security-audit.md",
     "docs/reference/privacy-level-contract.md",
-    "docs/reference/screen-access-contract.md"
+    "docs/reference/screen-access-contract.md",
+    "docs/reference/voice-phone-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -695,7 +696,12 @@
     "apps/HostMacTests/HostSetupLookTests.swift",
     "apps/HostMacTests/HostSetupAfterwardsTests.swift",
     "apps/HostMacTests/HostMacPromptReturnTests.swift",
-    "apps/ClientAppleTests/ClientLateSurfaceTests.swift"
+    "apps/ClientAppleTests/ClientLateSurfaceTests.swift",
+    "apps/ClientAppleTests/DictationSwitchTests+Microphone.swift",
+    "apps/ClientAppleTests/AskVoiceTests.swift",
+    "apps/ClientAppleTests/MicrophoneWatchTests.swift",
+    "apps/ClientAppleTests/MicrophoneHoldTests.swift",
+    "apps/ClientAppleUITests/AskVoiceUITests.swift"
   ],
   "links": [
     {
@@ -7086,6 +7092,92 @@
       "controls": [
         "host-pairing-link",
         "host-pair-reach"
+      ]
+    },
+    {
+      "criterion": "VOICE-ASK-1",
+      "controls": [
+        "voice-question-key",
+        "voice-question-background",
+        "voice-question-refused",
+        "voice-question-ask",
+        "voice-question-companion",
+        "voice-words-companion"
+      ]
+    },
+    {
+      "criterion": "VOICE-CARD-1",
+      "controls": [
+        "voice-card-notice"
+      ]
+    },
+    {
+      "criterion": "VOICE-HALT-1",
+      "controls": [
+        "voice-halt-request",
+        "voice-halt-only",
+        "voice-halt-stops",
+        "voice-halt-microphone"
+      ]
+    },
+    {
+      "criterion": "VOICE-BLOCK-1",
+      "controls": [
+        "voice-block-closes",
+        "voice-block-password",
+        "voice-block-lock",
+        "voice-in-reach"
+      ]
+    },
+    {
+      "criterion": "VOICE-CHANGE-1",
+      "controls": [
+        "voice-engine-watch",
+        "voice-microphone-changed",
+        "voice-microphone-changed-ask"
+      ]
+    },
+    {
+      "criterion": "VOICE-TIME-1",
+      "controls": [
+        "voice-quiet-end",
+        "voice-finish-limit",
+        "voice-limits-ask"
+      ]
+    },
+    {
+      "criterion": "VOICE-FILE-1",
+      "controls": [
+        "voice-file-name",
+        "voice-file-card",
+        "voice-file-download"
+      ]
+    },
+    {
+      "criterion": "VOICE-FIELD-1",
+      "controls": [
+        "voice-touch-steps",
+        "voice-one-microphone",
+        "voice-tap-and-hold",
+        "voice-hold-early-lift",
+        "voice-words-colors",
+        "voice-real-touches"
+      ]
+    },
+    {
+      "criterion": "VOICE-END-1",
+      "controls": [
+        "voice-end-reason",
+        "voice-end-news",
+        "voice-words-stay",
+        "voice-words-lock",
+        "voice-heard-nothing"
+      ]
+    },
+    {
+      "criterion": "VOICE-TEXT-1",
+      "controls": [
+        "voice-purpose-text"
       ]
     }
   ],

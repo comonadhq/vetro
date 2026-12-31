@@ -26,7 +26,7 @@ struct MicrophoneBannerView: View {
 
     var body: some View {
         KitBanner {
-            KitBannerSymbol(systemImage: "mic.fill", tint: .red)
+            KitBannerSymbol(systemImage: "mic.fill")
         } message: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Self.words(for: question))

@@ -9,13 +9,15 @@ struct AskComposer: View {
     var initialRequest = ""
     @State private var guidance = false
 
-    @State private var draft = AskDraft()
     @State private var didLoadDraft = false
     @FocusState private var isEditing: Bool
     @Environment(\.dynamicTypeSize) private var textSize
 
+    private var voice: ClientVoiceRemote { store.voiceRemote }
+    private var draft: AskDraft { voice.draft }
+
     private var canListen: Bool {
-        store.canAsk && store.isSceneActive && !store.isDictationInUse && !store.isMicrophoneRunning
+        voice.canRun(on: store)
     }
 
     private var plan: AskPlan? {
@@ -32,18 +34,18 @@ struct AskComposer: View {
                     if store.supportsGuidance { modes }
                     field
                 }
-                if let problem = draft.problem { KitFooter(text: problem) }
-                if let remoteNotice = store.voiceRemote.notice { KitFooter(text: remoteNotice) }
-                if !draft.isRecording, !store.voiceRemote.isActive {
+                VoiceHelp(store: store, draft: draft, notice: voice.notice)
+                if !store.canAsk { block }
+                if !draft.isRecording {
                     if draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        if store.supportsGuidance { suggestions }
+                        if store.supportsGuidance, !canOnlyType { suggestions }
                     } else {
                         preview
                     }
                 }
             }
             .safeAreaBar(edge: .bottom, spacing: 0) {
-                if plan != nil, !store.voiceRemote.isActive {
+                if plan != nil {
                     KitPrimaryButton(
                         title: guidance ? "Show Me" : "Find This on the Screen",
                         systemImage: guidance ? "scope" : "sparkle.magnifyingglass"
@@ -61,35 +63,33 @@ struct AskComposer: View {
         .onAppear {
             guard !didLoadDraft else { return }
             didLoadDraft = true
-            draft.text = initialRequest
-            isEditing = initialRequest.isEmpty
+            voice.open(with: initialRequest)
+            isEditing = initialRequest.isEmpty && store.screenState.hasHardwareKeyboard
         }
-        .onDisappear {
-            draft.cancel()
-            store.voiceRemote.cancelListening()
-        }
+        .onDisappear { voice.cancelListening() }
         .onChange(of: canListen) { _, ready in
-            if !ready {
-                draft.cancel()
-                store.voiceRemote.cancelListening()
-            }
+            if !ready { voice.closeMicrophone() }
         }
-        .onChange(of: store.askContext) {
-            draft.clear()
-            store.voiceRemote.cancelListening()
-        }
-        .onChange(of: store.frontmostAppBundleID) {
-            draft.clear()
-            store.voiceRemote.cancelListening()
-        }
+        .onChange(of: store.askContext) { voice.contextChanged(from: $0, to: $1) }
+        .onChange(of: store.frontmostAppBundleID) { voice.frontAppChanged(to: app?.name) }
         .onChange(of: store.supportsGuidance) { _, supported in
-            if guidance, !supported {
-                draft.clear()
-                store.voiceRemote.cancelListening()
-            }
+            if !supported { guidance = false }
         }
-        .onChange(of: guidance) {
-            store.voiceRemote.cancelListening()
+        .onChange(of: guidance) { voice.closeMicrophone() }
+    }
+
+    @ViewBuilder private var block: some View {
+        if let reason = store.inputBlockReason {
+            KitCard {
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: reason.systemImage, tint: .caution),
+                    title: reason.title,
+                    subtitle: store.nextStep(for: reason),
+                    trailing: { EmptyView() }
+                )
+            }
+        } else {
+            KitFooter(text: "\(store.macDisplayName) takes no requests now.")
         }
     }
 
@@ -114,11 +114,7 @@ struct AskComposer: View {
     private var app: MacAppArtwork? {
         guard !store.hidesWindowNames, !store.faceIDLockController.shouldBlockVideoFrames, store.canAsk,
               let bundle = store.frontmostAppBundleID?.value else { return nil }
-        let key = store.activeConnectedHostPublicKeyHex
-        let recent = key.flatMap { store.firstScreen.windows[$0] }
-        let name = targetApp ?? recent?.all.first { $0.bundleID == bundle }?.appName
-            ?? store.shownWindows.first { $0.window.bundleID == bundle }?.window.applicationName
-        return name.map { store.artwork(name: $0, bundle: bundle) }
+        return (targetApp ?? store.nameOfTheFrontApp).map { store.artwork(name: $0, bundle: bundle) }
     }
 
     @ViewBuilder private var modes: some View {
@@ -126,47 +122,62 @@ struct AskComposer: View {
             Label("Review & Act", systemImage: "checkmark.shield").tag(false)
             Label("Show Me", systemImage: "scope").tag(true)
         }
-        .disabled(store.voiceRemote.phase == .listening)
+        .disabled(draft.isRecording)
         .accessibilityIdentifier("ask.mode")
         if textSize.isAccessibilitySize {
-            mode.pickerStyle(.menu)
+            Menu {
+                mode.pickerStyle(.inline)
+            } label: {
+                HStack(spacing: 12) {
+                    Text(guidance ? "Show Me" : "Review & Act")
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                }
+                .padding(.horizontal, KitMetrics.rowInset)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+            }
+            .disabled(draft.isRecording)
         } else {
             mode.pickerStyle(.segmented)
         }
     }
 
+    private var canOnlyType: Bool {
+        switch VoiceFile(missing: draft.missingLanguage, download: store.productivity.dictationDownload) {
+        case .missing, .loading, .failed: true
+        case .ready, nil: draft.failure == .permissionDenied
+        }
+    }
+
+    private var hint: LocalizedStringResource {
+        if draft.isRecording {
+            return voice.isHeld ? "Lift your finger to send." : "Tap the button again when you are done."
+        }
+        if guidance {
+            return "Highlight one control without using it."
+        }
+        if canOnlyType {
+            return "You can type your request here."
+        }
+        return draft.text.isEmpty
+            ? "Tap the microphone and speak. Or hold it, speak and lift your finger to send."
+            : "Separate steps with “then”. You review each action before it runs."
+    }
+
     private var field: some View {
-        KitSection(
-            footer: guidance
-                ? "Highlight one control without using it."
-                : "Separate steps with “then”. You review each action before it runs."
-        ) {
-            TextField(
-                guidance ? "Which control should Vetro highlight?" : "What should the Mac do?",
-                text: $draft.text,
-                axis: .vertical
-            )
-            .focused($isEditing)
-            .disabled(draft.isRecording)
-            .lineLimit(2 ... 5)
-            .padding(KitMetrics.rowInset)
-            .accessibilityIdentifier("ask.draft")
-            DraftDictation(
-                store: store,
+        KitSection(footer: hint) {
+            SpokenField(
                 draft: draft,
-                canListen: canListen && !store.voiceRemote.isActive,
-                allowed: { store.canAsk },
-                resignFocus: { isEditing = false }
-            )
-            .accessibilityIdentifier("ask.dictate")
-            VoiceRemoteRow(
-                store: store,
-                guidance: guidance,
-                canStart: canListen && !draft.isRecording,
-                resignFocus: { isEditing = false },
-                start: start
-            )
-            .accessibilityIdentifier("ask.voiceRemote")
+                prompt: guidance ? "Which control should Vetro highlight?" : "What should the Mac do?",
+                identifier: "ask.draft",
+                canListen: canListen,
+                isEditing: $isEditing
+            ) { touch in
+                voice.touch(touch, on: store, guidance: guidance, dispatch: start)
+            }
         }
     }
 
@@ -208,93 +219,5 @@ struct AskComposer: View {
         case let .failure(problem):
             KitFooter(text: problem.message)
         }
-    }
-}
-
-struct DraftDictation: View {
-    let store: WorkspaceStore
-    let draft: AskDraft
-    let canListen: Bool
-    let allowed: @MainActor @Sendable () -> Bool
-    let resignFocus: () -> Void
-
-    private var title: LocalizedStringResource {
-        switch draft.phase {
-        case .idle: "Start Dictation"
-        case .preparing: "Cancel Dictation"
-        case .listening: "Stop Dictation"
-        case .finishing: "Finishing dictation…"
-        }
-    }
-
-    var body: some View {
-        let active = draft.isRecording
-        return KitRow(
-            glyph: KitRowGlyph(systemImage: active ? "stop.fill" : "mic.fill", tint: .blue),
-            title: title,
-            verbatimSubtitle: draft.partial.isEmpty ? nil : draft.partial,
-            action: {
-                if active {
-                    Task { await draft.stop() }
-                } else {
-                    resignFocus()
-                    let context = store.askContext
-                    draft.start(with: store.dictationBackend, locale: store.dictationLocale) { [weak store = store] in
-                        guard let store else { return false }
-                        return allowed() && store.isSceneActive && store.askContext == context
-                            && !store.isDictationInUse && !store.isMicrophoneRunning
-                    }
-                }
-            },
-            trailing: {
-                if draft.phase == .preparing || draft.phase == .finishing {
-                    ProgressView()
-                } else if active {
-                    Image(systemName: "waveform")
-                }
-            }
-        )
-        .disabled(!canListen || draft.phase == .finishing)
-    }
-}
-
-private struct VoiceRemoteRow: View {
-    let store: WorkspaceStore
-    let guidance: Bool
-    let canStart: Bool
-    let resignFocus: () -> Void
-    let start: @MainActor (String, Bool) -> Void
-
-    private var remote: ClientVoiceRemote { store.voiceRemote }
-
-    private var title: LocalizedStringResource {
-        if remote.draft.phase == .finishing { return "Sending Voice Request…" }
-        if remote.isActive { return "Send Voice Request" }
-        return "Voice Remote"
-    }
-
-    var body: some View {
-        let active = remote.isActive
-        return KitRow(
-            glyph: KitRowGlyph(systemImage: active ? "waveform.circle.fill" : "mic.badge.plus", tint: .purple),
-            title: title,
-            verbatimSubtitle: remote.draft.partial.isEmpty ? nil : remote.draft.partial,
-            action: {
-                if active {
-                    Task { await remote.finishListening() }
-                } else {
-                    resignFocus()
-                    remote.startListening(on: store, guidance: guidance, dispatch: start)
-                }
-            },
-            trailing: {
-                if remote.draft.phase == .preparing || remote.draft.phase == .finishing {
-                    ProgressView()
-                } else if active {
-                    Image(systemName: "waveform")
-                }
-            }
-        )
-        .disabled((!active && (!canStart || !remote.canRun(on: store))) || remote.draft.phase == .finishing)
     }
 }

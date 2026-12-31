@@ -244,7 +244,7 @@ extension DictationBackendError {
         case let .needsDownload(name): "Download dictation for \(DictationLanguages.title(of: name))."
         case .onDeviceAssetUnavailable: "Check your speech model and language in Ask settings."
         case .audioEngineFailed: "Check your microphone in System Settings → Sound → Input."
-        case .analyzerFailed: "Dictation stopped. Try again or type your request."
+        case .analyzerFailed, .ended: "Dictation stopped. Try again or type your request."
         }
     }
 }

@@ -81,7 +81,7 @@ extension VetroFunction {
         place: .macKeyboard,
         title: "Dictation",
         sentence: "Types what you say on the Mac.",
-        glyph: KitRowGlyph(systemImage: "mic.fill", tint: .red),
+        glyph: KitRowGlyph(systemImage: "mic.fill", tint: .blue),
         words: ["Microphone"],
         need: .typing
     )

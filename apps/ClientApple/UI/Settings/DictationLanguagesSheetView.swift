@@ -149,7 +149,7 @@ struct DictationDownloadQuestion: ViewModifier {
             Button("Download") { store.downloadDictationLanguage(name) }
             Button("Not Now", role: .cancel) {}
         } message: { _ in
-            Text("Dictation needs speech files from Apple. Your speech stays on this device.")
+            Text(VoiceFile.reason)
         }
     }
 }

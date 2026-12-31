@@ -6,6 +6,7 @@ import Synchronization
 enum DictationPermissionStatus: Equatable, Sendable {
     case granted
     case microphoneDenied
+    case left
 }
 
 enum DictationStreamEvent: Equatable, Sendable {
@@ -22,6 +23,7 @@ enum DictationBackendError: Error, Equatable, Sendable {
     case onDeviceAssetUnavailable
     case audioEngineFailed(String)
     case analyzerFailed(String)
+    case ended(DictationCancellationReason)
 
     var userMessage: LocalizedStringResource {
         #if os(macOS)
@@ -31,17 +33,19 @@ enum DictationBackendError: Error, Equatable, Sendable {
             case .cancelled:
                 ""
             case .permissionDenied:
-                "Vetro needs the microphone for dictation. Allow Microphone for Vetro in the Settings app."
+                "Vetro can’t hear you. Allow Microphone in Settings."
             case .unsupportedLocale:
                 "Dictation does not know your language. Choose one in Settings, Keyboard & Trackpad."
             case let .needsDownload(name):
-                "\(DictationLanguages.title(of: name)) did not download. Check the network and try again."
+                "\(DictationLanguages.title(of: name)) needs a download."
             case .onDeviceAssetUnavailable:
                 "Dictation is not ready on this device. Connect to Wi-Fi, then try again later."
             case .audioEngineFailed:
                 "This device could not use the microphone. Close other apps that record, then try again."
             case .analyzerFailed:
                 "Dictation stopped. Tap the microphone to start again."
+            case let .ended(reason):
+                reason.sentence
             }
         #endif
     }
@@ -62,6 +66,7 @@ protocol DictationInput: Sendable {
 }
 
 protocol OnDeviceDictationBackend: DictationInput {
+    var isMicrophoneUndecided: Bool { get }
     func catalog() async -> DictationCatalog
     func download(
         _ name: String,
@@ -101,9 +106,10 @@ private final class SpeechAnalyzerDictationSession: DictationTranscribingSession
     private let inputContinuation: AsyncStream<AnalyzerInput>.Continuation
     private let analyzer: SpeechAnalyzer
     private let audioBox: DictationAudioEngineBox
-    private let observerBox = NotificationTokenListBox()
+    private var watch: MicrophoneWatch?
     private let stateLock = Mutex(())
-    private var isEnded = false
+    private enum Stage { case live, finishing, ended }
+    private var stage = Stage.live
     private var resultsTask: Task<Void, Never>?
 
     init(
@@ -118,7 +124,9 @@ private final class SpeechAnalyzerDictationSession: DictationTranscribingSession
         let (stream, continuation) = AsyncStream.makeStream(of: DictationStreamEvent.self)
         events = stream
         outputContinuation = continuation
-        installAudioSessionObservers()
+        watch = MicrophoneWatch(audioBox) { [weak self] reason in
+            self?.microphoneEnded(reason)
+        }
         resultsTask = Task { [weak self] in
             await self?.consumeResults(from: transcriber)
         }
@@ -126,14 +134,14 @@ private final class SpeechAnalyzerDictationSession: DictationTranscribingSession
 
     func finishGracefully() async {
         let shouldFinish = stateLock.withLock { _ -> Bool in
-            guard !isEnded else { return false }
-            isEnded = true
+            guard stage == .live else { return false }
+            stage = .finishing
             return true
         }
         guard shouldFinish else {
             return
         }
-        observerBox.clear()
+        watch?.stop()
         audioBox.stop()
         inputContinuation.finish()
         try? await analyzer.finalizeAndFinishThroughEndOfInput()
@@ -144,14 +152,14 @@ private final class SpeechAnalyzerDictationSession: DictationTranscribingSession
 
     func cancelImmediately() async {
         let shouldCancel = stateLock.withLock { _ -> Bool in
-            guard !isEnded else { return false }
-            isEnded = true
+            guard stage != .ended else { return false }
+            stage = .ended
             return true
         }
         guard shouldCancel else {
             return
         }
-        observerBox.clear()
+        watch?.stop()
         audioBox.stop()
         inputContinuation.finish()
         let task = stateLock.withLock { _ -> Task<Void, Never>? in
@@ -183,58 +191,26 @@ private final class SpeechAnalyzerDictationSession: DictationTranscribingSession
                 }
             }
         } catch {
-            let ended = stateLock.withLock { _ in isEnded }
-            if !ended {
+            let isLive = stateLock.withLock { _ in stage == .live }
+            if isLive {
                 outputContinuation.yield(.interrupted(.audioUnavailable))
             }
         }
         outputContinuation.finish()
     }
 
-    private func installAudioSessionObservers() {
-        let center = NotificationCenter.default
-        #if os(macOS)
-            let token = center.addObserver(
-                forName: .AVAudioEngineConfigurationChange,
-                object: nil,
-                queue: nil
-            ) { [weak self] notice in
-                guard let self, self.audioBox.owns(notice.object) else { return }
-                self.handleSystemInterruption(.audioUnavailable)
-            }
-            observerBox.store([token])
-        #else
-            let interruptToken = center.addObserver(
-                forName: AVAudioSession.didBecomeInactiveNotification,
-                object: nil,
-                queue: nil
-            ) { [weak self] notification in
-                let key = AVAudioSession.deactivationContextKey
-                let context = notification.userInfo?[key] as? AVAudioSession.DeactivationContext
-                guard context?.source == .system else {
-                    return
-                }
-                self?.handleSystemInterruption(.audioUnavailable)
-            }
-            let resetToken = center.addObserver(
-                forName: AVAudioSession.mediaServicesWereResetNotification,
-                object: nil,
-                queue: nil
-            ) { [weak self] _ in
-                self?.handleSystemInterruption(.audioUnavailable)
-            }
-            observerBox.store([interruptToken, resetToken])
-        #endif
-    }
-
-    private func handleSystemInterruption(_ reason: DictationCancellationReason) {
-        let active = stateLock.withLock { _ in !isEnded }
-        guard active else {
+    private func microphoneEnded(_ reason: DictationCancellationReason) {
+        let isLive = stateLock.withLock { _ in stage == .live }
+        guard isLive else {
             return
         }
         outputContinuation.yield(.interrupted(reason))
         Task { [weak self] in
-            await self?.cancelImmediately()
+            if reason.keepsLastWords {
+                self?.audioBox.stop()
+            } else {
+                await self?.cancelImmediately()
+            }
         }
     }
 }
@@ -254,6 +230,10 @@ struct SpeechAnalyzerDictationBackend: OnDeviceDictationBackend {
             self.audioSessionCoordinator = audioSessionCoordinator
         }
     #endif
+
+    var isMicrophoneUndecided: Bool {
+        AVAudioApplication.shared.recordPermission == .undetermined
+    }
 
     func requestMicrophonePermission() async -> DictationPermissionStatus {
         switch AVAudioApplication.shared.recordPermission {

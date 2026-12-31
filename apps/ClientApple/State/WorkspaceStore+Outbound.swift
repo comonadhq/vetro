@@ -319,6 +319,8 @@ extension WorkspaceStore {
         over transport: any ClientTransportSession
     ) async {
         guard productivity.dictationEpoch == dictationEpoch,
+              inputBlockReason == nil,
+              textFocus?.isPassword != true,
               shouldSendOrdinaryInput(event, revision: surfaceRevision, scrollTag: .none)
         else {
             return

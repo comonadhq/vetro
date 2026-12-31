@@ -180,6 +180,7 @@ struct MacKeyboardKeyCapView: View {
     let isActive: Bool
     let isPressed: Bool
     let isFloating: Bool
+    var activeTint = KitTint.blue
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -221,7 +222,7 @@ struct MacKeyboardKeyCapView: View {
             return isPressed ? DeckPalette.pressedClickKey.color : DeckPalette.clickKey.color
         }
         if isActive {
-            return KitTint.blue.color
+            return activeTint.color
         }
         return face.isSpecial != isPressed ? DeckPalette.specialKey.color : DeckPalette.key.color
     }

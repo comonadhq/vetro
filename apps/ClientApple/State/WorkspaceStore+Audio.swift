@@ -22,6 +22,7 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
     let quitAnswerLimit: Duration
     let displaySettleTime: Duration
     let voiceCapture: (any VoiceCapturing)?
+    let voiceClock: any Clock<Duration>
     let microphoneBadge: any MicrophoneBadgeShowing
 
     init(
@@ -44,6 +45,7 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         quitAnswerLimit: Duration = .seconds(15),
         displaySettleTime: Duration = .milliseconds(300),
         voiceCapture: (any VoiceCapturing)? = nil,
+        voiceClock: any Clock<Duration> = ContinuousClock(),
         microphoneBadge: any MicrophoneBadgeShowing = MicrophoneBadgeWindow()
     ) {
         self.audioLeaseInterval = audioLeaseInterval
@@ -65,6 +67,7 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         self.quitAnswerLimit = quitAnswerLimit
         self.displaySettleTime = displaySettleTime
         self.voiceCapture = voiceCapture
+        self.voiceClock = voiceClock
         self.microphoneBadge = microphoneBadge
     }
 }
@@ -148,6 +151,10 @@ final class ClientProductivityState {
     }
 
     private(set) var isDictationActive = false
+    var isAskingForMicrophone = false
+    @ObservationIgnored var dictationEnd: DictationCancellationReason?
+    @ObservationIgnored var dictationQuiet: Task<Void, Never>?
+    @ObservationIgnored var hasDictatedWords = false
     @ObservationIgnored var dictationEpoch: UInt64 = 0
     @ObservationIgnored var activeDictationSession: (any DictationTranscribingSession)?
     @ObservationIgnored var dictationStartTask: Task<Void, Never>?
@@ -297,7 +304,9 @@ extension WorkspaceStore {
             clearClipboardPush()
             productivity.activeClipboardSyncGeneration = 0
         } else if !isSceneActive {
-            cancelDictationSynchronously(reason: .backgrounded)
+            if !isMicrophoneQuestionOpen {
+                cancelDictationSynchronously(reason: .backgrounded)
+            }
             productivity.activeClipboardSyncGeneration = 0
         }
         guard connectionState.isConnected, let transport = activeTransport else {

@@ -168,7 +168,7 @@ extension VetroFunction {
         place: .settings(.keyboardTrackpad),
         title: "Dictation Languages",
         sentence: "Choose one or two languages for the microphone key.",
-        glyph: KitRowGlyph(systemImage: "mic", tint: .red),
+        glyph: KitRowGlyph(systemImage: "mic", tint: .blue),
         words: ["Microphone"]
     )
     static let automaticKeyboard = VetroFunction(

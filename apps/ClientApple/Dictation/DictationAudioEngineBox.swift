@@ -77,17 +77,18 @@ final class DictationAudioEngineBox: @unchecked Sendable {
     private var engine: AVAudioEngine?
     #if os(macOS)
         var microphone: MacAudioInput?
-
-        func owns(_ object: Any?) -> Bool {
-            guard let candidate = object as? AVAudioEngine else { return false }
-            return lock.withLock { _ in engine === candidate }
-        }
     #endif
     private var hasTap = false
     private var recordingLeaseID: UUID?
 
-    init(coordinator: (any DictationRecordingLease)?) {
+    init(coordinator: (any DictationRecordingLease)?, engine: AVAudioEngine? = nil) {
         self.coordinator = coordinator
+        self.engine = engine
+    }
+
+    func owns(_ object: Any?) -> Bool {
+        guard let candidate = object as? AVAudioEngine else { return false }
+        return lock.withLock { _ in engine === candidate }
     }
 
     func start(

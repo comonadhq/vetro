@@ -70,6 +70,19 @@ extension WorkspaceStore {
             && inputBlockReason == nil && !needsActionOnMac
     }
 
+    var nameOfTheFrontApp: String? {
+        guard !hidesWindowNames, let bundle = frontmostAppBundleID?.value else {
+            return nil
+        }
+        let recent = activeConnectedHostPublicKeyHex.flatMap { firstScreen.windows[$0] }
+        return recent?.all.first { $0.bundleID == bundle }?.appName
+            ?? shownWindows.first { $0.window.bundleID == bundle }?.window.applicationName
+    }
+
+    var hasOpenAskWork: Bool {
+        ask.isRunning || ask.checkTask != nil || ask.nextStep != nil
+    }
+
     var visibleAsk: ClientAsk? {
         guard ask.id != nil || ask.problem != nil, !faceIDLockController.shouldBlockVideoFrames else {
             return nil
@@ -298,7 +311,6 @@ extension WorkspaceStore {
 
     func openAskedStep(_ request: ApprovalRequest) {
         if case .askStep = request.subject, ask.isRunning {
-            voiceRemote.pauseForApproval()
             openApproval(request.id, closingPages: true)
         }
     }
@@ -312,8 +324,10 @@ extension WorkspaceStore {
 
     func handleConnectionStateDidSet(wasConnected: Bool) {
         pauseMicrophoneIfHidden()
-        if !connectionState.isConnected || !connectionState.isHostInputEnabled {
-            voiceRemote.stopForBoundary()
+        if !connectionState.isConnected {
+            voiceRemote.forget()
+        } else if !connectionState.isHostInputEnabled {
+            voiceRemote.closeMicrophone()
         }
         refreshConnectionActivity()
         if wasConnected != connectionState.isConnected {
@@ -322,7 +336,7 @@ extension WorkspaceStore {
     }
 
     func endAskOfSession() {
-        voiceRemote.stopForBoundary()
+        voiceRemote.forget()
         discardLaterSteps()
         if let check = ask.checkTask {
             check.cancel()

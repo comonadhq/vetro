@@ -7,7 +7,7 @@ import UIKit
 @testable import VetroClient
 
 enum OwnQuestion: CaseIterable {
-    case payment, notifications, camera
+    case payment, notifications, camera, microphone
 
     @MainActor
     func ask(_ store: WorkspaceStore, _ isOpen: Bool) {
@@ -19,6 +19,8 @@ enum OwnQuestion: CaseIterable {
         case .camera:
             store.firstScreen.isCameraQuestionDue = { isOpen }
             store.pairingEntry = PairingEntry()
+        case .microphone:
+            store.productivity.isAskingForMicrophone = isOpen
         }
     }
 }

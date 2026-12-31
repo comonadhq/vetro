@@ -78,7 +78,7 @@ extension WorkspaceStore {
         if reason != nil {
             screenState.blockCount += 1
             discardLaterSteps()
-            voiceRemote.stopForBoundary()
+            closeMicrophoneIfBlocked()
             closeManualPasswordInput()
         }
         if blockOfThePointer != nil {

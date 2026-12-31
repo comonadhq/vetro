@@ -98,6 +98,7 @@ extension WorkspaceStore {
             || faceIDLockController.isConfirmingPerson
             || payment.isAtTheStore
             || alerts.isAsking
+            || isMicrophoneQuestionOpen
             || (pairingEntry != nil && firstScreen.isCameraQuestionDue())
     }
 
@@ -111,7 +112,9 @@ extension WorkspaceStore {
         if !preservesLiveOverlay {
             phoneTyping.passwordInput?.clearAndForget()
         }
-        voiceRemote.stopForBoundary()
+        if didEnterBackground || !isMicrophoneQuestionOpen {
+            voiceRemote.closeMicrophone(saying: DictationCancellationReason.backgrounded.sentence)
+        }
         faceIDLockController.handleSceneWillDeactivateOrBackground(
             isBackground: didEnterBackground,
             isQuestionOpen: isQuestionOpen
@@ -182,6 +185,7 @@ extension WorkspaceStore {
 
     private func hideSessionForLock(in targetWindows: [UIWindow]?) {
         installCovers(in: targetWindows)
+        voiceRemote.forget()
         discardLaterSteps()
         stopWaitingForPlace()
         firstScreen.arrived = nil

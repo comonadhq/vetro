@@ -1,5 +1,65 @@
 import CoreProtocol
 import Foundation
+import Observation
+
+@MainActor
+@Observable
+final class CompanionWords {
+    let draft = AskDraft()
+    private var hold = MicrophoneHold()
+    private var field: UInt32?
+    private var context: AskContext?
+
+    func touch(
+        _ touch: MicrophoneTouch,
+        on store: WorkspaceStore,
+        while allowed: @escaping @MainActor @Sendable () -> Bool
+    ) {
+        switch hold.take(touch, phase: draft.phase, isAsking: store.isMicrophoneQuestionOpen) {
+        case .start:
+            store.dismissDictationDownload()
+            let context = store.askContext
+            draft.start(
+                with: AskingDictationInput(store: store, backend: store.dictationBackend),
+                locale: store.dictationLocale,
+                rules: .phone(store.productivityConfig.voiceClock)
+            ) { [weak store] in
+                guard let store else { return false }
+                return allowed() && store.isActiveOrAsking && store.askContext == context
+                    && !store.isDictationInUse && !store.isMicrophoneRunning
+            }
+        case .finish:
+            Task { await draft.stop() }
+        case .giveUp:
+            draft.close()
+        case .goOn:
+            break
+        }
+    }
+
+    func fieldChanged(to next: UInt32?) {
+        guard let next else {
+            draft.close()
+            return
+        }
+        if let field, field != next {
+            forget()
+        }
+        field = next
+    }
+
+    func contextChanged(to next: AskContext) {
+        if let context, !context.isSameVisit(as: next) {
+            forget()
+        }
+        context = next
+    }
+
+    func forget() {
+        draft.clear()
+        field = nil
+    }
+}
 
 struct ClientCompanion {
     var pending: UUID?
@@ -15,13 +75,17 @@ struct ClientCompanion {
 
 extension WorkspaceStore {
     var canUseCompanion: Bool {
-        negotiatedProtocolFeatures?.contains(.companion) == true && isEffectiveInputEnabled && isSceneActive
+        isSceneActive && hasCompanion
+    }
+
+    private var hasCompanion: Bool {
+        negotiatedProtocolFeatures?.contains(.companion) == true && isEffectiveInputEnabled
             && inputBlockReason == nil && readyInputSurfaceRevision != nil && focusedWindowInfo == nil
             && !ask.isRunning && !isApprovalPromptOpen && !macUnlockState.isInProgress
     }
 
     var companionField: UInt32? {
-        guard canUseCompanion, frontmostAppBundleID?.value == CompanionCommand.applicationID,
+        guard hasCompanion, frontmostAppBundleID?.value == CompanionCommand.applicationID,
               let textFocus, !textFocus.hasSelection else { return nil }
         return textFocus.field
     }

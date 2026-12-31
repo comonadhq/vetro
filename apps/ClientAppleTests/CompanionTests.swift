@@ -47,7 +47,8 @@ struct CompanionTests {
         #expect(store.companionField == 7)
         let page = CompanionSheet(store: store, onBack: {})
         let text = try await recognizeRenderedLines(in: page, style: .light).map(\.text).joined(separator: " ")
-        #expect(text.contains("Skydive") && text.contains("Start Dictation"), "\(text)")
+        #expect(text.contains("Dictate to a Mac App") && text.contains("Type It on the Mac"), "\(text)")
+        #expect(text.contains("Vetro is not made by OpenAI."), "\(text)")
         let draft = AskDraft()
         let backend = FakeDictationBackend()
         draft.start(with: backend, locale: .current) { store.companionField == 7 }
@@ -69,6 +70,46 @@ struct CompanionTests {
         store.handleIncomingFrontmostApp(nil)
         #expect(store.companionField == nil)
         await store.disconnect(reason: "test complete")
+    }
+
+    @Test("Only another field, Session or lock clears the words [control:voice-words-companion]")
+    func wordsStayWithTheirField() {
+        let words = CompanionWords()
+        let session = UUID()
+        func context(_ session: UUID, revision: UInt64 = 1, lock: UInt64 = 0) -> AskContext {
+            AskContext(session: session, revision: revision, lock: lock, blocks: 0)
+        }
+        func write() {
+            words.contextChanged(to: context(session))
+            words.fieldChanged(to: 7)
+            words.draft.text = "Show my calendar"
+        }
+        write()
+        words.fieldChanged(to: nil)
+        words.fieldChanged(to: 7)
+        words.contextChanged(to: context(session, revision: 2))
+        #expect(words.draft.text == "Show my calendar")
+        words.fieldChanged(to: 8)
+        #expect(words.draft.text.isEmpty)
+        write()
+        words.contextChanged(to: context(UUID()))
+        #expect(words.draft.text.isEmpty)
+        write()
+        words.contextChanged(to: context(session, lock: 1))
+        #expect(words.draft.text.isEmpty)
+    }
+
+    @Test("An inactive moment keeps the field of the app and its words [control:voice-question-companion]")
+    func inactiveMomentKeepsTheField() async throws {
+        let phone = try await makeDisplayFocusClientFixture()
+        let store = phone.store
+        try store.handleIncomingFrontmostApp(FrontmostAppBundleID(CompanionCommand.applicationID))
+        store.handleIncomingTextFocus(TextFocus(field: 7, isOneLine: true, cursor: nil))
+        await store.handleScenePhaseChange(.inactive)
+        #expect(store.companionField == 7)
+        #expect(!store.canUseCompanion)
+        await store.disconnect(reason: "test complete")
+        #expect(store.companionField == nil)
     }
 
     @Test("A block, a failed launch or an older Mac prevents a shortcut [control:client-companion-block]")

@@ -7,13 +7,13 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct AskPlanTests {
-    @Test("The editor offers dictation and the strip names the next step [control:ask-plan-screen]")
+    @Test("The editor offers the microphone and the strip names the next step [control:ask-plan-screen]")
     func reviewSteps() async throws {
         let store = ApprovalFixture.makeConnectedStore()
         let composer = AskComposer(store: store, onBack: {}, start: { _, _ in })
         let page = try await recognizeRenderedLines(in: composer, style: .light).map(\.text).joined(separator: " ")
         #expect(page.contains("Ask Vetro"), "\(page)")
-        #expect(page.contains("Start Dictation"), "\(page)")
+        #expect(page.contains("Tap the microphone and speak"), "\(page)")
         let steps = try AskPlan("Turn on Bluetooth then Next Month").steps
         store.ask.id = UUID()
         store.ask.state = .ended(.alreadySet)

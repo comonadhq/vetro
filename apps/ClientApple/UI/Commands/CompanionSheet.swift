@@ -5,16 +5,18 @@ struct CompanionSheet: View {
     let store: WorkspaceStore
     let onBack: () -> Void
 
-    @State private var draft = AskDraft()
+    @State private var words = CompanionWords()
     @State private var shortcut: ShortcutKeyStroke?
     @State private var editingShortcut = false
     @State private var invalidShortcut = false
     @FocusState private var editing: Bool
 
+    private var draft: AskDraft { words.draft }
     private var key: ShortcutKeyStroke { shortcut ?? store.companionShortcut }
     private var pending: Bool { store.companion.pending != nil }
     private var canListen: Bool {
-        store.companionField != nil && !pending && !store.isDictationInUse && !store.isMicrophoneRunning
+        store.companionField != nil && !pending && store.isActiveOrAsking && !store.isDictationInUse
+            && !store.isMicrophoneRunning
     }
 
     var body: some View {
@@ -22,7 +24,7 @@ struct CompanionSheet: View {
             if editingShortcut {
                 recorder
             } else {
-                KitSheet(title: "Skydive", onBack: onBack, onClose: store.closeMenuSearch) {
+                KitSheet(title: "Dictate to a Mac App", onBack: onBack, onClose: store.closeMenuSearch) {
                     KitScrollPage {
                         launch
                         if let result = store.companion.result {
@@ -30,21 +32,29 @@ struct CompanionSheet: View {
                         }
                         if let field = store.companionField {
                             command(field)
+                            VoiceHelp(store: store, draft: draft)
                         } else {
                             KitFooter(
                                 text: store.canUseCompanion
-                                    ? "Tap the Skydive text box on the Mac screen, then return here to dictate."
+                                    ? "Tap the Skydive text box on the Mac screen, then return here to speak."
                                     : "Share a display and allow input to use Skydive."
                             )
                         }
+                        KitFooter(text: "Vetro is not made by OpenAI.")
                     }
                 }
             }
         }
-        .onDisappear { clear() }
-        .onChange(of: store.askContext) { _, _ in clear() }
-        .onChange(of: store.companionField) { _, _ in resetDraft() }
-        .onChange(of: store.canUseCompanion) { _, ready in if !ready { clear() } }
+        .onDisappear {
+            words.forget()
+            store.clearCompanion()
+        }
+        .onChange(of: store.askContext, initial: true) { old, context in
+            words.contextChanged(to: context)
+            if old != context { store.clearCompanion() }
+        }
+        .onChange(of: store.companionField, initial: true) { words.fieldChanged(to: $1) }
+        .onChange(of: store.canUseCompanion) { _, ready in if !ready { store.clearCompanion() } }
         .onChange(of: canListen) { _, ready in if !ready { draft.cancel() } }
         .onChange(of: store.companion.result) { _, result in
             if result == .inserted { store.closeMenuSearch() }
@@ -55,7 +65,7 @@ struct CompanionSheet: View {
         KitSection(footer: "Match the shortcut in ChatGPT → Settings → Integrations → Skydive.") {
             KitRow(
                 glyph: store.companionGlyph,
-                title: "Open Skydive",
+                title: "Open the Text Box",
                 verbatimSubtitle: key.shown?.legend,
                 action: { store.openCompanion(then: key) },
                 trailing: { if pending { ProgressView() } }
@@ -69,7 +79,7 @@ struct CompanionSheet: View {
             )
             KitRow(
                 glyph: store.artwork(name: "ChatGPT", bundle: CompanionCommand.applicationID).glyph,
-                title: "Open ChatGPT",
+                title: "Open the App",
                 action: { store.openCompanion(then: nil) },
                 trailing: { Image(systemName: "arrow.up.forward.app") }
             )
@@ -79,34 +89,27 @@ struct CompanionSheet: View {
     }
 
     private func command(_ field: UInt32) -> some View {
-        let words = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let request = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
         return KitSection(footer: "Dictation stays on this device. Check the text in ChatGPT before you send it.") {
-            DraftDictation(
-                store: store,
+            SpokenField(
                 draft: draft,
+                prompt: "Command",
+                identifier: "companion.draft",
                 canListen: canListen,
-                allowed: { store.companionField == field && !pending },
-                resignFocus: { editing = false }
-            )
-            .accessibilityIdentifier("companion.dictate")
-            TextField("Command", text: $draft.text, axis: .vertical)
-                .focused($editing)
-                .disabled(draft.isRecording || pending)
-                .lineLimit(2 ... 6)
-                .padding(KitMetrics.rowInset)
-                .accessibilityIdentifier("companion.draft")
-            if let problem = draft.problem {
-                KitFooter(text: problem)
+                isEditing: $editing
+            ) { touch in
+                words.touch(touch, on: store) { store.companionField == field && !pending }
             }
-            if !words.isEmpty, (try? AskText(words)) == nil {
+            .disabled(pending)
+            if !request.isEmpty, (try? AskText(request)) == nil {
                 KitFooter(text: "Use one short line for your command.")
             }
             KitRow(
-                title: "Type in ChatGPT",
-                action: { store.insertCompanionDraft(words, field: field) },
+                title: "Type It on the Mac",
+                action: { store.insertCompanionDraft(request, field: field) },
                 trailing: { Image(systemName: "keyboard") }
             )
-            .disabled((try? AskText(words)) == nil || draft.isRecording || pending)
+            .disabled((try? AskText(request)) == nil || draft.isRecording || pending)
             .accessibilityIdentifier("companion.insert")
         }
     }
@@ -132,16 +135,6 @@ struct CompanionSheet: View {
             }
         }
     }
-
-    private func resetDraft() {
-        draft.cancel()
-        draft.text = ""
-    }
-
-    private func clear() {
-        resetDraft()
-        store.clearCompanion()
-    }
 }
 
 private extension CompanionResult {
@@ -152,7 +145,7 @@ private extension CompanionResult {
         case .inserted: "Check the text in ChatGPT."
         case .notInstalled: "Install the latest ChatGPT desktop app on this Mac first."
         case .blocked: "Share a display and allow input to use Skydive."
-        case .needsField: "Tap the Skydive text box on the Mac screen, then return here to dictate."
+        case .needsField: "Tap the Skydive text box on the Mac screen, then return here to speak."
         case .failed: "Check that ChatGPT is up to date and Skydive is available for your account."
         case .unconfirmed: "Check the Mac before trying again. Vetro received no confirmation."
         }

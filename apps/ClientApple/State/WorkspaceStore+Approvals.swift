@@ -350,6 +350,9 @@ extension WorkspaceStore {
         change(&approvals.inbox)
         updateSessionNotice(after: question)
         let now = approvals.inbox.shown
+        if now?.phase.isOver != false {
+            voiceRemote.approvalEnded()
+        }
         if earlier?.id != now?.id {
             approvals.finish = nil
             approvals.stripAnswersFrom = now?.phase == .asking ? .now + ClientApprovals.settlingTime : nil

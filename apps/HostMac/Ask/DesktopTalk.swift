@@ -114,7 +114,7 @@ final class DesktopTalk {
         var isResolved = false
     }
 
-    static let longestQuiet = Duration.seconds(45)
+    static let longestQuiet = VoiceTiming.longestQuiet
     static let rest = Duration.milliseconds(700)
     static let speechUntrustedTail = Duration.milliseconds(3100)
 

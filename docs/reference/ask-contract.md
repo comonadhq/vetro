@@ -26,7 +26,7 @@ This document gives the rules of Ask (`#266`). A person types or dictates a requ
 
 1. Open Approvals in the Mac settings. Turn on Ask and choose how it finds controls. Exact names work without a model. Show Only marks a control for a tap and never presses it.
 2. For Apple Intelligence, check that the Mac says it is ready. For Qwen, choose Download and wait for verification. Select the model after the download. Remove deletes the weights and restores exact matching if that model was in use.
-3. On the paired iPhone or iPad, open Commands and choose Ask Vetro. Type a task or tap Start Dictation. Dictation uses the speech files on that device. Stop dictation and check the text.
+3. On the paired iPhone or iPad, open Commands and choose Ask Vetro. Type a request, or tap the microphone in the field and speak. The speech files are on that device. Tap the microphone again and check the text. `voice-phone-contract.md` has the rules of this microphone.
 4. Try `Preview then Search` in a window that offers these controls. Check the numbered steps. Only the current step goes to the Mac after the biometric check. The Mac reads the current window again for each request.
 5. Check the proposed control, the app and any text. Approve one action, or stop. Continue starts a fresh check for the next step after a confirmed action or a switch that already has the right state. A block or a lost connection discards later steps.
 
@@ -116,12 +116,12 @@ Choose **Connect Local Tool** from the Ask bar. Review the location and the Vetr
 
 The optional **Reported app** filter only narrows access. The name comes from the client. It grants no rights. A different helper process cannot continue the connection, even with the same name.
 
-### Dictate to Skydive
+### Dictate to a Mac app
 
 1. Enable Skydive in ChatGPT on the Mac. Check the shortcut in Settings → Integrations → Skydive.
-2. Share a display with the paired phone. Open Commands and choose Skydive. Use Change Shortcut to match the Mac. The phone saves the shortcut for that Mac.
-3. Choose Open Skydive. The Mac checks the signature of ChatGPT and opens it. After the reply the phone asks for the shortcut. Check the Mac screen to see if Skydive opened.
-4. Tap the Skydive text box in the picture. Return to the same page in Commands. Tap Start Dictation and then Stop Dictation. Check the text and choose Type in ChatGPT.
+2. Share a display with the paired phone. Open Commands and choose Dictate to a Mac App. Use Change Shortcut to match the Mac. The phone saves the shortcut for that Mac.
+3. Choose Open the Text Box. The Mac checks the signature of ChatGPT and opens it. After the reply the phone asks for the shortcut. Check the Mac screen to see if Skydive opened.
+4. Tap the Skydive text box in the picture. Return to the same page in Commands. Tap the microphone, speak and tap it again. Check the text and choose Type It on the Mac.
 5. Check the text in the Mac app and send it there. Vetro appends one line to the selected field. It never presses Return.
 
 Speech recognition runs on the phone. Only the text you choose to type goes to the Mac. The Mac checks the app and the field again. The person must check that the field belongs to Skydive. Availability depends on the account and the version of ChatGPT.
