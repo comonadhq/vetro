@@ -1,5 +1,5 @@
 import type { MacRelease } from "@/lib/mac-release";
-import { fact, releaseText, since27 } from "@/lib/release-copy";
+import { fact, releaseText, whileBeta } from "@/lib/release-copy";
 import type {
   ClientDevice,
   MacHardware,
@@ -165,9 +165,9 @@ function buildPermissions(choices: PlateChoices): readonly PermissionRow[] {
 function buildSteps(choices: PlateChoices, release: MacRelease): readonly PlateStep[] {
   const brewCommand = releaseText(fact.brewCommand, release);
   const setupMac = releaseText(
-    since27(
+    whileBeta(
       "Confirm the short setup in Vetro for Mac, then allow Screen Recording, Local Network, and Accessibility for the apps you want to control.",
-      "Allow Screen Recording, Local Network, and Accessibility in Vetro for Mac, then click Start Hosting.",
+      "Follow the setup in Vetro for Mac. It explains Screen Recording, Accessibility, and Local Network, and it ends with a code for your phone.",
     ),
     release,
   );
@@ -206,7 +206,7 @@ function buildSteps(choices: PlateChoices, release: MacRelease): readonly PlateS
     rawSteps.push({
       title: "Sign in to Tailscale on both devices",
       detail:
-        "Open Settings → Remote Access in Vetro for Mac and click Sign In to Tailscale. On your " +
+        `Open Settings → Remote Access in Vetro for Mac and click ${releaseText(whileBeta("Sign in to your tailnet", "Sign In to Tailscale"), release)}. On your ` +
         `${deviceTitles[choices.device]}, open Tailscale in Vetro and tap Sign In to Tailscale (or Sign In Here when a connected local Mac offers sign-in approval). Neither device needs the Tailscale app.`,
     });
   } else if (choices.route === "cloudflare") {

@@ -103,7 +103,7 @@ test("the pairing walkthrough shows the guide-link QR and hides manual pairing d
 });
 
 test("the Tailscale setup step on the mounted home page shows the sign-in action", () => {
-  const markup = renderToStaticMarkup(<HomeSections release={release} />);
+  const markup = renderToStaticMarkup(<HomeSections release={{ ...release, isBeta: false }} />);
   const step = [...markup.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)]
     .map((match) => match[1] ?? "")
     .find((item) => item.includes("Sign in to Tailscale on both devices"));
@@ -260,7 +260,7 @@ test("no page and no text file has a typed version or a text that waits for its 
     for (const waiting of Object.values(fact)) {
       assert.ok(!markup.includes(waiting), waiting);
     }
-    assert.doesNotMatch(markup, /\{(since27|whileBeta)\|/);
+    assert.doesNotMatch(markup, /\{whileBeta\|/);
   }
   assert.ok(releaseTexts(release)[0]?.includes(release.version));
   assert.doesNotMatch(heroFinePrint, /VetroHost/);
@@ -268,13 +268,20 @@ test("no page and no text file has a typed version or a text that waits for its 
 });
 
 test("the texts about the Mac app change with its release, and the phone app keeps its own need [control:site-release-words]", () => {
-  const before = releaseTexts({ version: "1.0.0-rc.5", isBeta: true, publishedOn: "2026-12-24", minimumMacOS: 26 }).join("\n");
+  const before = releaseTexts({ version: "1.0.0-rc.14", isBeta: true, publishedOn: "2026-12-30", minimumMacOS: 27 }).join("\n");
   const after = releaseTexts({ version: "1.0.0", isBeta: false, publishedOn: "2027-01-04", minimumMacOS: 27 }).join("\n");
-  assert.match(before, /click Start Hosting/);
   assert.match(before, /This is a public beta/);
-  assert.doesNotMatch(before, /Share by Itself|confirm the short setup/i);
-  assert.match(after, /confirm the short setup/);
-  assert.doesNotMatch(after, /Start Hosting|Start Named Tunnel|Mac Gesture Shortcuts|Launch at Startup|macOS 26|\bbeta\b/i);
+  const old = [/confirm the short setup/i, /Share by Itself/, /Show Manual Details/, /Sign in to your tailnet/];
+  const now = [/follow (its|the) setup/i, /No camera\?/, /Copy Pairing Link/, /Click Sign In to Tailscale and finish/];
+  for (const words of old) {
+    assert.match(before, words);
+    assert.doesNotMatch(after, words);
+  }
+  for (const words of now) {
+    assert.match(after, words);
+    assert.doesNotMatch(before, words);
+  }
+  assert.doesNotMatch(after, /Start Hosting|macOS 26|\bbeta\b/i);
   const phone = /iOS: "(\d+)\.0"/.exec(readFileSync("../../project.yml", "utf8"))?.[1];
   assert.equal(String(site.minimumIOS), phone);
   for (const text of [before, after]) {

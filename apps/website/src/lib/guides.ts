@@ -1,4 +1,4 @@
-import { fact, since27 } from "@/lib/release-copy";
+import { fact, whileBeta } from "@/lib/release-copy";
 import { code, link, text } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 import {
@@ -374,10 +374,10 @@ export const guides: readonly Guide[] = [
           illustratedStep(
             {
               ...guideScreens.hosting,
-              alt: "Remote Access settings in Vetro for Mac with a Sign In to Tailscale button",
-              caption: "Sign In to Tailscale under Remote Access on the Mac.",
+              alt: "Remote Access settings in Vetro for Mac with the sign-in button for Tailscale",
+              caption: "The Tailscale sign-in under Remote Access on the Mac.",
             },
-            "In Vetro for Mac, open Settings → Remote Access. Click Sign In to Tailscale and finish in your browser. Pair your device if you have not already.",
+            `In Vetro for Mac, open Settings → Remote Access. Click ${whileBeta("Sign in to your tailnet", "Sign In to Tailscale")} and finish in your browser. Pair your device if you have not already.`,
           ),
           illustratedStep(
             guideScreens.remoteSignIn,
@@ -385,7 +385,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.remote,
-            `For a Cloudflare Tunnel, open Cloudflare Tunnel → Configure on the Mac. Enter the hostname and tunnel token from your Cloudflare setup, then click ${since27("Start Tunnel", "Start Named Tunnel")}. For a Quick Tunnel, turn it on here and approve pairing on the Mac.`,
+            `For a Cloudflare Tunnel, ${whileBeta("open Cloudflare Tunnel → Configure on the Mac. Enter the hostname and tunnel token from your Cloudflare setup, then click Start Tunnel. For a Quick Tunnel, turn it on here and approve pairing on the Mac.", "open Settings → Remote Access on the Mac and click Set Up beside Cloudflare. Sign in to Cloudflare there, or click I Have a Tunnel Token and enter its address and its token. A Quick Tunnel starts on the same page. Then approve pairing on the Mac.")}`,
           ),
           illustratedStep(
             guideScreens.cloudflare,
@@ -450,21 +450,21 @@ export const guides: readonly Guide[] = [
           ],
           illustratedStep(
             guideScreens.permissions,
-            `Open Vetro for Mac, then ${since27("confirm the short setup and allow Screen Recording and Accessibility", "allow Screen Recording and Accessibility when macOS asks")}. With Accessibility off, sessions are view-only. Choose Permissions in the app to check their status.`,
+            `Open Vetro for Mac, then ${setUpMac}. With Accessibility off, sessions are view-only. Choose Permissions in the app to check their status.`,
           ),
           [
             text(
-              since27(
+              whileBeta(
                 "The setup has two switches, Start With the Mac and Share by Itself, and both are on. You can turn each one off.",
-                "Click Start Hosting. Pairing is only offered once the Mac is already hosting. There's no other step after you pair.",
+                "The setup shows a code for your phone. Its last page explains the way at home, on Wi-Fi, and the way from outside, through Tailscale.",
               ),
             ),
           ],
           [
             text(
-              since27(
+              whileBeta(
                 "Start With the Mac opens Vetro for Mac after you sign in at the Mac. Share by Itself then lets your paired phones connect with no click.",
-                "Launch at Startup opens Vetro for Mac when your Mac starts. It opens the app. It doesn't start hosting by itself. The next time you open Vetro for Mac, click Start Hosting again before a paired phone or iPad can connect.",
+                "Open Vetro When I Sign In is on. After a restart, sign in at the Mac one time. Your paired phones can then connect with no click. You can turn this off.",
               ),
             ),
           ],
@@ -504,7 +504,7 @@ export const guides: readonly Guide[] = [
         kind: "answer",
         runs: [
           text(
-            `Scan the QR code on your Mac with Vetro. Or type the details in by hand. For manual pairing, confirm the six-digit code on both devices. The QR code renews after two minutes. Pairing comes after ${since27("the setup on the Mac", "Start Hosting")}.`,
+            `Scan the QR code on your Mac with Vetro. Or type the details in by hand. For manual pairing, confirm the six-digit code on both devices. The QR code renews after two minutes. ${whileBeta("Pairing comes after the setup on the Mac.", "The setup on the Mac shows the first code.")}`,
           ),
         ],
       },
@@ -513,7 +513,7 @@ export const guides: readonly Guide[] = [
         items: [
           illustratedStep(
             guideScreens.hosting,
-            `On the Mac, ${since27("confirm the setup", "click Start Hosting")}, then open Pair Device. Keep your iPhone or iPad on the same Wi-Fi network for local pairing.`,
+            `On the Mac, ${whileBeta("confirm the setup, then open Pair Device.", "follow the setup until it shows a code. After the setup, Pair Device shows a new one.")} Keep your iPhone or iPad on the same Wi-Fi network for local pairing.`,
           ),
           illustratedStep(
             guideScreens.pairing,
@@ -521,7 +521,10 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.manualPairing,
-            "To enter details by hand, click Show Manual Details on the Mac and tap Enter Details Instead in Vetro, then Type Each Value. Enter the details, then check that the six digits match and approve on the Mac.",
+            whileBeta(
+              "To enter details by hand, click Show Manual Details on the Mac and tap Enter Details Instead in Vetro. Enter the details, then check that the six digits match and approve on the Mac.",
+              "With no camera, click No camera? below the code on the Mac, then Copy Pairing Link. In Vetro, tap Enter Details Instead, then Paste. To type the details, open Type It Instead on the Mac and Type Each Value in Vetro. Check that the six digits match, then approve on the Mac.",
+            ),
           ),
           [text(`Your Mac opens right after the pairing. ${planBeforeFirstSession} Next time, just tap it in Vetro.`)],
         ],
@@ -815,7 +818,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.gestures,
-            `Open Settings → Keyboard & Trackpad → Gestures for the full list. Use three- and four-finger swipes for Mac actions such as Mission Control where supported. If a swipe fails, check ${since27("Gesture Shortcuts", "Mac Gesture Shortcuts")} under Permissions on the Mac.`,
+            "Open Settings → Keyboard & Trackpad → Gestures for the full list. Use three- and four-finger swipes for Mac actions such as Mission Control where supported. If a swipe fails, check Gesture Shortcuts under Permissions on the Mac.",
           ),
           illustratedStep(
             guideScreens.toolbar,
@@ -911,7 +914,7 @@ export const guides: readonly Guide[] = [
         kind: "answer",
         runs: [
           text(
-            `A connection needs Vetro for Mac running with ${since27("sharing", "Start Hosting")} on, Screen Recording allowed, and a current pairing. If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you.`,
+            "A connection needs Vetro for Mac running with sharing on, Screen Recording allowed, and a current pairing. If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you.",
           ),
         ],
       },
@@ -920,7 +923,7 @@ export const guides: readonly Guide[] = [
         items: [
           illustratedStep(
             guideScreens.hosting,
-            `${since27("Open Vetro for Mac. Its first line says if a phone can connect. If not, a button gives the next step.", "Open Vetro for Mac and click Start Hosting. Launch at Startup opens the app so you can start hosting.")} If the Mac has restarted, log in at the Mac before you connect.`,
+            "Open Vetro for Mac. Its first line says if a phone can connect. If not, a button gives the next step. If the Mac has restarted, log in at the Mac before you connect.",
           ),
           illustratedStep(
             guideScreens.permissions,

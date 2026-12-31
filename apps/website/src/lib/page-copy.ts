@@ -1,4 +1,4 @@
-import { fact, since27 } from "@/lib/release-copy";
+import { fact, whileBeta } from "@/lib/release-copy";
 import { link, text, type Availability, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 
@@ -223,7 +223,7 @@ export const macAppTabs: readonly MacTab[] = [
     darkSrc: "/screens/host-remote-access-signed-out-dark.webp",
     width: 1200,
     height: 764,
-    alt: "Vetro for Mac Remote Access settings showing Sharing, View-Only, Sign In to Tailscale, and Cloudflare Tunnel",
+    alt: "Vetro for Mac Remote Access settings showing Sharing, View-Only, the Tailscale sign-in, and Cloudflare Tunnel",
   },
   {
     id: "devices",
@@ -265,9 +265,9 @@ export const steps: readonly Step[] = [
     id: "host",
     runs: [
       text(
-        since27(
+        whileBeta(
           "Confirm the short setup, then allow Screen Recording, Accessibility and Local Network access.",
-          "Allow Screen Recording, Accessibility and Local Network access, then click Start Hosting.",
+          "Follow the setup. It explains Screen Recording, Accessibility and Local Network, one step at a time.",
         ),
       ),
     ],

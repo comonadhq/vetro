@@ -16,11 +16,7 @@ export const fact = {
 } as const satisfies Record<Fact, string>;
 
 const FIRST_MACOS_WITHOUT_INTEL = 27;
-const CHOICE_PATTERN = /\{(since27|whileBeta)\|([^|{}]*)\|([^|{}]*)\}/g;
-
-export function since27(text: string, before: string): string {
-  return `{since27|${text}|${before}}`;
-}
+const CHOICE_PATTERN = /\{whileBeta\|([^|{}]*)\|([^|{}]*)\}/g;
 
 export function whileBeta(text: string, after: string): string {
   return `{whileBeta|${text}|${after}}`;
@@ -40,10 +36,9 @@ function factValues({ version, isBeta, minimumMacOS }: MacRelease): Record<Fact,
 export function releaseText(value: string, release: MacRelease): string {
   const values = factValues(release);
   const filled = facts.reduce((text, name) => text.replaceAll(fact[name], values[name]), value);
-  return filled.replaceAll(CHOICE_PATTERN, (_mark: string, kind: string, first: string, second: string) => {
-    const usesFirst = kind === "whileBeta" ? release.isBeta : release.minimumMacOS >= FIRST_MACOS_WITHOUT_INTEL;
-    return usesFirst ? first : second;
-  });
+  return filled.replaceAll(CHOICE_PATTERN, (_mark: string, beta: string, after: string) =>
+    release.isBeta ? beta : after,
+  );
 }
 
 export function releaseRuns(runs: readonly TextRun[], release: MacRelease): readonly TextRun[] {

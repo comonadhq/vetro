@@ -1,16 +1,14 @@
-import { since27, whileBeta } from "@/lib/release-copy";
+import { whileBeta } from "@/lib/release-copy";
 import { link, text, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 
-export const setUpMac = since27(
+export const setUpMac = whileBeta(
   "confirm the short setup and allow Screen Recording and Accessibility",
-  "allow Screen Recording and Accessibility and click Start Hosting",
+  "follow its setup, which explains Screen Recording and Accessibility",
 );
 
-export const nextConnection = since27(
-  "After the setup, a paired phone can connect while Vetro for Mac is open, until you stop sharing.",
-  "The next time you open Vetro for Mac, click Start Hosting again before a paired phone can connect.",
-);
+export const nextConnection =
+  "After the setup, a paired phone can connect while Vetro for Mac is open, until you stop sharing.";
 
 export const phoneAppStage = `${whileBeta("This is a public beta, and the", "The")} iPhone and iPad app isn't on the App Store yet.`;
 
