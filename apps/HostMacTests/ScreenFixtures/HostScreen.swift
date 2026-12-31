@@ -53,6 +53,7 @@ enum HostScreen: String, CaseIterable, Sendable {
     case menuBarLostSignIn = "menu-bar-lost-sign-in"
     case menuBarSharing = "menu-bar-sharing"
     case menuBarShortcutWarning = "menu-bar-shortcut-warning"
+    case menuBarListening = "menu-bar-listening"
     case kitSteps = "kit-steps"
     case kitWays = "kit-ways"
     case kitMoment = "kit-moment"
@@ -114,6 +115,7 @@ enum HostScreen: String, CaseIterable, Sendable {
         case .menuBarLostSignIn: MenuBarFixture.lostSignIn
         case .menuBarSharing: MenuBarFixture.sharing
         case .menuBarShortcutWarning: MenuBarFixture.shortcutWarning
+        case .menuBarListening: MenuBarFixture.listening
         case .kitSteps: KitPartsGallery.steps.frame(width: 480)
         case .kitWays: KitPartsGallery.ways.frame(width: 480)
         case .kitMoment:

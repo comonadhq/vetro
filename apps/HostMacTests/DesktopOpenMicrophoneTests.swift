@@ -107,6 +107,35 @@ struct DesktopOpenMicrophoneTests {
         await first.value
     }
 
+    @Test(
+        "The menu bar says that Vetro listens, and its Stop closes each microphone [control:desktop-mic-menu]",
+        arguments: Ear.allCases
+    )
+    func menuRow(_ ear: Ear) async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let services = mac.ask.services
+        defer {
+            services.stopListening()
+            services.desktop.reset()
+        }
+        #expect(try menu(mac, expecting: ["Settings"]).lacks("Vetro is listening"))
+        let backend = FakeDictationBackend()
+        try await open(ear, on: mac, with: backend)
+        #expect(services.isListening)
+        #expect(try menu(mac, expecting: ["Vetro is listening", "Stop"]).showsAll)
+        services.stopListening()
+        #expect(!services.isListening)
+        try await suite.waitUntil { backend.latestSession?.cancelledCount == 1 }
+        #expect(try menu(mac, expecting: ["Settings"]).lacks("Vetro is listening"))
+    }
+
+    private func menu(_ mac: HostSessionController, expecting words: [String]) throws -> VisibleText {
+        try visibleText(of: HostMenuBarView(
+            controller: mac, lifecycleStore: makeTestLifecycleStore(), settingsRoute: .constant(.remoteAccess)
+        ), expecting: words)
+    }
+
     enum Turn: CaseIterable { case off, onAgain }
 
     @Test(

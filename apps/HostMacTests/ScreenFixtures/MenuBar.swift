@@ -10,6 +10,7 @@ enum MenuBarFixture: View {
     case lostSignIn
     case sharing
     case shortcutWarning
+    case listening
 
     var body: some View {
         MenuBarScreen(fixture: self)
@@ -47,6 +48,9 @@ enum MenuBarFixture: View {
             host.activeTransportKind = .tailscaleDirect
             host.isSharingBadgeVisible = true
             host.activeShortAuthenticationString = "482-913"
+        case .listening:
+            host.turnAsk(true)
+            host.ask.services.desktop.talk.isOn = true
         case .shortcutWarning:
             host.accessibilityPermission = .allowed
             host.sharing.screen = .works(.sample)

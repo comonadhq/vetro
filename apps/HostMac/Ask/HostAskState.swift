@@ -63,6 +63,14 @@ struct HostAskServices {
 
     var model: (any AskModel)? { testModel ?? assistant.model }
 
+    var isListening: Bool { desktop.isListening || calibration.isListening || voiceprint.isCapturingLine }
+
+    func stopListening() {
+        desktop.stopEverything()
+        calibration.cancel()
+        voiceprint.cancelEnrollment()
+    }
+
     func closeDesktop() {
         link.disconnect()
         desktop.endTalk()
