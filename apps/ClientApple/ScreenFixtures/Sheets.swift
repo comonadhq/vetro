@@ -5,6 +5,11 @@
 
     enum SheetFixture: View {
         case pairMac
+        case pairMacFound
+        case pairMacDigits
+        case pairMacPaired
+        case pairMacCameraOff
+        case pairMacNoCamera
         case pairMacManual
         case tailnetSignIn
         case displayFocus
@@ -41,7 +46,19 @@
         var body: some View {
             switch fixture {
             case .pairMac:
-                PairingSheetView(store: store) { _ in }
+                PairingSheetView(store: store, camera: .ready) { _ in }
+            case .pairMacFound, .pairMacDigits:
+                PairingSheetView(
+                    store: store, camera: .ready, attempt: PairingAttempt(foundMac: "Studio Mac")
+                ) { _ in }
+            case .pairMacPaired:
+                PairingSheetView(
+                    store: store, camera: .ready, attempt: PairingAttempt(foundMac: "Studio Mac", isPaired: true)
+                ) { _ in }
+            case .pairMacCameraOff:
+                PairingSheetView(store: store, camera: .off) { _ in }
+            case .pairMacNoCamera:
+                PairingSheetView(store: store, camera: .missing) { _ in }
             case .pairMacManual:
                 PairingSheetView(store: store, startPage: .manual) { _ in }
             case .tailnetSignIn:
@@ -98,7 +115,12 @@
             case .toolbarEditor:
                 store.setToolbarHoldAction(.systemAction(.spotlight), forKeyID: "esc")
                 store.setToolbarHoldAction(.shortcut(.copy), forKeyID: "system-\(SystemAction.missionControl.rawValue)")
-            case .pairMac, .pairMacManual, .gestureList, .cloudflareAccess, .privacyLock:
+            case .pairMacFound:
+                store.connectionState = .pairing(provisionalSAS: nil)
+            case .pairMacDigits:
+                store.connectionState = .pairing(provisionalSAS: "482913")
+            case .pairMac, .pairMacPaired, .pairMacCameraOff, .pairMacNoCamera, .pairMacManual, .gestureList,
+                 .cloudflareAccess, .privacyLock:
                 break
             }
             return store

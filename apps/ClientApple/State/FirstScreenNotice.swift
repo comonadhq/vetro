@@ -6,6 +6,7 @@ enum FirstScreenNotice: CaseIterable, Sendable {
     case reconnection
     case ended
     case planWait
+    case localNetworkOff
     case problem
     case unfinishedFile
     case returnToMac
@@ -77,6 +78,8 @@ extension WorkspaceStore {
             endedSession.map { page(of: $0.hostPublicKeyHex) } ?? .nowhere
         case .planWait:
             isWaitingForPlan ? .anyPage : .nowhere
+        case .localNetworkOff:
+            missesLocalNetwork ? .anyPage : .nowhere
         case .problem:
             lastErrorMessage == nil ? .nowhere : .anyPage
         case .unfinishedFile:

@@ -46,7 +46,9 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `workspace-mac-panel-simulator` | `#163` | This Mac with a mode that is on: a filled tile with a check mark. |
 | Client | `workspace-locked` | `#238` | The banner names a locked Mac and the setting Unlock With iPhone. |
 | Client | `pair-mac` | P5, M1 | The scanner fills the sheet, with a rounded viewfinder and "Enter Details Instead". |
-| Client | `pair-mac-manual` | P5 | The manual page with grouped fields and footnotes. |
+| Client | `pair-mac-found`, `pair-mac-digits`, `pair-mac-paired` | `PF-11` | The square after a read code: the name of the Mac, its 6 digits and the end. |
+| Client | `pair-mac-camera-off`, `pair-mac-no-camera` | `PF-7` | The square with no camera, with one button that helps. |
+| Client | `pair-mac-manual` | P5 | The page for a pasted link, with the typed values in a closed group. |
 | Client | `tailnet-sign-in` | P5 | A name card, the approval reach card, a progress line and one primary button. |
 | Client | `display-focus` | P1, P3 | Grouped cards for Vetro Display, the displays and the Focus Window rows. |
 | Client | `cloudflare-access` | P3 | Grouped cards with short titles and footnotes. |
@@ -64,6 +66,8 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `tailscale-page` | P3 | The Tailscale page with signed-in card, remote access switch, device name, Connection, Paired Macs and Sign Out. |
 | Client | `tailnet-join-card` | P5 | The reach cards for Sign In, account mismatch and Ready states. |
 | Client | `upgrade` | P1, `#267` | The payment page with the 3 free days, both prices, the first payment date and one button. |
+| Client | `upgrade-after-pairing` | `PF-2` | The page after a pairing: the Mac is paired, and its answer shows. |
+| Client | `workspace-connecting-slow` | `PF-15` | A connection that takes 4 seconds asks if the Mac is awake. |
 | Client | `upgrade-no-free-days` | `#267` | The same page for a person who used the free days. |
 | Client | `upgrade-ended` | `#267` | The same page after the end of a plan, with its date. |
 | Client | `upgrade-cancel` | `#267` | The page after a one-time purchase while a subscription still renews. |
@@ -83,6 +87,8 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `lobby-waiting` | `#238` | The first screen while this device has no network. |
 | Client | `lobby-reconnecting` | `#238` | The first screen while the phone connects again after a lost Session. |
 | Client | `lobby-empty` | P2 | The first screen with two steps and the Scan the Code button. |
+| Client | `lobby-sent` | `PF-8` | The first screen after Send to Mac, while iOS asks for the network. |
+| Client | `lobby-network-off` | `PF-6` | The first screen after a refusal of Local Network. |
 | Client | `workspace-ipad-keyboard` | W4 | The full-screen iPad workspace with a hardware keyboard, hidden deck and floating More button. |
 | Host | `remote-access` | M2 | The Remote Access pane with the hosting card, the Remote Address row and the 6 groups. |
 | Host | `remote-access-signed-out` | M2 | The same pane before sign-in. |

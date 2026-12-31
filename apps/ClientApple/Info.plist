@@ -67,7 +67,7 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Vetro uses Face ID to hide your Macs, to unlock a Mac and to approve what a Mac asks.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Vetro discovers and connects to paired Macs on your local network.</string>
+	<string>Vetro uses your Wi-Fi to find your Mac and to connect to it directly.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Vetro uses the microphone for on-device voice dictation to your Mac.</string>
 	<key>NSSupportsLiveActivities</key>

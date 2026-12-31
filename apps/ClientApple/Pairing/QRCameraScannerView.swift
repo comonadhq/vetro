@@ -2,57 +2,31 @@ import AVFoundation
 import SwiftUI
 import UIKit
 
-struct QRCameraScannerView: View {
-    static let manualEntryButtonTitle: LocalizedStringResource = "Enter Details Instead"
+enum CameraAccess: Equatable, Sendable {
+    case ready
+    case asking
+    case off
+    case missing
 
-    let onScannedCode: (String) -> Void
-    let onCameraError: (ClientPairingError) -> Void
-
-    @State private var authorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)
-
-    var body: some View {
-        if AVCaptureDevice.default(for: .video) == nil {
-            ContentUnavailableView(
-                "Camera Unavailable",
-                systemImage: "qrcode.viewfinder",
-                description: Text("Tap “\(Self.manualEntryButtonTitle)” to type the details or paste the pairing link.")
-            )
-        } else {
-            switch authorizationStatus {
-            case .authorized:
-                CameraPreviewRepresentable(
-                    onScannedCode: onScannedCode,
-                    onCameraError: onCameraError
-                )
-            case .notDetermined:
-                ProgressView("Requesting camera access...")
-                    .task {
-                        let granted = await AVCaptureDevice.requestAccess(for: .video)
-                        authorizationStatus = granted ? .authorized : .denied
-                        if !granted {
-                            onCameraError(.cameraPermissionDenied)
-                        }
-                    }
-            case .denied, .restricted:
-                ContentUnavailableView(
-                    "Camera Access Denied",
-                    systemImage: "camera.fill",
-                    description: Text(
-                        "Allow camera access in the Settings app, or tap “\(Self.manualEntryButtonTitle)”."
-                    )
-                )
-            @unknown default:
-                ContentUnavailableView(
-                    "Camera Unavailable",
-                    systemImage: "qrcode.viewfinder",
-                    description: Text("Tap “\(Self.manualEntryButtonTitle)” to pair with your Mac.")
-                )
-            }
+    static var now: Self {
+        guard AVCaptureDevice.default(for: .video) != nil else {
+            return .missing
         }
+        return switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized: .ready
+        case .notDetermined: .asking
+        case .denied, .restricted: .off
+        @unknown default: .off
+        }
+    }
+
+    static func answer() async -> Self {
+        await AVCaptureDevice.requestAccess(for: .video) ? .ready : .off
     }
 }
 
-private struct CameraPreviewRepresentable: UIViewControllerRepresentable {
+struct CameraPreview: UIViewControllerRepresentable {
+    let isFrozen: Bool
     let onScannedCode: (String) -> Void
     let onCameraError: (ClientPairingError) -> Void
 
@@ -60,7 +34,9 @@ private struct CameraPreviewRepresentable: UIViewControllerRepresentable {
         QRCameraCaptureViewController(onScannedCode: onScannedCode, onCameraError: onCameraError)
     }
 
-    func updateUIViewController(_: QRCameraCaptureViewController, context _: Context) {}
+    func updateUIViewController(_ controller: QRCameraCaptureViewController, context _: Context) {
+        controller.setFrozen(isFrozen)
+    }
 }
 
 private final class CameraSessionRunner: @unchecked Sendable {
@@ -85,7 +61,7 @@ private final class CameraSessionRunner: @unchecked Sendable {
 }
 
 @MainActor
-private final class QRCameraCaptureViewController: UIViewController {
+final class QRCameraCaptureViewController: UIViewController {
     private let onCameraError: (ClientPairingError) -> Void
     private let runner = CameraSessionRunner()
     private let metadataDelegate: MetadataRelay
@@ -111,6 +87,10 @@ private final class QRCameraCaptureViewController: UIViewController {
         configureCaptureSession()
     }
 
+    func setFrozen(_ isFrozen: Bool) {
+        previewLayer?.connection?.isEnabled = !isFrozen
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         previewLayer?.frame = view.bounds
@@ -128,11 +108,11 @@ private final class QRCameraCaptureViewController: UIViewController {
 
     private func configureCaptureSession() {
         let captureSession = runner.session
-        guard let device = AVCaptureDevice.default(for: .video),
-              let input = try? AVCaptureDeviceInput(device: device),
-              captureSession.canAddInput(input)
-        else {
-            onCameraError(.cameraPermissionDenied)
+        guard let device = AVCaptureDevice.default(for: .video) else {
+            return
+        }
+        guard let input = try? AVCaptureDeviceInput(device: device), captureSession.canAddInput(input) else {
+            onCameraError(.cameraFailed)
             return
         }
         captureSession.addInput(input)

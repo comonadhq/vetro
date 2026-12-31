@@ -14,13 +14,14 @@ enum PairingRefusal: Equatable, Sendable {
 }
 
 enum ClientPairingError: Error, Equatable, Sendable {
-    case cameraPermissionDenied
+    case cameraFailed
     case invalidQRCode(String)
     case invalidManualInput(LocalizedStringResource)
     case expiredPayload
     case persistenceFailed(String)
     case transportFailed(LocalizedStringResource)
     case unreached
+    case localNetworkOff
     case refused(PairingRefusal)
     case tailnetPeerDenied
     case needsPlan
@@ -34,8 +35,8 @@ enum ClientPairingError: Error, Equatable, Sendable {
 
     var userMessage: LocalizedStringResource {
         switch self {
-        case .cameraPermissionDenied:
-            "Vetro needs the camera to scan the code. Allow Camera for Vetro in the Settings app."
+        case .cameraFailed:
+            "The camera did not start. Close other apps that use it, then try again."
         case .invalidQRCode:
             "This is not a Vetro pairing code. Open Pair Device in Vetro for Mac, then scan its code."
         case let .invalidManualInput(reason):
@@ -47,10 +48,9 @@ enum ClientPairingError: Error, Equatable, Sendable {
         case let .transportFailed(reason):
             reason
         case .unreached:
-            """
-            This device did not reach the Mac. Use the same Wi-Fi network, \
-            and allow Local Network for Vetro in the Settings app.
-            """
+            "This device did not reach the Mac. Join the Wi-Fi network of the Mac, then try again."
+        case .localNetworkOff:
+            "Vetro may not use your network. Turn on Local Network for Vetro, then scan the code again."
         case .refused(.notAccepted):
             "The Mac did not accept the pairing. Scan the new code on your Mac."
         case .refused(.busy):

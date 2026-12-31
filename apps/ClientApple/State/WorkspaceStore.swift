@@ -48,7 +48,8 @@ enum StoreOperationState: Equatable, Sendable {
 @Observable
 final class WorkspaceStore {
     var pairedHosts: [PairedHostRecord] = []
-    private(set) var discoveredHosts: [DiscoveredLocalHost] = []
+    var discoveredHosts: [DiscoveredLocalHost] = []
+    var nearby = NearbySearch()
     var deviceGroups: [DeviceGroup] = []
     var selectedGroupID: String?
     var entitlementSnapshot = ClientEntitlementSnapshot.initial()
@@ -255,8 +256,6 @@ final class WorkspaceStore {
     let failoverConfig: FailoverConfiguration
     let surfaceRequestTimeout: Duration
     let clock: @Sendable () -> Int64
-    private let enableBonjour: Bool
-    private var bonjourBrowser: BonjourDiscoveryBrowser?
     var operationState: StoreOperationState = .idle
 
     init(
@@ -318,7 +317,6 @@ final class WorkspaceStore {
         self.videoRenderer = videoRenderer
         self.faceIDLockController = resolvedLockController
         self.macUnlockAuthenticator = macUnlockAuthenticator
-        self.enableBonjour = enableBonjour
         hostStatusOverride = enableBonjour ? nil : { @Sendable _ in .noAnswer }
         searchNearbyMacs = enableBonjour ? BonjourDiscoveryBrowser.updates : nil
         self.clock = clock
@@ -353,6 +351,7 @@ final class WorkspaceStore {
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
         start.choices = StartPreference.load(from: resolvedProductivity.toolbarDefaults)
         localProtocolFeatures.formUnion(resolvedProductivity.voiceCapture == nil ? [] : .microphone)
+        nearby.events = enableBonjour ? BonjourDiscoveryBrowser.events : nil
         installInitialObservers()
     }
 }
@@ -396,7 +395,7 @@ extension WorkspaceStore {
         await restoreMacIcons()
         await loadDeviceGroups()
         startNetworkPathMonitoring()
-        startNearbySearch()
+        startNearbySearchIfAnswered()
         let tailnetPolicy = enqueueTailnetPolicy()
         await reconcileWidgetSnapshotsOnStartup()
         markSurfaceLaunchHydratedAndDrainIfReady()
@@ -417,22 +416,8 @@ extension WorkspaceStore {
         }
     }
 
-    private func startNearbySearch() {
-        guard enableBonjour, bonjourBrowser == nil else {
-            return
-        }
-        let browser = BonjourDiscoveryBrowser()
-        bonjourBrowser = browser
-        browser.start { [weak self] hosts in
-            Task { @MainActor in
-                self?.discoveredHosts = hosts
-            }
-        }
-    }
-
     func stopDiscovery() {
-        bonjourBrowser?.stop()
-        bonjourBrowser = nil
+        stopNearbySearch()
         stopNetworkPathMonitoring()
     }
 
@@ -451,11 +436,18 @@ extension WorkspaceStore {
         }
     }
 
-    func pairWithQRURI(_ uri: String) async throws(ClientPairingError) -> PairedHostRecord {
+    func pairWithQRURI(
+        _ uri: String,
+        isPasted: Bool = false
+    ) async throws(ClientPairingError) -> PairedHostRecord {
         let payload = try QRScannerAdapter.parseQRURI(uri, nowUnixSeconds: clock())
         pendingTailnetPairing = nil
+        await waitForLocalNetworkAnswer()
+        guard nearby.access != .refused || !payload.endpoints.allSatisfy({ $0.hasPrefix("lan://") }) else {
+            throw .localNetworkOff
+        }
         do {
-            return try await performPairing(request: .qr(payload))
+            return try await performPairing(request: .qr(payload), isPasted: isPasted)
         } catch {
             if !Task.isCancelled {
                 pendingTailnetPairing = pendingTailnetPairing(after: error, uri: uri, payload: payload)

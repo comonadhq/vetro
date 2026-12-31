@@ -63,7 +63,7 @@ struct PairingSheetTests {
         await store.disconnect(reason: "test complete")
     }
 
-    @Test("The reason of a failure shows above the Tailscale sign-in [control:client-pair-reason-shows]")
+    @Test("A waiting code shows one card, and a typed failure stays on its page [control:client-pair-reason-shows]")
     func reasonShowsAboveTheSignIn() async throws {
         let store = try join.makeJoinStore(
             driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
@@ -80,17 +80,39 @@ struct PairingSheetTests {
         attempt.start(.manual(ManualPairingInput()), in: store) { _ in }
         try await waitForClientCondition { !attempt.isRunning }
         let typed = try #require(attempt.errorMessage)
-        let unreached = ClientPairingError.unreached.userMessage
 
         let sheet = PairingSheetView(store: store, startPage: .manual, attempt: attempt) { _ in }
         let text = try await recognizeRenderedLines(in: sheet).map(\.text).joined(separator: " ")
         #expect(text.contains(String(localized: typed)))
-        #expect(text.localizedCaseInsensitiveContains("Sign in to your tailnet"))
-        #expect(attempt.notice(on: .scanner, waiting: store.pendingTailnetPairing) == unreached)
+        #expect(text.contains("You are not on the Wi-Fi of Studio Mac"), "\(text)")
+        #expect(text.contains("Sign in to your tailnet"), "\(text)")
+        #expect(attempt.notice(on: .scanner, isWaitingForTailscale: true) == nil)
+        #expect(attempt.notice(on: .manual, isWaitingForTailscale: true) == .failure(typed))
+
+        let scanner = PairingSheetView(store: store, camera: .ready, attempt: attempt) { _ in }
+        let waiting = try await recognizeRenderedLines(in: scanner).map(\.text).joined(separator: " ")
+        #expect(waiting.contains("You are not on the Wi-Fi of Studio Mac"), "\(waiting)")
+        #expect(!waiting.contains("did not reach"), "\(waiting)")
 
         attempt.changePage()
-        #expect(attempt.notice(on: .manual, waiting: store.pendingTailnetPairing) == unreached)
-        #expect(attempt.notice(on: .manual, waiting: nil) == nil)
+        #expect(attempt.notice(on: .manual, isWaitingForTailscale: true) == nil)
+    }
+
+    @Test("A sign-in that took longer than the code ends with good news [control:client-pair-signed-in]")
+    func lateSignInIsNoFailure() throws {
+        let store = try join.makeJoinStore(
+            driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
+            billing: nil,
+            tailnetSettings: makeIsolatedTailnetSettings()
+        )
+        let news = PairingNotice.progress("Signed in. Now scan the new code on your Mac.")
+        let attempt = PairingAttempt()
+        attempt.askForNewCode(after: "vetro://pair?old", because: news)
+        #expect(attempt.notice == news)
+        #expect(attempt.errorMessage == nil)
+        #expect(attempt.scan == .looking)
+        attempt.scanned("vetro://pair?old", in: store) { _ in }
+        #expect(!attempt.isRunning)
     }
 
     @Test("The camera sends nothing while a code waits for Tailscale [control:client-pair-waiting-camera]")

@@ -9,6 +9,7 @@
         case page
         case joinCard
         case upgrade(PaymentFixture)
+        case upgradeAfterPairing
         case connectionCheck
 
         var body: some View {
@@ -40,7 +41,8 @@
                     "cf://studio.example.com"
                 ],
                 pairedAtUnixSeconds: Self.fixtureNow - 86400,
-                lastConnectedAtUnixSeconds: Self.fixtureNow - 1200,
+                lastConnectedAtUnixSeconds: fixture == .upgradeAfterPairing
+                    ? Self.fixtureNow - 86400 : Self.fixtureNow - 1200,
                 stableNodeID: "nStudio1CNTRL"
             )
             secondaryHost = PairedHostRecord(
@@ -64,7 +66,7 @@
                     SettingsSheetView(store: store, initialDestination: .tailscale)
                 case .joinCard:
                     joinCardSheet
-                case .upgrade:
+                case .upgrade, .upgradeAfterPairing:
                     PersonalUpgradeSheetView(store: store)
                 case .connectionCheck:
                     ConnectionCheckSheetView(store: store, host: primaryHost)
@@ -73,6 +75,9 @@
             .task {
                 await store.refreshEntitlement()
                 await seedHosts()
+                if fixture == .upgradeAfterPairing {
+                    store.rememberMacAfterPlan(primaryHost, token: UUID())
+                }
             }
         }
 
@@ -144,7 +149,7 @@
             let adapter = switch fixture {
             case let .upgrade(payment):
                 payment.adapter(at: Date(timeIntervalSince1970: TimeInterval(now)))
-            case .connectionCheck:
+            case .connectionCheck, .upgradeAfterPairing:
                 PaymentFixture.freeDays.adapter(at: Date(timeIntervalSince1970: TimeInterval(now)))
             case .page, .joinCard:
                 StoreKitEntitlementAdapter(entitlementMode: .selfBuilt)

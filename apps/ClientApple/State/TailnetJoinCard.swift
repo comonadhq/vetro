@@ -51,13 +51,14 @@ struct TailnetJoinCard: Equatable, Sendable {
     let tone: TailnetJoinTone
     let action: TailnetJoinAction?
 
-    init?(reach: TailnetReach, hostName: String, isStalled: Bool) {
+    init?(reach: TailnetReach, hostName: String, isStalled: Bool, isPairing: Bool = false) {
         guard let tone = Self.tone(of: reach) else {
             return nil
         }
         let summary = TailnetReachSummary(reach: reach, hostName: hostName, isStalled: isStalled)
-        title = "Reach \(hostName) from anywhere"
-        line = summary.line
+        let isOfferForCode = isPairing && tone == .offer
+        title = isOfferForCode ? "You are not on the Wi-Fi of \(hostName)" : "Reach \(hostName) from anywhere"
+        line = isOfferForCode ? "Join that Wi-Fi, or sign in to Tailscale to pair from here." : summary.line
         self.tone = summary.action == .retry ? .blocked : tone
         action = summary.action
     }

@@ -8,6 +8,7 @@
         enum Step {
             case choices
             case connecting
+            case slow
         }
 
         let step: Step
@@ -32,13 +33,23 @@
         }
 
         var body: some View {
-            WorkspaceRootView(store: store, observesHardwareInput: false, isMacPanelPresented: step == .choices)
-                .task {
-                    for mac in macs {
-                        _ = try? await hostStore.saveHost(mac)
-                    }
-                    await store.loadPairedHosts()
+            Group {
+                if step == .slow, let attempt = store.pendingConnectAttempt {
+                    ConnectingView(store: store, attempt: attempt, helpTime: .zero)
+                } else {
+                    WorkspaceRootView(
+                        store: store,
+                        observesHardwareInput: false,
+                        isMacPanelPresented: step == .choices
+                    )
                 }
+            }
+            .task {
+                for mac in macs {
+                    _ = try? await hostStore.saveHost(mac)
+                }
+                await store.loadPairedHosts()
+            }
         }
 
         private static func makeStore(
@@ -57,7 +68,7 @@
                 networkPathMonitor: nil
             )
             guard step == .choices else {
-                store.productivity.returnMac = macs[0]
+                store.productivity.returnMac = step == .slow ? nil : macs[0]
                 store.pendingConnectAttempt = PendingConnectAttempt(
                     token: UUID(),
                     hostPublicKeyHex: macs[1].publicKeyHex,

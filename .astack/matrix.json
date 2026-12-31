@@ -3005,6 +3005,39 @@
       ]
     },
     {
+      "criterion": "FIRST-PAGE-1",
+      "controls": [
+        "first-page-title",
+        "first-page-steps",
+        "first-page-found",
+        "first-page-sent",
+        "first-page-ipad"
+      ]
+    },
+    {
+      "criterion": "FIRST-NETWORK-1",
+      "controls": [
+        "client-network-after-tap",
+        "client-network-refused",
+        "client-network-pairing",
+        "local-network-state"
+      ]
+    },
+    {
+      "criterion": "FIRST-SCAN-1",
+      "controls": [
+        "scanner-face",
+        "client-pair-no-camera",
+        "client-pair-found"
+      ]
+    },
+    {
+      "criterion": "FIRST-WAIT-1",
+      "controls": [
+        "connecting-help"
+      ]
+    },
+    {
       "criterion": "FIRST-OPEN-1",
       "controls": [
         "client-pair-opens-session",
@@ -3035,7 +3068,8 @@
     {
       "criterion": "FIRST-DIGITS-1",
       "controls": [
-        "client-code-only-when-asked"
+        "client-code-only-when-asked",
+        "client-pair-paste"
       ]
     },
     {
@@ -3069,6 +3103,7 @@
         "client-pair-scan-again",
         "client-pair-dead-code",
         "client-pair-waiting-camera",
+        "client-pair-signed-in",
         "host-pair-refused-code",
         "host-pair-hides-used",
         "host-pair-used-code",

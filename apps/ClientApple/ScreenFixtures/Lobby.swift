@@ -10,6 +10,8 @@
         case populated
         case empty
         case found
+        case sent
+        case networkOff
         case search
         case searchEmpty
         case asleep
@@ -21,14 +23,16 @@
 
         fileprivate var query: String {
             switch self {
-            case .populated, .empty, .found, .asleep, .noNetwork, .waiting, .reconnecting, .home, .checking: ""
+            case .populated, .empty, .found, .sent, .networkOff, .asleep, .noNetwork, .waiting, .reconnecting, .home,
+                 .checking:
+                ""
             case .search: "mac"
             case .searchEmpty: "zzz"
             }
         }
 
         fileprivate var hasMacs: Bool {
-            self != .empty && self != .found
+            ![.empty, .found, .sent, .networkOff].contains(self)
         }
 
         var body: some View {
@@ -87,6 +91,15 @@
                 store.setDiscoveredHostsForTesting([Self.foundMac])
             case .checking:
                 store.tailnetNodeState = .starting
+            case .sent:
+                store.noteAddressSent(true)
+                store.nearby.beat = .seconds(3600)
+                store.nearby.events = { AsyncStream { _ in } }
+                store.askForLocalNetwork()
+            case .networkOff:
+                store.nearby.beat = .milliseconds(10)
+                store.nearby.events = { AsyncStream { $0.yield(.access(isAllowed: false)) } }
+                store.askForLocalNetwork()
             case .empty, .home:
                 break
             }
@@ -145,7 +158,7 @@
                         cycle: 2,
                         maxCycles: 5
                     )
-                case .populated, .empty, .found, .search, .searchEmpty, .home, .checking: break
+                case .populated, .empty, .found, .sent, .networkOff, .search, .searchEmpty, .home, .checking: break
                 }
             }
         }

@@ -33,6 +33,9 @@ struct AskComposer: View {
                     field
                 }
                 if let problem = draft.problem { KitFooter(text: problem) }
+                if draft.problem == DictationBackendError.permissionDenied.userMessage {
+                    KitCard { AppSettingsRow() }
+                }
                 if let remoteNotice = store.voiceRemote.notice { KitFooter(text: remoteNotice) }
                 if !draft.isRecording, !store.voiceRemote.isActive {
                     if draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {

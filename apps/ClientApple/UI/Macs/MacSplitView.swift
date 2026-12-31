@@ -148,7 +148,9 @@ struct MacSplitView: View {
                 .listRowBackground(
                     RoundedRectangle(cornerRadius: KitMetrics.cardRadius, style: .continuous)
                         .fill(isShown ? palette.card.color : .clear)
+                        .padding(.trailing, KitMetrics.panelEnd)
                 )
+                .listRowSeparator(.hidden)
             }
             if !store.newNearbyMacs.isEmpty {
                 Section("Found on This Network") {
@@ -163,6 +165,7 @@ struct MacSplitView: View {
             }
         }
         .listStyle(.sidebar)
+        .scrollContentBackground(.hidden)
         .refreshable {
             await store.checkMacsAgain()
         }
@@ -210,6 +213,7 @@ private struct MacSidebarRow: View {
             }
         }
         .padding(.vertical, 6)
+        .padding(.trailing, 4)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: spokenLine))
         .modifier(SpokenRoute(guide: guide))

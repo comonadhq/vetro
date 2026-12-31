@@ -12,6 +12,7 @@ final class SheetLayoutUITests: XCTestCase {
 
     func testAPairingErrorShowsOnScreenWhenTheUserSubmitsAtTheBottomOfTheForm() {
         let app = launch("pair-mac-manual", textSize: "UICTContentSizeCategoryXXXL")
+        openTheValues(in: app)
         let submit = app.buttons["Pair Manually"]
         XCTAssertTrue(submit.waitForExistence(timeout: 10))
         for _ in 0 ..< 6 where !submit.isHittable {
@@ -32,10 +33,23 @@ final class SheetLayoutUITests: XCTestCase {
             XCTAssertTrue(button.exists, "no \(name) button")
             XCTAssertFalse(title.frame.intersects(button.frame), "\(name) at \(button.frame) covers \(title.frame)")
         }
-        for name in ["Link", "Address", "Port", "Name", "Mac Key", "One-Time Key"] {
+        openTheValues(in: app)
+        XCTAssertFalse(app.textFields["Port"].exists, "a whole address needs no port")
+        for name in ["Address", "Name", "Mac Key", "One-Time Key"] {
             XCTAssertTrue(app.textFields[name].waitForExistence(timeout: 10), "no field is named \(name)")
         }
         XCTAssertGreaterThan(app.textFields["One-Time Key"].frame.width, app.frame.width / 2)
+    }
+
+    private func openTheValues(in app: XCUIApplication) {
+        let values = app.buttons["pairing.values"]
+        XCTAssertTrue(values.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.textFields["Address"].exists)
+        for _ in 0 ..< 6 where !values.isHittable {
+            app.swipeUp()
+        }
+        values.tap()
+        XCTAssertTrue(app.textFields["Address"].waitForExistence(timeout: 10))
     }
 
     private func launch(_ screen: String, textSize: String) -> XCUIApplication {

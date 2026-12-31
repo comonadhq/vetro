@@ -1,5 +1,7 @@
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 enum PairingSheetPage: Sendable {
     case scanner
     case manual
@@ -12,21 +14,22 @@ struct PairingSheetView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var page: PairingSheetPage
-    @State private var qrURIText = ""
-    @State private var manualInput = ManualPairingInput()
     @State private var attempt: PairingAttempt
+    @State private var camera: CameraAccess
 
     init(
         store: WorkspaceStore,
         macName: String? = nil,
         startPage: PairingSheetPage = .scanner,
-        attempt: PairingAttempt = PairingAttempt(),
+        camera: CameraAccess = .now,
+        attempt: PairingAttempt = PairingAttempt(successTime: .milliseconds(600)),
         onPaired: @escaping @MainActor (PairedHostRecord) -> Void
     ) {
         self.store = store
         self.macName = macName
         self.onPaired = onPaired
         _page = State(initialValue: startPage)
+        _camera = State(initialValue: camera)
         _attempt = State(initialValue: attempt)
     }
 
@@ -42,12 +45,29 @@ struct PairingSheetView: View {
             content: {
                 switch page {
                 case .scanner: scannerPage
-                case .manual: manualPage
+                case .manual: ManualPairingView(attempt: attempt, notices: notices, onPair: pair)
                 }
             }
         )
+        .presentationSizing(.form)
+        .task {
+            if camera == .asking {
+                camera = await CameraAccess.answer()
+            }
+            store.askForLocalNetwork()
+        }
         .onDisappear {
             attempt.cancel()
+        }
+        .onChange(of: store.isSceneActive) { _, isActive in
+            if isActive, camera != .asking {
+                camera = .now
+            }
+        }
+        .onChange(of: store.nearby.access) { _, access in
+            if access == .allowed {
+                attempt.tryAgainWithLocalNetwork(in: store, onPaired: onPaired)
+            }
         }
         .onChange(of: store.pendingTailnetPairingStep()) { _, step in
             resumePendingTailnetPairing(step)
@@ -77,22 +97,11 @@ struct PairingSheetView: View {
         }
     }
 
-    private var sheetSubtitle: LocalizedStringResource {
-        switch page {
-        case .scanner:
-            macName.map { "Open Pair Device in Vetro for Mac on \($0), then scan its code." }
-                ?? "Open Pair Device in Vetro for Mac on your Mac, then scan its code."
-        case .manual: "Copy each value from the manual details in Vetro for Mac."
-        }
-    }
-
-    private var parsedManualCloudflareHostname: String? {
-        guard let route = try? QRScannerAdapter.parseTransportRoute(manualInput.hostAddress),
-              case let .cloudflareNamedTunnel(hostname) = route
-        else {
+    private var sheetSubtitle: LocalizedStringResource? {
+        guard page == .scanner, camera == .ready || camera == .asking else {
             return nil
         }
-        return hostname
+        return macName.map { "Point the camera at the code on \($0)." } ?? "Point the camera at the code on your Mac."
     }
 
     private func handleCloudflareAuthSaved(for prompt: PairingCloudflareAuthPrompt) {
@@ -111,165 +120,41 @@ struct PairingSheetView: View {
     }
 }
 
-private let palette = KitPalette.standard
-
 private extension PairingSheetView {
+    private var foundMac: ScannedMac? {
+        attempt.foundMac.map { name in
+            var mac = ScannedMac(name: name, isPaired: attempt.isPaired)
+            if case let .pairing(digits) = store.connectionState { mac.digits = digits }
+            return mac
+        }
+    }
+
     var scannerPage: some View {
         KitScrollPage {
-            pairingNotices
-            palette.card.color
-                .aspectRatio(1, contentMode: .fit)
-                .overlay {
-                    if attempt.needsTap(in: store) {
-                        StoppedScannerView { attempt.lookAgain(in: store) }
-                    } else {
-                        QRCameraScannerView(
-                            onScannedCode: { code in
-                                attempt.scanned(code, in: store, onPaired: onPaired)
-                            },
-                            onCameraError: { error in
-                                attempt.showCameraError(error.userMessage)
-                            }
-                        )
-                    }
-                }
-                .overlay {
-                    ViewfinderCorners()
-                        .stroke(KitTint.blue.color, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                        .padding(24)
-                        .accessibilityHidden(true)
-                }
-                .clipShape(.rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
-                .frame(maxWidth: 440)
-                .frame(maxWidth: .infinity)
-            Button {
-                show(.manual)
-            } label: {
-                Text(QRCameraScannerView.manualEntryButtonTitle)
-                    .font(.body.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 30)
-            }
-            .buttonStyle(.glass)
-            .controlSize(.large)
-        }
-    }
-
-    var manualPage: some View {
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 12) {
-                pairingNotices
-            }
-            .frame(maxWidth: KitMetrics.sheetWidth)
-            .padding(.horizontal, KitMetrics.rowInset)
-            manualForm
-        }
-    }
-
-    var manualForm: some View {
-        KitScrollPage {
-            KitSection(header: "Pairing Link", footer: "Paste the vetro://pair link from your Mac.") {
-                KitFieldRow(title: "Link") {
-                    TextField("Pairing Link", text: $qrURIText, prompt: Text(verbatim: "vetro://pair?..."))
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                }
-                KitActionRow(title: "Pair from Link") {
-                    pair(.qrURI(qrURIText))
-                }
-                .disabled(attempt.isRunning || qrURIText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-            KitSection(header: "Mac", footer: "An IP address needs a port. A cf:// or cfq:// address needs no port.") {
-                KitFieldRow(title: "Address") {
-                    TextField("Address", text: $manualInput.hostAddress, prompt: Text(verbatim: "192.168.1.20"))
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                }
-                KitFieldRow(title: "Port") {
-                    TextField("Port", text: $manualInput.portString, prompt: Text("Number"))
-                        .keyboardType(.numberPad)
-                }
-                KitFieldRow(title: "Name") {
-                    TextField("Name", text: $manualInput.hostName, prompt: Text("Optional"))
-                }
-                if let cfHostname = parsedManualCloudflareHostname {
-                    KitActionRow(title: VetroFunction.cloudflareSignIn.title) {
-                        attempt.auth.openManualConfiguration(
-                            forHostname: cfHostname,
-                            currentManualInput: manualInput
-                        )
-                    }
-                }
-            }
-            KitSection(
-                header: "Pairing Keys",
-                footer: "Your Mac shows both keys in its manual details. The One-Time Key works one time."
-            ) {
-                KitFieldRow(title: "Mac Key") {
-                    TextField(
-                        "Mac Key",
-                        text: $manualInput.hostPublicKeyBase64URL,
-                        prompt: Text("Paste it from your Mac")
-                    )
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                }
-                KitFieldRow(title: "One-Time Key") {
-                    TextField(
-                        "One-Time Key",
-                        text: $manualInput.preSharedKeyBase64URL,
-                        prompt: Text("Paste it from your Mac")
-                    )
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                }
-            }
-            KitPrimaryButton(title: attempt.isRunning ? "Waiting for Mac Approval..." : "Pair Manually") {
-                pair(.manual(manualInput))
-            }
-            .disabled(attempt.isRunning)
-        }
-    }
-
-    @ViewBuilder var pairingNotices: some View {
-        if case let .pairing(provisionalSAS) = store.connectionState {
-            KitCard {
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "checkmark.shield.fill", tint: .blue),
-                    title: provisionalSAS == nil ? "Pairing..." : "Confirm Code on Mac"
-                ) {
-                    if let provisionalSAS {
-                        Text(verbatim: provisionalSAS)
-                            .font(.title2.monospacedDigit().bold())
-                            .foregroundStyle(palette.textPrimary.color)
-                    }
-                }
-            }
-        }
-        if let updateNotice = attempt.updateNotice {
-            PairingUpdateNoticeView(message: updateNotice)
-        }
-        if let notice = attempt.notice(on: page, waiting: store.pendingTailnetPairing) {
-            KitCard {
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .red),
-                    title: notice
-                )
-                if notice == attempt.errorMessage, let pendingPrompt = attempt.auth.pendingRetryPrompt {
-                    KitActionRow(title: "Cloudflare Sign-In (\(pendingPrompt.hostname))") {
-                        attempt.auth.openPendingRetryPrompt()
-                    }
-                }
-            }
-        }
-        if let pending = store.pendingTailnetPairing,
-           case let .waitForReach(reach)? = store.pendingTailnetPairingStep() {
-            TailnetJoinCardView(
-                store: store,
-                reach: reach,
-                hostName: pending.hostName,
-                retryHost: nil
+            PairingScannerView(
+                face: ScannerFace(camera: camera, needsTap: attempt.needsTap(in: store), found: foundMac),
+                onScannedCode: { attempt.scanned($0, in: store, onPaired: onPaired) },
+                onCameraError: { attempt.showCameraError($0.userMessage) },
+                onScanAgain: { attempt.lookAgain(in: store) },
+                onPaste: { show(.manual) }
             )
+            notices
+            if foundMac == nil {
+                Button {
+                    show(.manual)
+                } label: {
+                    Text("Enter Details Instead")
+                        .font(.body.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 30)
+                }
+                .buttonStyle(.glass)
+                .controlSize(.large)
+            }
         }
+    }
+
+    var notices: PairingNotices {
+        PairingNotices(store: store, attempt: attempt, page: page)
     }
 
     func resumePendingTailnetPairing(_ step: PendingTailnetPairingStep?) {
@@ -284,7 +169,7 @@ private extension PairingSheetView {
             store.pendingTailnetPairing = nil
             attempt.askForNewCode(
                 after: pending.uri,
-                because: "Sign-in took longer than the pairing code lasts. Scan the new code on your Mac."
+                because: .progress("Signed in. Now scan the new code on your Mac.")
             )
         case .waitForReach, nil:
             break
@@ -292,44 +177,53 @@ private extension PairingSheetView {
     }
 }
 
-private struct StoppedScannerView: View {
-    let onScan: () -> Void
+struct PairingNotices: View {
+    let store: WorkspaceStore
+    let attempt: PairingAttempt
+    let page: PairingSheetPage
 
     var body: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "qrcode.viewfinder")
-                .font(.system(size: 64, weight: .light))
-                .foregroundStyle(palette.textSecondary.color)
-                .accessibilityHidden(true)
-            Button(action: onScan) {
-                Text("Scan the Code")
-                    .font(.body.weight(.semibold))
-                    .padding(.horizontal, 12)
+        if page == .manual, case let .pairing(digits?) = store.connectionState {
+            KitCard {
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "checkmark.shield.fill", tint: .blue),
+                    title: "Does your Mac show the same number?"
+                ) {
+                    Text(verbatim: digits)
+                        .font(.title2.monospacedDigit().bold())
+                        .foregroundStyle(palette.textPrimary.color)
+                }
             }
-            .buttonStyle(.glassProminent)
-            .tint(KitTint.blue.color)
-            .controlSize(.large)
-            .accessibilityIdentifier("pairing.scanButton")
         }
-        .padding(KitMetrics.rowInset)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        if store.nearby.access == .asking {
+            LocalNetworkQuestionLine()
+        }
+        if let updateNotice = attempt.updateNotice {
+            PairingUpdateNoticeView(message: updateNotice)
+        }
+        switch attempt.notice(on: page, isWaitingForTailscale: store.pendingTailnetPairing != nil) {
+        case let .failure(message): failureCard(message)
+        case let .progress(message):
+            KitCard {
+                KitRow(glyph: KitRowGlyph(systemImage: "checkmark", tint: .green), title: message)
+            }
+        case .localNetworkOff: LocalNetworkOffCard()
+        case nil: EmptyView()
+        }
+        if let pending = store.pendingTailnetPairing,
+           case let .waitForReach(reach)? = store.pendingTailnetPairingStep() {
+            WaitingCodeCard(store: store, pending: pending, reach: reach)
+        }
     }
-}
 
-private struct ViewfinderCorners: Shape {
-    func path(in rect: CGRect) -> Path {
-        let arm = min(rect.width, rect.height) * 0.16
-        var path = Path()
-        for (corner, horizontal, vertical) in [
-            (CGPoint(x: rect.minX, y: rect.minY), arm, arm),
-            (CGPoint(x: rect.maxX, y: rect.minY), -arm, arm),
-            (CGPoint(x: rect.minX, y: rect.maxY), arm, -arm),
-            (CGPoint(x: rect.maxX, y: rect.maxY), -arm, -arm)
-        ] {
-            path.move(to: CGPoint(x: corner.x, y: corner.y + vertical))
-            path.addLine(to: corner)
-            path.addLine(to: CGPoint(x: corner.x + horizontal, y: corner.y))
+    private func failureCard(_ message: LocalizedStringResource) -> some View {
+        KitCard {
+            KitRow(glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .red), title: message)
+            if let pendingPrompt = attempt.auth.pendingRetryPrompt {
+                KitActionRow(title: "Cloudflare Sign-In (\(pendingPrompt.hostname))") {
+                    attempt.auth.openPendingRetryPrompt()
+                }
+            }
         }
-        return path
     }
 }

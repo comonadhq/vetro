@@ -10,6 +10,8 @@ struct MicrophoneBannerView: View {
     private static let problem: LocalizedStringResource =
         "The microphone did not start. Look at Microphone in the Settings app."
 
+    @Environment(\.openURL) private var openURL
+
     static func spokenWords(for question: MicrophoneQuestion, hasProblem: Bool) -> String {
         ([words(for: question)] + (hasProblem ? [problem] : [])).map { String(localized: $0) }.joined(separator: " ")
     }
@@ -36,6 +38,9 @@ struct MicrophoneBannerView: View {
                 }
             }
         } actions: {
+            if store.productivity.devices.microphone.hasProblem {
+                KitBannerButton(title: "Open Settings", tint: Self.answer) { AppSettings.url.map { openURL($0) } }
+            }
             KitBannerButton(title: "Don’t Allow", tint: Self.answer, action: store.stopMicrophone)
             KitBannerButton(title: "Allow", tint: Self.answer) { store.allowMicrophone(question) }
         }

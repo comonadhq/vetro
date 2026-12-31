@@ -5,8 +5,11 @@ private let palette = KitPalette.standard
 struct ConnectingView: View {
     let store: WorkspaceStore
     let attempt: PendingConnectAttempt
+    var helpTime: Duration = .seconds(4)
 
     @State private var readyToken: UUID?
+    @State private var slowToken: UUID?
+    @Environment(\.vetroOptics) private var optics
 
     private static let widestColumn: CGFloat = 360
     private static let secondTapTime: Duration = .milliseconds(600)
@@ -34,9 +37,18 @@ struct ConnectingView: View {
                         .font(.title2.weight(.bold))
                         .foregroundStyle(palette.textPrimary.color)
                         .multilineTextAlignment(.center)
-                    ProgressView()
-                        .tint(palette.textAction.color)
-                        .controlSize(.regular)
+                    if slowToken == attempt.token {
+                        Text("Still trying. Is \(attempt.hostName) awake?")
+                            .font(.subheadline)
+                            .foregroundStyle(palette.textSecondary.color)
+                            .multilineTextAlignment(.center)
+                            .transition(.opacity)
+                    }
+                    if optics.motion != .full {
+                        ProgressView()
+                            .tint(palette.textAction.color)
+                            .controlSize(.regular)
+                    }
                     stopButton
                         .padding(.top, 18)
                 }
@@ -53,7 +65,12 @@ struct ConnectingView: View {
                 return
             }
             readyToken = attempt.token
+            guard await (try? Task.sleep(for: max(helpTime - Self.secondTapTime, .zero))) != nil else {
+                return
+            }
+            withAnimation { slowToken = attempt.token }
         }
+        .kitAnnouncing(slowToken == attempt.token ? "Still trying. Is \(attempt.hostName) awake?" : nil)
     }
 
     private var stopButton: some View {
@@ -107,7 +124,10 @@ private struct ConnectionGuide<Mac: View>: View {
                             Capsule().fill(palette.textAction.color)
                                 .frame(width: 28)
                                 .offset(x: started ? line.size.width : -28)
-                                .animation(.easeInOut(duration: 0.85).delay(0.25), value: started)
+                                .animation(
+                                    .easeInOut(duration: 1.1).delay(0.25).repeatForever(autoreverses: false),
+                                    value: started
+                                )
                         }
                         .clipped()
                     }

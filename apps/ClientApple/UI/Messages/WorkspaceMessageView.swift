@@ -19,6 +19,7 @@ struct WorkspaceMessageView: View {
     let values: MessageValues
     var closesPage = false
     var sideInset: CGFloat = 12
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         switch kind {
@@ -266,6 +267,9 @@ struct WorkspaceMessageView: View {
                     Task { await store.stopDictationBanner() }
                 }
             } else {
+                if banner == .localized(DictationBackendError.permissionDenied.userMessage) {
+                    KitBannerButton(title: "Open Settings") { AppSettings.url.map { openURL($0) } }
+                }
                 KitBannerButton(title: "Dismiss", action: store.dismissDictationBanner)
             }
         }
