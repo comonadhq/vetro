@@ -18,7 +18,7 @@ struct ClientLegalLinksTests {
         let loadedStore = makeStore(billingClient: StubLegalBillingClient.loaded)
         let lines = try await recognizeRenderedLines(
             in: PersonalUpgradeSheetView(store: loadedStore),
-            size: CGSize(width: 390, height: 1000),
+            size: CGSize(width: 390, height: 1600),
             style: .light,
             waitUntil: { loadedStore.productLoad != nil }
         )

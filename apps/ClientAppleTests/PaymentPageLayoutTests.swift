@@ -31,7 +31,7 @@ struct PaymentPageLayoutTests {
 
     @Test("At the largest text size, the prices and the button stand before the list of the plan")
     func pricesStandFirstAtTheLargestTextSize() async throws {
-        let lines = try await render(size: CGSize(width: 402, height: 2400)) {
+        let lines = try await render(size: CGSize(width: 402, height: 4800)) {
             $0.environment(\.dynamicTypeSize, .accessibility5)
         }
 
