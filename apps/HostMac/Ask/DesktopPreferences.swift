@@ -319,33 +319,52 @@ final class MacAudioInput: Sendable {
             }
         }
         let duration = Double(frames) / max(1, buffer.format.sampleRate)
-        let captured: [Float] = if captureAudio {
-            (0 ..< frames).map { samples[chosen][$0 * step] }
-        } else {
-            []
-        }
-        let maxStored = Int(max(1, buffer.format.sampleRate) * 3)
-        signal.withLock {
-            $0.lastFrameAt = now
-            $0.silence = peak == 0 ? $0.silence + duration : 0
-            $0.channel = chosen
-            let loudness = Double((max(0, strongest) / Float(frames)).squareRoot())
-            let isVoice = loudness > max(0.004, $0.floor * 3)
-            if !isVoice { $0.floor = min(0.012, $0.floor * 0.94 + loudness * 0.06) }
-            $0.quiet = isVoice ? 0 : ($0.quiet ?? 0) + duration
-            $0.level = max($0.level * 0.73, min(1, Double(peak).squareRoot() * 1.5))
-            if captureAudio, !captured.isEmpty,
-               isVoice || (!$0.recentSamples.isEmpty && ($0.quiet ?? .infinity) <= 0.25) {
-                $0.sampleRate = buffer.format.sampleRate
-                $0.recentSamples.append(contentsOf: captured)
-                if $0.recentSamples.count > maxStored {
-                    $0.recentSamples.removeFirst($0.recentSamples.count - maxStored)
-                }
-            }
-        }
+        let captured: [Float] = captureAudio ? (0 ..< frames).map { samples[chosen][$0 * step] } : []
+        recordSpeechSignal(SpeechSignalSample(
+            now: now,
+            chosen: chosen,
+            loudness: Double((max(0, strongest) / Float(frames)).squareRoot()),
+            peak: peak,
+            duration: duration,
+            sampleRate: buffer.format.sampleRate,
+            captured: captured
+        ))
         for channel in 0 ..< channels where channel != chosen {
             for frame in 0 ..< frames {
                 samples[channel][frame * step] = samples[chosen][frame * step]
+            }
+        }
+    }
+
+    private struct SpeechSignalSample {
+        let now: ContinuousClock.Instant
+        let chosen: Int
+        let loudness: Double
+        let peak: Float
+        let duration: Double
+        let sampleRate: Double
+        let captured: [Float]
+    }
+
+    private func recordSpeechSignal(_ sample: SpeechSignalSample) {
+        let maxStored = Int(max(1, sample.sampleRate) * 3)
+        signal.withLock {
+            $0.lastFrameAt = sample.now
+            $0.silence = sample.peak == 0 ? $0.silence + sample.duration : 0
+            $0.channel = sample.chosen
+            let isVoice = sample.loudness > max(0.004, $0.floor * 3)
+            if !isVoice { $0.floor = min(0.012, $0.floor * 0.94 + sample.loudness * 0.06) }
+            let previousQuiet = $0.quiet ?? 0
+            if isVoice, previousQuiet >= 0.8 { $0.recentSamples.removeAll(keepingCapacity: true) }
+            $0.quiet = isVoice ? 0 : previousQuiet + sample.duration
+            $0.level = max($0.level * 0.73, min(1, Double(sample.peak).squareRoot() * 1.5))
+            if captureAudio, !sample.captured.isEmpty,
+               isVoice || (!$0.recentSamples.isEmpty && ($0.quiet ?? .infinity) <= 0.25) {
+                $0.sampleRate = sample.sampleRate
+                $0.recentSamples.append(contentsOf: sample.captured)
+                if $0.recentSamples.count > maxStored {
+                    $0.recentSamples.removeFirst($0.recentSamples.count - maxStored)
+                }
             }
         }
     }

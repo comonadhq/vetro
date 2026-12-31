@@ -34,7 +34,10 @@ extension DesktopAsk {
             let prefix = wakePrefix.map { $0.duration(to: .now) < .seconds(2) } == true
             let candidate = prefix ? "Hey " + words : words
             guard let call = candidate.firstMatch(of: /\bhey[, ]+vetro\b[,.!? ]*/.ignoresCase()) else {
-                if final { wakePrefix = words.contains(/\bhey[.,!? ]*$/.ignoresCase()) ? .now : nil }
+                if final {
+                    wakePrefix = words.contains(/\bhey[.,!? ]*$/.ignoresCase()) ? .now : nil
+                    audioInput?.clearSpeechSamples()
+                }
                 return ""
             }
             if final {
@@ -45,9 +48,15 @@ extension DesktopAsk {
         }
         if draft.text.isEmpty {
             phrase = phrase.replacing(/^(?:(?:okay|ok|um|uh|hmm)[, .!]+)+/.ignoresCase(), with: "")
-            if phrase.wholeMatch(of: /(?:ok|okay|um|uh|hmm)[.?!]*/.ignoresCase()) != nil { return "" }
+            if phrase.wholeMatch(of: /(?:ok|okay|um|uh|hmm)[.?!]*/.ignoresCase()) != nil {
+                if final { audioInput?.clearSpeechSamples() }
+                return ""
+            }
         }
-        guard !phrase.isEmpty else { return "" }
+        guard !phrase.isEmpty else {
+            if final { audioInput?.clearSpeechSamples() }
+            return ""
+        }
         lastPhrase = .now
         return phrase
     }
@@ -406,5 +415,26 @@ extension DesktopAsk {
             return SpeechEchoFilter.filterEcho(spoken, against: carry, isStop: isStop)
         }
         return primary
+    }
+
+    func rememberSuppressedEcho() {
+        guard let speech = talk.recentSpeech else { return }
+        let expiresAt = (readingAnswer ? .now : speech.spokeAt) + SpeechEchoFilter.tailWindow
+        if let existing = talk.suppressedEchoReply, existing.text == speech.text {
+            talk.suppressedEchoReply = DesktopTalk.SuppressedEcho(
+                text: speech.text, expiresAt: max(existing.expiresAt, expiresAt)
+            )
+        } else {
+            talk.suppressedEchoReply = DesktopTalk.SuppressedEcho(text: speech.text, expiresAt: expiresAt)
+        }
+    }
+
+    func stopEchoInterrupt() {
+        talk.suppressedEchoReply = nil
+        stopSpeaking()
+        talk.ear.cancel()
+        talk.ear.text = ""
+        talk.heard = ""
+        if isBusy || !remaining.isEmpty, filing?.stopAfterCurrentFile() != true { cancel() }
     }
 }

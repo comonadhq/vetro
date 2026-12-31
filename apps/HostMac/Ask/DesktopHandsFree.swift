@@ -165,18 +165,6 @@ extension DesktopAsk {
         )
     }
 
-    private func rememberSuppressedEcho() {
-        guard let speech = talk.recentSpeech else { return }
-        let expiresAt = (readingAnswer ? .now : speech.spokeAt) + SpeechEchoFilter.tailWindow
-        if let existing = talk.suppressedEchoReply, existing.text == speech.text {
-            talk.suppressedEchoReply = DesktopTalk.SuppressedEcho(
-                text: speech.text, expiresAt: max(existing.expiresAt, expiresAt)
-            )
-        } else {
-            talk.suppressedEchoReply = DesktopTalk.SuppressedEcho(text: speech.text, expiresAt: expiresAt)
-        }
-    }
-
     private func filterIncomingTranscript(
         _ words: String, isFinal: Bool, on mac: HostSessionController
     ) -> String {
@@ -186,6 +174,7 @@ extension DesktopAsk {
         case .ignoreEcho:
             if isFinal, !readingAnswer { talk.suppressedEchoReply = nil } else { rememberSuppressedEcho() }
             talk.heard = ""
+            audioInput?.clearSpeechSamples()
             return ""
         case .interruptStop where readingAnswer:
             stopEchoInterrupt()
@@ -198,15 +187,6 @@ extension DesktopAsk {
             talk.suppressedEchoReply = nil
             return words
         }
-    }
-
-    private func stopEchoInterrupt() {
-        talk.suppressedEchoReply = nil
-        stopSpeaking()
-        talk.ear.cancel()
-        talk.ear.text = ""
-        talk.heard = ""
-        if isBusy || !remaining.isEmpty, filing?.stopAfterCurrentFile() != true { cancel() }
     }
 
     private func controlNames(in front: FrontApp, on mac: HostSessionController) async -> [String] {
@@ -224,6 +204,7 @@ extension DesktopAsk {
             if !talk.ear.text.isEmpty { talk.ear.text = "" }
             if !readingAnswer, !talk.ear.partial.isEmpty { talk.ear.cancel() }
             talk.heard = ""
+            audioInput?.clearSpeechSamples()
             return true
         case .interruptStop where readingAnswer:
             stopEchoInterrupt()
@@ -243,6 +224,7 @@ extension DesktopAsk {
         switch echoDecision(for: phrase, on: mac) {
         case .ignoreEcho:
             if readingAnswer { rememberSuppressedEcho() } else { talk.suppressedEchoReply = nil }
+            audioInput?.clearSpeechSamples()
             return true
         case .interruptStop:
             talk.suppressedEchoReply = nil
