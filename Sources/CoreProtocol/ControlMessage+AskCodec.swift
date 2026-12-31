@@ -93,6 +93,8 @@ extension ControlMessage {
             Self.encodeLeaveField(message, into: &writer)
         case let .passwordFill(message):
             Self.encodePasswordFill(message, into: &writer)
+        case let .biometricReconfirm(message):
+            Self.encodeBiometricReconfirm(message, into: &writer)
         default:
             return false
         }
@@ -106,6 +108,7 @@ extension ControlMessage {
         case .macPrompt: try .macPrompt(decodeMacPrompt(&reader))
         case .leaveField: try .leaveField(decodeLeaveField(&reader))
         case .passwordFill: try .passwordFill(decodePasswordFill(&reader))
+        case .biometricReconfirm: try .biometricReconfirm(decodeBiometricReconfirm(&reader))
         default: nil
         }
     }

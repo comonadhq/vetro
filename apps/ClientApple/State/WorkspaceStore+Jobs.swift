@@ -261,12 +261,18 @@ extension WorkspaceStore {
             return false
         }
         let attempt = UUID()
+        let hostPublicKeyHex = activeConnectedHostPublicKeyHex
+        let binding = activePairingBiometricBinding
         jobs.confirmation.problem = nil
         jobs.confirmation.attempt = attempt
         jobs.confirmation.promptToken = faceIDLockController.beginExternalBiometricPrompt()
         let reason = String(localized: "Confirm the button you chose on \(jobs.macName)")
         let task = Task { [macUnlockAuthenticator] in
-            await macUnlockAuthenticator.checkPerson(reason: reason)
+            await macUnlockAuthenticator.checkPerson(
+                forHostPublicKeyHex: hostPublicKeyHex,
+                binding: binding,
+                reason: reason
+            ).unlockOutcome
         }
         jobs.confirmation.task = task
         let outcome = await task.value

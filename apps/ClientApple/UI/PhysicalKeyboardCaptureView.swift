@@ -81,7 +81,7 @@ final class PhysicalKeyboardResponderView: UIView {
     }
 
     func syncFirstResponder(shouldCaptureFocus: Bool, usesPhoneKeyboard: Bool = false) {
-        let mode: KeyboardResponderMode = if store.isPasswordInputActive {
+        let mode: KeyboardResponderMode = if store.keyboardResponderMode == .phonePassword {
             .phonePassword
         } else {
             usesPhoneKeyboard ? .phoneText : .hardwareOnly

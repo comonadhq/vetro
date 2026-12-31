@@ -141,10 +141,16 @@ extension WorkspaceStore {
         }
         let context = askContext
         let macName = macDisplayName
+        let hostPublicKeyHex = activeConnectedHostPublicKeyHex
+        let binding = activePairingBiometricBinding
         ask.promptToken = faceIDLockController.beginExternalBiometricPrompt()
         ask.checkTask = Task { @MainActor [weak self] in
             let reason = String(localized: "Let Vetro look at the screen of \(macName)")
-            guard let outcome = await self?.macUnlockAuthenticator.checkPerson(reason: reason),
+            guard let outcome = await self?.macUnlockAuthenticator.checkPerson(
+                      forHostPublicKeyHex: hostPublicKeyHex,
+                      binding: binding,
+                      reason: reason
+                  ),
                   let self, !Task.isCancelled, self.activeSessionToken == context.session
             else {
                 return

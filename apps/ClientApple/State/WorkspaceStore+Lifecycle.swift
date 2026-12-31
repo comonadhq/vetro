@@ -73,11 +73,13 @@ extension WorkspaceStore {
         phoneTyping.passwordInput?.clearAndForget()
         voiceRemote.stopForBoundary()
         faceIDLockController.handleSceneWillDeactivateOrBackground(isBackground: didEnterBackground)
+        var reconfirmCancelTask: Task<Void, Never>?
         if didEnterBackground {
             saveLeftOpenMac()
             cancelWindowCheck()
             cancelPendingMacUnlockFlow(clearNotice: false)
             cancelPendingPasswordFillFlow(clearNotice: false)
+            reconfirmCancelTask = enqueueBiometricReconfirmCancel(clearNotice: false)
             closeManualPasswordInput()
             stopApprovalCheck()
             if pendingHostUpdateReconnect != nil {
@@ -89,6 +91,7 @@ extension WorkspaceStore {
         if faceIDLockController.shouldBlockVideoFrames {
             cancelPendingMacUnlockFlow(clearNotice: false)
             cancelPendingPasswordFillFlow(clearNotice: false)
+            reconfirmCancelTask = reconfirmCancelTask ?? enqueueBiometricReconfirmCancel(clearNotice: false)
             closeManualPasswordInput()
             stopApprovalCheck()
             hideSessionForLock(in: targetWindows)
@@ -105,10 +108,12 @@ extension WorkspaceStore {
             videoRenderer.handleSceneDidEnterBackground()
         }
         let focusTask = enqueueReconcileWorkspaceFocus(pauseReason: .sceneInactive)
-        guard focusTask != nil || audioTask != nil else {
+        guard focusTask != nil || audioTask != nil || reconfirmCancelTask != nil else {
             return nil
         }
+        let pendingReconfirmCancel = reconfirmCancelTask
         return Task { @MainActor in
+            await pendingReconfirmCancel?.value
             await focusTask?.value
             await audioTask?.value
         }

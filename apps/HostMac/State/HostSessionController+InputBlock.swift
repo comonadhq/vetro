@@ -74,6 +74,9 @@ extension HostSessionController {
         }
         surfaceState.lastObservedSecureInput = power.powerControlPort.isSecureEventInputEnabled()
             && !power.powerControlPort.isScreenLockedForInput()
+        if surfaceState.lastObservedSecureInput {
+            prepareVirtualKeyboardInBackground()
+        }
         Task { [weak self] in
             while true {
                 try? await Task.sleep(for: Self.inputBlockLookInterval)
@@ -84,6 +87,9 @@ extension HostSessionController {
                     && !self.power.powerControlPort.isScreenLockedForInput()
                 if secureInputNow != self.surfaceState.lastObservedSecureInput {
                     self.surfaceState.lastObservedSecureInput = secureInputNow
+                    if secureInputNow {
+                        self.prepareVirtualKeyboardInBackground()
+                    }
                     await self.publishPasswordFillStateIfChanged(sessionID: sessionID, on: host)
                     self.textFocusMayHaveChanged(sessionID: sessionID, on: host)
                 }

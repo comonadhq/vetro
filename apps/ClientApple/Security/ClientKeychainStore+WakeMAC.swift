@@ -13,9 +13,12 @@ extension PairedHostRecord: Codable {
         case signerLoginName
         case wakeMACAddresses
         case biometricState
+        case biometricBinding
         case addressTimes
         case typedEndpoint
     }
+
+    private static let currentSetTokenEncoding = "currentSetToken"
 
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -28,7 +31,16 @@ extension PairedHostRecord: Codable {
         let stableNodeID = try container.decodeIfPresent(String.self, forKey: .stableNodeID)
         let signerLoginName = try container.decodeIfPresent(String.self, forKey: .signerLoginName)
         let rawMACs = try container.decodeIfPresent([String].self, forKey: .wakeMACAddresses) ?? []
-        try self.init(
+        let encodedBinding = try container.decodeIfPresent(String.self, forKey: .biometricBinding)
+        let legacyState = try container.decodeIfPresent(Data.self, forKey: .biometricState)
+        let biometricBinding: PairingBiometricBinding = if encodedBinding == Self.currentSetTokenEncoding {
+            .currentSetToken
+        } else if let legacyState {
+            .legacyStateHash(legacyState)
+        } else {
+            .none
+        }
+        self.init(
             hostName: hostName,
             publicKeyHex: publicKeyHex,
             endpoints: endpoints,
@@ -38,7 +50,7 @@ extension PairedHostRecord: Codable {
             stableNodeID: stableNodeID,
             signerLoginName: signerLoginName,
             wakeMACAddresses: rawMACs,
-            biometricState: container.decodeIfPresent(Data.self, forKey: .biometricState),
+            biometricBinding: biometricBinding,
             addressTimes: (try? container.decode([String: Int64].self, forKey: .addressTimes)) ?? [:],
             typedEndpoint: try? container.decode(String.self, forKey: .typedEndpoint)
         )
@@ -55,7 +67,14 @@ extension PairedHostRecord: Codable {
         try container.encodeIfPresent(stableNodeID, forKey: .stableNodeID)
         try container.encodeIfPresent(signerLoginName, forKey: .signerLoginName)
         try container.encode(wakeMACAddresses, forKey: .wakeMACAddresses)
-        try container.encodeIfPresent(biometricState, forKey: .biometricState)
+        switch biometricBinding {
+        case .none:
+            break
+        case let .legacyStateHash(data):
+            try container.encode(data, forKey: .biometricState)
+        case .currentSetToken:
+            try container.encode(Self.currentSetTokenEncoding, forKey: .biometricBinding)
+        }
         if !addressTimes.isEmpty {
             try container.encode(addressTimes, forKey: .addressTimes)
         }
@@ -96,6 +115,24 @@ extension PairedHostStore {
         guard updated.wakeMACAddresses != hosts[index].wakeMACAddresses else {
             return hosts[index]
         }
+        hosts[index] = updated
+        try persist(hosts)
+        return updated
+    }
+
+    @discardableResult
+    func updateBiometricBinding(
+        publicKeyHex: String,
+        binding: PairingBiometricBinding
+    ) throws(ClientKeychainError) -> PairedHostRecord? {
+        var hosts = try loadHosts()
+        guard let index = hosts.firstIndex(where: { $0.publicKeyHex == publicKeyHex }) else {
+            return nil
+        }
+        guard hosts[index].biometricBinding != binding else {
+            return hosts[index]
+        }
+        let updated = hosts[index].updatingBiometricBinding(binding)
         hosts[index] = updated
         try persist(hosts)
         return updated

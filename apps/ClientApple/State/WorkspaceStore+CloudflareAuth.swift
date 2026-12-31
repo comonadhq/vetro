@@ -159,6 +159,7 @@ extension WorkspaceStore {
             return false
         }
         bumpCloudflareOrphanClearEpoch(for: orphaned)
+        macUnlockAuthenticator.deleteBiometricToken(forHostPublicKeyHex: record.publicKeyHex)
         pairedHosts.removeAll { $0.publicKeyHex == record.publicKeyHex }
         forgetShortcutKeys(hostKey: record.publicKeyHex)
         DeviceDisplayPreference.remove(hostKey: record.publicKeyHex, from: productivityConfig.toolbarDefaults)

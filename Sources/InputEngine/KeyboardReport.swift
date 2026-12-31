@@ -2,8 +2,13 @@ import CoreProtocol
 import Foundation
 
 public protocol VirtualKeyboardPort: Sendable {
+    func prepare()
     func send(_ report: Data) throws(InputEngineError)
     func close()
+}
+
+public extension VirtualKeyboardPort {
+    func prepare() {}
 }
 
 public struct KeyboardReportState: Equatable, Hashable, Sendable {

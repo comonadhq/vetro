@@ -149,6 +149,68 @@ struct ClientPasswordFillTests {
         )
     }
 
+    @Test(
+        "Password fill resigns secure field before Face ID and keeps App Lock unlocked [control:password-fill-applock]"
+    )
+    func passwordFillResignsPasswordFieldBeforeBiometricsWithAppLockEnabled() async throws {
+        let gate = PasswordFillBiometricGate()
+        let authenticator = MacUnlockBiometricAuthenticator(
+            isPhoneIdiom: { true },
+            evaluateBiometrics: { _ in await gate.wait() },
+            readBiometricState: { pairedBiometrics }
+        )
+        let (store, transport) = try await makeConnectedStore(authenticator: authenticator)
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        #expect(store.faceIDLockController.enableLock())
+        store.handleIncomingTextFocus(TextFocus(field: 7, isOneLine: true, isPassword: true, cursor: nil))
+        try await transport.enqueueControl(.passwordFill(.state(PasswordFillStatePayload(
+            isEnabled: true,
+            isConfigured: true,
+            isSecureInputActive: true
+        ))))
+        try await waitForCondition { store.canOfferBiometricPasswordFill(for: .secureField) }
+
+        let fakeInput = TrackingPasswordResponder()
+        store.phoneTyping.passwordInput = fakeInput
+        #expect(store.keyboardResponderMode == .phonePassword)
+
+        let requestID = try #require(await store.requestBiometricPasswordFill(target: .secureField))
+        #expect(!fakeInput.isFirstResponder)
+        #expect(fakeInput.resignCount == 1)
+        #expect(fakeInput.usedLeaveToResign)
+        #expect(store.keyboardResponderMode != .phonePassword)
+        #expect(store.isResponderFocused)
+
+        let challenge = try PasswordFillChallengePayload(
+            requestID: requestID,
+            challengeID: UUID(),
+            nonce: Data(repeating: 0x3C, count: PasswordFillChallengePayload.nonceByteCount),
+            expiresAtUnixSeconds: 1_900_000_030,
+            target: .secureField
+        )
+        try await transport.enqueueControl(.passwordFill(.challenge(challenge)))
+        try await waitForCondition { store.passwordFillState.isAuthenticating }
+
+        await store.handleScenePhaseChange(.inactive)
+        #expect(!store.faceIDLockController.isLocked)
+
+        await gate.resume(with: .authenticated)
+        await store.awaitPendingPasswordFillTaskForTesting()
+        await store.handleScenePhaseChange(.active)
+        #expect(!store.faceIDLockController.isLocked)
+
+        try await waitForCondition {
+            await transport.sentControlMessages.contains {
+                if case let .passwordFill(.submitApproval(approval)) = $0 {
+                    approval.requestID == requestID && approval.biometricOutcome == .authenticated
+                } else {
+                    false
+                }
+            }
+        }
+    }
+
     private func makeConnectedStore(
         authenticator: MacUnlockBiometricAuthenticator
     ) async throws -> (WorkspaceStore, ScriptedHostUpdateTransport) {
@@ -202,5 +264,58 @@ struct ClientPasswordFillTests {
             try await Task.sleep(for: .milliseconds(10))
         }
         Issue.record("Timed out waiting for ClientPasswordFillTests condition")
+    }
+}
+
+private actor PasswordFillBiometricGate {
+    private var continuation: CheckedContinuation<BiometricUnlockClientOutcome, Never>?
+    private var queued: BiometricUnlockClientOutcome?
+
+    func wait() async -> BiometricUnlockClientOutcome {
+        if let queued {
+            self.queued = nil
+            return queued
+        }
+        return await withCheckedContinuation { continuation in
+            self.continuation = continuation
+        }
+    }
+
+    func resume(with outcome: BiometricUnlockClientOutcome) {
+        if let continuation {
+            self.continuation = nil
+            continuation.resume(returning: outcome)
+        } else {
+            queued = outcome
+        }
+    }
+}
+
+@MainActor
+private final class TrackingPasswordResponder: PhonePasswordTextInput {
+    var isFirstResponder = true
+    var isLeaving = false
+    var hasWindow = true
+    var resignCount = 0
+    var usedLeaveToResign = false
+
+    func clearAndForget() {}
+
+    func leave(_ change: () -> Bool) {
+        isLeaving = true
+        _ = change()
+        isLeaving = false
+    }
+
+    func focusAsFirstResponder() -> Bool {
+        isFirstResponder = true
+        return true
+    }
+
+    func resignAsFirstResponder() -> Bool {
+        resignCount += 1
+        usedLeaveToResign = isLeaving
+        isFirstResponder = false
+        return true
     }
 }

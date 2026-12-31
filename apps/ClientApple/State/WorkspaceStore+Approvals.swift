@@ -50,12 +50,24 @@ enum PairingBiometrics {
 
 extension WorkspaceStore {
     var pairingBiometrics: PairingBiometrics {
-        let paired = pairedHosts.first { $0.publicKeyHex == activeConnectedHostPublicKeyHex }?.biometricState
-        return switch (paired, macUnlockAuthenticator.biometricState()) {
-        case let (paired?, current?) where paired == current: .same
-        case (.some, nil): .unavailable
-        case (nil, nil): .neverSaved
-        default: .changed
+        guard let record = activeConnectedHostRecord else {
+            return .neverSaved
+        }
+        switch record.biometricBinding {
+        case .currentSetToken:
+            guard macUnlockAuthenticator.isBiometryAvailable else {
+                return .unavailable
+            }
+            return macUnlockAuthenticator.hasValidBiometricToken(forHostPublicKeyHex: record.publicKeyHex)
+                ? .same
+                : .changed
+        case let .legacyStateHash(paired):
+            guard let current = macUnlockAuthenticator.biometricState() else {
+                return .unavailable
+            }
+            return paired == current ? .same : .changed
+        case .none:
+            return macUnlockAuthenticator.isBiometryAvailable ? .changed : .neverSaved
         }
     }
 
@@ -149,10 +161,16 @@ extension WorkspaceStore {
             return
         }
         let lockGeneration = faceIDLockController.lockGeneration
+        let hostPublicKeyHex = activeConnectedHostPublicKeyHex
+        let binding = activePairingBiometricBinding
         approvals.promptToken = faceIDLockController.beginExternalBiometricPrompt()
         let reason = String(localized: "Approve the request from \(approvals.macName)")
         approvals.checkTask = Task { @MainActor [weak self] in
-            guard let outcome = await self?.macUnlockAuthenticator.checkPerson(reason: reason),
+            guard let outcome = await self?.macUnlockAuthenticator.checkPerson(
+                      forHostPublicKeyHex: hostPublicKeyHex,
+                      binding: binding,
+                      reason: reason
+                  ),
                   let self, !Task.isCancelled
             else {
                 return

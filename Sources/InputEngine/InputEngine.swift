@@ -271,7 +271,7 @@ public actor InputEngine {
     }
 
     func enqueueAndDeliverReleases(reason: InputReleaseReason, canDeliverNow: Bool) {
-        defer { injector.disconnectGamepad() }
+        defer { injector.releaseVirtualInputs(closingVirtualKeyboard: reason != .biometricUnlock) }
         scrollGate.dropHeldSteps()
         let newlyReleased = tracker.releaseAllActions().flatMap(throughTheScrollGate)
         if !newlyReleased.isEmpty {

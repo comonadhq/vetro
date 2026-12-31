@@ -156,6 +156,7 @@ final class WorkspaceStore {
     var pendingWakeAttempt: PendingWakeAttempt?
     var macUnlockState = ClientMacUnlockState()
     var passwordFillState = ClientPasswordFillState()
+    var biometricReconfirmState = ClientBiometricReconfirmState()
     var approvals = ClientApprovals()
     var jobs = ClientJobs()
     var ask = ClientAsk()
@@ -167,6 +168,7 @@ final class WorkspaceStore {
     var history = NotificationHistory()
     @ObservationIgnored var macUnlockRuntime = ClientMacUnlockRuntime()
     @ObservationIgnored var passwordFillRuntime = ClientPasswordFillRuntime()
+    @ObservationIgnored var biometricReconfirmRuntime = ClientBiometricReconfirmRuntime()
     @ObservationIgnored var activeConnectToken: UUID?
     @ObservationIgnored var activeConnectDialTask: Task<(sas: String, route: TransportRoute), Error>?
     @ObservationIgnored var wakeRuntime = WakeOnLANRuntimeState()

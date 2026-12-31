@@ -87,12 +87,20 @@ public enum InjectedHIDAction: Equatable, Sendable {
 public protocol HIDEventInjector: Sendable {
     func inject(_ action: InjectedHIDAction) throws(InputEngineError)
     func inject(_ action: InjectedHIDAction, secureInputActive: Bool) throws(InputEngineError)
+    func prepareVirtualKeyboard()
+    func releaseVirtualInputs(closingVirtualKeyboard: Bool)
     func disconnectGamepad()
 }
 
 public extension HIDEventInjector {
     func inject(_ action: InjectedHIDAction, secureInputActive _: Bool) throws(InputEngineError) {
         try inject(action)
+    }
+
+    func prepareVirtualKeyboard() {}
+
+    func releaseVirtualInputs(closingVirtualKeyboard _: Bool) {
+        disconnectGamepad()
     }
 
     func disconnectGamepad() {}
@@ -109,20 +117,28 @@ public extension HIDEventInjector {
         let virtualMouse: (any VirtualMousePort)?
         let virtualKeyboard: (any VirtualKeyboardPort)?
         let layoutMapProvider: @Sendable () -> ASCIICapableLayoutMap
+        let keystrokePacing: @Sendable () -> Void
         let postTurnCGEvent: @Sendable (CGEvent) -> Void
         let postKeyboardCGEvent: @Sendable (CGEvent) -> Void
         let virtualKeyboardTracker = Mutex(VirtualKeyboardTracker())
+
+        public static let defaultVirtualKeystrokePacing: @Sendable () -> Void = {
+            Thread.sleep(forTimeInterval: 0.002)
+        }
 
         public init(
             gamepad: (any VirtualGamepadPort)? = nil,
             virtualMouse: (any VirtualMousePort)? = nil,
             virtualKeyboard: (any VirtualKeyboardPort)? = nil,
-            layoutMapProvider: @escaping @Sendable () -> ASCIICapableLayoutMap = { ASCIICapableLayoutMap(entries: [:]) }
+            layoutMapProvider: @escaping @Sendable ()
+                -> ASCIICapableLayoutMap = { ASCIICapableLayoutMap(entries: [:]) },
+            keystrokePacing: @escaping @Sendable () -> Void = CGEventInjector.defaultVirtualKeystrokePacing
         ) {
             self.gamepad = gamepad
             self.virtualMouse = virtualMouse
             self.virtualKeyboard = virtualKeyboard
             self.layoutMapProvider = layoutMapProvider
+            self.keystrokePacing = keystrokePacing
             postTurnCGEvent = { $0.post(tap: .cghidEventTap) }
             postKeyboardCGEvent = { $0.post(tap: .cghidEventTap) }
         }
@@ -133,6 +149,7 @@ public extension HIDEventInjector {
             virtualKeyboard: (any VirtualKeyboardPort)? = nil,
             layoutMapProvider: @escaping @Sendable ()
                 -> ASCIICapableLayoutMap = { ASCIICapableLayoutMap(entries: [:]) },
+            keystrokePacing: @escaping @Sendable () -> Void = {},
             postTurnCGEvent: @escaping @Sendable (CGEvent) -> Void = { $0.post(tap: .cghidEventTap) },
             postKeyboardCGEvent: @escaping @Sendable (CGEvent) -> Void = { $0.post(tap: .cghidEventTap) }
         ) {
@@ -140,14 +157,27 @@ public extension HIDEventInjector {
             self.virtualMouse = virtualMouse
             self.virtualKeyboard = virtualKeyboard
             self.layoutMapProvider = layoutMapProvider
+            self.keystrokePacing = keystrokePacing
             self.postTurnCGEvent = postTurnCGEvent
             self.postKeyboardCGEvent = postKeyboardCGEvent
         }
 
-        public func disconnectGamepad() {
+        public func prepareVirtualKeyboard() {
+            virtualKeyboard?.prepare()
+        }
+
+        public func releaseVirtualInputs(closingVirtualKeyboard: Bool) {
             gamepad?.close()
             virtualMouse?.close()
-            releaseAndCloseVirtualKeyboard()
+            if closingVirtualKeyboard {
+                releaseAndCloseVirtualKeyboard()
+            } else {
+                releaseVirtualKeyboardHeldKeys()
+            }
+        }
+
+        public func disconnectGamepad() {
+            releaseVirtualInputs(closingVirtualKeyboard: true)
         }
 
         public func inject(_ action: InjectedHIDAction) throws(InputEngineError) {

@@ -212,6 +212,26 @@ struct ApprovalPanelView: View {
             }
             if store.approvals.canApprove {
                 approveButton
+            } else if store.biometricReconfirmState.isWaitingForMac {
+                HStack(spacing: 10) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text("Confirm on your Mac to re-enable Face ID or Touch ID.")
+                        .font(.subheadline)
+                        .foregroundStyle(palette.textPrimary.color)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 8)
+                .accessibilityIdentifier("approval.waitingReconfirm")
+            } else if store.canOfferBiometricReconfirm {
+                KitPrimaryButton(
+                    title: "Confirm on Mac",
+                    systemImage: store.faceIDLockController.lockPresentation.systemImage,
+                    role: .consent
+                ) {
+                    Task { _ = await store.requestBiometricReconfirm() }
+                }
+                .accessibilityIdentifier("approval.confirmOnMac")
             }
             KitCard {
                 KitActionRow(title: denyButtonTitle) {

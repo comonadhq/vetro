@@ -63,6 +63,9 @@ extension HostSessionController {
         if await handlePasswordFillControlMessage(message, sessionID: sessionID, on: host) {
             return true
         }
+        if await handleBiometricReconfirmControlMessage(message, sessionID: sessionID, on: host) {
+            return true
+        }
         if await handleMenuControlMessage(message, sessionID: sessionID, on: host) {
             return true
         }

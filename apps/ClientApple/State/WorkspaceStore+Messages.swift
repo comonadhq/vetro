@@ -55,6 +55,7 @@ extension WorkspaceStore {
             case .inputBlock, .passwordField: dismissInputBlockNotice()
             case .unlockNotice: dismissMacUnlockNotice()
             case .passwordFillNotice: dismissPasswordFillNotice()
+            case .biometricReconfirm: dismissBiometricReconfirmNotice()
             case .clipboard: dismissClipboardPushStatus()
             case .power: clearPowerActionNotice()
             case .controllerOffer: endControllerOffer()
@@ -170,6 +171,7 @@ extension WorkspaceStore {
                     endsByItself: !passwordFillState.isFailureNotice
                 )
             },
+            biometricReconfirmMessage,
             canOfferBiometricMacUnlock
                 ? OpenMessage(.unlock, words: String(localized: "Mac is locked")) : nil,
             blockMessage,
@@ -181,6 +183,26 @@ extension WorkspaceStore {
                 )
             }
         ]
+    }
+
+    private var biometricReconfirmMessage: OpenMessage? {
+        if biometricReconfirmState.isWaitingForMac {
+            let text: LocalizedStringResource = "Confirm on your Mac to re-enable Face ID or Touch ID."
+            return OpenMessage(
+                .biometricReconfirm,
+                key: "waiting-\(biometricReconfirmState.activeRequestID?.uuidString ?? "")",
+                words: String(localized: text),
+                endsByItself: false
+            )
+        }
+        return biometricReconfirmState.noticeMessage.map {
+            Self.notice(
+                .biometricReconfirm,
+                $0,
+                number: biometricReconfirmState.noticeCount,
+                endsByItself: !biometricReconfirmState.isFailureNotice
+            )
+        }
     }
 
     private var blockMessage: OpenMessage? {

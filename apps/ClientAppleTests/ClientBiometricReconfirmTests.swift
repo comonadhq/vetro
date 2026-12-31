@@ -1,0 +1,334 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import Synchronization
+import Testing
+@testable import VetroClient
+
+@Suite("Client Biometric Current-Set Token, Migration, and 1-Tap Re-confirm", .serialized, .timeLimit(.minutes(1)))
+@MainActor
+struct ClientBiometricReconfirmTests {
+    @Test("New pairing stores currentSetToken and survives OS stateHash shifts [control:biometric-current-set]")
+    func newPairingSurvivesStateHashShifts() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let tokenStore = InMemoryPairingBiometricTokenStore()
+        let hash = Mutex(Data("ios-27.1-hash".utf8))
+        let authenticator = MacUnlockBiometricAuthenticator(
+            isPhoneIdiom: { true },
+            readBiometricState: { hash.withLock(\.self) },
+            tokenStore: tokenStore
+        )
+        let hostStore = PairedHostStore(backend: keychain)
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            cloudflareAuthStore: CloudflareAuthStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            faceIDLockController: FaceIDLockController(
+                authPort: CountingPrivacyAuthPort(),
+                preferences: InMemoryClientPreferenceBackend()
+            ),
+            macUnlockAuthenticator: authenticator,
+            enableBonjour: false,
+            clock: { 1500 },
+            transportFactory: { _ in ScriptedHostUpdateTransport() },
+            networkPathMonitor: nil,
+            widgetSnapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend())
+        )
+        await store.refreshEntitlement()
+
+        let hostKey = NoisePrivateKey().publicKey
+        let uri = try PairingPayload(
+            hostPublicKey: hostKey,
+            preSharedKey: NoisePreSharedKey.generate(),
+            expiresAtUnixSeconds: 2000,
+            endpoints: ["lan://192.168.1.20:54321"],
+            hostName: "Studio Mac"
+        ).encodeURI()
+
+        let paired = try await store.pairWithQRURI(uri)
+        #expect(paired.biometricBinding == .currentSetToken)
+        #expect(paired.biometricState == nil)
+        #expect(tokenStore.hasValidToken(forHostPublicKeyHex: hostKey.hexString))
+
+        try await store.connect(to: paired)
+        try await waitForCondition { store.connectionState.isConnected }
+        #expect(store.pairingBiometrics == .same)
+
+        hash.withLock { $0 = Data("ios-27.2-beta-shifted-hash".utf8) }
+        #expect(store.pairingBiometrics == .same)
+
+        tokenStore.simulateBiometricChange()
+        #expect(store.pairingBiometrics == .changed)
+        #expect(store.canOfferBiometricReconfirm)
+
+        await store.disconnect(reason: "test complete")
+        await store.removeHost(paired)
+        #expect(tokenStore.deleteCount >= 1)
+    }
+
+    @Test("Legacy stateHash migrates one-way to currentSetToken and never silently re-migrates after invalidation")
+    func legacyStateHashMigratesOneWay() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let identityStore = ClientIdentityStore(backend: keychain)
+        _ = try identityStore.loadOrCreateStaticKey()
+        let legacyHash = Data("legacy-hash-v1".utf8)
+        let currentHash = Mutex(legacyHash)
+        let tokenStore = InMemoryPairingBiometricTokenStore()
+        let hostKey = NoisePrivateKey().publicKey
+        let legacyRecord = try await hostStore.saveHost(
+            PairedHostRecord(
+                hostName: "Legacy Mac",
+                publicKeyHex: hostKey.hexString,
+                endpoints: ["lan://192.168.1.22:51234"],
+                pairedAtUnixSeconds: 1000,
+                lastConnectedAtUnixSeconds: 1000,
+                biometricState: legacyHash
+            )
+        )
+        #expect(legacyRecord.biometricBinding == .legacyStateHash(legacyHash))
+
+        let transport = ScriptedHostUpdateTransport()
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: identityStore,
+            groupStore: DeviceGroupStore(backend: keychain),
+            cloudflareAuthStore: CloudflareAuthStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            faceIDLockController: FaceIDLockController(
+                authPort: CountingPrivacyAuthPort(),
+                preferences: InMemoryClientPreferenceBackend()
+            ),
+            macUnlockAuthenticator: MacUnlockBiometricAuthenticator(
+                isPhoneIdiom: { true },
+                readBiometricState: { currentHash.withLock(\.self) },
+                tokenStore: tokenStore
+            ),
+            enableBonjour: false,
+            transportFactory: { _ in transport },
+            networkPathMonitor: nil,
+            widgetSnapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend())
+        )
+        await store.refreshEntitlement()
+        await store.loadPairedHosts()
+        try await store.connect(to: legacyRecord)
+        try await waitForCondition {
+            store.pairedHosts.first?.biometricBinding == .currentSetToken
+        }
+
+        let persisted = try await hostStore.loadHosts().first
+        #expect(persisted?.biometricBinding == .currentSetToken)
+        #expect(persisted?.biometricState == nil)
+        #expect(tokenStore.hasValidToken(forHostPublicKeyHex: hostKey.hexString))
+
+        currentHash.withLock { $0 = Data("shifted-after-os-update".utf8) }
+        #expect(store.pairingBiometrics == .same)
+
+        tokenStore.simulateBiometricChange()
+        #expect(store.pairingBiometrics == .changed)
+        await store.migrateLegacyBiometricBindingIfNeeded()
+        #expect(store.pairingBiometrics == .changed)
+        #expect(!tokenStore.hasValidToken(forHostPublicKeyHex: hostKey.hexString))
+
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("1-tap Confirm on Mac enrolls a fresh token on approval without re-pairing [control:biometric-reconfirm]")
+    func oneTapConfirmOnMacRestoresBiometrics() async throws {
+        let tokenStore = InMemoryPairingBiometricTokenStore()
+        let hostKey = NoisePrivateKey().publicKey
+        let (store, transport) = try await makeConnectedReconfirmStore(
+            hostKey: hostKey,
+            binding: .currentSetToken,
+            tokenStore: tokenStore,
+            readBiometricState: { Data("active".utf8) }
+        )
+
+        #expect(store.pairingBiometrics == .changed)
+        #expect(store.canOfferBiometricReconfirm)
+
+        let deniedID = try #require(await store.requestBiometricReconfirm())
+        #expect(store.biometricReconfirmState.isWaitingForMac)
+        try await transport.enqueueControl(.biometricReconfirm(.result(requestID: deniedID, status: .denied)))
+        try await waitForCondition { !store.biometricReconfirmState.isWaitingForMac }
+        #expect(store.biometricReconfirmState.isFailureNotice)
+        #expect(store.pairingBiometrics == .changed)
+
+        let approvedID = try #require(await store.requestBiometricReconfirm())
+        try await waitForCondition {
+            await transport.sentControlMessages.contains(.biometricReconfirm(.request(requestID: approvedID)))
+        }
+        try await transport.enqueueControl(.biometricReconfirm(.result(requestID: approvedID, status: .approved)))
+        try await waitForCondition {
+            !store.biometricReconfirmState.isWaitingForMac && store.pairingBiometrics == .same
+        }
+        #expect(!store.biometricReconfirmState.isFailureNotice)
+        #expect(tokenStore.hasValidToken(forHostPublicKeyHex: hostKey.hexString))
+        #expect(!store.canOfferBiometricReconfirm)
+
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("Locked-to-unlocked transition keeps biometric mismatch notice reachable for Confirm on Mac")
+    func lockedToUnlockedPreservesMismatchNoticeForReconfirm() async throws {
+        let tokenStore = InMemoryPairingBiometricTokenStore()
+        let hostKey = NoisePrivateKey().publicKey
+        let (store, transport) = try await makeConnectedReconfirmStore(
+            hostKey: hostKey,
+            binding: .currentSetToken,
+            tokenStore: tokenStore,
+            readBiometricState: { Data("active".utf8) }
+        )
+
+        try await transport.enqueueControl(.hostLockState(HostLockStatePayload(
+            isScreenLocked: true,
+            isRemoteUnlockEnabled: true,
+            isRemoteUnlockConfigured: true
+        )))
+        try await waitForCondition { store.isMacLocked }
+
+        #expect(await store.requestBiometricMacUnlock() == nil)
+        #expect(store.macUnlockState.noticeMessage?.key == WorkspaceStore.pairMacAgainNotice.key)
+        #expect(!store.canOfferBiometricReconfirm)
+
+        try await transport.enqueueControl(.hostLockState(HostLockStatePayload(
+            isScreenLocked: false,
+            isRemoteUnlockEnabled: true,
+            isRemoteUnlockConfigured: true
+        )))
+        try await waitForCondition { !store.isMacLocked }
+
+        #expect(store.macUnlockState.noticeMessage?.key == WorkspaceStore.pairMacAgainNotice.key)
+        #expect(store.canOfferBiometricReconfirm)
+
+        let requestID = try #require(await store.requestBiometricReconfirm())
+        #expect(store.macUnlockState.noticeMessage == nil)
+        try await waitForCondition {
+            await transport.sentControlMessages.contains(.biometricReconfirm(.request(requestID: requestID)))
+        }
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("Backgrounding sends session-bound biometric reconfirm cancellation to Mac")
+    func backgroundingCancelsPendingReconfirmOnMac() async throws {
+        let tokenStore = InMemoryPairingBiometricTokenStore()
+        let hostKey = NoisePrivateKey().publicKey
+        let (store, transport) = try await makeConnectedReconfirmStore(
+            hostKey: hostKey,
+            binding: .currentSetToken,
+            tokenStore: tokenStore,
+            readBiometricState: { Data("active".utf8) }
+        )
+
+        let requestID = try #require(await store.requestBiometricReconfirm())
+        #expect(store.biometricReconfirmState.isWaitingForMac)
+
+        await store.handleScenePhaseChange(.background)
+        #expect(!store.biometricReconfirmState.isWaitingForMac)
+        try await waitForCondition {
+            await transport.sentControlMessages.contains(.biometricReconfirm(.cancel(requestID: requestID)))
+        }
+        await store.disconnect(reason: "test complete")
+    }
+
+    private func makeConnectedReconfirmStore(
+        hostKey: NoisePublicKey,
+        binding: PairingBiometricBinding,
+        tokenStore: InMemoryPairingBiometricTokenStore,
+        readBiometricState: @escaping MacUnlockBiometricAuthenticator.BiometricStateReader
+    ) async throws -> (WorkspaceStore, ScriptedHostUpdateTransport) {
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let identityStore = ClientIdentityStore(backend: keychain)
+        _ = try identityStore.loadOrCreateStaticKey()
+        let record = try await hostStore.saveHost(
+            PairedHostRecord(
+                hostName: "Studio Mac",
+                publicKeyHex: hostKey.hexString,
+                endpoints: ["lan://192.168.1.25:51234"],
+                pairedAtUnixSeconds: 1000,
+                lastConnectedAtUnixSeconds: 1000,
+                biometricBinding: binding
+            )
+        )
+        let transport = ScriptedHostUpdateTransport()
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: identityStore,
+            groupStore: DeviceGroupStore(backend: keychain),
+            cloudflareAuthStore: CloudflareAuthStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            faceIDLockController: FaceIDLockController(
+                authPort: CountingPrivacyAuthPort(),
+                preferences: InMemoryClientPreferenceBackend()
+            ),
+            macUnlockAuthenticator: MacUnlockBiometricAuthenticator(
+                isPhoneIdiom: { true },
+                readBiometricState: readBiometricState,
+                tokenStore: tokenStore
+            ),
+            enableBonjour: false,
+            transportFactory: { _ in transport },
+            networkPathMonitor: nil,
+            widgetSnapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend())
+        )
+        await store.refreshEntitlement()
+        await store.loadPairedHosts()
+        try await store.connect(to: record)
+        try await waitForCondition { store.connectionState.isConnected }
+        return (store, transport)
+    }
+
+    private func waitForCondition(
+        attempts: Int = 500,
+        condition: @MainActor () async -> Bool
+    ) async throws {
+        for _ in 0 ..< attempts {
+            if await condition() { return }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        Issue.record("Timed out waiting for ClientBiometricReconfirmTests condition")
+    }
+}
+
+private final class InMemoryPairingBiometricTokenStore: PairingBiometricTokenStoring {
+    private struct State {
+        var enrolledHosts: Set<String> = []
+        var deleteCount = 0
+    }
+
+    private let state = Mutex(State())
+
+    var deleteCount: Int {
+        state.withLock(\.deleteCount)
+    }
+
+    func simulateBiometricChange() {
+        state.withLock { $0.enrolledHosts.removeAll() }
+    }
+
+    func enrollToken(forHostPublicKeyHex hostPublicKeyHex: String) -> Bool {
+        _ = state.withLock { $0.enrolledHosts.insert(hostPublicKeyHex) }
+        return true
+    }
+
+    func hasValidToken(forHostPublicKeyHex hostPublicKeyHex: String) -> Bool {
+        state.withLock { $0.enrolledHosts.contains(hostPublicKeyHex) }
+    }
+
+    func deleteToken(forHostPublicKeyHex hostPublicKeyHex: String) {
+        state.withLock {
+            $0.enrolledHosts.remove(hostPublicKeyHex)
+            $0.deleteCount += 1
+        }
+    }
+
+    func verifyFreshToken(
+        forHostPublicKeyHex hostPublicKeyHex: String,
+        reason _: String
+    ) async -> PairingBiometricCheckOutcome {
+        state.withLock { $0.enrolledHosts.contains(hostPublicKeyHex) ? .authenticated : .biometricsChanged }
+    }
+}

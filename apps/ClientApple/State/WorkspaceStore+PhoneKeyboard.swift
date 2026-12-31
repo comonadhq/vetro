@@ -106,7 +106,7 @@ extension WorkspaceStore {
     }
 
     var keyboardResponderMode: KeyboardResponderMode {
-        if isPasswordInputActive {
+        if isPasswordInputActive, !passwordFillState.isInProgress, !macUnlockState.isInProgress {
             return .phonePassword
         }
         return isPhoneKeyboardOpen ? .phoneText : .hardwareOnly
@@ -227,25 +227,36 @@ extension WorkspaceStore {
             showInputBlockNotice()
             return false
         }
+        if !isResponderFocused, phoneTyping.passwordInput?.isFirstResponder == true {
+            isResponderFocused = true
+        }
         phoneTyping.isTyping = true
         defer { phoneTyping.isTyping = false }
         var sentSecret = false
+        var sentAny = false
         for effect in effects {
             switch effect {
             case let .delete(count):
-                sendPasswordDeletes(count)
+                if sendPasswordDeletes(count) {
+                    sentAny = true
+                }
             case let .type(text):
                 guard !text.isEmpty else { continue }
-                sendRawPasswordText(text)
-                sentSecret = true
+                if sendRawPasswordText(text) {
+                    sentSecret = true
+                    sentAny = true
+                }
             case .pressReturn:
-                press(.type(MacKeyboardView.returnKey))
+                noteTyping()
+                if tapOnScreenKey(scancode: MacKeyboardView.returnKey.scancode) != nil {
+                    sentAny = true
+                }
             }
         }
         if sentSecret {
             screenState.passwordSentCount &+= 1
         }
-        return true
+        return sentAny
     }
 
     func typeOnPhone(_ effects: [PhoneKeyboardEffect], isReplacement: Bool = false) -> Bool {
@@ -312,25 +323,25 @@ extension WorkspaceStore {
         }
     }
 
-    private func sendPasswordDeletes(_ count: Int) {
+    private func sendPasswordDeletes(_ count: Int) -> Bool {
         if count > 1 {
             let events = Self.events(typing: [], deleting: count)
             keyboardForwarder.clearTappedModifiers()
             noteTyping()
-            enqueueInputEvents(events)
-        } else {
-            press(.type(MacKeyboardView.deleteBackward))
+            return enqueueInputEvents(events) != nil
         }
+        noteTyping()
+        return tapOnScreenKey(scancode: MacKeyboardView.deleteBackward.scancode) != nil
     }
 
-    private func sendRawPasswordText(_ text: String) {
+    private func sendRawPasswordText(_ text: String) -> Bool {
         let pieces = TypedText.pieces(of: text, limit: InputEvent.maxDictatedBytes) { $0.utf8.count }
         guard !pieces.isEmpty else {
-            return
+            return false
         }
         keyboardForwarder.clearTappedModifiers()
         noteTyping()
-        enqueueInputEvents(Self.events(typing: pieces, deleting: 0))
+        return enqueueInputEvents(Self.events(typing: pieces, deleting: 0)) != nil
     }
 
     private func sendTypedText(_ text: String, deleting count: Int = 0) {

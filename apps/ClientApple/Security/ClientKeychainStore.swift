@@ -182,9 +182,13 @@ struct PairedHostRecord: Equatable, Identifiable, Sendable {
     private(set) var stableNodeID: String?
     private(set) var signerLoginName: String?
     var wakeMACAddresses: [String]
-    let biometricState: Data?
+    let biometricBinding: PairingBiometricBinding
     private(set) var addressTimes: [String: Int64]
     let typedEndpoint: String?
+
+    var biometricState: Data? {
+        biometricBinding.legacyStateHashData
+    }
 
     init(
         hostName: String,
@@ -197,6 +201,7 @@ struct PairedHostRecord: Equatable, Identifiable, Sendable {
         signerLoginName: String? = nil,
         wakeMACAddresses: [String] = [],
         biometricState: Data? = nil,
+        biometricBinding: PairingBiometricBinding? = nil,
         addressTimes: [String: Int64] = [:],
         typedEndpoint: String? = nil
     ) {
@@ -209,9 +214,26 @@ struct PairedHostRecord: Equatable, Identifiable, Sendable {
         self.stableNodeID = stableNodeID
         self.signerLoginName = signerLoginName
         self.wakeMACAddresses = Self.normalizeWakeMACStrings(wakeMACAddresses)
-        self.biometricState = biometricState
+        self.biometricBinding = biometricBinding ?? biometricState.map(PairingBiometricBinding.legacyStateHash) ?? .none
         self.addressTimes = addressTimes
         self.typedEndpoint = typedEndpoint
+    }
+
+    func updatingBiometricBinding(_ next: PairingBiometricBinding) -> Self {
+        PairedHostRecord(
+            hostName: hostName,
+            publicKeyHex: publicKeyHex,
+            endpoints: endpoints,
+            pairedAtUnixSeconds: pairedAtUnixSeconds,
+            lastConnectedAtUnixSeconds: lastConnectedAtUnixSeconds,
+            groupID: groupID,
+            stableNodeID: stableNodeID,
+            signerLoginName: signerLoginName,
+            wakeMACAddresses: wakeMACAddresses,
+            biometricBinding: next,
+            addressTimes: addressTimes,
+            typedEndpoint: typedEndpoint
+        )
     }
 
     func noisePublicKey() throws(NoiseError) -> NoisePublicKey {
@@ -341,7 +363,7 @@ actor PairedHostStore {
                 stableNodeID: record.stableNodeID,
                 signerLoginName: record.signerLoginName,
                 wakeMACAddresses: mergedMACs,
-                biometricState: record.biometricState,
+                biometricBinding: record.biometricBinding,
                 addressTimes: record.addressTimes(after: firstPairing),
                 typedEndpoint: record.typedEndpoint
             )

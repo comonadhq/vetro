@@ -76,6 +76,7 @@ enum HostAuditAction: Equatable, Sendable {
     case biometricUnlockAttempt
     case biometricUnlockOptIn
     case biometricUnlockErase
+    case biometricReconfirm
     case passwordPromptFillAttempt
     case passwordPromptFillOptIn
     case sessionEndLock
@@ -95,6 +96,7 @@ enum HostAuditAction: Equatable, Sendable {
         case .biometricUnlockAttempt: "biometric_unlock_attempt"
         case .biometricUnlockOptIn: "biometric_unlock_opt_in"
         case .biometricUnlockErase: "biometric_unlock_erase"
+        case .biometricReconfirm: "biometric_reconfirm"
         case .passwordPromptFillAttempt: "password_prompt_fill_attempt"
         case .passwordPromptFillOptIn: "password_prompt_fill_opt_in"
         case .sessionEndLock: "session_end_lock"
@@ -120,6 +122,20 @@ enum BiometricUnlockAuditResult: Equatable, Sendable {
         case .enabled: "enabled"
         case .disabled: "disabled"
         case .erasedOnRevoke: "erased_on_revoke"
+        }
+    }
+}
+
+enum BiometricReconfirmAuditResult: Equatable, Sendable {
+    case status(BiometricReconfirmStatus)
+    case requested
+    case cancelled
+
+    var label: String {
+        switch self {
+        case let .status(status): status.label
+        case .requested: "requested"
+        case .cancelled: "cancelled"
         }
     }
 }
@@ -174,6 +190,7 @@ enum CareAuditOutcome: Equatable, Sendable {
     case status(CareActionStatus)
     case hostUpdate(HostUpdateAuditResult)
     case biometricUnlock(BiometricUnlockAuditResult)
+    case biometricReconfirm(BiometricReconfirmAuditResult)
     case passwordFill(PasswordFillAuditResult)
     case sessionEnd(SessionEndResult)
     case approval(ApprovalAuditResult)
@@ -186,6 +203,7 @@ enum CareAuditOutcome: Equatable, Sendable {
         case let .status(status): CareAuditFormatter.statusLabel(status)
         case let .hostUpdate(result): result.label
         case let .biometricUnlock(result): result.label
+        case let .biometricReconfirm(result): result.label
         case let .passwordFill(result): result.label
         case let .sessionEnd(result): result.label
         case let .approval(result): result.label

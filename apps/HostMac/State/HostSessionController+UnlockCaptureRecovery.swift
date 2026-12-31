@@ -275,6 +275,9 @@ extension HostSessionController {
         if power.powerControlPort.isScreenLockedForInput() {
             return .screenLocked
         }
+        if isRemoteInputPausedForLocalConfirmation {
+            return .viewOnlyEnabled
+        }
         let supportsPasswordInput = await host.negotiatedFeatures(for: sessionID)?.contains(.passwordTextFocus) == true
         if !supportsPasswordInput, power.powerControlPort.isSecureEventInputEnabled() {
             return .secureEventInputActive
@@ -295,6 +298,7 @@ extension HostSessionController {
         biometricUnlock.isScreenLocked = effectiveLocked
         if effectiveLocked {
             promptFillCoordinator.clearChallenge()
+            await handleScreenLockForBiometricReconfirm()
             let sessionToNotify = activeSessionWelcomeSent ? activeSessionID : nil
             if sessionToNotify != nil {
                 if isLocked {

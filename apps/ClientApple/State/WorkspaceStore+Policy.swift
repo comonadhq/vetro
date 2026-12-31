@@ -1,6 +1,7 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
+import NetworkAdapters
 import TransportCore
 
 func nextPlanRead(before endsAt: Date, now: Date) -> Date {
@@ -161,25 +162,8 @@ extension WorkspaceStore {
         }
         lastErrorMessage = nil
         connectionState = .pairing(provisionalSAS: nil)
-        let authStore = cloudflareAuthStore
         let dials = makeTailnetDials()
-        let context = PairingExecutionContext(
-            hostStore: hostStore,
-            identityStore: identityStore,
-            clientName: clientDeviceName,
-            nowUnixSeconds: clock(),
-            biometricState: macUnlockAuthenticator.biometricState(),
-            hostAddressResolver: hostAddressResolver,
-            tailnetDialEndpoint: { await dials.dialEndpoint(for: $0) },
-            transportFactory: transportFactory,
-            cloudflareAuthProvider: { route in
-                if case let .cloudflareNamedTunnel(hostname) = route {
-                    return await authStore.auth(forHostname: hostname)
-                }
-                return .none
-            },
-            dualWSSEndpointResolver: dualWSSEndpointResolver
-        )
+        let context = makePairingExecutionContext(tailnetDialEndpoint: { await dials.dialEndpoint(for: $0) })
         do {
             let record = try await pairingAdapter.pairHost(
                 request: request,
@@ -204,6 +188,43 @@ extension WorkspaceStore {
             showPairingFailure(error.sentence(forTypedDetails: request.isTyped))
             throw error
         }
+    }
+
+    private func makePairingExecutionContext(
+        tailnetDialEndpoint: @escaping TailnetDialEndpointResolver
+    ) -> PairingExecutionContext {
+        let authStore = cloudflareAuthStore
+        let authenticator = macUnlockAuthenticator
+        let tokenStore = authenticator.pairingTokenStore
+        let enrollBiometricToken: (@Sendable (String) -> Bool)? = tokenStore.map { store in
+            { @Sendable hostKeyHex in
+                store.enrollToken(forHostPublicKeyHex: hostKeyHex)
+            }
+        }
+        let deleteBiometricToken: (@Sendable (String) -> Void)? = tokenStore.map { store in
+            { @Sendable hostKeyHex in
+                store.deleteToken(forHostPublicKeyHex: hostKeyHex)
+            }
+        }
+        return PairingExecutionContext(
+            hostStore: hostStore,
+            identityStore: identityStore,
+            clientName: clientDeviceName,
+            nowUnixSeconds: clock(),
+            biometricState: authenticator.biometricState(),
+            enrollBiometricToken: enrollBiometricToken,
+            deleteBiometricToken: deleteBiometricToken,
+            hostAddressResolver: hostAddressResolver,
+            tailnetDialEndpoint: tailnetDialEndpoint,
+            transportFactory: transportFactory,
+            cloudflareAuthProvider: { route in
+                if case let .cloudflareNamedTunnel(hostname) = route {
+                    return await authStore.auth(forHostname: hostname)
+                }
+                return .none
+            },
+            dualWSSEndpointResolver: dualWSSEndpointResolver
+        )
     }
 
     private func showPairingFailure(_ sentence: LocalizedStringResource) {

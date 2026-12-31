@@ -154,7 +154,9 @@
             let release = KeyboardReport.encode(.neutral)
             do {
                 try virtualKeyboard.send(press)
+                keystrokePacing()
                 try virtualKeyboard.send(release)
+                keystrokePacing()
                 return true
             } catch {
                 try? virtualKeyboard.send(release)

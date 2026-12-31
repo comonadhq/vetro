@@ -58,6 +58,7 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
     public static let passwordPromptFill = Self(rawValue: 1 << 45)
     public static let passwordTextFocus = Self(rawValue: 1 << 46)
     public static let macPromptApprovals = Self(rawValue: 1 << 47)
+    public static let biometricReconfirm = Self(rawValue: 1 << 48)
 
     public static let v1Baseline: Self = [
         .virtualDisplay,
@@ -83,7 +84,7 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
         .mouseSideButtons, .simulatorFingers, .pencil, .gamepad,
         .touchContent, .companion, .windowIcons, .macHardwareIcon, .askGuidance,
         .approvals, .agentCommands, .jobs, .ask, .macPrompts, .leaveField, .permissionPrompts,
-        .passwordPromptFill, .passwordTextFocus, .macPromptApprovals
+        .passwordPromptFill, .passwordTextFocus, .macPromptApprovals, .biometricReconfirm
     ]
 
     public static func negotiateFeatures(_ local: Self, _ remote: Self) -> Self {

@@ -1,0 +1,283 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import InputEngine
+import NetworkAdapters
+
+private func sleepBiometricReconfirmClock<C: Clock>(
+    on clock: C,
+    duration: Duration
+) async throws where C.Duration == Duration {
+    try await clock.sleep(for: duration)
+}
+
+extension HostSessionController {
+    var isRemoteInputPausedForLocalConfirmation: Bool {
+        biometricReconfirm.prompt != nil || isPreparingBiometricReconfirm
+    }
+
+    func handleBiometricReconfirmControlMessage(
+        _ message: ControlMessage,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async -> Bool {
+        guard case let .biometricReconfirm(reconfirmMessage) = message else {
+            return false
+        }
+        switch reconfirmMessage {
+        case let .request(requestID):
+            await handleRequestBiometricReconfirm(requestID: requestID, sessionID: sessionID, on: host)
+            return true
+        case let .cancel(requestID):
+            await handleCancelBiometricReconfirm(requestID: requestID, sessionID: sessionID)
+            return true
+        case .result:
+            return true
+        }
+    }
+
+    func approveBiometricReconfirm(requestID: UUID) {
+        Task { @MainActor [weak self] in
+            await self?.resolveBiometricReconfirmApproval(requestID: requestID)
+        }
+    }
+
+    func resolveBiometricReconfirmApproval(requestID: UUID) async {
+        guard let shown = biometricReconfirm.approve(requestID: requestID) else {
+            return
+        }
+        stopBiometricReconfirmExpiryWhenClosed()
+        let peer = SessionPeer(
+            sessionID: shown.sessionID,
+            peerPublicKey: shown.peerPublicKey,
+            deviceName: shown.clientName
+        )
+        let isUnlocked = isMacUnlockedForBiometricReconfirm
+        let isPaired = await (try? peerStore.containsPeer(publicKey: shown.peerPublicKey)) ?? false
+        let status: BiometricReconfirmStatus = if !isPaired {
+            .refusedNotPaired
+        } else if !isUnlocked {
+            .refusedScreenLocked
+        } else {
+            .approved
+        }
+        await recordBiometricReconfirmAudit(
+            .status(status),
+            requestID: shown.requestID,
+            peer: peer
+        )
+        await sendBiometricReconfirmResult(
+            requestID: shown.requestID,
+            status: status,
+            sessionID: shown.sessionID
+        )
+    }
+
+    func denyBiometricReconfirm(requestID: UUID) {
+        Task { @MainActor [weak self] in
+            await self?.resolveBiometricReconfirmDenial(requestID: requestID)
+        }
+    }
+
+    func resolveBiometricReconfirmDenial(requestID: UUID) async {
+        guard let shown = biometricReconfirm.deny(requestID: requestID) else {
+            return
+        }
+        stopBiometricReconfirmExpiryWhenClosed()
+        let peer = SessionPeer(
+            sessionID: shown.sessionID,
+            peerPublicKey: shown.peerPublicKey,
+            deviceName: shown.clientName
+        )
+        await recordBiometricReconfirmAudit(.status(.denied), requestID: shown.requestID, peer: peer)
+        await sendBiometricReconfirmResult(
+            requestID: shown.requestID,
+            status: .denied,
+            sessionID: shown.sessionID
+        )
+    }
+
+    func handleScreenLockForBiometricReconfirm() async {
+        guard let shown = biometricReconfirm.lockScreen() else {
+            return
+        }
+        stopBiometricReconfirmExpiryWhenClosed()
+        let peer = SessionPeer(
+            sessionID: shown.sessionID,
+            peerPublicKey: shown.peerPublicKey,
+            deviceName: shown.clientName
+        )
+        await recordBiometricReconfirmAudit(.status(.refusedScreenLocked), requestID: shown.requestID, peer: peer)
+        await sendBiometricReconfirmResult(
+            requestID: shown.requestID,
+            status: .refusedScreenLocked,
+            sessionID: shown.sessionID
+        )
+    }
+
+    func endBiometricReconfirm(of sessionID: UUID?) {
+        guard let sessionID else {
+            return
+        }
+        _ = biometricReconfirm.endSession(sessionID)
+        stopBiometricReconfirmExpiryWhenClosed()
+    }
+
+    private var isMacUnlockedForBiometricReconfirm: Bool {
+        !power.powerControlPort.isScreenLockedForInput()
+            && power.powerControlPort.unlockSessionState().isUnlockedOnActiveConsole
+    }
+
+    private func handleRequestBiometricReconfirm(
+        requestID: UUID,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async {
+        guard isHosting,
+              activeSessionID == sessionID,
+              activeSessionWelcomeSent,
+              let peerPublicKey = activePeerPublicKey,
+              let negotiated = await host.negotiatedFeatures(for: sessionID),
+              negotiated.contains(.biometricReconfirm)
+        else {
+            return
+        }
+        let clientName = activePeerName ?? "Paired Device"
+        let peer = SessionPeer(
+            sessionID: sessionID,
+            peerPublicKey: peerPublicKey,
+            deviceName: clientName
+        )
+        isPreparingBiometricReconfirm = true
+        defer { isPreparingBiometricReconfirm = false }
+
+        let isPaired = await (try? peerStore.containsPeer(publicKey: peerPublicKey)) ?? false
+        if isPaired, isMacUnlockedForBiometricReconfirm, biometricReconfirm.prompt == nil {
+            await inputEngine.releaseAllInputs(reason: .viewOnlyEnabled)
+            await stopAsk(.fingerTookOver, sessionID: sessionID, on: host)
+            cancelMenuSearch()
+        }
+        guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
+            return
+        }
+        let incoming = BiometricReconfirmPrompt(
+            requestID: requestID,
+            sessionID: sessionID,
+            peerPublicKey: peerPublicKey,
+            clientName: clientName
+        )
+        let outcome = biometricReconfirm.receive(
+            incoming,
+            isScreenUnlocked: isMacUnlockedForBiometricReconfirm,
+            isPeerPaired: isPaired,
+            at: unlockCoordinator.monotonicNow()
+        )
+        switch outcome {
+        case let .shown(prompt):
+            await recordBiometricReconfirmAudit(.requested, requestID: prompt.requestID, peer: peer)
+            scheduleBiometricReconfirmExpiry(for: prompt.requestID)
+        case let .refused(status):
+            await recordBiometricReconfirmAudit(.status(status), requestID: requestID, peer: peer)
+            await sendControl(
+                .biometricReconfirm(.result(requestID: requestID, status: status)),
+                sessionID: sessionID,
+                on: host
+            )
+        }
+    }
+
+    private func handleCancelBiometricReconfirm(requestID: UUID, sessionID: UUID) async {
+        guard let cancelled = biometricReconfirm.cancel(requestID: requestID, sessionID: sessionID) else {
+            return
+        }
+        stopBiometricReconfirmExpiryWhenClosed()
+        let peer = SessionPeer(
+            sessionID: cancelled.sessionID,
+            peerPublicKey: cancelled.peerPublicKey,
+            deviceName: cancelled.clientName
+        )
+        await recordBiometricReconfirmAudit(.cancelled, requestID: cancelled.requestID, peer: peer)
+    }
+
+    private func scheduleBiometricReconfirmExpiry(for requestID: UUID) {
+        biometricReconfirmExpiry?.cancel()
+        let clock = remoteSetupClock
+        biometricReconfirmExpiry = Task { @MainActor [weak self] in
+            guard await (try? sleepBiometricReconfirmClock(
+                on: clock,
+                duration: HostBiometricReconfirm.promptLifetime
+            )) != nil else {
+                return
+            }
+            await self?.expireBiometricReconfirm(requestID: requestID)
+        }
+    }
+
+    private func expireBiometricReconfirm(requestID: UUID) async {
+        guard let expired = biometricReconfirm.expire(requestID: requestID) else {
+            return
+        }
+        stopBiometricReconfirmExpiryWhenClosed()
+        let peer = SessionPeer(
+            sessionID: expired.sessionID,
+            peerPublicKey: expired.peerPublicKey,
+            deviceName: expired.clientName
+        )
+        await recordBiometricReconfirmAudit(.status(.expired), requestID: expired.requestID, peer: peer)
+        await sendBiometricReconfirmResult(
+            requestID: expired.requestID,
+            status: .expired,
+            sessionID: expired.sessionID
+        )
+    }
+
+    private func sendBiometricReconfirmResult(
+        requestID: UUID,
+        status: BiometricReconfirmStatus,
+        sessionID: UUID
+    ) async {
+        guard isHosting,
+              activeSessionID == sessionID,
+              activeSessionWelcomeSent,
+              let arbiter = sessionArbiter
+        else {
+            return
+        }
+        await sendControl(
+            .biometricReconfirm(.result(requestID: requestID, status: status)),
+            sessionID: sessionID,
+            on: arbiter
+        )
+    }
+
+    private func stopBiometricReconfirmExpiryWhenClosed() {
+        guard biometricReconfirm.prompt == nil else {
+            return
+        }
+        biometricReconfirmExpiry?.cancel()
+        biometricReconfirmExpiry = nil
+    }
+
+    private func recordBiometricReconfirmAudit(
+        _ result: BiometricReconfirmAuditResult,
+        requestID: UUID,
+        peer: SessionPeer
+    ) async {
+        let refusal: String? = if case let .status(status) = result, status != .approved {
+            status.label
+        } else {
+            nil
+        }
+        let attempt = CareAuditAttempt(
+            deviceName: peer.deviceName,
+            peerKeyFingerprint: CareAuditFormatter.peerKeyFingerprint(for: peer.peerPublicKey),
+            sessionID: peer.sessionID,
+            requestID: requestID,
+            previewID: nil,
+            auditAction: .biometricReconfirm,
+            denials: refusal.map { [CareAuditDenial(path: nil, reason: $0)] } ?? [],
+            outcome: .biometricReconfirm(result)
+        )
+        _ = await care.unlockAuditWriter.record(attempt)
+    }
+}

@@ -287,7 +287,7 @@ extension ClientRouteDialer {
                  .confirmCarePreview, .cancelCarePreview, .careActionResult,
                  .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
                  .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
-                 .submitUnlockApproval, .unlockResult, .passwordFill, .inputBlock,
+                 .submitUnlockApproval, .unlockResult, .passwordFill, .biometricReconfirm, .inputBlock,
                  .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
                  .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps,
                  .hostStatus, .windows, .clipboard, .blackScreens, .touch,
