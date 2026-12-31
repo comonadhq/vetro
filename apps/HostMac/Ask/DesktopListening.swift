@@ -182,6 +182,8 @@ extension DesktopAsk {
             audio?.clearSpeechSamples()
             return
         }
+        let nearSpeech = talk.heardDuringSpeech || isWithinUntrustedSpeechWindow
+        talk.heardDuringSpeech = false
         switch action {
         case .stop:
             audio?.clearSpeechSamples()
@@ -191,18 +193,22 @@ extension DesktopAsk {
             pause(on: mac)
         case let .select(index):
             let verified = consumeSpokenVerification(on: mac, from: audio)
+            let speechTrusted = !nearSpeech || (mac.ask.services.voiceprint.isEnabled && verified)
             let choices = spokenChoices
             guard commands.isRecording, choices.indices.contains(index),
                   !mac.ask.services.link.isPending else { return }
             chooseSpoken(choices[index], on: mac, speakerVerified: verified)
+            if !speechTrusted { talk.isTrusted = false }
             if !canPause { commands.clear() }
             Task { await proceed(on: mac) }
         case .resume:
             let verified = consumeSpokenVerification(on: mac, from: audio)
+            let speechTrusted = !nearSpeech || (mac.ask.services.voiceprint.isEnabled && verified)
             guard isPaused else { return }
             let paused = phase
             let id = commandID
             verifyContinuationSpeaker(on: mac, verified: verified)
+            if !speechTrusted { talk.isTrusted = false }
             Task { [weak self, weak mac] in
                 guard let self, let mac, self.commandID == id, self.commands.isRecording, self.phase == paused else {
                     return

@@ -269,6 +269,50 @@ struct HostDeltaSecurityAuditTests {
         await desktop.take(utterance: "turn on Grid", on: mac)
         #expect(!desktop.awaitsApproval && suite.windows.pressed == ["Grid", "Grid"])
     }
+
+    @Test("Preview dictation and voice-command continuations stay untrusted during speech tail")
+    func dictationAndVoiceCommandsStayUntrustedDuringSpeechTail() async throws {
+        let mac = try suite.makeFreeMac()
+        mac.ask.services.preferences.previewSpeech = true
+        let grid = FakePart(role: "AXCheckBox", title: "Grid", number: 0).placed(x: 100, y: 100)
+        suite.windows.show([.window("Canvas", [grid])])
+        let desktop = mac.ask.services.desktop
+        defer {
+            desktop.stopSpeaking()
+            desktop.draft.cancel()
+            desktop.commands.clear()
+            desktop.reset()
+        }
+        let voice = SilentSpeechDouble()
+        let backend = FakeDictationBackend()
+
+        desktop.beginSpeaking("You can review this canvas first.", using: voice)
+        desktop.dictate(on: mac, using: backend)
+        try await suite.waitUntil { desktop.draft.phase == .listening }
+        let session = try #require(backend.latestSession)
+        session.emit(.finalized("turn on Grid"))
+        await desktop.draft.stop()
+        try await suite.waitUntil { desktop.awaitsApproval }
+        #expect(suite.windows.pressed.isEmpty && !desktop.talk.isTrusted)
+
+        desktop.reset()
+        let second = FakePart(role: "AXCheckBox", title: "Grid", number: 0).placed(x: 200, y: 100)
+        suite.windows.show([.window("Canvas", [grid, second])])
+        await desktop.find(on: mac, trusted: true)
+        desktop.words = "turn on Grid"
+        await desktop.find(on: mac, trusted: true)
+        guard case .choose = desktop.phase else {
+            Issue.record("Expected choose phase, got \(desktop.phase)")
+            return
+        }
+        desktop.talk.lastSpeechEndedAt = .now
+        let cmdBackend = FakeDictationBackend()
+        desktop.listenForCommands(on: mac, using: cmdBackend)
+        try await suite.waitUntil { desktop.commands.phase == .listening }
+        try #require(cmdBackend.latestSession).emit(.finalized("Choose one"))
+        try await suite.waitUntil { desktop.awaitsApproval }
+        #expect(suite.windows.pressed.isEmpty && !desktop.talk.isTrusted)
+    }
 }
 
 @MainActor

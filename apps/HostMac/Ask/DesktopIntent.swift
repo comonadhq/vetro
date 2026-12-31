@@ -164,6 +164,7 @@ extension DesktopAsk {
         let options = mac.ask.services.preferences
         let style = options.listening
         stopSpeaking()
+        talk.heardDuringSpeech = false
         lastPhrase = nil
         wakePrefix = nil
         waitingForWake = style == .wake
@@ -175,16 +176,28 @@ extension DesktopAsk {
                 self?.wakePrefix = nil
                 self?.waitingForWake = style == .wake
                 self?.lastPhrase = nil
+                self?.talk.heardDuringSpeech = false
                 self?.audioInput?.clearSpeechSamples()
                 self?.talk.clearGrounding()
             },
             completed: { [weak self, weak mac] in
                 guard let self, let mac else { return }
-                self.finishDictation(on: mac, front: front, originalMode: originalMode, startedEmpty: startedEmpty)
+                let nearSpeech = self.talk.heardDuringSpeech || self.isWithinUntrustedSpeechWindow
+                self.talk.heardDuringSpeech = false
+                self.finishDictation(
+                    on: mac,
+                    front: front,
+                    originalMode: originalMode,
+                    startedEmpty: startedEmpty,
+                    nearSpeech: nearSpeech
+                )
             },
             transcript: { [weak self, weak mac] words, final in
                 guard let self else { return "" }
                 let cleaned = self.transcribe(words, final: final)
+                if !cleaned.isEmpty, self.isWithinUntrustedSpeechWindow {
+                    self.talk.heardDuringSpeech = true
+                }
                 if let mac {
                     let combined = (self.draft.text + " " + cleaned).trimmingCharacters(in: .whitespacesAndNewlines)
                     if !combined.isEmpty { self.freezeGroundingIfNeeded(for: combined, on: mac) }
@@ -203,7 +216,8 @@ extension DesktopAsk {
         on mac: HostSessionController,
         front: FrontApp,
         originalMode: Mode,
-        startedEmpty: Bool
+        startedEmpty: Bool,
+        nearSpeech: Bool
     ) {
         guard phase == .idle, availableTarget(on: mac) == front,
               mode == originalMode, !words.isEmpty else { return }
@@ -217,6 +231,7 @@ extension DesktopAsk {
             return
         }
         beginSpokenRequest(on: mac)
+        let speechTrusted = !nearSpeech || (mac.ask.services.voiceprint.isEnabled && talk.isSpeakerVerified)
         let phrase = words
         Task {
             guard self.words == phrase, self.phase == .idle, self.draftFront == front,
@@ -225,7 +240,7 @@ extension DesktopAsk {
                 self.talk.isSpoken = false
                 return
             }
-            await self.find(on: mac, trusted: startedEmpty)
+            await self.find(on: mac, trusted: startedEmpty && speechTrusted)
             self.talk.isSpoken = false
         }
     }
