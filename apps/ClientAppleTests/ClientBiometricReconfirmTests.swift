@@ -1,6 +1,8 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
+import LocalAuthentication
+import Security
 import Synchronization
 import Testing
 @testable import VetroClient
@@ -241,7 +243,7 @@ struct ClientBiometricReconfirmTests {
     private func makeConnectedReconfirmStore(
         hostKey: NoisePublicKey,
         binding: PairingBiometricBinding,
-        tokenStore: InMemoryPairingBiometricTokenStore,
+        tokenStore: any PairingBiometricTokenStoring,
         readBiometricState: @escaping MacUnlockBiometricAuthenticator.BiometricStateReader
     ) async throws -> (WorkspaceStore, ScriptedHostUpdateTransport) {
         let keychain = InMemoryClientKeychainBackend()
@@ -342,6 +344,62 @@ extension ClientBiometricReconfirmTests {
         let repaired = try await store.pairWithQRURI(uri)
         #expect(repaired.biometricBinding == .none)
         #expect(!tokenStore.hasValidToken(forHostPublicKeyHex: hostKey.hexString))
+    }
+
+    @Test("SystemPairingBiometricTokenStore.hasValidToken forbids interactive Face ID prompts to prevent render loops")
+    func systemTokenPresenceForbidsInteractiveFaceIDPrompt() async throws {
+        struct ProbeState {
+            var interactivePrompts = 0
+            var inspectedQueries = 0
+            var simulatedStatus: OSStatus = errSecInteractionNotAllowed
+        }
+        let probe = Mutex(ProbeState())
+        let systemStore = SystemPairingBiometricTokenStore(
+            service: "uk.co.comonad.vetro.test.probe",
+            copyMatching: { query, _ in
+                let dict = query as NSDictionary
+                let context = dict[kSecUseAuthenticationContext as String] as? LAContext
+                let asksAttributes = (dict[kSecReturnAttributes as String] as? Bool) == true
+                let asksData = (dict[kSecReturnData as String] as? Bool) == true
+                return probe.withLock { state in
+                    state.inspectedQueries += 1
+                    if context?.interactionNotAllowed != true {
+                        state.interactivePrompts += 1
+                    }
+                    guard asksAttributes, !asksData else { return errSecParam }
+                    return state.simulatedStatus
+                }
+            }
+        )
+
+        let hostKey = NoisePrivateKey().publicKey
+        let savedHash = Data("paired-face".utf8)
+        let (store, _) = try await makeConnectedReconfirmStore(
+            hostKey: hostKey,
+            binding: .currentSetToken(stateHash: savedHash),
+            tokenStore: systemStore,
+            readBiometricState: { savedHash }
+        )
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        for _ in 0 ..< 3 {
+            #expect(store.pairingBiometrics == .same)
+            _ = store.needsBiometricCheckForMacAction
+            _ = store.canOfferBiometricReconfirm
+        }
+        let afterActive = probe.withLock(\.self)
+        #expect(afterActive.inspectedQueries == 9 && afterActive.interactivePrompts == 0)
+
+        for (status, expected) in [
+            (errSecSuccess, true),
+            (errSecInteractionNotAllowed, true),
+            (errSecItemNotFound, false),
+            (errSecAuthFailed, false)
+        ] {
+            probe.withLock { $0.simulatedStatus = status }
+            #expect(systemStore.hasValidToken(forHostPublicKeyHex: hostKey.hexString) == expected)
+        }
+        #expect(probe.withLock(\.interactivePrompts) == 0)
     }
 }
 
