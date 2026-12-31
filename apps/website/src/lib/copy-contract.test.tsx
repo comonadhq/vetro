@@ -64,7 +64,7 @@ test("the guides show the controls on each screen and the route to both keyboard
   const pad = visibleText(guideMarkup("control-mac-from-ipad"));
   const keys = visibleText(guideMarkup("use-iphone-as-mac-trackpad-and-keyboard"));
   const displays = visibleText(guideMarkup("vetro-display-and-windows"));
-  assert.match(phone, /iPhone Duo, choose a Mac on the right/);
+  assert.match(phone, /iPhone Duo, choose a Mac on the left/);
   assert.match(pad, /iPad Keyboard/);
   assert.match(pad, /physical keyboard/);
   assert.match(pad, /globe/);
