@@ -5556,7 +5556,8 @@
       "controls": [
         "desktop-undo-button",
         "desktop-undo-row",
-        "desktop-undo-hand"
+        "desktop-undo-hand",
+        "desktop-undo-waits"
       ]
     },
     {
@@ -5572,7 +5573,8 @@
         "desktop-mic-menu",
         "desktop-mic-card",
         "desktop-mic-finish",
-        "desktop-escape-hint"
+        "desktop-escape-hint",
+        "desktop-mic-again"
       ]
     },
     {

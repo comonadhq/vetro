@@ -24,12 +24,22 @@ extension DesktopAsk {
             fail(.audioEngineFailed(""), on: mac)
         } else if mac.ask.services.preferences.listening == .conversation {
             beginTalk(on: mac)
-        } else if phase == .idle {
-            beginVoice(on: mac)
         } else if canPause || isPaused {
             beginCommands(on: mac)
+        } else if takesNewRequest {
+            if phase != .idle { reset() }
+            beginVoice(on: mac)
         } else {
             talk.notice = .afterStep
+        }
+    }
+
+    var takesNewRequest: Bool {
+        guard remaining.isEmpty else { return phase == .idle }
+        return switch phase {
+        case .idle, .ended, .restoredWindow: true
+        case .window(_, restore: true): !talk.isUndoing && talk.conversation.turns.last.map { $0.result == nil } != true
+        default: false
         }
     }
 

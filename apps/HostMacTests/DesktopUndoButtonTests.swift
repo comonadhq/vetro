@@ -112,6 +112,32 @@ struct DesktopUndoButtonTests {
         #expect(suite.windows.pressed == ["Grid", "Grid"] && desktop.talk.undoableTurn == nil)
     }
 
+    @Test("A click on the microphone keeps a window that waits to go back [control:desktop-undo-waits]")
+    func waitingWindow() async throws {
+        let mac = try makeMac(for: .window, DesktopAskTests.ScreenFixture(id: 4, title: "Letter"))
+        let backend = FakeDictationBackend()
+        let options = mac.ask.services.preferences
+        (options.listening, options.speech.openInput) = (.tap, { _ in backend })
+        let desktop = mac.ask.services.desktop
+        defer {
+            desktop.draft.clear()
+            desktop.reset()
+        }
+        await desktop.take(utterance: "Tile this window left", on: mac)
+        await desktop.approveShown(on: mac)
+        #expect(desktop.takesNewRequest, "\(desktop.phase)")
+        desktop.reset()
+        await desktop.undoLastAction(on: mac, hand: DesktopHand(.hardware))
+        guard case .window(_, true) = desktop.phase else {
+            Issue.record("No way back, found \(desktop.phase)")
+            return
+        }
+        let card = desktop.phase
+        await desktop.pressMicrophone(on: mac)
+        #expect(desktop.phase == card && desktop.isBusy && backend.totalStarts == 0)
+        #expect(desktop.talk.notice == .afterStep)
+    }
+
     @Test("The row says Done with the button Undo")
     func row() async throws {
         defer { suite.windows.state.withLock { $0.afterPress = nil } }

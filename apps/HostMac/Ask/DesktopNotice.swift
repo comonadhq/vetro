@@ -59,7 +59,7 @@ extension DesktopTalk {
             case .ready: DesktopNoticeLine(text: "Ready.", ways: [.talk("Talk")])
             case .toolWaits:
                 DesktopNoticeLine(text: "A connected tool waits for your answer. Answer it first, then talk.")
-            case .afterStep: DesktopNoticeLine(text: "Vetro listens again after this step.")
+            case .afterStep: DesktopNoticeLine(text: "Finish this step, then talk.")
             }
         }
     }

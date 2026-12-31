@@ -11,7 +11,7 @@ struct DesktopMicButton: View {
     let desktop: DesktopAsk
     @State private var held = false
 
-    private var isHold: Bool { mac.ask.services.preferences.listening == .hold && desktop.phase == .idle }
+    private var isHold: Bool { mac.ask.services.preferences.listening == .hold && desktop.takesNewRequest }
 
     var body: some View {
         let state = desktop.microphone

@@ -53,6 +53,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 - The bar shows the live words and the level of the microphone. A right-click on the button opens the microphones.
 - The card shows what one Escape and two do now. In the bar, one stops everything. In a different app, one pauses the step and two stop everything. For added text, one ends the step.
 - While Vetro listens, the menu bar panel has the row **Vetro is listening** with **Stop**. Stop ends the microphone, the voice of Vetro and the open work.
+- After a finished step, one click on the button starts the next dictation. Some cards take no spoken word: added text, moved files and a window that waits to go back. Such a card stays and says: “Finish this step, then talk.”
 
 ## The language that Vetro hears
 
@@ -273,9 +274,9 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-1 | `desktop-talk-between` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
 | TALK-13 | `desktop-mic-list`, `desktop-mic-lost`, `desktop-mic-follows`, `desktop-mic-steps` | `apps/HostMacTests/DesktopMicrophoneListTests.swift` |
 | TALK-14 | `desktop-return-twice`, `desktop-return-held`, `desktop-return-place`, `desktop-return-rest`, `desktop-return-card` | `apps/HostMacTests/DesktopReturnTests.swift` |
-| TALK-15 | `desktop-undo-button`, `desktop-undo-row`, `desktop-undo-hand` | `apps/HostMacTests/DesktopUndoButtonTests.swift` |
+| TALK-15 | `desktop-undo-button`, `desktop-undo-row`, `desktop-undo-hand`, `desktop-undo-waits` | `apps/HostMacTests/DesktopUndoButtonTests.swift` |
 | TALK-16 | `desktop-turn-on`, `desktop-setup-guide` | `apps/HostMacTests/DesktopAskGalleryTests.swift` |
-| TALK-17 | `desktop-mic-menu`, `desktop-mic-card`, `desktop-mic-finish`, `desktop-escape-hint` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
+| TALK-17 | `desktop-mic-menu`, `desktop-mic-card`, `desktop-mic-finish`, `desktop-escape-hint`, `desktop-mic-again` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
 | TALK-18 | `desktop-voice-states`, `desktop-voice-choices` | `apps/HostMacTests/DesktopVoiceGalleryTests.swift` |
 | TALK-19 | `voice-examples-english`, `voice-examples-limit`, `voice-examples-work` | `apps/HostMacTests/SpokenExamplesTests.swift` |
 

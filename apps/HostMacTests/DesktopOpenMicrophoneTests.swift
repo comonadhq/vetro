@@ -1,5 +1,11 @@
+import AppKit
+import AskEngine
+import Commander
+import CoreProtocol
 import Foundation
+import SwiftUI
 import Testing
+@testable import AccessibilityReader
 @testable import VetroHost
 
 @MainActor
@@ -207,5 +213,41 @@ struct DesktopOpenMicrophoneTests {
         try await suite.waitUntil { desktop.awaitsApproval && !desktop.talk.isOn }
         #expect(desktop.pendingCall == .press("Preview") && suite.windows.pressed.isEmpty)
         #expect(backend.openedMicrophoneCount == 1)
+    }
+}
+
+extension DesktopOpenMicrophoneTests {
+    @Test(
+        "After a finished step, one click starts the next dictation [control:desktop-mic-again]",
+        arguments: [DesktopPreferences.Listening.tap, .hold, .pause, .wake, .continuous]
+    )
+    func nextRequest(_ listening: DesktopPreferences.Listening) async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let backend = FakeDictationBackend()
+        let options = mac.ask.services.preferences
+        (options.listening, options.speech.openInput) = (listening, { _ in backend })
+        let desktop = mac.ask.services.desktop
+        defer {
+            desktop.draft.clear()
+            desktop.reset()
+        }
+        await desktop.take(utterance: "Click Preview", on: mac)
+        await desktop.approveShown(on: mac)
+        guard case .ended = desktop.phase else {
+            Issue.record("No finished step, found \(desktop.phase)")
+            return
+        }
+        #expect(desktop.takesNewRequest)
+        if listening == .hold { desktop.holdMicrophone(on: mac) } else { await desktop.pressMicrophone(on: mac) }
+        try await suite.waitUntil { desktop.draft.phase == .listening }
+        #expect(desktop.talk.notice == nil && backend.openedMicrophoneCount == 1)
+        desktop.draft.clear()
+        desktop.reset()
+        await desktop.take(utterance: "Type tea in Search", on: mac)
+        let card = desktop.phase
+        await desktop.pressMicrophone(on: mac)
+        #expect(desktop.noticeLine(on: mac)?.text == "Finish this step, then talk.")
+        #expect(desktop.phase == card && backend.openedMicrophoneCount == 1)
     }
 }
