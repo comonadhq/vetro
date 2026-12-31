@@ -54,6 +54,7 @@ struct PersonalUpgradeSheetView: View {
                     noticeLabel
                 }
                 restoreCard
+                PlanDisclosureView(summary: disclosure(state))
             }
         } else if verticalSizeClass == .compact {
             HStack(alignment: .top, spacing: 0) {
@@ -64,6 +65,7 @@ struct PersonalUpgradeSheetView: View {
                 KitScrollPage {
                     planSection(state)
                     restoreCard
+                    PlanDisclosureView(summary: disclosure(state))
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -78,6 +80,7 @@ struct PersonalUpgradeSheetView: View {
                 benefits(state)
                 planSection(state)
                 restoreCard
+                PlanDisclosureView(summary: disclosure(state))
             }
             .safeAreaBar(edge: .bottom, spacing: 0) {
                 checkout(state)
@@ -149,7 +152,6 @@ struct PersonalUpgradeSheetView: View {
             ForEach(ClientLegalLinks.upgradeSheetLinks) { link in
                 ClientLegalLinkRow(link: link)
             }
-            PlanDisclosureView(summary: disclosure(state))
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("upgrade.plansSection")
