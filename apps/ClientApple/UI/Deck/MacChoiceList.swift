@@ -71,7 +71,7 @@ struct MacChoiceList: View {
                 tint: choice.isPresent || choice.canSwitch ? .blue : .gray
             ),
             verbatimTitle: choice.name,
-            subtitle: choice.detail,
+            verbatimSubtitle: String(localized: choice.detail),
             action: choice.canSwitch ? { onChoose(choice.host) } : nil,
             trailing: {
                 HStack(spacing: 6) {

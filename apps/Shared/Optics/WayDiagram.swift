@@ -28,7 +28,7 @@ struct WayDiagram: View {
     private func drawing(_ plan: WayPlan, scale: CGFloat) -> some View {
         ZStack {
             WayHouse()
-                .stroke(palette.textSecondary.color.opacity(0.45), lineWidth: 1.5 * scale)
+                .stroke(palette.textSecondary.color.opacity(optics.glass ? 0.45 : 1), lineWidth: 1.5 * scale)
                 .placed(plan.house, scale: scale)
             mac(scale: scale).placed(plan.mac, scale: scale)
             ForEach(plan.rods, id: \.self) { height in
@@ -86,7 +86,7 @@ struct WayDiagram: View {
             line.stroke(KitTone.cobalt.color, style: .rod(2 * scale))
             light(plan, height: height, scale: scale)
         case .looking:
-            line.stroke(KitTone.cobalt.color.opacity(0.4), style: .rod(2 * scale))
+            line.stroke(KitTone.cobalt.color.opacity(optics.glass ? 0.4 : 1), style: .rod(2 * scale))
             light(plan, height: height, scale: scale)
         case .notSetUp:
             line.stroke(palette.textSecondary.color, style: .rod(2 * scale, dash: [1, 6 * scale]))

@@ -8,6 +8,7 @@ struct DesktopStepCard: View {
     let title: String
     let detail: String
     var appPath: String?
+    var tone = palette.textAction
 
     var body: some View {
         HStack(spacing: 12) {
@@ -17,9 +18,9 @@ struct DesktopStepCard: View {
             } else {
                 Image(systemName: symbol)
                     .font(.title2.weight(.medium))
-                    .foregroundStyle(palette.textAction.color)
+                    .foregroundStyle(tone.color)
                     .frame(width: 38, height: 38)
-                    .background(palette.textAction.color.opacity(0.1), in: .rect(cornerRadius: KitRadius.inner))
+                    .background(tone.color.opacity(0.1), in: .rect(cornerRadius: KitRadius.inner))
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: title).kitType(.question).textSelection(.enabled)

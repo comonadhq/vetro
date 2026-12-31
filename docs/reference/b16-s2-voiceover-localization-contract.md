@@ -11,7 +11,7 @@ It maps the `B16/S2` criteria for issue `#61` to automated controls.
 - `apps/ClientApple/InfoPlist.xcstrings` holds all four iOS permission usage strings in all nine languages.
 - `apps/ClientApple/Localizable.xcstrings` and `apps/ClientApple/InfoPlist.xcstrings` contain zero self-build words and zero external web URLs (`D9`).
 - Legal addresses for `#76` stay outside the String Catalogs.
-- `scripts/check-client-texts.py` reads the code of the Client and the widgets. It finds each localized text that has no key in the catalog of its target.
+- `scripts/check-client-texts.py` reads the code of the Client, of the widgets and of `apps/Shared`, except its Mac parts. It finds each localized text that has no key in the catalog of its target.
 - The script needs no build. It fails when it does not find its planted texts. It also fails when a known text is in the code and it does not see the use.
 - When the code shows a number or a `String` in a text, the key must have `%lld` or `%@` at that place. An exception has its reason in the script.
 - `apps/ClientAppleTests/StringCatalogTests.swift` audits both catalogues for language coverage, placeholders, plural forms, usage descriptions, and forbidden words.

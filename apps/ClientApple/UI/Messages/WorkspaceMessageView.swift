@@ -187,7 +187,7 @@ struct WorkspaceMessageView: View {
                     .frame(width: 44, height: 44)
             } else {
                 if offersBiometricFill {
-                    KitBannerButton(title: fillTitle) {
+                    KitBannerButton(title: fillTitle, tint: KitPalette.standard.textConsent.color) {
                         Task { _ = await store.requestBiometricPasswordFill(target: .systemPrompt) }
                     }
                     .accessibilityIdentifier("workspace.fillMacPasswordButton")

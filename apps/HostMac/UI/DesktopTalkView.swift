@@ -128,7 +128,7 @@ struct DesktopTalkLine: View {
                     if let grounding = talk.grounding {
                         Label(grounding.subtitle, systemImage: "scope")
                             .font(.caption.weight(.medium))
-                            .foregroundStyle(KitTone.cobalt.color)
+                            .foregroundStyle(palette.textAction.color)
                             .lineLimit(1)
                             .accessibilityIdentifier("desktopAsk.grounding")
                     }

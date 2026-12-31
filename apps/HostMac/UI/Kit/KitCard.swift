@@ -48,7 +48,6 @@ extension View {
     func kitWindow(width: CGFloat, height: CGFloat? = nil) -> some View {
         padding(KitMetrics.pageInset)
             .frame(width: width, height: height, alignment: .topLeading)
-            .foregroundStyle(palette.textPrimary.color)
             .background(palette.canvas.color)
             .tint(KitTint.blue.color)
     }

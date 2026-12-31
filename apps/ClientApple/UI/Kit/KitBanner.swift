@@ -37,7 +37,7 @@ struct KitBannerSymbol: View {
 
     var body: some View {
         Image(systemName: systemImage)
-            .foregroundStyle(tint.color)
+            .foregroundStyle(tint == .caution ? palette.textCaution.color : tint.color)
     }
 }
 

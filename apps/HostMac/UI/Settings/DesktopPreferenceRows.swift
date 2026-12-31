@@ -135,6 +135,7 @@ struct DesktopPreferencesView: View {
             Text(
                 "During a session, talk to Ask on the paired phone. It hears and approves on its own screen."
             )
+            .foregroundStyle(palette.textSecondary.color)
         }
         DesktopSpokenNames(options: options)
         DesktopVoiceCalibrationView(mac: mac, options: options)
@@ -208,6 +209,7 @@ struct DesktopPreferencesView: View {
                 "Point to a control, press the Ask shortcut and ask “What is this?” or “Click this”. "
                     + options.approval.promise
             )
+            .foregroundStyle(palette.textSecondary.color)
         }
     }
 
@@ -224,6 +226,7 @@ struct DesktopPreferencesView: View {
                 "Vetro looks for the next step after a verified change. After a button press it waits for "
                     + "the new controls to settle in the same window. " + options.approval.promise
             )
+            .foregroundStyle(palette.textSecondary.color)
         }
         Section {
             Toggle("Measure response time on this Mac", isOn: $options.recordTimings)
@@ -237,6 +240,7 @@ struct DesktopPreferencesView: View {
                 "Keep the last 20 lookup times in memory until you quit. "
                     + "Turning this off clears the measurements. Requests, app names and answers are excluded."
             )
+            .foregroundStyle(palette.textSecondary.color)
         }
     }
 
@@ -254,6 +258,7 @@ struct DesktopPreferencesView: View {
             Text("Local MCP apps")
         } footer: {
             Text("Start a connection from the Ask bar. Each request needs your review.")
+                .foregroundStyle(palette.textSecondary.color)
         }
         Section {
             Toggle("Offer a review for more native buttons", isOn: $options.advanced)
@@ -272,6 +277,7 @@ struct DesktopPreferencesView: View {
             Text("Show Me only")
         } footer: {
             Text("Find controls and read results. Ask won’t act inside these apps on Mac or phone.")
+                .foregroundStyle(palette.textSecondary.color)
         }
         Section {
             accessList($options.blocked, title: "Exclude an App…")
@@ -279,6 +285,7 @@ struct DesktopPreferencesView: View {
             Text("Excluded apps")
         } footer: {
             Text("Ask skips these apps. System dialogs, known password apps and terminals remain protected.")
+                .foregroundStyle(palette.textSecondary.color)
         }
     }
 
@@ -324,6 +331,7 @@ struct DesktopHistoryRows: View {
             }
         } footer: {
             Text("Keep up to 100 action types, times and results on this Mac. Turning this off clears the list.")
+                .foregroundStyle(palette.textSecondary.color)
         }
         .onAppear { activity.prune() }
         if activity.days > 0 {

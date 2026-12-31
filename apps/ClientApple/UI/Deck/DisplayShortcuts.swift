@@ -37,7 +37,7 @@ struct DisplayShortcuts: View {
                     if choice.isSelected {
                         Image(systemName: "checkmark.circle.fill")
                             .symbolRenderingMode(.palette)
-                            .foregroundStyle(.white, palette.textAction.color)
+                            .foregroundStyle(palette.card.color, palette.textAction.color)
                             .font(.caption.weight(.bold))
                             .offset(x: 6, y: 2)
                     }

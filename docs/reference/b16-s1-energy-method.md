@@ -19,7 +19,7 @@ Device. One physical iPhone (same unit for both baseline and after runs). Charge
 
 iOS. Exact iOS version and build number from iPhone Settings, General, About. Keep the same iOS release across baseline and after runs.
 
-Transport. Local network Direct QUIC on the same 5 GHz Wi-Fi network. Turn Airplane Mode on with Wi-Fi on, turn Bluetooth off, and keep Remote access (Tailscale) off.
+Transport. Local network Direct QUIC on the same 5 GHz Wi-Fi network. Turn Airplane Mode on with Wi-Fi on, turn Bluetooth off, and keep Tailscale off in the Settings of Vetro.
 
 Duration. 60 minutes for each of the 2 runs, timed from Session connected to Session disconnected. Run 1 is active control. Run 2 keeps 30 minutes under the privacy lock with the screen on.
 

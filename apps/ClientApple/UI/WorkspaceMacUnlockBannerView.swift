@@ -96,7 +96,7 @@ struct WorkspaceMacUnlockBannerView: View {
         let action: () -> Void = { Task { _ = await store.requestBiometricMacUnlock() } }
         Group {
             if accessibilityLayout {
-                KitBannerButton(title: "Unlock", action: action)
+                KitBannerButton(title: "Unlock", tint: palette.textConsent.color, action: action)
             } else {
                 KitTap(action: action) {
                     HStack(spacing: 5) {

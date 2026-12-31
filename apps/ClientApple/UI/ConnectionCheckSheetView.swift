@@ -322,7 +322,7 @@ private struct TailnetReachCard: View {
                         tint: tint(for: reach)
                     ),
                     title: summary.word,
-                    subtitle: summary.line
+                    verbatimSubtitle: String(localized: summary.line)
                 ) {
                     if reach == .ready || reach == .connected {
                         Image(systemName: "checkmark.circle.fill")

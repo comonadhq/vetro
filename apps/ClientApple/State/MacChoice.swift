@@ -30,7 +30,7 @@ struct MacChoice: Equatable, Identifiable, Sendable {
         self.facts = facts
         name = host.hostName
         if facts.isOfSession {
-            detail = facts.sessionRoute?.localizedDisplayName ?? "Connected"
+            detail = facts.sessionRoute.map { MacWay($0).connectedLine } ?? "Connected"
             state = "Connected"
             isPresent = true
         } else if facts.refusesThisDevice {

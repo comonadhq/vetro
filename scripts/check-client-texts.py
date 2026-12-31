@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 APP = Path(__file__).resolve().parent.parent / "apps/ClientApple"
+SHARED = APP.parent / "Shared"
 APP_CATALOG = "Localizable.xcstrings"
 WIDGET_CATALOG = "Widgets/Localizable.xcstrings"
 PHRASE_CATALOG = "AppShortcuts.xcstrings"
@@ -178,7 +179,7 @@ def release_code(source: str) -> str:
     for row in source.split("\n"):
         word = row.strip()
         if word.startswith("#if "):
-            open_blocks.append(word == "#if DEBUG")
+            open_blocks.append(word in {"#if DEBUG", "#if os(macOS)"})
         elif word == "#endif":
             open_blocks.pop()
         elif word.startswith("#else"):
@@ -432,6 +433,9 @@ def blind_spots(catalogs: dict[str, set[str]], found: list[Found], literals: set
 def main() -> int:
     paths = [path.relative_to(APP) for path in APP.rglob("*.swift")]
     sources = {path: (APP / path).read_text(encoding="utf-8") for path in paths if path.parts[0] not in SKIPPED_FOLDERS}
+    sources |= {
+        Path("Shared") / path.relative_to(SHARED): path.read_text(encoding="utf-8") for path in SHARED.rglob("*.swift")
+    }
     catalogs = {name: catalog_keys(name) for name in (APP_CATALOG, WIDGET_CATALOG, PHRASE_CATALOG)}
     found, literals = read_code(sources)
     problems = blind_spots(catalogs, found, literals) + missing_keys(found, catalogs)

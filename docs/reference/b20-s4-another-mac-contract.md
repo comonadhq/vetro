@@ -13,7 +13,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 
 | Rule | Detail | State | A person can choose it |
 |---|---|---|---|
-| The Mac of this Session | Its route | Connected, with a check mark | No |
+| The Mac of this Session | How it is connected, for example Connected on this network | Connected, with a check mark | No |
 | It refused this device | It refused the connection | Refused | No |
 | This network shows the Mac, and the phone does not use cellular | Wi-Fi | Ready | Yes |
 | Its tailnet route answers | Tailscale | Ready | Yes |

@@ -157,7 +157,8 @@ struct DesktopFilingView: View {
             DesktopStepCard(
                 symbol: problem == nil ? "checkmark.circle.fill" : "exclamationmark.triangle",
                 title: label,
-                detail: plan.destination.path
+                detail: plan.destination.path,
+                tone: problem == nil ? palette.textAction : palette.textCaution
             )
             if let problem { Text(problem.message) }
             if problem == nil, let next = desktop.remaining.first {

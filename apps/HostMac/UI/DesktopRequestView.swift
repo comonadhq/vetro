@@ -196,7 +196,7 @@ struct DesktopGoalsList: View {
                 let text = stages[index].value
                 let destination = DestinationGoal(text)
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    KitStepIndex(place: KitStepPlace(number: index + 1, count: stages.endIndex), state: .now)
+                    KitStepIndex(place: KitStepPlace(number: index + 1, count: stages.endIndex), state: .next)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(verbatim: destination?.command ?? "This window").font(.body.weight(.medium))
                         Text(verbatim: destination?.goal ?? text).font(.callout)

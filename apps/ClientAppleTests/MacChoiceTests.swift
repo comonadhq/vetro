@@ -73,7 +73,7 @@ struct MacChoiceTests {
                 reach: .ready
             )
         )
-        #expect(words(present) == ["Wi-Fi", "Connected"])
+        #expect(words(present) == ["Connected on this network", "Connected"])
         #expect(present.isPresent)
         #expect(!present.canSwitch)
     }

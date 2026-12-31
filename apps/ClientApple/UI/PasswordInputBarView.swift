@@ -170,7 +170,7 @@ struct PasswordInputBarView: View {
                     Text("Sent")
                         .font(.caption.weight(.semibold))
                 }
-                .foregroundStyle(KitTint.green.color)
+                .foregroundStyle(palette.textReady.color)
                 .transition(.opacity)
                 .accessibilityHidden(true)
             }

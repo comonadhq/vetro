@@ -35781,7 +35781,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kein gekoppelter Mac nutzt den Fernzugriff. Jeder Mac bleibt gekoppelt und verbindet sich im selben Wi-Fi weiterhin."
+            "value" : "Kein gekoppelter Mac nutzt den Fernzugriff. Jeder Mac bleibt gekoppelt und verbindet sich im selben WLAN weiterhin."
           }
         },
         "en-GB" : {
@@ -41327,7 +41327,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Über Wi-Fi und Mobilfunk bereit"
+            "value" : "Über WLAN und Mobilfunk bereit"
           }
         },
         "en-GB" : {
@@ -69466,7 +69466,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieses Gerät verliert den Fernzugriff auf %@. Jeder Mac bleibt gekoppelt und verbindet sich weiter im selben Wi-Fi."
+            "value" : "Dieses Gerät verliert den Fernzugriff auf %@. Jeder Mac bleibt gekoppelt und verbindet sich weiter im selben WLAN."
           }
         },
         "en-GB" : {
@@ -105323,7 +105323,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zu Hause, im selben WLAN oder Kabelnetz"
+            "value" : "Zu Hause, im selben WLAN oder per Kabel"
           }
         },
         "en-GB" : {
@@ -106021,6 +106021,124 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tailscale 已停止"
+          }
+        }
+      }
+    },
+    "Action needed on the Mac" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktion auf dem Mac nötig"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Action needed on the Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hace falta una acción en el Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Action requise sur le Mac"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serve un’azione sul Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macでの操作が必要です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac에서 조치 필요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ação necessária no Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要在 Mac 上操作"
+          }
+        }
+      }
+    },
+    "Mac prompt closed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac-Anfrage geschlossen"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac prompt closed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solicitud del Mac cerrada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demande du Mac fermée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richiesta del Mac chiusa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macの確認が閉じました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 요청 닫힘"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pedido do Mac encerrado"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 提示已关闭"
           }
         }
       }
