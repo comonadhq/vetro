@@ -45,6 +45,7 @@ This document gives the state of each Mac on the first screen, the cover in the 
 - After the first Session on the local network, this device shows one offer below the last Mac. It never shows during the practice, and Not Now ends it for good.
 - A Tailscale state of this device, such as an expired sign-in, shows one card below the last Mac and not one card for each Mac. A state of one Mac, such as another account, shows in the card of this Mac.
 - When Tailscale is off or signed out on this device, the card returns only for a Mac that does not answer.
+- The sign-in sheet asks a Mac by itself only when the person chose this Mac. It compares the key of the connected Mac with the key of the chosen one. For another Mac, and for a sign-in from Settings, the person taps Approve first. Whoever opens the sign-in page decides which Tailscale network this device joins.
 - The saved wish belongs to one Mac. The end of the Pairing deletes it.
 
 ## Order
@@ -81,7 +82,7 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 - Given two Macs that wait for Tailscale, then each has one row until it needs an action [criterion:MACS-7].
 - Given a Mac with only a local address and a device on cellular, then Vetro tries the Mac first. After silence, the row and the card say that the Mac is away from its Wi-Fi, and 0 texts say that it sleeps [criterion:MACS-9].
 - Given the away card, then the reminder shows at the Mac 1 time, and one No ends it. The device gets 1 offer, and 0 offers during the practice [criterion:MACS-10].
-- Given a Mac with a new Tailscale address, then 1 tap connects this device. The success shows only for a way that is ready [criterion:MACS-11].
+- Given a Mac with a new Tailscale address, then 1 tap connects this device. A Mac that the person did not choose gets 0 sign-in pages. The success shows only for a way that is ready [criterion:MACS-11].
 - Given a paired Mac with a system icon, then the app can show its image after a Session and forgets it on removal [criterion:MACS-8].
 
 ## Controls

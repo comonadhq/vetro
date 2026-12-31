@@ -114,6 +114,7 @@
             case .tailnetSignIn:
                 connect(store)
                 store.activeTransport = QuietTransport()
+                store.activeConnectedHostPublicKeyHex = studio.publicKeyHex
                 if let signInURL = URL(string: "https://login.tailscale.com/a/1a2b3c4d5e") {
                     store.tailnetNodeState = .awaitingLogin(signInURL, reason: .notSignedIn)
                 }

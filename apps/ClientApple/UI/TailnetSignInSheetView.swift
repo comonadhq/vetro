@@ -130,7 +130,7 @@ struct TailnetSignInSheetView: View {
         switch page {
         case .signingIn:
             if let offer = store.signInApprovalOffer {
-                SignInApprovalSection(store: store, offer: offer)
+                SignInApprovalSection(store: store, offer: offer, isForChosenMac: offer.isFor(mac))
             } else if let mac, let account = mac.signerLoginName {
                 KitCard {
                     KitRow(
@@ -173,7 +173,6 @@ struct TailnetSignInSheetView: View {
             }
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
-            .accessibilityIdentifier("tailnet.done")
             KitPrimaryButton(title: "Done") { dismiss() }
         }
     }

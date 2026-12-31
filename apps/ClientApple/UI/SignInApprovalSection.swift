@@ -14,6 +14,7 @@ struct SignInApprovalSection: View {
 
     let store: WorkspaceStore
     let offer: SignInApprovalOffer
+    let isForChosenMac: Bool
     @State private var result: SendResult?
     @State private var isSending = false
 
@@ -31,6 +32,13 @@ struct SignInApprovalSection: View {
     var body: some View {
         KitSection(footer: footer) {
             switch status {
+            case .ready where !isForChosenMac:
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "desktopcomputer", tint: .blue),
+                    title: "\(offer.hostName) can open the sign-in page for you."
+                )
+                KitActionRow(title: "Approve on \(offer.hostName)", action: send)
+                    .disabled(isSending)
             case .ready, .sent:
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "desktopcomputer", tint: .blue),
@@ -48,12 +56,14 @@ struct SignInApprovalSection: View {
             }
         }
         .task(id: offer) {
-            if status == .ready { send() }
+            if status == .ready, isForChosenMac { send() }
         }
     }
 
     private var footer: LocalizedStringResource {
         switch status {
+        case .ready where !isForChosenMac:
+            "\(offer.hostName) asks you to click Open Sign-In Page. Then sign-in finishes in its browser."
         case .ready, .sent, .failed:
             "The sign-in finishes in the browser of \(offer.hostName). You type no password here."
         }

@@ -79,7 +79,7 @@ struct FirstRunPairingTests {
                 "Copy Pairing Link",
                 1
             ),
-            ("Open Sign-In Page", 1)
+            ("Open Sign-In Page", 2)
         ]
     )
     func eachLanguageNamesTheControlOfTheMac(name: String, count: Int) throws {
