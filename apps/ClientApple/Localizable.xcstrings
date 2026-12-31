@@ -77130,65 +77130,6 @@
         }
       }
     },
-    "Vetro is not made by Cloudflare." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vetro wird nicht von Cloudflare hergestellt."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vetro is not made by Cloudflare."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vetro no está fabricado por Cloudflare."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vetro n’est pas conçu par Cloudflare."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vetro non è sviluppato da Cloudflare."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VetroはCloudflare製ではありません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vetro는 Cloudflare에서 제작하지 않았습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Vetro não é desenvolvido pela Cloudflare."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vetro 并非由 Cloudflare 开发。"
-          }
-        }
-      }
-    },
     "Vetro is not made by Tailscale." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -78778,65 +78719,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "调高音量"
-          }
-        }
-      }
-    },
-    "VPN" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VPN"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VPN"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VPN"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VPN"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VPN"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VPN"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VPN"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VPN"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VPN"
           }
         }
       }
@@ -108575,65 +108457,6 @@
         }
       }
     },
-    "This device joins as %@. Tailscale carries the data, but it cannot read it. Vetro is not made by Tailscale." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieses Gerät erscheint als %@. Tailscale überträgt die Daten, kann sie aber nicht lesen. Vetro stammt nicht von Tailscale."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This device joins as %@. Tailscale carries the data, but it cannot read it. Vetro is not made by Tailscale."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este dispositivo se une como %@. Tailscale transporta los datos, pero no puede leerlos. Tailscale no hace Vetro."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cet appareil rejoint le réseau sous le nom %@. Tailscale transporte les données, mais ne peut pas les lire. Vetro n’est pas conçu par Tailscale."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questo dispositivo si unisce come %@. Tailscale trasporta i dati, ma non può leggerli. Vetro non è prodotto da Tailscale."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このデバイスは%@として参加します。Tailscaleはデータを運びますが、内容は読めません。VetroはTailscaleの製品ではありません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 기기는 %@(으)로 참여합니다. Tailscale은 데이터를 전달하지만 내용을 읽을 수 없습니다. Vetro는 Tailscale에서 만들지 않았습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este dispositivo entra como %@. O Tailscale transporta os dados, mas não pode lê-los. O Vetro não é feito pela Tailscale."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此设备以 %@ 的名称加入。Tailscale 负责传输数据，但无法读取。Vetro 并非由 Tailscale 开发。"
-          }
-        }
-      }
-    },
     "This device then learns the rest by itself, while this Session is open." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -110518,6 +110341,183 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac 会在“Type It Instead”下方显示两个密钥。“One-Time Key”只能使用一次。"
+          }
+        }
+      }
+    },
+    "Tailscale gets the name %@, the network addresses of this device and a key. It carries the data, but it cannot read it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tailscale erhält den Namen %@, die Netzwerkadressen dieses Geräts und einen Schlüssel. Tailscale überträgt die Daten, kann sie aber nicht lesen."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tailscale gets the name %@, the network addresses of this device and a key. It carries the data, but it cannot read it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tailscale recibe el nombre %@, las direcciones de red de este dispositivo y una clave. Transporta los datos, pero no puede leerlos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tailscale reçoit le nom %@, les adresses réseau de cet appareil et une clé. Tailscale transporte les données, mais ne peut pas les lire."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tailscale riceve il nome %@, gli indirizzi di rete di questo dispositivo e una chiave. Trasporta i dati, ma non può leggerli."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tailscaleには、%@という名前、このデバイスのネットワークアドレス、鍵が渡されます。Tailscaleはデータを運びますが、内容は読めません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tailscale은 %@ 이름, 이 기기의 네트워크 주소, 키를 받습니다. 데이터를 전달하지만 내용을 읽을 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Tailscale recebe o nome %@, os endereços de rede deste dispositivo e uma chave. Ele transporta os dados, mas não pode lê-los."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tailscale 会获得名称 %@、此设备的网络地址和一个密钥。它负责传输数据，但无法读取。"
+          }
+        }
+      }
+    },
+    "Cloudflare gets your sign-in and carries the connection to your Mac. It cannot read the picture or your keys. Vetro is not made by Cloudflare." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloudflare erhält deine Anmeldung und überträgt die Verbindung zu deinem Mac. Das Bild und deine Tasten kann Cloudflare nicht lesen. Vetro wird nicht von Cloudflare hergestellt."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloudflare gets your sign-in and carries the connection to your Mac. It cannot read the picture or your keys. Vetro is not made by Cloudflare."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloudflare recibe tu inicio de sesión y transporta la conexión con tu Mac. No puede leer la imagen ni tus teclas. Vetro no está fabricado por Cloudflare."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloudflare reçoit votre connexion et achemine la liaison vers votre Mac. Cloudflare ne peut lire ni l’image ni vos touches. Vetro n’est pas conçu par Cloudflare."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloudflare riceve il tuo accesso e trasporta la connessione al tuo Mac. Non può leggere l’immagine né i tuoi tasti. Vetro non è sviluppato da Cloudflare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloudflareはサインイン情報を受け取り、Macへの接続を運びます。画面やキー入力の内容は読めません。VetroはCloudflare製ではありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloudflare는 로그인 정보를 받고 Mac과의 연결을 전달합니다. 화면이나 입력한 키는 읽을 수 없습니다. Vetro는 Cloudflare에서 제작하지 않았습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Cloudflare recebe o seu login e transporta a conexão com o seu Mac. Ela não pode ler a imagem nem as suas teclas. O Vetro não é desenvolvido pela Cloudflare."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloudflare 会获得你的登录信息，并传输与 Mac 的连接。它无法读取画面或按键。Vetro 并非由 Cloudflare 开发。"
+          }
+        }
+      }
+    },
+    "Only Vetro uses this connection. Your other apps stay as they are. Vetro is not made by Tailscale." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Vetro nutzt diese Verbindung. Deine anderen Apps bleiben, wie sie sind. Vetro stammt nicht von Tailscale."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only Vetro uses this connection. Your other apps stay as they are. Vetro is not made by Tailscale."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo Vetro usa esta conexión. Tus otras apps siguen igual. Tailscale no hace Vetro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seul Vetro utilise cette connexion. Vos autres apps ne changent pas. Vetro n’est pas conçu par Tailscale."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo Vetro usa questa connessione. Le altre app restano come sono. Vetro non è prodotto da Tailscale."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この接続を使うのはVetroだけです。ほかのAppには影響しません。VetroはTailscaleの製品ではありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 연결은 Vetro만 사용합니다. 다른 앱은 그대로입니다. Vetro는 Tailscale에서 만들지 않았습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Só o Vetro usa esta conexão. Os seus outros apps continuam como estão. O Vetro não é feito pela Tailscale."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有 Vetro 使用此连接，其他 App 不受影响。Vetro 并非由 Tailscale 开发。"
           }
         }
       }

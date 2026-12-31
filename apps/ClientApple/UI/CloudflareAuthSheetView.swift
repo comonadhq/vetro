@@ -51,7 +51,10 @@ struct CloudflareAuthSheetView: View {
                         .disabled(isBusy)
                     }
                 }
-                KitFooter(text: "Vetro is not made by Cloudflare.")
+                KitFooter(text: """
+                Cloudflare gets your sign-in and carries the connection to your Mac. \
+                It cannot read the picture or your keys. Vetro is not made by Cloudflare.
+                """)
             }
         })
         .task(id: hostname) {
