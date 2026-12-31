@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   schedule:
     - cron: "23 2 * * *"
   workflow_dispatch:
@@ -20,6 +21,12 @@ jobs:
     timeout-minutes: 5
     outputs:
       app: ${{ steps.filter.outputs.app }}
+      go: ${{ steps.filter.outputs.go }}
+      packages: ${{ steps.filter.outputs.packages }}
+      host: ${{ steps.filter.outputs.host }}
+      client: ${{ steps.filter.outputs.client }}
+      release_packaging: ${{ steps.filter.outputs.release_packaging }}
+      skip_heavy: ${{ steps.local-verified.outputs.skip_heavy }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -32,6 +39,9 @@ jobs:
       - name: Test the check of the stored Go library
         run: ./scripts/build-tailnet-xcframework.test.sh
 
+      - name: Check the localized texts of VetroClient
+        run: ./scripts/check-client-texts.py
+
       - name: Classify the diff
         id: filter
         env:
@@ -39,10 +49,24 @@ jobs:
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
         run: .github/workflows/app-path-filter.sh from-event
 
+      - name: Check local-verified fast path
+        id: local-verified
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+          ACTOR: ${{ github.event.sender.login }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HAS_LOCAL_VERIFIED_LABEL: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:local-verified') }}
+          AUTHORIZED_OWNERS: ${{ vars.CI_LOCAL_VERIFIED_OWNERS }}
+        run: .github/workflows/app-path-filter.sh local-verified
+
   mac:
     name: Mac checks (Xcode 27.2)
     needs: changes
-    if: ${{ always() && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app != 'false') }}
+    if: ${{ always() && !cancelled() && (needs.changes.result != 'success' || (needs.changes.outputs.app != 'false' && needs.changes.outputs.skip_heavy != 'true')) }}
     runs-on: xcode-27
     timeout-minutes: 150
     env:
@@ -73,26 +97,20 @@ jobs:
           fi
 
       - name: Check SwiftFormat
-        if: ${{ !cancelled() }}
         run: swiftformat --lint .
 
       - name: Check SwiftLint
-        if: ${{ !cancelled() }}
         run: swiftlint lint --strict
 
-      - name: Check the localized texts of VetroClient
-        if: ${{ !cancelled() }}
-        run: ./scripts/check-client-texts.py
-
       - name: Install Go
-        if: ${{ !cancelled() }}
+        if: ${{ needs.changes.outputs.go == 'true' || needs.changes.outputs.packages == 'true' || needs.changes.outputs.release_packaging == 'true' }}
         uses: actions/setup-go@v7
         with:
           go-version-file: Packages/VetroTailnet/go/go.mod
           cache-dependency-path: Packages/VetroTailnet/go/go.sum
 
       - name: Check gofmt, go vet, and go test
-        if: ${{ !cancelled() }}
+        if: ${{ needs.changes.outputs.go == 'true' }}
         working-directory: Packages/VetroTailnet/go
         run: |
           UNFORMATTED=$(gofmt -l .)
@@ -106,7 +124,7 @@ jobs:
 
       - name: Get and prove VetroTailnetGo.xcframework
         id: library
-        if: ${{ !cancelled() }}
+        if: ${{ needs.changes.outputs.go == 'true' || needs.changes.outputs.packages == 'true' || needs.changes.outputs.host == 'true' || needs.changes.outputs.client == 'true' || needs.changes.outputs.release_packaging == 'true' }}
         uses: ./.github/actions/tailnet-xcframework
         with:
           verify: "true"
@@ -122,65 +140,85 @@ jobs:
           retention-days: 3
           if-no-files-found: ignore
 
+      - name: Cache SwiftPM packages and binary artifacts
+        if: ${{ needs.changes.outputs.packages == 'true' || needs.changes.outputs.host == 'true' || needs.changes.outputs.client == 'true' || needs.changes.outputs.release_packaging == 'true' }}
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            ${{ runner.temp }}/spm-source-packages
+          key: spm-source-packages-${{ runner.os }}-${{ hashFiles('Config/Package.resolved', 'Packages/VetroLocalModel/Package.swift', 'project.yml') }}
+          restore-keys: |
+            spm-source-packages-${{ runner.os }}-
+
       - name: Build strict (debug)
-        if: ${{ !cancelled() }}
+        id: pkg-build
+        if: ${{ needs.changes.outputs.packages == 'true' }}
         run: swift build -Xswiftc -warnings-as-errors
 
       - name: Run all package tests
-        if: ${{ !cancelled() }}
+        if: ${{ needs.changes.outputs.packages == 'true' }}
         run: swift test --no-parallel -Xswiftc -warnings-as-errors
 
       - name: Build the self-build mode and run its tests
-        if: ${{ !cancelled() }}
+        if: ${{ needs.changes.outputs.packages == 'true' }}
         run: swift test --no-parallel -Xswiftc -warnings-as-errors -Xswiftc -DVETRO_DISABLE_BILLING --filter SessionStateMachineTests
 
       - name: Run deterministic fuzz smoke (25k iterations)
-        if: ${{ !cancelled() }}
-        run: swift run -c release VetroFuzz --iterations 25000 --seed 20261130
+        if: ${{ needs.changes.outputs.packages == 'true' }}
+        run: swift run -c release -Xswiftc -warnings-as-errors VetroFuzz --iterations 25000 --seed 20261130
 
       - name: Run VetroTailnet package tests with the Go test control
-        if: ${{ !cancelled() }}
+        if: ${{ needs.changes.outputs.packages == 'true' }}
         run: swift test --no-parallel --package-path Packages/VetroTailnet -Xswiftc -warnings-as-errors
 
       - name: Test the local model without downloading weights
-        if: ${{ !cancelled() }}
+        if: ${{ needs.changes.outputs.packages == 'true' }}
         run: swift test --no-parallel --package-path Packages/VetroLocalModel -Xswiftc -warnings-as-errors
 
       - name: Free the space of the package build
-        if: ${{ !cancelled() }}
+        if: ${{ always() && !cancelled() && steps.pkg-build.outcome != 'skipped' }}
         run: rm -rf .build Packages/VetroTailnet/.build Packages/VetroLocalModel/.build
 
+      - name: Generate Xcode project
+        if: ${{ needs.changes.outputs.host == 'true' || needs.changes.outputs.client == 'true' || needs.changes.outputs.release_packaging == 'true' }}
+        run: |
+          xcodegen generate --project apps
+          mkdir -p apps/Vetro.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+          cp Config/Package.resolved apps/Vetro.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+
       - name: Verify Xcode Cloud setup
-        if: ${{ !cancelled() }}
+        if: ${{ needs.changes.outputs.client == 'true' && needs.changes.outputs.release_packaging == 'true' }}
         run: ./scripts/verify-xcode-cloud-setup.sh
 
       - name: Run VetroHost tests
-        if: ${{ !cancelled() }}
-        run: xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHost -destination 'platform=macOS' -parallel-testing-enabled NO
+        id: host-tests
+        if: ${{ needs.changes.outputs.host == 'true' }}
+        run: xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHost -destination 'platform=macOS' -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm-source-packages" -parallel-testing-enabled NO COMPILER_INDEX_STORE_ENABLE=NO
 
       - name: Build the self-build VetroHost and run its tests
-        if: ${{ !cancelled() }}
-        run: xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHostSelfHosted -destination 'platform=macOS' -parallel-testing-enabled NO -only-testing:VetroHostTests/VetroHostSmokeTests
+        if: ${{ needs.changes.outputs.host == 'true' }}
+        run: xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHostSelfHosted -destination 'platform=macOS' -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm-source-packages" -parallel-testing-enabled NO COMPILER_INDEX_STORE_ENABLE=NO -only-testing:VetroHostTests/VetroHostSmokeTests
 
       - name: Verify VetroHost Release settings and unsigned DMG packaging
-        if: ${{ !cancelled() }}
+        if: ${{ needs.changes.outputs.host == 'true' && needs.changes.outputs.release_packaging == 'true' }}
         run: ./scripts/verify-host-dmg-packaging.sh
 
       - name: Verify the profile check and the start check of VetroHost
-        if: ${{ !cancelled() }}
+        if: ${{ needs.changes.outputs.host == 'true' && needs.changes.outputs.release_packaging == 'true' }}
         run: ./scripts/verify-host-profile.sh
 
       - name: Verify the virtual HID probe
-        if: ${{ !cancelled() }}
+        if: ${{ needs.changes.outputs.host == 'true' && needs.changes.outputs.release_packaging == 'true' }}
         run: ./scripts/verify-virtual-hid-probe.sh
 
       - name: Free the space of the VetroHost build
-        if: ${{ !cancelled() }}
+        if: ${{ always() && !cancelled() && steps.host-tests.outcome != 'skipped' }}
         run: rm -rf ~/Library/Developer/Xcode/DerivedData/Vetro-*
 
       - name: Build VetroClient and start the newest iPhone simulator
         id: client-build
-        if: ${{ !cancelled() }}
+        if: ${{ needs.changes.outputs.client == 'true' }}
         run: |
           SIM_INFO=$(xcrun simctl list devices available -j | python3 -c "import json,re,sys; d=json.load(sys.stdin)['devices']; m=lambda k: re.fullmatch(r'com\.apple\.CoreSimulator\.SimRuntime\.iOS-(\d+)-(\d+)(?:-(\d+))?', k); ver=lambda k: tuple(int(g) for g in m(k).groups() if g is not None); ips=[(x['udid'], k, x['name']) for k,v in sorted(((k,v) for k,v in d.items() if m(k) and ver(k) >= (27, 2)), key=lambda kv: ver(kv[0]), reverse=True) for x in v if 'iPhone' in x['name'] and x.get('isAvailable')]; print('\t'.join(ips[0]) if ips else '')")
           IFS=$'\t' read -r SIM_UDID SIM_RUNTIME SIM_NAME <<<"$SIM_INFO"
@@ -190,15 +228,14 @@ jobs:
           fi
           echo "Selected simulator: $SIM_NAME ($SIM_RUNTIME, $SIM_UDID)"
           echo "SIM_UDID=$SIM_UDID" >> "$GITHUB_ENV"
-          xcodegen generate --project apps
           (xcrun simctl boot "$SIM_UDID" || true) &
           BOOT_PID=$!
-          xcodebuild build-for-testing -project apps/Vetro.xcodeproj -scheme VetroClient -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO -derivedDataPath "$RUNNER_TEMP/ios-dd"
+          xcodebuild build-for-testing -project apps/Vetro.xcodeproj -scheme VetroClient -destination 'generic/platform=iOS Simulator' -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm-source-packages" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO -derivedDataPath "$RUNNER_TEMP/ios-dd"
           wait "$BOOT_PID" || true
 
       - name: Run VetroClient tests
         id: client-tests
-        if: ${{ !cancelled() && steps.client-build.outcome == 'success' }}
+        if: ${{ steps.client-build.outcome == 'success' }}
         run: |
           xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO -only-testing:'VetroClientTests/ClientTierAndGroupsTests/upgradeSheetRowsShowEachLoadedProductPrice()'
           xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/client-tests.xcresult"
@@ -214,17 +251,17 @@ jobs:
 
       - name: Build VetroClientSelfHosted
         id: client-self-build
-        if: ${{ !cancelled() }}
-        run: xcodebuild build-for-testing -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO -derivedDataPath "$RUNNER_TEMP/ios-dd"
+        if: ${{ needs.changes.outputs.client == 'true' }}
+        run: xcodebuild build-for-testing -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination 'generic/platform=iOS Simulator' -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm-source-packages" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO -derivedDataPath "$RUNNER_TEMP/ios-dd"
 
       - name: Run the tests that depend on the self-build mode
-        if: ${{ !cancelled() && steps.client-self-build.outcome == 'success' }}
+        if: ${{ steps.client-self-build.outcome == 'success' }}
         run: xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO -only-testing:VetroClientTests/VetroClientSmokeTests -only-testing:'VetroClientTests/ClientTierAndGroupsTests/selfBuiltModeUnlocksWithoutStoreKitCallsAndOmitsLinksInAppStoreUI()'
 
       - name: Free the space of the VetroClient build
-        if: ${{ !cancelled() }}
+        if: ${{ always() && !cancelled() && steps.client-build.outcome != 'skipped' }}
         run: rm -rf "$RUNNER_TEMP/ios-dd" "$RUNNER_TEMP/client-tests.xcresult"
 
       - name: Verify VetroClient Release archive compliance
-        if: ${{ !cancelled() }}
+        if: ${{ needs.changes.outputs.client == 'true' && needs.changes.outputs.release_packaging == 'true' }}
         run: ./scripts/verify-client-release-archive.sh
