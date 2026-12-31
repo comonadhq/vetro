@@ -62,6 +62,22 @@ struct DesktopMicrophoneListTests {
         #expect(options.input.isEmpty && desktop.talk.notice == nil)
     }
 
+    @Test("A choice of an older version gets its name at the next talk [control:desktop-mic-name]")
+    func olderChoice() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let options = mac.ask.services.preferences
+        options.microphones.available = { [Self.desk, Self.phone] }
+        options.speech.openInput = { _ in FakeDictationBackend() }
+        options.input = "phone"
+        #expect(options.inputName.isEmpty && !options.inputIsPhone)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.endTalk() }
+        await desktop.pressMicrophone(on: mac)
+        try await suite.waitUntil { desktop.talk.ear.phase == .listening }
+        #expect(options.input == "phone" && options.inputName == "Kitchen iPhone" && options.inputIsPhone)
+    }
+
     @Test("An iPhone that arrives while the page is open shows in the list [control:desktop-mic-follows]")
     func arrives() async throws {
         let mac = try suite.makeMac()

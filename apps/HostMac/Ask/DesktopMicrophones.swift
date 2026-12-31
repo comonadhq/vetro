@@ -99,6 +99,10 @@ extension DesktopPreferences {
         return MicrophoneChoices(microphones.available(), automatic: microphones.automatic(), chosen: chosen)
     }
 
+    func nameChosenMicrophone() {
+        if !input.isEmpty, inputName.isEmpty { choose(microphone: input) }
+    }
+
     func choose(microphone id: String) {
         let chosen = microphones.available().first { $0.id == id }
         guard id.isEmpty || chosen != nil else { return }

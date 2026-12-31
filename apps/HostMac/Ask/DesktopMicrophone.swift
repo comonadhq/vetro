@@ -20,6 +20,7 @@ extension DesktopAsk {
 
     private func openMicrophone(on mac: HostSessionController) {
         talk.notice = nil
+        mac.ask.services.preferences.nameChosenMicrophone()
         if mac.ask.services.preferences.microphoneChoices.isEmpty {
             fail(.audioEngineFailed(""), on: mac)
         } else if mac.ask.services.preferences.listening == .conversation {

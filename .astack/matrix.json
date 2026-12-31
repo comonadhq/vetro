@@ -5543,7 +5543,8 @@
         "desktop-mic-list",
         "desktop-mic-lost",
         "desktop-mic-follows",
-        "desktop-mic-steps"
+        "desktop-mic-steps",
+        "desktop-mic-name"
       ]
     },
     {
