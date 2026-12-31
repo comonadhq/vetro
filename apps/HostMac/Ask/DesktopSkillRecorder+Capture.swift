@@ -369,3 +369,85 @@ private extension DesktopSkillRecorder {
         }
     }
 }
+
+extension DesktopAsk {
+    func toggleWatchAndLearn(on mac: HostSessionController, hand: DesktopHand) {
+        guard hand.source != .program else {
+            talk.notice = .notByHand
+            return
+        }
+        if talk.recorder.isRecording {
+            Task {
+                _ = await talk.recorder.finishForReview(named: "", on: mac)
+                mac.ask.services.panel.show(mac)
+            }
+        } else if talk.recorder.isReviewing {
+            mac.ask.services.panel.show(mac)
+        } else if talk.recorder.start(on: mac) {
+            mac.ask.services.panel.show(mac)
+        }
+    }
+
+    func handleWatchLearn(_ text: String, on mac: HostSessionController, trusted: Bool) async -> Bool {
+        let origin: DesktopTalk.WatchLearnOrigin = talk.isFromVoice
+            ? .voice(verified: talk.isSpeakerVerified, trusted: trusted)
+            : .typed
+        return await handleWatchLearnCommand(text, on: mac, origin: origin)
+    }
+
+    private func rejectWatchLearnVoice() -> Bool {
+        talk.notice = .approveByHand
+        words = ""
+        return true
+    }
+
+    private func handleNonCommandWatchLearn(_ text: String, allowed: Bool) -> Bool {
+        if talk.recorder.isRecording, AskFinder.isHalting(text) {
+            guard allowed else { return rejectWatchLearnVoice() }
+            talk.recorder.cancel()
+            talk.notice = .missed("Skill recording discarded.")
+            words = ""
+            return true
+        }
+        if talk.recorder.isReviewing, Self.isConsent(text) || text.lowercased().contains("save skill") {
+            return rejectWatchLearnVoice()
+        }
+        return talk.recorder.isRecording
+    }
+
+    func handleWatchLearnCommand(
+        _ text: String,
+        on mac: HostSessionController,
+        origin: DesktopTalk.WatchLearnOrigin = .typed
+    ) async -> Bool {
+        let allowed = origin.permits(voiceprintEnabled: mac.ask.services.voiceprint.isEnabled)
+        guard let command = WatchLearnCommand.parse(text) else {
+            return handleNonCommandWatchLearn(text, allowed: allowed)
+        }
+        guard allowed else { return rejectWatchLearnVoice() }
+        words = ""
+        switch command {
+        case .start:
+            if !talk.recorder.isRecording {
+                if talk.recorder.isReviewing { talk.recorder.cancel() }
+                if talk.recorder.start(on: mac) { mac.ask.services.panel.show(mac) }
+            }
+            return true
+        case let .finish(name):
+            guard talk.recorder.isRecording else {
+                talk.notice = .missed("Vetro is not currently recording a skill.")
+                return true
+            }
+            if await talk.recorder.finishForReview(named: name, on: mac) {
+                mac.ask.services.panel.show(mac)
+            }
+            return true
+        case .cancel:
+            if talk.recorder.isActive {
+                talk.recorder.cancel()
+                talk.notice = .missed("Skill recording discarded.")
+            }
+            return true
+        }
+    }
+}

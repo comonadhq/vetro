@@ -54,6 +54,18 @@ final class DesktopTalk {
         let isExact: Bool
     }
 
+    enum WatchLearnOrigin: Equatable {
+        case typed
+        case voice(verified: Bool, trusted: Bool)
+
+        func permits(voiceprintEnabled: Bool) -> Bool {
+            switch self {
+            case .typed: true
+            case let .voice(verified, trusted): trusted && (!voiceprintEnabled || verified)
+            }
+        }
+    }
+
     struct SuppressedEcho: Equatable {
         let text: String
         let expiresAt: ContinuousClock.Instant

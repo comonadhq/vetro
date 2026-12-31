@@ -317,7 +317,7 @@ extension DesktopAsk {
         if handleUtteranceEcho(phrase, on: mac) { return }
         talk.lastHeard = .now
         talk.notice = nil
-        if await handleImmediateUtterance(phrase, on: mac, speakerVerified: boundVerified) { return }
+        if await handleImmediateUtterance(phrase, on: mac, speakerVerified: boundVerified, isTrusted: true) { return }
         guard await isFree(on: mac) else { return }
         if append(phrase, on: mac, speakerVerified: boundVerified) { return }
         guard !isBusy && remaining.isEmpty || acceptsNewRequest(phrase, on: mac) else {
@@ -342,9 +342,11 @@ extension DesktopAsk {
     }
 
     private func handleImmediateUtterance(
-        _ phrase: String, on mac: HostSessionController, speakerVerified: Bool
+        _ phrase: String, on mac: HostSessionController, speakerVerified: Bool, isTrusted: Bool
     ) async -> Bool {
-        if await handleWatchLearnCommand(phrase, on: mac) { return true }
+        if await handleWatchLearnCommand(
+            phrase, on: mac, origin: .voice(verified: speakerVerified, trusted: isTrusted)
+        ) { return true }
         if resolvePendingFileChoice(phrase, on: mac) { return true }
         if let action = DesktopVoiceCommands(mac.ask.services.preferences.locale).action(phrase) {
             await perform(action, on: mac, speakerVerified: speakerVerified)
