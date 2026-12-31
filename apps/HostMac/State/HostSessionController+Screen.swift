@@ -14,12 +14,6 @@ struct HostScreenServices {
     var now: @Sendable () -> Date = { Date() }
 }
 
-extension OpenMacPrompt {
-    var canAskAboutTheScreen: Bool {
-        prompt == .question && !supportsRemoteDialogAction
-    }
-}
-
 extension HostSessionController {
     var screenRecordingPermission: HostPermissionStatus {
         sharing.screen.permission
@@ -90,7 +84,7 @@ extension HostSessionController {
         sharing.screenCheck = .running
         sharing.screenCheckTurn &+= 1
         let turn = sharing.screenCheckTurn
-        let before = macPromptFinder.openPrompt()?.window
+        let before = questionsAboutOtherThings
         let question = watchForTheScreenQuestion(after: before)
         let limit = Task { await endSilentCheck(turn, after: before, watchedBy: question) }
         let result = await sharing.screenServices.check?.take() ?? .failed
@@ -120,10 +114,14 @@ extension HostSessionController {
     }
 
     func watchForTheScreenQuestion() -> Task<Void, Never> {
-        watchForTheScreenQuestion(after: macPromptFinder.openPrompt()?.window)
+        watchForTheScreenQuestion(after: questionsAboutOtherThings)
     }
 
-    private func watchForTheScreenQuestion(after before: Int?) -> Task<Void, Never> {
+    private var questionsAboutOtherThings: Set<Int> {
+        sharing.screen.isAsking ? [] : macPromptFinder.screenQuestions()
+    }
+
+    private func watchForTheScreenQuestion(after before: Set<Int>) -> Task<Void, Never> {
         Task {
             while await (try? Task.sleep(for: sharing.screenServices.questionTime)) != nil, !Task.isCancelled {
                 if hasScreenQuestion(after: before) {
@@ -134,14 +132,11 @@ extension HostSessionController {
         }
     }
 
-    private func hasScreenQuestion(after before: Int?) -> Bool {
-        guard let open = macPromptFinder.openPrompt() else {
-            return false
-        }
-        return open.canAskAboutTheScreen && open.window != before
+    private func hasScreenQuestion(after before: Set<Int>) -> Bool {
+        !macPromptFinder.screenQuestions().isSubset(of: before)
     }
 
-    private func endSilentCheck(_ turn: UInt64, after before: Int?, watchedBy question: Task<Void, Never>) async {
+    private func endSilentCheck(_ turn: UInt64, after before: Set<Int>, watchedBy question: Task<Void, Never>) async {
         while await (try? Task.sleep(for: sharing.screenServices.checkTime)) != nil, !Task.isCancelled {
             guard sharing.screenCheckTurn == turn, sharing.screenCheck == .running else {
                 return

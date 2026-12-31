@@ -246,6 +246,10 @@ final class DesktopTalk {
         changedAt.duration(to: now) >= Self.rest
     }
 
+    func forgetPicture() {
+        if notice == .noPicture { notice = nil }
+    }
+
     var hasNews: Bool {
         isOn || notice != nil || conversation.turns.count > 1 || conversation.turns.last?.understood != nil
     }

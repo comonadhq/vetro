@@ -417,6 +417,34 @@ struct HostScreenCheckTests {
     }
 }
 
+extension HostScreenCheckTests {
+    @Test("A check beside an open question waits for the same question [control:host-screen-beside]")
+    func checkWaitsForTheQuestionOfAnotherPicture() async throws {
+        let gate = HostTestPauseGate()
+        let prompts = MutablePromptBox(.aboutTheScreen)
+        let host = makeHost {
+            await gate.pauseOnce()
+            return .failed
+        }
+        host.sharing.screenServices.questionTime = .milliseconds(5)
+        host.sharing.screenServices.checkTime = .milliseconds(50)
+        host.macPromptFinder = prompts
+        await host.recheckPermissions()
+        host.noteScreen(.captureWaits)
+        let check = Task { await host.checkScreen() }
+        await gate.waitUntilPaused()
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(host.sharing.screenCheck == .running)
+        #expect(host.sharing.screen.isAsking)
+
+        prompts.set(nil)
+        try await waitUntilMain { host.sharing.screenCheck == .failed }
+        #expect(host.sharing.screen == .switchOn)
+        await gate.release()
+        await check.value
+    }
+}
+
 extension OpenMacPrompt {
     static let aboutTheScreen = OpenMacPrompt(prompt: .question, window: 7, supportsRemoteDialogAction: false)
 }

@@ -471,9 +471,7 @@ extension HostSessionController {
         guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
             return
         }
-        if outcome.surfaceRevision > 0 {
-            startOwedBlackScreens(sessionID: sessionID, on: host)
-        }
+        startOwedBlackScreens(sessionID: sessionID, on: host)
         await publishAdvertisedInputPolicyIfChanged(forSession: sessionID, on: host)
         await publishInputBlockIfChanged(sessionID: sessionID, on: host)
         if wasStoppedOnTheMac {

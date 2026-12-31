@@ -174,6 +174,7 @@ final class DesktopAsk {
     }
 
     func start(_ text: String, on mac: HostSessionController, requiring expected: FrontApp? = nil) async {
+        talk.forgetPicture()
         guard mac.ask.isOn else { return finish(.turnedOff) }
         guard let front = mac.frontmostAppObserver.frontApp() else { return finish(.noWindow) }
         guard expected == nil || expected == front else { return finish(.changed) }
@@ -228,6 +229,7 @@ final class DesktopAsk {
 
     func reset() {
         clear(.stopped)
+        talk.forgetPicture()
         talk.isFromVoice = false
         talk.isSpeakerVerified = false
         talk.pendingFileChoices = []
@@ -244,15 +246,6 @@ final class DesktopAsk {
         retryCount = 0
         total = 0
         phase = .idle
-    }
-
-    func canContinue(_ current: Request, on mac: HostSessionController) -> Bool {
-        guard request === current else { return false }
-        if let end = refusal(for: current.front, on: mac, until: current.deadline) {
-            finish(end)
-            return false
-        }
-        return keepsSkillLimits()
     }
 
     func refusal(
@@ -324,6 +317,15 @@ final class DesktopAsk {
 }
 
 extension DesktopAsk {
+    func canContinue(_ current: Request, on mac: HostSessionController) -> Bool {
+        guard request === current else { return false }
+        if let end = refusal(for: current.front, on: mac, until: current.deadline) {
+            finish(end)
+            return false
+        }
+        return keepsSkillLimits()
+    }
+
     func take(_ finding: AskFinding, on mac: HostSessionController) {
         let show = currentMode != .review || mac.ask.services.assistant.showOnly
         switch finding {

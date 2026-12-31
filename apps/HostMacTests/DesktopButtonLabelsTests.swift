@@ -89,6 +89,32 @@ extension DesktopAskTests {
         #expect(desktop.talk.notice == .noPicture)
     }
 
+    @Test("The notice of a refused picture ends with the next request [control:host-ask-label-again]", arguments: [
+        DesktopAsk.Mode.review, .show
+    ])
+    func nextRequestEndsTheNotice(mode: DesktopAsk.Mode) async throws {
+        windows.show([.window("Letter", [.button("").placed(x: 50, y: 40)])])
+        let reading = Mutex(DesktopLabelReading.noPicture)
+        let mac = try makeMac(labels: DesktopButtonLabels { _, _, _, _ in reading.withLock { $0 } })
+        mac.turnAsk(true)
+        mac.readAskButtonLabels(true)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        desktop.mode = mode
+        desktop.words = "Preview"
+        await desktop.find(on: mac)
+        #expect(desktop.talk.notice == .noPicture)
+
+        mac.sharing.screen = .works(.sample)
+        reading.withLock { $0 = .noMatch }
+        desktop.edit(on: mac)
+        #expect(desktop.talk.notice == nil)
+        desktop.words = "Preview"
+        await desktop.find(on: mac)
+        #expect(desktop.phase == .ended(.nothingFound))
+        #expect(desktop.talk.notice == nil)
+    }
+
     @Test("A model with no answer does not hide a refused picture [control:host-ask-label-model]", arguments: [
         "Preview", "Next Page"
     ])

@@ -334,3 +334,19 @@ private final class PromptBox: MacPromptFinding {
         state.withLock { state in state.prompt.map { OpenMacPrompt(prompt: $0, window: state.window) } }
     }
 }
+
+extension HostMacPromptTests {
+    @Test("A password window in front does not hide a question about the screen [control:mac-prompt-screen-question]")
+    func passwordWindowHidesNoQuestion() {
+        func window(_ number: Int, _ program: String) -> ShownWindow {
+            ShownWindow(number: number, owner: 40, program: program, alpha: 1, size: CGSize(width: 300, height: 180))
+        }
+        let question = "/System/Library/CoreServices/UserNotificationCenter.app/Contents/MacOS/Program"
+        let password = "/System/Library/Frameworks/Security.framework/Versions/A/MachServices/SecurityAgent.bundle/x"
+        let windows = [window(3, password), window(4, question), window(5, question)]
+        #expect(SystemMacPromptFinder.openPrompt(among: windows) { _ in true }?.prompt == .password)
+        let open = SystemMacPromptFinder.prompts(among: windows) { _ in true }
+        #expect(open.filter(\.canAskAboutTheScreen).map(\.window) == [4, 5])
+        #expect(SystemMacPromptFinder.prompts(among: windows) { _ in false }.isEmpty)
+    }
+}

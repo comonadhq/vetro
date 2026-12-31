@@ -70,7 +70,7 @@ extension HostSessionController {
     }
 
     func startOwedBlackScreens(sessionID: UUID, on host: HostSessionArbiter) {
-        guard surfaceState.owesBlackScreens else {
+        guard surfaceState.owesBlackScreens, hasReadySurface else {
             return
         }
         surfaceState.owesBlackScreens = false
@@ -104,9 +104,5 @@ extension HostSessionController {
         if surfaceState.activeOutcome == first.outcome {
             await publishSurfaceOutcome(first.outcome, sessionID: sessionID, on: host)
         }
-        guard isHosting, activeSessionID == sessionID else {
-            return
-        }
-        startOwedBlackScreens(sessionID: sessionID, on: host)
     }
 }

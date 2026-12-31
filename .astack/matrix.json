@@ -2865,7 +2865,9 @@
         "host-screen-other",
         "host-permissions-check",
         "host-screen-gone",
-        "host-window-screen"
+        "host-window-screen",
+        "host-screen-beside",
+        "mac-prompt-screen-question"
       ]
     },
     {
@@ -2889,6 +2891,8 @@
         "host-first-picture-black",
         "host-first-picture-black-choice",
         "host-first-picture-black-off",
+        "host-first-picture-black-on",
+        "host-first-picture-black-none",
         "host-first-picture-window",
         "host-display-set-welcome"
       ]
@@ -2900,7 +2904,8 @@
         "host-ask-proof",
         "host-ask-question",
         "host-ask-label-refusal",
-        "host-ask-label-model"
+        "host-ask-label-model",
+        "host-ask-label-again"
       ]
     },
     {
