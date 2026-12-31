@@ -7,7 +7,7 @@ extension DesktopAsk {
         var color: Color {
             switch self {
             case .unlit: .clear
-            case .listening: KitTone.cobalt.color
+            case .listening: KitTint.red.color
             case .approval: KitTone.copper.color
             }
         }
@@ -16,14 +16,8 @@ extension DesktopAsk {
     func voiceEdge(hoveringApproval: Bool) -> VoiceEdge {
         if isPaused { return .unlit }
         if confirmingStep { return .approval }
-        switch phase {
-        case .review, .menuReview:
-            if hoveringApproval { return .approval }
-        case .choose where !spokenChoices.isEmpty:
-            return .listening
-        default: break
-        }
-        return [draft, commands, talk.ear].contains { $0.phase == .listening } ? .listening : .unlit
+        if hoveringApproval, awaitsApproval { return .approval }
+        return microphone == .open ? .listening : .unlit
     }
 }
 
@@ -45,7 +39,7 @@ struct DesktopVoiceMeter: View {
     private var level: Double { trace.samples.last ?? 0 }
 
     var body: some View {
-        let ink = KitTone.cobalt.color
+        let ink = KitTint.red.color
         Group {
             if optics.motion == .still, optics.meterInterval != nil {
                 ProgressView(value: level).tint(ink)

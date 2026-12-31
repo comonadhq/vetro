@@ -30,12 +30,20 @@ enum DesktopWayOut: Equatable {
     case whisperFile(String)
     case cancelDownload
     case talkWithWhisper
+    case speakEnglish
 
     static let appAccess = page(.appAccess, title: "Change…")
     static let microphoneAccess = macOS(.microphone)
     static let sound = macOS(.sound)
 
     static func voiceSettings(_ title: String) -> Self { page(.voice, title: title) }
+
+    var opensMicrophone: Bool {
+        switch self {
+        case .talk, .talkWithWhisper, .automaticMicrophone: true
+        case .settings, .access, .page, .macOS, .speechFile, .whisperFile, .cancelDownload, .speakEnglish: false
+        }
+    }
 
     var title: String {
         switch self {
@@ -46,6 +54,7 @@ enum DesktopWayOut: Equatable {
         case let .automaticMicrophone(name): "Use \(name)"
         case .cancelDownload: "Cancel"
         case .talkWithWhisper: "Talk"
+        case .speakEnglish: "Switch to English"
         }
     }
 }
@@ -53,6 +62,7 @@ enum DesktopWayOut: Equatable {
 extension DesktopAsk {
     func take(_ way: DesktopWayOut, on mac: HostSessionController) async {
         let options = mac.ask.services.preferences
+        if way.opensMicrophone, isListening { return }
         switch way {
         case .talk: await pressMicrophone(on: mac)
         case let .settings(function):
@@ -69,6 +79,7 @@ extension DesktopAsk {
         case .talkWithWhisper:
             options.speech.select(.whisper)
             await pressMicrophone(on: mac)
+        case .speakEnglish: await speakEnglish(on: mac)
         case .automaticMicrophone:
             options.choose(microphone: "")
             await pressMicrophone(on: mac)

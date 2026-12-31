@@ -9,11 +9,13 @@ struct DesktopAskHeader: View {
     let frontIcon: CGImage?
     let stop: () -> Void
 
-    private var sourceTitle: String {
+    private var sourceTitle: String? {
         switch desktop.phase {
         case .readConsent: "Choose what to read"
         case let .reading(reading): reading.sourceTitle
-        default: desktop.filing == nil ? mac.ask.services.assistant.provider.title : "On this Mac"
+        default:
+            desktop.filing != nil || mac.ask.services.assistant.provider == .exact
+                ? nil : mac.ask.services.assistant.provider.title
         }
     }
 
@@ -28,7 +30,7 @@ struct DesktopAskHeader: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 DesktopTargetTitle(desktop: desktop, frontName: frontName)
-                if mac.ask.isOn {
+                if mac.ask.isOn, let sourceTitle {
                     Text(sourceTitle).foregroundStyle(palette.textSecondary.color).font(.caption)
                 }
             }
@@ -37,9 +39,6 @@ struct DesktopAskHeader: View {
                 Button("Close", systemImage: "xmark.circle.fill") { desktop.reset() }
                     .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(palette.textSecondary.color)
             } else if desktop.isBusy || !desktop.remaining.isEmpty {
-                if !mac.ask.services.link.isPending, desktop.replacement == nil, !desktop.talk.isOn {
-                    DesktopVoiceControls(mac: mac, desktop: desktop)
-                }
                 if desktop.canPause, !mac.ask.services.link.isPending {
                     Button("Pause", systemImage: "pause.fill") { desktop.pause(on: mac) }
                         .labelStyle(.iconOnly)

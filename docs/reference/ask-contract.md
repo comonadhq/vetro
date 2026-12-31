@@ -15,12 +15,14 @@ This document gives the rules of Ask (`#266`). A person types or dictates a requ
 
 ## Voice control in Vetro 1.0
 
-1. In Vetro for Mac, open **Settings** → **Approvals**. Turn on **Find a Step on the Screen** and review what Ask reads.
-2. End any remote Session. Open **Ask Vetro on This Mac** from the menu bar. Choose **Customize** → **Voice** to check the dictation language and microphone.
-3. Bring a window with a visible control to the front. Start the microphone and say its name. Stop dictation and check the words. Exact names work without a planning model.
-4. If several controls match, turn on **Voice controls** and say a phrase from the list, such as “Choose two”. Check the highlight. Only **Approve Step** lets Vetro perform that step. For a manual step, click the highlighted control yourself.
+1. End any remote Session. Open **Ask Vetro on This Mac** from the menu bar. The card shows nine facts in three groups: what Vetro reads, what stays on this Mac and what you decide.
+2. Choose **Turn On and Talk**. When macOS asks for the microphone, click **Allow**. A missing speech file comes first, with its progress.
+3. Say “Open Notes”. The card shows the step. Press Return or click **Do It**. Exact names work without a planning model.
+4. If several controls match, say “the first one” or select a row. Check the highlight. Only **Do It** lets Vetro perform that step. For a manual step, click the highlighted control yourself.
 
-**Have a conversation** is the first choice in **Customize** and **Voice**. `desktop-conversation-contract.md` holds its rules. Choose **Hold to talk** to stop when you release the microphone button. **Stop after a pause** and **Listen until stopped** are also available. With **Wait for “Hey Vetro”**, you start the microphone before you use the phrase. A lock or a change of the front app stops capture.
+**Settings** → **Approvals** also turns Ask on. The page after that has three rows: Accessibility, the speech file and a key to talk. The key ⌃⇧Space is off until a click, because some code editors use it.
+
+**Have a conversation** is the first choice. `desktop-conversation-contract.md` holds its rules. The other ways are in the group **Advanced** of **Customize** → **Voice**. They are **Hold to talk**, **Stop after a pause**, **Start and stop manually**, **Listen until stopped** and **Wait for “Hey Vetro”**. In these ways, the microphone button of the bar hears “pause”, “stop” and a number while a card waits. A lock or a change of the front app stops capture.
 
 ## Test optional models and phone requests
 
@@ -102,9 +104,9 @@ Stop or close the panel to cancel. A lock, a password field, a change of app or 
 
 ### Dictate on the Mac
 
-In **Voice**, Vetro checks whether Apple Speech has the files for the chosen language. This check does not open the microphone. Choose **Download Language** if the files are missing. You can cancel a download or try again if it fails.
+In **Voice**, Vetro checks whether Apple Speech has the files for the chosen language. This check does not open the microphone. Turning Ask on starts the download of a missing file. You can cancel it or try again if it fails.
 
-To use the other engine, download Whisper Base and choose it under **Dictate With**. Both engines use the chosen microphone. A change of app or a lock ends capture and clears the recording draft. This also applies during recovery after a microphone change. Remove the speech model to return to Apple Speech.
+To use the other engine, open **Advanced** in **Voice**, download Whisper Base and choose it as the speech engine. Both engines use the chosen microphone. A change of app or a lock ends capture and clears the recording draft. This also applies during recovery after a microphone change. Remove the speech model to return to Apple Speech.
 
 Voice controls can select a numbered choice, pause, resume or stop a review. They cannot approve it. For these commands, Whisper checks the same recording with different amounts of silence. Two readings must agree. Conflicting commands give no result. A choice or a request to resume must match on the first reading. Partial words cannot select a choice. If both readings miss a short word, Ask can try again for Stop or Pause only. A missed command leaves the review in place.
 

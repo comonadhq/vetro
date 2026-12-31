@@ -129,7 +129,7 @@ extension DesktopAskTests {
         switch change {
         case .accepted:
             try requestImage(mac, name: "goal-switch", height: 375, expected: [
-                "Photos", "fit the image to the window", "Do It", "Stop"
+                "Switch to Photos", "fit the image to the window", "Stop"
             ])
         case .stopped: options.desktop.cancel()
         case .guided: options.preferences.guided["com.example.photos"] = "Photos"
@@ -389,7 +389,7 @@ extension DesktopAskTests {
         try #require(ask.remaining.map(\.value) == [future])
         if change == .proceed, screens {
             try requestImage(mac, name: "goals-review", height: 465, expected: [
-                "Do It", "Preview", "Up next", "Photos", "Stop"
+                "Do It", "Preview", "Then", "Photos", "Stop"
             ])
         }
         await ask.approve(on: mac)
@@ -440,7 +440,7 @@ extension DesktopAskTests {
         if change == .proceed, screens {
             #expect(ask.request?.destinationGoal?.command == "switch to Photos")
             try requestImage(mac, name: "goals-switch", height: 411, expected: [
-                "Plan in Photos after switching", "fit the image to the window", "Review app switch", "Stop"
+                "Plan in Photos after switching", "fit the image to the window", "Do It", "Stop"
             ])
         }
         if change == .stop {

@@ -19,7 +19,9 @@ extension DesktopAsk {
 
     private func openMicrophone(on mac: HostSessionController) {
         talk.notice = nil
-        if mac.ask.services.preferences.listening == .conversation {
+        if mac.ask.services.preferences.microphoneChoices.isEmpty {
+            fail(.audioEngineFailed(""), on: mac)
+        } else if mac.ask.services.preferences.listening == .conversation {
             beginTalk(on: mac)
         } else if phase == .idle {
             beginVoice(on: mac)
@@ -33,8 +35,10 @@ extension DesktopAsk {
     private func closeMicrophone() async {
         if draft.isRecording { return await draft.stop() }
         commands.clear()
-        endTalk()
         if case .blocked = talk.notice { talk.notice = nil }
+        guard talk.ear.phase == .listening, isHearing else { return endTalk(halts: false) }
+        talk.closingSince = .now
+        await talk.ear.stop()
     }
 
     func holdMicrophone(on mac: HostSessionController) {
@@ -66,6 +70,13 @@ extension DesktopAsk {
         case let .blocked(block): talk.notice = .blocked(block)
         case .ready: talk.notice = words.isEmpty ? .ready : nil
         }
+    }
+
+    func closesTalk() -> Bool {
+        guard let start = talk.closingSince else { return false }
+        let isDone = !talk.ear.isRecording && talk.waiting == 0
+        if isDone || start.duration(to: .now) > DesktopTalk.longestFinish { endTalk(halts: false) }
+        return true
     }
 
     func hasLeftEar(on mac: HostSessionController) -> Bool {

@@ -18,6 +18,7 @@ final class DesktopAsk {
     var filing: DesktopFilingSession?
     var watch: Task<Void, Never>?
     var replacement: String?
+    var isEditingText = false
     var confirmingStep = false
     var phase = Phase.idle {
         didSet {

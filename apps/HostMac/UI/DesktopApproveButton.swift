@@ -24,8 +24,9 @@ struct DesktopApproveButton: View {
     }
 
     private var key: DesktopApprovalKey? {
-        DesktopApprovalKey(
-            isBarKey: mac.ask.services.panel.bar.isKey,
+        guard !mac.ask.services.link.isPending else { return nil }
+        return DesktopApprovalKey(
+            isBarKey: mac.ask.services.panel.bar.isKey && !desktop.isEditingText,
             everywhere: mac.ask.services.shortcut.approvalKey
         )
     }

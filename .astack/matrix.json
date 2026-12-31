@@ -700,6 +700,7 @@
     "apps/HostMacTests/DesktopReturnTests.swift",
     "apps/HostMacTests/DesktopUndoButtonTests.swift",
     "apps/HostMacTests/DesktopAskGalleryTests.swift",
+    "apps/HostMacTests/DesktopVoiceGalleryTests.swift",
     "apps/HostMacTests/SpokenExamplesTests.swift",
     "apps/HostMacTests/HostSetupLookTests.swift"
   ],
@@ -5562,6 +5563,20 @@
       "controls": [
         "desktop-turn-on",
         "desktop-setup-guide"
+      ]
+    },
+    {
+      "criterion": "TALK-17",
+      "controls": [
+        "desktop-mic-card",
+        "desktop-mic-finish",
+        "desktop-escape-hint"
+      ]
+    },
+    {
+      "criterion": "TALK-18",
+      "controls": [
+        "desktop-voice-states"
       ]
     },
     {

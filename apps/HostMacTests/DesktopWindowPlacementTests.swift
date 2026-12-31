@@ -351,14 +351,14 @@ extension DesktopAskTests {
         }
         #expect(fixture.port.effects.isEmpty)
         #expect(move.proposed == CGRect(x: 0, y: 30, width: 600, height: 840))
-        try checkPlacement(mac, name: "placement", expecting: ["Summer", "Move Window", "Stop"])
+        try checkPlacement(mac, name: "placement", expecting: ["Summer", "Do It", "Stop"])
         await desktop.placeWindow(move, restore: false, on: mac)
         #expect(fixture.port.frame(1) == move.proposed)
         #expect(desktop.phase == .window(move, restore: true))
         let applied = fixture.port.effects
         await desktop.placeWindow(move, restore: false, on: mac)
         #expect(fixture.port.effects == applied)
-        try checkPlacement(mac, name: "placed", expecting: ["Window moved", "Restore", "Done"])
+        try checkPlacement(mac, name: "placed", expecting: ["Window moved", "Undo", "Done"])
         await desktop.placeWindow(move, restore: true, on: mac)
         #expect(fixture.port.frame(1) == fixture.original)
         #expect(desktop.phase == .restoredWindow)
@@ -437,7 +437,7 @@ extension DesktopAskTests {
         #expect(fixture.port.effects.isEmpty && desktop.number == 1)
         await desktop.placeWindow(move, restore: false, on: mac)
         #expect(desktop.phase == .window(move, restore: true))
-        try checkPlacement(mac, name: "continue", expecting: ["Window moved", "Restore", "Continue", "Preview"])
+        try checkPlacement(mac, name: "continue", expecting: ["Window moved", "Undo", "Continue", "Preview"])
         let applied = fixture.port.effects
         await desktop.next(on: mac)
         guard case let .review(button, .press, .exactName) = desktop.phase else {

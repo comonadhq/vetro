@@ -411,6 +411,7 @@ extension DesktopAskTests {
         desktop.words = "a request by hand"
         try await waitUntil { !desktop.talk.ear.isRecording }
         #expect(desktop.words == "a request by hand" && desktop.talk.isOn)
+        #expect(desktop.microphone == .waiting)
     }
 
     @Test("A switch of the front app drops the words that were spoken for the old one")

@@ -106,4 +106,77 @@ struct DesktopOpenMicrophoneTests {
         stuck.releaseFinish()
         await first.value
     }
+
+    enum Turn: CaseIterable { case off, onAgain }
+
+    @Test(
+        "The microphone button never touches the card that waits [control:desktop-mic-card]",
+        arguments: Turn.allCases
+    )
+    func cardStays(_ turn: Turn) async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let backend = FakeDictationBackend()
+        mac.ask.services.preferences.speech.openInput = { _ in backend }
+        let desktop = mac.ask.services.desktop
+        defer {
+            desktop.endTalk()
+            desktop.reset()
+        }
+        await desktop.pressMicrophone(on: mac)
+        try await suite.waitUntil { desktop.talk.ear.phase == .listening }
+        await desktop.take(utterance: "Preview then Search", on: mac)
+        let card = desktop.phase
+        #expect(desktop.awaitsApproval && desktop.remaining.count == 1)
+        await desktop.pressMicrophone(on: mac)
+        #expect(!desktop.isListening && desktop.phase == card && desktop.remaining.count == 1)
+        guard turn == .onAgain else { return }
+        await desktop.pressMicrophone(on: mac)
+        try await suite.waitUntil { desktop.talk.ear.phase == .listening }
+        #expect(desktop.phase == card && desktop.remaining.count == 1)
+    }
+
+    @Test("The card says what one Escape and two do now [control:desktop-escape-hint]")
+    func escapeHint() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        #expect(desktop.escapeKeys(isBarKey: false) == .stopsAfterTwo)
+        await desktop.take(utterance: "Click Preview", on: mac)
+        #expect(desktop.escapeKeys(isBarKey: true) == .stopsHere)
+        #expect(desktop.escapeKeys(isBarKey: false) == .pausesThenStops)
+        let pause = try #require(desktop.takeoverHandler(on: mac))
+        pause(0)
+        #expect(desktop.isPaused)
+        desktop.reset()
+        await desktop.take(utterance: "Type tea in Search", on: mac)
+        #expect(desktop.escapeKeys(isBarKey: false) == .endsStepThenStops)
+        let end = try #require(desktop.takeoverHandler(on: mac))
+        end(0)
+        #expect(!desktop.awaitsApproval && !desktop.isBusy)
+    }
+
+    @Test("A click on the microphone right after a sentence keeps the sentence [control:desktop-mic-finish]")
+    func finishesTheSentence() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let backend = FakeDictationBackend()
+        mac.ask.services.preferences.speech.openInput = { _ in backend }
+        let desktop = mac.ask.services.desktop
+        defer {
+            desktop.endTalk()
+            desktop.reset()
+        }
+        await desktop.pressMicrophone(on: mac)
+        try await suite.waitUntil { desktop.talk.ear.phase == .listening }
+        let session = try #require(backend.latestSession)
+        session.emit(.finalized("Click Preview"))
+        try await suite.waitUntil { desktop.talk.ear.text == "Click Preview" }
+        await desktop.pressMicrophone(on: mac)
+        #expect(session.finishedCount == 1 && desktop.microphone != .open)
+        try await suite.waitUntil { desktop.awaitsApproval && !desktop.talk.isOn }
+        #expect(desktop.pendingCall == .press("Preview") && suite.windows.pressed.isEmpty)
+        #expect(backend.openedMicrophoneCount == 1)
+    }
 }

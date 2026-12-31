@@ -92,6 +92,7 @@ struct DesktopVoiceFaultTests {
         #expect(line.text.hasPrefix(fault.text), "\(line.text)")
         #expect(line.ways.map(\.title) == [fault.button])
         #expect(!desktop.isListening && backend.openedMicrophoneCount == 0)
+        #expect(!fault.microphones.isEmpty || backend.totalStarts == 0)
         #expect(!line.text.contains("raw") && !line.text.contains("→"))
     }
 

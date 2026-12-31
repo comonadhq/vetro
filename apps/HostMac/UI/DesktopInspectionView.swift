@@ -26,34 +26,38 @@ struct DesktopInspectionView: View {
                 results(reading)
             }
         case let .site(site):
-            DesktopStepCard(
-                symbol: "globe",
-                title: site.browserName + "  →  " + (site.url.host() ?? "Website"),
-                detail: site.browser,
-                appPath: site.browser
-            )
-            Text(verbatim: site.url.absoluteString).textSelection(.enabled).font(.body.monospaced())
-            Text("Opening this address shares it with the browser and website. Check the full address first.")
-                .foregroundStyle(palette.textSecondary.color)
-            DesktopApproveButton(
+            DesktopReviewCard(
                 mac: mac,
                 desktop: desktop,
+                step: .init(
+                    symbol: "globe",
+                    title: "Open \(site.url.host() ?? "this website")",
+                    detail: "In \(site.browserName)",
+                    appPath: site.browser
+                ),
                 work: $work,
                 action: desktop.approveSite
-            )
-        case let .scroll(start, target):
-            DesktopStepCard(
-                symbol: target > start ? "arrow.down.circle" : "arrow.up.circle",
-                title: target > start ? "Scroll down" : "Scroll up",
-                detail: "Move from \(start.formatted(.percent)) to \(target.formatted(.percent)) of the window."
-            )
-            if let name = desktop.request?.scroll?.near {
-                Label("In the area containing “\(name)”", systemImage: "rectangle.split.2x1")
+            ) {
+                Text(verbatim: site.url.absoluteString).textSelection(.enabled).font(.body.monospaced())
+                Text("The browser and the website get this address. Check all of it first.")
+                    .foregroundStyle(palette.textSecondary.color)
             }
-            ProgressView(value: target)
-            DesktopApproveButton(
-                mac: mac, desktop: desktop, work: $work, action: desktop.approveScroll
-            )
+        case let .scroll(start, target):
+            DesktopReviewCard(
+                mac: mac,
+                desktop: desktop,
+                step: .init(
+                    symbol: target > start ? "arrow.down.circle" : "arrow.up.circle",
+                    title: desktop.pendingCall?.title ?? (target > start ? "Scroll down" : "Scroll up"),
+                    detail: "From \(start.formatted(.percent)) to \(target.formatted(.percent)) of the window"
+                ),
+                work: $work,
+                action: desktop.approveScroll
+            ) {
+                if let name = desktop.request?.scroll?.near {
+                    Label("In the area containing “\(name)”", systemImage: "rectangle.split.2x1")
+                }
+            }
         case let .suggestion(route):
             if let layout = desktop.layout {
                 DesktopLayoutView(layout: layout)

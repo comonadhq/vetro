@@ -86,27 +86,6 @@ struct DesktopRecording: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                if draft.phase == .listening {
-                    Image(systemName: "waveform").font(.title2).foregroundStyle(palette.textDestructive.color)
-                } else {
-                    ProgressView().controlSize(.small)
-                }
-                Text(status).font(.headline)
-                Spacer()
-                Button {
-                    if draft.phase == .listening {
-                        Task { await draft.stop() }
-                    } else {
-                        draft.cancel()
-                    }
-                } label: {
-                    Label(draft.phase == .listening ? "Stop Dictation" : "Cancel", systemImage: "stop.fill")
-                }
-                .buttonStyle(.kit())
-                .keyboardShortcut(.cancelAction)
-                .accessibilityIdentifier("desktopAsk.stopVoice")
-            }
             if !draft.text.isEmpty || !draft.partial.isEmpty {
                 let partial = DictationLanguages.spaced(draft.partial, after: draft.text.last, in: language)
                 let shownPartial = Text(verbatim: partial).foregroundStyle(palette.textSecondary.color)
@@ -142,17 +121,21 @@ struct DesktopRecording: View {
                     }
                 }
             }
+            stop
         }
     }
 
-    private var status: String {
-        switch draft.phase {
-        case .preparing where desktop.stage == .asking: desktop.stage.title
-        case .preparing: "Preparing microphone…"
-        case .listening: desktop.waitingForWake ? "Say “Hey Vetro”" : "Listening on this Mac"
-        case .finishing: "Finishing dictation…"
-        case .idle: ""
+    private var stop: some View {
+        Button(draft.phase == .listening ? "Stop Dictation" : "Cancel") {
+            if draft.phase == .listening {
+                Task { await draft.stop() }
+            } else {
+                draft.cancel()
+            }
         }
+        .buttonStyle(.kit())
+        .keyboardShortcut(.cancelAction)
+        .accessibilityIdentifier("desktopAsk.stopVoice")
     }
 }
 
@@ -216,89 +199,6 @@ extension DictationBackendError {
         case .onDeviceAssetUnavailable: "Check your speech model and language in Ask settings."
         case .audioEngineFailed: "Check your microphone in System Settings → Sound → Input."
         case .analyzerFailed: "Dictation stopped. Try again or type your request."
-        }
-    }
-}
-
-struct DesktopMicButton: View {
-    let mac: HostSessionController
-    let desktop: DesktopAsk
-    @State private var held = false
-
-    var body: some View {
-        Group {
-            if mac.ask.services.preferences.listening == .hold {
-                Image(systemName: held ? "waveform" : "mic.fill")
-                    .frame(width: 28, height: 32).contentShape(.rect)
-                    .gesture(DragGesture(minimumDistance: 0).onChanged { _ in
-                        guard !held else { return }
-                        held = true
-                        desktop.holdMicrophone(on: mac)
-                    }.onEnded { _ in
-                        held = false
-                        desktop.releaseMicrophone()
-                    })
-                    .help("Hold to talk")
-                    .accessibilityLabel("Hold to talk")
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { press() }
-            } else if mac.ask.services.preferences.listening == .conversation {
-                Button {
-                    press()
-                } label: {
-                    Image(systemName: desktop.talk.isOn ? "mic.slash.fill" : "mic.fill").frame(width: 28, height: 32)
-                        .foregroundStyle(desktop.talk.isOn ? KitTone.cobalt.color : .primary)
-                }
-                .buttonStyle(.plain)
-                .help(desktop.talk.isOn ? "Stop listening" : "Talk to Vetro on this Mac")
-                .accessibilityLabel(desktop.talk.isOn ? "Stop listening" : "Talk")
-            } else {
-                Button {
-                    press()
-                } label: {
-                    Image(systemName: "mic.fill").frame(width: 28, height: 32)
-                }
-                .buttonStyle(.plain)
-                .help("Dictate on this Mac")
-                .accessibilityLabel("Dictate")
-            }
-        }
-        .accessibilityIdentifier("desktopAsk.dictate")
-    }
-
-    private func press() {
-        Task { await desktop.pressMicrophone(on: mac) }
-    }
-}
-
-struct DesktopVoiceControls: View {
-    let mac: HostSessionController
-    let desktop: DesktopAsk
-
-    var body: some View {
-        let listener = desktop.commands
-        let phrases = DesktopVoiceCommands(mac.ask.services.preferences.locale)
-        if listener.isRecording {
-            Button { listener.clear() } label: {
-                let command = desktop.isPaused ? phrases.resume : phrases.pause
-                let status = listener.phase == .preparing ? "Starting mic…" : desktop.canPause || desktop.isPaused
-                    ? "Say \(command) or \(phrases.stop)" : "Say \(phrases.stop)"
-                Label(status, systemImage: "mic.fill").font(.callout).foregroundStyle(palette.textDestructive.color)
-            }
-            .help("Stop listening for voice commands")
-            .accessibilityIdentifier("desktopAsk.muteCommands")
-        } else if desktop.canPause || desktop.isPaused {
-            Button {
-                desktop.beginCommands(on: mac)
-            } label: {
-                Label(listener.problem == nil ? "Voice controls" : "Try mic again", systemImage: "mic")
-                    .font(.callout)
-            }
-            .help(
-                listener.problem
-                    .map { String(localized: $0) } ?? "Listen for Pause, Resume and Stop during this step"
-            )
-            .accessibilityIdentifier("desktopAsk.listenForCommands")
         }
     }
 }

@@ -82,16 +82,12 @@ extension DesktopAsk {
         case .idle: "Ask Vetro"
         case .looking: currentMode == .plan ? "Planning steps…" : "Reading this window…"
         case .acting: "Applying step…"
-        case .bringForward: "Review app switch"
         case .windows: "Choose a window"
-        case .focus: "Review window switch"
         case .share: "Review shared controls"
         case .tool: "Review connected tool"
         case .readConsent, .rowConsent: "Review reading access"
         case let .reading(reading):
             reading.colors == nil ? explanation?.status ?? reading.sourceTitle : "Colors & Shapes"
-        case .scroll: "Review scroll"
-        case .site: "Review website"
         case .suggestion: layout != nil || currentMode == .plan ? "Review the plan" : "Suggested next step"
         case .files:
             if !remaining.isEmpty, case .moved(_, nil) = filing?.stage {
@@ -100,11 +96,11 @@ extension DesktopAsk {
                 filing?.statusLine ?? "Organize files"
             }
         case let .window(move, _) where move.alreadyInPlace: "Window already in place"
-        case let .window(_, restore): restore ? "Window moved" : "Review window placement"
+        case .window(_, true): "Window moved"
         case .restoredWindow: "Window restored"
         case .choose: overview == nil ? "Choose a control" : "Explore this window"
         case .menus: "Choose a command"
-        case .menuReview, .review: "Ready for review"
+        case .menuReview, .review, .bringForward, .focus, .scroll, .site, .window(_, false): "Waiting for your hand"
         case .text: "Review the text"
         case .paused: "Paused"
         case .show: "Highlighted on screen"

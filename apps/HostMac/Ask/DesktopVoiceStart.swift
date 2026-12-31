@@ -17,6 +17,14 @@ extension DesktopAsk {
         if case .fault = talk.notice { talk.notice = nil }
     }
 
+    func speakEnglish(on mac: HostSessionController) async {
+        let wasOn = talk.isOn
+        endTalk()
+        mac.ask.services.preferences.language = "en-US"
+        guard await prepareSpeech(on: mac), wasOn else { return }
+        await pressMicrophone(on: mac)
+    }
+
     @discardableResult
     private func prepareSpeech(on mac: HostSessionController) async -> Bool {
         let options = mac.ask.services.preferences

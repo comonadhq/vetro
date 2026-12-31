@@ -10,6 +10,7 @@ extension DesktopAsk {
         guard !talk.isOn, !draft.isRecording, mac.ask.isOn, mac.activeSessionID == nil,
               mac.currentInputBlock == nil, !mac.ask.services.link.isPending else { return }
         (talk.isOn, talk.hasListened, talk.notice, talk.lastHeard) = (true, false, nil, .now)
+        talk.closingSince = nil
         stopSpeaking()
         commands.clear()
         talk.loop = Task { [weak self, weak mac] in
@@ -20,10 +21,11 @@ extension DesktopAsk {
         }
     }
 
-    func endTalk() {
+    func endTalk(halts: Bool = true) {
         guard talk.isOn else { return }
-        talk.halts += 1
+        if halts { talk.halts += 1 }
         talk.isOn = false
+        talk.closingSince = nil
         talk.loop?.cancel()
         talk.loop = nil
         talk.ear.clear()
@@ -42,14 +44,13 @@ extension DesktopAsk {
     private func tendTalk(
         on mac: HostSessionController, using input: (@MainActor (MacAudioInput) -> any DictationInput)?
     ) async {
-        guard !endsTalk(on: mac) else { return }
+        guard !endsTalk(on: mac), !closesTalk() else { return }
         if talk.heard.isEmpty, !isHearing, !readingAnswer { settle(on: mac) }
-        let isTyping = phase == .idle && !words.isEmpty
         if talk.ear.isRecording {
-            if isTyping, talk.heard.isEmpty { return talk.ear.cancel() }
+            if holdsEar, talk.heard.isEmpty { return talk.ear.cancel() }
             if hasLeftEar(on: mac) { return dropWords() }
             await tendEar(on: mac)
-        } else if replacement == nil, !mac.ask.services.link.isPending, !isTyping {
+        } else if !holdsEar, !mac.ask.services.link.isPending {
             await openEar(on: mac, using: input)
         }
     }
@@ -84,6 +85,7 @@ extension DesktopAsk {
         return true
     }
 
+    var holdsEar: Bool { phase == .idle && !words.isEmpty || replacement != nil }
     var isListening: Bool { talk.isOn || draft.isRecording || commands.isRecording }
     var isHearing: Bool {
         talk.waiting > 0 || talk.isOn && !Self.withoutFillers(talk.ear.text + " " + talk.ear.partial).isEmpty

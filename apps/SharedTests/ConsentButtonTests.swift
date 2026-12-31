@@ -30,7 +30,6 @@ struct ConsentButtonTests {
         Row(file: "HostMac/UI/DesktopReadingConsent.swift", label: "desktop.confirmReading("),
         Row(file: "HostMac/UI/DesktopSkillRecorderView.swift", label: "Button(\"Save Skill\")"),
         Row(file: "HostMac/UI/DesktopToolPanel.swift", label: "link.reviewExtra("),
-        Row(file: "HostMac/UI/DesktopWindowPreview.swift", label: "Button(\"Move Window\""),
         Row(file: "HostMac/UI/PairingApprovalRow.swift", label: "Button(accept)"),
         Row(file: "HostMac/UI/Settings/AgentHookSection.swift", label: "Button(\"Turn On\")"),
         Row(file: "HostMac/UI/Settings/AskConsent.swift", label: "Button(\"Turn On and Talk\")"),

@@ -49,7 +49,7 @@ extension DesktopAskTests {
             switch self {
             case .explore: ["Stop", "3 controls", "Letter", "Refresh"]
             case .answer: ["Stop", "Found Preview", "Preview", "Refresh"]
-            case .review: ["Stop", "Do It", "Step 1 of 2", "Up next", "Search"]
+            case .review: ["Stop", "Do It", "Step 1 of 2", "Then: Search"]
             case .pause: ["Stop", "Resume", "Paused"]
             }
         }
@@ -300,7 +300,7 @@ extension DesktopAskTests {
         #expect(windows.pressed.isEmpty)
     }
 
-    @Test("App opening shows its exact path and the next step before approval")
+    @Test("App opening shows the app and the next step before approval")
     func openPreview() async throws {
         let apps = DesktopApplications(
             running: { [] },
@@ -322,7 +322,7 @@ extension DesktopAskTests {
             mac,
             name: "app",
             height: 380,
-            expected: ["Calculator", "Calculator.app", "Basic", "Do It", "Stop"]
+            expected: ["Open Calculator", "Do It", "Then", "Basic", "Stop"]
         )
     }
 
@@ -375,7 +375,11 @@ extension DesktopAskTests {
         await options.speech.language.check(options.locale)
         let shortcut = mac.ask.services.shortcut
         #expect(shortcut.selection == .off)
-        try guide(mac, "setup", ["Ask is on", "Accessibility", "Speech", "is ready", "code editors", "Talk to Vetro"])
+        try guide(
+            mac,
+            "setup",
+            ["Ask is on", "Accessibility", "Speech", "is ready", "Some code editors", "Talk to Vetro"]
+        )
         #expect(windows.pressed.isEmpty)
         #expect(!mac.ask.services.desktop.isListening)
     }

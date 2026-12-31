@@ -206,7 +206,6 @@ struct DesktopAskView: View {
                         DesktopTurnOnCard(mac: mac)
                     } else {
                         content
-                        if desktop.talk.isOn { DesktopTalkLine(desktop: desktop) }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -302,7 +301,8 @@ private extension DesktopAskView {
                 }
             }
         case .looking, .acting:
-            ProgressView(desktop.phase == .looking ? "Looking at controls…" : "Applying step…")
+            DesktopSaidLine(desktop: desktop)
+            if !desktop.isListening { ProgressView().controlSize(.small) }
             AskQuestionNotice(mac: mac)
         case let .menus(matches):
             let guided = mac.ask.services.preferences.guideOnly(matches.app.bundleID.value)
@@ -314,18 +314,21 @@ private extension DesktopAskView {
                 }
             }
         case let .menuReview(row):
-            DesktopStepCard(symbol: "menubar.rectangle", title: row.command.title, detail: row.command.menuPath)
-            Text("Run this menu command in \(desktop.appName ?? "the front app")?")
-            DesktopApproveButton(
+            DesktopReviewCard(
                 mac: mac,
                 desktop: desktop,
+                step: .init(
+                    symbol: "menubar.rectangle",
+                    title: "Choose \(row.command.title)",
+                    detail: row.command.menuPath
+                ),
                 work: $work,
+                hovering: $hoveringApproval,
                 action: desktop.approveMenu
-            )
-            .onHover { hoveringApproval = $0 }
-            .onDisappear { hoveringApproval = false }
+            ) {}
         case let .choose(controls, method):
             source(method)
+            DesktopSaidLine(desktop: desktop)
             if let overview = desktop.overview {
                 let answer = WindowAnswer(desktop.words, controls: controls, kind: kind, partial: overview.isPartial) {
                     desktop.place(of: $0)?.description

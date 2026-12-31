@@ -96,6 +96,7 @@ final class DesktopTalk {
 
     static let longestQuiet = Duration.seconds(45)
     static let longestSilence = Duration.seconds(15)
+    static let longestFinish = Duration.seconds(3)
     static let rest = Duration.milliseconds(700)
     static let speechUntrustedTail = Duration.milliseconds(3100)
 
@@ -125,6 +126,7 @@ final class DesktopTalk {
     @ObservationIgnored var earFront: FrontApp?
     var asksForMicrophone = false
     var hasListened = false
+    var closingSince: ContinuousClock.Instant?
     var longestDictation = Duration.seconds(120)
     var isSpoken = false
     var isFromVoice = false

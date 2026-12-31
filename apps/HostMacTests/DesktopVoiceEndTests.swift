@@ -181,14 +181,14 @@ struct DesktopVoiceEndTests {
         let desktop = mac.ask.services.desktop
         defer { desktop.endTalk() }
         await desktop.pressMicrophone(on: mac)
-        #expect(desktop.stage == .starting)
+        #expect(desktop.stage == .starting && desktop.microphone == .waiting)
         try await suite.waitUntil { desktop.stage == .listening }
         let first = try #require(backend.latestSession)
         backend.suspendNextStartDuringPreparation()
         first.emit(.finalized("Click Preview"))
         await backend.waitUntilPreparationEntered()
         desktop.reset()
-        #expect(desktop.talk.ear.phase == .preparing && desktop.stage == .listening)
+        #expect(desktop.talk.ear.phase == .preparing && desktop.stage == .listening && desktop.microphone == .open)
         backend.resumePreparation()
         try await suite.waitUntil { desktop.talk.ear.phase == .listening }
     }
