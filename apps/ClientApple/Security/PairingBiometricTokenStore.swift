@@ -67,13 +67,20 @@ protocol PairingBiometricTokenStoring: Sendable {
 }
 
 struct SystemPairingBiometricTokenStore: PairingBiometricTokenStoring {
+    typealias KeychainCopyMatching = @Sendable (CFDictionary, UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus
+
     static let defaultService = "uk.co.comonad.vetro.client.pairing-biometrics"
     static let tokenByteCount = 32
 
     private let service: String
+    private let copyMatching: KeychainCopyMatching
 
-    init(service: String = SystemPairingBiometricTokenStore.defaultService) {
+    init(
+        service: String = SystemPairingBiometricTokenStore.defaultService,
+        copyMatching: @escaping KeychainCopyMatching = { SecItemCopyMatching($0, $1) }
+    ) {
         self.service = service
+        self.copyMatching = copyMatching
     }
 
     func enrollToken(forHostPublicKeyHex hostPublicKeyHex: String) -> Bool {
@@ -106,15 +113,18 @@ struct SystemPairingBiometricTokenStore: PairingBiometricTokenStoring {
     }
 
     func hasValidToken(forHostPublicKeyHex hostPublicKeyHex: String) -> Bool {
+        let context = LAContext()
+        context.interactionNotAllowed = true
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: hostPublicKeyHex,
             kSecReturnAttributes as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
+            kSecMatchLimit as String: kSecMatchLimitOne,
+            kSecUseAuthenticationContext as String: context
         ]
         var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        let status = copyMatching(query as CFDictionary, &result)
         return status == errSecSuccess || status == errSecInteractionNotAllowed
     }
 

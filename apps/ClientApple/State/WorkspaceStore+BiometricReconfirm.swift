@@ -28,13 +28,17 @@ extension WorkspaceStore {
     }
 
     var canOfferBiometricReconfirm: Bool {
-        connectionState.isConnected
-            && !faceIDLockController.shouldBlockVideoFrames
-            && !isMacLocked
-            && negotiatedProtocolFeatures?.contains(.biometricReconfirm) == true
-            && macUnlockAuthenticator.isBiometryAvailable
-            && (pairingBiometrics == .changed || pairingBiometrics == .neverSaved)
-            && !biometricReconfirmState.isWaitingForMac
+        guard connectionState.isConnected,
+              !faceIDLockController.shouldBlockVideoFrames,
+              !isMacLocked,
+              negotiatedProtocolFeatures?.contains(.biometricReconfirm) == true,
+              !biometricReconfirmState.isWaitingForMac,
+              macUnlockAuthenticator.isBiometryAvailable
+        else {
+            return false
+        }
+        let biometrics = pairingBiometrics
+        return biometrics == .changed || biometrics == .neverSaved
     }
 
     func dismissBiometricReconfirmNotice() {
