@@ -219,8 +219,13 @@ struct DesktopOpenMicrophoneTests {
         #expect(!desktop.awaitsApproval && !desktop.isBusy)
     }
 
-    @Test("A click on the microphone right after a sentence keeps the sentence [control:desktop-mic-finish]")
-    func finishesTheSentence() async throws {
+    enum Click: CaseIterable { case whileListening, whileFinishing }
+
+    @Test(
+        "A click on the microphone right after a sentence keeps the sentence [control:desktop-mic-finish]",
+        arguments: Click.allCases
+    )
+    func finishesTheSentence(_ click: Click) async throws {
         let mac = try suite.makeMac()
         mac.turnAsk(true)
         let backend = FakeDictationBackend()
@@ -233,10 +238,13 @@ struct DesktopOpenMicrophoneTests {
         await desktop.pressMicrophone(on: mac)
         try await suite.waitUntil { desktop.talk.ear.phase == .listening }
         let session = try #require(backend.latestSession)
+        if click == .whileFinishing { session.holdFinish() }
         session.emit(.finalized("Click Preview"))
         try await suite.waitUntil { desktop.talk.ear.text == "Click Preview" }
+        if click == .whileFinishing { try await suite.waitUntil { desktop.talk.ear.phase == .finishing } }
         await desktop.pressMicrophone(on: mac)
         #expect(session.finishedCount == 1 && desktop.microphone != .open)
+        session.releaseFinish()
         try await suite.waitUntil { desktop.awaitsApproval && !desktop.talk.isOn }
         #expect(desktop.pendingCall == .press("Preview") && suite.windows.pressed.isEmpty)
         #expect(backend.openedMicrophoneCount == 1)

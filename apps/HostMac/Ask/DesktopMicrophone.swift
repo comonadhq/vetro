@@ -47,7 +47,8 @@ extension DesktopAsk {
         if draft.isRecording { return await draft.stop() }
         commands.clear()
         if case .blocked = talk.notice { talk.notice = nil }
-        guard talk.ear.phase == .listening, isHearing else { return endTalk(halts: false) }
+        let isEnding = talk.closingSince == nil && talk.ear.phase == .finishing
+        guard talk.ear.phase == .listening || isEnding, isHearing else { return endTalk(halts: false) }
         talk.closingSince = .now
         await talk.ear.stop()
     }
