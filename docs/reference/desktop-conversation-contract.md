@@ -71,6 +71,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 - One press of Return approves one card, and only the card that was there at the press. A held key repeats and approves nothing. In a text field with the focus, Return stays with the field.
 - When a voice says yes, the card says: “Almost. Vetro needs your hand for this.” The phone uses the same sentence.
 - The last finished row has the button **Undo** for an app, a window, a scroll, a switch or added text. It opens the way back as a review. The key is ⌃⌥Z.
+- Undo stands only in the row of its own step. A step of a connected tool gives no button to a different row.
 
 ## Where Vetro listens
 
@@ -276,7 +277,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-1 | `desktop-talk-between` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
 | TALK-13 | `desktop-mic-list`, `desktop-mic-lost`, `desktop-mic-follows`, `desktop-mic-steps` | `apps/HostMacTests/DesktopMicrophoneListTests.swift` |
 | TALK-14 | `desktop-return-twice`, `desktop-return-held`, `desktop-return-place`, `desktop-return-rest`, `desktop-return-card` | `apps/HostMacTests/DesktopReturnTests.swift` |
-| TALK-15 | `desktop-undo-button`, `desktop-undo-row`, `desktop-undo-hand`, `desktop-undo-waits` | `apps/HostMacTests/DesktopUndoButtonTests.swift` |
+| TALK-15 | `desktop-undo-button`, `desktop-undo-row`, `desktop-undo-hand`, `desktop-undo-tool`, `desktop-undo-refused`, `desktop-undo-waits` | `apps/HostMacTests/DesktopUndoButtonTests.swift` |
 | TALK-16 | `desktop-turn-on`, `desktop-setup-guide` | `apps/HostMacTests/DesktopAskGalleryTests.swift` |
 | TALK-17 | `desktop-mic-menu`, `desktop-mic-card`, `desktop-mic-finish`, `desktop-escape-hint`, `desktop-mic-again`, `desktop-mic-tool`, `desktop-mic-point`, `desktop-mic-waits` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
 | TALK-18 | `desktop-voice-states`, `desktop-voice-choices` | `apps/HostMacTests/DesktopVoiceGalleryTests.swift` |

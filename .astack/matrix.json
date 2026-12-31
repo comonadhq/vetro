@@ -5558,6 +5558,8 @@
         "desktop-undo-button",
         "desktop-undo-row",
         "desktop-undo-hand",
+        "desktop-undo-tool",
+        "desktop-undo-refused",
         "desktop-undo-waits"
       ]
     },

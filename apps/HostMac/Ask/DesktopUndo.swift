@@ -97,6 +97,7 @@ extension DesktopAsk {
             entry: latest.entry, target: latest.target, front: front, halts: talk.halts, trusted: isTrusted
         )
         await dispatchUndo(context, on: mac)
+        if phase == .idle { talk.conversation.end(.missed) }
     }
 
     private func dispatchUndo(_ context: UndoStepContext, on mac: HostSessionController) async {

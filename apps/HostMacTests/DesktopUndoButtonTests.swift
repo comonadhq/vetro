@@ -138,6 +138,56 @@ struct DesktopUndoButtonTests {
         #expect(desktop.talk.notice == .afterStep)
     }
 
+    @Test("A step of a connected tool gives no Undo to the row of another step [control:desktop-undo-tool]")
+    func toolStep() async throws {
+        defer { suite.windows.state.withLock { $0.afterPress = nil } }
+        let mac = try makeMac(for: .scroll, DesktopAskTests.ScreenFixture(id: 4, title: "Letter"))
+        let (desktop, link) = (mac.ask.services.desktop, mac.ask.services.link)
+        let folder = URL(filePath: "/private/tmp/\(UUID().uuidString)")
+        defer {
+            link.disconnect()
+            desktop.reset()
+            try? FileManager.default.removeItem(at: folder)
+        }
+        await desktop.take(utterance: "scroll down", on: mac)
+        await desktop.approveShown(on: mac)
+        #expect(desktop.talk.undoableTurn != nil, "\(desktop.phase)")
+        desktop.reset()
+        let app = try #require(suite.front.front)
+        link.connect(on: mac, to: app, readOnly: false, path: folder.appending(path: "test.sock").path)
+        let look = Task { await link.handle(.look("Grid"), from: Data([1]), on: mac) }
+        try await suite.waitUntil { if case .share = desktop.phase { true } else { false } }
+        await link.share(on: mac)
+        let answer = await look.value
+        let id = try #require(UUID(uuidString: String(answer.dropFirst().prefix(36))))
+        let click = Task { await link.handle(.click(id), from: Data([1]), on: mac) }
+        try await suite.waitUntil { desktop.awaitsApproval }
+        await desktop.approveShown(on: mac)
+        _ = await click.value
+        #expect(suite.windows.pressed == ["Grid"] && desktop.talk.undo.count == 2, "\(desktop.phase)")
+        #expect(desktop.talk.undoableTurn == nil)
+    }
+
+    @Test("A spoken “undo that” that cannot work ends as Not done [control:desktop-undo-refused]")
+    func refusedUndo() async throws {
+        defer { suite.windows.state.withLock { $0.afterPress = nil } }
+        let mac = try makeMac(for: .toggle, DesktopAskTests.ScreenFixture(id: 4, title: "Letter"))
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        await desktop.take(utterance: "Turn on Grid", on: mac)
+        await desktop.approveShown(on: mac)
+        desktop.reset()
+        suite.front.front = try FrontApp(
+            processID: 71,
+            app: MenuApp(bundleID: FrontmostAppBundleID("com.apple.Notes"), name: "Notes"),
+            opensWebPages: false
+        )
+        await desktop.take(utterance: "undo that", on: mac)
+        #expect(desktop.noticeLine(on: mac)?.text == "The front app changed, so Vetro cannot undo that switch.")
+        #expect(desktop.talk.conversation.turns.count == 2 && desktop.phase == .idle)
+        #expect(desktop.talk.conversation.turns.last?.result == .missed && desktop.talk.undoableTurn == nil)
+    }
+
     @Test("The row says Done with the button Undo")
     func row() async throws {
         defer { suite.windows.state.withLock { $0.afterPress = nil } }

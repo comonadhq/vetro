@@ -196,7 +196,8 @@ final class DesktopTalk {
 
     func recordUndoEntry(_ entry: UndoLedger.Entry, target: UndoTarget, on mac: HostSessionController) {
         undo.record(entry)
-        undoSteps.append((target, conversation.turns.last?.id))
+        let open = conversation.turns.last.flatMap { $0.result == nil ? $0.id : nil }
+        undoSteps.append((target, open))
         if undoSteps.count > UndoLedger.maximum {
             undoSteps.removeFirst(undoSteps.count - UndoLedger.maximum)
         }
