@@ -186,6 +186,27 @@ struct DesktopVoiceFaultTests {
         #expect(desktop.talk.notice == .fault(.microphoneFailed))
     }
 
+    @Test("A key that another app uses keeps its offer [control:desktop-voice-key]", arguments: [
+        DesktopShortcut.Key.space, .letter
+    ], [true, false])
+    func takenKey(_ key: DesktopShortcut.Key, isFree: Bool) throws {
+        let mac = try makeMac(FakeDictationBackend())
+        mac.turnAsk(true)
+        let shortcut = DesktopShortcut(
+            defaults: nil,
+            register: { _, _ in isFree },
+            registerTyping: { _, _ in true },
+            registerApproval: { _, _ in true }
+        )
+        #expect(shortcut.needsChoice)
+        #expect(shortcut.offer.hasPrefix("Press ⌃⇧Space in any app to talk") && shortcut.otherKey == .space)
+        shortcut.select(key, on: mac)
+        #expect(shortcut.selection == key && shortcut.unavailable == !isFree && shortcut.needsChoice == !isFree)
+        guard !isFree else { return }
+        #expect(shortcut.offer == "Another app uses \(key.title). Choose a different key, or none.")
+        #expect(shortcut.otherKey == (key == .space ? .letter : .space))
+    }
+
     @Test("While macOS asks, Vetro says it, and the answer starts one microphone [control:desktop-voice-question]")
     func question() async throws {
         let mac = try makeMac(FakeDictationBackend(), listening: .hold)

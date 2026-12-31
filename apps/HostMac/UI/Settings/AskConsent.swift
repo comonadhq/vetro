@@ -198,8 +198,8 @@ struct AskSetupGuide: View {
             3,
             of: 3,
             title: Text("A key to talk, if you like"),
-            detail: Text(verbatim: DesktopKeyOffer.reason),
-            state: mac.ask.services.shortcut.selection == .off ? .next : .done
+            detail: Text(verbatim: mac.ask.services.shortcut.offer),
+            state: mac.ask.services.shortcut.needsChoice ? .next : .done
         ) {
             DesktopKeyButton(mac: mac)
         }
@@ -239,13 +239,11 @@ struct DesktopLanguageAction: View {
 }
 
 struct DesktopKeyOffer: View {
-    static let reason = "Press ⌃⇧Space in any app to talk, and again to stop. Some code editors use the same key."
-
     let mac: HostSessionController
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(verbatim: Self.reason)
+            Text(verbatim: mac.ask.services.shortcut.offer)
                 .font(.callout)
                 .foregroundStyle(palette.textSecondary.color)
                 .fixedSize(horizontal: false, vertical: true)
@@ -264,12 +262,9 @@ struct DesktopKeyButton: View {
 
     var body: some View {
         if shortcut.unavailable {
-            Text("Another app uses this key.").font(.callout).foregroundStyle(palette.textCaution.color)
-            if shortcut.selection == .space {
-                Button("Use ⌃⇧V") { shortcut.select(.letter, on: mac) }
-                    .buttonStyle(.kit())
-                    .accessibilityLabel("Use Control Shift V")
-            }
+            Button("Use \(shortcut.otherKey.title)") { shortcut.select(shortcut.otherKey, on: mac) }
+                .buttonStyle(.kit())
+                .accessibilityLabel(shortcut.otherKey == .space ? "Use Control Shift Space" : "Use Control Shift V")
             Button("Turn Off") { shortcut.select(.off, on: mac) }.buttonStyle(.kit())
         } else if shortcut.selection == .off {
             Button("Use ⌃⇧Space") { shortcut.select(.space, on: mac) }

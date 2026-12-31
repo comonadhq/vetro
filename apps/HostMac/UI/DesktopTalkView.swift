@@ -159,7 +159,7 @@ struct DesktopTalkIdeas: View {
                     Text(verbatim: "“\(example)”").kitType(.question)
                 }
             }
-            if mac.ask.services.shortcut.selection == .off { DesktopKeyOffer(mac: mac) }
+            if mac.ask.services.shortcut.needsChoice { DesktopKeyOffer(mac: mac) }
         }
     }
 }

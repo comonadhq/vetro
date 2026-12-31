@@ -13,8 +13,8 @@ final class DesktopShortcut {
         var title: String {
             switch self {
             case .off: "Off"
-            case .letter: "⌃ ⇧ V"
-            case .space: "⌃ ⇧ Space"
+            case .letter: "⌃⇧V"
+            case .space: "⌃⇧Space"
             case .enter: "⌃⇧↩"
             case .undo: "⌃⌥Z"
             case .watch: "⌃⌥W"
@@ -59,6 +59,14 @@ final class DesktopShortcut {
         typingEnabled = defaults?.bool(forKey: Self.preference + ".typing") ?? false
         let saved = defaults?.string(forKey: Self.preference).flatMap(Key.init) ?? .off
         selection = Key.choices.contains(saved) ? saved : .off
+    }
+
+    var needsChoice: Bool { selection == .off || unavailable }
+    var otherKey: Key { selection == .space ? .letter : .space }
+    var offer: String {
+        unavailable
+            ? "Another app uses \(selection.title). Choose a different key, or none."
+            : "Press ⌃⇧Space in any app to talk, and again to stop. Some code editors use the same key."
     }
 
     func awaitApproval(_ isWaiting: Bool, on mac: HostSessionController) {
