@@ -102,7 +102,7 @@ struct FirstSessionMessageTests {
         let newer = try mac.directChannel(stalledSend: 2)
         let session = try #require(try await arbiter.authenticateClientMessage(
             .reconnect(noiseMessage1: older.noiseMessage1), routeContext: route, on: older
-        ))
+        ).session)
         let connectedEvent = FrameStallGate()
         await arbiter.setSessionEventHandler { event in
             if case .connected = event {
@@ -155,7 +155,7 @@ struct FirstSessionMessageTests {
         let newer = try mac.directChannel(stalledSend: 2, over: .cloudflareNamedTunnel)
         let session = try #require(try await arbiter.authenticateClientMessage(
             .reconnect(noiseMessage1: older.noiseMessage1), routeContext: route, on: older
-        ))
+        ).session)
         let reading = Task { await arbiter.runActiveSessionLoop(session: session, on: older) }
         try await waitForNetworkTestCondition(label: "The heartbeat of the older Session starts") {
             await arbiter.sessionHeartbeats[session.sessionID] != nil
@@ -178,6 +178,12 @@ struct FirstSessionMessageTests {
         }
         #expect(await older.isClosed)
         await reading.value
+    }
+}
+
+private extension AuthenticatedPeer {
+    var session: AuthenticatedPeerSession? {
+        if case let .session(session) = self { session } else { nil }
     }
 }
 

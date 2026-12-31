@@ -3,6 +3,11 @@ import CryptoNoise
 import Foundation
 import TransportCore
 
+enum AuthenticatedPeer: Sendable {
+    case session(AuthenticatedPeerSession)
+    case answered
+}
+
 private extension PeerRouteContext {
     var tailnetNodeID: TailnetStableNodeID? {
         tailscalePeerIdentity.flatMap { try? TailnetStableNodeID(validating: $0.nodeID) }
@@ -22,27 +27,27 @@ extension HostSessionArbiter {
         routeContext: PeerRouteContext,
         on channel: any HostSessionWireChannel,
         mediaHooks: MediaRegistrationHooks = .none
-    ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession? {
+    ) async throws(NetworkAdapterError) -> AuthenticatedPeer {
         try ensureListenerEpochValid(listenerID: routeContext.listenerID, epoch: routeContext.acceptedEpoch)
         guard !isRejectingNewSessionsForUpdate else {
             throw .connectionClosed
         }
         switch clientMessage {
         case let .pairing(ticketID, noiseMessage1):
-            return try await authenticatePairingPeer(
+            return try await .session(authenticatePairingPeer(
                 ticket: pairingRegistry.activeTicket(ticketID: ticketID, nowUnixSeconds: clock()),
                 noiseMessage1: noiseMessage1,
                 routeContext: routeContext,
                 on: channel,
                 mediaRegistrar: mediaHooks.sessionRegistrar
-            )
+            ))
         case let .reconnect(noiseMessage1):
-            return try await authenticateReconnectPeer(
+            return try await .session(authenticateReconnectPeer(
                 noiseMessage1: noiseMessage1,
                 routeContext: routeContext,
                 on: channel,
                 mediaRegistrar: mediaHooks.sessionRegistrar
-            )
+            ))
         case let .probe(noiseMessage1):
             try await authenticateProbePeer(
                 noiseMessage1: noiseMessage1,
@@ -50,13 +55,13 @@ extension HostSessionArbiter {
                 on: channel,
                 mediaProbeRegistrar: mediaHooks.probeRegistrar
             )
-            return nil
+            return .answered
         case let .powerAction(noiseMessage1):
             try await authenticatePowerActionPeer(noiseMessage1: noiseMessage1, routeContext: routeContext, on: channel)
-            return nil
+            return .answered
         case let .status(noiseMessage1):
             try await authenticateStatusPeer(noiseMessage1: noiseMessage1, routeContext: routeContext, on: channel)
-            return nil
+            return .answered
         }
     }
 

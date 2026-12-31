@@ -430,7 +430,7 @@ extension HostDualWebSocketServer {
             await controlChannel.close()
             return
         }
-        let session: AuthenticatedPeerSession?
+        let peer: AuthenticatedPeer
         do throws(NetworkAdapterError) {
             let firstBytes = try await runWithTimeout(seconds: handshakeTimeoutSeconds) {
                 try await stream.readBinaryMessage(maxBytes: HandshakeClientMessage.maxEncodedBytes)
@@ -441,7 +441,7 @@ extension HostDualWebSocketServer {
             let clientMessage = try HandshakeClientMessage.decode(firstBytes)
             noiseHandshakeAttemptCount += 1
             let hooks = makeMediaRegistrationHooks(for: connectionID)
-            session = try await arbiter.authenticateClientMessage(
+            peer = try await arbiter.authenticateClientMessage(
                 clientMessage,
                 routeContext: routeContext,
                 on: controlChannel,
@@ -456,12 +456,13 @@ extension HostDualWebSocketServer {
             await controlChannel.close()
             return
         }
-        guard let session else {
+        switch peer {
+        case let .session(session):
+            unauthenticatedConnectionIDs.remove(connectionID)
+            await arbiter.runActiveSessionLoop(session: session, on: controlChannel)
+            await cleanupSessionMedia(sessionID: session.sessionID)
+        case .answered:
             await controlChannel.close()
-            return
         }
-        unauthenticatedConnectionIDs.remove(connectionID)
-        await arbiter.runActiveSessionLoop(session: session, on: controlChannel)
-        await cleanupSessionMedia(sessionID: session.sessionID)
     }
 }
