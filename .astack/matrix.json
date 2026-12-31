@@ -5577,7 +5577,8 @@
     {
       "criterion": "TALK-18",
       "controls": [
-        "desktop-voice-states"
+        "desktop-voice-states",
+        "desktop-voice-choices"
       ]
     },
     {

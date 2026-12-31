@@ -276,7 +276,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-15 | `desktop-undo-button`, `desktop-undo-row`, `desktop-undo-hand` | `apps/HostMacTests/DesktopUndoButtonTests.swift` |
 | TALK-16 | `desktop-turn-on`, `desktop-setup-guide` | `apps/HostMacTests/DesktopAskGalleryTests.swift` |
 | TALK-17 | `desktop-mic-menu`, `desktop-mic-card`, `desktop-mic-finish`, `desktop-escape-hint` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
-| TALK-18 | `desktop-voice-states` | `apps/HostMacTests/DesktopVoiceGalleryTests.swift` |
+| TALK-18 | `desktop-voice-states`, `desktop-voice-choices` | `apps/HostMacTests/DesktopVoiceGalleryTests.swift` |
 | TALK-19 | `voice-examples-english`, `voice-examples-limit`, `voice-examples-work` | `apps/HostMacTests/SpokenExamplesTests.swift` |
 
 ## Measurements

@@ -172,7 +172,7 @@ extension DesktopAskTests {
         try setupScreen(
             DesktopPreferencesView(mac: mac, options: options),
             "speech",
-            ["Listen", "Microphone", "Dictation language"]
+            ["Microphone", "Language", "Key", "Speak answers", "Advanced"]
         )
         let view = KitCard { DesktopModelRows(assistant: mac.ask.services.assistant) }.padding(18).frame(width: 520)
         try setupScreen(view, "updates", ["Check Now", "Model Updates"])
