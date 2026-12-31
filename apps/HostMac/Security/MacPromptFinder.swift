@@ -7,12 +7,20 @@ struct OpenMacPrompt: Equatable, Sendable {
     let window: Int
     let ownerPID: pid_t
     let frame: CGRect
+    let supportsRemoteDialogAction: Bool
 
-    init(prompt: MacPrompt, window: Int, ownerPID: pid_t = 0, frame: CGRect = .zero) {
+    init(
+        prompt: MacPrompt,
+        window: Int,
+        ownerPID: pid_t = 0,
+        frame: CGRect = .zero,
+        supportsRemoteDialogAction: Bool? = nil
+    ) {
         self.prompt = prompt
         self.window = window
         self.ownerPID = ownerPID
         self.frame = frame
+        self.supportsRemoteDialogAction = supportsRemoteDialogAction ?? prompt.supportsRemoteDialogAction
     }
 }
 
@@ -53,17 +61,30 @@ struct SystemMacPromptFinder: MacPromptFinding {
         let bundles: [String]
         let identifier: String
         let prompt: MacPrompt
+        let supportsRemoteDialogAction: Bool
 
-        init(bundle: String, identifier: String, prompt: MacPrompt) {
+        init(
+            bundle: String,
+            identifier: String,
+            prompt: MacPrompt,
+            supportsRemoteDialogAction: Bool? = nil
+        ) {
             bundles = [bundle]
             self.identifier = identifier
             self.prompt = prompt
+            self.supportsRemoteDialogAction = supportsRemoteDialogAction ?? prompt.supportsRemoteDialogAction
         }
 
-        init(bundles: [String], identifier: String, prompt: MacPrompt) {
+        init(
+            bundles: [String],
+            identifier: String,
+            prompt: MacPrompt,
+            supportsRemoteDialogAction: Bool? = nil
+        ) {
             self.bundles = bundles
             self.identifier = identifier
             self.prompt = prompt
+            self.supportsRemoteDialogAction = supportsRemoteDialogAction ?? prompt.supportsRemoteDialogAction
         }
     }
 
@@ -84,7 +105,8 @@ struct SystemMacPromptFinder: MacPromptFinding {
         Owner(
             bundle: "/UserNotificationCenter.app/",
             identifier: "com.apple.UserNotificationCenter",
-            prompt: .question
+            prompt: .question,
+            supportsRemoteDialogAction: false
         ),
         Owner(
             bundle: "/universalAccessAuthWarn.app/",
@@ -117,7 +139,8 @@ struct SystemMacPromptFinder: MacPromptFinding {
                     prompt: owner.prompt,
                     window: top.number,
                     ownerPID: top.owner,
-                    frame: top.frame
+                    frame: top.frame,
+                    supportsRemoteDialogAction: owner.supportsRemoteDialogAction
                 )
             }
         }

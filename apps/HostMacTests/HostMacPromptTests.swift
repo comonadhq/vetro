@@ -129,6 +129,24 @@ struct HostMacPromptTests {
         #expect(SystemMacPromptFinder.identifiers.isSubset(of: ProtectedApps.ownAnswers))
     }
 
+    @Test("UserNotificationCenter alerts remain banner-only and cannot create remote dialog approvals")
+    func userNotificationCenterCannotCreateRemoteDialogApproval() throws {
+        let open = try #require(SystemMacPromptFinder.openPrompt(
+            among: [Self.system("CoreServices/UserNotificationCenter.app")]
+        ) { _ in true })
+        #expect(open.prompt == .question)
+        #expect(!open.supportsRemoteDialogAction)
+        let approval = SystemMacPromptInspector.buildApproval(
+            open: open,
+            texts: ["Forged Local Alert", "Click Allow to proceed."],
+            buttons: [
+                PromptButtonCandidate(title: "Cancel", frame: nil, isDefault: false, isCancel: true),
+                PromptButtonCandidate(title: "Allow", frame: nil, isDefault: true, isCancel: false)
+            ]
+        )
+        #expect(approval == nil)
+    }
+
     nonisolated static func system(_ bundle: String, alpha: Double = 1, side: CGFloat = 300) -> ShownWindow {
         window("/System/Library/\(bundle)/Contents/MacOS/Program", alpha: alpha, side: side)
     }

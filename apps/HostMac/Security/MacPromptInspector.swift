@@ -91,7 +91,7 @@ final class SystemMacPromptInspector: MacPromptInspecting {
     }
 
     func inspect(_ open: OpenMacPrompt) -> InspectedMacPrompt? {
-        guard open.prompt.supportsRemoteDialogAction,
+        guard open.supportsRemoteDialogAction,
               let snapshot = windowReader(open)
         else { return nil }
         return Self.buildApproval(open: open, texts: snapshot.texts, buttons: snapshot.buttons.map(\.candidate))
@@ -127,7 +127,7 @@ final class SystemMacPromptInspector: MacPromptInspecting {
         texts: [String],
         buttons: [PromptButtonCandidate]
     ) -> InspectedMacPrompt? {
-        guard open.prompt.supportsRemoteDialogAction,
+        guard open.supportsRemoteDialogAction,
               let selection = selectButtons(from: buttons)
         else { return nil }
         let cleanedTexts = deduplicatedNonEmpty(texts)

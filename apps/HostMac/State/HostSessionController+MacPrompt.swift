@@ -123,7 +123,7 @@ extension HostSessionController {
 
     private func handleObservedMacPrompt(_ open: OpenMacPrompt) {
         guard canStartPromptNotification(for: open) else { return }
-        if open.prompt.supportsRemoteDialogAction {
+        if open.supportsRemoteDialogAction {
             startRemoteDialogPrompt(for: open)
         } else if open.prompt.supportsBiometricPasswordFill, !activeSessionWelcomeSent, alerts.canSend {
             startDisconnectedPasswordPrompt(for: open)
