@@ -297,7 +297,10 @@ extension ClientBiometricUnlockTests {
     func wordsHaveTwoColors() {
         let shown = SpokenField.shown(final: "Open Notes", tentative: " then")
         #expect(String(shown.characters) == "Open Notes then")
-        #expect(Set(shown.runs.map(\.foregroundColor)).count == 2)
+        let palette = KitPalette.standard
+        let wanted = [palette.textPrimary, palette.textSecondary].map { $0.color.resolve(in: EnvironmentValues()) }
+        #expect(wanted.first != wanted.last)
+        #expect(shown.runs.compactMap { $0.swiftUI.foregroundColor?.resolve(in: EnvironmentValues()) } == wanted)
     }
 
     @Test("A new front app closes the microphone and keeps the request [control:voice-words-stay]")
