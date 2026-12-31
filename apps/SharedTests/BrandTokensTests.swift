@@ -45,7 +45,11 @@ struct BrandTokensTests {
         let accent = try #require(Self.assetColor(named: "AccentColor", in: appearance))
 
         #if os(iOS)
+            let plugIns = try #require(Bundle.main.builtInPlugInsURL)
+            let widgets = try #require(Bundle(url: plugIns.appending(path: "VetroWidgets.appex")))
+            let widgetAccent = try #require(Self.assetColor(named: "AccentColor", of: widgets, in: appearance))
             #expect(accent == KitTone.action.rgb(in: appearance))
+            #expect(widgetAccent == accent)
         #else
             #expect(accent == KitRGB(hex: KitButtonFill.action.hex()))
         #endif
@@ -85,13 +89,17 @@ struct BrandTokensTests {
         return table
     }
 
-    private static func assetColor(named name: String, in appearance: KitAppearance) -> KitRGB? {
+    private static func assetColor(
+        named name: String,
+        of bundle: Bundle = .main,
+        in appearance: KitAppearance
+    ) -> KitRGB? {
         var red: CGFloat = 0
         var green: CGFloat = 0
         var blue: CGFloat = 0
         #if os(iOS)
             let traits = UITraitCollection(userInterfaceStyle: appearance == .dark ? .dark : .light)
-            guard let color = UIColor(named: name, in: .main, compatibleWith: traits),
+            guard let color = UIColor(named: name, in: bundle, compatibleWith: traits),
                   color.resolvedColor(with: traits).getRed(&red, green: &green, blue: &blue, alpha: nil)
             else {
                 return nil
@@ -99,7 +107,7 @@ struct BrandTokensTests {
         #else
             var resolved: NSColor?
             NSAppearance(named: appearance == .dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance {
-                resolved = NSColor(named: name)?.usingColorSpace(.sRGB)
+                resolved = NSColor(named: name, bundle: bundle)?.usingColorSpace(.sRGB)
             }
             guard let resolved else {
                 return nil

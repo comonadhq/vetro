@@ -44,7 +44,7 @@ struct ShortcutBarView: View {
                 Text("Passwords")
                     .font(.caption.weight(.semibold))
             }
-            .foregroundStyle(isActive ? Color.accentColor : palette.textBarGlyph.color)
+            .foregroundStyle(isActive ? palette.textAction.color : palette.textBarGlyph.color)
             .padding(.horizontal, 10)
             .frame(height: height)
             .contentShape(.capsule.inset(by: -6))

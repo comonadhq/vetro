@@ -111,7 +111,7 @@ struct WorkspaceMacUnlockBannerView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .frame(minWidth: 44, minHeight: 34)
-                    .background(Color.accentColor, in: .capsule)
+                    .background(KitButtonFill.consent.color(), in: .capsule)
                     .contentShape(.capsule)
                 }
             }

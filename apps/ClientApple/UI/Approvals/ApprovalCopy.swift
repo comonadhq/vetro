@@ -224,7 +224,7 @@ extension ApprovalCard {
 }
 
 extension KitRowGlyph {
-    static let approval = Self(systemImage: "questionmark.bubble.fill", tint: .blue)
+    static let approval = Self(systemImage: "checkmark.shield.fill", tint: .copper)
     fileprivate static let warning = Self(systemImage: "exclamationmark.triangle.fill", tint: .caution)
 }
 

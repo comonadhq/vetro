@@ -35,6 +35,7 @@ enum KitButtonFill: CaseIterable, Sendable {
 enum KitTint: CaseIterable, Sendable {
     case gray
     case blue
+    case copper
     case indigo
     case green
     case caution
@@ -46,6 +47,7 @@ enum KitTint: CaseIterable, Sendable {
         let rgb = switch self {
         case .gray: KitRGB(hex: 0x7C818C)
         case .blue: KitRGB(hex: KitButtonFill.action.hex())
+        case .copper: KitRGB(hex: KitButtonFill.consent.hex())
         case .indigo: KitRGB(hex: 0x5856D6)
         case .green: KitRGB(hex: 0x2E9E57)
         case .caution: KitRGB(hex: 0x966000)
