@@ -48,6 +48,10 @@ enum PaymentPageState: Equatable, Sendable {
         }
     }
 
+    var offers: [PaymentOffer] {
+        if case let .offers(offers) = self { offers } else { [] }
+    }
+
     var sellsPlan: Bool {
         switch self {
         case .loading, .failed, .offers:

@@ -66,6 +66,7 @@ extension WorkspaceStore {
         }
         startRenewalCheck()
         await endSessionWithoutPlan()
+        openMacAfterPlan()
     }
 
     private func endSessionWithoutPlan() async {

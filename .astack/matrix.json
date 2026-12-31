@@ -1158,6 +1158,21 @@
       ]
     },
     {
+      "criterion": "PAGE-7",
+      "controls": [
+        "plan-opens-mac",
+        "plan-wish-ends",
+        "plan-mac-after-page"
+      ]
+    },
+    {
+      "criterion": "PAGE-8",
+      "controls": [
+        "plan-page-intro",
+        "plan-page-paired"
+      ]
+    },
+    {
       "criterion": "PRICE-1",
       "controls": [
         "upgrade-sheet-prices"

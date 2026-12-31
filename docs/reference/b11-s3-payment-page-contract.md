@@ -7,6 +7,8 @@ ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-p
 
 - `PaymentPageState` takes the answer of the App Store, the facts of the plan and the time. It gives one state (`apps/ClientApple/UI/PaymentPageState.swift`).
 - With no plan, the page shows both products and selects the yearly one.
+- `PlanPageIntro` gives the first lines of the page (`apps/ClientApple/State/MacAfterPlan.swift`). For a Mac with no Session yet, the page first says that the Mac is paired. For another Mac, it says that one step is left. With no Mac, it says what the plan gives.
+- For a new Mac, the page asks the Mac one time and shows the time of its answer. With no answer, it shows nothing.
 - In the free days or in a paid year, it shows only the one-time purchase.
 - After a one-time purchase, a subscription can still renew. Then the page shows no price and one Cancel Subscription button.
 - When the App Store could not take a payment, the page shows no price and one Manage Subscription button. A second subscription does not help there.
@@ -44,7 +46,9 @@ ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-p
 ## After a purchase
 
 - The verified purchase opens the plan at once. The Client keeps it until the App Store lists it.
-- The page closes. The person taps the Mac again.
+- The page closes. The Mac that needed the plan opens by itself (`WorkspaceStore.openMacAfterPlan()`). The person taps nothing.
+- The Client keeps the wish for this Mac when a connection stops because of the plan. The change of the plan starts the Mac. So a restore, a purchase on another device and an approval by a parent open it too.
+- The wish ends when the person closes the page, opens another Mac or page, or removes the Mac. It also ends at App Lock. A purchase that waits for approval keeps the wish after the page closes, but not after the app closes.
 - After a one-time purchase, the Client reads the subscription. If it still renews, the Client opens the subscription page of the App Store one time (D20). The payment page stays open behind it, also after App Lock closed it.
 - An approval can open a one-time purchase later, also while the app is closed. Then the payment page opens at the next read of the plan and names the subscription. It does this until the person closes the page or opens the subscription page, and then again only for the next renewal date.
 - This page waits for the end of a pairing, because the code must stay on the screen.
@@ -60,6 +64,7 @@ ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-p
 
 ## Limits
 
+- An approval can come while the app is in the background. The Mac then opens at the return to the app.
 - Nobody bought the plan in the sandbox with this page yet.
 - After a restart of the app, the Client does not know that a purchase waits. The approval itself still works.
 - The first payment date before a purchase can differ by one day from the App Store near midnight.
@@ -74,6 +79,8 @@ ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-p
 - Given a first yearly purchase, then it starts 3 free days, and the next offer has none [criterion:PAGE-3].
 - Given a one-time purchase and a subscription that renews, then the payment page stays and names the subscription one time. After an own purchase, the subscription page opens too [criterion:PAGE-4].
 - Given an error or a restore, then the page names one result with a next step. A page that opens again starts with no old result [criterion:PAGE-5].
+- Given a Mac that needs the plan, when a purchase, a restore or an approval opens the plan, then this Mac opens with 0 taps. A wish that ended opens 0 Macs [criterion:PAGE-7].
+- Given a new Mac, then the page first says that the Mac is paired. The prices stay the largest texts [criterion:PAGE-8].
 
 ## Controls
 
@@ -88,5 +95,7 @@ ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-p
 | PAGE-5 | `payment-failures` | `apps/ClientAppleTests/PaymentPageTests.swift` |
 | PAGE-5 | `client-restore-results`, `plan-page-old-result` | `apps/ClientAppleTests/ClientTierAndGroupsTests+Payment.swift` |
 | PAGE-6 | `payment-price-size` | `apps/ClientAppleTests/PaymentPageLayoutTests.swift` |
+| PAGE-7 | `plan-opens-mac`, `plan-wish-ends`, `plan-mac-after-page` | `apps/ClientAppleTests/MacAfterPlanTests.swift` |
+| PAGE-8 | `plan-page-intro`, `plan-page-paired` | `apps/ClientAppleTests/MacAfterPlanTests.swift` |
 
 Two more tests in `PaymentPageLayoutTests.swift` hold the page of an iPhone on its side and the order at the largest text size.

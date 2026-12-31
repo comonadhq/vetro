@@ -14,6 +14,7 @@ extension WorkspaceStore {
         operationState = .connecting
         activeConnectToken = token
         useUpStart()
+        payment.macAfterPlan = nil
         pendingConnectAttempt = PendingConnectAttempt(
             token: token,
             hostPublicKeyHex: record.publicKeyHex,

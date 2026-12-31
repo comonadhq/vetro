@@ -31,7 +31,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 ## After the scan
 
 - The sheet closes. With an open plan or in a self-build, the Session then opens with no tap (`PairingAttempt`, `WorkspaceRootView.presentPendingSheet`).
-- With no plan, the payment page opens in place of the Session. After the purchase, a tap on the Mac starts the Session.
+- With no plan, the payment page opens in place of the Session. It first says that the Mac is paired. After the purchase, the Session opens with no tap (`docs/reference/b11-s3-payment-page-contract.md`).
 - When the person closes the sheet during the pairing, no Session opens later. The Mac can stay in the list, because the pairing can end first.
 - When App Lock starts, the sheet closes, and no Session opens behind the lock.
 - A code that waits for Tailscale ends with the sheet. The next sheet starts with no code.
@@ -65,8 +65,8 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 ## Acceptance criteria
 
 - Given no paired Mac, then the first page names the address for Vetro for Mac and sends it with one button [criterion:FIRST-ADDRESS-1].
-- Given a finished scan and an open plan or a self-build, then the Session opens with 0 more taps. With no plan, the payment page opens [criterion:FIRST-OPEN-1].
-- Given a closed sheet or App Lock, then no Session opens later. A pairing also ends a Session that opened under its page [criterion:FIRST-STOP-1].
+- Given a finished scan and an open plan or a self-build, then the Session opens with 0 more taps. With no plan, the payment page opens, and the Session opens after the purchase [criterion:FIRST-OPEN-1].
+- Given a closed sheet, a closed payment page or App Lock, then no Session opens later. A pairing also ends a Session that opened under its page [criterion:FIRST-STOP-1].
 - Given a pairing failure, then one plain sentence says what happened and the next step, in 9 languages [criterion:FIRST-WORDS-1].
 - Given a code that needs no check on the Mac, then the phone shows no digits [criterion:FIRST-DIGITS-1].
 - Given a found Mac or an address, then only the scanned code starts a pairing [criterion:FIRST-TRUST-1].

@@ -31,6 +31,9 @@ struct PersonalUpgradeSheetView: View {
         .task {
             await store.followSubscription()
         }
+        .task(id: store.macAfterPlan?.publicKeyHex) {
+            await store.proveMacAfterPlan()
+        }
         .kitAnnouncing(notice)
     }
 
@@ -42,7 +45,7 @@ struct PersonalUpgradeSheetView: View {
     private func page(_ state: PaymentPageState) -> some View {
         if dynamicTypeSize.isAccessibilitySize {
             KitScrollPage {
-                headline
+                headline(state)
                 planSection(state)
                 if store.payment.restoreMessage == nil {
                     checkout(state)
@@ -58,7 +61,7 @@ struct PersonalUpgradeSheetView: View {
         } else if verticalSizeClass == .compact {
             HStack(alignment: .top, spacing: 0) {
                 KitScrollPage {
-                    headline
+                    headline(state)
                     benefits(state)
                 }
                 KitScrollPage {
@@ -74,7 +77,7 @@ struct PersonalUpgradeSheetView: View {
             }
         } else {
             KitScrollPage {
-                headline
+                headline(state)
                 benefits(state)
                 planSection(state)
                 restoreCard
@@ -90,14 +93,33 @@ struct PersonalUpgradeSheetView: View {
         }
     }
 
-    private var headline: some View {
-        Text(store.planDetails.pageLine(dateStyle))
+    @ViewBuilder
+    private func headline(_ state: PaymentPageState) -> some View {
+        switch PlanPageIntro(mac: store.macAfterPlan, details: store.planDetails) {
+        case let .paired(macName):
+            PairedMacHeadline(macName: macName, line: nextStep(in: state), proof: store.payment.proof)
+        case let .oneStepLeft(macName):
+            title("One step left to open \(macName).")
+        case .facts:
+            title(store.planDetails.pageLine(dateStyle))
+        }
+    }
+
+    private func title(_ text: LocalizedStringResource) -> some View {
+        Text(text)
             .font(.title3.bold())
             .foregroundStyle(palette.textPrimary.color)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, KitMetrics.rowInset)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
+    }
+
+    private func nextStep(in state: PaymentPageState) -> LocalizedStringResource {
+        guard let trial = selectedOffer(in: state.offers)?.trial else {
+            return "Choose a plan, and it opens right away."
+        }
+        return "Start your \(trial.days) free days, and it opens right away."
     }
 
     @ViewBuilder
@@ -254,6 +276,51 @@ struct PersonalUpgradeSheetView: View {
         Task {
             _ = await action()
             isBusy = false
+        }
+    }
+}
+
+private struct PairedMacHeadline: View {
+    let macName: String
+    let line: LocalizedStringResource
+    let proof: MacProof?
+
+    var body: some View {
+        VStack(spacing: 6) {
+            WayPicture(way: .wifi, isReady: true)
+                .frame(maxWidth: 190)
+                .padding(.bottom, 6)
+            Label {
+                Text("\(macName) is paired")
+            } icon: {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(KitTint.green.color)
+            }
+            .labelStyle(TrailingIconLabelStyle())
+            .font(.title3.bold())
+            .foregroundStyle(palette.textPrimary.color)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("upgrade.paired")
+            Text(line)
+                .foregroundStyle(palette.textSecondary.color)
+            if let proof {
+                Text(proof.line)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(palette.textAction.color)
+            }
+        }
+        .font(.subheadline)
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private struct TrailingIconLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            configuration.title
+            configuration.icon
         }
     }
 }

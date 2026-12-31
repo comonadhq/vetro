@@ -71,7 +71,7 @@ extension WorkspaceStore {
         }
     }
 
-    private var hasOpenPage: Bool {
+    var hasOpenPage: Bool {
         openPage != nil || pairingEntry != nil || tailnetSignInSheet != nil || isPlanPagePresented
     }
 

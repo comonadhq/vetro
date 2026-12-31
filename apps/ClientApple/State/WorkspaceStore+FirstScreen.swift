@@ -210,7 +210,7 @@ extension WorkspaceStore {
         }
     }
 
-    private func answer(of host: PairedHostRecord) async -> MacProbe {
+    func answer(of host: PairedHostRecord) async -> MacProbe {
         guard hasNetwork else { return MacProbe(answer: .missed(.noNetwork)) }
         var best = await nearbyAnswer(of: host)
         guard best.answer != .awake else { return best }

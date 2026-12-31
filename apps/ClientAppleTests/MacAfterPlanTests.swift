@@ -1,0 +1,175 @@
+import Foundation
+import NetworkAdapters
+import SwiftUI
+import Testing
+@testable import VetroClient
+
+private let onceID = StoreKitProductID.personalLifetime.rawValue
+private let boughtOnce = VerifiedEntitlement(productID: onceID, expirationDate: nil)
+
+enum PlanOpening: CaseIterable, Sendable {
+    case purchase
+    case restore
+    case approvalLater
+    case approvalAfterTheClose
+}
+
+enum PlanWishEnd: CaseIterable, Sendable {
+    case close
+    case lock
+    case removal
+    case otherPage
+}
+
+struct PlanIntroCase: Sendable {
+    let details: PlanDetails
+    let hadSession: Bool?
+    let intro: PlanPageIntro
+}
+
+@MainActor
+@Suite("The Mac opens after the plan", .serialized, .timeLimit(.minutes(1)))
+struct MacAfterPlanTests {
+    @Test(
+        "Each way to a plan opens the Mac that waited for it [control:plan-opens-mac]",
+        arguments: PlanOpening.allCases
+    )
+    func eachWayToAPlanOpensTheMac(opening: PlanOpening) async throws {
+        let billing = CountingStoreKitClient()
+        let phone = try await SessionPhone.start(hasPlan: false, doubles: SessionPhoneDoubles(billing: billing))
+        let store = phone.store
+        try await Self.tapStudio(on: phone)
+
+        switch opening {
+        case .purchase:
+            billing.setNextPurchaseResult(.verified(boughtOnce))
+            #expect(await store.purchasePersonal(.personalLifetime) == .unlocked)
+        case .restore:
+            billing.setVerifiedEntitlements([boughtOnce])
+            #expect(await store.restorePurchases() == .restored)
+        case .approvalLater, .approvalAfterTheClose:
+            billing.setNextPurchaseResult(.pending)
+            #expect(await store.purchasePersonal(.personalLifetime) == .pending)
+            if opening == .approvalAfterTheClose { store.closePlanPage() }
+            #expect(phone.shelf.last == nil)
+            billing.setVerifiedEntitlements([boughtOnce])
+            await store.refreshEntitlement()
+        }
+
+        try await phone.wait("the Mac") { store.connectionState.isConnected }
+        #expect(store.activeConnectedHostPublicKeyHex == phone.studio.publicKeyHex)
+        #expect(!store.isPlanPagePresented)
+        #expect(store.payment.macAfterPlan == nil)
+        #expect(phone.shelf.count == 1)
+        await phone.stop()
+    }
+
+    @Test("A wish that ended opens no Mac later [control:plan-wish-ends]", arguments: PlanWishEnd.allCases)
+    func endedWishOpensNoMac(end: PlanWishEnd) async throws {
+        let billing = CountingStoreKitClient()
+        let phone = try await SessionPhone.start(
+            isLocked: end == .lock,
+            hasPlan: false,
+            doubles: SessionPhoneDoubles(billing: billing)
+        )
+        let store = phone.store
+        if end == .lock { #expect(await store.unlockWithFaceID()) }
+        try await Self.tapStudio(on: phone)
+
+        switch end {
+        case .close:
+            store.closePlanPage()
+        case .lock:
+            await store.handleScenePhaseChange(.background)
+            await store.handleScenePhaseChange(.active)
+            #expect(await store.unlockWithFaceID())
+            store.isPlanPagePresented = false
+        case .removal:
+            await store.removeHost(phone.studio)
+        case .otherPage:
+            store.openPage = .settings
+        }
+        billing.setVerifiedEntitlements([boughtOnce])
+        await store.refreshEntitlement()
+        store.openPage = nil
+        await store.refreshEntitlement()
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(store.planAccess == .open)
+        #expect(phone.shelf.last == nil)
+        #expect(store.pendingConnectAttempt == nil)
+    }
+
+    @Test("The Mac waits until the person closes the page about an old subscription [control:plan-mac-after-page]")
+    func macWaitsForThePageOfTheSubscription() async throws {
+        let billing = CountingStoreKitClient()
+        billing.setSubscription(SubscriptionRecord(endsAt: .distantFuture, isFreeTrial: true, renewal: .renews))
+        billing.setNextPurchaseResult(.verified(boughtOnce))
+        let phone = try await SessionPhone.start(hasPlan: false, doubles: SessionPhoneDoubles(billing: billing))
+        let store = phone.store
+        try await Self.tapStudio(on: phone)
+
+        await store.purchasePersonal(.personalLifetime)
+        #expect(store.isPlanPagePresented)
+        #expect(phone.shelf.last == nil)
+
+        store.closePlanPage()
+        try await phone.wait("the Mac") { store.connectionState.isConnected }
+        await phone.stop()
+    }
+
+    @Test("The page says first that the pairing worked [control:plan-page-intro]", arguments: [
+        PlanIntroCase(details: .none, hadSession: nil, intro: .facts),
+        PlanIntroCase(details: .none, hadSession: false, intro: .paired(macName: "Studio Mac")),
+        PlanIntroCase(details: .unanswered, hadSession: false, intro: .paired(macName: "Studio Mac")),
+        PlanIntroCase(details: .none, hadSession: true, intro: .oneStepLeft(macName: "Studio Mac")),
+        PlanIntroCase(details: .ended(.distantPast), hadSession: false, intro: .paired(macName: "Studio Mac")),
+        PlanIntroCase(details: .ended(.distantPast), hadSession: true, intro: .facts),
+        PlanIntroCase(details: .paymentFailed(openUntil: nil), hadSession: false, intro: .facts),
+        PlanIntroCase(details: .once(subscriptionRenewsAt: .distantFuture), hadSession: false, intro: .facts)
+    ])
+    func pageStartsWithThePairing(row: PlanIntroCase) {
+        let mac = row.hadSession.map { hadSession in
+            PairedHostRecord(
+                hostName: "Studio Mac",
+                publicKeyHex: "aa",
+                endpoints: [],
+                pairedAtUnixSeconds: 100,
+                lastConnectedAtUnixSeconds: hadSession ? 101 : 100
+            )
+        }
+        #expect(PlanPageIntro(mac: mac, details: row.details) == row.intro)
+    }
+
+    @Test("The page names the paired Mac, its answer and the free days [control:plan-page-paired]")
+    func pageNamesThePairedMac() async throws {
+        let phone = try await SessionPhone.start(hasPlan: false, reconnects: true)
+        try await Self.tapStudio(on: phone)
+        #expect(await phone.store.proof(of: phone.studio)?.latencyMs == 5)
+
+        let lines = try await recognizeRenderedLines(
+            in: PersonalUpgradeSheetView(store: phone.store),
+            size: CGSize(width: 402, height: 874),
+            style: .light,
+            waitUntil: { phone.store.productLoad != nil && phone.store.payment.proof != nil }
+        ).map(\.text).joined(separator: " ")
+        for words in [
+            "Studio Mac is paired",
+            "Start your 3 free days",
+            "Answers in 5 ms",
+            "$24.99 a year",
+            "$49.99 once"
+        ] {
+            #expect(lines.contains(words), "\(lines)")
+        }
+        #expect(!lines.contains("You need the Vetro plan"), "\(lines)")
+    }
+
+    private static func tapStudio(on phone: SessionPhone) async throws {
+        phone.store.openMac(phone.studio)
+        try await phone.wait("the payment page") {
+            phone.store.isPlanPagePresented && phone.store.operationState == .idle
+        }
+        #expect(phone.shelf.last == nil)
+    }
+}
