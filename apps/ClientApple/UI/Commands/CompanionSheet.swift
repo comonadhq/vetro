@@ -5,16 +5,18 @@ struct CompanionSheet: View {
     let store: WorkspaceStore
     let onBack: () -> Void
 
-    @State private var draft = AskDraft()
+    @State private var words = CompanionWords()
     @State private var shortcut: ShortcutKeyStroke?
     @State private var editingShortcut = false
     @State private var invalidShortcut = false
     @FocusState private var editing: Bool
 
+    private var draft: AskDraft { words.draft }
     private var key: ShortcutKeyStroke { shortcut ?? store.companionShortcut }
     private var pending: Bool { store.companion.pending != nil }
     private var canListen: Bool {
-        store.companionField != nil && !pending && !store.isDictationInUse && !store.isMicrophoneRunning
+        store.companionField != nil && !pending && store.isActiveOrAsking && !store.isDictationInUse
+            && !store.isMicrophoneRunning
     }
 
     var body: some View {
@@ -30,6 +32,11 @@ struct CompanionSheet: View {
                         }
                         if let field = store.companionField {
                             command(field)
+                            if draft.failure == .permissionDenied {
+                                RefusedMicrophoneCard()
+                            } else if let problem = draft.problem {
+                                KitFooter(text: problem)
+                            }
                         } else {
                             KitFooter(
                                 text: store.canUseCompanion
@@ -41,10 +48,16 @@ struct CompanionSheet: View {
                 }
             }
         }
-        .onDisappear { clear() }
-        .onChange(of: store.askContext) { _, _ in clear() }
-        .onChange(of: store.companionField) { _, _ in resetDraft() }
-        .onChange(of: store.canUseCompanion) { _, ready in if !ready { clear() } }
+        .onDisappear {
+            words.forget()
+            store.clearCompanion()
+        }
+        .onChange(of: store.askContext, initial: true) { old, context in
+            words.contextChanged(to: context)
+            if old != context { store.clearCompanion() }
+        }
+        .onChange(of: store.companionField, initial: true) { words.fieldChanged(to: $1) }
+        .onChange(of: store.canUseCompanion) { _, ready in if !ready { store.clearCompanion() } }
         .onChange(of: canListen) { _, ready in if !ready { draft.cancel() } }
         .onChange(of: store.companion.result) { _, result in
             if result == .inserted { store.closeMenuSearch() }
@@ -79,6 +92,7 @@ struct CompanionSheet: View {
     }
 
     private func command(_ field: UInt32) -> some View {
+        @Bindable var draft = draft
         let words = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
         return KitSection(footer: "Dictation stays on this device. Check the text in ChatGPT before you send it.") {
             DraftDictation(
@@ -95,9 +109,6 @@ struct CompanionSheet: View {
                 .lineLimit(2 ... 6)
                 .padding(KitMetrics.rowInset)
                 .accessibilityIdentifier("companion.draft")
-            if let problem = draft.problem {
-                KitFooter(text: problem)
-            }
             if !words.isEmpty, (try? AskText(words)) == nil {
                 KitFooter(text: "Use one short line for your command.")
             }
@@ -131,16 +142,6 @@ struct CompanionSheet: View {
                 editingShortcut = false
             }
         }
-    }
-
-    private func resetDraft() {
-        draft.cancel()
-        draft.text = ""
-    }
-
-    private func clear() {
-        resetDraft()
-        store.clearCompanion()
     }
 }
 

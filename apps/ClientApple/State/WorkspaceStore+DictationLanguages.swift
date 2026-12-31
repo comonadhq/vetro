@@ -24,6 +24,10 @@ extension WorkspaceStore {
         if case .failed = dictationState { true } else { false }
     }
 
+    var isMicrophoneRefused: Bool {
+        dictationState == .failed(.permissionDenied)
+    }
+
     var isDictationBannerRunning: Bool {
         dictationState.isActive || (isDownloadRunning && !hasDictationFailed)
     }

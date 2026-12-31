@@ -18,9 +18,9 @@ extension WorkspaceStore {
         ClientDictationPolicy(
             isConnected: connectionState.isConnected,
             isEffectiveInputEnabled: isEffectiveInputEnabled,
-            isSceneActive: isSceneActive,
+            isSceneActive: isActiveOrAsking,
             isPrivacyLocked: faceIDLockController.shouldBlockVideoFrames,
-            isWorkspaceFocused: isWorkspaceFocused
+            isWorkspaceFocused: isWorkspaceFocused || isMicrophoneQuestionOpen
         )
     }
 
@@ -70,7 +70,7 @@ extension WorkspaceStore {
                 productivity.dictationStartTask = nil
             }
         }
-        let permission = await dictationBackend.requestMicrophonePermission()
+        let permission = await askForMicrophone(with: dictationBackend) { $0.isWorkspaceFocused }
         guard isDictationStartAuthorized(expectedEpoch: expectedEpoch, sessionToken: sessionToken) else {
             if productivity.dictationEpoch == expectedEpoch {
                 productivity.dictationState = .idle
@@ -78,7 +78,7 @@ extension WorkspaceStore {
             return
         }
         guard permission == .granted else {
-            productivity.dictationState = .failed(DictationBackendError.permissionDenied.userMessage)
+            productivity.dictationState = permission == .left ? .idle : .failed(.permissionDenied)
             return
         }
 
@@ -103,7 +103,7 @@ extension WorkspaceStore {
         } catch {
             if productivity.dictationEpoch == expectedEpoch {
                 noteSupportDetail(error)
-                productivity.dictationState = .failed(error.userMessage)
+                productivity.dictationState = .failed(error)
             }
             return
         }
@@ -188,6 +188,9 @@ extension WorkspaceStore {
     }
 
     func cancelDictationForFocusLoss(_ pauseReason: KeyboardPauseReason) {
+        if isMicrophoneQuestionOpen, pauseReason == .sceneInactive || pauseReason == .workspaceBlurred {
+            return
+        }
         let reason: DictationCancellationReason = switch pauseReason {
         case .sceneInactive:
             faceIDLockController.shouldBlockVideoFrames ? .privacyLocked : .backgrounded
@@ -275,13 +278,13 @@ extension WorkspaceStore {
     private static func blockedDictationState(for reason: DictationCancellationReason) -> ClientDictationState {
         switch reason {
         case .viewOnly:
-            .failed(ControlRefusal.text)
+            .failed(.ended(.viewOnly))
         case .permissionLost:
-            .failed(DictationBackendError.permissionDenied.userMessage)
+            .failed(.permissionDenied)
         case .assetUnavailable:
-            .failed(DictationBackendError.onDeviceAssetUnavailable.userMessage)
+            .failed(.onDeviceAssetUnavailable)
         case .unsupportedLocale:
-            .failed(DictationBackendError.unsupportedLocale.userMessage)
+            .failed(.unsupportedLocale)
         case .userStopped, .backgrounded, .privacyLocked, .unfocused, .disconnected, .audioUnavailable:
             .idle
         }
@@ -290,13 +293,13 @@ extension WorkspaceStore {
     private static func cancelledDictationState(for reason: DictationCancellationReason) -> ClientDictationState {
         switch reason {
         case .permissionLost:
-            .failed(DictationBackendError.permissionDenied.userMessage)
+            .failed(.permissionDenied)
         case .assetUnavailable:
-            .failed(DictationBackendError.onDeviceAssetUnavailable.userMessage)
+            .failed(.onDeviceAssetUnavailable)
         case .unsupportedLocale:
-            .failed(DictationBackendError.unsupportedLocale.userMessage)
+            .failed(.unsupportedLocale)
         case .audioUnavailable:
-            .failed("Dictation stopped. Tap the microphone to start again.")
+            .failed(.ended(.audioUnavailable))
         case .userStopped, .viewOnly, .backgrounded, .privacyLocked, .unfocused, .disconnected:
             .idle
         }

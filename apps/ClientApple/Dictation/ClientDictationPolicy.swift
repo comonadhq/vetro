@@ -14,6 +14,21 @@ enum DictationCancellationReason: Equatable, Sendable {
     case audioUnavailable
 }
 
+#if os(iOS)
+    extension DictationCancellationReason {
+        var sentence: LocalizedStringResource {
+            switch self {
+            case .viewOnly: ControlRefusal.text
+            case .permissionLost: DictationBackendError.permissionDenied.userMessage
+            case .assetUnavailable: DictationBackendError.onDeviceAssetUnavailable.userMessage
+            case .unsupportedLocale: DictationBackendError.unsupportedLocale.userMessage
+            case .audioUnavailable: DictationBackendError.analyzerFailed("").userMessage
+            case .userStopped, .backgrounded, .privacyLocked, .unfocused, .disconnected: ""
+            }
+        }
+    }
+#endif
+
 enum ClientDictationBanner: Equatable, Sendable {
     case localized(LocalizedStringResource)
     case verbatim(String)
@@ -24,7 +39,7 @@ enum ClientDictationState: Equatable, Sendable {
     case preparing
     case listening(volatileText: String)
     case finalizing
-    case failed(LocalizedStringResource)
+    case failed(DictationBackendError)
 
     var isActive: Bool {
         switch self {
@@ -49,8 +64,8 @@ enum ClientDictationState: Equatable, Sendable {
             }
         case .finalizing:
             .localized("Finishing dictation…")
-        case let .failed(message):
-            .localized(message)
+        case let .failed(error):
+            .localized(error.userMessage)
         }
     }
 

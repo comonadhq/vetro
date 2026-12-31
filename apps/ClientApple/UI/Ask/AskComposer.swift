@@ -15,7 +15,7 @@ struct AskComposer: View {
     @Environment(\.dynamicTypeSize) private var textSize
 
     private var canListen: Bool {
-        store.canAsk && store.isSceneActive && !store.isDictationInUse && !store.isMicrophoneRunning
+        store.canAsk && store.isActiveOrAsking && !store.isDictationInUse && !store.isMicrophoneRunning
     }
 
     private var plan: AskPlan? {
@@ -32,7 +32,11 @@ struct AskComposer: View {
                     if store.supportsGuidance { modes }
                     field
                 }
-                if let problem = draft.problem { KitFooter(text: problem) }
+                if draft.failure == .permissionDenied {
+                    RefusedMicrophoneCard()
+                } else if let problem = draft.problem {
+                    KitFooter(text: problem)
+                }
                 if let remoteNotice = store.voiceRemote.notice { KitFooter(text: remoteNotice) }
                 if !draft.isRecording, !store.voiceRemote.isActive {
                     if draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -239,9 +243,12 @@ struct DraftDictation: View {
                 } else {
                     resignFocus()
                     let context = store.askContext
-                    draft.start(with: store.dictationBackend, locale: store.dictationLocale) { [weak store = store] in
+                    let input = AskingDictationInput(store: store, backend: store.dictationBackend)
+                    draft.start(
+                        with: input, locale: store.dictationLocale, keepsWords: true
+                    ) { [weak store = store] in
                         guard let store else { return false }
-                        return allowed() && store.isSceneActive && store.askContext == context
+                        return allowed() && store.isActiveOrAsking && store.askContext == context
                             && !store.isDictationInUse && !store.isMicrophoneRunning
                     }
                 }

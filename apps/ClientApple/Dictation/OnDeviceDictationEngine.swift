@@ -6,6 +6,7 @@ import Synchronization
 enum DictationPermissionStatus: Equatable, Sendable {
     case granted
     case microphoneDenied
+    case left
 }
 
 enum DictationStreamEvent: Equatable, Sendable {
@@ -22,6 +23,7 @@ enum DictationBackendError: Error, Equatable, Sendable {
     case onDeviceAssetUnavailable
     case audioEngineFailed(String)
     case analyzerFailed(String)
+    case ended(DictationCancellationReason)
 
     var userMessage: LocalizedStringResource {
         #if os(macOS)
@@ -31,7 +33,7 @@ enum DictationBackendError: Error, Equatable, Sendable {
             case .cancelled:
                 ""
             case .permissionDenied:
-                "Vetro needs the microphone for dictation. Allow Microphone for Vetro in the Settings app."
+                "Vetro can’t hear you. Allow Microphone in Settings."
             case .unsupportedLocale:
                 "Dictation does not know your language. Choose one in Settings, Keyboard & Trackpad."
             case let .needsDownload(name):
@@ -42,6 +44,8 @@ enum DictationBackendError: Error, Equatable, Sendable {
                 "This device could not use the microphone. Close other apps that record, then try again."
             case .analyzerFailed:
                 "Dictation stopped. Tap the microphone to start again."
+            case let .ended(reason):
+                reason.sentence
             }
         #endif
     }
@@ -62,6 +66,7 @@ protocol DictationInput: Sendable {
 }
 
 protocol OnDeviceDictationBackend: DictationInput {
+    var isMicrophoneUndecided: Bool { get }
     func catalog() async -> DictationCatalog
     func download(
         _ name: String,
@@ -254,6 +259,10 @@ struct SpeechAnalyzerDictationBackend: OnDeviceDictationBackend {
             self.audioSessionCoordinator = audioSessionCoordinator
         }
     #endif
+
+    var isMicrophoneUndecided: Bool {
+        AVAudioApplication.shared.recordPermission == .undetermined
+    }
 
     func requestMicrophonePermission() async -> DictationPermissionStatus {
         switch AVAudioApplication.shared.recordPermission {

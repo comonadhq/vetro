@@ -148,6 +148,7 @@ final class ClientProductivityState {
     }
 
     private(set) var isDictationActive = false
+    var isAskingForMicrophone = false
     @ObservationIgnored var dictationEpoch: UInt64 = 0
     @ObservationIgnored var activeDictationSession: (any DictationTranscribingSession)?
     @ObservationIgnored var dictationStartTask: Task<Void, Never>?
@@ -297,7 +298,9 @@ extension WorkspaceStore {
             clearClipboardPush()
             productivity.activeClipboardSyncGeneration = 0
         } else if !isSceneActive {
-            cancelDictationSynchronously(reason: .backgrounded)
+            if !isMicrophoneQuestionOpen {
+                cancelDictationSynchronously(reason: .backgrounded)
+            }
             productivity.activeClipboardSyncGeneration = 0
         }
         guard connectionState.isConnected, let transport = activeTransport else {

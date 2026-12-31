@@ -98,6 +98,7 @@ extension WorkspaceStore {
             || faceIDLockController.isConfirmingPerson
             || payment.isAtTheStore
             || alerts.isAsking
+            || isMicrophoneQuestionOpen
             || (pairingEntry != nil && firstScreen.isCameraQuestionDue())
     }
 
@@ -111,7 +112,9 @@ extension WorkspaceStore {
         if !preservesLiveOverlay {
             phoneTyping.passwordInput?.clearAndForget()
         }
-        voiceRemote.stopForBoundary()
+        if didEnterBackground || !isMicrophoneQuestionOpen {
+            voiceRemote.stopForBoundary()
+        }
         faceIDLockController.handleSceneWillDeactivateOrBackground(
             isBackground: didEnterBackground,
             isQuestionOpen: isQuestionOpen

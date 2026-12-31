@@ -102,7 +102,8 @@
     "docs/reference/b20-s4-keyboard-gesture-contract.md",
     "docs/reference/leave-field-contract.md",
     "docs/reference/b06-s6-release-security-audit.md",
-    "docs/reference/privacy-level-contract.md"
+    "docs/reference/privacy-level-contract.md",
+    "docs/reference/voice-phone-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -682,7 +683,9 @@
     "apps/ClientAppleTests/PrivacyFrostTests.swift",
     "apps/ClientAppleTests/PrivacyCoverTests.swift",
     "apps/ClientAppleTests/OSSurfaceLaunchCoordinatorTests+Hardening.swift",
-    "apps/ClientAppleTests/PrivacyPasscodeTests.swift"
+    "apps/ClientAppleTests/PrivacyPasscodeTests.swift",
+    "apps/ClientAppleTests/DictationSwitchTests+Microphone.swift",
+    "apps/ClientAppleTests/AskVoiceTests.swift"
   ],
   "links": [
     {
@@ -6929,6 +6932,17 @@
         "applock-passcode-away",
         "applock-passcode-strict",
         "privacy-passcode-choice"
+      ]
+    },
+    {
+      "criterion": "VOICE-ASK-1",
+      "controls": [
+        "voice-question-key",
+        "voice-question-background",
+        "voice-question-refused",
+        "voice-question-ask",
+        "voice-question-companion",
+        "voice-words-companion"
       ]
     }
   ],

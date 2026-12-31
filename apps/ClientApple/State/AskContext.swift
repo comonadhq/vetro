@@ -6,6 +6,10 @@ struct AskContext: Equatable {
     let revision: UInt64?
     let lock: UInt64
     let blocks: Int
+
+    func isSameVisit(as other: Self) -> Bool {
+        session == other.session && lock == other.lock
+    }
 }
 
 extension WorkspaceStore {

@@ -80316,65 +80316,6 @@
         }
       }
     },
-    "Vetro needs the microphone for dictation. Allow Microphone for Vetro in the Settings app." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vetro braucht das Mikrofon zum Diktieren. Erlaube das Mikrofon für Vetro in der App „Einstellungen“."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vetro needs the microphone for dictation. Allow Microphone for Vetro in the Settings app."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vetro necesita el micrófono para el dictado. Permite el micrófono para Vetro en la app Ajustes."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vetro a besoin du micro pour la dictée. Autorisez le micro pour Vetro dans l’app Réglages."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vetro ha bisogno del microfono per la dettatura. Consenti il microfono per Vetro nell’app Impostazioni."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "音声入力にはマイクが必要です。設定アプリでVetroのマイクを許可してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "받아쓰기에 마이크가 필요합니다. 설정 앱에서 Vetro의 마이크를 허용하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Vetro precisa do microfone para o ditado. Permita o Microfone para o Vetro no app Ajustes."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "听写需要使用麦克风。请在“设置”App 中允许 Vetro 使用麦克风。"
-          }
-        }
-      }
-    },
     "Vetro on %@ is too old for this. Update it, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -106139,6 +106080,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tailscale 已停止"
+          }
+        }
+      }
+    },
+    "Vetro can’t hear you. Allow Microphone in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro kann dich nicht hören. Erlaube das Mikrofon in den „Einstellungen“."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro can’t hear you. Allow Microphone in Settings."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro no puede oírte. Permite el micrófono en Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro ne vous entend pas. Autorisez le micro dans Réglages."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro non ti sente. Consenti il microfono in Impostazioni."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetroに声が届きません。「設定」で「マイク」を許可してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro가 음성을 들을 수 없습니다. 설정에서 마이크를 허용하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Vetro não consegue ouvir você. Permita o microfone em Ajustes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro 听不到你的声音。请在“设置”中允许麦克风。"
           }
         }
       }

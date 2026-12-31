@@ -24,7 +24,7 @@ final class ClientVoiceRemote {
     func canRun(on store: WorkspaceStore) -> Bool {
         store.connectionState.isConnected
             && store.canAsk
-            && store.isSceneActive
+            && store.isActiveOrAsking
             && !store.faceIDLockController.shouldBlockVideoFrames
             && !store.isApprovalPromptOpen
             && !store.isApprovalPanelOpen
@@ -45,7 +45,7 @@ final class ClientVoiceRemote {
     func startListening(
         on store: WorkspaceStore,
         guidance: Bool = false,
-        backend: (any DictationInput)? = nil,
+        backend: (any OnDeviceDictationBackend)? = nil,
         dispatch: (@MainActor (String, Bool) -> Void)? = nil
     ) {
         guard canRun(on: store), !isActive else { return }
@@ -61,7 +61,7 @@ final class ClientVoiceRemote {
         draft.clear()
         phase = .listening
         draft.start(
-            with: backend ?? store.dictationBackend,
+            with: AskingDictationInput(store: store, backend: backend ?? store.dictationBackend),
             locale: store.dictationLocale,
             completed: { [weak self, weak store] in
                 guard let self, let store, self.generation == scope.generation else { return }

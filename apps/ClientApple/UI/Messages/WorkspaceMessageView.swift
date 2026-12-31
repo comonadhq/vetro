@@ -20,6 +20,8 @@ struct WorkspaceMessageView: View {
     var closesPage = false
     var sideInset: CGFloat = 12
 
+    @Environment(\.openURL) private var openURL
+
     var body: some View {
         switch kind {
         case .approvalAsks, .approvalWaits, .approvalResult, .fingerStep, .askRuns, .askEnded, .jobAsks, .jobEnded,
@@ -266,6 +268,9 @@ struct WorkspaceMessageView: View {
                     Task { await store.stopDictationBanner() }
                 }
             } else {
+                if store.isMicrophoneRefused {
+                    KitBannerButton(title: "Open Settings") { openVetroSettings(with: openURL) }
+                }
                 KitBannerButton(title: "Dismiss", action: store.dismissDictationBanner)
             }
         }

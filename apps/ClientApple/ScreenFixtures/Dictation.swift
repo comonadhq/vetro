@@ -58,6 +58,8 @@
     }
 
     private struct FixtureDictationBackend: OnDeviceDictationBackend {
+        let isMicrophoneUndecided = false
+
         func requestMicrophonePermission() async -> DictationPermissionStatus {
             .microphoneDenied
         }
