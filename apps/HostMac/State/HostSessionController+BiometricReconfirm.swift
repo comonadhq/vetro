@@ -206,8 +206,8 @@ extension HostSessionController {
             && preparingBiometricReconfirmRequestID == requestID
     }
 
-    private func clearBiometricReconfirmPrepIfCurrent(_ requestID: UUID) {
-        if preparingBiometricReconfirmRequestID == requestID {
+    private func clearBiometricReconfirmPrepIfCurrent(requestID: UUID, sessionID: UUID) {
+        if activeSessionID == sessionID, preparingBiometricReconfirmRequestID == requestID {
             preparingBiometricReconfirmRequestID = nil
             biometricReconfirmPrepTask = nil
         }
@@ -220,8 +220,10 @@ extension HostSessionController {
         on host: HostSessionArbiter
     ) async {
         defer {
-            clearBiometricReconfirmPrepIfCurrent(requestID)
-            cancelledBiometricReconfirmRequestIDs.remove(requestID)
+            clearBiometricReconfirmPrepIfCurrent(requestID: requestID, sessionID: sessionID)
+            if activeSessionID == sessionID {
+                cancelledBiometricReconfirmRequestIDs.remove(requestID)
+            }
         }
         guard isCurrentBiometricReconfirmPrep(requestID: requestID, sessionID: sessionID),
               let negotiated = await host.negotiatedFeatures(for: sessionID),
@@ -234,7 +236,7 @@ extension HostSessionController {
         guard isCurrentBiometricReconfirmPrep(requestID: requestID, sessionID: sessionID) else {
             return
         }
-        if await abortPreparedReconfirmIfCancelled(requestID: requestID, peer: peer) {
+        if await abortPreparedReconfirmIfCancelled(requestID: requestID, sessionID: sessionID, peer: peer) {
             return
         }
         if isPaired, isMacUnlockedForBiometricReconfirm, biometricReconfirm.prompt == nil {
@@ -243,10 +245,10 @@ extension HostSessionController {
         guard isCurrentBiometricReconfirmPrep(requestID: requestID, sessionID: sessionID) else {
             return
         }
-        if await abortPreparedReconfirmIfCancelled(requestID: requestID, peer: peer) {
+        if await abortPreparedReconfirmIfCancelled(requestID: requestID, sessionID: sessionID, peer: peer) {
             return
         }
-        clearBiometricReconfirmPrepIfCurrent(requestID)
+        clearBiometricReconfirmPrepIfCurrent(requestID: requestID, sessionID: sessionID)
         await finishPreparedBiometricReconfirm(
             BiometricReconfirmPrompt(
                 requestID: requestID,
@@ -260,11 +262,15 @@ extension HostSessionController {
         )
     }
 
-    private func abortPreparedReconfirmIfCancelled(requestID: UUID, peer: SessionPeer) async -> Bool {
-        guard cancelledBiometricReconfirmRequestIDs.contains(requestID) else {
+    private func abortPreparedReconfirmIfCancelled(
+        requestID: UUID,
+        sessionID: UUID,
+        peer: SessionPeer
+    ) async -> Bool {
+        guard activeSessionID == sessionID, cancelledBiometricReconfirmRequestIDs.contains(requestID) else {
             return false
         }
-        clearBiometricReconfirmPrepIfCurrent(requestID)
+        clearBiometricReconfirmPrepIfCurrent(requestID: requestID, sessionID: sessionID)
         await restoreRemoteControlAfterBiometricConfirmationIfClosed()
         await recordBiometricReconfirmAudit(.cancelled, requestID: requestID, peer: peer)
         return true
@@ -290,7 +296,7 @@ extension HostSessionController {
             }
             scheduleBiometricReconfirmExpiry(for: prompt.requestID)
         case let .refused(status):
-            clearBiometricReconfirmPrepIfCurrent(incoming.requestID)
+            clearBiometricReconfirmPrepIfCurrent(requestID: incoming.requestID, sessionID: incoming.sessionID)
             await restoreRemoteControlAfterBiometricConfirmationIfClosed()
             await recordBiometricReconfirmAudit(.status(status), requestID: incoming.requestID, peer: peer)
             await sendControl(
