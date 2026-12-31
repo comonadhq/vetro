@@ -64,6 +64,10 @@ extension DesktopAsk {
                     )
                 }
             },
+            ended: { [weak self, weak mac] _ in
+                guard let self, let mac, self.talk.isOn, self.hasLeftEar(on: mac) else { return }
+                self.dropWords()
+            },
             transcript: { [weak self, weak mac] words, isFinal in
                 guard let self, let mac else { return words }
                 return self.filterIncomingTranscript(words, isFinal: isFinal, on: mac)

@@ -5529,7 +5529,8 @@
         "desktop-end-app",
         "desktop-end-dictation",
         "desktop-end-time",
-        "desktop-end-old"
+        "desktop-end-old",
+        "desktop-end-late"
       ]
     },
     {

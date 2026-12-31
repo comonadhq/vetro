@@ -101,5 +101,6 @@ extension DesktopAsk {
         talk.ear.cancel()
         talk.ear.text = ""
         talk.heard = ""
+        talk.clearGrounding()
     }
 }

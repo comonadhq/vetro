@@ -132,6 +132,29 @@ struct DesktopVoiceEndTests {
         try await suite.waitUntil { desktop.talk.notice == nil }
     }
 
+    @Test("A change of the app while a sentence ends asks for it again [control:desktop-end-late]")
+    func changedAppAtTheEnd() async throws {
+        let mac = try makeMac()
+        mac.ask.services.preferences.pointing = true
+        let desktop = mac.ask.services.desktop
+        defer { desktop.endTalk() }
+        desktop.talk.pointerProvider = { (GroundingPoint(x: 120, y: 110), .now) }
+        try await listen(on: mac)
+        let first = try #require(backend.latestSession)
+        first.holdFinish()
+        first.emit(.finalized("Click this"))
+        try await suite.waitUntil { desktop.talk.ear.phase == .finishing }
+        #expect(desktop.talk.frozenTarget != nil)
+        suite.front.front = try FrontApp(
+            processID: 77,
+            app: MenuApp(bundleID: FrontmostAppBundleID("com.example.other"), name: "Other"),
+            opensWebPages: false
+        )
+        first.releaseFinish()
+        try await suite.waitUntil { backend.latestSession !== first && desktop.talk.ear.phase == .listening }
+        #expect(desktop.talk.notice == .sayAgain && desktop.talk.frozenTarget == nil && desktop.phase == .idle)
+    }
+
     @Test("Dictation says that the app changed [control:desktop-end-dictation]", arguments: [
         DesktopPreferences.Listening.tap, .hold, .pause, .wake, .continuous
     ])
