@@ -270,11 +270,10 @@ final class SystemMacPromptInspector: MacPromptInspecting {
         try? await Task.sleep(for: Self.hidHoldDuration)
         do {
             try virtualMouse.send(RelativeMouseReport.encode(.neutral))
-            return true
         } catch {
             virtualMouse.close()
-            return false
         }
+        return true
     }
 }
 
