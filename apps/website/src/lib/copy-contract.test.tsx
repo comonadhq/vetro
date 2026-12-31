@@ -10,6 +10,8 @@ import NotFound from "@/app/not-found";
 import MacDownloadPage from "@/app/mac/page";
 import PrivacyLayout from "@/app/privacy/layout";
 import PrivacyPolicyPage, { metadata as privacyPageMetadata } from "@/app/privacy/page";
+import SupportLayout from "@/app/support/layout";
+import SupportPage, { metadata as supportPageMetadata } from "@/app/support/page";
 import { GuideArticle } from "@/components/guide-article";
 import { DownloadBand } from "@/components/home/download-band";
 import { Hero } from "@/components/home/hero";
@@ -45,6 +47,7 @@ import {
 import { fact, releaseGuide, releaseRuns, releaseText } from "@/lib/release-copy";
 import { plainText } from "@/lib/rich-text";
 import { privacyPolicy } from "@/lib/privacy-policy";
+import { support } from "@/lib/support";
 import { dmgUrl, releasePageUrl, site } from "@/lib/site";
 import { publicRelease } from "@/lib/test-release";
 import sitemap from "@/app/sitemap";
@@ -651,6 +654,27 @@ test("the privacy page, which the App Store app opens, links no home page, no gu
   for (const other of otherPages) {
     assert.match(renderToStaticMarkup(other), /Source on GitHub/);
   }
+});
+
+test("the support page, which the App Store opens, gives a contact and short answers with no source and no self-build [control:site-support-page]", () => {
+  const page = renderToStaticMarkup(
+    <SupportLayout>
+      <SupportPage />
+    </SupportLayout>,
+  );
+  const links = [...page.matchAll(/href="([^"]+)"/g)].map((match) => match[1] ?? "");
+  assert.ok(links.includes(`mailto:${site.supportEmail}`));
+  assert.deepEqual(links.filter((href) => /guides|github|build|#code/.test(href)), []);
+  assert.deepEqual(links.filter((href) => href.startsWith("/")), ["/mac", "/privacy"]);
+  assert.match(visibleText(page), /Comonad Limited/);
+  assert.equal(support.answers.length, 6);
+  for (const answer of support.answers) {
+    assert.match(visibleText(page), new RegExp(answer.question.replace("?", "\\?")));
+  }
+  assert.equal(supportPageMetadata.alternates?.canonical, `${site.url}/support`);
+  assert.ok(sitemap().some((entry) => entry.url === `${site.url}/support`));
+  assert.match(renderToStaticMarkup(<SiteFooter />), /href="\/support"/);
+  assert.match(llmsTxt(release), new RegExp(`${site.url.replaceAll(".", "\\.")}/support`));
 });
 
 test("the short address downloads Vetro on a Mac and shows itself on each other device [control:site-mac-address]", () => {

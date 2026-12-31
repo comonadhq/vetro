@@ -6779,6 +6779,12 @@
       "controls": [
         "wl-print-and-motion"
       ]
+    },
+    {
+      "criterion": "SITE-SUPPORT-1",
+      "controls": [
+        "site-support-page"
+      ]
     }
   ],
   "exemptions": []

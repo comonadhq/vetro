@@ -10,7 +10,7 @@ The plan in `docs/plans/vetro-v1/B06.md` records the decisions of this block.
 - `Terms of Use` opens the standard Apple EULA at `https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`.
 - `Privacy Policy` opens `https://vetro.comonad.co.uk/privacy`.
 - `apps/ClientApple/UI/PersonalUpgradeSheetView.swift` places both legal links below the price rows and above `Restore Purchases`.
-- `apps/ClientApple/UI/Settings/SecuritySettingsView.swift` shows a `Legal` section with `Privacy Policy`.
+- `apps/ClientApple/UI/Settings/PrivacySettingsView.swift` shows a `Legal` section with `Privacy Policy`.
 - `apps/ClientApple/UI/Settings/PlanSettingsView.swift` shows a `Legal` section with `Terms of Use` and `Privacy Policy`.
 - A search for `Legal`, `Privacy Policy` or `Terms of Use` finds `VetroFunction.legalTexts`, which opens the `Legal` section of `Plan` (`apps/ClientApple/UI/Functions/VetroFunction+Device.swift`).
 - `apps/ClientApple/Localizable.xcstrings` translates `Legal`, `Terms of Use`, and `Privacy Policy` into all 9 Client languages with zero URLs in the catalog.
@@ -24,10 +24,17 @@ The plan in `docs/plans/vetro-v1/B06.md` records the decisions of this block.
 - `apps/website/src/app/sitemap.ts`, `apps/website/src/components/site-footer.tsx`, and `apps/website/src/lib/llms.ts` link to `/privacy`.
 - Owner legal approval is required before `#76` merges or publishes.
 
+## Website support page
+
+- `/support` gives a contact address, six short answers and the name of the company (`apps/website/src/lib/support.ts`). App Store Connect needs this address, because Guideline 1.5 asks for an easy way to write to us.
+- The page has the plain frame of `/privacy`. It links no home page, no guide, no source and no self-build (Guideline 3.1.1).
+- The sitemap, the footer and `llms.txt` link to it.
+
 ## Acceptance criteria
 
-- The Client upgrade sheet, Security settings, and Plan settings expose localized `Terms of Use` and `Privacy Policy` links with exact URLs [criterion:CLIENT-LEGAL-LINKS-1].
+- The Client upgrade sheet, Privacy settings, and Plan settings expose localized `Terms of Use` and `Privacy Policy` links with exact URLs [criterion:CLIENT-LEGAL-LINKS-1].
 - The website serves `/privacy`, lists it in the sitemap, footer, and `llms.txt`, and waits for owner legal approval [criterion:SITE-PRIVACY-POLICY-1].
+- The website serves `/support` with a contact and short answers, and with no link to the source or a self-build [criterion:SITE-SUPPORT-1].
 
 ## Controls
 
@@ -38,6 +45,7 @@ The plan in `docs/plans/vetro-v1/B06.md` records the decisions of this block.
 | CLIENT-LEGAL-LINKS-1 | `client-legal-links-laws` | `apps/ClientAppleTests/ClientLegalLinksTests.swift` | "Legal links stay unconditional in Release builds and obey resolver laws" |
 | CLIENT-LEGAL-LINKS-1 | `client-legal-links-ui` | `apps/ClientAppleUITests/LegalLinksUITests.swift` | "testUpgradeSheetOpensTermsOfUseAndPrivacyPolicy" |
 | SITE-PRIVACY-POLICY-1 | `site-privacy-policy` | `apps/website/src/lib/copy-contract.test.tsx` | "the website exposes the privacy policy in sitemap, footer, and llms" |
+| SITE-SUPPORT-1 | `site-support-page` | `apps/website/src/lib/copy-contract.test.tsx` | "the support page, which the App Store opens, gives a contact and short answers with no source and no self-build" |
 
 ## Formal model
 
