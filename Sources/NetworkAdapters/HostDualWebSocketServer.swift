@@ -461,7 +461,7 @@ extension HostDualWebSocketServer {
             unauthenticatedConnectionIDs.remove(connectionID)
             await arbiter.runActiveSessionLoop(session: session, on: controlChannel)
             await cleanupSessionMedia(sessionID: session.sessionID)
-        case .answered:
+        case .wordLine, .answered:
             await controlChannel.close()
         }
     }

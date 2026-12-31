@@ -7,6 +7,7 @@ public enum HandshakeWireMode: UInt8, Equatable, Sendable {
     case probe = 0x03
     case powerAction = 0x04
     case status = 0x05
+    case wordLine = 0x06
 
     var noisePattern: NoisePattern {
         self == .pairing ? .ikPSK2 : .ik
@@ -22,6 +23,8 @@ public enum HandshakeWireMode: UInt8, Equatable, Sendable {
             Data("vetro-probe-v1".utf8)
         case .status:
             Data("vetro-status-v1".utf8)
+        case .wordLine:
+            Data("vetro-words-v1".utf8)
         }
     }
 
@@ -33,7 +36,7 @@ public enum HandshakeWireMode: UInt8, Equatable, Sendable {
             guard clientPayload.isEmpty || clientPayload == sealedKind else {
                 throw .noise(.authenticationFailed)
             }
-        case .status:
+        case .status, .wordLine:
             guard clientPayload == sealedKind else {
                 throw .noise(.authenticationFailed)
             }

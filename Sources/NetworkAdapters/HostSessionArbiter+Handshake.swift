@@ -5,6 +5,7 @@ import TransportCore
 
 enum AuthenticatedPeer: Sendable {
     case session(AuthenticatedPeerSession)
+    case wordLine(UUID)
     case answered
 }
 
@@ -62,6 +63,12 @@ extension HostSessionArbiter {
         case let .status(noiseMessage1):
             try await authenticateStatusPeer(noiseMessage1: noiseMessage1, routeContext: routeContext, on: channel)
             return .answered
+        case let .wordLine(noiseMessage1):
+            return try await .wordLine(authenticateWordLinePeer(
+                noiseMessage1: noiseMessage1,
+                routeContext: routeContext,
+                on: channel
+            ))
         }
     }
 

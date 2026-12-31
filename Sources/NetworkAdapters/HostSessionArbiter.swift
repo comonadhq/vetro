@@ -285,6 +285,7 @@ public actor HostSessionArbiter {
     var sessionEventHandler: SessionEventHandler?
     var powerActionHandler: PowerActionHandler?
     var statusHandler: StatusHandler?
+    var wordLines = HostWordLines()
     var pairingRollbackObserver: (@Sendable (NoisePublicKey) async -> Void)?
     var revokeWaitObserver: (@Sendable (NoisePublicKey) async -> Void)?
 
@@ -486,14 +487,5 @@ public actor HostSessionArbiter {
             await invalidateListener(listenerID)
         }
         await endPairing()
-    }
-}
-
-public extension HostSessionArbiter {
-    func negotiatedFeatures(for sessionID: UUID) -> ProtocolFeatureSet? {
-        guard let active = activeConnection, active.id == sessionID else {
-            return nil
-        }
-        return active.stateMachine.negotiatedFeatures
     }
 }

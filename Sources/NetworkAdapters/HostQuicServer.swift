@@ -361,6 +361,8 @@ extension HostQuicServer {
         switch authenticated.peer {
         case let .session(session):
             await arbiter.runActiveSessionLoop(session: session, on: authenticated.channel)
+        case let .wordLine(id):
+            await arbiter.runWordLine(id)
         case .answered:
             await authenticated.channel.close()
         }

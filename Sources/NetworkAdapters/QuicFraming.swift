@@ -84,6 +84,9 @@ public actor QuicStreamChannel {
         case .status:
             let limit = HandshakeClientMessage.maxStatusNoiseMessage1Bytes
             return try await .status(noiseMessage1: readHandshakeNoiseMessage1(maxBytes: limit))
+        case .wordLine:
+            let limit = HandshakeClientMessage.maxWordLineNoiseMessage1Bytes
+            return try await .wordLine(noiseMessage1: readHandshakeNoiseMessage1(maxBytes: limit))
         }
     }
 

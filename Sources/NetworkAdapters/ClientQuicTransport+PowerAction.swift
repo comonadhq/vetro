@@ -171,7 +171,7 @@ extension ClientQuicTransport {
         }
     }
 
-    private func openIsolatedPowerStreamChannel(
+    func openIsolatedPowerStreamChannel(
         to endpoint: NWEndpoint,
         lifetime: CompositeSocketLifetime
     ) async throws(NetworkAdapterError) -> QuicStreamChannel {
@@ -197,7 +197,7 @@ extension ClientQuicTransport {
         return streamChannel
     }
 
-    private func completeShortHandshake(
+    func completeShortHandshake(
         _ mode: ShortRequestMode,
         hostPublicKey: NoisePublicKey,
         on streamChannel: QuicStreamChannel
@@ -231,7 +231,7 @@ extension ClientQuicTransport {
         return session
     }
 
-    private func checkOlderHostQuickPowerSupport(
+    func checkOlderHostQuickPowerSupport(
         endpoint: NWEndpoint,
         hostPublicKey: NoisePublicKey,
         deadline: ContinuousClock.Instant
