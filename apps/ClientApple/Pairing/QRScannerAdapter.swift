@@ -126,6 +126,9 @@ struct QRScannerAdapter: Sendable {
         let biometricBinding: PairingBiometricBinding
         if let enroll = context.enrollBiometricToken {
             didEnrollToken = enroll(hostPublicKeyHex)
+            if !didEnrollToken {
+                context.deleteBiometricToken?(hostPublicKeyHex)
+            }
             biometricBinding = didEnrollToken ? .currentSetToken(stateHash: context.biometricState) : .none
         } else {
             didEnrollToken = false
