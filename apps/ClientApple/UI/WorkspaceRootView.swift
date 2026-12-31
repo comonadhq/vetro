@@ -93,7 +93,14 @@ struct WorkspaceRootView: View {
             #if DEBUG
                 if showPrivacySnapshotSentinel {
                     Color(red: 1, green: 0, blue: 0)
+                        .overlay(alignment: .top) {
+                            Text(verbatim: "PIN 4821")
+                                .font(.system(size: 64, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(.top, 180)
+                        }
                         .ignoresSafeArea()
+                        .accessibilityElement(children: .ignore)
                         .accessibilityIdentifier("vetro.privacySnapshotSentinel")
                 }
             #endif

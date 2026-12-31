@@ -50,12 +50,12 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `tailnet-sign-in` | P5 | A name card, the approval reach card, a progress line and one primary button. |
 | Client | `display-focus` | P1, P3 | Grouped cards for Vetro Display, the displays and the Focus Window rows. |
 | Client | `cloudflare-access` | P3 | Grouped cards with short titles and footnotes. |
-| Client | `privacy-lock` | P1 | The Vetro mark, one title and one glass Unlock button. |
+| Client | `privacy-lock` | P1 | The blurred screen with a small card: one title, one line and one button. |
 | Client | `settings` | P1 | Grouped Settings cards with glyph tiles, values, and close button. |
 | Client | `settings-general` | P1 | The General page with Appearance options for System, Light and Dark. |
 | Client | `settings-start` | P1 | The Start page with its sentence and three choices. |
 | Client | `settings-keyboard-trackpad` | P3 | The Keyboard and Trackpad page with Arrange Keys and Gestures. |
-| Client | `settings-security` | P1 | The Security page with the App Lock switch and session protection rows. |
+| Client | `settings-privacy` | P1 | The Privacy page with the three levels. |
 | Client | `settings-plan` | P1 | The Plan page with the current plan, See Prices and the legal links. |
 | Client | `settings-diagnostics` | P3 | The Diagnostics page with build mode, protocol, session, Input Check and video decoder rows. |
 | Client | `settings-about` | P1 | The About page with version, build mode and open-source licenses, with 0 web addresses. |
@@ -130,7 +130,7 @@ The references are input only. This document uses a neutral key for each referen
 - Pair Mac opens on the scanner. "Enter Details Instead" opens the manual page (`apps/ClientApple/UI/PairingSheetView.swift`).
 - `QRCameraScannerView.manualEntryButtonTitle` holds that button title. The camera texts name the same button (`apps/ClientApple/Pairing/QRCameraScannerView.swift`).
 - The tailnet sign-in, Windows and Cloudflare Sign-In sheets use the kit cards (`apps/ClientApple/UI/`).
-- `PrivacyLockOverlayView` shows the Vetro mark, one title and a glass Unlock button (`apps/ClientApple/UI/PrivacyLockOverlayView.swift`).
+- `PrivacyLockOverlayView` shows the blurred screen. After a failed check, a small card has one title, one line and one button (`apps/ClientApple/UI/PrivacyLockOverlayView.swift`). The Vetro mark shows only at a cold launch, when there is no screen to blur.
 - Each message on the Mac picture is a `KitBanner`: rounded glass, all lines of its text and buttons of 44 points. Only the live text of a dictation stops at 2 lines (`apps/ClientApple/UI/Kit/KitBanner.swift`).
 - A reconnection has a card on the first screen, so nothing covers Settings and Add Mac (`apps/ClientApple/UI/ReconnectionCardView.swift`).
 

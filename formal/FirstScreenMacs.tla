@@ -67,8 +67,15 @@ EndSession(word) ==
     /\ lastWord' = word
     /\ UNCHANGED <<active, appLock, locked, cover, checking, prompt>>
 
-LeaveTheApp ==
+HideTheApp ==
     /\ active
+    /\ active' = FALSE
+    /\ cover' = TRUE
+    /\ checking' = FALSE
+    /\ UNCHANGED <<appLock, locked, session, screenOn, fact, age, lastWord, prompt>>
+
+LeaveTheApp ==
+    /\ ~prompt
     /\ active' = FALSE
     /\ cover' = TRUE
     /\ locked' = appLock
@@ -82,6 +89,16 @@ ReturnToTheApp ==
     /\ active' = TRUE
     /\ cover' = locked
     /\ UNCHANGED <<appLock, locked, session, screenOn, fact, age, checking, lastWord, prompt>>
+
+ReturnAfterALongInterruption ==
+    /\ ~active
+    /\ ~prompt
+    /\ appLock
+    /\ active' = TRUE
+    /\ locked' = TRUE
+    /\ cover' = TRUE
+    /\ screenOn' = FALSE
+    /\ UNCHANGED <<appLock, session, fact, age, checking, lastWord, prompt>>
 
 StartPrompt ==
     /\ active
@@ -138,8 +155,10 @@ EndCheck(answers) ==
 Next ==
     \/ Connect
     \/ \E word \in {"closed", "sleeps", "lost"} : EndSession(word)
+    \/ HideTheApp
     \/ LeaveTheApp
     \/ ReturnToTheApp
+    \/ ReturnAfterALongInterruption
     \/ StartPrompt
     \/ ApprovePrompt
     \/ LeaveDuringPrompt
@@ -153,6 +172,8 @@ Spec == Init /\ [][Next]_vars
 TheAppSwitcherShowsNoMac == (~active /\ ~prompt) => cover
 
 TheScreenStaysOnOnlyForThePicture == screenOn = (session /\ ~locked)
+
+AnInterruptionKeepsTheLockOpen == [][HideTheApp => locked' = locked]_vars
 
 AHiddenScreenChecksNothing == checking => active
 

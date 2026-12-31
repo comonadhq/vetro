@@ -131,13 +131,13 @@ export const guideScreens = {
     "Confirm the app and location before you move its bundle to Trash.",
   ),
   security: screen(
-    "client-settings-security", 750, 1631,
-    "Security settings in Vetro with Face ID Lock on and Noise IKpsk2 under Session Protection",
-    "Turn on Face ID Lock in Settings → Security. Vetro uses Touch ID on supported devices.",
+    "client-settings-privacy", 750, 1631,
+    "Privacy settings in Vetro with the levels Relaxed, Private and Strict",
+    "Choose Relaxed, Private or Strict in Settings → Privacy.",
   ),
   privacy: screen(
     "client-privacy-lock", 750, 1631,
-    "Vetro Locked screen with an Unlock with Face ID button and the desktop preview hidden",
+    "A blurred Vetro screen with an Unlock with Face ID button",
     "Unlock Vetro with device biometrics to see your Mac again.",
   ),
 } as const;

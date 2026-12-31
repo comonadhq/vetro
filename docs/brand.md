@@ -2,6 +2,7 @@
 
 Vetro means glass in Italian.
 The visual language bends light rather than blurring what sits behind it.
+Blur has one job. It hides a Mac while nobody looks at it (ADR 0034).
 Every surface stays clear in the face, displaces what sits behind it, and shows colour only at a cut edge.
 
 ## Vetro mark

@@ -29,7 +29,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - `ApprovalInbox` holds the request that shows. A new request waits behind an open panel. It takes the place of a result that shows only in the strip.
 - The phone counts from the arrival of the request, and it stops 2 seconds earlier than the seconds in the request. A request that needed longer on its way shows too much time.
 - The Mac decides. When it ends the request first, the phone shows that end at once.
-- Approve starts `MacUnlockBiometricAuthenticator.checkPerson(reason:)`. Only a match sends `approved`.
+- The first Approve of a visit starts `MacUnlockBiometricAuthenticator.checkPerson(reason:)`, and only a match sends `approved`. The next ones in the same visit send it with one tap. With Strict, each Approve starts a check. With Never, a tap sends it while the biometrics of the Pairing are the same (ADR 0034).
 - The phone changes to "waits for the Mac" just before the send. From then on, only the Mac or a lost Session ends the request.
 - One Face ID prompt runs at a time. An approval does not start during an unlock of the Mac, and an unlock does not start during an approval.
 - The prompt makes the app inactive. Vetro does not cover the request or lock itself in that time, as for the unlock of the Mac.
@@ -71,7 +71,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - Given a denial, a wrong answer or no answer, then the Mac acts 0 times and tells the phone the end [criterion:APPROVE-3].
 - Given that the time, the Session, the Pairing or the right ends before the action, then the Mac acts 0 times [criterion:APPROVE-4].
 - Given an action, then the log has a line before it. Each line holds the kind, the result and the phone, and no other text [criterion:APPROVE-5].
-- Given a tap on Approve, then only a fresh match with the biometrics of the Pairing sends it, on iPhone and iPad [criterion:APPROVE-6].
+- Given a tap on Approve, then only a match of this visit with the biometrics of the Pairing sends it, on iPhone and iPad. With Strict, only a fresh match does [criterion:APPROVE-6].
 - Given a request on the screen, then no other request takes its place. The phone never says more than it knows about the result [criterion:APPROVE-7].
 - Given the settings of the Mac, then the owner sends a test and reads its result, or reads why no phone can answer [criterion:APPROVE-8].
 - Given a request on the phone, then an answer is possible only in the panel that Review opens, beside the picture [criterion:APPROVE-9].

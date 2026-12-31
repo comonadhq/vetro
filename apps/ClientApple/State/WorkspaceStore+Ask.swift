@@ -26,7 +26,6 @@ struct ClientAsk {
     var signTask: Task<Void, Never>?
     var checkTask: Task<Void, Never>?
     var isCheckingPerson = false
-    var promptToken: UUID?
     var pictureRevision: UInt64?
     var isStepApproved = false
     var rest = TapRest()
@@ -158,7 +157,6 @@ extension WorkspaceStore {
         let hostPublicKeyHex = activeConnectedHostPublicKeyHex
         let binding = activePairingBiometricBinding
         ask.isCheckingPerson = true
-        ask.promptToken = faceIDLockController.beginExternalBiometricPrompt()
         ask.checkTask = Task { @MainActor [weak self] in
             let reason = String(localized: "Let Vetro look at the screen of \(macName)")
             guard let outcome = await self?.macUnlockAuthenticator.checkPerson(
@@ -354,11 +352,9 @@ extension WorkspaceStore {
     }
 
     private func endAskCheck(ownerApproved: Bool) {
-        let token = ask.promptToken
-        ask.promptToken = nil
         ask.checkTask = nil
         ask.isCheckingPerson = false
-        endBiometricPrompt(token, ownerApproved: ownerApproved)
+        endBiometricPrompt(ownerApproved: ownerApproved)
     }
 
     private func sendAskStart(_ text: AskText, macName: String, checkedAt: ContinuousClock.Instant?) async {

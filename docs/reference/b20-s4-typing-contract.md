@@ -152,7 +152,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 | FOCUS-KEYBOARD-1 | `auto-keyboard-dictation`, `auto-keyboard-language-change`, `auto-keyboard-late-picture`, `auto-keyboard-late-answer`, `auto-keyboard-reconnect`, `auto-keyboard-reconnect-waiting`, `auto-keyboard-reconnect-no-field` | `apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift` |
 | FOCUS-KEYBOARD-2 | `keyboard-follow-closed` | `apps/ClientAppleTests/KeyboardFollowTests.swift` |
 | FOCUS-KEYBOARD-2 | `auto-keyboard-closed-by-hand` | `apps/ClientAppleTests/AutomaticKeyboardTests.swift` |
-| FOCUS-KEYBOARD-3 | `host-text-focus-password`, `host-text-focus-after-block`, `host-text-focus-late-end` | `apps/HostMacTests/HostTextFocusTests.swift` |
+| FOCUS-KEYBOARD-3 | `host-text-focus-password`, `host-text-focus-password-legacy`, `host-text-focus-after-block`, `host-text-focus-late-end` | `apps/HostMacTests/HostTextFocusTests.swift` |
 | FOCUS-KEYBOARD-3 | `auto-keyboard-off`, `auto-keyboard-refused`, `auto-keyboard-after-hardware`, `auto-keyboard-old-field` | `apps/ClientAppleTests/AutomaticKeyboardTests.swift` |
 | FOCUS-KEYBOARD-3 | `auto-keyboard-new-connection` | `apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift` |
 | TYPE-PLACE-1 | `phone-keyboard-split-place`, `phone-keyboard-ipad-sides`, `phone-keyboard-full-place`, `phone-keyboard-display-size`, `phone-keyboard-book`, `phone-keyboard-side-inset`, `phone-keyboard-shortcut-bar`, `phone-keyboard-card-place` | `apps/ClientAppleTests/FoldablePoseLayoutTests+PhoneKeyboard.swift` |

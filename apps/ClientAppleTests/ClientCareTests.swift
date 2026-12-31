@@ -167,7 +167,7 @@ struct ClientCareTests {
             #expect(lockController.enableLock())
         }
         let end = Task {
-            planEnds ? await store.refreshEntitlement() : await store.handleScenePhaseChange(.inactive)
+            planEnds ? await store.refreshEntitlement() : await store.handleScenePhaseChange(.background)
         }
         try await waitUntilCareCondition { !store.canControlHostCare && store.activeCareSheet == nil }
         await transport.releaseHeldSend()

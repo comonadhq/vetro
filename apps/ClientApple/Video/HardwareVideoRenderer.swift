@@ -193,9 +193,14 @@ final class HardwareVideoRenderer {
         recoveryState = .awaitingKeyframe
     }
 
+    var isWaitingForPicture: Bool {
+        renderedFrameCount > 0 && presentedSurfaceRevision == nil && !surfaceAuthoritativelyUnavailable
+    }
+
     func blankForPrivacy() {
         sink.flushAndRemoveDisplayedImage()
         converter.reset()
+        hasRenderedFrame = false
         presentedSurfaceRevision = nil
         pendingSurfaceRevision = nil
         recoveryState = .awaitingKeyframe

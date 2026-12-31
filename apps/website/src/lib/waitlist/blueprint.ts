@@ -228,7 +228,7 @@ function buildSteps(choices: PlateChoices, release: MacRelease): readonly PlateS
       {
         title: "Enable Claude Code command approvals",
         detail:
-          "In Vetro for Mac Settings, enable the official Claude Code PermissionRequest hook. While your session is connected, review each Bash command and folder on your phone, scroll to the end, and approve once with fresh Face ID or Touch ID. No answer in two minutes denies the command.",
+          "In Vetro for Mac Settings, enable the official Claude Code PermissionRequest hook. While your session is connected, review each Bash command and folder on your phone, scroll to the end, and approve it with Face ID or Touch ID. No answer in two minutes denies the command.",
       },
       {
         title: "Turn on Mac voice (Vetro 1.0)",

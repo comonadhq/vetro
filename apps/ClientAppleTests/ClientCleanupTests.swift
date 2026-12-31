@@ -239,7 +239,7 @@ struct ClientCleanupLockTests {
         }
         let clean = Task { await store.cleanUp(selection) }
         try await phone.wait { $0.isCleaning }
-        let lock = store.applyScenePhaseChangeSynchronously(.inactive)
+        let lock = store.applyScenePhaseChangeSynchronously(.background)
         await phone.transport.releaseHeldSend()
         await first.value
         await clean.value
@@ -264,7 +264,7 @@ struct ClientCleanupLockTests {
         }
         let stop = Task { await store.stopCleanup() }
         try await waitForClientCondition(timeout: .seconds(10), label: "the Stop") { store.cleanup.isStopping }
-        let lock = store.applyScenePhaseChangeSynchronously(.inactive)
+        let lock = store.applyScenePhaseChangeSynchronously(.background)
         await phone.transport.releaseHeldSend()
         await first.value
         await stop.value

@@ -178,8 +178,9 @@ struct StartTests {
         #expect(await phone.store.unlockWithFaceID())
         phone.store.failoverTargetHost = phone.studio
         await phone.store.handleScenePhaseChange(.inactive)
-        #expect(phone.store.failoverTargetHost == nil)
+        #expect(phone.store.failoverTargetHost != nil)
         await phone.store.handleScenePhaseChange(.background)
+        #expect(phone.store.failoverTargetHost == nil)
         await phone.store.handleScenePhaseChange(.background)
         #expect(StartPreference.leftOpenMac(in: phone.defaults) == phone.studio.publicKeyHex)
     }

@@ -3,6 +3,7 @@ import Foundation
 struct PaymentFlow {
     var subscription: SubscriptionRecord?
     var isBuying = false
+    var isAtTheStore = false
     var purchaseMessage: LocalizedStringResource?
     var restoreMessage: LocalizedStringResource?
     var renewalCheck: Task<Void, Never>?
@@ -108,7 +109,9 @@ extension WorkspaceStore {
         payment.purchaseMessage = nil
         payment.restoreMessage = nil
         payment.isBuying = true
+        payment.isAtTheStore = true
         let outcome = await entitlementAdapter.purchase(productID: productID)
+        payment.isAtTheStore = false
         await refreshEntitlement()
         await loadSubscription()
         payment.isBuying = false

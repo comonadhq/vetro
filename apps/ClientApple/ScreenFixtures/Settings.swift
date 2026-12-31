@@ -9,7 +9,8 @@
         case general
         case start
         case keyboardTrackpad
-        case security
+        case privacy
+        case privacyCustom
         case plan
         case diagnostics
         case about
@@ -58,7 +59,7 @@
             case .general: .general
             case .start: .start
             case .keyboardTrackpad: .keyboardTrackpad
-            case .security: .security
+            case .privacy, .privacyCustom: .privacy
             case .plan: .plan
             case .diagnostics: .diagnostics
             case .about, .notices: .about
@@ -103,8 +104,8 @@
                 authPort: FixedBiometryFixturePort(biometry: .faceID),
                 preferences: preferences
             )
-            if fixture == .security || fixture == .root {
-                lockController.enableLock()
+            if fixture == .privacyCustom {
+                lockController.saveLockEnabled(true)
             }
             let mode: EntitlementMode = fixture == .plan || fixture == .root ? .storeKitManaged : .selfBuilt
             let store = WorkspaceStore(
@@ -126,6 +127,9 @@
             store.deviceGroups = [("home", "Home"), ("work", "Work"), ("servers", "Servers")].map {
                 DeviceGroup(id: $0.0, name: $0.1, createdAtUnixSeconds: 1_796_558_400)
             }
+            if fixture == .privacyCustom {
+                store.privacy.cover = .plain
+            }
             if fixture == .diagnostics {
                 let display = DisplayDescriptor(
                     id: 1,
@@ -143,6 +147,7 @@
 
     struct FixedBiometryFixturePort: BiometricAuthPort {
         let biometry: LAContextBiometryType
+        var outcome = BiometricAuthOutcome.authenticated
 
         func biometryType() -> LAContextBiometryType {
             biometry
@@ -153,7 +158,7 @@
         }
 
         func authenticate(reason _: String) async -> BiometricAuthOutcome {
-            .authenticated
+            outcome
         }
     }
 #endif

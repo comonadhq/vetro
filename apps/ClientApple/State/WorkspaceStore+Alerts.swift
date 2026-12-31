@@ -43,6 +43,7 @@ struct ClientAlerts {
     var receiver: any ApprovalAlertReceiving
     var isDenied = false
     var isUnavailable = false
+    var isAsking = false
     var timeToArrive = Duration.seconds(3)
     var awaited: (mac: PairedHostRecord, alert: ApprovalAlert)?
     var pendingAlertAction: PendingAlertAction?

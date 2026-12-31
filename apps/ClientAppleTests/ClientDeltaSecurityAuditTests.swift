@@ -209,8 +209,6 @@ struct ClientDeltaSecurityAuditTests {
         #expect(!store.keepsLiveScreenDuringTransientInactive)
 
         store.passwordFillState.isAuthenticating = true
-        let promptToken = store.faceIDLockController.beginExternalBiometricPrompt()
-        store.passwordFillRuntime.externalPromptToken = promptToken
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
             window.rootViewController = UIViewController()
             window.makeKeyAndVisible()

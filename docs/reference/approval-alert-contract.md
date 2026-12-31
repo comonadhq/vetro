@@ -44,7 +44,7 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 - The clocks of the two devices can differ. The phone connects also after the end time of the record, up to 5 minutes later.
 - If the Mac sends no request and no active prompt within 3 seconds after connection, a banner says the request is over. A tap that did not connect in time says nothing later.
 - The phone never waits for the alert service before it connects.
-- Settings, Security has the switch, and it keeps its position. A new Pairing gets alerts too.
+- Settings, Privacy has the switch, and it keeps its position. A new Pairing gets alerts too.
 - With notifications off, the switch stays off, says where to turn them on, and can ask again.
 
 ## Acceptance criteria

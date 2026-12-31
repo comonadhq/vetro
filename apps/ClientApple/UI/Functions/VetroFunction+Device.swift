@@ -7,8 +7,8 @@ extension VetroFunction {
     static let settings = [
         remoteAccess, tailscaleAccount, deviceName, deviceGroups, appearance, startOpen, startFinger, startView,
         arrangeKeys, gestures, dictationLanguages, automaticKeyboard, leftHandedControls, keyFeedback,
-        appLock, confirmWindowButtons, macAlerts, vetroPlan, restorePurchases, legalTexts, inputCheck, recordTiming,
-        licenses
+        privacyLevel, appLock, confirmWindowButtons, macAlerts, vetroPlan, restorePurchases, legalTexts,
+        inputCheck, recordTiming, licenses
     ]
 
     static let connect = VetroFunction(
@@ -194,27 +194,35 @@ extension VetroFunction {
         glyph: KitRowGlyph(systemImage: "speaker.wave.2.fill", tint: .indigo),
         words: ["Sound", "Haptics"]
     )
+    static let privacyLevel = VetroFunction(
+        id: "privacyLevel",
+        place: .settings(.privacy),
+        title: "Privacy",
+        sentence: "Sets how much Vetro hides and how often it asks for Face ID or Touch ID.",
+        glyph: KitRowGlyph(systemImage: "hand.raised.fill", tint: .green),
+        words: ["Face ID", "Touch ID", "Optic ID", "Security", "Blur"]
+    )
     static let appLock = VetroFunction(
         id: "appLock",
-        place: .settings(.security),
+        place: .settings(.privacy),
         title: "App Lock",
         sentence: "Asks for Face ID or Touch ID when you open Vetro.",
         glyph: KitRowGlyph(systemImage: "lock.fill", tint: .green),
-        words: ["Face ID", "Touch ID", "Optic ID", "Security"],
+        words: ["Face ID", "Touch ID", "Optic ID"],
         need: .biometry
     )
     static let confirmWindowButtons = VetroFunction(
         id: "confirmWindowButtons",
-        place: .settings(.security),
+        place: .settings(.privacy),
         title: "Confirm Window Buttons",
-        sentence: "Use biometrics before pressing a button in a window you follow.",
+        sentence: "Includes the buttons of a window you follow.",
         glyph: KitRowGlyph(systemImage: "checkmark.shield", tint: .green),
         words: ["Follow"],
         need: .biometry
     )
     static let macAlerts = VetroFunction(
         id: "macAlerts",
-        place: .settings(.security),
+        place: .settings(.privacy),
         title: "Alerts From Your Macs",
         sentence: "Tells you when a Mac needs an answer and Vetro is closed.",
         glyph: KitRowGlyph(systemImage: "bell.badge.fill", tint: .red),

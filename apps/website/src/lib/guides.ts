@@ -755,7 +755,7 @@ export const guides: readonly Guide[] = [
           ],
           illustratedStep(
             guideScreens.security,
-            "Open Settings → Security in Vetro to see how the app identifies its transport encryption and whether the app lock is on.",
+            "Open Settings → Privacy in Vetro to choose what the app hides and when it asks for Face ID. The connection is end-to-end encrypted on every level.",
           ),
         ],
       },

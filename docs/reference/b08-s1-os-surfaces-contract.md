@@ -27,7 +27,7 @@ The plan in `docs/plans/vetro-v1/B08.md` records the decisions of this change.
 - Those helpers deduplicate repeat launches while awaiting `.welcome` and cancel superseded connects at once.
 - Direct Host launches read only `PairedHostStore`, and every launch rechecks pairing, scene, and lock state before lobby updates or activation.
 - `WorkspaceStore+Policy.swift` blocks video frame delivery while `shouldBlockVideoFrames || !isSceneActive` holds.
-- Backgrounding, lock generation changes, and Face ID cancellation clear pending launches, increment `cancelEpoch`, and cancel the bound connect token.
+- Backgrounding, lock generation changes, and Face ID cancellation clear pending launches, increment `cancelEpoch`, and cancel the bound connect token. A tap on a widget or an alert that ends a long interruption arrives before the lock, so it stays and opens after the unlock.
 - Same-Host launches keep active Sessions and dismiss prior sheets. A launch with no plan opens the payment page and closes the other sheets.
 - Active `.pairing` sessions refuse launches cleanly. Single-Host groups dial directly, and multi-Host groups filter the lobby to `selectedGroupID`.
 
@@ -50,7 +50,7 @@ The plan in `docs/plans/vetro-v1/B08.md` records the decisions of this change.
 - Snapshots use a deterministic domain-separated UUID with zero secret or `publicKeyHex` bytes and drop removed Hosts [criterion:OSSURF-3].
 - Cold launch awaits Keychain hydration and active scene before dialing, and locked Keychain errors dial zero routes [criterion:OSSURF-4].
 - While `shouldBlockVideoFrames || !isSceneActive` holds, zero desktop frames render and zero Sessions activate before active unlock [criterion:OSSURF-5].
-- Backgrounding, lock changes, and Face ID cancellation clear pending launches and cancel only the bound connect token [criterion:OSSURF-6].
+- Backgrounding, lock changes, and Face ID cancellation clear pending launches and cancel only the bound connect token. A launch that ends a long interruption waits for the unlock [criterion:OSSURF-6].
 - Same-Host launches keep active Sessions, dismiss prior sheets, and refuse while `.pairing` is active [criterion:OSSURF-7].
 - Live Keychain lookup enforces removed Hosts, empty or multi-Host Device Group lobby filtering, also with no plan [criterion:OSSURF-8].
 - A single monotonic slot deduplicates repeats, applies latest-wins across `A -> B -> A`, and returns locked `AppIntent.perform()` promptly [criterion:OSSURF-9].
@@ -73,6 +73,7 @@ The plan in `docs/plans/vetro-v1/B08.md` records the decisions of this change.
 | OSSURF-4 | `os-surface-locked-keychain` | `apps/ClientAppleTests/OSSurfaceLaunchCoordinatorTests.swift` | "Locked Keychain read failure dials zero routes and reports error" |
 | OSSURF-5 | `os-surface-faceid-gating` | `apps/ClientAppleTests/OSSurfaceLaunchCoordinatorTests.swift` | "Locked launch defers across Face ID prompt until active unlock" |
 | OSSURF-6 | `os-surface-background-cancel` | `apps/ClientAppleTests/OSSurfaceLaunchCoordinatorTests.swift` | "Background and Face ID cancel clear pending launches and abort dials" |
+| OSSURF-6 | `os-surface-after-interruption` | `apps/ClientAppleTests/OSSurfaceLaunchCoordinatorTests+Hardening.swift` | "A tap that ends a long interruption waits for the unlock" |
 | OSSURF-7 | `os-surface-same-host-and-pairing` | `apps/ClientAppleTests/OSSurfaceLaunchCoordinatorTests.swift` | "Same-Host launch keeps Session, dismisses sheets, refuses pairing" |
 | OSSURF-8 | `os-surface-live-keychain-and-tier` | `apps/ClientAppleTests/OSSurfaceLaunchCoordinatorTests.swift` | "Live Keychain enforces removed Host and group filter with no plan" |
 | OSSURF-9 | `os-surface-monotonic-latest-wins` | `apps/ClientAppleTests/OSSurfaceLaunchCoordinatorTests.swift` | "Single monotonic slot deduplicates and applies latest-wins" |
@@ -93,5 +94,5 @@ The plan in `docs/plans/vetro-v1/B08.md` records the decisions of this change.
 ## Formal model
 
 - `formal/OSSurfaceLaunchSafety.tla` and `formal/OSSurfaceLaunchSafety.cfg` model separate claim, dial, hello, delayed welcome, supersede, stale completion, rollback, hydration, Face ID prompt deactivation, and background cancellation with `MaxSeq = 3`.
-- TLC verifies `TypeOK`, `NoFrameBeforeUnlockOnSurfaceLaunch`, `NoStaleCancellationOfNewerDial`, `InactiveSceneBlocksWhenLockEnabled`, `BackgroundClearsPendingAndCancelsDial`, and `MonotonicLatestWinsOrder`.
+- TLC verifies `TypeOK`, `NoFrameBeforeUnlockOnSurfaceLaunch`, `NoStaleCancellationOfNewerDial`, `BackgroundSceneBlocksWhenLockEnabled`, `BackgroundClearsPendingAndCancelsDial`, and `MonotonicLatestWinsOrder`.
 - Seven negative controls in `.astack/proof/b08-s1-os-surfaces.json` verify that each injected defect breaks its invariant.

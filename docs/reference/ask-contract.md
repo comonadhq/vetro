@@ -164,7 +164,7 @@ Speech recognition runs on the phone. Only the text you choose to type goes to t
 
 - The row Find This on the Screen is in Commands, below the matches. It is there when the Mac knows Ask and takes input now.
 - When Ask is off on the Mac, the phone says where to turn it on.
-- Face ID or Touch ID runs before the request goes out. The phone decides before the end of the prompt if Ask can start, because App Lock locks Vetro in that moment. Each test of Ask and of the approvals runs with App Lock on and off.
+- Face ID or Touch ID runs before the first request of a visit goes out, and before each one with Strict. The phone decides before the end of the prompt if Ask can start, because the background can lock Vetro in that moment. Each test of Ask and of the approvals runs with App Lock on and off.
 - The check belongs to its Session. The end of the Session stops the check, and the phone says that the Mac was not ready. So a request never goes to the next Mac.
 - Each refused start has its reason in the strip. The reasons are a check with no match, a Mac that is not ready, an open check and a request that is too long. A text that is too long also says so, in the place of the title, and VoiceOver speaks the reason. So the keyboard covers neither the reason nor the last line of the text.
 - A strip shows that the Mac looks at the screen, with Stop.
@@ -230,7 +230,7 @@ The report checks the first choice of control. A correct result includes a refus
 
 ## Acceptance criteria
 
-- Given a request from a phone, then the Mac reads nothing before a fresh match with the biometrics of the Pairing [criterion:ASK-1].
+- Given a request from a phone, then the Mac reads nothing before a match of this visit with the biometrics of the Pairing [criterion:ASK-1].
 - Given a step, then the phone shows its app, its control and a frame before the Mac does it [criterion:ASK-2].
 - Given Do It, then the Mac does that step one time. A changed or covered control gives 0 steps [criterion:ASK-3].
 - Given text to type, then it holds only words of the person, and the phone shows all of it [criterion:ASK-4].

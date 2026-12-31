@@ -43,9 +43,9 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 
 ## App switcher
 
-- Each inactive moment covers the window when a Mac is paired, found or waits for Tailscale, with App Lock on or off (`WindowPrivacyCoverCoordinator`). The cover shows the Vetro mark.
+- Each inactive moment covers the window when a Mac is paired, found or waits for Tailscale, with App Lock on or off (`WindowPrivacyCoverCoordinator`). The cover is a blur of a few color cells or a plain page, as the Privacy setting says (ADR 0034).
 - Pair Mac gets the cover also with no Mac, because it shows typed keys. While iOS can still ask for the camera, the page stays without it.
-- Only the Face ID prompt for Unlock Mac does not cover the picture. When the person leaves during the prompt, the cover shows. In the background, the cover always shows.
+- A question that Vetro asked and a Face ID check of one Mac action keep the page sharp. The iPhone keyboard in a password field of the Mac does the same. When the question ends and Vetro is still not active, the cover shows. In the background, the cover always shows.
 
 ## Screen stays on
 
@@ -61,7 +61,7 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 - Given a Mac that answers, then its row says Awake, Locked or Asleep. It shows the battery when the sample is younger than 5 minutes [criterion:MACS-1].
 - Given a Mac with no answer, then its row says so, and the checks wait longer each time [criterion:MACS-2].
 - Given the end of a Session, then the row and the widget show the same state [criterion:MACS-3].
-- Given the app switcher, then 0 names and 0 pictures of a Mac show, with App Lock on and off [criterion:MACS-4].
+- Given the app switcher, then 0 readable names and 0 readable texts of a Mac show, with App Lock on and off. The colors of the screen can show [criterion:MACS-4].
 - Given a Session that shows the Mac, then the screen stays on. Given its end or App Lock, then the Auto-Lock of iOS works [criterion:MACS-5].
 - Given VoiceOver, then each row speaks the name, the state and the battery [criterion:MACS-6].
 - Given two Macs that wait for Tailscale, then each has one row until it needs an action [criterion:MACS-7].

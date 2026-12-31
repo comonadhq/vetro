@@ -7,7 +7,7 @@ struct SettingsIndexTests {
     @Test("Settings has nine rows in three cards [control:settings-rows]")
     func settingsHasNineRows() {
         #expect(SettingsIndex.rows.map(\.destination) == [
-            .tailscale, .deviceGroups, .general, .start, .keyboardTrackpad, .security, .plan, .diagnostics, .about
+            .tailscale, .deviceGroups, .general, .start, .keyboardTrackpad, .privacy, .plan, .diagnostics, .about
         ])
         #expect(SettingsIndex.rows.map(\.destination) == SettingsDestination.allCases)
         #expect(SettingsSectionKind.allCases.map { kind in SettingsIndex.rows.filter { $0.section == kind }.count }

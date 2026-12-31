@@ -57,7 +57,7 @@ For commits after `8f669da2c` through `25382676c` (password input, biometric per
 
 ### Phone, secrets and App Lock
 
-- App Lock locks at each inactive moment, and the app switcher shows a cover with App Lock on and off (`apps/ClientApple/Security/WindowPrivacyCoverCoordinator.swift`).
+- At the time of the audit, App Lock locked at each inactive moment. Since ADR 0034 it locks in the background, and each inactive moment shows a cover with App Lock on and off (`apps/ClientApple/Security/WindowPrivacyCoverCoordinator.swift`).
 - All secrets of the phone need an unlocked device and never move to another device (`apps/ClientApple/Security/ClientKeychainStore.swift`).
 - An approval goes out only for the open request that the person read to its end, after a fresh match (`apps/ClientApple/State/WorkspaceStore+Approvals.swift`).
 - Each Siri action and each control needs an unlocked phone (`apps/ClientApple/WidgetShared/VetroControlIntents.swift`).
@@ -95,7 +95,7 @@ For commits after `8f669da2c` through `25382676c` (password input, biometric per
 
 ## Acceptance criteria
 
-- Given App Lock and a new install, then Vetro starts locked. Only a match opens it, or the passcode of a device with no saved face or finger [criterion:REL-LOCK-1].
+- Given App Lock and a new install, then Vetro starts locked. Only a match opens it, or the passcode of the device. The passcode opens it when the device has no saved face or finger, or after a missed check on Private (ADR 0034) [criterion:REL-LOCK-1].
 - Given a link in the place of the run lock, then the Mac gets its own lock. The target keeps its bytes [criterion:REL-LOCK-2].
 - Given a View-Only phone that sends many requests, then the log lines of each removal stay [criterion:REL-LOG-1].
 - Given a lock of the Mac or a stop of the sharing during a scan or a list, then no more names go out. The Session stays open [criterion:REL-NAMES-1].

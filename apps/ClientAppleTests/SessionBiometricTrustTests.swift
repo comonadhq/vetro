@@ -79,7 +79,7 @@ struct SessionBiometricTrustTests {
         try await enableSystemPasswordFill(on: fixture)
         try await completePasswordFill(on: fixture, nonceByte: 0x41)
         #expect(tokenStore.verifyCount == 0)
-        #expect(!store.faceIDLockController.isLocked && !store.faceIDLockController.isPrivacyBlanked)
+        #expect(!store.faceIDLockController.isLocked)
 
         let promptApproval = try MacPromptApproval(
             prompt: .permission,
@@ -162,7 +162,7 @@ struct SessionBiometricTrustTests {
 
             _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [window])
             responder.syncFirstResponder(shouldCaptureFocus: false, mode: store.keyboardResponderMode)
-            #expect(!store.faceIDLockController.isLocked && !store.faceIDLockController.isPrivacyBlanked)
+            #expect(!store.faceIDLockController.isLocked)
             #expect(!store.privacyCoverCoordinator.hasInstalledCover && field.isFirstResponder)
 
             field.text = "AutoFilled-1Pass!"

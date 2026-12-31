@@ -54,7 +54,7 @@ extension ClientWakeOnLANTests {
 
         store.faceIDLockController.handleSceneDidBecomeActive()
         _ = await store.faceIDLockController.unlockSession()
-        _ = await store.faceIDLockController.disableLock()
+        store.faceIDLockController.saveLockEnabled(false)
         store.isProtectedDataAvailable = { false }
         #expect(await store.wakeHost(lanHost, connectWhenReady: false) == .failed(.keychainLocked))
 

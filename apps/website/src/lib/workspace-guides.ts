@@ -131,25 +131,25 @@ export const workspaceGuides: readonly Guide[] = [
     slug: "protect-vetro-with-privacy-lock",
     title: "Protect Vetro with Privacy Lock",
     documentTitle: "Set up Privacy Lock on iPhone or iPad | Vetro",
-    description: "Use Face ID or Touch ID to hide your Mac preview when you leave Vetro.",
+    description: "Choose what Vetro hides when you leave it, and when it asks for Face ID or Touch ID.",
     published: "2026-12-09",
     updated: "2026-12-09",
     blocks: [
       {
         kind: "answer",
-        runs: [text("Privacy Lock protects the Vetro app on your iPhone or iPad. It hides the Mac preview in the App Switcher and asks you to unlock Vetro when you return.")],
+        runs: [text("Vetro blurs your Mac each time you leave the app. Choose Private to also unlock Vetro with Face ID or Touch ID when you come back. Strict shows a plain page and asks before each approval, password and unlock.")],
       },
       {
         kind: "steps",
         items: [
-          show(screens.security, "Open Vetro → Settings → Security and turn on Face ID Lock or Touch ID Lock, depending on your device."),
-          show(screens.privacy, "Leave Vetro and return to it. Use the unlock button and authenticate to show your Mac again."),
+          show(screens.security, "Open Vetro → Settings → Privacy and choose Relaxed, Private or Strict."),
+          show(screens.privacy, "Leave Vetro and return to it. With Private or Strict, Face ID or Touch ID starts by itself, and your Mac shows again."),
           show(screens.devices, "To remove a device's access, open Vetro for Mac → Settings → Devices. Click Revoke beside the device."),
         ],
       },
       {
         kind: "limits",
-        runs: [text("Privacy Lock controls access to Vetro on this device. Use More → Lock Mac to lock the Mac itself. macOS still handles login, Secure Input and FileVault.")],
+        runs: [text("The Privacy setting controls Vetro on this device. Use More → Lock Mac to lock the Mac itself. macOS still handles login, Secure Input and FileVault.")],
       },
       {
         kind: "next",

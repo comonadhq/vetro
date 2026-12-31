@@ -7,7 +7,7 @@ enum SettingsDestination: String, CaseIterable, Hashable, Identifiable, Sendable
     case general
     case start
     case keyboardTrackpad
-    case security
+    case privacy
     case plan
     case diagnostics
     case about
@@ -23,7 +23,7 @@ enum SettingsDestination: String, CaseIterable, Hashable, Identifiable, Sendable
         case .general: "General"
         case .start: "When Vetro Opens"
         case .keyboardTrackpad: "Keyboard & Trackpad"
-        case .security: "Security"
+        case .privacy: "Privacy"
         case .plan: "Plan"
         case .diagnostics: "Diagnostics"
         case .about: "About"
@@ -151,7 +151,7 @@ enum SettingsIndex {
             systemImage: "keyboard.fill",
             tint: .indigo
         ),
-        SettingsRow(destination: .security, section: .preferences, systemImage: "lock.fill", tint: .green),
+        SettingsRow(destination: .privacy, section: .preferences, systemImage: "lock.fill", tint: .green),
         SettingsRow(destination: .plan, section: .account, systemImage: "sparkles", tint: .purple),
         SettingsRow(destination: .diagnostics, section: .account, systemImage: "waveform.path.ecg", tint: .blue),
         SettingsRow(destination: .about, section: .account, systemImage: "info.circle.fill", tint: .gray)

@@ -216,7 +216,6 @@ struct WindowButtonConfirmation {
     private(set) var isOn: Bool
     var attempt: UUID?
     var task: Task<PairingBiometricCheckOutcome, Never>?
-    var promptToken: UUID?
     var problem: LocalizedStringResource?
 
     init(preferences: any ClientPreferenceBackend = UserDefaultsClientPreferenceBackend()) {
@@ -245,11 +244,9 @@ extension WorkspaceStore {
     }
 
     private func finishWindowCheck(approved: Bool) {
-        let token = jobs.confirmation.promptToken
-        jobs.confirmation.promptToken = nil
         jobs.confirmation.attempt = nil
         jobs.confirmation.task = nil
-        endBiometricPrompt(token, ownerApproved: approved)
+        endBiometricPrompt(ownerApproved: approved)
     }
 
     private func confirmWindowButton(_ dialog: JobDialog, in context: AskContext) async -> Bool {
@@ -270,7 +267,6 @@ extension WorkspaceStore {
         let binding = activePairingBiometricBinding
         jobs.confirmation.problem = nil
         jobs.confirmation.attempt = attempt
-        jobs.confirmation.promptToken = faceIDLockController.beginExternalBiometricPrompt()
         let reason = String(localized: "Confirm the button you chose on \(jobs.macName)")
         let task = Task { [macUnlockAuthenticator] in
             await macUnlockAuthenticator.checkPerson(

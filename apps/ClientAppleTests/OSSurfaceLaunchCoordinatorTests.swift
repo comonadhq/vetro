@@ -28,7 +28,8 @@ struct OSSurfaceLaunchCoordinatorTests {
         tier: EntitlementMode = .selfBuilt,
         pauseDial: Bool = false,
         initialSceneActive: Bool = true,
-        keychain: SwitchableKeychainBackend = SwitchableKeychainBackend()
+        keychain: SwitchableKeychainBackend = SwitchableKeychainBackend(),
+        clock: InterruptionClock? = nil
     ) -> SurfaceLaunchTestHarness {
         let snapshotBackend = InMemoryWidgetSnapshotBackend()
         let biometrics = ControlledBiometricPort()
@@ -39,7 +40,8 @@ struct OSSurfaceLaunchCoordinatorTests {
         let lockController = FaceIDLockController(
             authPort: biometrics,
             preferences: prefs,
-            initialSceneState: initialSceneActive ? .active : .inactive
+            initialSceneState: initialSceneActive ? .active : .inactive,
+            now: { clock?.now ?? .now }
         )
         let recorder = SurfaceLaunchRecorder()
         let store = WorkspaceStore(

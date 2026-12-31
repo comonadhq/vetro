@@ -16,7 +16,6 @@
         case gestureList
         case toolbarEditor
         case cloudflareAccess
-        case privacyLock
 
         var body: some View {
             SheetFixtureScreen(fixture: self)
@@ -59,22 +58,16 @@
                 ToolbarEditorSheetView(store: store) {}
             case .cloudflareAccess:
                 CloudflareAuthSheetView(store: store, hostname: "mac.example.com") {}
-            case .privacyLock:
-                PrivacyLockOverlayView(store: store)
             }
         }
 
         private static func makeStore(for fixture: SheetFixture) -> WorkspaceStore {
             let backend = InMemoryClientKeychainBackend()
             let preferences = InMemoryClientPreferenceBackend()
-            preferences.set(fixture == .privacyLock, forKey: FaceIDLockController.preferenceKey)
             let lock = FaceIDLockController(
                 authPort: FixedBiometryFixturePort(biometry: .faceID),
                 preferences: preferences
             )
-            if fixture == .privacyLock {
-                lock.handleSceneWillDeactivateOrBackground(isBackground: true)
-            }
             let store = WorkspaceStore(
                 hostStore: PairedHostStore(backend: backend),
                 identityStore: ClientIdentityStore(backend: backend),
@@ -98,7 +91,7 @@
             case .toolbarEditor:
                 store.setToolbarHoldAction(.systemAction(.spotlight), forKeyID: "esc")
                 store.setToolbarHoldAction(.shortcut(.copy), forKeyID: "system-\(SystemAction.missionControl.rawValue)")
-            case .pairMac, .pairMacManual, .gestureList, .cloudflareAccess, .privacyLock:
+            case .pairMac, .pairMacManual, .gestureList, .cloudflareAccess:
                 break
             }
             return store

@@ -160,7 +160,7 @@ struct ClientPhotoTests {
         let phone = try await PhotoPhone.start(lock: lock)
         let photos = (1 ... 2).map { SamplePhoto("P\($0)", files: ["P\($0).HEIC": Data([1])]) }
         photos[0].beforeCopy = { _ in
-            lock.handleSceneWillDeactivateOrBackground(isBackground: false)
+            lock.handleSceneWillDeactivateOrBackground(isBackground: true)
             #expect(!phone.store.isEffectiveInputEnabled)
         }
         await phone.store.sendPhotos(photos)
@@ -368,7 +368,7 @@ extension ClientPhotoTests {
             window.layoutIfNeeded()
             _ = phone.store.productivity.photos.start(["P1.HEIC"], for: phone.store.activeConnectedHostPublicKeyHex)
             phone.store.isPlanPagePresented = true
-            lock.handleSceneWillDeactivateOrBackground(isBackground: false)
+            lock.handleSceneWillDeactivateOrBackground(isBackground: true)
             try await waitForClientCondition { !phone.store.isPlanPagePresented }
             #expect(phone.store.productivity.photos.isSheetPresented)
         }

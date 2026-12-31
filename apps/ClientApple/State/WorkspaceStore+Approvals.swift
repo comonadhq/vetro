@@ -27,7 +27,6 @@ struct ClientApprovals {
     var finish: Finish?
     var impact: @MainActor () -> Void = { UIImpactFeedbackGenerator(style: .rigid).impactOccurred() }
     var checkTask: Task<Void, Never>?
-    var promptToken: UUID?
     var timeTask: Task<Void, Never>?
 }
 
@@ -225,7 +224,6 @@ extension WorkspaceStore {
         let lockGeneration = faceIDLockController.lockGeneration
         let hostPublicKeyHex = activeConnectedHostPublicKeyHex
         let binding = activePairingBiometricBinding
-        approvals.promptToken = faceIDLockController.beginExternalBiometricPrompt()
         let reason = String(localized: "Approve the request from \(approvals.macName)")
         approvals.checkTask = Task { @MainActor [weak self] in
             guard let outcome = await self?.macUnlockAuthenticator.checkPerson(
@@ -428,9 +426,7 @@ extension WorkspaceStore {
     }
 
     private func finishApprovalPrompt(ownerApproved: Bool) {
-        let token = approvals.promptToken
-        approvals.promptToken = nil
-        endBiometricPrompt(token, ownerApproved: ownerApproved)
+        endBiometricPrompt(ownerApproved: ownerApproved)
     }
 
     private func sendApprovalAnswer(to id: UUID, _ decision: ApprovalDecision) async {

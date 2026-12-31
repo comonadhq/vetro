@@ -64,7 +64,7 @@ struct ClientLegalLinksTests {
     )
     func securityAndPlanSettingsRenderLegalLinks() async throws {
         let store = makeStore(entitlementMode: .storeKitManaged)
-        let securityLines = try await recognizeRenderedLines(in: SecuritySettingsView(store: store), style: .light)
+        let securityLines = try await recognizeRenderedLines(in: PrivacySettingsView(store: store), style: .light)
         #expect(firstLine(containing: "Legal", in: securityLines) != nil)
         #expect(firstLine(containing: "Privacy Policy", in: securityLines) != nil)
 
@@ -106,7 +106,7 @@ struct ClientLegalLinksTests {
         for relativePath in [
             "apps/ClientApple/UI/ClientLegalLinks.swift",
             "apps/ClientApple/UI/PersonalUpgradeSheetView.swift",
-            "apps/ClientApple/UI/Settings/SecuritySettingsView.swift",
+            "apps/ClientApple/UI/Settings/PrivacySettingsView.swift",
             "apps/ClientApple/UI/Settings/PlanSettingsView.swift"
         ] {
             let source = try String(contentsOf: repoRoot.appendingPathComponent(relativePath), encoding: .utf8)

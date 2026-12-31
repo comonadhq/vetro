@@ -128,8 +128,8 @@ export function ApprovalBand() {
               </h2>
               <p className="mt-4 max-w-[50ch] text-base leading-7 text-white sm:text-[17px]">
                 When Claude Code asks to run a Bash command, Vetro shows the complete command and its folder on your
-                iPhone or iPad. Approve unlocks when you reach the end, and takes a fresh Face ID or Touch ID. Deny
-                works at once. Other tools still ask at the Mac.
+                iPhone or iPad. Approve unlocks when you reach the end, and asks for Face ID or Touch ID once per
+                visit. Deny works at once. Other tools still ask at the Mac.
               </p>
 
               <ul className="mt-7 space-y-3 border-t border-white/25 pt-6 text-sm leading-6 text-white">

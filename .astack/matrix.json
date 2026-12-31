@@ -101,7 +101,8 @@
     "docs/reference/b20-s4-another-mac-contract.md",
     "docs/reference/b20-s4-keyboard-gesture-contract.md",
     "docs/reference/leave-field-contract.md",
-    "docs/reference/b06-s6-release-security-audit.md"
+    "docs/reference/b06-s6-release-security-audit.md",
+    "docs/reference/privacy-level-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -669,7 +670,13 @@
     "apps/ClientAppleTests/ClientLeaveFieldTests.swift",
     "apps/ClientAppleTests/AppLockReinstallTests.swift",
     "apps/HostMacTests/HostSharingStopTests.swift",
-    "apps/HostMacTests/HostCleanMacHardeningTests.swift"
+    "apps/HostMacTests/HostCleanMacHardeningTests.swift",
+    "apps/ClientAppleTests/AppLockInterruptionTests.swift",
+    "apps/ClientAppleTests/PrivacyChoiceTests.swift",
+    "apps/ClientAppleTests/PrivacyFrostTests.swift",
+    "apps/ClientAppleTests/PrivacyCoverTests.swift",
+    "apps/ClientAppleTests/OSSurfaceLaunchCoordinatorTests+Hardening.swift",
+    "apps/ClientAppleTests/PrivacyPasscodeTests.swift"
   ],
   "links": [
     {
@@ -741,7 +748,7 @@
     {
       "criterion": "HOST-LOCK-INP-1",
       "controls": [
-        "input-engine-lock-secure-input",
+        "input-gate-split",
         "host-lock-input-guard",
         "host-secure-input-guard"
       ]
@@ -2195,7 +2202,8 @@
     {
       "criterion": "OSSURF-6",
       "controls": [
-        "os-surface-background-cancel"
+        "os-surface-background-cancel",
+        "os-surface-after-interruption"
       ]
     },
     {
@@ -3987,6 +3995,7 @@
       "criterion": "FOCUS-KEYBOARD-3",
       "controls": [
         "host-text-focus-password",
+        "host-text-focus-password-legacy",
         "host-text-focus-after-block",
         "host-text-focus-late-end",
         "auto-keyboard-off",
@@ -6781,9 +6790,93 @@
       ]
     },
     {
+      "criterion": "PRIV-LEVEL-1",
+      "controls": [
+        "privacy-default",
+        "privacy-levels",
+        "privacy-choice-never-lowers",
+        "privacy-cover-saved"
+      ]
+    },
+    {
+      "criterion": "PRIV-LEVEL-2",
+      "controls": [
+        "privacy-lower-asks",
+        "privacy-lower-mixed",
+        "privacy-change-asks",
+        "privacy-change-old-match",
+        "privacy-change-order"
+      ]
+    },
+    {
+      "criterion": "PRIV-COVER-1",
+      "controls": [
+        "privacy-frost-cells",
+        "privacy-frost-odd-zoom",
+        "privacy-frost-averages",
+        "privacy-frost-place",
+        "privacy-frost-sizes",
+        "privacy-frost-smooth",
+        "privacy-cover-cells",
+        "privacy-cover-plain",
+        "privacy-cover-above",
+        "privacy-cover-kept",
+        "privacy-cover-reused"
+      ]
+    },
+    {
+      "criterion": "PRIV-LOCK-1",
+      "controls": [
+        "applock-interruption",
+        "applock-interruptions-apart",
+        "applock-background",
+        "applock-background-question",
+        "applock-visit-end",
+        "applock-absence-after-question",
+        "applock-late-match"
+      ]
+    },
+    {
+      "criterion": "PRIV-LOCK-2",
+      "controls": [
+        "applock-own-question",
+        "applock-own-question-end",
+        "applock-payment-question",
+        "applock-silent-alerts"
+      ]
+    },
+    {
+      "criterion": "PRIV-LOCK-3",
+      "controls": [
+        "applock-automatic",
+        "applock-automatic-again"
+      ]
+    },
+    {
       "criterion": "SITE-SUPPORT-1",
       "controls": [
         "site-support-page"
+      ]
+    },
+    {
+      "criterion": "PRIV-COVER-2",
+      "controls": [
+        "privacy-cover-waits"
+      ]
+    },
+    {
+      "criterion": "PRIV-PAGE-1",
+      "controls": [
+        "privacy-customize-open"
+      ]
+    },
+    {
+      "criterion": "PRIV-LOCK-4",
+      "controls": [
+        "applock-passcode-no-trust",
+        "applock-passcode-away",
+        "applock-passcode-strict",
+        "privacy-passcode-choice"
       ]
     }
   ],

@@ -207,7 +207,7 @@ private enum Cover: CaseIterable {
             store.ask.state = .looking
             try store.applyAskControl(.askState(id: id, .needsText(.sample("Search", kind: .field))))
         case .appLock:
-            store.applyScenePhaseChangeSynchronously(.inactive)
+            store.applyScenePhaseChangeSynchronously(.background)
         }
     }
 }

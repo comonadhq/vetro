@@ -29,16 +29,21 @@ extension WorkspaceStore {
         isSceneActive = true
         if let alertDelivery { Task { await alertDelivery.resume() } }
         clearLeftOpenMac()
+        let wasLocked = faceIDLockController.isLocked
         if faceIDLockController.handleSceneDidBecomeActive() {
-            grantForegroundBiometricTrust()
+            grantTrustForAMatch()
+        } else if faceIDLockController.isLocked, !wasLocked {
+            endVisit()
+            hideSessionForLock(in: nil)
+            privacyCoverCoordinator.closePagesAtOnce()
         }
         reconcileSurfaceLaunchLifecycle(didEnterBackground: false)
         let requiresSubscriptionCheck = entitlementAdapter.entitlementMode.requiresSubscriptionCheck
         if !faceIDLockController.shouldBlockVideoFrames {
-            privacyCoverCoordinator.removeCovers()
             performPendingAlertActionIfReady()
             let audioTask = syncAudioLifecycleSynchronously()
             let focusTask: Task<Void, Never>?
+            clearCovers()
             if connectionState.isConnected {
                 videoRenderer.handleSceneDidBecomeActive()
                 focusTask = enqueueReconcileWorkspaceFocus(pauseReason: .sceneInactive)
@@ -78,12 +83,22 @@ extension WorkspaceStore {
             && tailnetSignInSheet == nil
             && !isAnswerPanelOpen
             && phoneTyping.passwordInput?.isFirstResponder == true
-        return hasActivePhonePasswordOverlay
-            || passwordFillState.isAuthenticating
+        return hasActivePhonePasswordOverlay || isQuestionOpen
+    }
+
+    private var isQuestionOpen: Bool {
+        guard !faceIDLockController.isLocked else {
+            return false
+        }
+        return passwordFillState.isAuthenticating
             || macUnlockState.isAuthenticating
             || isApprovalPromptOpen
             || ask.isCheckingPerson
             || isCheckingWindowButton
+            || faceIDLockController.isConfirmingPerson
+            || payment.isAtTheStore
+            || alerts.isAsking
+            || (pairingEntry != nil && firstScreen.isCameraQuestionDue())
     }
 
     private func applyDeactivationPrivacy(
@@ -99,35 +114,23 @@ extension WorkspaceStore {
         voiceRemote.stopForBoundary()
         faceIDLockController.handleSceneWillDeactivateOrBackground(
             isBackground: didEnterBackground,
-            preservesActiveOverlay: preservesLiveOverlay
+            isQuestionOpen: isQuestionOpen
         )
         var reconfirmCancelTask: Task<Void, Never>?
         if didEnterBackground {
-            revokeForegroundBiometricTrust()
+            reconfirmCancelTask = endVisit()
             saveLeftOpenMac()
-            cancelWindowCheck()
-            cancelPendingAskCheck()
-            cancelPendingMacUnlockFlow(clearNotice: false)
-            cancelPendingPasswordFillFlow(clearNotice: false)
-            reconfirmCancelTask = enqueueBiometricReconfirmCancel(clearNotice: false)
-            closeManualPasswordInput()
-            stopApprovalCheck()
             if pendingHostUpdateReconnect != nil {
                 stopReconnecting()
             } else if failoverStatus == .exhausted {
                 cancelFailover()
             }
         }
-        if faceIDLockController.shouldBlockVideoFrames {
-            revokeForegroundBiometricTrust()
-            cancelPendingAskCheck()
-            cancelPendingMacUnlockFlow(clearNotice: false)
-            cancelPendingPasswordFillFlow(clearNotice: false)
-            reconfirmCancelTask = reconfirmCancelTask ?? enqueueBiometricReconfirmCancel(clearNotice: false)
-            closeManualPasswordInput()
-            stopApprovalCheck()
+        if didEnterBackground, faceIDLockController.isLocked {
             hideSessionForLock(in: targetWindows)
-        } else if !preservesLiveOverlay {
+        } else if preservesLiveOverlay {
+            watchSharpScreen()
+        } else {
             coverMacs(in: targetWindows)
         }
         isSceneActive = false
@@ -148,18 +151,39 @@ extension WorkspaceStore {
         }
     }
 
+    @discardableResult
+    private func endVisit() -> Task<Void, Never>? {
+        revokeForegroundBiometricTrust()
+        cancelWindowCheck()
+        cancelPendingAskCheck()
+        cancelPendingMacUnlockFlow(clearNotice: false)
+        cancelPendingPasswordFillFlow(clearNotice: false)
+        closeManualPasswordInput()
+        stopApprovalCheck()
+        return enqueueBiometricReconfirmCancel(clearNotice: false)
+    }
+
     private func coverMacs(in targetWindows: [UIWindow]?) {
-        let showsPairing = pairingEntry != nil && !firstScreen.isCameraQuestionDue()
-        if !pairedHosts.isEmpty || !discoveredHosts.isEmpty || pendingTailnetPairing != nil || showsPairing {
-            privacyCoverCoordinator.installCoversSynchronously(in: targetWindows)
+        let showsMacs = !pairedHosts.isEmpty || !discoveredHosts.isEmpty || pendingTailnetPairing != nil
+        if showsMacs || pairingEntry != nil || faceIDLockController.isLockEnabled {
+            installCovers(in: targetWindows, isLockPageOpen: faceIDLockController.isLocked)
         }
     }
 
-    private func hideSessionForLock(in targetWindows: [UIWindow]?, keepsWantedPlace: Bool = false) {
+    private func installCovers(in targetWindows: [UIWindow]?, isLockPageOpen: Bool = false) {
+        privacy.settleTask?.cancel()
+        privacyCoverCoordinator.installCoversSynchronously(
+            in: targetWindows,
+            cells: frostCells(privacyChoice.cover, zoom: Double(cursorState.zoomScale)),
+            picture: videoRenderer.displayLayer,
+            keepsFrost: isLockPageOpen
+        )
+    }
+
+    private func hideSessionForLock(in targetWindows: [UIWindow]?) {
+        installCovers(in: targetWindows)
         discardLaterSteps()
-        if !keepsWantedPlace {
-            stopWaitingForPlace()
-        }
+        stopWaitingForPlace()
         firstScreen.arrived = nil
         clearMenuState()
         cancelActivePowerActionTasks()
@@ -171,24 +195,63 @@ extension WorkspaceStore {
         productivity.photos.isPickerPresented = false
         clearHostUpdateStateForLockOrPolicy()
         videoRenderer.blankForPrivacy()
-        privacyCoverCoordinator.installCoversSynchronously(in: targetWindows)
     }
 
-    func endBiometricPrompt(_ token: UUID?, ownerApproved: Bool) {
-        guard faceIDLockController.endExternalBiometricPrompt(token, ownerApproved: ownerApproved) else {
-            if ownerApproved,
-               faceIDLockController.sceneState != .background,
-               !faceIDLockController.shouldBlockVideoFrames {
-                grantForegroundBiometricTrust()
-            }
-            if !ownerApproved, !isSceneActive, !keepsLiveScreenDuringTransientInactive {
-                coverMacs(in: nil)
-            }
+    func endBiometricPrompt(ownerApproved: Bool) {
+        guard faceIDLockController.sceneState != .background, !faceIDLockController.isLocked else {
             return
         }
-        hideSessionForLock(in: nil, keepsWantedPlace: ownerApproved)
-        reconcileSurfaceLaunchLifecycle(didEnterBackground: false)
-        _ = syncAudioLifecycleSynchronously()
+        if ownerApproved {
+            grantForegroundBiometricTrust()
+        }
+        guard !isSceneActive, !isQuestionOpen else {
+            return
+        }
+        faceIDLockController.startInterruption()
+        guard !keepsLiveScreenDuringTransientInactive else {
+            return
+        }
+        if !ownerApproved {
+            coverMacs(in: nil)
+        }
+    }
+
+    private func watchSharpScreen() {
+        privacy.settleTask?.cancel()
+        privacy.settleTask = Task { [weak self] in
+            var quietLooks = 0
+            while await (try? Task.sleep(for: .milliseconds(250))) != nil {
+                guard let self, !isSceneActive else { return }
+                if !isQuestionOpen {
+                    faceIDLockController.startInterruption()
+                }
+                quietLooks = keepsLiveScreenDuringTransientInactive ? 0 : quietLooks + 1
+                if quietLooks == 3 {
+                    coverMacs(in: nil)
+                    return
+                }
+            }
+        }
+    }
+
+    private func clearCovers() {
+        privacy.settleTask?.cancel()
+        guard videoRenderer.isWaitingForPicture else {
+            privacyCoverCoordinator.removeCovers()
+            return
+        }
+        privacy.settleTask = Task { [weak self] in
+            await self?.waitForPicture()
+            guard !Task.isCancelled, let self, isSceneActive else { return }
+            privacyCoverCoordinator.removeCovers()
+        }
+    }
+
+    func waitForPicture() async {
+        let end = ContinuousClock.now + .milliseconds(900)
+        while connectionState.isConnected, videoRenderer.isWaitingForPicture, !Task.isCancelled, end > .now {
+            try? await Task.sleep(for: .milliseconds(16))
+        }
     }
 
     func handleScenePhaseChange(_ phase: ScenePhase) async {
@@ -197,33 +260,36 @@ extension WorkspaceStore {
     }
 
     @discardableResult
-    func unlockWithFaceID() async -> Bool {
-        let unlocked = await faceIDLockController.unlockSession()
+    func unlockWithFaceID(byItself: Bool = false) async -> Bool {
+        await finishUnlock(faceIDLockController.unlockSession(byItself: byItself))
+    }
+
+    @discardableResult
+    func unlockWithPasscode() async -> Bool {
+        guard privacyChoice.takesPasscode else {
+            return false
+        }
+        return await finishUnlock(faceIDLockController.unlockSession(withPasscode: true))
+    }
+
+    private func grantTrustForAMatch() {
+        if faceIDLockController.lastAuthOutcome == .authenticated {
+            grantForegroundBiometricTrust()
+        }
+    }
+
+    private func finishUnlock(_ unlocked: Bool) async -> Bool {
         guard unlocked else {
             handleSurfaceLaunchBiometricOutcome(unlocked: false)
             return false
         }
-        if faceIDLockController.lastAuthOutcome == .authenticated {
-            grantForegroundBiometricTrust()
-        }
+        grantTrustForAMatch()
         await resumeAfterLockCleared()
         handleSurfaceLaunchBiometricOutcome(unlocked: true)
         return true
     }
 
-    @discardableResult
-    func disableAppLockWithFaceID() async -> Bool {
-        let disabled = await faceIDLockController.disableLock()
-        guard disabled else {
-            handleSurfaceLaunchBiometricOutcome(unlocked: false)
-            return false
-        }
-        await resumeAfterLockCleared()
-        handleSurfaceLaunchBiometricOutcome(unlocked: true)
-        return true
-    }
-
-    private func resumeAfterLockCleared() async {
+    func resumeAfterLockCleared() async {
         privacyCoverCoordinator.removeCovers()
         performPendingAlertActionIfReady()
         if connectionState.isConnected, isSceneActive {

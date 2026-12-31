@@ -1,0 +1,93 @@
+# Privacy Level Contract
+
+This document gives what Vetro hides on the iPhone and iPad, when it locks and when it asks for Face ID or Touch ID. ADR 0034 holds the reasons.
+
+## Use it
+
+Settings, Privacy has three levels. A new person starts with Relaxed.
+
+| Level | When Vetro is hidden | To open Vetro | Before Vetro acts on the Mac |
+|---|---|---|---|
+| Relaxed | Soft blur | No check | One check for each visit |
+| Private | Strong blur | Face ID or Touch ID | One check for each visit, and the one to open Vetro counts |
+| Strict | Plain page | Face ID or Touch ID | A check for each approval, password and unlock, also for a button in a followed window |
+
+Customize shows each single choice. A mix that fits no level has the name Custom.
+
+A higher level needs no check until App Lock goes on. A lower level always needs one. When the check fails or the person cancels it, nothing changes.
+
+## Cover
+
+- `frostCells(_:zoom:)` gives the number of color cells on the short side of the screen (`apps/ClientApple/Security/PrivacyFrost.swift`). Soft blur has 24 cells at zoom 1, and 8 from 3 times zoom. Strong blur has 8 at each zoom.
+- `PrivacyFrostSampler` draws the window small, averages it to the cells and overwrites the small drawing. The cover holds only the cells.
+- The picture of the Mac has a separate layer. When the window drawing has a black place there, the sampler takes the frame that shows.
+- When the drawing fails, the cover is the plain page.
+- A locked Vetro uses its first cover again, so the blur does not get paler with each check.
+- The cover stays above each page that opens later in the same window.
+- With Reduce Transparency or Increase Contrast, the cover is the plain page.
+
+## Lock
+
+- An inactive moment, for example Control Center, a call or the app switcher, installs the cover. The open page stays, and nothing locks.
+- The background locks at once. An inactive moment of 60 seconds or more locks on the return.
+- The clock runs on while the device sleeps.
+- A lock hides each page and the picture of the Mac, stops a connection that starts and ends each open check. A lock on the return closes the pages with no animation before the cover goes.
+- A match that comes while Vetro is not active is valid for 60 seconds.
+- After the match, the blur stays until the first new picture, for 900 ms at most.
+
+## Questions of Vetro
+
+During these questions, an inactive moment shows no cover and does not count for the 60 seconds:
+
+- the payment sheet of the App Store
+- the camera question on Pair Mac
+- the question about notifications
+- the check of a new Privacy setting
+- each check of one Mac action, as in ADR 0023
+
+The iPhone keyboard in a password field of the Mac also keeps the page sharp, because AutoFill makes Vetro inactive (ADR 0023). The 60 seconds count there.
+
+A question that ends while Vetro is not active gets the cover in 1 second, and the 60 seconds start. A match for a new Privacy setting is valid for 1 second in that case. The background covers and locks in each case.
+
+## Check that starts by itself
+
+- One lock starts one check with no tap. After an interruption by iOS, it starts one more time.
+- After no match or a cancel, a small card shows with one button. The button opens the Settings app when Face ID is off for Vetro.
+- On Private, the card also has Use Passcode. It takes the passcode of the device. A choice that asks each time does not have it.
+- The passcode opens Vetro and gives no trust for an action on the Mac. The first action after it starts a check.
+
+## Acceptance criteria
+
+- Given a new person, then the level is Relaxed. Given a choice of an earlier version, then the update keeps or raises it [criterion:PRIV-LEVEL-1].
+- Given a lower level or App Lock that goes on, then a fresh check comes first. A failed check changes nothing [criterion:PRIV-LEVEL-2].
+- Given each cover strength and each zoom, then the cover has no more cells than the limit. It holds only their averages [criterion:PRIV-COVER-1].
+- Given a match, then the blur stays until the first new picture, and for 900 ms at most [criterion:PRIV-COVER-2].
+- Given an interruption of less than 60 seconds, then nothing locks. Given 60 seconds or the background, then Vetro locks [criterion:PRIV-LOCK-1].
+- Given a question that Vetro asked, then its page stays sharp until the question ends [criterion:PRIV-LOCK-2].
+- Given one lock, then at most one check starts by itself, and one more after an interruption by iOS [criterion:PRIV-LOCK-3].
+- Given a missed check on Private, then the passcode of the device opens Vetro, and the next action on the Mac still needs a match. Given Strict, then no passcode opens it [criterion:PRIV-LOCK-4].
+- Given a search for App Lock, then Customize opens and stays open [criterion:PRIV-PAGE-1].
+
+## Tests
+
+| Criterion | Control | Test file |
+|---|---|---|
+| PRIV-LEVEL-1 | `privacy-default`, `privacy-levels`, `privacy-choice-never-lowers`, `privacy-cover-saved` | `apps/ClientAppleTests/PrivacyChoiceTests.swift`, `apps/ClientAppleTests/PrivacyCoverTests.swift` |
+| PRIV-LEVEL-2 | `privacy-lower-asks`, `privacy-lower-mixed`, `privacy-change-asks`, `privacy-change-old-match`, `privacy-change-order` | `apps/ClientAppleTests/PrivacyChoiceTests.swift`, `apps/ClientAppleTests/AppLockInterruptionTests.swift` |
+| PRIV-COVER-1 | `privacy-frost-cells`, `privacy-frost-odd-zoom`, `privacy-frost-averages`, `privacy-frost-place`, `privacy-frost-sizes`, `privacy-frost-smooth`, `privacy-cover-cells`, `privacy-cover-plain`, `privacy-cover-above`, `privacy-cover-kept`, `privacy-cover-reused` | `apps/ClientAppleTests/PrivacyFrostTests.swift`, `apps/ClientAppleTests/PrivacyCoverTests.swift` |
+| PRIV-COVER-2 | `privacy-cover-waits` | `apps/ClientAppleTests/PrivacyCoverTests.swift` |
+| PRIV-LOCK-1 | `applock-interruption`, `applock-interruptions-apart`, `applock-background`, `applock-background-question`, `applock-visit-end`, `applock-absence-after-question`, `applock-late-match` | `apps/ClientAppleTests/AppLockInterruptionTests.swift` |
+| PRIV-LOCK-2 | `applock-own-question`, `applock-own-question-end`, `applock-payment-question`, `applock-silent-alerts` | `apps/ClientAppleTests/AppLockInterruptionTests.swift` |
+| PRIV-LOCK-3 | `applock-automatic`, `applock-automatic-again` | `apps/ClientAppleTests/AppLockInterruptionTests.swift` |
+| PRIV-LOCK-4 | `applock-passcode-no-trust`, `applock-passcode-away`, `applock-passcode-strict`, `privacy-passcode-choice` | `apps/ClientAppleTests/PrivacyPasscodeTests.swift` |
+| PRIV-PAGE-1 | `privacy-customize-open` | `apps/ClientAppleTests/PrivacyCoverTests.swift` |
+
+## Formal model
+
+`formal/ClientAppLock.tla` holds the cover, the lock, the 60 seconds, the questions of Vetro and the check that starts by itself. `docs/reference/b18-s4-biometric-unlock-contract.md` names its older rules.
+
+## Limits
+
+- Nobody tried Use Passcode on a real device yet. The simulator has no passcode.
+- Nobody measured the time to draw the cover on the oldest iPhone with iOS 27 yet.
+- With Relaxed, a person who looks at the app switcher sees the colors of the last screen.

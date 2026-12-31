@@ -34,8 +34,8 @@ struct VetroFunctionTests {
         #expect(noTiles.problems == ["store.macAction(of: starts in []"])
         let otherPage = audit
             .replacing(".home(.appearance)", with: "", in: "GeneralSettingsView.swift")
-            .adding("list.home(.appearance)", to: "SecuritySettingsView.swift")
-        #expect(otherPage.problems == ["appearance is in SecuritySettingsView.swift, not in settings(\(Self.general))"])
+            .adding("list.home(.appearance)", to: "PrivacySettingsView.swift")
+        #expect(otherPage.problems == ["appearance is in PrivacySettingsView.swift, not in settings(\(Self.general))"])
     }
 
     @Test(
@@ -51,7 +51,7 @@ struct VetroFunctionTests {
             #expect(found(String(localized: function.title)).first == function.id)
         }
         #expect(found("switch mac").contains("switchMac") == facts.isConnected)
-        #expect(found("face") == ["appLock"])
+        #expect(found("face") == ["privacyLevel", "appLock"])
         #expect(Set(found("  LOCK mac ")) == ["lockMac", "unlockMac"])
         #expect(found("privacy policy") == ["legalTexts"])
         #expect(found("terms of use") == ["legalTexts"])
@@ -68,9 +68,9 @@ struct VetroFunctionTests {
             let found = FunctionResults(query: query, macs: macs, facts: FunctionFacts())
             return [found.now, found.inSession, found.blocked].map { $0.map(\.id) }
         }
-        #expect(parts("touch") == [["touch", "startFinger", "startOfMac", "appLock"], [], []])
-        #expect(parts("touc") == [["startFinger", "startOfMac", "appLock"], ["touch"], []])
-        #expect(parts("touc", macs: []) == [["startFinger", "appLock"], [], ["touch"]])
+        #expect(parts("touch") == [["touch", "startFinger", "startOfMac", "privacyLevel", "appLock"], [], []])
+        #expect(parts("touc") == [["startFinger", "startOfMac", "privacyLevel", "appLock"], ["touch"], []])
+        #expect(parts("touc", macs: []) == [["startFinger", "privacyLevel", "appLock"], [], ["touch"]])
         #expect(parts("wake") == [[], [], ["wakeMac"]])
 
         let mac = FunctionResults(query: "mac", macs: [Self.laptop], facts: FunctionFacts())

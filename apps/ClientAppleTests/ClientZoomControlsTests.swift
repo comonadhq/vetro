@@ -247,7 +247,7 @@ struct ClientZoomControlsTests {
         )
         let store = makeConnectedStore(faceIDLockController: lockController)
         #expect(store.faceIDLockController.enableLock())
-        await store.handleScenePhaseChange(.inactive)
+        await store.handleScenePhaseChange(.background)
         #expect(store.faceIDLockController.shouldBlockVideoFrames)
 
         let captureView = IndirectPointerCaptureUIView(store: store)

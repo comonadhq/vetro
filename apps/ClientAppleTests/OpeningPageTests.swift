@@ -89,7 +89,6 @@ struct OpeningPageTests {
     private func lock(_ store: WorkspaceStore) {
         store.faceIDLockController.enableLock()
         _ = store.applyScenePhaseChangeSynchronously(.background)
-        _ = store.applyScenePhaseChangeSynchronously(.active)
         #expect(store.faceIDLockController.shouldBlockVideoFrames)
     }
 

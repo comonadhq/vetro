@@ -4,7 +4,6 @@ import Foundation
 struct ClientMacUnlockRuntime {
     var promptTask: Task<Void, Never>?
     var timeoutTask: Task<Void, Never>?
-    var externalPromptToken: UUID?
 }
 
 struct ClientMacUnlockState: Equatable, Sendable {
@@ -169,17 +168,14 @@ extension WorkspaceStore {
         macUnlockRuntime.timeoutTask?.cancel()
         macUnlockRuntime.timeoutTask = nil
         (macUnlockState.isAwaitingChallenge, macUnlockState.isAuthenticating) = (false, true)
-        let promptToken = faceIDLockController.beginExternalBiometricPrompt()
         macUnlockRuntime.promptTask?.cancel()
-        macUnlockRuntime.externalPromptToken = promptToken
         let request = MacUnlockPromptRequest(
             challenge: challenge,
             hostName: hostName,
             hostPublicKeyHex: hostPublicKeyHex,
             binding: binding,
             token: token,
-            startLockGeneration: startLockGeneration,
-            promptToken: promptToken
+            startLockGeneration: startLockGeneration
         )
         macUnlockRuntime.promptTask = Task<Void, Never> { @MainActor [weak self] in
             await self?.runBiometricMacUnlockPrompt(request)
@@ -193,7 +189,6 @@ extension WorkspaceStore {
         let binding: PairingBiometricBinding
         let token: UUID
         let startLockGeneration: UInt64
-        let promptToken: UUID?
     }
 
     private func runBiometricMacUnlockPrompt(_ request: MacUnlockPromptRequest) async {
@@ -212,10 +207,7 @@ extension WorkspaceStore {
             token: request.token,
             startLockGeneration: request.startLockGeneration
         )
-        endBiometricPrompt(request.promptToken, ownerApproved: answer?.biometricOutcome == .authenticated)
-        if macUnlockRuntime.externalPromptToken == request.promptToken {
-            macUnlockRuntime.externalPromptToken = nil
-        }
+        endBiometricPrompt(ownerApproved: answer?.biometricOutcome == .authenticated)
         if result.outcome == .biometricsChanged, activeSessionToken == request.token {
             cancelPendingMacUnlockFlow(clearNotice: false)
             macUnlockState.noticeMessage = Self.pairMacAgainNotice
@@ -337,17 +329,13 @@ extension WorkspaceStore {
         macUnlockRuntime.timeoutTask?.cancel()
         macUnlockRuntime.timeoutTask = nil
         let wasAuthenticating = macUnlockState.isAuthenticating
-        let promptToken = macUnlockRuntime.externalPromptToken
-        if wasAuthenticating {
-            macUnlockRuntime.externalPromptToken = nil
-        }
         macUnlockState.activeRequestID = nil
         macUnlockState.activeRequestSessionToken = nil
         macUnlockState.isAwaitingChallenge = false
         macUnlockState.isAuthenticating = false
         macUnlockState.isAwaitingHostResult = false
         if wasAuthenticating {
-            endBiometricPrompt(promptToken, ownerApproved: false)
+            endBiometricPrompt(ownerApproved: false)
         }
         if clearNotice {
             macUnlockState.noticeMessage = nil

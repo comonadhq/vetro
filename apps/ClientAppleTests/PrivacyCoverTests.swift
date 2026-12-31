@@ -1,0 +1,171 @@
+import CoreProtocol
+import Foundation
+import SwiftUI
+import Testing
+import UIKit
+@testable import VetroClient
+
+@MainActor
+@Suite("The cover hides what the Privacy setting says", .timeLimit(.minutes(1)))
+struct PrivacyCoverTests {
+    struct Setting {
+        let strength: CoverStrength
+        let zoom: Double
+        let columns: Int?
+    }
+
+    nonisolated static let settings = [
+        Setting(strength: .soft, zoom: 1, columns: 24),
+        Setting(strength: .soft, zoom: 3, columns: 8),
+        Setting(strength: .soft, zoom: 8, columns: 8),
+        Setting(strength: .strong, zoom: 1, columns: 8),
+        Setting(strength: .plain, zoom: 1, columns: nil)
+    ]
+
+    @Test("The cover follows the strength and the zoom [control:privacy-cover-cells]", arguments: settings)
+    func coverFollowsTheSetting(setting: Setting) async throws {
+        let store = try await privacyStore(with: privacyLock(isOn: false))
+        store.privacy.cover = setting.strength
+        store.cursorState.setZoomScale(CGFloat(setting.zoom))
+        try await withPrivacyWindow { window in
+            let cover = try await cover(of: store, in: window)
+            #expect(cover.frost?.cells.columns == setting.columns)
+        }
+    }
+
+    @Test("Reduce Transparency and Increase Contrast give the plain page [control:privacy-cover-plain]")
+    func accessibilityGivesThePlainPage() async throws {
+        let covers = WindowPrivacyCoverCoordinator(hidesShapes: { true })
+        try await withPrivacyWindow { window in
+            covers.installCoversSynchronously(in: [window], cells: 24)
+            let cover = try #require(window.subviews.last as? PrivacyCoverView)
+            #expect(cover.frost == nil && covers.frost == nil)
+        }
+    }
+
+    @Test("A page that opens later stays below the cover [control:privacy-cover-above]")
+    func laterPageStaysBelow() async throws {
+        let store = try await privacyStore(with: privacyLock(isOn: false))
+        store.privacy.cover = .plain
+        try await withPrivacyWindow { window in
+            _ = try await cover(of: store, in: window)
+            let page = UIViewController()
+            page.view.backgroundColor = .red
+            page.modalPresentationStyle = .fullScreen
+            window.rootViewController?.present(page, animated: false)
+            try await waitForClientCondition(label: "the page") { page.view.window != nil }
+            let drawn = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            let color = try color(inTheMiddleOf: #require(drawn.cgImage))
+            #expect(color.y > 0.5 || color.x < 0.5, "The page shows above the cover: \(color)")
+        }
+    }
+
+    @Test("A check of a locked Vetro uses the same blur again [control:privacy-cover-kept]")
+    func lockedVetroKeepsItsBlur() async throws {
+        let store = try await privacyStore(with: privacyLock())
+        #expect(await store.unlockWithFaceID())
+        try await withPrivacyWindow { window in
+            window.rootViewController?.view.backgroundColor = .orange
+            try await Task.sleep(for: .milliseconds(100))
+            _ = store.applyScenePhaseChangeSynchronously(.background, targetWindows: [window])
+            let first = try #require(store.privacyCoverCoordinator.frost)
+            _ = store.applyScenePhaseChangeSynchronously(.active, targetWindows: [window])
+            store.privacyCoverCoordinator.removeCovers()
+            window.rootViewController?.view.backgroundColor = .blue
+            try await Task.sleep(for: .milliseconds(100))
+            _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [window])
+            #expect(store.faceIDLockController.isLocked)
+            #expect(store.privacyCoverCoordinator.frost == first)
+        }
+    }
+
+    @Test("A cover gives its blur back to the lock page [control:privacy-cover-reused]")
+    func usedCoverGivesItsBlurBack() async throws {
+        let covers = WindowPrivacyCoverCoordinator(hidesShapes: { false })
+        try await withPrivacyWindow { window in
+            try await Task.sleep(for: .milliseconds(100))
+            covers.installCoversSynchronously(in: [window], cells: 8)
+            let first = try #require(covers.frost)
+            covers.forgetFrost()
+            covers.installCoversSynchronously(in: [window], cells: 8)
+            #expect(covers.frost == first)
+        }
+    }
+
+    @Test("A saved cover comes back at the next start [control:privacy-cover-saved]", arguments: CoverStrength.allCases)
+    func savedCoverComesBack(strength: CoverStrength) async throws {
+        let name = "uk.co.comonad.vetro.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let store = try await privacyStore(with: privacyLock(isOn: false), defaults: defaults)
+        var next = store.privacyChoice
+        next.cover = strength
+        #expect(await store.setPrivacy(next))
+        let restarted = try await privacyStore(with: privacyLock(isOn: false), defaults: defaults)
+        #expect(restarted.privacyChoice.cover == strength)
+    }
+
+    @Test("The blur waits for the first picture, for 900 ms at most [control:privacy-cover-waits]")
+    func blurWaitsForThePicture() async throws {
+        let phone = try await makeDisplayFocusClientFixture(lock: privacyLock(isOn: false))
+        let store = phone.store
+        try await waitForClientCondition(label: "the first picture") { store.readyInputSurfaceRevision != nil }
+        #expect(!store.videoRenderer.isWaitingForPicture)
+        store.videoRenderer.blankForPrivacy()
+        #expect(store.videoRenderer.isWaitingForPicture)
+        let start = ContinuousClock.now
+        await store.waitForPicture()
+        let waited = start.duration(to: .now)
+        #expect(waited >= .milliseconds(850) && waited < .seconds(3))
+        await store.disconnect(reason: "test complete")
+        #expect(!store.connectionState.isConnected)
+        let second = ContinuousClock.now
+        await store.waitForPicture()
+        #expect(second.duration(to: .now) < .milliseconds(500))
+    }
+
+    @Test("Customize stays open after a search showed App Lock [control:privacy-customize-open]")
+    func customizeStaysOpen() async throws {
+        let store = try await privacyStore(with: privacyLock(isOn: false))
+        store.shownFunction = .appLock
+        let size = CGSize(width: 402, height: 1400)
+        let start = ContinuousClock.now
+        let lines = try await recognizeRenderedLines(
+            in: PrivacySettingsView(store: store),
+            size: size,
+            style: .light,
+            waitUntil: {
+                if start.duration(to: .now) > .milliseconds(300) { store.shownFunction = nil }
+                return start.duration(to: .now) > .milliseconds(900)
+            }
+        )
+        #expect(store.shownFunction == nil)
+        #expect(lines.contains { $0.text.contains("Soft Blur") })
+    }
+
+    private func cover(of store: WorkspaceStore, in window: UIWindow) async throws -> PrivacyCoverView {
+        try await Task.sleep(for: .milliseconds(100))
+        _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [window])
+        return try #require(window.subviews.last as? PrivacyCoverView)
+    }
+
+    private func color(inTheMiddleOf image: CGImage) throws -> SIMD3<Float> {
+        var bytes = [UInt8](repeating: 0, count: 4)
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(CGContext(
+            data: &bytes,
+            width: 1,
+            height: 1,
+            bitsPerComponent: 8,
+            bytesPerRow: 4,
+            space: space,
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ))
+        var place = CGRect(origin: .zero, size: CGSize(width: image.width, height: image.height))
+        place.origin = CGPoint(x: -place.midX, y: -place.midY)
+        context.draw(image, in: place)
+        return SIMD3(Float(bytes[0]), Float(bytes[1]), Float(bytes[2])) / 255
+    }
+}

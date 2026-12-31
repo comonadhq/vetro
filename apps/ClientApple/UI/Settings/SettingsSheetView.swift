@@ -104,8 +104,8 @@ struct SettingsSheetView: View {
                 .foregroundStyle(palette.textSecondary.color)
         case .start, .keyboardTrackpad:
             EmptyView()
-        case .security:
-            Text(store.faceIDLockController.isLockEnabled ? "On" : "Off")
+        case .privacy:
+            Text(store.privacyChoice.level?.title ?? "Custom")
                 .foregroundStyle(palette.textSecondary.color)
         case .plan:
             if store.entitlementSnapshot.mode.requiresSubscriptionCheck {
@@ -133,8 +133,8 @@ struct SettingsSheetView: View {
             StartSettingsView(store: store)
         case .keyboardTrackpad:
             KeyboardTrackpadSettingsView(store: store)
-        case .security:
-            SecuritySettingsView(store: store)
+        case .privacy:
+            PrivacySettingsView(store: store)
         case .plan:
             PlanSettingsView(store: store, onOpenPlanPage: onOpenPlanPage)
         case .diagnostics:

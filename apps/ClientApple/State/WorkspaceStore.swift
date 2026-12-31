@@ -159,6 +159,7 @@ final class WorkspaceStore {
     var biometricReconfirmState = ClientBiometricReconfirmState()
     var approvals = ClientApprovals()
     var sessionBiometricTrust = SessionBiometricTrust()
+    var privacy = PrivacyRuntime()
     var jobs = ClientJobs()
     var ask = ClientAsk()
     let voiceRemote = ClientVoiceRemote()
@@ -353,6 +354,7 @@ final class WorkspaceStore {
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
         start.choices = StartPreference.load(from: resolvedProductivity.toolbarDefaults)
         localProtocolFeatures.formUnion(resolvedProductivity.voiceCapture == nil ? [] : .microphone)
+        loadPrivacyChoice()
         installInitialObservers()
     }
 }

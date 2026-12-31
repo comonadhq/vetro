@@ -103,6 +103,12 @@
         case appPreview = "app-preview"
         case cloudflareAccess = "cloudflare-access"
         case privacyLock = "privacy-lock"
+        case privacyLockNoMatch = "privacy-lock-no-match"
+        case privacyLockNotAllowed = "privacy-lock-not-allowed"
+        case privacyCoverRelaxed = "privacy-cover-relaxed"
+        case privacyCoverZoomed = "privacy-cover-zoomed"
+        case privacyCoverPrivate = "privacy-cover-private"
+        case privacyCoverStrict = "privacy-cover-strict"
         case sendPhotos = "send-photos"
         case sendPhotosResult = "send-photos-result"
         case clipboardLargeImage = "clipboard-large-image"
@@ -111,7 +117,8 @@
         case settingsGeneral = "settings-general"
         case settingsStart = "settings-start"
         case settingsKeyboardTrackpad = "settings-keyboard-trackpad"
-        case settingsSecurity = "settings-security"
+        case settingsPrivacy = "settings-privacy"
+        case settingsPrivacyCustom = "settings-privacy-custom"
         case settingsPlan = "settings-plan"
         case settingsDiagnostics = "settings-diagnostics"
         case settingsAbout = "settings-about"
@@ -310,7 +317,13 @@
             case .macStatusHome: MacStatusFixture.home
             case .appPreview: CareFixture.appPreview
             case .cloudflareAccess: SheetFixture.cloudflareAccess
-            case .privacyLock: SheetFixture.privacyLock
+            case .privacyLock: PrivacyCoverFixture.locked
+            case .privacyLockNoMatch: PrivacyCoverFixture.noMatch
+            case .privacyLockNotAllowed: PrivacyCoverFixture.notAllowed
+            case .privacyCoverRelaxed: PrivacyCoverFixture.relaxed
+            case .privacyCoverZoomed: PrivacyCoverFixture.zoomed
+            case .privacyCoverPrivate: PrivacyCoverFixture.strong
+            case .privacyCoverStrict: PrivacyCoverFixture.plain
             case .sendPhotos: PhotosFixture.sending
             case .sendPhotosResult: PhotosFixture.finished
             case .clipboardLargeImage: PhotosFixture.largeImage
@@ -319,7 +332,8 @@
             case .settingsGeneral: SettingsFixture.general
             case .settingsStart: SettingsFixture.start
             case .settingsKeyboardTrackpad: SettingsFixture.keyboardTrackpad
-            case .settingsSecurity: SettingsFixture.security
+            case .settingsPrivacy: SettingsFixture.privacy
+            case .settingsPrivacyCustom: SettingsFixture.privacyCustom
             case .settingsPlan: SettingsFixture.plan
             case .settingsDiagnostics: SettingsFixture.diagnostics
             case .settingsAbout: SettingsFixture.about

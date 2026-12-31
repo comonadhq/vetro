@@ -126,7 +126,7 @@
                 store.closeApproval(id)
             case .locked:
                 let lock = store.faceIDLockController
-                _ = lock.enableLock()
+                lock.saveLockEnabled(true)
                 lock.handleSceneWillDeactivateOrBackground(isBackground: true)
                 lock.handleSceneDidBecomeActive()
             default:

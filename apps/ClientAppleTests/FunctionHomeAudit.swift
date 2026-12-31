@@ -182,9 +182,12 @@ struct FunctionStart {
         Self("store.setAutomaticKeyboard(", in: "KeyboardTrackpadSettingsView.swift", of: ["automaticKeyboard"]),
         Self("store.setLeftHanded(", in: "KeyboardTrackpadSettingsView.swift", of: ["leftHandedControls"]),
         Self("store.setKeyFeedback(", in: "KeyboardTrackpadSettingsView.swift", of: ["keyFeedback"]),
-        Self("enableLock(", in: "SecuritySettingsView.swift", of: ["appLock"]),
-        Self("setWindowConfirmation(", in: "SecuritySettingsView.swift", of: ["confirmWindowButtons"]),
-        Self("setAlerts(", in: "SecuritySettingsView.swift", of: ["macAlerts"]),
+        Self(
+            "store.setPrivacy(",
+            in: "PrivacySettingsView.swift",
+            of: ["privacyLevel", "appLock", "confirmWindowButtons"]
+        ),
+        Self("setAlerts(", in: "PrivacySettingsView.swift", of: ["macAlerts"]),
         Self("store.purchasePersonal(", in: "PersonalUpgradeSheetView.swift", of: ["vetroPlan"]),
         Self("store.restorePurchases(", in: "PersonalUpgradeSheetView.swift", of: ["restorePurchases"]),
         Self("ClientLegalLinks.planSettingsLinks", in: "PlanSettingsView.swift", of: ["legalTexts"]),
@@ -221,7 +224,7 @@ private extension SettingsDestination {
         case .general: "GeneralSettingsView.swift"
         case .start: "StartSettingsView.swift"
         case .keyboardTrackpad: "KeyboardTrackpadSettingsView.swift"
-        case .security: "SecuritySettingsView.swift"
+        case .privacy: "PrivacySettingsView.swift"
         case .plan: "PlanSettingsView.swift"
         case .diagnostics: "DiagnosticsSettingsView.swift"
         case .about: "AboutSettingsView.swift"

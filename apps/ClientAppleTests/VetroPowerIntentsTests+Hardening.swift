@@ -334,7 +334,7 @@ private extension VetroPowerIntentsTests {
         for await _ in enteredSend {
             break
         }
-        _ = fixture.store.applyScenePhaseChangeSynchronously(.inactive)
+        _ = fixture.store.applyScenePhaseChangeSynchronously(.background)
         #expect(fixture.store.faceIDLockController.isLocked)
         resumeSendCont.yield()
         let outcome = await sendTask.value

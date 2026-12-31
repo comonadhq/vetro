@@ -4,7 +4,6 @@ import Foundation
 struct ClientPasswordFillRuntime {
     var promptTask: Task<Void, Never>?
     var timeoutTask: Task<Void, Never>?
-    var externalPromptToken: UUID?
 }
 
 struct ClientPasswordFillState: Equatable, Sendable {
@@ -185,17 +184,14 @@ extension WorkspaceStore {
         passwordFillRuntime.timeoutTask = nil
         passwordFillState.isAwaitingChallenge = false
         passwordFillState.isAuthenticating = true
-        let promptToken = faceIDLockController.beginExternalBiometricPrompt()
         passwordFillRuntime.promptTask?.cancel()
-        passwordFillRuntime.externalPromptToken = promptToken
         let request = PasswordFillPromptRequest(
             challenge: challenge,
             hostName: hostName,
             hostPublicKeyHex: hostPublicKeyHex,
             binding: binding,
             token: token,
-            startLockGeneration: startLockGeneration,
-            promptToken: promptToken
+            startLockGeneration: startLockGeneration
         )
         passwordFillRuntime.promptTask = Task<Void, Never> { @MainActor [weak self] in
             await self?.runBiometricPasswordFillPrompt(request)
@@ -231,7 +227,6 @@ extension WorkspaceStore {
         let binding: PairingBiometricBinding
         let token: UUID
         let startLockGeneration: UInt64
-        let promptToken: UUID?
     }
 
     private func runBiometricPasswordFillPrompt(_ request: PasswordFillPromptRequest) async {
@@ -256,10 +251,7 @@ extension WorkspaceStore {
             token: request.token,
             startLockGeneration: request.startLockGeneration
         )
-        endBiometricPrompt(request.promptToken, ownerApproved: answer?.biometricOutcome == .authenticated)
-        if passwordFillRuntime.externalPromptToken == request.promptToken {
-            passwordFillRuntime.externalPromptToken = nil
-        }
+        endBiometricPrompt(ownerApproved: answer?.biometricOutcome == .authenticated)
         if checkOutcome == .biometricsChanged, activeSessionToken == request.token {
             cancelPendingPasswordFillFlow(clearNotice: false)
             passwordFillState.noticeMessage = Self.pairMacAgainForPasswordFillNotice
@@ -338,10 +330,6 @@ extension WorkspaceStore {
         passwordFillRuntime.timeoutTask?.cancel()
         passwordFillRuntime.timeoutTask = nil
         let wasAuthenticating = passwordFillState.isAuthenticating
-        let promptToken = passwordFillRuntime.externalPromptToken
-        if wasAuthenticating {
-            passwordFillRuntime.externalPromptToken = nil
-        }
         passwordFillState.activeRequestID = nil
         passwordFillState.activeRequestSessionToken = nil
         passwordFillState.activeTarget = nil
@@ -349,7 +337,7 @@ extension WorkspaceStore {
         passwordFillState.isAuthenticating = false
         passwordFillState.isAwaitingHostResult = false
         if wasAuthenticating {
-            endBiometricPrompt(promptToken, ownerApproved: false)
+            endBiometricPrompt(ownerApproved: false)
         }
         if clearNotice {
             passwordFillState.noticeMessage = nil

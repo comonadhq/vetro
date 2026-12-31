@@ -171,7 +171,7 @@ export const privacyPolicy = {
       bullets: [
         [
           text(
-            "Before deleting Vetro, turn off Alerts From Your Macs in Settings → Security on your iPhone or iPad. On your Mac, turn off Alert My Phone in Settings → Approvals. Leave both apps open with iCloud available so they can finish cleanup.",
+            "Before deleting Vetro, turn off Alerts From Your Macs in Settings → Privacy on your iPhone or iPad. On your Mac, turn off Alert My Phone in Settings → Approvals. Leave both apps open with iCloud available so they can finish cleanup.",
           ),
         ],
         [

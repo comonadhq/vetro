@@ -54,13 +54,13 @@ Then recharge it to the same start battery percent before Run 2.
 
 ### Run 2: Privacy lock (60 minutes, screen on, 30 minutes locked)
 
-1. Turn on Face ID Lock (or Touch ID Lock) in Vetro Settings, Security before the Session starts.
+1. Choose Private in Vetro Settings, Privacy before the Session starts.
 2. Recharge the iPhone to the same start battery percent as Run 1, then unplug power.
 3. Make sure all fixed setup settings match Run 1.
 4. Make sure Vetro is enabled in Performance Trace (Power Profiler mode) and start the trace from Control Center.
 5. Connect over Local Network Direct QUIC against the same Host workload and start a 60-minute timer.
 6. Run active foreground control for minutes 0 to 15.
-7. At minute 15, open the App Switcher briefly and return to Vetro without biometric unlock.
+7. At minute 15, go to the Home Screen briefly, return to Vetro and cancel the check.
 8. Leave the Vetro lock screen (`FaceIDLockController`) visible so the display stays on and the Session stays connected.
 9. Keep the iPhone untouched on the lock screen with the display on for 30 minutes (minutes 15 to 45).
 10. At minute 45, unlock with Face ID or Touch ID.

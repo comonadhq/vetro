@@ -179,9 +179,10 @@ struct OpenWindowTests {
         try await phone.receive(.inputBlock(.screenLocked))
         try await phone.wait("the lock of the Mac") { store.inputBlockReason == .screenLocked }
 
-        let prompt = try #require(store.faceIDLockController.beginExternalBiometricPrompt())
+        store.macUnlockState.isAuthenticating = true
         _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [])
-        store.endBiometricPrompt(prompt, ownerApproved: true)
+        store.macUnlockState.isAuthenticating = false
+        store.endBiometricPrompt(ownerApproved: true)
         #expect(!store.faceIDLockController.shouldBlockVideoFrames)
         try await phone.receive(phone.lockState(isLocked: false))
         try await phone.receive(.inputBlock(nil))
@@ -202,7 +203,7 @@ struct OpenWindowTests {
         phone.store.openMac(phone.studio, at: .window(RecentWindow(notes)))
         try await phone.waitForList()
         #expect(!phone.store.deviceDisplay.isFirstRequestDue)
-        _ = phone.store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [])
+        _ = phone.store.applyScenePhaseChangeSynchronously(.background, targetWindows: [])
         #expect(phone.store.firstScreen.wanted == nil)
         #expect(phone.store.deviceDisplay.isFirstRequestDue)
         await phone.stop()
@@ -223,7 +224,7 @@ struct OpenWindowTests {
         }
         #expect(await store.unlockWithFaceID())
         store.firstScreen.wanted = WantedPlace(connectToken: UUID(), target: .menus(word: "save"))
-        _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [])
+        _ = store.applyScenePhaseChangeSynchronously(.background, targetWindows: [])
         #expect(store.firstScreen.wanted == nil)
     }
 

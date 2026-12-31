@@ -5,6 +5,7 @@ Date: 2026-12-25
 Ticket: #200
 Supersedes: none
 Amends: 0011, 0013, 0020
+Amended by: 0034
 
 ## Context
 
@@ -59,6 +60,8 @@ These rules hold when it starts:
 > Amended 2026-12-31: On iPhone and iPad, `PasswordInputBarView` groups AutoFill, Return, and the Mac Password fill button in one dock above the keyboard. When active, it hides the duplicate top `.macPrompt` banner. `FaceIDLockController` and `WorkspaceStore` keep the live Mac screen unblanked and App Lock unlocked during transient `.inactive` overlays from Face ID or iOS password managers. Backgrounding Vetro still blanks video and locks App Lock at once. `MacActionBiometricPolicy` (`oncePerSession` by default) removes repeated Face ID prompts inside the same foreground Session.
 >
 > Amended 2026-12-31 (delta audit): Queued Client password chunks recheck App Lock, foreground state, focused password responder, and active input block right before sending. Transient privacy-cover suppression applies only to active biometric prompts or a focused phone password responder with no modal sheet or hardware keyboard, and biometric cancel clears authenticating state before ending the prompt. On the Host, password fill and synthesized secure text focus require live Screen Recording availability and matching single-window owner PID, `SystemFocusedPasswordRecipientReader` verifies `AXUIElementGetPid` on both field and window, `watchInputBlock` baselines the clipboard echo guard and cancels clipboard image transfers on Secure Input transitions, and `HostKeyboardPort` guards prepare/close races with `closeEpoch`, closes the virtual keyboard after each fill or unlock, and records secure keystrokes in `VirtualKeyboardTracker`.
+>
+> Amended 2026-12-31 by ADR 0034: the background hides the video and locks App Lock at once, as before. An inactive moment installs the cover and does not lock. A check of one Mac action keeps the picture sharp, as in this record.
 
 ### D4. A password field of a normal app stays closed
 

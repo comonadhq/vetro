@@ -85,7 +85,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 - A Live Photo that failed after its photo goes again as a photo and a video. The Mac then has the photo two times.
 - Nobody tested a Live Photo, a video that is only in iCloud and a cancel during a download on a real iPhone yet.
 - A Live Photo has the two file names that iOS puts into it. A cancelled Live Photo can leave its photo on the Mac.
-- iOS can ask before Vetro reads the clipboard. With App Lock on, this question can lock Vetro, and the image then does not go. Nobody tested this on a real iPhone yet.
+- iOS can ask before Vetro reads the clipboard. This question does not lock Vetro (ADR 0034). Nobody tested this on a real iPhone yet.
 - Nobody pasted an image into real Mac apps yet. The walk below needs a person.
 
 ## Acceptance criteria
