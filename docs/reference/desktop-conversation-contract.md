@@ -67,7 +67,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 
 - The copper button is always **Do It**, at the same place. The title of the card says what it does.
 - The button shows the key that works now: ↩ while the Ask bar has the keyboard, and ⌃⇧↩ from each other app.
-- In the first 0.7 seconds of a card, the button fills from the left to the right. A click or a key does nothing in that time. With Reduce Motion, it changes one time.
+- In the first 0.7 seconds of a card, the button fills from the left to the right. A click or a key does nothing in that time. The preview of files gets the same time after each search. With Reduce Motion, it changes one time.
 - One press of Return approves one card, and only the card that was there at the press. A held key repeats and approves nothing. In a text field with the focus, Return stays with the field.
 - When a voice says yes, the card says: “Almost. Vetro needs your hand for this.” The phone uses the same sentence.
 - The last finished row has the button **Undo** for an app, a window, a scroll, a switch or added text. It opens the way back as a review. The key is ⌃⌥Z.
@@ -282,6 +282,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-17 | `desktop-mic-menu`, `desktop-mic-card`, `desktop-mic-finish`, `desktop-escape-hint`, `desktop-mic-again`, `desktop-mic-tool`, `desktop-mic-point`, `desktop-mic-waits`, `desktop-escape-tool` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
 | TALK-18 | `desktop-voice-states`, `desktop-voice-choices` | `apps/HostMacTests/DesktopVoiceGalleryTests.swift` |
 | TALK-19 | `voice-examples-english`, `voice-examples-limit`, `voice-examples-work` | `apps/HostMacTests/SpokenExamplesTests.swift` |
+| TALK-14 | `desktop-files-rest` | `apps/HostMacTests/DesktopFilingTests.swift` |
 
 ## Measurements
 

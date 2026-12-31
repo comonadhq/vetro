@@ -131,8 +131,8 @@ struct DesktopFilingView: View {
             HStack {
                 let create = plan.items.isEmpty ? "Create Folder" : "Create & Move \(count)"
                 Button(plan.request.original == nil ? create : "Rename Folder") {
-                    let hand = DesktopHand()
-                    work = Task { await mac.ask.services.desktop.approveByHand(hand, on: mac, job.approve) }
+                    let (hand, card) = (DesktopHand(), desktop.talk.changedAt)
+                    work = Task { await desktop.approveByHand(hand, shown: card, on: mac, job.approve) }
                 }
                 .buttonStyle(.kit(.consent))
                 .disabled(job.selection == nil)

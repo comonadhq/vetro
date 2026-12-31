@@ -701,6 +701,7 @@
     "apps/HostMacTests/DesktopUndoButtonTests.swift",
     "apps/HostMacTests/DesktopAskGalleryTests.swift",
     "apps/HostMacTests/DesktopVoiceGalleryTests.swift",
+    "apps/HostMacTests/DesktopFilingTests.swift",
     "apps/HostMacTests/SpokenExamplesTests.swift",
     "apps/HostMacTests/HostSetupLookTests.swift"
   ],
@@ -5549,7 +5550,8 @@
         "desktop-return-held",
         "desktop-return-place",
         "desktop-return-rest",
-        "desktop-return-card"
+        "desktop-return-card",
+        "desktop-files-rest"
       ]
     },
     {
