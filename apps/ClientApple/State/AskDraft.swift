@@ -20,7 +20,7 @@ struct AskDraftRules: Sendable {
 @MainActor
 @Observable
 final class AskDraft {
-    enum Phase { case idle, preparing, listening, finishing }
+    enum Phase: CaseIterable, Sendable { case idle, preparing, listening, finishing }
     private(set) var phase = Phase.idle
     var text = ""
     private(set) var partial = ""
@@ -31,6 +31,7 @@ final class AskDraft {
     private var rules = AskDraftRules()
     private var end: DictationCancellationReason?
     private var quiet: Task<Void, Never>?
+    private var language = ""
 
     var isRecording: Bool { recording != nil }
     var problem: LocalizedStringResource? { failure?.userMessage }
@@ -57,6 +58,7 @@ final class AskDraft {
         failure = nil
         end = nil
         self.rules = rules
+        language = locale.identifier(.bcp47)
         let current: @MainActor @Sendable () -> Bool = { [weak self] in
             self?.keepRecording(id, while: allowed) == true
         }
@@ -148,7 +150,7 @@ final class AskDraft {
     private func keepRecording(_ id: UUID, while allowed: () -> Bool) -> Bool {
         guard generation == id, !Task.isCancelled else { return false }
         guard allowed() else {
-            if rules.keepsWords { cancel() } else { clear() }
+            if rules.keepsWords { close() } else { clear() }
             return false
         }
         return true
@@ -202,7 +204,7 @@ final class AskDraft {
         Task { [weak self, clock = rules.clock, id = generation] in
             guard await (try? clock.sleep(for: limit)) != nil, let self, self.generation == id else { return }
             self.failure = .ended(.lateWords)
-            self.cancel()
+            self.close()
         }
     }
 
@@ -215,6 +217,17 @@ final class AskDraft {
         cancel()
         text = ""
         failure = nil
+    }
+
+    func close() {
+        if !partial.isEmpty {
+            text += DictationLanguages.spaced(partial, after: text.last, in: language)
+        }
+        cancel()
+    }
+
+    var shownPartial: String {
+        DictationLanguages.spaced(partial, after: text.last, in: language)
     }
 
     func cancel() {

@@ -47,7 +47,7 @@ struct CompanionTests {
         #expect(store.companionField == 7)
         let page = CompanionSheet(store: store, onBack: {})
         let text = try await recognizeRenderedLines(in: page, style: .light).map(\.text).joined(separator: " ")
-        #expect(text.contains("Skydive") && text.contains("Start Dictation"), "\(text)")
+        #expect(text.contains("Skydive") && text.contains("Type in ChatGPT"), "\(text)")
         let draft = AskDraft()
         let backend = FakeDictationBackend()
         draft.start(with: backend, locale: .current) { store.companionField == 7 }

@@ -217,6 +217,88 @@ extension ClientBiometricUnlockTests {
         #expect(ready.contains("is ready. Tap to speak."), "\(ready)")
         #expect(backend.openedMicrophoneCount == 0)
     }
+
+    @Test("The Ask page has one microphone and no second name for it [control:voice-one-microphone]")
+    func askHasOneMicrophone() async throws {
+        let store = ApprovalFixture.makeConnectedStore()
+        let composer = AskComposer(store: store, onBack: {}, start: { _, _ in })
+        let page = try await recognizeRenderedLines(in: composer, style: .light).map(\.text).joined(separator: " ")
+        #expect(page.contains("What should the Mac do?"), "\(page)")
+        #expect(!page.contains("Voice Remote") && !page.contains("Start Dictation"), "\(page)")
+    }
+
+    @Test("A tap leaves the words in the field, and a hold sends all of them at the lift [control:voice-tap-and-hold]")
+    func tapKeepsAndHoldSends() async throws {
+        let phone = try await askPhone()
+        let (store, voice) = (phone.store, phone.store.voiceRemote)
+        let backend = FakeDictationBackend()
+        var asked: [String] = []
+        func touch(_ touch: MicrophoneTouch) {
+            voice.touch(touch, on: store, backend: backend) { words, _ in asked.append(words) }
+        }
+        voice.open(with: "")
+        touch(.tap)
+        try await waitForClientCondition { voice.draft.phase == .listening }
+        let first = try #require(backend.latestSession)
+        first.emit(.finalized("Open Notes"))
+        first.emit(.volatile("then"))
+        try await waitForClientCondition { voice.draft.shownPartial == " then" }
+        #expect(voice.draft.text == "Open Notes")
+        first.emit(.finalized("then Search"))
+        touch(.tap)
+        try await waitForClientCondition { !voice.draft.isRecording }
+        #expect(voice.draft.text == "Open Notes then Search" && asked.isEmpty)
+
+        touch(.hold)
+        try await waitForClientCondition { voice.draft.phase == .listening }
+        #expect(voice.isHeld)
+        try #require(backend.latestSession).emit(.finalized("then Preview"))
+        touch(.lift)
+        try await waitForClientCondition(label: "the request") { !asked.isEmpty }
+        #expect(asked == ["Open Notes then Search then Preview"])
+        #expect(backend.totalStarts == 2)
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test(
+        "A hold that waits for Allow goes on as a tap, and a short hold opens nothing [control:voice-hold-early-lift]"
+    )
+    func earlyLift() async throws {
+        let phone = try await askPhone()
+        let (store, voice) = (phone.store, phone.store.voiceRemote)
+        let backend = FakeDictationBackend()
+        var asked: [String] = []
+        func touch(_ touch: MicrophoneTouch) {
+            voice.touch(touch, on: store, backend: backend) { words, _ in asked.append(words) }
+        }
+        backend.suspendNextStartDuringPreparation()
+        touch(.hold)
+        await backend.waitUntilPreparationEntered()
+        touch(.lift)
+        #expect(!voice.isActive && voice.notice?.key == "Hold the microphone while you speak.")
+        backend.resumePreparation()
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(backend.openedMicrophoneCount == 0)
+
+        backend.holdMicrophoneQuestion()
+        touch(.hold)
+        try await waitForClientCondition(label: "the question") { backend.isMicrophoneQuestionShown }
+        touch(.lift)
+        backend.answerMicrophoneQuestion(.granted)
+        try await waitForClientCondition { voice.draft.phase == .listening }
+        try #require(backend.latestSession).emit(.finalized("press Save"))
+        touch(.tap)
+        try await waitForClientCondition { !voice.draft.isRecording }
+        #expect(voice.draft.text == "press Save" && asked.isEmpty)
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("The field shows final and tentative words in two colors [control:voice-words-colors]")
+    func wordsHaveTwoColors() {
+        let shown = SpokenField.shown(final: "Open Notes", tentative: " then")
+        #expect(String(shown.characters) == "Open Notes then")
+        #expect(Set(shown.runs.map(\.foregroundColor)).count == 2)
+    }
 }
 
 private extension AskRequest {

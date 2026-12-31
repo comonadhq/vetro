@@ -6,12 +6,40 @@ import Observation
 @Observable
 final class CompanionWords {
     let draft = AskDraft()
+    private var hold = MicrophoneHold()
     private var field: UInt32?
     private var context: AskContext?
 
+    func touch(
+        _ touch: MicrophoneTouch,
+        on store: WorkspaceStore,
+        while allowed: @escaping @MainActor @Sendable () -> Bool
+    ) {
+        switch hold.take(touch, phase: draft.phase, isAsking: store.isMicrophoneQuestionOpen) {
+        case .start:
+            store.dismissDictationDownload()
+            let context = store.askContext
+            draft.start(
+                with: AskingDictationInput(store: store, backend: store.dictationBackend),
+                locale: store.dictationLocale,
+                rules: .phone(store.productivityConfig.voiceClock)
+            ) { [weak store] in
+                guard let store else { return false }
+                return allowed() && store.isActiveOrAsking && store.askContext == context
+                    && !store.isDictationInUse && !store.isMicrophoneRunning
+            }
+        case .finish:
+            Task { await draft.stop() }
+        case .giveUp:
+            draft.close()
+        case .goOn:
+            break
+        }
+    }
+
     func fieldChanged(to next: UInt32?) {
         guard let next else {
-            draft.cancel()
+            draft.close()
             return
         }
         if let field, field != next {

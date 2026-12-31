@@ -686,7 +686,8 @@
     "apps/ClientAppleTests/PrivacyPasscodeTests.swift",
     "apps/ClientAppleTests/DictationSwitchTests+Microphone.swift",
     "apps/ClientAppleTests/AskVoiceTests.swift",
-    "apps/ClientAppleTests/MicrophoneWatchTests.swift"
+    "apps/ClientAppleTests/MicrophoneWatchTests.swift",
+    "apps/ClientAppleTests/MicrophoneHoldTests.swift"
   ],
   "links": [
     {
@@ -6992,6 +6993,16 @@
         "voice-file-name",
         "voice-file-card",
         "voice-file-download"
+      ]
+    },
+    {
+      "criterion": "VOICE-FIELD-1",
+      "controls": [
+        "voice-touch-steps",
+        "voice-one-microphone",
+        "voice-tap-and-hold",
+        "voice-hold-early-lift",
+        "voice-words-colors"
       ]
     }
   ],

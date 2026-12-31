@@ -113,7 +113,7 @@ extension WorkspaceStore {
             phoneTyping.passwordInput?.clearAndForget()
         }
         if didEnterBackground || !isMicrophoneQuestionOpen {
-            voiceRemote.stopForBoundary()
+            voiceRemote.closeMicrophone()
         }
         faceIDLockController.handleSceneWillDeactivateOrBackground(
             isBackground: didEnterBackground,
@@ -185,6 +185,7 @@ extension WorkspaceStore {
 
     private func hideSessionForLock(in targetWindows: [UIWindow]?) {
         installCovers(in: targetWindows)
+        voiceRemote.forget()
         discardLaterSteps()
         stopWaitingForPlace()
         firstScreen.arrived = nil

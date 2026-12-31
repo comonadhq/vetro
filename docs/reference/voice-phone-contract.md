@@ -58,6 +58,17 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 - The page opens no question above itself. The question of the Session stays for the microphone key (`b20-s4-dictation-languages-contract.md`).
 - At the end of a download, the microphone stays closed until a tap.
 
+## One microphone in the Ask field
+
+- The keyboard opens with a tap in the field, or by itself with a hardware keyboard. So the page shows one microphone and not two.
+- The field has one round microphone at its end. It is grey while it is closed and red while it is open.
+- A tap starts it, and a tap ends it. The words stay in the field, so the person can edit them. Nothing goes to the Mac.
+- A hold of 0.35 seconds starts it, and the lift ends it and sends the text of the field (`MicrophoneHold`). A lift before the microphone is open sends nothing. A touch that iOS cancels sends nothing and keeps the words.
+- When iOS asks during a hold, the finger must lift. After Allow, Vetro listens as after a tap.
+- The words show in the field while the person speaks. Final words have the first text color, and tentative words have the second one.
+- VoiceOver calls the button "Speak" and then "Done". It needs no hold.
+- A sent request passes the checks for the Session, the front app, an open card and the stop words. A request that does not pass stays in the field.
+
 ## Acceptance criteria
 
 - Given a first tap on a microphone and Allow, then Vetro listens one time and only in an active app. Given the background or a refusal, then it opens no microphone [criterion:VOICE-ASK-1].
@@ -67,6 +78,7 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 - Given a change of the microphone, then the words before it stay, the microphone closes one time, and a sentence says why [criterion:VOICE-CHANGE-1].
 - Given 45 quiet seconds, then the microphone closes. Given a finish that hangs, then it ends after 3 seconds and the words before it stay [criterion:VOICE-TIME-1].
 - Given a missing speech file on a page, then its name, one button and the progress show. No text says that a download failed before one started [criterion:VOICE-FILE-1].
+- Given a tap, then the words stay in the field and 0 requests go out. Given a hold, then the lift sends the text of the field one time [criterion:VOICE-FIELD-1].
 
 ## Controls
 
@@ -84,6 +96,8 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 | VOICE-TIME-1 | `voice-quiet-end`, `voice-finish-limit` | `apps/ClientAppleTests/DictationSwitchTests+Microphone.swift` |
 | VOICE-TIME-1 | `voice-limits-ask` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 | VOICE-FILE-1 | `voice-file-name`, `voice-file-card`, `voice-file-download` | `apps/ClientAppleTests/AskVoiceTests.swift` |
+| VOICE-FIELD-1 | `voice-touch-steps` | `apps/ClientAppleTests/MicrophoneHoldTests.swift` |
+| VOICE-FIELD-1 | `voice-one-microphone`, `voice-tap-and-hold`, `voice-hold-early-lift`, `voice-words-colors` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 
 ## Limits
 

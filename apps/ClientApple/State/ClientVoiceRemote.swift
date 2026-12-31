@@ -20,7 +20,12 @@ final class ClientVoiceRemote {
     private(set) var notice: LocalizedStringResource?
     private(set) var lastTranscript = ""
     let draft = AskDraft()
+    private var hold = MicrophoneHold()
     private var generation: UInt64 = 0
+
+    var isHeld: Bool {
+        hold.isHeld
+    }
 
     var isActive: Bool {
         phase == .listening && draft.isRecording
@@ -39,6 +44,31 @@ final class ClientVoiceRemote {
             && !store.isMicrophoneRunning
     }
 
+    func open(with request: String) {
+        cancelListening()
+        draft.text = request
+        notice = nil
+    }
+
+    func touch(
+        _ touch: MicrophoneTouch,
+        on store: WorkspaceStore,
+        guidance: Bool = false,
+        backend: (any OnDeviceDictationBackend)? = nil,
+        dispatch: (@MainActor (String, Bool) -> Void)? = nil
+    ) {
+        switch hold.take(touch, phase: draft.phase, isAsking: store.isMicrophoneQuestionOpen) {
+        case .start:
+            startListening(on: store, guidance: guidance, isHeld: hold.isHeld, backend: backend, dispatch: dispatch)
+        case .finish:
+            Task { await finishListening() }
+        case .giveUp:
+            closeMicrophone(saying: "Hold the microphone while you speak.")
+        case .goOn:
+            break
+        }
+    }
+
     private struct ListenScope {
         let generation: UInt64
         let context: AskContext
@@ -50,10 +80,12 @@ final class ClientVoiceRemote {
     func startListening(
         on store: WorkspaceStore,
         guidance: Bool = false,
+        isHeld: Bool = true,
         backend: (any OnDeviceDictationBackend)? = nil,
         dispatch: (@MainActor (String, Bool) -> Void)? = nil
     ) {
         guard canRun(on: store), !isActive else { return }
+        hold.isHeld = isHeld
         generation &+= 1
         let scope = ListenScope(
             generation: generation,
@@ -64,7 +96,6 @@ final class ClientVoiceRemote {
         )
         notice = nil
         store.dismissDictationDownload()
-        draft.clear()
         phase = .listening
         draft.start(
             with: AskingDictationInput(store: store, backend: backend ?? store.dictationBackend),
@@ -72,15 +103,16 @@ final class ClientVoiceRemote {
             rules: .phone(store.productivityConfig.voiceClock),
             completed: { [weak self, weak store] in
                 guard let self, let store, self.generation == scope.generation else { return }
-                let spoken = self.draft.text
-                self.draft.clear()
                 self.phase = .idle
-                self.dispatchIfUnchanged(spoken, scope: scope, on: store)
+                if self.hold.isHeld || self.isHalt(self.draft.text, on: store) {
+                    self.dispatchIfUnchanged(self.draft.text, scope: scope, on: store)
+                }
+                self.hold.isHeld = false
             },
-            ended: { [weak self] problem in
+            ended: { [weak self] _ in
                 guard let self, self.generation == scope.generation else { return }
+                self.hold.isHeld = false
                 if self.phase == .listening { self.phase = .idle }
-                if let problem { self.notice = problem }
             },
             transcript: { [weak self, weak store] words, final in
                 guard let self, let store, self.generation == scope.generation else { return "" }
@@ -96,6 +128,10 @@ final class ClientVoiceRemote {
                     && store.frontmostAppBundleID == scope.targetBundle
             }
         )
+    }
+
+    private func isHalt(_ words: String, on store: WorkspaceStore) -> Bool {
+        store.hasOpenAskWork ? Self.isHaltPhrase(words) : Self.isOnlyHalt(words)
     }
 
     private func listenForAHalt(in spoken: String, scope: ListenScope, on store: WorkspaceStore) {
@@ -139,21 +175,25 @@ final class ClientVoiceRemote {
         await draft.stop()
         if !draft.isRecording, phase == .listening {
             phase = .idle
-            if let problem = draft.problem { notice = problem }
         }
     }
 
     func cancelListening() {
-        generation &+= 1
+        closeMicrophone()
         draft.clear()
-        if phase == .listening {
-            phase = .idle
-        }
+    }
+
+    func closeMicrophone(saying reason: LocalizedStringResource? = nil) {
+        guard phase == .listening else { return }
+        generation &+= 1
+        draft.close()
+        hold.isHeld = false
+        phase = .idle
+        notice = reason
     }
 
     func pauseForApproval() {
-        generation &+= 1
-        draft.clear()
+        closeMicrophone()
         phase = .pausedForApproval
         notice = Self.answerByHand
     }
@@ -164,12 +204,13 @@ final class ClientVoiceRemote {
         notice = nil
     }
 
-    func stopForBoundary(notice message: LocalizedStringResource? = nil) {
+    func forget() {
         generation &+= 1
         draft.clear()
+        hold.isHeld = false
         lastTranscript = ""
         phase = .idle
-        notice = message
+        notice = nil
     }
 
     func handleTranscript(
@@ -187,10 +228,11 @@ final class ClientVoiceRemote {
               !store.faceIDLockController.shouldBlockVideoFrames,
               store.isSceneActive,
               store.canAsk else {
-            stopForBoundary(notice: "Voice remote stopped because this session cannot accept Ask requests.")
+            closeMicrophone()
+            notice = "\(store.macDisplayName) takes no requests now."
             return
         }
-        if store.hasOpenAskWork ? Self.isHaltPhrase(trimmed) : Self.isOnlyHalt(trimmed) {
+        if isHalt(trimmed, on: store) {
             generation &+= 1
             draft.clear()
             phase = .idle

@@ -51,7 +51,7 @@ struct CommandsSheetView: View {
                         KitRow(
                             glyph: KitRowGlyph(systemImage: "sparkle.magnifyingglass", tint: .purple),
                             title: "Ask Vetro",
-                            subtitle: store.canAsk ? "Type or dictate a task for this Mac."
+                            subtitle: store.canAsk ? "Say or type what you want on this Mac."
                                 : store.inputBlockReason.map(store.nextStep(for:)) ?? "Control is unavailable.",
                             action: { editor = .ask },
                             trailing: { KitChevron() }

@@ -26,7 +26,7 @@ This document gives the rules of Ask (`#266`). A person types or dictates a requ
 
 1. Open Approvals in the Mac settings. Turn on Ask and choose how it finds controls. Exact names work without a model. Show Only marks a control for a tap and never presses it.
 2. For Apple Intelligence, check that the Mac says it is ready. For Qwen, choose Download and wait for verification. Select the model after the download. Remove deletes the weights and restores exact matching if that model was in use.
-3. On the paired iPhone or iPad, open Commands and choose Ask Vetro. Type a task or tap Start Dictation. Dictation uses the speech files on that device. Stop dictation and check the text.
+3. On the paired iPhone or iPad, open Commands and choose Ask Vetro. Type a request, or tap the microphone in the field and speak. The speech files are on that device. Tap the microphone again and check the text. `voice-phone-contract.md` has the rules of this microphone.
 4. Try `Preview then Search` in a window that offers these controls. Check the numbered steps. Only the current step goes to the Mac after the biometric check. The Mac reads the current window again for each request.
 5. Check the proposed control, the app and any text. Approve one action, or stop. Continue starts a fresh check for the next step after a confirmed action or a switch that already has the right state. A block or a lost connection discards later steps.
 

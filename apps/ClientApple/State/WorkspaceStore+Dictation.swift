@@ -239,7 +239,7 @@ extension WorkspaceStore {
             break
         }
         if !canAsk {
-            voiceRemote.stopForBoundary()
+            voiceRemote.closeMicrophone()
         }
     }
 

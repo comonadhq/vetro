@@ -315,8 +315,10 @@ extension WorkspaceStore {
 
     func handleConnectionStateDidSet(wasConnected: Bool) {
         pauseMicrophoneIfHidden()
-        if !connectionState.isConnected || !connectionState.isHostInputEnabled {
-            voiceRemote.stopForBoundary()
+        if !connectionState.isConnected {
+            voiceRemote.forget()
+        } else if !connectionState.isHostInputEnabled {
+            voiceRemote.closeMicrophone()
         }
         refreshConnectionActivity()
         if wasConnected != connectionState.isConnected {
@@ -325,7 +327,7 @@ extension WorkspaceStore {
     }
 
     func endAskOfSession() {
-        voiceRemote.stopForBoundary()
+        voiceRemote.forget()
         discardLaterSteps()
         if let check = ask.checkTask {
             check.cancel()

@@ -88,32 +88,27 @@ struct CompanionSheet: View {
     }
 
     private func command(_ field: UInt32) -> some View {
-        @Bindable var draft = draft
-        let words = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let request = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
         return KitSection(footer: "Dictation stays on this device. Check the text in ChatGPT before you send it.") {
-            DraftDictation(
-                store: store,
+            SpokenField(
                 draft: draft,
+                prompt: "Command",
+                identifier: "companion.draft",
                 canListen: canListen,
-                allowed: { store.companionField == field && !pending },
-                resignFocus: { editing = false }
-            )
-            .accessibilityIdentifier("companion.dictate")
-            TextField("Command", text: $draft.text, axis: .vertical)
-                .focused($editing)
-                .disabled(draft.isRecording || pending)
-                .lineLimit(2 ... 6)
-                .padding(KitMetrics.rowInset)
-                .accessibilityIdentifier("companion.draft")
-            if !words.isEmpty, (try? AskText(words)) == nil {
+                isEditing: $editing
+            ) { touch in
+                words.touch(touch, on: store) { store.companionField == field && !pending }
+            }
+            .disabled(pending)
+            if !request.isEmpty, (try? AskText(request)) == nil {
                 KitFooter(text: "Use one short line for your command.")
             }
             KitRow(
                 title: "Type in ChatGPT",
-                action: { store.insertCompanionDraft(words, field: field) },
+                action: { store.insertCompanionDraft(request, field: field) },
                 trailing: { Image(systemName: "keyboard") }
             )
-            .disabled((try? AskText(words)) == nil || draft.isRecording || pending)
+            .disabled((try? AskText(request)) == nil || draft.isRecording || pending)
             .accessibilityIdentifier("companion.insert")
         }
     }

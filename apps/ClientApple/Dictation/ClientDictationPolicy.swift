@@ -79,15 +79,15 @@ enum ClientDictationState: Equatable, Sendable {
         case .idle:
             nil
         case .preparing:
-            .localized("Preparing on-device dictation…")
+            .localized("Starting the microphone…")
         case let .listening(volatileText):
             if volatileText.isEmpty {
-                .localized("Listening on device…")
+                .localized("Say what to type.")
             } else {
                 .verbatim(volatileText)
             }
         case .finalizing:
-            .localized("Finishing dictation…")
+            .localized("One moment…")
         case let .failed(error):
             .localized(error.userMessage)
         }
