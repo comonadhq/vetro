@@ -68,8 +68,8 @@ struct TailnetPageMappingTests {
     func eachNodeStateGivesOnePageAction() throws {
         #expect(Self.rendered(TailnetPageStatus(isRemoteAccessOn: false, node: .stopped)) == Self.page(
             "Off",
-            "Remote access is off",
-            "Turn on remote access to reach your Macs from anywhere.",
+            "Tailscale is off",
+            "Turn on Tailscale to reach your Macs from anywhere.",
             .turnOn
         ))
         for (node, expected) in try Self.pageRows() {
@@ -198,12 +198,12 @@ private extension TailnetPageMappingTests {
             (
                 .lanOnly,
                 summary(
-                    "Local Network Only",
+                    "Not Set Up",
                     "Studio Mac has no Tailscale address yet. Sign in to Tailscale in Vetro on the Mac, "
                         + "then connect on the same network or scan a new code in Pair Device."
                 )
             ),
-            (.turnOn, summary("Turn On", "Remote access is off on this device.", .turnOn)),
+            (.turnOn, summary("Turn On", "Tailscale is off on this device.", .turnOn)),
             (
                 .signIn,
                 summary(
@@ -337,7 +337,7 @@ private extension TailnetPageMappingTests {
                 .failed(.controlUnreachable),
                 page(
                     "Offline",
-                    "Remote access stopped",
+                    "Tailscale stopped",
                     "Tailscale did not answer. Check the network.",
                     .retry,
                     tone: .attention
@@ -347,7 +347,7 @@ private extension TailnetPageMappingTests {
                 .failed(.stateUnreadable),
                 page(
                     "Offline",
-                    "Remote access stopped",
+                    "Tailscale stopped",
                     "This device cannot read its Tailscale sign-in. Sign in again.",
                     .signInAgain,
                     tone: .attention
@@ -357,7 +357,7 @@ private extension TailnetPageMappingTests {
                 .failed(.library(code: 7)),
                 page(
                     "Offline",
-                    "Remote access stopped",
+                    "Tailscale stopped",
                     "Tailscale stopped on this device. Try again.",
                     .retry,
                     tone: .attention

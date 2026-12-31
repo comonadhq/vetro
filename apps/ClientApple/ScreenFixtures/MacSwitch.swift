@@ -63,6 +63,7 @@
                     hostPublicKeyHex: macs[1].publicKeyHex,
                     hostName: macs[1].hostName,
                     macSeenAtUnixSeconds: nil,
+                    way: .tailscale,
                     hasPlan: true
                 )
                 return store

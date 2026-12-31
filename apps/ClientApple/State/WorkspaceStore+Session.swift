@@ -39,7 +39,7 @@ extension WorkspaceStore {
         cancelPendingWake()
         let token = connectToken
         forgetOlderLaunch(keeping: token)
-        startAttempt(to: record, token: token)
+        startAttempt(to: record, preferredRoute: preferredRoute, token: token)
         var handedOffToReceiveLoop = false
         defer {
             if !handedOffToReceiveLoop, activeConnectToken == token {

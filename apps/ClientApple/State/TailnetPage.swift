@@ -37,8 +37,8 @@ struct TailnetPageStatus: Equatable, Sendable {
             self.init(
                 tone: .neutral,
                 word: "Off",
-                title: "Remote access is off",
-                line: "Turn on remote access to reach your Macs from anywhere.",
+                title: "Tailscale is off",
+                line: "Turn on Tailscale to reach your Macs from anywhere.",
                 action: .turnOn,
                 showsProgress: false
             )
@@ -109,7 +109,7 @@ struct TailnetPageStatus: Equatable, Sendable {
             self.init(
                 tone: .attention,
                 word: "Offline",
-                title: "Remote access stopped",
+                title: "Tailscale stopped",
                 line: TailnetReachSummary.reason(of: .node(failure)),
                 action: TailnetReachSummary.action(for: .node(failure)),
                 showsProgress: false

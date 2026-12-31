@@ -103,7 +103,7 @@ struct WayDiagram: View {
                     CGRect(x: plan.rodStart, y: height - 2, width: plan.rodEnd - plan.rodStart, height: 4),
                     scale: scale
                 )
-                .id(state)
+                .id([AnyHashable(way), AnyHashable(state)])
         }
     }
 

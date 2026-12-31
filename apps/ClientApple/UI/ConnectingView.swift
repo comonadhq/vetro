@@ -11,16 +11,11 @@ struct ConnectingView: View {
     private static let widestColumn: CGFloat = 360
     private static let secondTapTime: Duration = .milliseconds(600)
 
-    private var way: MacWay {
-        let host = store.pairedHosts.first { $0.publicKeyHex == attempt.hostPublicKeyHex }
-        return host.flatMap { store.lobbyRoute(for: $0) ?? $0.parsedRoutes.first }.map(MacWay.init) ?? .wifi
-    }
-
     var body: some View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 18) {
-                    WayDiagram(way: way, state: .looking).id(attempt.token)
+                    WayDiagram(way: attempt.way, state: .looking).id(attempt.token)
                     Text("Connecting to \(attempt.hostName)...")
                         .kitType(.question)
                         .foregroundStyle(palette.textPrimary.color)

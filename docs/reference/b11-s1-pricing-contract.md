@@ -8,8 +8,8 @@ The B10/S2 contract in `docs/reference/b10-s2-remote-setup-contract.md` gives th
 
 ## Client Tailnet Node
 
-- `clientNodeCommand` reads only the app presence and the Remote access switch (`Sources/TransportCore/TailnetNodeState.swift`). The plan is not an input.
-- The command is `run` in the foreground with Remote access on. It is `stop` in the background and with Remote access off.
+- `clientNodeCommand` reads only the app presence and the Use Tailscale switch (`Sources/TransportCore/TailnetNodeState.swift`). The plan is not an input.
+- The command is `run` in the foreground with Use Tailscale on. It is `stop` in the background and with Use Tailscale off.
 - `ClientTailnet.apply` takes the same 2 inputs and the stored sign-in state (`Sources/NetworkAdapters/ClientTailnet.swift`).
 - The Client store applies that command after each change of presence or switch (`enqueueTailnetPolicy` in `apps/ClientApple/State/WorkspaceStore+Tailnet.swift`).
 

@@ -23,7 +23,7 @@ struct RoutePathWord: View {
         if let expires = guide.expires {
             TimelineView(.explicit([expires])) { _ in
                 if let path = guide.path(at: .now) {
-                    Text(path.word)
+                    Text(verbatim: "\(String(localized: path.word)) ·")
                 }
             }
         }

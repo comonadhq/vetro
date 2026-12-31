@@ -23,7 +23,7 @@ struct TailnetReachSummary: Equatable, Sendable {
         switch reach {
         case .lanOnly:
             self.init(
-                word: "Local Network Only",
+                word: WayState.notSetUp.word,
                 line: """
                 \(hostName) has no Tailscale address yet. Sign in to Tailscale in Vetro on the Mac, \
                 then connect on the same network or scan a new code in Pair Device.
@@ -31,7 +31,7 @@ struct TailnetReachSummary: Equatable, Sendable {
                 action: nil
             )
         case .turnOn:
-            self.init(word: "Turn On", line: "Remote access is off on this device.", action: .turnOn)
+            self.init(word: "Turn On", line: "Tailscale is off on this device.", action: .turnOn)
         case .signIn:
             self.init(
                 word: "Sign in",

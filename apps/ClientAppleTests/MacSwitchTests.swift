@@ -255,11 +255,11 @@ struct MacSwitchTests {
                 token: UUID(),
                 hostPublicKeyHex: rig.work.publicKeyHex,
                 hostName: "Work Mac",
-                macSeenAtUnixSeconds: nil
+                macSeenAtUnixSeconds: nil,
+                way: .wifi
             )
-            let text = try await recognizeRenderedLines(
-                in: WorkspaceRootView(store: rig.store, observesHardwareInput: false), style: .light
-            ).map(\.text)
+            let page = WorkspaceRootView(store: rig.store, observesHardwareInput: false)
+            let text = try await recognizeRenderedLines(in: page, style: .light).map(\.text)
             #expect(text.contains { $0.contains("Connecting to Work Mac") }, "\(text)")
             #expect(text.contains { $0.contains("Home Mac") }, "\(text)")
             rig.store.pendingConnectAttempt = nil
