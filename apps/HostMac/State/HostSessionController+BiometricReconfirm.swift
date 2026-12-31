@@ -198,6 +198,21 @@ extension HostSessionController {
         )
     }
 
+    private func isCurrentBiometricReconfirmPrep(requestID: UUID, sessionID: UUID) -> Bool {
+        !Task.isCancelled
+            && isHosting
+            && activeSessionID == sessionID
+            && activeSessionWelcomeSent
+            && preparingBiometricReconfirmRequestID == requestID
+    }
+
+    private func clearBiometricReconfirmPrepIfCurrent(_ requestID: UUID) {
+        if preparingBiometricReconfirmRequestID == requestID {
+            preparingBiometricReconfirmRequestID = nil
+            biometricReconfirmPrepTask = nil
+        }
+    }
+
     private func runPreparedBiometricReconfirm(
         requestID: UUID,
         sessionID: UUID,
@@ -205,35 +220,33 @@ extension HostSessionController {
         on host: HostSessionArbiter
     ) async {
         defer {
-            if preparingBiometricReconfirmRequestID == requestID {
-                preparingBiometricReconfirmRequestID = nil
-                biometricReconfirmPrepTask = nil
-            }
+            clearBiometricReconfirmPrepIfCurrent(requestID)
             cancelledBiometricReconfirmRequestIDs.remove(requestID)
         }
-        guard isHosting,
-              activeSessionID == sessionID,
-              activeSessionWelcomeSent,
+        guard isCurrentBiometricReconfirmPrep(requestID: requestID, sessionID: sessionID),
               let negotiated = await host.negotiatedFeatures(for: sessionID),
-              negotiated.contains(.biometricReconfirm)
+              negotiated.contains(.biometricReconfirm),
+              isCurrentBiometricReconfirmPrep(requestID: requestID, sessionID: sessionID)
         else {
             return
         }
         let isPaired = await (try? peerStore.containsPeer(publicKey: peer.peerPublicKey)) ?? false
+        guard isCurrentBiometricReconfirmPrep(requestID: requestID, sessionID: sessionID) else {
+            return
+        }
         if await abortPreparedReconfirmIfCancelled(requestID: requestID, peer: peer) {
             return
         }
         if isPaired, isMacUnlockedForBiometricReconfirm, biometricReconfirm.prompt == nil {
             await pauseRemoteControlForBiometricConfirmation(sessionID: sessionID, on: host)
         }
-        guard !Task.isCancelled, isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
-            preparingBiometricReconfirmRequestID = nil
-            await restoreRemoteControlAfterBiometricConfirmationIfClosed()
+        guard isCurrentBiometricReconfirmPrep(requestID: requestID, sessionID: sessionID) else {
             return
         }
         if await abortPreparedReconfirmIfCancelled(requestID: requestID, peer: peer) {
             return
         }
+        clearBiometricReconfirmPrepIfCurrent(requestID)
         await finishPreparedBiometricReconfirm(
             BiometricReconfirmPrompt(
                 requestID: requestID,
@@ -251,7 +264,7 @@ extension HostSessionController {
         guard cancelledBiometricReconfirmRequestIDs.contains(requestID) else {
             return false
         }
-        preparingBiometricReconfirmRequestID = nil
+        clearBiometricReconfirmPrepIfCurrent(requestID)
         await restoreRemoteControlAfterBiometricConfirmationIfClosed()
         await recordBiometricReconfirmAudit(.cancelled, requestID: requestID, peer: peer)
         return true
@@ -272,9 +285,12 @@ extension HostSessionController {
         switch outcome {
         case let .shown(prompt):
             await recordBiometricReconfirmAudit(.requested, requestID: prompt.requestID, peer: peer)
+            guard biometricReconfirm.prompt?.requestID == prompt.requestID else {
+                return
+            }
             scheduleBiometricReconfirmExpiry(for: prompt.requestID)
         case let .refused(status):
-            preparingBiometricReconfirmRequestID = nil
+            clearBiometricReconfirmPrepIfCurrent(incoming.requestID)
             await restoreRemoteControlAfterBiometricConfirmationIfClosed()
             await recordBiometricReconfirmAudit(.status(status), requestID: incoming.requestID, peer: peer)
             await sendControl(
