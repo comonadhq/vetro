@@ -298,7 +298,6 @@ extension WorkspaceStore {
 
     func openAskedStep(_ request: ApprovalRequest) {
         if case .askStep = request.subject, ask.isRunning {
-            voiceRemote.pauseForApproval()
             openApproval(request.id, closingPages: true)
         }
     }

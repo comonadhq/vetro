@@ -11,6 +11,9 @@ final class ClientVoiceRemote {
         case pausedForApproval
     }
 
+    private static let answerByHand: LocalizedStringResource =
+        "Answer the card by hand first. Your voice can’t approve."
+
     private(set) var phase = Phase.idle
     private(set) var notice: LocalizedStringResource?
     private(set) var lastTranscript = ""
@@ -140,7 +143,13 @@ final class ClientVoiceRemote {
         generation &+= 1
         draft.clear()
         phase = .pausedForApproval
-        notice = "Voice paused while an approval card is open. Approve or deny by hand."
+        notice = Self.answerByHand
+    }
+
+    func approvalEnded() {
+        guard phase == .pausedForApproval else { return }
+        phase = .idle
+        notice = nil
     }
 
     func stopForBoundary(notice message: LocalizedStringResource? = nil) {
@@ -181,14 +190,12 @@ final class ClientVoiceRemote {
             generation &+= 1
             draft.clear()
             phase = .pausedForApproval
-            notice = Self.isConsentPhrase(trimmed)
-                ? "Voice cannot approve steps. Use Face ID or tap Approve."
-                : "Finish the open approval card by hand before starting another voice request."
+            notice = Self.isConsentPhrase(trimmed) ? "Almost. Vetro needs your hand for this." : Self.answerByHand
             return
         }
         if Self.isConsentPhrase(trimmed) {
             phase = .idle
-            notice = "Voice cannot approve steps. Say a request for your Mac."
+            notice = "There is nothing to approve now. Say what to do on this Mac."
             return
         }
         do {

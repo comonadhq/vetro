@@ -31,6 +31,31 @@ extension ClientBiometricUnlockTests {
         #expect(backend.openedMicrophoneCount == 1)
         await phone.store.disconnect(reason: "test complete")
     }
+
+    @Test("The notice about a card goes away with the card, and typing shows none [control:voice-card-notice]")
+    func cardNoticeGoesWithTheCard() async throws {
+        let phone = try await askPhone()
+        let store = phone.store
+        let id = try await phone.start("press Save")
+        let typed = try await phone.receiveStep(id)
+        try await waitForClientCondition { store.isApprovalPanelOpen }
+        #expect(store.voiceRemote.notice == nil)
+        store.applyApprovalControl(.approvalEnded(id: typed.id, .done))
+        store.closeApproval(typed.id)
+        store.closeAsk()
+
+        let backend = FakeDictationBackend()
+        store.voiceRemote.startListening(on: store, backend: backend)
+        try await waitForClientCondition { store.voiceRemote.draft.phase == .listening }
+        let request = try ApprovalRequest.sample()
+        store.applyApprovalControl(.approvalRequest(request))
+        #expect(store.voiceRemote.phase == .pausedForApproval)
+        #expect(store.voiceRemote.notice?.key == "Answer the card by hand first. Your voice can’t approve.")
+        store.applyApprovalControl(.approvalEnded(id: request.id, .done))
+        #expect(store.voiceRemote.notice == nil)
+        #expect(store.voiceRemote.phase == .idle)
+        await store.disconnect(reason: "test complete")
+    }
 }
 
 private extension AskRequest {

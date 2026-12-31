@@ -6944,6 +6944,12 @@
         "voice-question-companion",
         "voice-words-companion"
       ]
+    },
+    {
+      "criterion": "VOICE-CARD-1",
+      "controls": [
+        "voice-card-notice"
+      ]
     }
   ],
   "exemptions": []
