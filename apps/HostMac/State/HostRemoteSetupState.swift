@@ -17,7 +17,7 @@ enum RemoteSetupAction: Equatable, Sendable {
         case .startHosting:
             "Start Sharing"
         case .signIn:
-            "Sign in to your tailnet"
+            "Sign In to Tailscale"
         case .renew:
             "Renew Sign-In"
         case .signInAgain:

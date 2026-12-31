@@ -178,15 +178,13 @@ struct HostSources {
 }
 
 extension HostSources {
-    private static let shownTexts: Set = ["Sign in to your tailnet"]
-
     var internalWords: [String] {
         let words = /\b(?:[Tt]ailnet|Client|cloudflared|handshake|payload|endpoint|app bundle|API token|feed URL)\b/
         return files.flatMap { file, source in
             source.split(separator: "\n").filter { !$0.contains("words: [") }
                 .flatMap { $0.matches(of: /"((?:[^"\\]|\\.)*)"/) }
                 .map { String($0.1) }
-                .filter { $0.contains(" ") && !Self.shownTexts.contains($0) && $0.firstMatch(of: words) != nil }
+                .filter { $0.contains(" ") && $0.firstMatch(of: words) != nil }
                 .map { "\(file): \($0)" }
         }
         .sorted()

@@ -218,12 +218,12 @@ export const macAppTabs: readonly MacTab[] = [
     id: "remote-access",
     label: "Remote Access",
     caption:
-      "Turn sharing or View-Only on or off, sign in to your tailnet inside Vetro for Mac, or attach your own Cloudflare Tunnel.",
+      "Turn sharing or View-Only on or off, sign in to Tailscale inside Vetro for Mac, or attach your own Cloudflare Tunnel.",
     lightSrc: "/screens/host-remote-access-signed-out-light.webp",
     darkSrc: "/screens/host-remote-access-signed-out-dark.webp",
     width: 1200,
     height: 764,
-    alt: "Vetro for Mac Remote Access settings showing Sharing, View-Only, Sign in to your tailnet, and Cloudflare Tunnel",
+    alt: "Vetro for Mac Remote Access settings showing Sharing, View-Only, Sign In to Tailscale, and Cloudflare Tunnel",
   },
   {
     id: "devices",

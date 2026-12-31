@@ -105,8 +105,8 @@ test("the Tailscale setup step on the mounted home page shows the sign-in action
     .map((match) => match[1] ?? "")
     .find((item) => item.includes("Sign in to Tailscale on both devices"));
   assert.ok(step, "the mounted home page needs a Tailscale setup step");
-  assert.match(step, /click Sign in to your tailnet/);
-  assert.match(step, /tap Sign in to your tailnet/);
+  assert.match(step, /click Sign In to Tailscale/);
+  assert.match(step, /tap Sign In to Tailscale/);
   assert.match(step, /Sign In Here when a connected local Mac offers sign-in approval/);
   assert.doesNotMatch(step, /Optional/);
 });

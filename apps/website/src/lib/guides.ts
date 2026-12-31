@@ -374,14 +374,14 @@ export const guides: readonly Guide[] = [
           illustratedStep(
             {
               ...guideScreens.hosting,
-              alt: "Remote Access settings in Vetro for Mac with a Sign in to your tailnet button",
-              caption: "Sign in to your tailnet under Remote Access on the Mac.",
+              alt: "Remote Access settings in Vetro for Mac with a Sign In to Tailscale button",
+              caption: "Sign In to Tailscale under Remote Access on the Mac.",
             },
-            "In Vetro for Mac, open Settings → Remote Access. Click Sign in to your tailnet and finish in your browser. Pair your device if you have not already.",
+            "In Vetro for Mac, open Settings → Remote Access. Click Sign In to Tailscale and finish in your browser. Pair your device if you have not already.",
           ),
           illustratedStep(
             guideScreens.remoteSignIn,
-            "On your iPhone or iPad, choose Sign in to your tailnet from the prompt on your paired Mac card. Sign in with the same Tailscale account.",
+            "On your iPhone or iPad, tap Use It Anywhere on the card of your Mac, then tap Connect. Click Open Sign-In Page on the Mac, and use the same Tailscale account. Your Mac must be awake to answer from away.",
           ),
           illustratedStep(
             guideScreens.remote,
