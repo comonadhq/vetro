@@ -8,6 +8,7 @@ enum PendingRootSheet: Equatable, Sendable {
     case connect(PairedHostRecord)
     case planPage
     case tailnetSignIn(TailnetSignInSheet)
+    case connectionCheck(PairedHostRecord)
 }
 
 struct WorkspaceRootView: View {
@@ -119,8 +120,10 @@ struct WorkspaceRootView: View {
             case .settings:
                 SettingsSheetView(
                     store: store,
-                    initialDestination: store.shownFunction?.place.settingsDestination
-                ) { closePage(thenOpen: .planPage) }
+                    initialDestination: store.shownFunction?.place.settingsDestination,
+                    onCheckConnection: { closePage(thenOpen: .connectionCheck($0)) },
+                    onOpenPlanPage: { closePage(thenOpen: .planPage) }
+                )
             case let .macDetails(host):
                 MacDetailsSheetView(store: store, host: host) { closePage(thenOpen: .tailnetSignIn($0)) }
             case let .macDetailsPage(host, page):
@@ -467,6 +470,8 @@ private extension WorkspaceRootView {
             store.openPlanPageAfterSettings()
         case let .tailnetSignIn(sheet):
             store.openTailnetSignIn(sheet)
+        case let .connectionCheck(host):
+            store.openPage = .macDetailsPage(host, .connectionCheck)
         }
     }
 }

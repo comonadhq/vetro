@@ -715,7 +715,9 @@
     "apps/ClientAppleTests/AskVoiceEndTests.swift",
     "apps/ClientAppleTests/DictationSwitchTests+Ends.swift",
     "apps/HostMacTests/HostRemoteUpdateSignatureTests.swift",
-    "apps/ClientAppleTests/DeviceReachCardTests.swift"
+    "apps/ClientAppleTests/DeviceReachCardTests.swift",
+    "apps/ClientAppleTests/AlertOfferTests.swift",
+    "apps/ClientAppleTests/BiometryRefusalTests.swift"
   ],
   "links": [
     {
@@ -1545,7 +1547,8 @@
     {
       "criterion": "SETTINGS-1",
       "controls": [
-        "settings-rows"
+        "settings-rows",
+        "settings-pages-reached"
       ]
     },
     {
@@ -2448,7 +2451,9 @@
       "criterion": "UNLOCK-8",
       "controls": [
         "unlock-pairing-biometrics",
-        "unlock-pairing-saves-biometrics"
+        "unlock-pairing-saves-biometrics",
+        "biometry-refusal-words",
+        "biometry-refusal-way"
       ]
     },
     {
@@ -5562,6 +5567,15 @@
         "client-alert-slow",
         "client-alert-no-row",
         "host-alert-no-row"
+      ]
+    },
+    {
+      "criterion": "ALERT-6",
+      "controls": [
+        "alert-offer-moment",
+        "alert-offer-closed",
+        "alert-offer-no-build",
+        "alert-page-step"
       ]
     },
     {

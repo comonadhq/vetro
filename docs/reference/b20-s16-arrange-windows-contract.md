@@ -34,7 +34,7 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 |---|---|
 | The Mac is locked, a person stopped sharing, or Screen Recording is missing | The reason. The Mac sends no name |
 | View-Only, or Accessibility is missing | The list stays. A tap shows the window alone and moves nothing |
-| An older Vetro on the Mac | A row that opens Mac App Update. The old list stays |
+| An older Vetro on the Mac | A row that opens Update Vetro on this Mac. The old list stays |
 | A locked phone | The sheet closes, and the phone deletes the names |
 
 | Answer of the Mac | One window | Two windows |

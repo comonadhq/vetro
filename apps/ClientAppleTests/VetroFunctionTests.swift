@@ -33,9 +33,9 @@ struct VetroFunctionTests {
         let noTiles = audit.replacing("store.macAction(of:", with: "find(", in: "MacPanelView.swift")
         #expect(noTiles.problems == ["store.macAction(of: starts in []"])
         let otherPage = audit
-            .replacing(".home(.appearance)", with: "", in: "GeneralSettingsView.swift")
+            .replacing(".home(.appearance)", with: "", in: "SettingsSheetView.swift")
             .adding("list.home(.appearance)", to: "PrivacySettingsView.swift")
-        #expect(otherPage.problems == ["appearance is in PrivacySettingsView.swift, not in settings(\(Self.general))"])
+        #expect(otherPage.problems == ["appearance is in PrivacySettingsView.swift, not in \(Self.appearance)"])
     }
 
     @Test(
@@ -75,9 +75,9 @@ struct VetroFunctionTests {
 
         let mac = FunctionResults(query: "mac", macs: [Self.laptop], facts: FunctionFacts())
         #expect(mac.now.last?.function == .removeMac)
-        #expect(parts("app")[1] == ["macUpdate", "resources", "removeApp"])
+        #expect(parts("app")[1] == ["resources", "macUpdate", "removeApp"])
         let noPlan = FunctionResults(query: "app", macs: [Self.laptop], facts: FunctionFacts(hasPlan: false))
-        #expect(noPlan.blocked.suffix(4).map(\.id) == ["macUpdate", "pencil", "resources", "removeApp"])
+        #expect(noPlan.blocked.suffix(4).map(\.id) == ["pencil", "resources", "macUpdate", "removeApp"])
     }
 
     @Test("Each language gives each function its own name [control:function-names]")
@@ -207,7 +207,7 @@ struct VetroFunctionTests {
         FirstScreenSearch(query: query, macs: [Self.studio, Self.laptop], facts: facts)
     }
 
-    private static let general = "VetroClient.SettingsDestination.general"
+    private static let appearance = "settings(VetroClient.SettingsDestination.appearance)"
 
     private static func folder(_ path: String) -> URL {
         URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: path)

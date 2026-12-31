@@ -129,8 +129,11 @@
         case clipboardLargeImage = "clipboard-large-image"
         case settings
         case settingsDeviceGroups = "settings-device-groups"
-        case settingsGeneral = "settings-general"
+        case settingsAlerts = "settings-alerts"
+        case settingsAlertsOn = "settings-alerts-on"
+        case settingsHelp = "settings-help"
         case settingsStart = "settings-start"
+        case settingsStartScreen = "settings-start-screen"
         case settingsKeyboardTrackpad = "settings-keyboard-trackpad"
         case settingsPrivacy = "settings-privacy"
         case settingsPrivacyCustom = "settings-privacy-custom"
@@ -368,8 +371,11 @@
             case .clipboardLargeImage: PhotosFixture.largeImage
             case .settings: SettingsFixture.root
             case .settingsDeviceGroups: SettingsFixture.deviceGroups
-            case .settingsGeneral: SettingsFixture.general
+            case .settingsAlerts: SettingsFixture.alerts
+            case .settingsAlertsOn: SettingsFixture.alertsOn
+            case .settingsHelp: SettingsFixture.help
             case .settingsStart: SettingsFixture.start
+            case .settingsStartScreen: SettingsFixture.startScreen
             case .settingsKeyboardTrackpad: SettingsFixture.keyboardTrackpad
             case .settingsPrivacy: SettingsFixture.privacy
             case .settingsPrivacyCustom: SettingsFixture.privacyCustom

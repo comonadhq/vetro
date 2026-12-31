@@ -53,7 +53,7 @@ extension WorkspaceStore {
         else {
             return nil
         }
-        if let refusal = biometricStateRefusal {
+        if let refusal = biometryRefusal {
             macUnlockState.noticeMessage = refusal
             macUnlockState.isFailureNotice = true
             return nil
@@ -69,24 +69,6 @@ extension WorkspaceStore {
         scheduleMacUnlockTimeout(for: requestID, sessionToken: activeSessionToken)
         await sendControlMessage(.requestUnlockChallenge(requestID: requestID))
         return requestID
-    }
-
-    private var biometricStateRefusal: LocalizedStringResource? {
-        guard case let .refused(state) = biometricDecisionForMacAction else {
-            return nil
-        }
-        return Self.macUnlockRefusalNotice(for: state, unavailable: faceIDLockController.biometryProblem)
-    }
-
-    private static func macUnlockRefusalNotice(
-        for state: PairingBiometrics,
-        unavailable: LocalizedStringResource
-    ) -> LocalizedStringResource? {
-        switch state {
-        case .same, .needsTokenVerification: nil
-        case .unavailable: unavailable
-        case .changed, .neverSaved: pairMacAgainNotice
-        }
     }
 
     func handleIncomingHostLockState(_ state: HostLockStatePayload, token: UUID) {
@@ -117,12 +99,11 @@ extension WorkspaceStore {
                 powerState: state.isScreenLocked ? .locked : .awake
             )
         }
-        let preserveReconfirmNotice = macUnlockState.noticeMessage?.key == Self.pairMacAgainNotice.key
-            && canOfferBiometricReconfirm
-        if (wasLocked && !state.isScreenLocked && macUnlockState.isFailureNotice && !preserveReconfirmNotice)
+        if (wasLocked && !state.isScreenLocked && macUnlockState.isFailureNotice)
             || (!wasLocked && state.isScreenLocked && macUnlockState.noticeMessage != nil) {
-            macUnlockState.noticeMessage = nil
-            macUnlockState.isFailureNotice = false
+            let repair = !state.isScreenLocked && canOfferBiometricReconfirm ? biometryRefusal : nil
+            macUnlockState.noticeMessage = repair
+            macUnlockState.isFailureNotice = repair != nil
         }
         if !state.isScreenLocked || !state.isRemoteUnlockEnabled || !state.isRemoteUnlockConfigured {
             cancelPendingMacUnlockFlow(clearNotice: false)
@@ -151,10 +132,7 @@ extension WorkspaceStore {
             return
         case let .refused(state):
             cancelPendingMacUnlockFlow(clearNotice: false)
-            macUnlockState.noticeMessage = Self.macUnlockRefusalNotice(
-                for: state,
-                unavailable: faceIDLockController.biometryProblem
-            )
+            macUnlockState.noticeMessage = biometryRefusal(for: state)
             macUnlockState.isFailureNotice = true
             if let cancelled = Self.refusal(of: challenge, outcome: .cancelled) {
                 await sendControlMessage(.submitUnlockApproval(cancelled))
@@ -211,7 +189,7 @@ extension WorkspaceStore {
         endBiometricPrompt(ownerApproved: answer?.biometricOutcome == .authenticated)
         if result.outcome == .biometricsChanged, activeSessionToken == request.token {
             cancelPendingMacUnlockFlow(clearNotice: false)
-            macUnlockState.noticeMessage = Self.pairMacAgainNotice
+            macUnlockState.noticeMessage = biometryRefusal(for: .changed)
             macUnlockState.isFailureNotice = true
         }
         if let answer {
@@ -371,9 +349,6 @@ extension WorkspaceStore {
         cancelPendingMacUnlockFlow(clearNotice: true)
         macUnlockState.hostLockState = nil
     }
-
-    static let pairMacAgainNotice: LocalizedStringResource =
-        "Pair this Mac again to unlock it from this iPhone. This is necessary after a change to Face ID or Touch ID."
 
     static func macUnlockNotice(for status: UnlockActionStatus) -> LocalizedStringResource {
         switch status {

@@ -208,7 +208,7 @@ extension ApprovalPanelTests {
     )
     func reasonShowsWithTheAnswers(size: DynamicTypeSize) async throws {
         let (store, card) = try openPanel()
-        store.approvals.problem = PairingBiometrics.changed.approvalRefusal
+        store.approvals.problem = BiometryRepair.pairAgain.text(after: .changed, macName: "Studio Mac")
         store.approvals.canApprove = false
         let view = ApprovalPanelView(store: store, card: card, height: 700, bottomInset: 34, trailingInset: 0)
             .environment(\.dynamicTypeSize, size)
@@ -216,8 +216,7 @@ extension ApprovalPanelTests {
         let lines = try await recognizeRenderedLines(in: view, size: CGSize(width: 402, height: 700), style: .light)
         let text = lines.map(\.text).joined(separator: " ")
 
-        #expect(text.contains("Pair this Mac again"), "\(text)")
-        #expect(text.contains("You can deny"), "\(text)")
+        #expect(text.contains("Pair Studio Mac again"), "\(text)")
         #expect(text.contains("Deny"), "\(text)")
     }
 

@@ -20,13 +20,6 @@ struct ApprovalPanelView: View {
         store.approvals.macName
     }
 
-    private var note: LocalizedStringResource {
-        if case .test = card.request.subject, store.alerts.isOn {
-            return "Use the same Apple Account on both devices. Alerts hide the Mac name and request. Answer in Vetro."
-        }
-        return card.request.subject.note
-    }
-
     private var isLargeText: Bool {
         dynamicTypeSize.isAccessibilitySize
     }
@@ -132,7 +125,7 @@ struct ApprovalPanelView: View {
                     if isLargeText, store.approvals.problem == nil {
                         line
                     }
-                    Text(note)
+                    Text(card.request.subject.note)
                         .font(.footnote)
                         .foregroundStyle(palette.textSecondary.color)
                         .overlay(alignment: .bottom) { endOfText }
@@ -216,7 +209,7 @@ struct ApprovalPanelView: View {
                 HStack(spacing: 10) {
                     ProgressView()
                         .controlSize(.small)
-                    Text("Confirm on your Mac to re-enable Face ID or Touch ID.")
+                    Text(store.biometryQuestionOnMac)
                         .font(.subheadline)
                         .foregroundStyle(palette.textPrimary.color)
                 }

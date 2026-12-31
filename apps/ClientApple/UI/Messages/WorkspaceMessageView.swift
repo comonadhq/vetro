@@ -308,8 +308,13 @@ private extension WorkspaceMessageView {
                     .controlSize(.small)
                     .frame(width: 24, height: 24)
             } message: {
-                Text("Confirm on your Mac to re-enable Face ID or Touch ID.")
+                Text(store.biometryQuestionOnMac)
             } actions: {
+                if let endsAt = store.biometricReconfirmState.endsAt {
+                    ApprovalTimeText(endsAt: endsAt)
+                        .font(.footnote)
+                        .foregroundStyle(KitPalette.standard.textSecondary.color)
+                }
                 KitBannerButton(title: "Cancel") {
                     Task { await store.cancelBiometricReconfirm() }
                 }

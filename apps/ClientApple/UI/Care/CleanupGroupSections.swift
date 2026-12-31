@@ -2,6 +2,8 @@ import CoreProtocol
 import SwiftUI
 
 struct CleanupGroupSections: View {
+    static let notScannedID = "cleanup.noAccess"
+
     let model: CleanupModel
     let toggle: (CleanupGroupKind) -> Void
     let open: (CleanupGroupKind) -> Void
@@ -22,8 +24,8 @@ struct CleanupGroupSections: View {
             KitSection(
                 header: "Not Scanned",
                 footer: """
-                Allow Full Disk Access for Vetro for Mac in System Settings on the Mac. \
-                macOS can then close the app and end the Session.
+                On the Mac, open Vetro, Settings, Permissions and allow Full Disk Access. \
+                macOS can then close Vetro and end the Session.
                 """
             ) {
                 KitRow(
@@ -32,6 +34,7 @@ struct CleanupGroupSections: View {
                 )
                 .accessibilityElement(children: .combine)
             }
+            .id(Self.notScannedID)
         }
         if !model.kindsLeftOut.isEmpty {
             KitSection(header: "Not Scanned") {

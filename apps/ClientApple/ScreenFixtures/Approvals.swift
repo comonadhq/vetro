@@ -175,7 +175,8 @@
                 store.applyApprovalControl(.approvalEnded(id: request.id, .done))
             case .pairAgain:
                 open(request.id, in: store)
-                store.approvals.problem = PairingBiometrics.changed.approvalRefusal
+                store.approvals.problem = BiometryRepair.pairAgain
+                    .text(after: .changed, macName: store.approvals.macName)
                 store.approvals.canApprove = false
             }
             return store

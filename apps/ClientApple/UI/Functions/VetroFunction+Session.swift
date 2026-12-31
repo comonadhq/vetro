@@ -280,9 +280,10 @@ extension VetroFunction {
     static let macAppUpdate = VetroFunction(
         id: "macUpdate",
         place: .thisMac,
-        title: "Mac App Update",
-        sentence: "Updates Vetro on the Mac.",
+        title: "Update Vetro on this Mac",
+        sentence: "Gets the newest Vetro for Mac and starts it again.",
         glyph: KitRowGlyph(systemImage: "arrow.down.circle", tint: .blue),
+        words: ["Mac App Update"],
         need: .macUpdate
     )
     static let lockMac = VetroFunction(

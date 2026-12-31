@@ -25,7 +25,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Simulator Fingers | This Mac, a tile that shows only with the iPhone Simulator in front |
 | Send Clipboard, Send File, Send Photos, Zoom | This Mac |
 | Tracking Speed | This Mac. The tile opens a card over the trackpad |
-| Mac Resources, Free Up Space, Remove App, Mac App Update | This Mac |
+| Mac Resources, Free Up Space, Remove App, Update Vetro on this Mac | This Mac |
 | Open Apps, Quit App | Mac Resources |
 | Lock Mac, Sleep Mac, End Session | This Mac |
 | Dictation, the change of its language | The Mac keyboard |
@@ -40,14 +40,17 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Mac Icon, Group of This Mac, When This Mac Opens, Remove Mac | Mac Details |
 | Use Tailscale, Tailscale Account, Device Name | Settings, Tailscale |
 | Device Groups | Settings, Device Groups |
-| Appearance | Settings, General |
-| What Opens First, Pointer or Touch, View | Settings, When Vetro Opens |
+| Appearance | Settings, the row Appearance |
+| What Opens First | Settings, When Vetro Opens |
+| Pointer or Touch, View | Settings, When Vetro Opens, Start the Same Way |
 | Arrange Keys, Gestures, Automatic Keyboard | Settings, Keyboard & Trackpad |
 | Left-Handed Controls, Key Feedback, Dictation Languages | Settings, Keyboard & Trackpad |
-| Privacy, App Lock, Alerts From Your Macs (only in a build with alerts) | Settings, Privacy |
+| Alerts From Your Macs (only in a build with alerts) | Settings, Alerts From Your Macs |
+| Privacy, App Lock | Settings, Privacy |
 | Vetro Plan, Legal | Settings, Plan |
 | Restore Purchases | The payment page, which Settings, Plan opens |
-| Input Check, Record Timing | Settings, Diagnostics |
+| Get Help | Settings, Help |
+| Input Check, Record Timing | Settings, Help, Diagnostics |
 | Licenses | Settings, About |
 
 Add a row to this table for each new function.
@@ -68,7 +71,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
   2. Lock Mac, Sleep Mac
   3. Zoom, Tracking Speed, Gamepad, Draw With Pencil, Simulator Fingers
   4. Mac Resources, Free Up Space, Remove App
-  5. Mac App Update, Mac Details, Settings
+  5. Update Vetro on this Mac, Mac Details, Settings
 - A tile that this device or this Mac cannot have stays out. While a file is on its way, one tile cancels it in the place of Send File. The search has its own order.
 - When the page is higher than the screen, its lower edge cuts a row and never lies between two rows (`PageCut`). The cut is at least a quarter of the row or 24 points inside it. So a person sees that more follows. The page can then open fully with its grabber.
 - A message never makes the page lower.
@@ -106,7 +109,9 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 | Settings, Cloudflare | Mac Details |
 | Help and Checks menu | Settings and Mac Details |
 | Long-press menu of a Mac | Mac Details |
-| Input Check sheet and the counters in Keyboard & Trackpad | Settings, Diagnostics |
+| Input Check sheet and the counters in Keyboard & Trackpad | Settings, Help, Diagnostics |
+| Settings, General | The row Appearance in Settings |
+| Alerts From Your Macs in Privacy | Its own row in Settings |
 | Sound and clipboard switches in General | This Mac |
 | Send Clipboard in the Shortcut Bar | This Mac |
 | The saved state of Wake-on-LAN in Mac Details | The first screen gives the reason when a wake fails |

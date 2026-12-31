@@ -39,9 +39,6 @@ struct PrivacySettingsView: View {
             if isCustomizing {
                 details
             }
-            if store.alerts.isInThisBuild {
-                alerts
-            }
             KitSection(header: ClientLegalLinks.sectionTitle) {
                 ForEach(ClientLegalLinks.securitySettingsLinks) { link in
                     ClientLegalLinkRow(link: link)
@@ -168,29 +165,6 @@ struct PrivacySettingsView: View {
         var next = store.privacyChoice
         edit(&next)
         Task { await store.setPrivacy(next) }
-    }
-
-    private var alertFooter: LocalizedStringResource {
-        if store.alerts.isUnavailable {
-            return "Vetro couldn’t update alerts in iCloud. Check your connection and try again."
-        }
-        if store.alerts.isDenied {
-            return "Notifications are off for Vetro. Turn them on in the Settings app, and then turn this on again."
-        }
-        return "Use the same Apple Account on both devices. Alerts hide the Mac name and request. Answer in Vetro."
-    }
-
-    private var alerts: some View {
-        KitSection(footer: alertFooter) {
-            FunctionSwitch(
-                .macAlerts,
-                block: store.block(of: .macAlerts),
-                isOn: Binding(
-                    get: { store.alerts.isOn },
-                    set: { isOn in Task { await store.setAlerts(isOn) } }
-                )
-            )
-        }
     }
 }
 

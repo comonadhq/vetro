@@ -108,35 +108,30 @@ struct StartTests {
         #expect(MacDeviceKind.resolve(for: phone.studio) == .studio)
     }
 
-    @Test("One sentence says what happens for each set of choices [control:start-sentence-table]")
-    func sentenceSaysWhatHappens() {
-        func sentence(_ open: StartOpen, _ finger: StartFinger, _ view: StartView, isPad: Bool = false) -> String {
-            let sentence = StartSentence(setup: StartSetup(finger: finger, view: view), isPad: isPad)
+    @Test("One sentence says what a set of choices changes [control:start-sentence-table]")
+    func sentenceSaysWhatChanges() {
+        func sentence(_ open: StartOpen, _ finger: StartFinger, _ view: StartView) -> String? {
             let macName = open == .mac(publicKeyHex: "a") ? "Studio Mac" : nil
-            return String(localized: sentence.opening(open, macName: macName))
+            return StartSentence(setup: StartSetup(finger: finger, view: view))
+                .opening(open, macName: macName)
+                .map { String(localized: $0) }
         }
-        #expect(sentence(.lastUsed, .lastUsed, .lastUsed)
-            == "If you left a Mac open, Vetro opens it in the last view (full picture with a hardware keyboard or in "
-            + "landscape), and your finger works as it did last time.")
-        #expect(sentence(.list, .touch, .lastUsed, isPad: true)
-            == "Vetro shows your Macs first, a Mac opens in the last view (full picture with a hardware keyboard or a "
-            + "mouse), and your finger touches the Mac screen.")
-        #expect(sentence(.list, .touch, .full)
-            ==
-            "Vetro shows your Macs first, a Mac opens with the full picture, and your finger touches the Mac screen.")
+        #expect(sentence(.lastUsed, .lastUsed, .lastUsed) == nil)
+        #expect(sentence(.list, .lastUsed, .lastUsed) == "Vetro shows your Macs first.")
+        #expect(sentence(.mac(publicKeyHex: "a"), .lastUsed, .lastUsed) == "Vetro opens Studio Mac.")
         #expect(sentence(.mac(publicKeyHex: "a"), .pointer, .split)
-            == "Vetro opens Studio Mac in Split View (full picture with a hardware keyboard or in landscape), "
-            + "and your finger moves the pointer.")
-        #expect(sentence(.mac(publicKeyHex: "a"), .pointer, .split, isPad: true)
-            == "Vetro opens Studio Mac in Split View (full picture with a hardware keyboard or a mouse), "
-            + "and your finger moves the pointer.")
-        let own = StartSentence(setup: StartSetup(finger: .touch, view: .full), isPad: false).of("Studio Mac")
-        #expect(String(localized: own) ==
-            "Studio Mac opens with the full picture, and your finger touches the Mac screen.")
+            == "Vetro opens Studio Mac in Split View with Pointer.")
+        #expect(sentence(.lastUsed, .touch, .full)
+            == "If you left a Mac open, Vetro opens it with the full picture and Touch.")
+        #expect(sentence(.list, .touch, .lastUsed) == "Vetro shows your Macs first. A Mac opens with Touch.")
+        #expect(StartSentence(setup: StartSetup()).of("Studio Mac") == nil)
+        let own = StartSentence(setup: StartSetup(finger: .touch, view: .full)).of("Studio Mac")
+        #expect(own.map { String(localized: $0) } == "Studio Mac opens with the full picture and Touch.")
         let all = [StartOpen.lastUsed, .list, .mac(publicKeyHex: "a")].flatMap { open in
-            StartFinger.allCases.flatMap { finger in StartView.allCases.map { sentence(open, finger, $0) } }
+            StartFinger.allCases.flatMap { finger in StartView.allCases.compactMap { sentence(open, finger, $0) } }
         }
-        #expect(Set(all).count == 27)
+        #expect(Set(all).count == 26)
+        #expect(all.allSatisfy { $0.count <= 90 })
 
         var choices = StartChoices(open: .mac(publicKeyHex: "a"), setup: StartSetup(finger: .pointer, view: .split))
         choices.macs["a"] = MacStart(finger: .touch, view: .full)

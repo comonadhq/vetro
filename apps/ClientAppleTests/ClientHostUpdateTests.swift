@@ -199,7 +199,7 @@ actor ScriptedHostUpdateTransport: ClientTransportSession {
 @MainActor
 @Suite("Client Remote Mac Update Sheet, Feature Gate, and Auto-Reconnect", .serialized)
 struct ClientHostUpdateTests {
-    @Test("Mac App Update entry is gated on negotiated hostRemoteUpdate bit")
+    @Test("The update of the Mac app is gated on negotiated hostRemoteUpdate bit")
     func macUpdateGatedOnNegotiatedFeatureBit() async throws {
         let olderFeatures = ProtocolFeatureSet.v1Baseline.subtracting(.hostRemoteUpdate)
         let (legacyStore, _) = try await makeConnectedStore(features: olderFeatures)

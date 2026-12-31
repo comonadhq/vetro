@@ -124,10 +124,7 @@ extension WorkspaceStore {
         if isApprovalPromptOpen || macUnlockState.isInProgress || isCheckingWindowButton {
             return "Finish the open Face ID or Touch ID check first. Then ask again."
         }
-        if case let .refused(state) = biometricDecisionForMacAction {
-            return state.askRefusal
-        }
-        return nil
+        return biometryRefusal
     }
 
     var supportsGuidance: Bool {
@@ -159,7 +156,7 @@ extension WorkspaceStore {
         let macName = macDisplayName
         switch biometricDecisionForMacAction {
         case let .refused(state):
-            ask.problem = state.askRefusal
+            ask.problem = biometryRefusal(for: state)
             return
         case .proceedWithoutPrompt:
             startTrustedAskSteps(steps, text: text, guidance: guidance, context: context, macName: macName)
@@ -231,7 +228,7 @@ extension WorkspaceStore {
         if isOwner {
             return Self.macNotReady
         }
-        if case let .refused(state) = biometricDecisionForMacAction, let refusal = state.askRefusal {
+        if let refusal = biometryRefusal {
             return refusal
         }
         return "Ask did not start, because the check did not finish."
@@ -415,19 +412,6 @@ private extension InputEvent {
             true
         default:
             false
-        }
-    }
-}
-
-private extension PairingBiometrics {
-    var askRefusal: LocalizedStringResource? {
-        switch self {
-        case .same, .needsTokenVerification:
-            nil
-        case .changed:
-            "Pair this Mac again to use Ask. Vetro needs the Face ID or Touch ID of that pairing."
-        case .unavailable, .neverSaved:
-            "Face ID or Touch ID does not work now. Unlock this device with its passcode, or look in the Settings app."
         }
     }
 }

@@ -12,6 +12,7 @@ struct FreeUpSpaceSheetView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var question: CleanupQuestion?
+    @State private var asksWhy = 0
 
     private var model: CleanupModel {
         store.cleanup.model
@@ -41,7 +42,11 @@ struct FreeUpSpaceSheetView: View {
                     }
                 }
             } else {
-                page
+                ScrollViewReader { reader in
+                    page.onChange(of: asksWhy) {
+                        withAnimation { reader.scrollTo(CleanupGroupSections.notScannedID, anchor: .center) }
+                    }
+                }
             }
         }
         .sensoryFeedback(.selection, trigger: model.chosen)
@@ -105,7 +110,20 @@ struct FreeUpSpaceSheetView: View {
     }
 
     private var headline: some View {
-        CleanupHeadline(model: model)
+        VStack(spacing: 4) {
+            CleanupHeadline(model: model)
+            if model.canChoose, !model.kindsWithNoAccess.isEmpty {
+                KitTap { asksWhy += 1 } label: {
+                    Text("Some files were not checked. See why")
+                        .font(.subheadline)
+                        .foregroundStyle(palette.textAction.color)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .accessibilityIdentifier("cleanup.notScanned")
+            }
+        }
     }
 
     @ViewBuilder
@@ -158,7 +176,7 @@ struct FreeUpSpaceSheetView: View {
     @ViewBuilder
     private var movedLine: some View {
         if model.canChoose, model.movedSize.bytes > 0 {
-            Text("\(CleanupCopy.bytes(model.movedSize.bytes)) moves to the Trash.")
+            Text(CleanupCopy.movedLine(model))
                 .font(.subheadline)
                 .foregroundStyle(palette.textPrimary.color)
                 .multilineTextAlignment(.center)
@@ -208,7 +226,7 @@ struct FreeUpSpaceSheetView: View {
                 OlderMacRow()
             }
             if store.supportsHostRemoteUpdate {
-                KitPrimaryButton(title: "Mac App Update", action: onOpenMacUpdate)
+                KitPrimaryButton(title: "Check for Updates", action: onOpenMacUpdate)
             }
         }
     }

@@ -8,6 +8,16 @@ import Testing
 import TransportCore
 @testable import VetroClient
 
+private let careRefusals = [
+    (
+        CareDenialReason.permissionDenied,
+        "The Mac refused this. On the Mac, open Vetro, Settings, Permissions and allow App Management."
+    ),
+    (.disappeared, "This app is not on the Mac now. Refresh the list."),
+    (.walkTimedOut, "The Mac needed too much time. Try again."),
+    (.symlink, "The Mac cannot remove this app. Remove it on the Mac.")
+]
+
 @MainActor
 @Suite("Each error says what happened and one next step", .serialized)
 struct ProblemTextTests {
@@ -213,12 +223,7 @@ struct ProblemTextTests {
             == "This stopped before the Mac got the request. Try again.")
     }
 
-    @Test("Remove App names the cause that the Mac gives [control:problem-remove-app]", arguments: [
-        (CareDenialReason.permissionDenied, "The Mac refused this. Check the permissions in Vetro on the Mac."),
-        (.disappeared, "This app is not on the Mac now. Refresh the list."),
-        (.walkTimedOut, "The Mac needed too much time. Try again."),
-        (.symlink, "The Mac cannot remove this app. Remove it on the Mac.")
-    ])
+    @Test("Remove App names the cause that the Mac gives [control:problem-remove-app]", arguments: careRefusals)
     func removeAppNamesTheCause(reason: CareDenialReason, text: String) throws {
         let result = try CareActionResult(
             requestID: UUID(),

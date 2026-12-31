@@ -1,13 +1,17 @@
 #if DEBUG
     import CoreProtocol
+    import NetworkAdapters
     import SwiftUI
     import TransportCore
 
     enum SettingsFixture: View {
         case root
         case deviceGroups
-        case general
+        case alerts
+        case alertsOn
+        case help
         case start
+        case startScreen
         case keyboardTrackpad
         case privacy
         case privacyCustom
@@ -56,8 +60,10 @@
             switch fixture {
             case .root: nil
             case .deviceGroups: .deviceGroups
-            case .general: .general
+            case .alerts, .alertsOn: .alerts
+            case .help: .help
             case .start: .start
+            case .startScreen: .startScreen
             case .keyboardTrackpad: .keyboardTrackpad
             case .privacy, .privacyCustom: .privacy
             case .plan: .plan
@@ -127,6 +133,10 @@
             store.deviceGroups = [("home", "Home"), ("work", "Work"), ("servers", "Servers")].map {
                 DeviceGroup(id: $0.0, name: $0.1, createdAtUnixSeconds: 1_796_558_400)
             }
+            store.alerts = ClientAlerts(receiver: FixtureAlertReceiver(), preferences: preferences)
+            if fixture == .alertsOn {
+                store.alerts.turn(true)
+            }
             if fixture == .privacyCustom {
                 store.privacy.cover = .plain
             }
@@ -143,6 +153,16 @@
             }
             return store
         }
+    }
+
+    struct FixtureAlertReceiver: ApprovalAlertReceiving {
+        let route = AlertRoute.ready
+
+        func turnOn(addresses _: [Data]) async -> AlertPermission {
+            .allowed
+        }
+
+        func turnOff() async {}
     }
 
     struct FixedBiometryFixturePort: BiometricAuthPort {

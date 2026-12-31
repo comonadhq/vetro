@@ -196,8 +196,11 @@ struct ClientBiometricReconfirmTests {
         )))
         try await waitForCondition { store.isMacLocked }
 
+        func repair(_ way: BiometryRepair) -> LocalizedStringResource? {
+            way.text(after: .changed, macName: store.macDisplayName)
+        }
         #expect(await store.requestBiometricMacUnlock() == nil)
-        #expect(store.macUnlockState.noticeMessage?.key == WorkspaceStore.pairMacAgainNotice.key)
+        #expect(store.macUnlockState.noticeMessage == repair(.confirmAfterUnlock))
         #expect(!store.canOfferBiometricReconfirm)
 
         try await transport.enqueueControl(.hostLockState(HostLockStatePayload(
@@ -207,7 +210,7 @@ struct ClientBiometricReconfirmTests {
         )))
         try await waitForCondition { !store.isMacLocked }
 
-        #expect(store.macUnlockState.noticeMessage?.key == WorkspaceStore.pairMacAgainNotice.key)
+        #expect(store.macUnlockState.noticeMessage == repair(.confirmOnMac))
         #expect(store.canOfferBiometricReconfirm)
 
         let requestID = try #require(await store.requestBiometricReconfirm())

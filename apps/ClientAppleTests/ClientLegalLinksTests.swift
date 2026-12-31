@@ -82,15 +82,16 @@ struct ClientLegalLinksTests {
         }
     }
 
-    @Test("Settings gives one tap to the help page [control:client-help-link]")
+    @Test("The Help page of Settings leads to the support page [control:client-help-link]")
     func settingsLeadsToHelp() async throws {
         let store = makeStore()
         let lines = try await recognizeRenderedLines(
-            in: SettingsSheetView(store: store),
+            in: SettingsSheetView(store: store, initialDestination: .help),
             size: CGSize(width: 402, height: 1000),
             style: .light
         )
         #expect(firstLine(containing: "Get Help", in: lines) != nil)
+        #expect(SettingsIndex.rows.contains { $0.destination == .help })
         #expect(ClientLegalLinks.settingsHelpLinks.map(\.url.absoluteString) == ["https://vetro.comonad.co.uk/support"])
     }
 

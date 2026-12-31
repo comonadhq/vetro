@@ -75,7 +75,7 @@ final class SearchFieldEdgeUITests: XCTestCase {
         app.launch()
         let button = app.buttons["cleanup.main"]
         XCTAssertTrue(button.waitForExistence(timeout: 20))
-        let sentence = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'moves to the Trash'")).firstMatch
+        let sentence = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'goes to the Trash'")).firstMatch
         for step in 1 ... 3 {
             let page = app.frame
             let left = page.width * 0.05

@@ -20,11 +20,8 @@ struct MacStartSection: View {
         .home(.startOfMac)
     }
 
-    private var sentence: LocalizedStringResource {
-        StartSentence(
-            setup: store.startChoices.setup(of: host.publicKeyHex),
-            isPad: UIDevice.current.userInterfaceIdiom == .pad
-        ).of(host.hostName)
+    private var sentence: LocalizedStringResource? {
+        StartSentence(setup: store.startChoices.setup(of: host.publicKeyHex)).of(host.hostName)
     }
 
     private func row<Choice: Hashable>(

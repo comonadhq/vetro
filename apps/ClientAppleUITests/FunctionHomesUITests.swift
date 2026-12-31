@@ -32,8 +32,8 @@ final class FunctionHomesUITests: XCTestCase {
         let wanted = [
             "Send Clipboard", "Send Photos", "Send File", "Lock Mac", "Sleep Mac", "Zoom", "Tracking Speed", "Gamepad"
         ] + (isPad ? ["Draw With Pencil"] : []) + [
-            "Simulator Fingers", "Mac Resources", "Free Up Space", "Remove App", "Mac App Update", "Mac Details",
-            "Settings"
+            "Simulator Fingers", "Mac Resources", "Free Up Space", "Remove App", "Update Vetro on this Mac",
+            "Mac Details", "Settings"
         ]
         let first = app.buttons["Send Clipboard"]
         XCTAssertTrue(first.waitForExistence(timeout: 10))
@@ -67,10 +67,10 @@ final class FunctionHomesUITests: XCTestCase {
         let app = launch("lobby")
         search("appear", in: app)
         app.typeText("\n")
-        XCTAssertFalse(app.staticTexts["General"].waitForExistence(timeout: 2), "Return opened a page")
+        let appearance = app.descendants(matching: .any)["settings.appearance"].firstMatch
+        XCTAssertFalse(appearance.waitForExistence(timeout: 2), "Return opened a page")
         app.buttons["function.hit.appearance"].tap()
-        XCTAssertTrue(app.staticTexts["General"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["Dark"].exists)
+        XCTAssertTrue(appearance.waitForExistence(timeout: 10))
         tap("Close", in: app)
 
         search("connection check", in: app)
@@ -154,12 +154,16 @@ final class FunctionHomesUITests: XCTestCase {
         func sentence(_ text: String) -> XCUIElement {
             app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
         }
-        XCTAssertTrue(sentence("If you left a Mac open").waitForExistence(timeout: 10))
-        tap("MacBook Pro", in: app)
-        XCTAssertTrue(sentence("Vetro opens MacBook Pro in the last view").waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["MacBook Pro"].isSelected)
+        XCTAssertTrue(app.buttons["The Last Mac"].waitForExistence(timeout: 10))
+        XCTAssertFalse(sentence("Vetro opens").exists, "The default needs no sentence")
+        app.buttons["start.mac"].tap()
+        app.buttons["MacBook Pro"].firstMatch.tap()
+        XCTAssertTrue(sentence("Vetro opens MacBook Pro.").waitForExistence(timeout: 10))
+        app.buttons["start.screen"].tap()
         tap("Touch", in: app)
-        XCTAssertTrue(sentence("your finger touches the Mac screen").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Touch"].isSelected)
+        tap("Back", in: app)
+        XCTAssertTrue(sentence("Vetro opens MacBook Pro with Touch.").waitForExistence(timeout: 10))
     }
 
     // [control:view-only-keeps-tools]

@@ -56,8 +56,11 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `cloudflare-access` | P3 | Grouped cards with short titles and footnotes. |
 | Client | `privacy-lock` | P1 | The blurred screen with a small card: one title, one line and one button. |
 | Client | `settings` | P1 | Grouped Settings cards with glyph tiles, values, and close button. |
-| Client | `settings-general` | P1 | The General page with Appearance options for System, Light and Dark. |
-| Client | `settings-start` | P1 | The Start page with its sentence and three choices. |
+| Client | `settings-alerts` | `PF-14` | The alerts page with its switch off. |
+| Client | `settings-alerts-on` | `PF-14` | The alerts page with the step on the Mac. |
+| Client | `settings-help` | `UT-3` | The Help page with a Connection Check for each Mac, Get Help and Diagnostics. |
+| Client | `settings-start` | P1 | The Start page with the Mac that opens first. |
+| Client | `settings-start-screen` | `UT-14` | The page Start the Same Way with Pointer or Touch and View. |
 | Client | `settings-keyboard-trackpad` | P3 | The Keyboard and Trackpad page with Arrange Keys and Gestures. |
 | Client | `settings-privacy` | P1 | The Privacy page with the three levels. |
 | Client | `settings-plan` | P1 | The Plan page with the current plan, See Prices and the legal links. |
@@ -112,6 +115,8 @@ The references are input only. This document uses a neutral key for each referen
 | Host | `sign-in-approval` | M1 | The sign-in approval panel with a header glyph, a title, one line and 2 buttons. |
 | Host | `general` | M3 | The General pane with the update card, the channel picker and Start With the Mac. |
 | Host | `devices` | P2, M2 | The Devices pane with each paired Client and Revoke. |
+| Host | `approvals-alerts-on` | `UT-1` | The Approvals pane with alerts on, which names the switch on the phone. |
+| Host | `biometric-reconfirm` | `TR-10` | The window that asks the owner to trust the Face ID or Touch ID of a phone. |
 | Host | `permissions` | M2 | The Permissions pane with the time of the last screen check and Check Now. |
 | Host | `permissions-screen-refused` | M2 | The same pane after macOS got no Allow, with Ask Again. |
 | Host | `permissions-some-apps` | M2 | The same pane when macOS lets Vetro control only some apps. |
@@ -173,8 +178,8 @@ The references are input only. This document uses a neutral key for each referen
 
 ## Client Settings, lobby, iPad full-screen pose and biometry (B12/S2)
 
-- `SettingsIndex.rows` holds the 8 rows of Settings (`apps/ClientApple/UI/Settings/SettingsIndex.swift`).
-- `SettingsSheetView` shows them in 3 cards (`apps/ClientApple/UI/Settings/SettingsSheetView.swift`). `docs/reference/b20-s9-function-search-contract.md` holds the search.
+- `SettingsIndex.rows` holds the rows of Settings (`apps/ClientApple/UI/Settings/SettingsIndex.swift`). Device Groups shows with 2 Macs or a group. Alerts show only in a build with alerts.
+- `SettingsSheetView` shows them in 3 groups with a title: Your Macs, This iPhone and Vetro (`apps/ClientApple/UI/Settings/SettingsSheetView.swift`). `docs/reference/b20-s9-function-search-contract.md` holds the search.
 - `ClientAppearancePreference` stores System, Light or Dark and applies it at app launch (`apps/ClientApple/VetroClientApp.swift`).
 - `AboutSettingsContent` holds the version, build mode and open-source licenses, with 0 web addresses (`apps/ClientApple/UI/Settings/AboutSettingsView.swift`).
 - `docs/reference/b20-s8-function-homes-contract.md` gives the place of each function. It replaces the Macs page and the Cloudflare page of this contract.
@@ -256,7 +261,8 @@ The references are input only. This document uses a neutral key for each referen
 | KEYS-1 | `keyboard-arrow-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "The arrows move the cursor, and with fn they move by page" |
 | QR-1 | `pair-qr-decodes` | `apps/HostMacTests/PairDeviceQRTests.swift` | "A QR detector reads the pairing URI back from the tile with the Vetro mark" |
 | QR-1 | `pair-qr-blank-tile` | `apps/HostMacTests/PairDeviceQRTests.swift` | "A blank tile with the Vetro mark decodes to nothing" |
-| SETTINGS-1 | `settings-rows` | `apps/ClientAppleTests/SettingsIndexTests.swift` | "Settings has nine rows in three cards" |
+| SETTINGS-1 | `settings-rows` | `apps/ClientAppleTests/SettingsIndexTests.swift` | "Settings shows a row only when the row can do something" |
+| SETTINGS-1 | `settings-pages-reached` | `apps/ClientAppleTests/SettingsIndexTests.swift` | "Each page of Settings has a row or a page that leads to it" |
 | BIOMETRY-1 | `biometry-presentation-maps-all-types` | `apps/ClientAppleTests/BiometryPresentationTests.swift` | "Biometry types map to their own labels and glyphs" |
 | TRACKPAD-DOTS-1 | `trackpad-dot-matrix` | `apps/ClientAppleTests/TrackpadDotFieldTests.swift` | "Idle field renders zero dots and touch illuminates a smooth radial gradient" |
 

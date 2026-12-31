@@ -69,6 +69,12 @@ enum CleanupCopy {
         }
     }
 
+    static func movedLine(_ model: CleanupModel) -> LocalizedStringResource {
+        CleanupQuestion(model)?.deletes == false
+            ? "You get this space when you empty the Trash."
+            : "And \(bytes(model.movedSize.bytes)) goes to the Trash. Empty it to get that space too."
+    }
+
     static func mainButton(_ model: CleanupModel) -> LocalizedStringResource {
         let freed = model.freedSize.bytes
         let moved = model.movedSize.bytes

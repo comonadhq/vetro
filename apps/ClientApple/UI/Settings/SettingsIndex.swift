@@ -2,13 +2,16 @@ import Foundation
 import SwiftUI
 
 enum SettingsDestination: String, CaseIterable, Hashable, Identifiable, Sendable {
+    case start
+    case startScreen
     case tailscale
     case deviceGroups
-    case general
-    case start
-    case keyboardTrackpad
+    case alerts
     case privacy
+    case keyboardTrackpad
+    case appearance
     case plan
+    case help
     case diagnostics
     case about
 
@@ -20,24 +23,44 @@ enum SettingsDestination: String, CaseIterable, Hashable, Identifiable, Sendable
         switch self {
         case .tailscale: "Tailscale"
         case .deviceGroups: "Device Groups"
-        case .general: "General"
+        case .alerts: VetroFunction.macAlerts.title
+        case .appearance: VetroFunction.appearance.title
         case .start: "When Vetro Opens"
+        case .startScreen: "Start the Same Way"
         case .keyboardTrackpad: "Keyboard & Trackpad"
         case .privacy: "Privacy"
         case .plan: "Plan"
+        case .help: "Help"
         case .diagnostics: "Diagnostics"
         case .about: "About"
+        }
+    }
+
+    var parent: Self? {
+        switch self {
+        case .startScreen: .start
+        case .diagnostics: .help
+        case .start, .tailscale, .deviceGroups, .alerts, .privacy, .keyboardTrackpad, .appearance, .plan, .help,
+             .about: nil
         }
     }
 }
 
 enum SettingsSectionKind: Int, CaseIterable, Identifiable, Sendable {
-    case connections
-    case preferences
-    case account
+    case macs
+    case device
+    case vetro
 
     var id: Int {
         rawValue
+    }
+
+    func title(isPad: Bool) -> LocalizedStringResource {
+        switch self {
+        case .macs: "Your Macs"
+        case .device: isPad ? "This iPad" : "This iPhone"
+        case .vetro: "Vetro"
+        }
     }
 }
 
@@ -127,29 +150,34 @@ struct AboutSettingsContent: Equatable, Sendable {
 
 enum SettingsIndex {
     static let rows = [
+        SettingsRow(destination: .start, section: .macs, systemImage: "play.fill", tint: .green),
         SettingsRow(
             destination: .tailscale,
-            section: .connections,
+            section: .macs,
             systemImage: "point.3.connected.trianglepath.dotted",
             tint: .teal
         ),
         SettingsRow(
             destination: .deviceGroups,
-            section: .connections,
+            section: .macs,
             systemImage: "square.stack.3d.up.fill",
             tint: .indigo
         ),
-        SettingsRow(destination: .general, section: .preferences, systemImage: "gearshape.fill", tint: .gray),
-        SettingsRow(destination: .start, section: .preferences, systemImage: "play.fill", tint: .green),
-        SettingsRow(
-            destination: .keyboardTrackpad,
-            section: .preferences,
-            systemImage: "keyboard.fill",
-            tint: .indigo
-        ),
-        SettingsRow(destination: .privacy, section: .preferences, systemImage: "lock.fill", tint: .green),
-        SettingsRow(destination: .plan, section: .account, systemImage: "sparkles", tint: .purple),
-        SettingsRow(destination: .diagnostics, section: .account, systemImage: "waveform.path.ecg", tint: .blue),
-        SettingsRow(destination: .about, section: .account, systemImage: "info.circle.fill", tint: .gray)
+        SettingsRow(destination: .alerts, section: .device, systemImage: "bell.badge.fill", tint: .blue),
+        SettingsRow(destination: .privacy, section: .device, systemImage: "lock.fill", tint: .green),
+        SettingsRow(destination: .keyboardTrackpad, section: .device, systemImage: "keyboard.fill", tint: .indigo),
+        SettingsRow(destination: .appearance, section: .device, systemImage: "circle.lefthalf.filled", tint: .gray),
+        SettingsRow(destination: .plan, section: .vetro, systemImage: "sparkles", tint: .purple),
+        SettingsRow(destination: .help, section: .vetro, systemImage: "questionmark", tint: .blue),
+        SettingsRow(destination: .about, section: .vetro, systemImage: "info.circle.fill", tint: .gray)
     ]
+
+    @MainActor
+    static func rows(in section: SettingsSectionKind, of store: WorkspaceStore) -> [SettingsRow] {
+        rows.filter { row in
+            row.section == section
+                && (row.destination != .deviceGroups || store.pairedHosts.count > 1 || !store.deviceGroups.isEmpty)
+                && (row.destination != .alerts || store.alerts.isInThisBuild)
+        }
+    }
 }

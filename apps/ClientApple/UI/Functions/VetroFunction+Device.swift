@@ -8,7 +8,7 @@ extension VetroFunction {
         remoteAccess, tailscaleAccount, deviceName, deviceGroups, appearance, startOpen, startFinger, startView,
         arrangeKeys, gestures, dictationLanguages, automaticKeyboard, leftHandedControls, keyFeedback,
         privacyLevel, appLock, confirmWindowButtons, macAlerts, vetroPlan, restorePurchases, legalTexts,
-        inputCheck, recordTiming, licenses
+        getHelp, inputCheck, recordTiming, licenses
     ]
 
     static let connect = VetroFunction(
@@ -117,7 +117,7 @@ extension VetroFunction {
     )
     static let appearance = VetroFunction(
         id: "appearance",
-        place: .settings(.general),
+        place: .settings(.appearance),
         title: "Appearance",
         sentence: "Makes Vetro light or dark.",
         glyph: KitRowGlyph(systemImage: "circle.lefthalf.filled", tint: .gray),
@@ -133,7 +133,7 @@ extension VetroFunction {
     )
     static let startFinger = VetroFunction(
         id: "startFinger",
-        place: .settings(.start),
+        place: .settings(.startScreen),
         title: "Pointer or Touch",
         sentence: "Chooses how your finger works when a Mac opens.",
         glyph: KitRowGlyph(systemImage: "hand.point.up.left.fill", tint: .blue),
@@ -141,7 +141,7 @@ extension VetroFunction {
     )
     static let startView = VetroFunction(
         id: "startView",
-        place: .settings(.start),
+        place: .settings(.startScreen),
         title: "View",
         sentence: "Chooses Split View or the full picture when a Mac opens.",
         glyph: KitRowGlyph(systemImage: "rectangle.split.1x2.fill", tint: .blue),
@@ -222,10 +222,10 @@ extension VetroFunction {
     )
     static let macAlerts = VetroFunction(
         id: "macAlerts",
-        place: .settings(.privacy),
+        place: .settings(.alerts),
         title: "Alerts From Your Macs",
         sentence: "Tells you when a Mac needs an answer and Vetro is closed.",
-        glyph: KitRowGlyph(systemImage: "bell.badge.fill", tint: .red),
+        glyph: KitRowGlyph(systemImage: "bell.badge.fill", tint: .blue),
         words: ["Notifications"],
         need: .alerts
     )
@@ -253,6 +253,14 @@ extension VetroFunction {
         sentence: "Opens the Terms of Use and the Privacy Policy.",
         glyph: KitRowGlyph(systemImage: "doc.text.fill", tint: .gray),
         words: ["Terms of Use", "Privacy Policy"]
+    )
+    static let getHelp = VetroFunction(
+        id: "getHelp",
+        place: .settings(.help),
+        title: "Get Help",
+        sentence: "Opens the help page of Vetro and says how to write to us.",
+        glyph: KitRowGlyph(systemImage: "questionmark", tint: .blue),
+        words: ["Support", "Contact"]
     )
     static let inputCheck = VetroFunction(
         id: "inputCheck",

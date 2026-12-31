@@ -62,7 +62,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - A request reaches a phone only in an open Session. `#199` adds the alert for a closed app.
 - The Mac cannot prove that Face ID ran (ADR 0020 D7).
 - An action that started can end after the time of the request. The Mac then gives its real result.
-- An iPad from an earlier Pairing must pair again before its first approval.
+- An iPad from an earlier Pairing confirms on the Mac before its first approval, or pairs again with an older Mac.
 
 ## Acceptance criteria
 

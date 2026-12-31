@@ -30,25 +30,6 @@ struct ClientApprovals {
     var timeTask: Task<Void, Never>?
 }
 
-enum PairingBiometrics {
-    case same
-    case needsTokenVerification
-    case changed
-    case unavailable
-    case neverSaved
-
-    var approvalRefusal: LocalizedStringResource? {
-        switch self {
-        case .same, .needsTokenVerification:
-            nil
-        case .changed:
-            "Pair this Mac again to approve here. Vetro needs the Face ID or Touch ID of that pairing. You can deny."
-        case .unavailable, .neverSaved:
-            "Face ID or Touch ID does not work now. Unlock this device with its passcode, or look in the Settings app."
-        }
-    }
-}
-
 extension WorkspaceStore {
     var pairingBiometrics: PairingBiometrics {
         guard let record = activeConnectedHostRecord else {
@@ -69,7 +50,7 @@ extension WorkspaceStore {
             }
             return paired == current ? .same : .changed
         case .none:
-            return macUnlockAuthenticator.isBiometryAvailable ? .changed : .neverSaved
+            return .neverSaved
         }
     }
 
@@ -152,11 +133,7 @@ extension WorkspaceStore {
         guard isApprovalPanelOpen, approvalCard?.phase == .asking else {
             return
         }
-        let refusal: LocalizedStringResource? = if case let .refused(state) = biometricDecisionForMacAction {
-            state.approvalRefusal
-        } else {
-            nil
-        }
+        let refusal = biometryRefusal
         if refusal != nil || !approvals.canApprove {
             approvals.problem = refusal
         }
@@ -209,7 +186,7 @@ extension WorkspaceStore {
         switch biometricDecisionForMacAction {
         case let .refused(state):
             approvals.inbox.returnToAsking(id)
-            approvals.problem = state.approvalRefusal
+            approvals.problem = biometryRefusal(for: state)
             approvals.canApprove = false
             return
         case .proceedWithoutPrompt:
@@ -411,8 +388,8 @@ extension WorkspaceStore {
     }
 
     private func explainFailedCheck() {
-        if case let .refused(state) = biometricDecisionForMacAction {
-            approvals.problem = state.approvalRefusal
+        if let refusal = biometryRefusal {
+            approvals.problem = refusal
             approvals.canApprove = false
             return
         }

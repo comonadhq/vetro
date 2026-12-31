@@ -12,142 +12,128 @@ struct HostUpdateSheetView: View {
 
     var body: some View {
         KitSheet(
-            title: "Mac App Update",
+            title: VetroFunction.macAppUpdate.title,
             verbatimSubtitle: hostName,
             onClose: onDismiss
         ) {
             KitScrollPage {
-                if let current = updateState.currentVersion {
-                    currentVersionSection(current)
+                KitSection(footer: footer) {
+                    if let current = updateState.currentVersion {
+                        currentVersionRow(current)
+                    }
+                    statusRow
                 }
-                if !store.canTriggerHostUpdate {
-                    viewOnlyNoticeSection
-                }
-                statusSection
                 if case let .available(info) = updateState.state, !info.releaseNotesSummary.isEmpty {
                     releaseNotesSection(info.releaseNotesSummary)
                 }
-                actionsSection
+                mainButton
             }
         }
     }
 
-    private func currentVersionSection(_ current: HostUpdateVersionInfo) -> some View {
-        KitSection(header: "Installed Version") {
+    private var footer: LocalizedStringResource? {
+        store.canTriggerHostUpdate ? nil : "Checking and installing Mac updates requires full control."
+    }
+
+    private func currentVersionRow(_ current: HostUpdateVersionInfo) -> some View {
+        KitRow(glyph: KitRowGlyph(systemImage: "desktopcomputer", tint: .blue), title: "Current Version") {
+            Text(verbatim: ClientHostUpdateCopy.versionDisplay(current))
+                .font(.body.monospacedDigit())
+                .foregroundStyle(KitPalette.standard.textPrimary.color)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("macUpdate.currentVersion")
+    }
+
+    @ViewBuilder
+    private var statusRow: some View {
+        switch updateState.state {
+        case .idle:
             KitRow(
-                glyph: KitRowGlyph(systemImage: "desktopcomputer", tint: .blue),
-                title: "Current Version"
+                glyph: KitRowGlyph(systemImage: "arrow.down.circle", tint: .blue),
+                title: "Check for Updates",
+                subtitle: "Asking this Mac to check for signed updates."
+            )
+            .accessibilityIdentifier("macUpdate.status.idle")
+        case .checking:
+            KitRow(
+                glyph: KitRowGlyph(systemImage: "arrow.triangle.2.circlepath", tint: .blue),
+                title: "Checking for Updates",
+                subtitle: "Asking this Mac to check for signed updates."
             ) {
-                Text(verbatim: ClientHostUpdateCopy.versionDisplay(current))
-                    .font(.body.monospacedDigit())
+                ProgressView()
+            }
+            .accessibilityIdentifier("macUpdate.status.checking")
+        case .upToDate:
+            KitRow(
+                glyph: KitRowGlyph(systemImage: "checkmark.circle.fill", tint: .green),
+                title: "Vetro for Mac is Up to Date",
+                subtitle: "This Mac is already running the latest signed release."
+            )
+            .accessibilityIdentifier("macUpdate.status.upToDate")
+        case let .available(info):
+            KitRow(
+                glyph: KitRowGlyph(systemImage: "arrow.down.circle.fill", tint: .blue),
+                title: "Available Version",
+                subtitle: "Signed update ready to download and install on this Mac."
+            ) {
+                Text(verbatim: ClientHostUpdateCopy.versionDisplay(info.available))
+                    .font(.body.weight(.semibold).monospacedDigit())
                     .foregroundStyle(KitPalette.standard.textPrimary.color)
             }
             .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("macUpdate.currentVersion")
-        }
-    }
-
-    private var viewOnlyNoticeSection: some View {
-        KitSection {
-            KitRow(
-                glyph: KitRowGlyph(systemImage: "hand.raised.fill", tint: .caution),
-                title: "Full Control Required",
-                subtitle: "Checking and installing Mac updates requires full control."
+            .accessibilityIdentifier("macUpdate.status.available")
+        case let .downloading(percent):
+            progressRow(
+                title: "Downloading Update",
+                systemImage: "arrow.down.circle",
+                percent: percent,
+                identifier: "macUpdate.status.downloading"
             )
-            .accessibilityIdentifier("macUpdate.viewOnlyNotice")
-        }
-    }
-
-    private var statusSection: some View {
-        KitSection(header: "Update Status") {
-            switch updateState.state {
-            case .idle:
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "arrow.down.circle", tint: .blue),
-                    title: "Check for Updates",
-                    subtitle: "Asking this Mac to check for signed updates."
-                )
-                .accessibilityIdentifier("macUpdate.status.idle")
-            case .checking:
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "arrow.triangle.2.circlepath", tint: .blue),
-                    title: "Checking for Updates",
-                    subtitle: "Asking this Mac to check for signed updates."
-                ) {
-                    ProgressView()
-                }
-                .accessibilityIdentifier("macUpdate.status.checking")
-            case .upToDate:
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "checkmark.circle.fill", tint: .green),
-                    title: "Vetro for Mac is Up to Date",
-                    subtitle: "This Mac is already running the latest signed release."
-                )
-                .accessibilityIdentifier("macUpdate.status.upToDate")
-            case let .available(info):
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "arrow.down.circle.fill", tint: .blue),
-                    title: "Available Version",
-                    subtitle: "Signed update ready to download and install on this Mac."
-                ) {
-                    Text(verbatim: ClientHostUpdateCopy.versionDisplay(info.available))
-                        .font(.body.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(KitPalette.standard.textPrimary.color)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("macUpdate.status.available")
-            case let .downloading(percent):
-                progressRow(
-                    title: "Downloading Update",
-                    systemImage: "arrow.down.circle",
-                    percent: percent,
-                    identifier: "macUpdate.status.downloading"
-                )
-            case let .extracting(percent):
-                progressRow(
-                    title: "Extracting Update",
-                    systemImage: "shippingbox",
-                    percent: percent,
-                    identifier: "macUpdate.status.extracting"
-                )
-            case let .readyToInstall(target):
-                activityVersionRow(
-                    title: "Ready to Install",
-                    target: target,
-                    systemImage: "checkmark.seal",
-                    identifier: "macUpdate.status.readyToInstall"
-                )
-            case let .installing(target):
-                activityVersionRow(
-                    title: "Installing Update",
-                    target: target,
-                    systemImage: "gearshape.2",
-                    identifier: "macUpdate.status.installing"
-                )
-            case .relaunching:
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "arrow.clockwise.circle", tint: .blue),
-                    title: "Restarting Vetro for Mac",
-                    subtitle: "Vetro for Mac is restarting to finish the update. Reconnecting automatically."
-                ) {
-                    ProgressView()
-                }
-                .accessibilityIdentifier("macUpdate.status.relaunching")
-            case let .unavailable(reason):
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
-                    title: "Updates Unavailable",
-                    subtitle: ClientHostUpdateCopy.unavailableMessage(for: reason)
-                )
-                .accessibilityIdentifier("macUpdate.status.unavailable")
-            case let .failed(reason):
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
-                    title: "Update Failed",
-                    subtitle: ClientHostUpdateCopy.failureMessage(for: reason)
-                )
-                .accessibilityIdentifier("macUpdate.status.failed")
+        case let .extracting(percent):
+            progressRow(
+                title: "Extracting Update",
+                systemImage: "shippingbox",
+                percent: percent,
+                identifier: "macUpdate.status.extracting"
+            )
+        case let .readyToInstall(target):
+            activityVersionRow(
+                title: "Ready to Install",
+                target: target,
+                systemImage: "checkmark.seal",
+                identifier: "macUpdate.status.readyToInstall"
+            )
+        case let .installing(target):
+            activityVersionRow(
+                title: "Installing Update",
+                target: target,
+                systemImage: "gearshape.2",
+                identifier: "macUpdate.status.installing"
+            )
+        case .relaunching:
+            KitRow(
+                glyph: KitRowGlyph(systemImage: "arrow.clockwise.circle", tint: .blue),
+                title: "Restarting Vetro for Mac",
+                subtitle: "Vetro for Mac is restarting to finish the update. Reconnecting automatically."
+            ) {
+                ProgressView()
             }
+            .accessibilityIdentifier("macUpdate.status.relaunching")
+        case let .unavailable(reason):
+            KitRow(
+                glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
+                title: "Updates Unavailable",
+                subtitle: ClientHostUpdateCopy.unavailableMessage(for: reason)
+            )
+            .accessibilityIdentifier("macUpdate.status.unavailable")
+        case let .failed(reason):
+            KitRow(
+                glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
+                title: "Update Failed",
+                subtitle: ClientHostUpdateCopy.failureMessage(for: reason)
+            )
+            .accessibilityIdentifier("macUpdate.status.failed")
         }
     }
 
@@ -205,37 +191,28 @@ struct HostUpdateSheetView: View {
     }
 
     @ViewBuilder
-    private var actionsSection: some View {
-        let showInstall = if case .available = updateState.state { true } else { false }
-        let showCancel = updateState.isCancellable
-        let showCheck = !updateState.isBusy
-        if showInstall || showCancel || showCheck {
-            KitSection(header: "Actions") {
-                if showInstall {
-                    KitActionRow(title: "Install & Restart") {
-                        Task { await store.requestHostUpdateInstall() }
-                    }
-                    .disabled(!store.canTriggerHostUpdate || updateState.isAwaitingInstallResponse)
-                    .accessibilityHint(
-                        Text(ClientHostUpdateCopy.installButtonHint(canTrigger: store.canTriggerHostUpdate))
-                    )
-                    .accessibilityIdentifier("macUpdate.installButton")
-                }
-                if showCancel {
-                    KitActionRow(title: "Cancel Update", role: .destructive) {
-                        Task { await store.cancelHostUpdate() }
-                    }
-                    .disabled(!store.canTriggerHostUpdate)
-                    .accessibilityIdentifier("macUpdate.cancelButton")
-                }
-                if showCheck {
-                    KitActionRow(title: updateState.state == .idle ? "Check for Updates" : "Check Again") {
-                        Task { await store.requestHostUpdateCheck() }
-                    }
-                    .disabled(!store.canTriggerHostUpdate)
-                    .accessibilityIdentifier("macUpdate.checkButton")
-                }
+    private var mainButton: some View {
+        if case .available = updateState.state {
+            KitPrimaryButton(title: "Install & Restart") {
+                Task { await store.requestHostUpdateInstall() }
             }
+            .disabled(!store.canTriggerHostUpdate || updateState.isAwaitingInstallResponse)
+            .accessibilityHint(Text(ClientHostUpdateCopy.installButtonHint(canTrigger: store.canTriggerHostUpdate)))
+            .accessibilityIdentifier("macUpdate.installButton")
+        } else if updateState.isCancellable {
+            KitCard {
+                KitActionRow(title: "Cancel Update", role: .destructive) {
+                    Task { await store.cancelHostUpdate() }
+                }
+                .disabled(!store.canTriggerHostUpdate)
+                .accessibilityIdentifier("macUpdate.cancelButton")
+            }
+        } else if !updateState.isBusy {
+            KitPrimaryButton(title: updateState.state == .idle ? "Check for Updates" : "Check Again") {
+                Task { await store.requestHostUpdateCheck() }
+            }
+            .disabled(!store.canTriggerHostUpdate)
+            .accessibilityIdentifier("macUpdate.checkButton")
         }
     }
 }

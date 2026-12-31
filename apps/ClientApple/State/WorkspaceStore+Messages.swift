@@ -198,11 +198,10 @@ extension WorkspaceStore {
 
     private var biometricReconfirmMessage: OpenMessage? {
         if biometricReconfirmState.isWaitingForMac {
-            let text: LocalizedStringResource = "Confirm on your Mac to re-enable Face ID or Touch ID."
             return OpenMessage(
                 .biometricReconfirm,
                 key: "waiting-\(biometricReconfirmState.activeRequestID?.uuidString ?? "")",
-                words: String(localized: text),
+                words: String(localized: biometryQuestionOnMac),
                 endsByItself: false
             )
         }

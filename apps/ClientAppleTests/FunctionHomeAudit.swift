@@ -172,7 +172,7 @@ struct FunctionStart {
         Self("renameTailnetDevice(", in: "TailnetPageView.swift", of: ["deviceName"]),
         Self("createDeviceGroup(", in: "DeviceGroupsPageView.swift", of: ["deviceGroups"]),
         Self("deleteDeviceGroup(", in: "DeviceGroupsPageView.swift", of: ["deviceGroups"]),
-        Self("appearanceRawValue = option", in: "GeneralSettingsView.swift", of: ["appearance"]),
+        Self("Picker(selection: $appearanceRawValue", in: "SettingsSheetView.swift", of: ["appearance"]),
         Self("ToolbarEditorSheetView(", in: "KeyboardTrackpadSettingsView.swift", of: ["arrangeKeys"]),
         Self("$0.open = open", in: "StartSettingsView.swift", of: ["startOpen"]),
         Self("$0.setup.finger = finger", in: "StartSettingsView.swift", of: ["startFinger"]),
@@ -187,7 +187,8 @@ struct FunctionStart {
             in: "PrivacySettingsView.swift",
             of: ["privacyLevel", "appLock", "confirmWindowButtons"]
         ),
-        Self("setAlerts(", in: "PrivacySettingsView.swift", of: ["macAlerts"]),
+        Self("setAlerts(", in: "AlertsSettingsView.swift", of: ["macAlerts"]),
+        Self("ClientLegalLinks.settingsHelpLinks", in: "HelpSettingsView.swift", of: ["getHelp"]),
         Self("store.purchasePersonal(", in: "PersonalUpgradeSheetView.swift", of: ["vetroPlan"]),
         Self("store.restorePurchases(", in: "PersonalUpgradeSheetView.swift", of: ["restorePurchases"]),
         Self("ClientLegalLinks.planSettingsLinks", in: "PlanSettingsView.swift", of: ["legalTexts"]),
@@ -221,8 +222,10 @@ private extension SettingsDestination {
         switch self {
         case .tailscale: "TailnetPageView.swift"
         case .deviceGroups: "DeviceGroupsPageView.swift"
-        case .general: "GeneralSettingsView.swift"
-        case .start: "StartSettingsView.swift"
+        case .alerts: "AlertsSettingsView.swift"
+        case .appearance: "SettingsSheetView.swift"
+        case .help: "HelpSettingsView.swift"
+        case .start, .startScreen: "StartSettingsView.swift"
         case .keyboardTrackpad: "KeyboardTrackpadSettingsView.swift"
         case .privacy: "PrivacySettingsView.swift"
         case .plan: "PlanSettingsView.swift"

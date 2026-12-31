@@ -5,11 +5,8 @@ import Synchronization
 import Testing
 @testable import VetroClient
 
-private let pairAgainToApprove = "Pair this Mac again to approve here. "
-    + "Vetro needs the Face ID or Touch ID of that pairing. You can deny."
-
-private let noBiometricsNow = "Face ID or Touch ID does not work now. "
-    + "Unlock this device with its passcode, or look in the Settings app."
+private let otherSet = BiometryRepair.confirmOnMac.text(after: .changed, macName: "")?.key ?? ""
+private let noSavedSet = BiometryRepair.confirmOnMac.text(after: .neverSaved, macName: "")?.key ?? ""
 
 extension ClientBiometricUnlockTests {
     @Test(
@@ -233,10 +230,10 @@ extension ClientBiometricUnlockTests {
     @Test(
         "Other biometrics than at the Pairing approve nothing, and Deny still works [control:client-approval-pairing]",
         arguments: [
-            OtherBiometrics(paired: nil, current: pairedBiometrics, notice: pairAgainToApprove),
-            OtherBiometrics(paired: Data("one more face".utf8), current: pairedBiometrics, notice: pairAgainToApprove),
-            OtherBiometrics(paired: pairedBiometrics, current: nil, notice: noBiometricsNow),
-            OtherBiometrics(paired: nil, current: nil, notice: noBiometricsNow)
+            OtherBiometrics(paired: nil, current: pairedBiometrics, notice: noSavedSet),
+            OtherBiometrics(paired: Data("one more face".utf8), current: pairedBiometrics, notice: otherSet),
+            OtherBiometrics(paired: pairedBiometrics, current: nil, notice: faceIDNotReady),
+            OtherBiometrics(paired: nil, current: nil, notice: faceIDNotReady)
         ]
     )
     func otherBiometricsApproveNothing(biometrics: OtherBiometrics) async throws {

@@ -256,7 +256,7 @@ extension WorkspaceStore {
         case .proceedWithoutPrompt:
             return true
         case let .refused(state):
-            jobs.confirmation.problem = state.approvalRefusal
+            jobs.confirmation.problem = biometryRefusal(for: state)
             jobPanelAppeared()
             return false
         case .requireFreshPrompt:
@@ -293,11 +293,8 @@ extension WorkspaceStore {
         guard approved, !Task.isCancelled, isSceneActive, isEffectiveInputEnabled,
               askContext == context, jobs.board.dialog == dialog, !needsActionOnMac,
               inputBlockReason == nil, pairingBiometrics == .same else {
-            if case let .refused(state) = biometricDecisionForMacAction {
-                jobs.confirmation.problem = state.approvalRefusal
-            } else {
-                jobs.confirmation.problem = "Nothing was pressed. Check the question and try again."
-            }
+            jobs.confirmation.problem = biometryRefusal
+                ?? "Nothing was pressed. Check the question and try again."
             jobPanelAppeared()
             return false
         }

@@ -294,7 +294,7 @@ final class VoiceOverUITests: XCTestCase {
         try performStrictAudit(on: app, screen: "settings-device-groups")
 
         try show("mac-update", in: app)
-        XCTAssertTrue(app.staticTexts["Mac App Update"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Update Vetro on this Mac"].waitForExistence(timeout: 10))
         try performStrictAudit(on: app, screen: "mac-update")
     }
 

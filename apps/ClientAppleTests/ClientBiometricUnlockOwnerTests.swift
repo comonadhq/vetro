@@ -5,8 +5,9 @@ import Synchronization
 import Testing
 @testable import VetroClient
 
-private let pairAgain = "Pair this Mac again to unlock it from this iPhone. "
-    + "This is necessary after a change to Face ID or Touch ID."
+private let otherSet = BiometryRepair.confirmAfterUnlock.text(after: .changed, macName: "")?.key ?? ""
+private let noSavedSet = BiometryRepair.confirmAfterUnlock.text(after: .neverSaved, macName: "")?.key ?? ""
+let faceIDNotReady = "Face ID is not ready on this device. Turn it on in the Settings app."
 
 struct OtherBiometrics: Sendable {
     let paired: Data?
@@ -61,14 +62,10 @@ extension ClientBiometricUnlockTests {
     @Test(
         "An iPhone with other biometrics than at the Pairing asks for no unlock [control:unlock-pairing-biometrics]",
         arguments: [
-            OtherBiometrics(paired: pairedBiometrics, current: Data("one more face".utf8), notice: pairAgain),
-            OtherBiometrics(paired: nil, current: pairedBiometrics, notice: pairAgain),
-            OtherBiometrics(paired: nil, current: nil, notice: pairAgain),
-            OtherBiometrics(
-                paired: pairedBiometrics,
-                current: nil,
-                notice: "Face ID is not ready on this device. Turn it on in the Settings app."
-            )
+            OtherBiometrics(paired: pairedBiometrics, current: Data("one more face".utf8), notice: otherSet),
+            OtherBiometrics(paired: nil, current: pairedBiometrics, notice: noSavedSet),
+            OtherBiometrics(paired: nil, current: nil, notice: faceIDNotReady),
+            OtherBiometrics(paired: pairedBiometrics, current: nil, notice: faceIDNotReady)
         ]
     )
     func otherBiometricsAskForNoUnlock(biometrics: OtherBiometrics) async throws {

@@ -3,6 +3,7 @@ import SwiftUI
 struct NotificationsButton: View {
     let store: WorkspaceStore
     @State private var isPresented = false
+    @State private var opensAlerts = false
     @State private var stripFrame: CGRect?
 
     var body: some View {
@@ -14,10 +15,15 @@ struct NotificationsButton: View {
                 .contentShape(.rect)
         }
         .accessibilityIdentifier("notifications.open")
-        .closingSheet(isPresented: $isPresented) {
+        .closingSheet(isPresented: $isPresented, onDismiss: openAlertsIfWanted) {
             NavigationStack {
                 if !store.faceIDLockController.shouldBlockVideoFrames {
                     NotificationList(history: store.history)
+                        .safeAreaInset(edge: .top, spacing: 0) {
+                            if store.history.entries.isEmpty, store.canTurnOnAlerts {
+                                alertsRow
+                            }
+                        }
                         .safeAreaInset(edge: .top, spacing: 0) {
                             if let card = store.approvalCard, card.phase == .asking {
                                 ApprovalStripView(store: store, card: card, closesPage: true)
@@ -51,5 +57,30 @@ struct NotificationsButton: View {
         .onChange(of: store.faceIDLockController.shouldBlockVideoFrames) { _, locked in
             if locked { isPresented = false }
         }
+    }
+
+    private func openAlertsIfWanted() {
+        guard opensAlerts else {
+            return
+        }
+        opensAlerts = false
+        store.openAlertSettings()
+    }
+
+    private var alertsRow: some View {
+        KitCard {
+            KitRow(
+                glyph: VetroFunction.macAlerts.glyph,
+                title: VetroFunction.macAlerts.title,
+                subtitle: VetroFunction.macAlerts.sentence,
+                action: {
+                    opensAlerts = true
+                    isPresented = false
+                },
+                trailing: { KitChevron() }
+            )
+        }
+        .padding(KitMetrics.rowInset)
+        .accessibilityIdentifier("notifications.alerts")
     }
 }

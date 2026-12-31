@@ -10,6 +10,7 @@ struct ClientBiometricReconfirmState: Equatable, Sendable {
     var activeRequestID: UUID?
     var activeRequestSessionToken: UUID?
     var isWaitingForMac = false
+    var endsAt: ContinuousClock.Instant?
     var noticeMessage: LocalizedStringResource? { didSet { noticeCount += 1 } }
     private(set) var noticeCount = 0
     var isFailureNotice = false
@@ -98,6 +99,7 @@ extension WorkspaceStore {
         biometricReconfirmState.activeRequestID = requestID
         biometricReconfirmState.activeRequestSessionToken = activeSessionToken
         biometricReconfirmState.isWaitingForMac = true
+        biometricReconfirmState.endsAt = .now + .seconds(Int64(BiometricReconfirmMessage.promptLifetimeSeconds))
         biometricReconfirmState.noticeMessage = nil
         biometricReconfirmState.isFailureNotice = false
         dismissMacUnlockNotice()
@@ -159,6 +161,7 @@ extension WorkspaceStore {
         biometricReconfirmState.activeRequestID = nil
         biometricReconfirmState.activeRequestSessionToken = nil
         biometricReconfirmState.isWaitingForMac = false
+        biometricReconfirmState.endsAt = nil
         if clearNotice {
             biometricReconfirmState.noticeMessage = nil
             biometricReconfirmState.isFailureNotice = false
