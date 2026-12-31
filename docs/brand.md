@@ -47,19 +47,23 @@ Body text on Cobalt (`4.65:1`) and Copper (`4.98:1`) must use pure `#FFFFFF`.
 ## Cross-platform palette
 
 All text tokens meet WCAG AA (`>= 5.10:1`) on canvas, card, badge, and bar button surfaces in both appearances.
+This table is the source. `apps/Shared/KitPalette.swift` holds the same values for both apps, and `globals.css` holds them for the website. A test on each side reads this table.
+`textReady` is for the apps only. A warning and an approval have different colours: `textCaution` says that something needs care, and `textConsent` says that your hand decides.
 
 | Token | Light | Dark |
 |---|---|---|
 | `canvas` | `#F4F3EF` | `#0C0D10` |
 | `card` | `#FFFFFF` | `#1A1B20` |
 | `divider` | `#DEDCD5` | `#2E3138` |
-| `badge` / `control` | `#E9E7E1` | `#2C2E35` |
+| `badge` | `#E9E7E1` | `#2C2E35` |
 | `barButton` | `#FFFFFF` | `#282A31` |
 | `textPrimary`, `textBarGlyph` | `#16171A` | `#F4F3F0` |
 | `textSecondary` | `#5B5D64` | `#A1A4AC` |
 | `textBadge` | `#3F4147` | `#D2D3D6` |
 | `textAction` | `#1B46C8` | `#8AAEFF` |
-| `textCaution` | `#994309` | `#FFA95E` |
+| `textConsent` | `#994309` | `#FFA95E` |
+| `textReady` | `#1A6C39` | `#6FCF8E` |
+| `textCaution` | `#835200` | `#FEC85A` |
 | `textDestructive` | `#B8261C` | `#FF7F75` |
 
 ### Web obsidian stage

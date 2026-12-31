@@ -105,8 +105,10 @@ The references are input only. This document uses a neutral key for each referen
 
 ## Client kit and gallery
 
-- `KitPalette.standard` holds the canvas, card, divider and text tokens for light and dark (`apps/ClientApple/UI/Kit/KitPalette.swift`).
-- `KitContrast.failures(in:)` lists each text token on each of its surfaces below 4.5:1, in each appearance (`apps/ClientApple/UI/Kit/KitContrast.swift`).
+- `KitPalette.standard` holds the canvas, card, divider and text tokens for light and dark, for the Client and the Host (`apps/Shared/KitPalette.swift`). The values are the table in `docs/brand.md`.
+- `KitContrast.failures(in:)` lists each text token on each of its surfaces below 4.5:1, in each appearance (`apps/Shared/KitContrast.swift`).
+- The accent color of the Client is `textAction`, because the system draws words with it. The accent color of the Host is the Cobalt fill, because the system puts white words on it.
+- The launch screen of the Client has the canvas color.
 - `KitSheet`, `KitScrollPage`, `KitSection`, `KitRow`, `KitFieldRow`, `KitActionRow` and `KitPrimaryButton` give each sheet a round close button, grouped cards and footnotes (`apps/ClientApple/UI/Kit/KitSheet.swift`).
 - In DEBUG builds, `--vetro-ui-test-screen <name>` opens one screen of `ClientScreen` in the gallery (`apps/ClientApple/VetroClientApp.swift`, `apps/ClientApple/ScreenFixtures/`). A Release build holds 0 copies of that argument.
 - `ScreenGalleryUITests` saves a light and a dark screenshot of each requested Client screen (`apps/ClientAppleUITests/ScreenGalleryUITests.swift`).
@@ -177,6 +179,7 @@ The references are input only. This document uses a neutral key for each referen
 ## Acceptance criteria
 
 - Each text token on each of its surfaces has a contrast ratio of 4.5:1 or more in light and in dark. A text token set to its card color fails [criterion:KIT-1].
+- The Client, the Host and the website have each color of the table in `docs/brand.md`, and no app has a second copy. The accent color and the launch color come from the same table [criterion:KIT-2].
 - An empty search lists Remote Access, Devices, General and Permissions in that order. "updat" finds the two update functions. "zzz" finds nothing and shows one empty line [criterion:PANES-1].
 - 0 keys share a keycode outside the paired modifiers, and the 4 arrows send 0x7B to 0x7E [criterion:KEYS-1].
 - A QR detector reads the same pairing URI from the rendered tile with the mark, in light and in dark. A blank tile decodes to nothing [criterion:QR-1].
@@ -190,6 +193,10 @@ The references are input only. This document uses a neutral key for each referen
 |---|---|---|---|
 | KIT-1 | `kit-text-contrast` | `apps/ClientAppleTests/ClientKitTokensTests.swift` | "Each text token reaches 4.5:1 on each of its surfaces in light and in dark" |
 | KIT-1 | `kit-contrast-negative` | `apps/ClientAppleTests/ClientKitTokensTests.swift` | "A text token set to its card color fails on the card in light and in dark" |
+| KIT-2 | `brand-tokens` | `apps/SharedTests/BrandTokensTests.swift` | "Each color of the app is the color of the brand table, and no row is missing" |
+| KIT-2 | `brand-system-colors` | `apps/SharedTests/BrandTokensTests.swift` | "The system draws its own menus and buttons in the Cobalt of Vetro" |
+| KIT-2 | `brand-launch-color` | `apps/SharedTests/BrandTokensTests.swift` | "The first moment of the app has the color of its first page" |
+| KIT-2 | `site-brand-tokens` | `apps/website/src/lib/brand-tokens.test.ts` | "the website has the colors of the brand table in light and in both dark blocks" |
 | PANES-1 | `settings-pane-search` | `apps/HostMacTests/HostSettingsPaneTests.swift` | "The search keeps each pane and each function whose name holds the query" |
 | KEYS-1 | `keyboard-unique-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "Only the two Space keys of the halves send the same key" |
 | KEYS-1 | `keyboard-arrow-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "The arrows move the cursor, and with fn they move by page" |

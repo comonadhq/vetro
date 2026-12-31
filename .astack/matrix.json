@@ -187,6 +187,8 @@
     "apps/website/src/lib/hero-clip.test.tsx",
     "apps/website/src/lib/waitlist/waitlist.test.ts",
     "apps/ClientAppleTests/ClientKitTokensTests.swift",
+    "apps/SharedTests/BrandTokensTests.swift",
+    "apps/website/src/lib/brand-tokens.test.ts",
     "apps/ClientAppleTests/MacKeyboardLayoutTests.swift",
     "apps/HostMacTests/HostSettingsPaneTests.swift",
     "apps/HostMacTests/PairDeviceQRTests.swift",
@@ -1320,6 +1322,15 @@
       "controls": [
         "kit-text-contrast",
         "kit-contrast-negative"
+      ]
+    },
+    {
+      "criterion": "KIT-2",
+      "controls": [
+        "brand-tokens",
+        "brand-system-colors",
+        "brand-launch-color",
+        "site-brand-tokens"
       ]
     },
     {

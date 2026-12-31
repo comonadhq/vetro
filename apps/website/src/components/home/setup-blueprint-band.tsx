@@ -285,7 +285,7 @@ export function SetupBlueprintBand({ release }: { readonly release: MacRelease }
             <div className="no-print mt-7 border-t border-border pt-6">
               <div className="grid gap-5 lg:grid-cols-[0.85fr_1.15fr] lg:items-center">
                 <div className="min-w-0">
-                  <p className="font-mono text-xs font-medium text-caution">Save guide {plate.code}</p>
+                  <p className="font-mono text-xs font-medium text-action">Save guide {plate.code}</p>
                   <h4 className="mt-1 text-lg font-semibold tracking-[-0.02em] sm:text-xl">
                     Keep this guide. Hear when Vetro launches.
                   </h4>

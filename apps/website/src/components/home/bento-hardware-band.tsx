@@ -142,7 +142,7 @@ export function BentoHardwareBand() {
           <Reveal className="lg:col-span-5">
             <article className="flex h-full flex-col justify-between overflow-hidden rounded-[20px] border border-border bg-surface-elevated p-6 sm:p-7">
               <div>
-                <p className="font-mono text-xs font-medium text-caution">Widgets &amp; Unlock</p>
+                <p className="font-mono text-xs font-medium text-action">Widgets &amp; Unlock</p>
                 <h3 className="mt-2.5 text-2xl leading-tight font-semibold tracking-[-0.02em]">
                   Check, lock or sleep from your Home Screen.
                 </h3>
