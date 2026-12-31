@@ -163,6 +163,60 @@ extension ClientBiometricUnlockTests {
         #expect(draft.text == "Open Notes")
         #expect(draft.failure == .ended(end))
     }
+
+    @Test("A missing speech file has its name, and no text says that a download failed [control:voice-file-name]")
+    func missingFileHasItsName() async throws {
+        let backend = FakeDictationBackend()
+        backend.setStartError(.needsDownload("en-GB"))
+        let draft = AskDraft()
+        draft.start(with: backend, locale: Locale(identifier: "en-GB")) { true }
+        try await waitForClientCondition { !draft.isRecording }
+        #expect(draft.missingLanguage == "en-GB")
+        #expect(draft.problem?.key == "%@ needs a download.")
+    }
+
+    @Test("A page shows one card for a speech file, from its name to its end [control:voice-file-card]")
+    func fileHasOneCard() {
+        let en = "en-GB", de = "de-DE"
+        #expect(VoiceFile(missing: nil, download: nil) == nil)
+        #expect(VoiceFile(missing: nil, download: .asking(de)) == nil)
+        #expect(VoiceFile(missing: en, download: nil) == .missing(en))
+        #expect(VoiceFile(missing: en, download: .asking(de)) == .missing(en))
+        for needed in [nil, en] {
+            #expect(VoiceFile(missing: needed, download: .running(en, percent: 40)) == .loading(en, percent: 40))
+            #expect(VoiceFile(missing: needed, download: .running(de, percent: 9)) == .loading(de, percent: 9))
+            #expect(VoiceFile(missing: needed, download: .failed(en)) == .failed(en))
+            #expect(VoiceFile(missing: needed, download: .ready(en)) == .ready(en))
+        }
+        #expect(VoiceFile(missing: en, download: .failed(de)) == .missing(en))
+        #expect(VoiceFile(missing: en, download: .ready(de)) == .missing(en))
+    }
+
+    @Test("The card names the file, and its one button starts one download [control:voice-file-download]")
+    func cardOffersTheDownload() async throws {
+        let backend = FakeDictationBackend()
+        backend.setStartError(.needsDownload("en-GB"))
+        let draft = AskDraft()
+        draft.start(with: backend, locale: Locale(identifier: "en-GB")) { true }
+        try await waitForClientCondition { !draft.isRecording }
+        let store = ApprovalFixture.makeConnectedStore()
+        func text() async throws -> String {
+            try await recognizeRenderedLines(
+                in: VoiceHelp(store: store, draft: draft), size: CGSize(width: 390, height: 320), style: .light
+            ).map(\.text).joined(separator: " ")
+        }
+        let first = try await text()
+        #expect(first.contains("needs a download") && first.contains("Download"), "\(first)")
+        #expect(!first.contains("did not download"), "\(first)")
+        #expect(backend.assets.state.withLock(\.downloads).isEmpty)
+        store.productivity.dictationDownload = .running("en-GB", percent: 40)
+        let running = try await text()
+        #expect(running.contains("40%") && running.contains("Stop"), "\(running)")
+        store.productivity.dictationDownload = .ready("en-GB")
+        let ready = try await text()
+        #expect(ready.contains("is ready. Tap to speak."), "\(ready)")
+        #expect(backend.openedMicrophoneCount == 0)
+    }
 }
 
 private extension AskRequest {

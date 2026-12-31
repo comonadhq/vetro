@@ -50,6 +50,14 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 - After 45 seconds with no word, the microphone closes. The message is: "Stopped after 45 quiet seconds." Each word starts the time again. `VoiceTiming` holds the time for both apps.
 - After Stop, the phone waits for the last words for 3 seconds at most. Then it says: "Vetro missed the last words. Check your text."
 
+## A speech file that is missing
+
+- A page shows one card for the file (`VoiceFile`). It has the name of the language, one sentence and one button.
+- The steps of the card are Download, the percent with Stop, and "English (UK) is ready. Tap to speak." After a real failure, it has Try Again.
+- Only a real failure says that a download failed.
+- The page opens no question above itself. The question of the Session stays for the microphone key (`b20-s4-dictation-languages-contract.md`).
+- At the end of a download, the microphone stays closed until a tap.
+
 ## Acceptance criteria
 
 - Given a first tap on a microphone and Allow, then Vetro listens one time and only in an active app. Given the background or a refusal, then it opens no microphone [criterion:VOICE-ASK-1].
@@ -58,6 +66,7 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 - Given a block, a locked Mac or a password field, then the microphone closes and 0 later words go out. The phone says why [criterion:VOICE-BLOCK-1].
 - Given a change of the microphone, then the words before it stay, the microphone closes one time, and a sentence says why [criterion:VOICE-CHANGE-1].
 - Given 45 quiet seconds, then the microphone closes. Given a finish that hangs, then it ends after 3 seconds and the words before it stay [criterion:VOICE-TIME-1].
+- Given a missing speech file on a page, then its name, one button and the progress show. No text says that a download failed before one started [criterion:VOICE-FILE-1].
 
 ## Controls
 
@@ -74,6 +83,7 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 | VOICE-CHANGE-1 | `voice-microphone-changed-ask` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 | VOICE-TIME-1 | `voice-quiet-end`, `voice-finish-limit` | `apps/ClientAppleTests/DictationSwitchTests+Microphone.swift` |
 | VOICE-TIME-1 | `voice-limits-ask` | `apps/ClientAppleTests/AskVoiceTests.swift` |
+| VOICE-FILE-1 | `voice-file-name`, `voice-file-card`, `voice-file-download` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 
 ## Limits
 

@@ -37,7 +37,7 @@ enum DictationBackendError: Error, Equatable, Sendable {
             case .unsupportedLocale:
                 "Dictation does not know your language. Choose one in Settings, Keyboard & Trackpad."
             case let .needsDownload(name):
-                "\(DictationLanguages.title(of: name)) did not download. Check the network and try again."
+                "\(DictationLanguages.title(of: name)) needs a download."
             case .onDeviceAssetUnavailable:
                 "Dictation is not ready on this device. Connect to Wi-Fi, then try again later."
             case .audioEngineFailed:

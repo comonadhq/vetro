@@ -32,11 +32,7 @@ struct CompanionSheet: View {
                         }
                         if let field = store.companionField {
                             command(field)
-                            if draft.failure == .permissionDenied {
-                                RefusedMicrophoneCard()
-                            } else if let problem = draft.problem {
-                                KitFooter(text: problem)
-                            }
+                            VoiceHelp(store: store, draft: draft)
                         } else {
                             KitFooter(
                                 text: store.canUseCompanion

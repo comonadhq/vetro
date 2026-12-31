@@ -63,6 +63,7 @@ final class ClientVoiceRemote {
             dispatch: dispatch ?? { words, isGuidance in store.startAsk(words, guidance: isGuidance) }
         )
         notice = nil
+        store.dismissDictationDownload()
         draft.clear()
         phase = .listening
         draft.start(

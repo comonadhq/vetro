@@ -32,11 +32,7 @@ struct AskComposer: View {
                     if store.supportsGuidance { modes }
                     field
                 }
-                if draft.failure == .permissionDenied {
-                    RefusedMicrophoneCard()
-                } else if let problem = draft.problem {
-                    KitFooter(text: problem)
-                }
+                VoiceHelp(store: store, draft: draft)
                 if let remoteNotice = store.voiceRemote.notice { KitFooter(text: remoteNotice) }
                 if !draft.isRecording, !store.voiceRemote.isActive {
                     if draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -242,6 +238,7 @@ struct DraftDictation: View {
                     Task { await draft.stop() }
                 } else {
                     resignFocus()
+                    store.dismissDictationDownload()
                     let context = store.askContext
                     let input = AskingDictationInput(store: store, backend: store.dictationBackend)
                     draft.start(

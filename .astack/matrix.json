@@ -6985,6 +6985,14 @@
         "voice-finish-limit",
         "voice-limits-ask"
       ]
+    },
+    {
+      "criterion": "VOICE-FILE-1",
+      "controls": [
+        "voice-file-name",
+        "voice-file-card",
+        "voice-file-download"
+      ]
     }
   ],
   "exemptions": []

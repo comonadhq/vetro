@@ -3895,65 +3895,6 @@
         }
       }
     },
-    "%@ is ready. Tap the microphone to dictate." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ist bereit. Tippe zum Diktieren auf das Mikrofon."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ is ready. Tap the microphone to dictate."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ está listo. Toca el micrófono para dictar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ est prêt. Touchez le micro pour dicter."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ è pronto. Tocca il microfono per dettare."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@を使えます。マイクをタップして音声入力します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@을(를) 사용할 수 있습니다. 마이크를 탭하여 받아쓰기하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ está pronto. Toque no microfone para ditar."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@已就绪。轻点麦克风即可听写。"
-          }
-        }
-      }
-    },
     "%@ is not paired now. Pair it again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19192,65 +19133,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "听写语言"
-          }
-        }
-      }
-    },
-    "Dictation needs speech files from Apple. Your speech stays on this device." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zum Diktieren sind Sprachdateien von Apple nötig. Was du sprichst, bleibt auf diesem Gerät."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dictation needs speech files from Apple. Your speech stays on this device."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El dictado necesita archivos de voz de Apple. Tu voz permanece en este dispositivo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La dictée nécessite des fichiers vocaux d’Apple. Votre voix reste sur cet appareil."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La dettatura richiede file vocali di Apple. La tua voce resta su questo dispositivo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "音声入力にはAppleの音声ファイルが必要です。音声がこのデバイスの外に送信されることはありません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "받아쓰기에는 Apple의 음성 파일이 필요합니다. 음성은 이 기기 밖으로 전송되지 않습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O ditado precisa de arquivos de voz da Apple. Sua fala permanece neste dispositivo."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "听写需要 Apple 的语音文件。你的语音不会离开此设备。"
           }
         }
       }
@@ -106434,6 +106316,183 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vetro 漏掉了最后几个词。请检查文字。"
+          }
+        }
+      }
+    },
+    "%@ needs a download." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ muss geladen werden."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ needs a download."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ necesita una descarga."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ doit être téléchargé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ richiede un download."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のダウンロードが必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@을(를) 다운로드해야 합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ precisa ser baixado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要下载%@。"
+          }
+        }
+      }
+    },
+    "%@ is ready. Tap to speak." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist bereit. Tippe, um zu sprechen."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is ready. Tap to speak."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ está listo. Toca para hablar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est prêt. Touchez pour parler."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ è pronto. Tocca per parlare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を使えます。タップして話してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@을(를) 사용할 수 있습니다. 탭하고 말하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ está pronto. Toque para falar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@已就绪。轻点即可说话。"
+          }
+        }
+      }
+    },
+    "Apple’s speech files let Vetro understand you on this device. Your speech stays here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit den Sprachdateien von Apple versteht dich Vetro auf diesem Gerät. Was du sprichst, bleibt hier."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple’s speech files let Vetro understand you on this device. Your speech stays here."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con los archivos de voz de Apple, Vetro te entiende en este dispositivo. Tu voz se queda aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les fichiers vocaux d’Apple permettent à Vetro de vous comprendre sur cet appareil. Votre voix reste ici."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con i file vocali di Apple, Vetro ti capisce su questo dispositivo. La tua voce resta qui."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appleの音声ファイルがあると、Vetroはこのデバイス上で言葉を聞き取れます。音声が外に送信されることはありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple의 음성 파일이 있으면 Vetro가 이 기기에서 말을 알아듣습니다. 음성은 기기 밖으로 나가지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Com os arquivos de voz da Apple, o Vetro entende você neste dispositivo. Sua fala fica aqui."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有了 Apple 的语音文件，Vetro 就能在此设备上听懂你的话。你的语音不会离开此设备。"
           }
         }
       }

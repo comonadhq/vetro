@@ -127,7 +127,7 @@ enum DictationDownload: Equatable, Sendable {
         switch self {
         case .asking, .running: nil
         case let .ready(name):
-            "\(DictationLanguages.title(of: name)) is ready. Tap the microphone to dictate."
+            "\(DictationLanguages.title(of: name)) is ready. Tap to speak."
         case let .failed(name):
             "\(DictationLanguages.title(of: name)) did not download. Check the network and try again."
         }
