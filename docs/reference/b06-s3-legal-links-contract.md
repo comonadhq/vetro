@@ -13,7 +13,9 @@ The plan in `docs/plans/vetro-v1/B06.md` records the decisions of this block.
 - `apps/ClientApple/UI/Settings/PrivacySettingsView.swift` shows a `Legal` section with `Privacy Policy`.
 - `apps/ClientApple/UI/Settings/PlanSettingsView.swift` shows a `Legal` section with `Terms of Use` and `Privacy Policy`.
 - A search for `Legal`, `Privacy Policy` or `Terms of Use` finds `VetroFunction.legalTexts`, which opens the `Legal` section of `Plan` (`apps/ClientApple/UI/Functions/VetroFunction+Device.swift`).
-- `apps/ClientApple/Localizable.xcstrings` translates `Legal`, `Terms of Use`, and `Privacy Policy` into all 9 Client languages with zero URLs in the catalog.
+- Settings has one more card with `Get Help`. It opens `https://vetro.comonad.co.uk/support` (Guideline 1.5).
+- About shows the version and the licenses, and no word of a builder.
+- `apps/ClientApple/Localizable.xcstrings` translates `Get Help`, `Legal`, `Terms of Use`, and `Privacy Policy` into all 9 Client languages with zero URLs in the catalog.
 - `apps/ClientApple/UI/Settings/AboutSettingsView.swift` and `apps/ClientApple/UI/Settings/ThirdPartyNoticesView.swift` stay free of web links under Guideline 3.1.1.
 
 ## Website privacy policy
@@ -33,6 +35,7 @@ The plan in `docs/plans/vetro-v1/B06.md` records the decisions of this block.
 ## Acceptance criteria
 
 - The Client upgrade sheet, Privacy settings, and Plan settings expose localized `Terms of Use` and `Privacy Policy` links with exact URLs [criterion:CLIENT-LEGAL-LINKS-1].
+- Settings leads to the help page with one tap, and About has no word of a builder [criterion:CLIENT-HELP-1].
 - The website serves `/privacy`, lists it in the sitemap, footer, and `llms.txt`, and waits for owner legal approval [criterion:SITE-PRIVACY-POLICY-1].
 - The website serves `/support` with a contact and short answers, and with no link to the source or a self-build [criterion:SITE-SUPPORT-1].
 
@@ -44,6 +47,8 @@ The plan in `docs/plans/vetro-v1/B06.md` records the decisions of this block.
 | CLIENT-LEGAL-LINKS-1 | `client-settings-privacy-link` | `apps/ClientAppleTests/ClientLegalLinksTests.swift` | "Security and Plan settings render Privacy Policy and Terms links" |
 | CLIENT-LEGAL-LINKS-1 | `client-legal-links-laws` | `apps/ClientAppleTests/ClientLegalLinksTests.swift` | "Legal links stay unconditional in Release builds and obey resolver laws" |
 | CLIENT-LEGAL-LINKS-1 | `client-legal-links-ui` | `apps/ClientAppleUITests/LegalLinksUITests.swift` | "testUpgradeSheetOpensTermsOfUseAndPrivacyPolicy" |
+| CLIENT-HELP-1 | `client-help-link` | `apps/ClientAppleTests/ClientLegalLinksTests.swift` | "Settings gives one tap to the help page" |
+| CLIENT-HELP-1 | `settings-about-plain` | `apps/ClientAppleTests/SettingsIndexTests.swift` | "About shows no word of a builder" |
 | SITE-PRIVACY-POLICY-1 | `site-privacy-policy` | `apps/website/src/lib/copy-contract.test.tsx` | "the website exposes the privacy policy in sitemap, footer, and llms" |
 | SITE-SUPPORT-1 | `site-support-page` | `apps/website/src/lib/copy-contract.test.tsx` | "the support page, which the App Store opens, gives a contact and short answers with no source and no self-build" |
 

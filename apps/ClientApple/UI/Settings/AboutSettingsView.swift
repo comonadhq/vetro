@@ -27,12 +27,6 @@ struct AboutSettingsView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
 
-            KitSection(header: "Build") {
-                KitValueRow(title: "Version", verbatimValue: content.version)
-                KitValueRow(title: "Build", verbatimValue: content.build)
-                KitValueRow(title: "Mode", verbatimValue: content.buildMode)
-            }
-
             KitSection(header: "Open-Source Licenses") {
                 ForEach(content.primaryLicenses) { entry in
                     KitRow(

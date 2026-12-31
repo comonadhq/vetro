@@ -14,9 +14,21 @@ struct SettingsIndexTests {
             == [2, 4, 3])
     }
 
+    @Test("About shows no word of a builder [control:settings-about-plain]")
+    func aboutHasNoBuilderWords() async throws {
+        let content = AboutSettingsContent(version: "1.0", build: "28")
+        let text = try await recognizeRenderedLines(
+            in: AboutSettingsView(content: content),
+            size: CGSize(width: 402, height: 874),
+            style: .light
+        ).map(\.text).joined(separator: " ")
+        #expect(text.contains("Version 1.0 (28)"))
+        #expect(!text.contains("Mode") && !text.contains(".py"))
+    }
+
     @Test("About page contains zero web addresses")
     func aboutHoldsNoWebAddressesOrSelfBuildLinks() {
-        let content = AboutSettingsContent(version: "1.0", build: "28", buildMode: "Ready")
+        let content = AboutSettingsContent(version: "1.0", build: "28")
         let forbidden = [
             "http://",
             "https://",
@@ -38,7 +50,7 @@ struct SettingsIndexTests {
 
     @Test("About bundles copyright notices, conditions, and disclaimers for open-source licenses")
     func aboutBundlesFullLicenseNotices() {
-        let content = AboutSettingsContent(version: "1.0", build: "28", buildMode: "Ready")
+        let content = AboutSettingsContent(version: "1.0", build: "28")
         let visible = content.allVisibleStrings.joined(separator: "\n")
 
         #expect(content.primaryLicenses.count == 2)

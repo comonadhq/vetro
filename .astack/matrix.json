@@ -6930,6 +6930,13 @@
         "applock-passcode-strict",
         "privacy-passcode-choice"
       ]
+    },
+    {
+      "criterion": "CLIENT-HELP-1",
+      "controls": [
+        "client-help-link",
+        "settings-about-plain"
+      ]
     }
   ],
   "exemptions": []

@@ -82,6 +82,18 @@ struct ClientLegalLinksTests {
         }
     }
 
+    @Test("Settings gives one tap to the help page [control:client-help-link]")
+    func settingsLeadsToHelp() async throws {
+        let store = makeStore()
+        let lines = try await recognizeRenderedLines(
+            in: SettingsSheetView(store: store),
+            size: CGSize(width: 402, height: 1000),
+            style: .light
+        )
+        #expect(firstLine(containing: "Get Help", in: lines) != nil)
+        #expect(ClientLegalLinks.settingsHelpLinks.map(\.url.absoluteString) == ["https://vetro.comonad.co.uk/support"])
+    }
+
     @Test("Legal links stay unconditional in Release builds and obey resolver laws [control:client-legal-links-laws]")
     func legalLinksResolverObeysOrderIdentityAndURLContract() throws {
         #expect(ClientLegalLinks.links(for: []).isEmpty)

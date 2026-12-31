@@ -83,7 +83,6 @@ enum ClientAppearancePreference: String, CaseIterable, Identifiable, Sendable {
 struct AboutSettingsContent: Equatable, Sendable {
     let version: String
     let build: String
-    let buildMode: String
     let catalog: ThirdPartyNoticeCatalog
 
     var primaryLicenses: [ThirdPartyNoticeEntry] {
@@ -97,12 +96,10 @@ struct AboutSettingsContent: Equatable, Sendable {
     init(
         version: String,
         build: String,
-        buildMode: String,
         catalog: ThirdPartyNoticeCatalog = (try? ThirdPartyNoticeCatalog.load()) ?? .empty
     ) {
         self.version = version
         self.build = build
-        self.buildMode = buildMode
         self.catalog = catalog
     }
 
@@ -113,13 +110,12 @@ struct AboutSettingsContent: Equatable, Sendable {
         return Self(
             version: version,
             build: build,
-            buildMode: ClientRuntimeInfo.statusSummary,
             catalog: catalog
         )
     }
 
     var allAboutPageStrings: [String] {
-        [version, build, buildMode, "Third-Party Licenses", "Go runtime and linked open-source libraries"]
+        [version, build, "Third-Party Licenses", "Go runtime and linked open-source libraries"]
             + primaryLicenses.flatMap { [$0.name, $0.version, $0.license, $0.notice, $0.licenseText] }
     }
 

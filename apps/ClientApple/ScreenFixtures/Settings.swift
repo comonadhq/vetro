@@ -38,7 +38,7 @@
                 store: store,
                 initialDestination: destination,
                 initialShowingThirdPartyNotices: fixture == .notices,
-                aboutContent: AboutSettingsContent(version: "1.0", build: "28", buildMode: "Ready")
+                aboutContent: AboutSettingsContent(version: "1.0", build: "28")
             )
             .defaultAppStorage(appearanceDefaults)
             .task {

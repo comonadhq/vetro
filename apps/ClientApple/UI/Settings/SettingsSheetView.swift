@@ -73,6 +73,11 @@ struct SettingsSheetView: View {
                     }
                 }
             }
+            KitCard {
+                ForEach(ClientLegalLinks.settingsHelpLinks) { link in
+                    ClientLegalLinkRow(link: link)
+                }
+            }
         }
     }
 

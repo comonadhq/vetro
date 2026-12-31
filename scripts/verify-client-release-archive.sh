@@ -164,6 +164,7 @@ if check_legal_links == "1":
     required_legal_markers = (
         "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/",
         "https://vetro.comonad.co.uk/privacy",
+        "https://vetro.comonad.co.uk/support",
         "legal.termsOfUse",
         "legal.privacyPolicy",
         "upgrade.plansSection",
@@ -1369,6 +1370,7 @@ ${extra_symbol}
 static const char *const kMarkers[] = {
     "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/",
     "https://vetro.comonad.co.uk/privacy",
+    "https://vetro.comonad.co.uk/support",
     "legal.termsOfUse",
     "legal.privacyPolicy",
     "upgrade.plansSection"${extra_marker}
