@@ -692,6 +692,7 @@
     "apps/HostMacTests/HostFirstPictureTests.swift",
     "apps/HostMacTests/AskScreenTests.swift",
     "apps/HostMacTests/DesktopButtonLabelsTests.swift",
+    "apps/HostMacTests/DesktopOpenMicrophoneTests.swift",
     "apps/HostMacTests/HostSetupLookTests.swift"
   ],
   "links": [
@@ -5478,6 +5479,13 @@
       "controls": [
         "desktop-approval-tool",
         "desktop-approval-phone"
+      ]
+    },
+    {
+      "criterion": "TALK-9",
+      "controls": [
+        "desktop-mic-lock",
+        "desktop-mic-calibration"
       ]
     },
     {

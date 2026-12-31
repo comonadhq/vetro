@@ -142,6 +142,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 - Given a lock, a password field, a Session or a closed bar, then the memory and the microphone end. A folded bar ends the microphone. While it is on, the bar shows on each Space [criterion:TALK-6].
 - Given **Destructive steps only**, then a known step runs with no approval, and each other step waits for the hand [criterion:TALK-7].
 - Given a phone or a connected tool, then each step waits for its approval in both choices [criterion:TALK-8].
+- Given a lock, a password field or a Session, then each microphone of Vetro on this Mac closes in one second, also when nobody speaks. A calibration line ends after 10 seconds, and Stop always works [criterion:TALK-9].
 
 ## Controls
 
@@ -168,6 +169,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-7 | `desktop-approval-skill` | `Tests/CommanderTests/SkillTests.swift` |
 | TALK-7 | `desktop-approval-hand`, `desktop-approval-choice`, `desktop-approval-draft`, `desktop-approval-consent`, `desktop-approval-guess` | `apps/HostMacTests/DesktopTrustTests.swift` |
 | TALK-8 | `desktop-approval-tool`, `desktop-approval-phone` | `apps/HostMacTests/DesktopTrustTests.swift` |
+| TALK-9 | `desktop-mic-lock`, `desktop-mic-calibration` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
 
 ## Measurements
 
