@@ -13,7 +13,7 @@ The mark is two flat panes that lean into a V. It is drawn on a 512 grid. One pa
 - Lean. 25.9 degrees from vertical on both panes (`64deg` in CSS gradients).
 - Seam. 32 of 512 units (`1/16`), representing the encrypted boundary.
 - Refraction. Index `n = 1.47`, with lateral shift `0.157` times pane thickness.
-- Edge light. 1 px on UI and 2 px on hero art (`#2F6FE4` to `#BFE4FF` to `#FFA95E`). Never use it as a fill or on text.
+- Edge light. 1 px on UI and 2 px on hero art (`#2F6FE4` to `#BFE4FF` to `#FFA95E`). Never use it as a fill or on text. In the apps it has 4 places: the step plate, the code tile, the phone of the way drawing and the success moment.
 
 ### Master
 
@@ -44,6 +44,10 @@ Colour has two jobs across Web, iPhone, iPad, and Mac.
 
 Body text on Cobalt (`4.65:1`) and Copper (`4.98:1`) must use pure `#FFFFFF`.
 
+Copper fills a button only when the click lets the Mac act now, or gives a standing right to act. Cobalt fills the one next step. A page has one filled button.
+A refusal such as Deny is an equal answer, so it uses `textPrimary` and not the colour of a link.
+`apps/SharedTests/ConsentButtonTests.swift` names each Copper button of both apps.
+
 ## Cross-platform palette
 
 All text tokens meet WCAG AA (`>= 5.10:1`) on canvas, card, badge, and bar button surfaces in both appearances.
@@ -71,9 +75,18 @@ This table is the source. `apps/Shared/KitPalette.swift` holds the same values f
 Always dark product showcase bands use `#08090B`, `#121317`, and `#1B1D22` with `#292B32` hairlines.
 Text uses `#F5F4F1`, `#A3A7B0`, Cobalt `#8AAEFF`, and Copper `#FFA95E` (minimum `6.99:1`).
 
+## The way to the Mac
+
+The ways have the names Wi-Fi, Tailscale and Cloudflare, in this order. `CONTEXT.md` has the table.
+One drawing shows them. The solid Mac is at the left and the clear phone is at the right. A house goes around both for Wi-Fi, and around the Mac only for the two other ways.
+The line is Cobalt when the way works, dotted when it is not set up, and has a gap when it is broken. Do not draw a lock on the line, because the encryption goes from end to end.
+
 ## Typography and shape
 
 - **Web**. Display uses Archivo with its width axis (`wdth`), paired with Geist Sans for body text and Geist Mono for technical data.
 - **Apple apps**. Use SF Pro text styles, SF Mono for commands and keys, and monospaced digits for timers and sizes.
-- **Card radii**. Web uses 20 px outer and 12 px inner. iOS and iPadOS use 26 pt continuous. macOS uses 12 pt continuous.
+- **Text roles in the apps**. `KitType` has 7 roles: moment, question, section, row, detail, note and data. A page has one moment at most. The payment page does not use them, because its prices are the largest texts.
+- **Steps**. A step has the number 01, 02, 03 in SF Mono, in Cobalt for the present step. A done step has a check mark.
+- **Radii**. Web uses 20 px outer and 12 px inner. iOS and iPadOS use 26 pt outer, 18 pt for a tile, 12 pt inner and 8 pt small. macOS uses 12, 8 and 5 pt. A panel that floats over other content uses 23 pt. All corners are continuous.
+- **Motion**. 0.18 s for a press or a choice, and 0.52 s for a part of a page. Both use the curve `0.16, 1, 0.3, 1`. A part under a finger uses a spring of 0.3 s. Nothing moves with Reduce Motion.
 - **Icons**. The iOS icon and macOS tile use `#0a0a0a`. The favicon tile uses `#000`.

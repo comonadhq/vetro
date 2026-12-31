@@ -187,7 +187,9 @@
     "apps/website/src/lib/hero-clip.test.tsx",
     "apps/website/src/lib/waitlist/waitlist.test.ts",
     "apps/ClientAppleTests/ClientKitTokensTests.swift",
+    "apps/ClientAppleTests/ConnectingWayTests.swift",
     "apps/SharedTests/BrandTokensTests.swift",
+    "apps/SharedTests/ConsentButtonTests.swift",
     "apps/SharedTests/KitPartsTests.swift",
     "apps/SharedTests/MacWayTests.swift",
     "apps/website/src/lib/brand-tokens.test.ts",
@@ -1332,7 +1334,8 @@
         "brand-tokens",
         "brand-system-colors",
         "brand-launch-color",
-        "site-brand-tokens"
+        "site-brand-tokens",
+        "site-app-tokens"
       ]
     },
     {
@@ -1341,6 +1344,14 @@
         "kit-step-place",
         "kit-prism-edge",
         "kit-motion-scale"
+      ]
+    },
+    {
+      "criterion": "KIT-4",
+      "controls": [
+        "consent-buttons",
+        "navigation-buttons",
+        "consent-buttons-count"
       ]
     },
     {
@@ -1355,6 +1366,12 @@
       "controls": [
         "way-diagram-places",
         "way-diagram-gap"
+      ]
+    },
+    {
+      "criterion": "WAY-3",
+      "controls": [
+        "connecting-way"
       ]
     },
     {

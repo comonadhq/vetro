@@ -30,6 +30,26 @@ function brandTable(): Record<string, { light: string; dark: string }> {
   );
 }
 
+function appPalette(): Record<string, { light: string; dark: string }> {
+  const swift = readFileSync(join(repoRoot, "apps/Shared/KitPalette.swift"), "utf8");
+  const tone = (light: string, dark: string) => ({
+    light: `#${light.toLowerCase()}`,
+    dark: `#${dark.toLowerCase()}`,
+  });
+  const shared = Object.fromEntries(
+    [...swift.matchAll(/static let (\w+) = KitTone\(light: 0x(\w{6}), dark: 0x(\w{6})\)/g)].map(
+      ([, name, light, dark]) => [name, tone(light, dark)],
+    ),
+  );
+  const standard = swift.slice(swift.indexOf("static let standard"));
+  return Object.fromEntries([
+    ...[...standard.matchAll(/(\w+): KitTone\(light: 0x(\w{6}), dark: 0x(\w{6})\)/g)].map(
+      ([, name, light, dark]) => [name, tone(light, dark)],
+    ),
+    ...[...standard.matchAll(/(\w+): \.(\w+)/g)].map(([, name, source]) => [name, shared[source]]),
+  ]);
+}
+
 function values(css: string, selector: string): Record<string, string> {
   const start = css.indexOf(`${selector} {`);
   assert.notEqual(start, -1, `missing CSS block ${selector}`);
@@ -52,4 +72,10 @@ test("the website has the colors of the brand table in light and in both dark bl
     assert.equal(chosenDark[variable], table[name].dark, `${name} in dark`);
     assert.equal(systemDark[variable], table[name].dark, `${name} in the dark of the system`);
   }
+});
+
+test("the shared palette of the apps has the colors of the brand table [control:site-app-tokens]", () => {
+  const { textPrimary, ...rest } = brandTable();
+
+  assert.deepEqual(appPalette(), { ...rest, textPrimary, textBarGlyph: textPrimary });
 });

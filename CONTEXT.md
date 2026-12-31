@@ -44,8 +44,8 @@ _Avoid_: Raw endpoint, socket route
 _Code_: `TransportRoute`
 
 **Way**:
-The name that a person sees for a Transport Route. The order and the words are the same in the Client, the Host and the website.
-_Avoid_: LAN, Local Network, Cloudflare Tunnel in UI text
+The name that a person sees for a Transport Route. The Client and the Host take the order and the words from one type. No text calls a way LAN, Local Network or Cloudflare Tunnel.
+_Avoid_: Raw route name in UI text
 _Code_: `MacWay`
 
 | Order | Way | One line | It holds |
