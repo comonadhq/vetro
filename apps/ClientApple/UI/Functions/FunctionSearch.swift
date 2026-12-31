@@ -85,6 +85,7 @@ private extension VetroFunction {
               self != .blackScreens || facts.isBlackScreensOffered,
               self != .macAlerts || facts.hasAlerts,
               self != .wakeMac || facts.canWake,
+              ![.deviceGroups, .deviceGroupOfMac].contains(self) || facts.hasGroups || macs.count > 1,
               self != .switchMac || (facts.isConnected && macs.count > 1)
         else {
             return []

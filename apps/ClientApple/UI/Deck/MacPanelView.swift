@@ -174,7 +174,7 @@ struct MacPanelView: View {
                     .foregroundStyle(palette.textSecondary.color)
             }
             Spacer(minLength: 8)
-            NotificationsButton(store: store)
+            NotificationsButton(store: store) { closeThen { store.openAlertSettings() } }
                 .buttonStyle(.plain)
                 .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .circle)
             KitBarButton(kind: .close) { closeThen {} }

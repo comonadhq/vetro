@@ -110050,183 +110050,6 @@
         }
       }
     },
-    "%@ does not have the Face ID or Touch ID of this device yet. Confirm on the Mac to use it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kennt Face ID oder Touch ID dieses Geräts noch nicht. Bestätige auf dem Mac, um es zu verwenden."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ does not have the Face ID or Touch ID of this device yet. Confirm on the Mac to use it."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ aún no tiene el Face ID o Touch ID de este dispositivo. Confirma en el Mac para usarlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ne connaît pas encore Face ID ou Touch ID de cet appareil. Confirmez sur le Mac pour l’utiliser."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ non ha ancora il Face ID o Touch ID di questo dispositivo. Conferma sul Mac per usarlo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@には、このデバイスのFace IDまたはTouch IDがまだ登録されていません。使用するにはMacで確認してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@에 이 기기의 Face ID 또는 Touch ID가 아직 없습니다. 사용하려면 Mac에서 확인하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ainda não tem o Face ID ou Touch ID deste dispositivo. Confirme no Mac para usá-lo."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 尚未登记此设备的面容 ID 或触控 ID。请在 Mac 上确认以使用。"
-          }
-        }
-      }
-    },
-    "%@ does not have the Face ID or Touch ID of this device yet. Unlock the Mac with its password, then confirm there." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kennt Face ID oder Touch ID dieses Geräts noch nicht. Entsperre den Mac mit dem Passwort und bestätige dort."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ does not have the Face ID or Touch ID of this device yet. Unlock the Mac with its password, then confirm there."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ aún no tiene el Face ID o Touch ID de este dispositivo. Desbloquea el Mac con su contraseña y confirma allí."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ne connaît pas encore Face ID ou Touch ID de cet appareil. Déverrouillez le Mac avec son mot de passe, puis confirmez-y."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ non ha ancora il Face ID o Touch ID di questo dispositivo. Sblocca il Mac con la sua password, poi conferma lì."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@には、このデバイスのFace IDまたはTouch IDがまだ登録されていません。Macをパスワードでロック解除し、そこで確認してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@에 이 기기의 Face ID 또는 Touch ID가 아직 없습니다. 암호로 Mac의 잠금을 해제한 다음 그곳에서 확인하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ainda não tem o Face ID ou Touch ID deste dispositivo. Desbloqueie o Mac com a senha e confirme lá."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 尚未登记此设备的面容 ID 或触控 ID。请用密码解锁 Mac，然后在上面确认。"
-          }
-        }
-      }
-    },
-    "%@ does not have the Face ID or Touch ID of this device yet. Pair the Mac again to use it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kennt Face ID oder Touch ID dieses Geräts noch nicht. Kopple den Mac erneut, um es zu verwenden."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ does not have the Face ID or Touch ID of this device yet. Pair the Mac again to use it."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ aún no tiene el Face ID o Touch ID de este dispositivo. Vuelve a vincular el Mac para usarlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ne connaît pas encore Face ID ou Touch ID de cet appareil. Jumelez de nouveau le Mac pour l’utiliser."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ non ha ancora il Face ID o Touch ID di questo dispositivo. Abbina di nuovo il Mac per usarlo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@には、このデバイスのFace IDまたはTouch IDがまだ登録されていません。使用するにはMacをもう一度ペアリングしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@에 이 기기의 Face ID 또는 Touch ID가 아직 없습니다. 사용하려면 Mac을 다시 페어링하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ainda não tem o Face ID ou Touch ID deste dispositivo. Emparelhe o Mac novamente para usá-lo."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 尚未登记此设备的面容 ID 或触控 ID。请重新配对 Mac 以使用。"
-          }
-        }
-      }
-    },
     "Click Allow on %@. The question is at the top right of its screen." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -110636,65 +110459,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "还需在 Mac 上完成一步"
-          }
-        }
-      }
-    },
-    "Your Mac sends alerts to this device." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein Mac sendet Hinweise an dieses Gerät."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your Mac sends alerts to this device."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu Mac envía avisos a este dispositivo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre Mac envoie des alertes à cet appareil."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il tuo Mac invia avvisi a questo dispositivo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Macがこのデバイスに通知を送ります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac이 이 기기로 알림을 보냅니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seu Mac envia alertas para este dispositivo."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的 Mac 会向此设备发送提醒。"
           }
         }
       }
@@ -113822,6 +113586,242 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "输入一个字母。"
+          }
+        }
+      }
+    },
+    "Face ID or Touch ID on this device is not set up for %@ yet. Confirm on the Mac to use it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID oder Touch ID auf diesem Gerät ist noch nicht für %@ eingerichtet. Bestätige auf dem Mac, um es zu verwenden."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID or Touch ID on this device is not set up for %@ yet. Confirm on the Mac to use it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID o Touch ID de este dispositivo aún no está configurado para %@. Confirma en el Mac para usarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID ou Touch ID de cet appareil n’est pas encore configuré pour %@. Confirmez sur le Mac pour l’utiliser."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID o Touch ID di questo dispositivo non è ancora configurato per %@. Conferma sul Mac per usarlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデバイスのFace IDまたはTouch IDは、%@での使用がまだ設定されていません。使用するにはMacで確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 기기의 Face ID 또는 Touch ID가 아직 %@용으로 설정되지 않았습니다. 사용하려면 Mac에서 확인하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Face ID ou Touch ID deste dispositivo ainda não está configurado para %@. Confirme no Mac para usá-lo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备的面容 ID 或触控 ID 尚未针对 %@ 进行设置。请在 Mac 上确认以使用。"
+          }
+        }
+      }
+    },
+    "Face ID or Touch ID on this device is not set up for %@ yet. Unlock the Mac with its password, then confirm there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID oder Touch ID auf diesem Gerät ist noch nicht für %@ eingerichtet. Entsperre den Mac mit dem Passwort und bestätige dort."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID or Touch ID on this device is not set up for %@ yet. Unlock the Mac with its password, then confirm there."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID o Touch ID de este dispositivo aún no está configurado para %@. Desbloquea el Mac con su contraseña y confirma allí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID ou Touch ID de cet appareil n’est pas encore configuré pour %@. Déverrouillez le Mac avec son mot de passe, puis confirmez-y."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID o Touch ID di questo dispositivo non è ancora configurato per %@. Sblocca il Mac con la sua password, poi conferma lì."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデバイスのFace IDまたはTouch IDは、%@での使用がまだ設定されていません。Macをパスワードでロック解除し、そこで確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 기기의 Face ID 또는 Touch ID가 아직 %@용으로 설정되지 않았습니다. 암호로 Mac의 잠금을 해제한 다음 그곳에서 확인하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Face ID ou Touch ID deste dispositivo ainda não está configurado para %@. Desbloqueie o Mac com a senha e confirme lá."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备的面容 ID 或触控 ID 尚未针对 %@ 进行设置。请用密码解锁 Mac，然后在上面确认。"
+          }
+        }
+      }
+    },
+    "Face ID or Touch ID on this device is not set up for %@ yet. Pair the Mac again to use it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID oder Touch ID auf diesem Gerät ist noch nicht für %@ eingerichtet. Kopple den Mac erneut, um es zu verwenden."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID or Touch ID on this device is not set up for %@ yet. Pair the Mac again to use it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID o Touch ID de este dispositivo aún no está configurado para %@. Vuelve a vincular el Mac para usarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID ou Touch ID de cet appareil n’est pas encore configuré pour %@. Jumelez de nouveau le Mac pour l’utiliser."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID o Touch ID di questo dispositivo non è ancora configurato per %@. Abbina di nuovo il Mac per usarlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデバイスのFace IDまたはTouch IDは、%@での使用がまだ設定されていません。使用するにはMacをもう一度ペアリングしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 기기의 Face ID 또는 Touch ID가 아직 %@용으로 설정되지 않았습니다. 사용하려면 Mac을 다시 페어링하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Face ID ou Touch ID deste dispositivo ainda não está configurado para %@. Emparelhe o Mac novamente para usá-lo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备的面容 ID 或触控 ID 尚未针对 %@ 进行设置。请重新配对 Mac 以使用。"
+          }
+        }
+      }
+    },
+    "An alert from a Mac arrived here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Hinweis von einem Mac ist hier angekommen."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An alert from a Mac arrived here."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un aviso de un Mac llegó aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une alerte d’un Mac est bien arrivée ici."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un avviso da un Mac è arrivato qui."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macからの通知がこのデバイスに届きました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac의 알림이 이 기기에 도착했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um alerta de um Mac chegou aqui."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备已收到来自 Mac 的提醒。"
           }
         }
       }

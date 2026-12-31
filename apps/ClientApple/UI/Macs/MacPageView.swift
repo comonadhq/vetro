@@ -79,6 +79,7 @@ struct MacPageView: View {
             if store.macToOfferAway?.publicKeyHex == host.publicKeyHex {
                 DeviceReachCard(store: store, onOpenSignIn: onOpenTailnetSignIn)
             }
+            AlertOfferCard(store: store)
         }
     }
 

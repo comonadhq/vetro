@@ -109,6 +109,7 @@ extension WorkspaceStore {
             cancelPendingMacUnlockFlow(clearNotice: false)
         }
         endCoveredGuideCard()
+        readApprovalBiometrics()
     }
 
     func handleIncomingUnlockChallenge(_ challenge: UnlockChallengePayload, token: UUID) async {

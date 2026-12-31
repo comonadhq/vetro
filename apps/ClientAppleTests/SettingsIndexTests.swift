@@ -22,7 +22,13 @@ struct SettingsIndexTests {
         await store.removeHost(phone.laptop)
         #expect(rows() == [[.start, .tailscale], [.alerts] + device, [.plan, .help, .about]])
 
+        func hits(_ query: String) -> [String] {
+            FunctionResults(query: query, macs: store.pairedHosts, facts: store.functionFacts).all.map(\.id)
+        }
+        #expect(!store.offersDeviceGroups)
+        #expect(!hits("Group").contains("deviceGroups") && !hits("Group").contains("deviceGroupOfMac"))
         store.deviceGroups = [DeviceGroup(id: "home", name: "Home", createdAtUnixSeconds: 0)]
+        #expect(hits("Group").contains("deviceGroups") && hits("Group").contains("deviceGroupOfMac"))
         #expect(rows()[0] == [.start, .tailscale, .deviceGroups])
         await phone.stop()
     }

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct NotificationsButton: View {
     let store: WorkspaceStore
+    var onOpenAlerts: (() -> Void)?
     @State private var isPresented = false
     @State private var opensAlerts = false
     @State private var stripFrame: CGRect?
@@ -64,7 +65,7 @@ struct NotificationsButton: View {
             return
         }
         opensAlerts = false
-        store.openAlertSettings()
+        (onOpenAlerts ?? store.openAlertSettings)()
     }
 
     private var alertsRow: some View {

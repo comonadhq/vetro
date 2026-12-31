@@ -71,6 +71,8 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 | UNLOCK-8 | `unlock-pairing-biometrics` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "An iPhone with other biometrics than at the Pairing asks for no unlock" |
 | UNLOCK-8 | `biometry-refusal-words` | `apps/ClientAppleTests/BiometryRefusalTests.swift` | "Only a set that changed says that it changed, and each way names its step" |
 | UNLOCK-8 | `biometry-refusal-way` | `apps/ClientAppleTests/BiometryRefusalTests.swift` | "A Mac that can confirm never sends the person to a new Pairing" |
+| UNLOCK-8 | `biometry-refusal-button` | `apps/ClientAppleTests/BiometryRefusalTests.swift` | "A stopped Ask and a stopped window tap offer the confirmation" |
+| UNLOCK-8 | `biometry-refusal-lock` | `apps/ClientAppleTests/BiometryRefusalTests.swift` | "An open request follows the lock of the Mac with its next step" |
 | UNLOCK-8 | `unlock-pairing-saves-biometrics` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "Each Pairing saves the biometrics of that moment" |
 | UNLOCK-9 | `unlock-plan-ends` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "A plan that ends stops an open unlock prompt" |
 | UNLOCK-9 | `unlock-waiting-approval` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "An approval that waits goes away with the plan or the Session" |

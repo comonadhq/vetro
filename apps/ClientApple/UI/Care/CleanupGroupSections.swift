@@ -7,6 +7,7 @@ struct CleanupGroupSections: View {
     let model: CleanupModel
     let toggle: (CleanupGroupKind) -> Void
     let open: (CleanupGroupKind) -> Void
+    let isReasonFocused: AccessibilityFocusState<Bool>.Binding
 
     var body: some View {
         ForEach(CleanupSection.allCases) { section in
@@ -33,6 +34,7 @@ struct CleanupGroupSections: View {
                     subtitle: "Needs Full Disk Access"
                 )
                 .accessibilityElement(children: .combine)
+                .accessibilityFocused(isReasonFocused)
             }
             .id(Self.notScannedID)
         }

@@ -30,8 +30,8 @@ struct AlertsSettingsView: View {
                             systemImage: isReady ? "checkmark.circle.fill" : "desktopcomputer",
                             tint: isReady ? .green : .blue
                         ),
-                        title: isReady ? "Your Mac sends alerts to this device." : "One more step on your Mac",
-                        subtitle: isReady ? nil : """
+                        title: isReady ? "An alert from a Mac arrived here." : "One more step on your Mac",
+                        subtitle: """
                         In Vetro there, open Settings, then Approvals, and turn on Alert My Phone. \
                         Both devices need the same Apple Account.
                         """,

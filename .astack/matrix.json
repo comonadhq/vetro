@@ -2472,7 +2472,9 @@
         "unlock-pairing-biometrics",
         "unlock-pairing-saves-biometrics",
         "biometry-refusal-words",
-        "biometry-refusal-way"
+        "biometry-refusal-way",
+        "biometry-refusal-button",
+        "biometry-refusal-lock"
       ]
     },
     {
@@ -5111,7 +5113,8 @@
         "host-agent-file",
         "host-agent-stale",
         "host-agent-restart",
-        "host-agent-no-folder"
+        "host-agent-no-folder",
+        "host-agent-alerts"
       ]
     },
     {
@@ -5595,7 +5598,8 @@
         "alert-offer-moment",
         "alert-offer-closed",
         "alert-offer-no-build",
-        "alert-page-step"
+        "alert-page-step",
+        "alert-offer-ipad"
       ]
     },
     {

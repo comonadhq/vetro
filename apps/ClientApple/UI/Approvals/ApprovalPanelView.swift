@@ -205,26 +205,8 @@ struct ApprovalPanelView: View {
             }
             if store.approvals.canApprove {
                 approveButton
-            } else if store.biometricReconfirmState.isWaitingForMac {
-                HStack(spacing: 10) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text(store.biometryQuestionOnMac)
-                        .font(.subheadline)
-                        .foregroundStyle(palette.textPrimary.color)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 8)
-                .accessibilityIdentifier("approval.waitingReconfirm")
-            } else if store.canOfferBiometricReconfirm {
-                KitPrimaryButton(
-                    title: "Confirm on Mac",
-                    systemImage: store.faceIDLockController.lockPresentation.systemImage,
-                    role: .action
-                ) {
-                    Task { _ = await store.requestBiometricReconfirm() }
-                }
-                .accessibilityIdentifier("approval.confirmOnMac")
+            } else {
+                ConfirmOnMacView(store: store)
             }
             KitCard {
                 KitActionRow(title: denyButtonTitle, role: .refusal) {

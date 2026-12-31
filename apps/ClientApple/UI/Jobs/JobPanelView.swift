@@ -127,6 +127,9 @@ struct JobPanelView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("job.line")
         }
+        if store.jobs.confirmation.problem != nil || store.biometricReconfirmState.isWaitingForMac {
+            ConfirmOnMacView(store: store) { store.jobs.confirmation.problem = nil }
+        }
     }
 
     @ViewBuilder private var answers: some View {

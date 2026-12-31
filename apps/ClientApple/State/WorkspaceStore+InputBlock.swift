@@ -88,6 +88,7 @@ extension WorkspaceStore {
             displayFocusState.surfaceNoticeBanner = nil
         }
         endCoveredGuideCard()
+        readApprovalBiometrics()
         if inputBlockReason == nil {
             performPendingAlertActionIfReady()
         }

@@ -176,8 +176,14 @@ enum SettingsIndex {
     static func rows(in section: SettingsSectionKind, of store: WorkspaceStore) -> [SettingsRow] {
         rows.filter { row in
             row.section == section
-                && (row.destination != .deviceGroups || store.pairedHosts.count > 1 || !store.deviceGroups.isEmpty)
+                && (row.destination != .deviceGroups || store.offersDeviceGroups)
                 && (row.destination != .alerts || store.alerts.isInThisBuild)
         }
+    }
+}
+
+extension WorkspaceStore {
+    var offersDeviceGroups: Bool {
+        pairedHosts.count > 1 || !deviceGroups.isEmpty
     }
 }

@@ -21,7 +21,7 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 
 ## Mac
 
-- The owner turns alerts on in Settings, Approvals, or in the sheet of the coding agent. They are off at first. The row names the switch on the phone, because both switches must be on.
+- The owner turns alerts on in Settings, Approvals, or in the sheet of the coding agent. There, only Turn On keeps the choice. Alerts are off at first. The row names the switch on the phone, because both switches must be on.
 - With an open Session, the Mac sends no remote alert.
 - View-Only, a stop of sharing or a second request blocks the alert. The wait ends if the owner turns alerts off, removes a phone or stops control. The request stays closed when control returns.
 - The Mac sends 5 alerts in 10 minutes at most. An alert that no server took does not count.
@@ -45,8 +45,8 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 - If the Mac sends no request and no active prompt within 3 seconds after connection, a banner says the request is over. A tap that did not connect in time says nothing later.
 - The phone never waits for the alert service before it connects.
 - Settings, Alerts From Your Macs has the switch, and it keeps its position. A new Pairing gets alerts too.
-- With the switch on, the page names the step on the Mac until the first alert arrives (`ClientAlerts.hasArrived`). The phone cannot see the switch of the Mac.
-- After the first request that the person approved or denied, the first screen offers alerts one time (`WorkspaceStore.offersAlerts`). Only a tap on Turn On Alerts asks iOS. Not Now ends the offer for good.
+- With the switch on, the page names the step on the Mac. After the first alert it says that an alert arrived (`ClientAlerts.hasArrived`). The step stays on the page, because the phone cannot see the switch of a Mac.
+- After the first request that the person approved or denied, the first screen offers alerts one time (`WorkspaceStore.offersAlerts`). On an iPad the offer is on the page of the Mac. Only a tap on Turn On Alerts asks iOS. Not Now ends the offer for good.
 - The empty Notifications page has one row that opens the switch.
 - With notifications off, the switch stays off, says where to turn them on, and can ask again.
 
@@ -68,7 +68,7 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 | ALERT-3 | `host-alert-off`, `host-alert-session`, `host-alert-limits`, `host-alert-no-server` | `apps/HostMacTests/HostApprovalTests.swift` |
 | ALERT-4 | `client-alert-open`, `client-alert-lock`, `client-alert-over`, `client-alert-forgotten` | `apps/ClientAppleTests/ClientAlertTests.swift`, `apps/ClientAppleTests/ClientPromptNotificationTests.swift` |
 | ALERT-5 | `host-alert-no-row` | `apps/HostMacTests/HostAlertRowTests.swift` |
-| ALERT-6 | `alert-offer-moment`, `alert-offer-closed`, `alert-offer-no-build`, `alert-page-step` | `apps/ClientAppleTests/AlertOfferTests.swift` |
+| ALERT-6 | `alert-offer-moment`, `alert-offer-closed`, `alert-offer-no-build`, `alert-offer-ipad`, `alert-page-step` | `apps/ClientAppleTests/AlertOfferTests.swift` |
 | ALERT-5 | `client-alert-no-row`, `client-alert-switch`, `client-alert-kept`, `client-alert-slow` | `apps/ClientAppleTests/ClientAlertTests.swift` |
 
 ## Formal model

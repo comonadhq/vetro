@@ -298,7 +298,7 @@ struct SidebarTests {
         let words = try await recognizeRenderedLines(in: page, size: size, style: .light)
             .flatMap { $0.text.split(separator: " ").map(String.init) }
 
-        for word in ["MacBook", "Trip", "Plan", "Google", "Chrome"] + (size.width > 424 ? ["time."] : []) {
+        for word in ["MacBook", "Trip", "Plan", "Google", "Chrome"] + (size.width > 424 ? ["symbol."] : []) {
             #expect(words.contains(word), "\(word) in \(words)")
         }
         #expect(words.contains("Connect") == !needsCloudflare, "\(words)")

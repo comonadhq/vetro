@@ -27,14 +27,14 @@ enum BiometryRepair: CaseIterable {
         case (.changed, .pairAgain):
             "Face ID or Touch ID on this device changed. Pair \(macName) again to use it."
         case (.neverSaved, .confirmOnMac):
-            "\(macName) does not have the Face ID or Touch ID of this device yet. Confirm on the Mac to use it."
+            "Face ID or Touch ID on this device is not set up for \(macName) yet. Confirm on the Mac to use it."
         case (.neverSaved, .confirmAfterUnlock):
             """
-            \(macName) does not have the Face ID or Touch ID of this device yet. \
+            Face ID or Touch ID on this device is not set up for \(macName) yet. \
             Unlock the Mac with its password, then confirm there.
             """
         case (.neverSaved, .pairAgain):
-            "\(macName) does not have the Face ID or Touch ID of this device yet. Pair the Mac again to use it."
+            "Face ID or Touch ID on this device is not set up for \(macName) yet. Pair the Mac again to use it."
         }
     }
 }

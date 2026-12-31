@@ -149,7 +149,9 @@ struct MacDetailsSections: View {
     private var detailsSection: some View {
         KitSection(header: "Details") {
             iconRow
-            groupRow
+            if store.offersDeviceGroups {
+                groupRow
+            }
         }
     }
 

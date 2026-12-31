@@ -13,6 +13,7 @@ struct FreeUpSpaceSheetView: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var question: CleanupQuestion?
     @State private var asksWhy = 0
+    @AccessibilityFocusState private var isReasonFocused: Bool
 
     private var model: CleanupModel {
         store.cleanup.model
@@ -43,8 +44,13 @@ struct FreeUpSpaceSheetView: View {
                 }
             } else {
                 ScrollViewReader { reader in
-                    page.onChange(of: asksWhy) {
+                    page.task(id: asksWhy) {
+                        guard asksWhy > 0 else {
+                            return
+                        }
                         withAnimation { reader.scrollTo(CleanupGroupSections.notScannedID, anchor: .center) }
+                        try? await Task.sleep(for: .milliseconds(700))
+                        isReasonFocused = !Task.isCancelled
                     }
                 }
             }
@@ -134,7 +140,8 @@ struct FreeUpSpaceSheetView: View {
             CleanupGroupSections(
                 model: model,
                 toggle: store.toggleCleanupGroup,
-                open: { store.openCleanupGroup($0) }
+                open: { store.openCleanupGroup($0) },
+                isReasonFocused: $isReasonFocused
             )
             .disabled(store.cleanup.confirmed != nil)
         }

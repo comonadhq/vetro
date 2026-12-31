@@ -243,7 +243,7 @@ struct ClientBiometricReconfirmTests {
         await store.disconnect(reason: "test complete")
     }
 
-    private func makeConnectedReconfirmStore(
+    func makeConnectedReconfirmStore(
         hostKey: NoisePublicKey,
         binding: PairingBiometricBinding,
         tokenStore: any PairingBiometricTokenStoring,

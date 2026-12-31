@@ -42,4 +42,56 @@ struct BiometryRefusalTests {
         #expect(store.biometryRepair == .confirmAfterUnlock)
         await phone.stop()
     }
+
+    @Test("A stopped Ask and a stopped window tap offer the confirmation [control:biometry-refusal-button]")
+    func stoppedActionsOfferTheConfirmation() async throws {
+        let store = try await Self.phoneWithANewFace()
+        store.ask.id = UUID()
+        store.ask.problem = store.biometryRefusal
+        func strip() async throws -> String {
+            try await recognizeRenderedLines(
+                in: AskStripView(store: store, ask: store.ask),
+                size: CGSize(width: 390, height: 260),
+                style: .light
+            ).map(\.text).joined(separator: " ")
+        }
+        #expect(try await strip().contains("Confirm on Mac"))
+        store.ask.problem = nil
+        #expect(try await !strip().contains("Confirm on Mac"))
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("An open request follows the lock of the Mac with its next step [control:biometry-refusal-lock]")
+    func openRequestFollowsTheLock() async throws {
+        let store = try await Self.phoneWithANewFace()
+        let token = store.activeSessionToken
+        let request = try ApprovalRequest.sample()
+        store.applyApprovalControl(.approvalRequest(request))
+        store.openApproval(request.id)
+        store.approvalPanelAppeared()
+        #expect(store.approvals.problem == BiometryRepair.confirmOnMac.text(after: .changed, macName: "Studio Mac"))
+        for isLocked in [true, false] {
+            store.handleIncomingHostLockState(
+                HostLockStatePayload(
+                    isScreenLocked: isLocked,
+                    isRemoteUnlockEnabled: true,
+                    isRemoteUnlockConfigured: true
+                ),
+                token: token
+            )
+            store.handleIncomingInputBlock(isLocked ? .screenLocked : nil)
+            let step = isLocked ? BiometryRepair.confirmAfterUnlock : .confirmOnMac
+            #expect(store.approvals.problem == step.text(after: .changed, macName: "Studio Mac"), "\(isLocked)")
+        }
+        await store.disconnect(reason: "test complete")
+    }
+
+    private static func phoneWithANewFace() async throws -> WorkspaceStore {
+        try await ClientBiometricReconfirmTests().makeConnectedReconfirmStore(
+            hostKey: NoisePrivateKey().publicKey,
+            binding: .currentSetToken(stateHash: nil),
+            tokenStore: InMemoryPairingBiometricTokenStore(),
+            readBiometricState: { Data("one more face".utf8) }
+        ).0
+    }
 }
