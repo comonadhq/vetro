@@ -316,4 +316,32 @@ extension DesktopOpenMicrophoneTests {
         _ = await look.value
         try await suite.waitUntil { desktop.microphone == .open }
     }
+
+    @Test("A click on the microphone keeps the place that “this” means [control:desktop-mic-point]")
+    func keepsThePlace() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        mac.ask.services.preferences.pointing = true
+        suite.windows.show([.window("Doc", [.button("Preview").placed(x: 100, y: 100)])])
+        let desktop = mac.ask.services.desktop
+        defer {
+            suite.windows.state.withLock { $0.beforeScreenPart = nil }
+            desktop.endTalk()
+            desktop.reset()
+        }
+        desktop.talk.pointerProvider = { (GroundingPoint(x: 120, y: 110), .now) }
+        let backend = FakeDictationBackend()
+        desktop.beginTalk(on: mac) { _ in backend }
+        try await suite.waitUntil { desktop.talk.ear.phase == .listening }
+        let session = try #require(backend.latestSession)
+        session.holdFinish()
+        session.emit(.volatile("click this"))
+        try await suite.waitUntil { desktop.talk.frozenTarget?.isResolved == true }
+        suite.windows.edit("AXButton") { $0.title = "Delete" }
+        suite.windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.08) } }
+        session.releaseFinish(lastWords: "click this")
+        await desktop.pressMicrophone(on: mac)
+        try await suite.waitUntil { !desktop.talk.isOn && desktop.phase != .idle && desktop.phase != .looking }
+        #expect(desktop.phase == .ended(.changed) && suite.windows.pressed.isEmpty)
+    }
 }

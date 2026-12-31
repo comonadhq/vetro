@@ -32,7 +32,7 @@ extension DesktopAsk {
         talk.ear.clear()
         talk.suppressedEchoReply = nil
         talk.heardDuringSpeech = false
-        talk.clearGrounding()
+        if halts || phase == .idle && words.isEmpty { talk.clearGrounding() }
         audioInput?.clearSpeechSamples()
         audioInput = nil
     }
