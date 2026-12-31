@@ -2270,7 +2270,8 @@
       "criterion": "HOST-UPDATE-CLIENT-1",
       "controls": [
         "client-host-update-sheet",
-        "client-host-update-reconnect"
+        "client-host-update-reconnect",
+        "mac-update-version"
       ]
     },
     {

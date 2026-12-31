@@ -37,7 +37,7 @@ struct HostUpdateSheetView: View {
 
     private func currentVersionRow(_ current: HostUpdateVersionInfo) -> some View {
         KitRow(glyph: KitRowGlyph(systemImage: "desktopcomputer", tint: .blue), title: "Current Version") {
-            Text(verbatim: ClientHostUpdateCopy.versionDisplay(current))
+            Text(verbatim: ClientHostUpdateCopy.versionDisplay(current, beside: updateState.newVersion))
                 .font(.body.monospacedDigit())
                 .foregroundStyle(KitPalette.standard.textPrimary.color)
         }
@@ -77,7 +77,7 @@ struct HostUpdateSheetView: View {
                 title: "Available Version",
                 subtitle: "Signed update ready to download and install on this Mac."
             ) {
-                Text(verbatim: ClientHostUpdateCopy.versionDisplay(info.available))
+                Text(verbatim: ClientHostUpdateCopy.versionDisplay(info.available, beside: updateState.currentVersion))
                     .font(.body.weight(.semibold).monospacedDigit())
                     .foregroundStyle(KitPalette.standard.textPrimary.color)
             }
@@ -170,7 +170,7 @@ struct HostUpdateSheetView: View {
         KitRow(
             glyph: KitRowGlyph(systemImage: systemImage, tint: .blue),
             title: title,
-            verbatimSubtitle: ClientHostUpdateCopy.versionDisplay(target)
+            verbatimSubtitle: ClientHostUpdateCopy.versionDisplay(target, beside: updateState.currentVersion)
         ) {
             ProgressView()
         }

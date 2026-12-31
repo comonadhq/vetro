@@ -24,6 +24,14 @@ struct ClientHostUpdateState: Equatable, Sendable {
     var pendingPostUpdateVerification: PendingHostUpdateVerification?
     var completionNotice: LocalizedStringResource?
 
+    var newVersion: HostUpdateVersionInfo? {
+        switch state {
+        case let .available(info): info.available
+        case let .readyToInstall(target), let .installing(target), let .relaunching(target): target
+        case .idle, .checking, .upToDate, .downloading, .extracting, .unavailable, .failed: nil
+        }
+    }
+
     var isBusy: Bool {
         if isAwaitingCheckResponse || isAwaitingInstallResponse || isAwaitingCancelResponse {
             return true
@@ -94,8 +102,8 @@ enum ClientHostUpdateCopy {
         "Reconnected to \(hostName), still running version \(currentVersion)."
     }
 
-    static func versionDisplay(_ info: HostUpdateVersionInfo) -> String {
-        "v\(info.version) (\(info.build))"
+    static func versionDisplay(_ info: HostUpdateVersionInfo, beside other: HostUpdateVersionInfo?) -> String {
+        other?.version == info.version && other != info ? "\(info.version) (\(info.build))" : info.version
     }
 
     static func installButtonHint(canTrigger: Bool) -> LocalizedStringResource {

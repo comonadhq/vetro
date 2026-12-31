@@ -62,6 +62,7 @@ The ADR in `docs/adr/0011-protocol-versions-for-v1-features.md` records the wire
 | HOST-UPDATE-DRIVER-1 | `host-remote-update-guards` | `apps/HostMacTests/HostRemoteUpdateTests.swift` | "Install rejects version mismatch, view-only, live Accessibility loss, admin auth, and self-built Host" |
 | HOST-UPDATE-CLIENT-1 | `client-host-update-sheet` | `apps/ClientAppleTests/ClientHostUpdateTests.swift` | "Update sheet drives check, install, progress, cancel, view-only guards, and typed copy" |
 | HOST-UPDATE-CLIENT-1 | `client-host-update-reconnect` | `apps/ClientAppleTests/ClientHostUpdateTests.swift` | "Host relaunch enters post-update auto-reconnect, survives transient hostUpdating revoke, and reconnects" |
+| HOST-UPDATE-CLIENT-1 | `mac-update-version` | `apps/ClientAppleTests/ClientHostUpdateTests.swift` | "A build number shows only between two builds of one version" |
 | HOST-UPDATE-PORT-1 | `host-port-free` | `Tests/NetworkAdaptersTests/HostListenerLifecycleTests.swift` | "Each stop returns only when its port is free" |
 | HOST-UPDATE-PORT-1 | `host-port-start` | `Tests/NetworkAdaptersTests/HostListenerLifecycleTests.swift` | "A stop during a start frees the port" |
 | HOST-UPDATE-PORT-1 | `host-port-limit` | `Tests/NetworkAdaptersTests/HostListenerLifecycleTests.swift` | "A listener that never reports its end holds a stop only for the limit" |
