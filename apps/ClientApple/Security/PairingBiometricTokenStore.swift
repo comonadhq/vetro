@@ -140,7 +140,7 @@ struct SystemPairingBiometricTokenStore: PairingBiometricTokenStoring {
         }
         let contextBox = SendableTokenLAContextBox(context)
         let serviceName = service
-        let outcome = await withTaskCancellationHandler {
+        return await withTaskCancellationHandler {
             await Task.detached(priority: .userInitiated) {
                 Self.readProtectedToken(
                     service: serviceName,
@@ -151,10 +151,6 @@ struct SystemPairingBiometricTokenStore: PairingBiometricTokenStoring {
         } onCancel: {
             contextBox.context.invalidate()
         }
-        if outcome == .biometricsChanged {
-            deleteToken(forHostPublicKeyHex: hostPublicKeyHex)
-        }
-        return outcome
     }
 
     private static func readProtectedToken(
