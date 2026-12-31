@@ -687,7 +687,8 @@
     "apps/ClientAppleTests/DictationSwitchTests+Microphone.swift",
     "apps/ClientAppleTests/AskVoiceTests.swift",
     "apps/ClientAppleTests/MicrophoneWatchTests.swift",
-    "apps/ClientAppleTests/MicrophoneHoldTests.swift"
+    "apps/ClientAppleTests/MicrophoneHoldTests.swift",
+    "apps/ClientAppleUITests/AskVoiceUITests.swift"
   ],
   "links": [
     {
@@ -7002,7 +7003,8 @@
         "voice-one-microphone",
         "voice-tap-and-hold",
         "voice-hold-early-lift",
-        "voice-words-colors"
+        "voice-words-colors",
+        "voice-real-touches"
       ]
     },
     {

@@ -21,7 +21,7 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 
 - When a card opens, the microphone closes. The page says: "Answer the card by hand first. Your voice can’t approve."
 - The sentence goes away with the card. A person who only typed never sees it.
-- When a voice says yes to a card, both apps say: "Almost. Vetro needs your hand for this."
+- When a voice says yes to a card, the phone says: "Almost. Vetro needs your hand for this."
 
 ## Stop words
 
@@ -116,10 +116,15 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 | VOICE-TIME-1 | `voice-limits-ask` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 | VOICE-FILE-1 | `voice-file-name`, `voice-file-card`, `voice-file-download` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 | VOICE-FIELD-1 | `voice-touch-steps` | `apps/ClientAppleTests/MicrophoneHoldTests.swift` |
+| VOICE-FIELD-1 | `voice-real-touches` | `apps/ClientAppleUITests/AskVoiceUITests.swift` |
 | VOICE-FIELD-1 | `voice-one-microphone`, `voice-tap-and-hold`, `voice-hold-early-lift`, `voice-words-colors` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 | VOICE-END-1 | `voice-end-reason`, `voice-end-news` | `apps/ClientAppleTests/DictationSwitchTests+Microphone.swift` |
 | VOICE-END-1 | `voice-words-stay`, `voice-words-lock`, `voice-heard-nothing` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 | VOICE-TEXT-1 | `voice-purpose-text` | `apps/ClientAppleTests/AskVoiceTests.swift` |
+
+## Pictures
+
+The Debug build has a screen for each step: `ask-compose`, `ask-compose-listening`, `ask-compose-missing-file`, `ask-compose-download`, `ask-compose-refused` and `dictation-listening`.
 
 ## Limits
 

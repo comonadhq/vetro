@@ -49,7 +49,8 @@
         @MainActor
         static func makeConnectedStore(
             showsPictureOnly: Bool = false,
-            desktop: SampleDesktop = SampleDesktop()
+            desktop: SampleDesktop = SampleDesktop(),
+            productivityConfig: ClientProductivityConfiguration? = nil
         ) -> WorkspaceStore {
             let backend = InMemoryClientKeychainBackend()
             let store = WorkspaceStore(
@@ -62,7 +63,8 @@
                     preferences: InMemoryClientPreferenceBackend()
                 ),
                 enableBonjour: false,
-                networkPathMonitor: nil
+                networkPathMonitor: nil,
+                productivityConfig: productivityConfig
             )
             let display = DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2)
             store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: true)

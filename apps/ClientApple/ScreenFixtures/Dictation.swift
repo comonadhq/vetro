@@ -6,6 +6,7 @@
         enum Step {
             case sheet
             case key
+            case listening
             case question
             case download
         }
@@ -49,6 +50,7 @@
             )
             FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2560, height: 1600))
             switch step {
+            case .listening: store.productivity.dictationState = .listening(volatileText: "see you at nine")
             case .question: store.productivity.dictationDownload = .asking("de-DE")
             case .download: store.productivity.dictationDownload = .running("de-DE", percent: 40)
             case .sheet, .key: break

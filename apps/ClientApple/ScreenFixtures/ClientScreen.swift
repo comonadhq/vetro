@@ -71,11 +71,17 @@
         case askTwoStrips = "ask-two-strips"
         case askTextTooLong = "ask-text-too-long"
         case askLost = "ask-lost"
+        case askCompose = "ask-compose"
+        case askComposeListening = "ask-compose-listening"
+        case askComposeMissingFile = "ask-compose-missing-file"
+        case askComposeDownload = "ask-compose-download"
+        case askComposeRefused = "ask-compose-refused"
         case pairMac = "pair-mac"
         case pairMacManual = "pair-mac-manual"
         case tailnetSignIn = "tailnet-sign-in"
         case dictationLanguages = "dictation-languages"
         case dictationKey = "dictation-key"
+        case dictationListening = "dictation-listening"
         case dictationQuestion = "dictation-question"
         case dictationDownload = "dictation-download"
         case displayFocus = "display-focus"
@@ -289,11 +295,17 @@
             case .askTwoStrips: AskFixture.twoStrips
             case .askTextTooLong: AskFixture.textTooLong
             case .askLost: AskFixture.lost
+            case .askCompose: AskComposeFixture(step: .rest)
+            case .askComposeListening: AskComposeFixture(step: .listening)
+            case .askComposeMissingFile: AskComposeFixture(step: .missingFile)
+            case .askComposeDownload: AskComposeFixture(step: .download)
+            case .askComposeRefused: AskComposeFixture(step: .refused)
             case .pairMac: SheetFixture.pairMac
             case .pairMacManual: SheetFixture.pairMacManual
             case .tailnetSignIn: SheetFixture.tailnetSignIn
             case .dictationLanguages: DictationFixture(step: .sheet)
             case .dictationKey: DictationFixture(step: .key)
+            case .dictationListening: DictationFixture(step: .listening)
             case .dictationQuestion: DictationFixture(step: .question)
             case .dictationDownload: DictationFixture(step: .download)
             case .displayFocus: SheetFixture.displayFocus
