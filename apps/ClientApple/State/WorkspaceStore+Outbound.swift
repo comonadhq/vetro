@@ -2,6 +2,15 @@ import CoreProtocol
 import Foundation
 import NetworkAdapters
 
+private struct OutboundInputContext {
+    let isCleanupBatch: Bool
+    let sendsKeyUps: Bool
+    let surfaceRevision: UInt64
+    let allowTransientAutoFill: Bool
+    let scrollTag: ScrollDispatchTag
+    let physicalKeyDown: OutboundPhysicalKeyDown?
+}
+
 struct OutboundOrdinaryInput {
     let event: InputEvent
     let frame: WireFrame
@@ -18,6 +27,7 @@ enum OutboundFrameEntry {
     case ordinaryInput(OutboundOrdinaryInput)
     case dictatedInput(InputEvent, WireFrame, surfaceRevision: UInt64, dictationEpoch: UInt64)
     case typedInput(InputEvent, WireFrame, surfaceRevision: UInt64)
+    case passwordInput(InputEvent, WireFrame, surfaceRevision: UInt64, allowTransientAutoFill: Bool)
     case releaseInput(InputEvent, surfaceRevision: UInt64)
 }
 
@@ -163,34 +173,54 @@ extension WorkspaceStore {
                 : enqueueInputEvents(releases, allowWhileViewOnly: true, allowWhileUnfocused: true)
         }
         let eventsWithModifiers = keyboardForwarder.applyingTappedModifiers(to: events)
-        let sendsKeyUps = allowKeyUpCleanup || eventsWithModifiers.count > events.count
+        let context = OutboundInputContext(
+            isCleanupBatch: isCleanupBatch,
+            sendsKeyUps: allowKeyUpCleanup || eventsWithModifiers.count > events.count,
+            surfaceRevision: surfaceRevision,
+            allowTransientAutoFill: allowTransientAutoFill,
+            scrollTag: scrollTag,
+            physicalKeyDown: physicalKeyDown
+        )
         let entries: [OutboundFrameEntry] = eventsWithModifiers.compactMap { event in
-            if isCleanupBatch {
-                return .releaseInput(event, surfaceRevision: surfaceRevision)
-            }
-            if event.isRelease {
-                return .releaseInput(event, surfaceRevision: surfaceRevision)
-            }
-            if sendsKeyUps, case .key(_, isDown: false, _) = event {
-                return .releaseInput(event, surfaceRevision: surfaceRevision)
-            }
-            guard let payload = try? SurfaceInput(surfaceRevision: surfaceRevision, event: event).encode(),
-                  let frame = try? WireFrame(channel: .input, payload: payload)
-            else {
-                return nil
-            }
-            if phoneTyping.isTyping {
-                return .typedInput(event, frame, surfaceRevision: surfaceRevision)
-            }
+            makeOutboundInputEntry(event: event, context: context)
+        }
+        return enqueueOrderedFrames(entries, transport: transport, token: activeSessionToken)
+    }
+
+    private func makeOutboundInputEntry(
+        event: InputEvent,
+        context: OutboundInputContext
+    ) -> OutboundFrameEntry? {
+        if context.isCleanupBatch || event.isRelease {
+            return .releaseInput(event, surfaceRevision: context.surfaceRevision)
+        }
+        if context.sendsKeyUps, case .key(_, isDown: false, _) = event {
+            return .releaseInput(event, surfaceRevision: context.surfaceRevision)
+        }
+        guard let payload = try? SurfaceInput(surfaceRevision: context.surfaceRevision, event: event).encode(),
+              let frame = try? WireFrame(channel: .input, payload: payload)
+        else {
+            return nil
+        }
+        switch phoneTyping.typingKind {
+        case .text:
+            return .typedInput(event, frame, surfaceRevision: context.surfaceRevision)
+        case .password:
+            return .passwordInput(
+                event,
+                frame,
+                surfaceRevision: context.surfaceRevision,
+                allowTransientAutoFill: context.allowTransientAutoFill
+            )
+        case .idle:
             return .ordinaryInput(OutboundOrdinaryInput(
                 event: event,
                 frame: frame,
-                surfaceRevision: surfaceRevision,
-                scrollTag: scrollTag,
-                physicalKeyDown: physicalKeyDown
+                surfaceRevision: context.surfaceRevision,
+                scrollTag: context.scrollTag,
+                physicalKeyDown: context.physicalKeyDown
             ))
         }
-        return enqueueOrderedFrames(entries, transport: transport, token: activeSessionToken)
     }
 
     @discardableResult
@@ -254,25 +284,57 @@ extension WorkspaceStore {
         case let .ordinaryInput(ordinary):
             await sendOrdinaryInput(ordinary, over: transport)
         case let .dictatedInput(event, frame, surfaceRevision, dictationEpoch):
-            guard productivity.dictationEpoch == dictationEpoch,
-                  shouldSendOrdinaryInput(event, revision: surfaceRevision, scrollTag: .none)
-            else {
-                return
-            }
-            recordDispatchedInput(event, scrollSource: nil)
-            lastDispatchedSurfaceRevision = surfaceRevision
-            await deliver(event, in: frame, over: transport)
+            await sendDictatedInput(
+                event,
+                in: frame,
+                surfaceRevision: surfaceRevision,
+                dictationEpoch: dictationEpoch,
+                over: transport
+            )
         case let .typedInput(event, frame, surfaceRevision):
             await sendTypedInput(event, in: frame, surfaceRevision: surfaceRevision, over: transport)
+        case let .passwordInput(event, frame, surfaceRevision, allowTransientAutoFill):
+            await sendPasswordInput(
+                event,
+                in: frame,
+                surfaceRevision: surfaceRevision,
+                allowTransientAutoFill: allowTransientAutoFill,
+                over: transport
+            )
         case let .releaseInput(event, surfaceRevision):
-            guard shouldForwardRelease(event),
-                  let frame = resolvedReleaseFrame(for: event, surfaceRevision: surfaceRevision)
-            else {
-                return
-            }
-            videoRenderer.walkTrace.recordInputSent()
-            await deliver(event, in: frame, over: transport)
+            await sendReleaseInput(event, surfaceRevision: surfaceRevision, over: transport)
         }
+    }
+
+    private func sendDictatedInput(
+        _ event: InputEvent,
+        in frame: WireFrame,
+        surfaceRevision: UInt64,
+        dictationEpoch: UInt64,
+        over transport: any ClientTransportSession
+    ) async {
+        guard productivity.dictationEpoch == dictationEpoch,
+              shouldSendOrdinaryInput(event, revision: surfaceRevision, scrollTag: .none)
+        else {
+            return
+        }
+        recordDispatchedInput(event, scrollSource: nil)
+        lastDispatchedSurfaceRevision = surfaceRevision
+        await deliver(event, in: frame, over: transport)
+    }
+
+    private func sendReleaseInput(
+        _ event: InputEvent,
+        surfaceRevision: UInt64,
+        over transport: any ClientTransportSession
+    ) async {
+        guard shouldForwardRelease(event),
+              let frame = resolvedReleaseFrame(for: event, surfaceRevision: surfaceRevision)
+        else {
+            return
+        }
+        videoRenderer.walkTrace.recordInputSent()
+        await deliver(event, in: frame, over: transport)
     }
 
     private func deliver(_ frame: WireFrame, over transport: any ClientTransportSession) async -> Bool {
@@ -301,8 +363,32 @@ extension WorkspaceStore {
         surfaceRevision: UInt64,
         over transport: any ClientTransportSession
     ) async {
-        guard isInputPermitted, displayFocusState.pendingRequestID == nil,
+        guard isInputPermitted,
+              inputBlockReason == nil,
+              faceIDLockController.sceneState != .background,
+              displayFocusState.pendingRequestID == nil,
               displayFocusState.activeOutcome?.surfaceRevision == surfaceRevision
+        else {
+            return
+        }
+        recordDispatchedInput(event, scrollSource: nil)
+        lastDispatchedSurfaceRevision = surfaceRevision
+        await deliver(event, in: frame, over: transport)
+    }
+
+    private func sendPasswordInput(
+        _ event: InputEvent,
+        in frame: WireFrame,
+        surfaceRevision: UInt64,
+        allowTransientAutoFill: Bool,
+        over transport: any ClientTransportSession
+    ) async {
+        guard isEffectiveInputEnabled,
+              inputBlockReason == nil,
+              faceIDLockController.sceneState != .background,
+              !faceIDLockController.shouldBlockVideoFrames,
+              readyInputSurfaceRevision == surfaceRevision,
+              isWorkspaceFocused || (allowTransientAutoFill && allowsTransientAutoFillDelivery)
         else {
             return
         }

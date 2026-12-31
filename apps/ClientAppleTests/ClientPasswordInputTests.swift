@@ -142,4 +142,49 @@ struct ClientPasswordInputTests {
             await transport.sentInputEvents.contains(.typedText("DeliveredSecret!"))
         }
     }
+
+    @Test("Queued password chunks drop when App Lock or input block activates before flush")
+    func queuedPasswordChunksDropOnAppLockAndInputBlock() async throws {
+        let suiteName = "vetro.test.password-queue.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let lockController = FaceIDLockController(
+            authPort: AvailableBiometricAuthPort(),
+            preferences: InMemoryClientPreferenceBackend()
+        )
+        let fixture = try await KeyboardToolbarTests().makeConnectedToolbarStore(
+            defaults: defaults,
+            pauseFirstInput: true,
+            lockController: lockController
+        )
+        let store = fixture.store
+        let transport = fixture.transport
+        do {
+            try #require(store.readyInputSurfaceRevision == 1)
+            #expect(store.faceIDLockController.enableLock())
+            store.handleIncomingTextFocus(TextFocus(field: 21, isOneLine: true, isPassword: true, cursor: nil))
+            #expect(store.isPasswordInputActive)
+
+            #expect(store.typePasswordOnPhone([.type("FirstChunk")]))
+            await transport.waitUntilFirstInputPaused()
+            #expect(store.typePasswordOnPhone([.type("SecondSecretAfterLock")]))
+
+            let backgroundTask = store.applyScenePhaseChangeSynchronously(.background)
+            #expect(store.faceIDLockController.isLocked)
+
+            await transport.resumeFirstInput()
+            await backgroundTask?.value
+            await store.sendQueueTail?.value
+
+            let sent = await transport.sentInputEvents
+            #expect(sent.contains(.typedText("FirstChunk")))
+            #expect(!sent.contains(.typedText("SecondSecretAfterLock")))
+        } catch {
+            await transport.resumeFirstInput()
+            await store.disconnect(reason: "test failed")
+            throw error
+        }
+        await store.disconnect(reason: "test complete")
+    }
 }
