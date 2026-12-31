@@ -705,6 +705,7 @@
     "apps/ClientAppleUITests/AskVoiceUITests.swift",
     "apps/ClientAppleTests/SampleMacTests.swift",
     "apps/ClientAppleTests/SampleMacPictureTests.swift",
+    "apps/HostMacTests/HostIPv6AddressTests.swift",
     "Tests/NetworkAdaptersTests/BonjourAccessTests.swift",
     "apps/ClientAppleTests/AwayAccessTests+Pages.swift",
     "apps/ClientAppleTests/AwayAccessTests.swift",
@@ -6510,6 +6511,14 @@
         "new-address-dial-order",
         "new-address-wake",
         "new-address-reason"
+      ]
+    },
+    {
+      "criterion": "NEW-ADDR-7",
+      "controls": [
+        "host-ipv6-address",
+        "host-ipv6-learn",
+        "host-ipv6-connect"
       ]
     },
     {
