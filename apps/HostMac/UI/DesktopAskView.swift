@@ -30,7 +30,7 @@ struct DesktopAskView: View {
     private var layout: DesktopBar.Layout {
         if bar.folded { return .folded }
         guard mac.ask.isOn, mac.activeSessionID == nil, desktop.phase == .idle,
-              !bar.options, !desktop.draft.isRecording, desktop.draft.problem == nil, !desktop.talk.isOn,
+              !bar.options, !desktop.draft.isRecording, !desktop.talk.isOn,
               !desktop.talk.recorder.isActive, desktop.talk.notice == nil,
               desktop.mode == .review else { return .card }
         if desktop.words.isEmpty { return .entry }
@@ -150,6 +150,11 @@ struct DesktopAskView: View {
         }
     }
 
+    private var showsRequest: Bool {
+        guard !desktop.talk.isOn, !desktop.talk.recorder.isActive else { return false }
+        return desktop.talk.notice == nil || desktop.draft.isRecording || bar.options || desktop.mode != .review
+    }
+
     func go(_ step: @escaping @MainActor () async -> Void) {
         desktop.check(DesktopHand())
         work = Task { await step() }
@@ -233,7 +238,7 @@ private extension DesktopAskView {
         }
         switch desktop.phase {
         case .idle:
-            if !desktop.talk.isOn, !desktop.talk.recorder.isActive {
+            if showsRequest {
                 DesktopRequestView(mac: mac, desktop: desktop, hasTarget: frontPID != nil)
             }
         case let .tool(preview):

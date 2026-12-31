@@ -35,6 +35,11 @@ extension DesktopAsk {
         if case .blocked = talk.notice { talk.notice = nil }
     }
 
+    func releaseMicrophone() async {
+        guard stage != .asking else { return }
+        await draft.stop()
+    }
+
     private func returnToLastApp(on mac: HostSessionController) async {
         let own = ProcessInfo.processInfo.processIdentifier
         guard mac.frontmostAppObserver.frontmostProcessID == own,

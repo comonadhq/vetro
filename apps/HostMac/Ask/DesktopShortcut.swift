@@ -172,8 +172,8 @@ final class DesktopShortcut {
         if defaults != nil {
             SystemAskKey.release = { [weak mac] in
                 guard let mac, mac.ask.services.preferences.listening == .hold else { return }
-                let draft = mac.ask.services.desktop.draft
-                if draft.isRecording { Task { await draft.stop() } }
+                let desktop = mac.ask.services.desktop
+                if desktop.draft.isRecording { Task { await desktop.releaseMicrophone() } }
             }
         }
         active = success ? next : .off

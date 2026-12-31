@@ -38,7 +38,7 @@ struct DesktopStageStrip: View {
 
     private var active: Part? {
         switch stage {
-        case .off, .speaking, .starting, .held: nil
+        case .off, .speaking, .starting, .asking, .held: nil
         case .listening, .hearing: .listen
         case .thinking: .think
         case .review: .review
@@ -70,6 +70,7 @@ extension DesktopTalk.Stage {
         switch self {
         case .off: "Microphone off"
         case .starting: "Starting the microphone"
+        case .asking: "macOS asks for the microphone. Click Allow."
         case .held: "Waiting for a window that Vetro can use"
         case .listening: "Listening"
         case .hearing: "Hearing you"
@@ -146,6 +147,7 @@ struct DesktopTalkLine: View {
         if let message = desktop.audioInput?.silentMessage { return message }
         return switch desktop.stage {
         case .starting, .off: "Starting the microphone…"
+        case .asking: desktop.stage.title
         case .held: "Vetro listens again in a window that it can use."
         case .speaking: "Speaking. Say “stop” or a new request."
         case .thinking: "One moment…"

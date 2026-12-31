@@ -6,15 +6,18 @@ import Observation
 final class AskDraft {
     enum Phase { case idle, preparing, listening, finishing }
     private(set) var phase = Phase.idle
-    private(set) var missingLanguage: String?
     var text = ""
     private(set) var partial = ""
-    private(set) var problem: LocalizedStringResource?
+    private(set) var failure: DictationBackendError?
     private var recording: Task<Void, Never>?
     private var session: (any DictationTranscribingSession)?
     private var generation = UUID()
 
     var isRecording: Bool { recording != nil }
+    var problem: LocalizedStringResource? { failure?.userMessage }
+    var missingLanguage: String? {
+        if case let .needsDownload(name) = failure { name } else { nil }
+    }
 
     func start(
         with backend: any DictationInput,
@@ -31,8 +34,7 @@ final class AskDraft {
         let original = text
         generation = id
         phase = .preparing
-        problem = nil
-        missingLanguage = nil
+        failure = nil
         let current: @MainActor @Sendable () -> Bool = { [weak self] in
             self?.keepRecording(id, while: allowed) == true
         }
@@ -41,13 +43,13 @@ final class AskDraft {
             guard let self, self.generation == id else { return }
             var didComplete = false
             defer {
-                let failure = self.problem
+                let problem = self.problem
                 self.finish(id)
-                if !didComplete { ended(failure) }
+                if !didComplete { ended(problem) }
             }
             guard current() else { return }
             guard permission == .granted else {
-                self.problem = DictationBackendError.permissionDenied.userMessage
+                self.failure = .permissionDenied
                 return
             }
             do throws(DictationBackendError) {
@@ -66,7 +68,7 @@ final class AskDraft {
             } catch {
                 guard current() else { return }
                 if error == .permissionDenied { self.text = original }
-                self.show(error)
+                self.failure = error
             }
         }
     }
@@ -141,11 +143,6 @@ final class AskDraft {
         return nil
     }
 
-    private func show(_ error: DictationBackendError) {
-        problem = error.userMessage
-        if case let .needsDownload(name) = error { missingLanguage = name }
-    }
-
     func stop() async {
         guard let session else {
             cancel()
@@ -158,15 +155,13 @@ final class AskDraft {
 
     func languageInstalled(_ name: String) {
         guard missingLanguage == name else { return }
-        missingLanguage = nil
-        problem = nil
+        failure = nil
     }
 
     func clear() {
         cancel()
         text = ""
-        problem = nil
-        missingLanguage = nil
+        failure = nil
     }
 
     func cancel() {

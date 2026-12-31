@@ -315,7 +315,7 @@ struct AskConsentSheet: View {
                     .buttonStyle(.kit())
                     .keyboardShortcut(.cancelAction)
                 Button("Turn On") {
-                    controller.turnAsk(true)
+                    Task { await controller.ask.services.desktop.turnOn(on: controller) }
                 }
                 .buttonStyle(.kit(.consent))
             }

@@ -168,6 +168,7 @@ extension DesktopAsk {
         lastPhrase = nil
         wakePrefix = nil
         waitingForWake = style == .wake
+        talk.asksForMicrophone = options.microphones.access() == .notAsked
         draft.start(
             with: backend,
             locale: options.locale,
@@ -191,6 +192,10 @@ extension DesktopAsk {
                     startedEmpty: startedEmpty,
                     nearSpeech: nearSpeech
                 )
+            },
+            ended: { [weak self, weak mac] _ in
+                guard let self, let mac else { return }
+                self.fail(self.draft.failure, on: mac)
             },
             transcript: { [weak self, weak mac] words, final in
                 guard let self else { return "" }

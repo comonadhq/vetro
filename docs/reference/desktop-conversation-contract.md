@@ -61,6 +61,24 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 - The reason follows the window in front. When the window becomes usable, the card says “Ready.” with the button **Talk**. The microphone stays closed until that click.
 - `ProtectedApps` stays as it is. No request runs in a protected app (ADR 0022 D4).
 
+## When voice does not start
+
+- Turning Ask on checks the speech language and starts the download of a missing file. The card shows the progress and **Cancel**. The person can type in the meantime.
+- After the download, the card says “Ready.” with the button **Talk**. Vetro never opens the microphone by itself after a download or an interruption.
+- With the file present, **Turn On and Talk** listens at once, because the click asks for it.
+- While macOS asks about the microphone, the card says “macOS asks for the microphone. Click Allow.” A person who holds the button can let go to click **Allow**. Vetro then listens as after a click.
+- `DesktopVoiceFault` maps each `DictationBackendError` to one text with one button.
+
+| Failure | Button |
+|---|---|
+| The speech file of the language is missing, or its download failed | **Download** or **Try Again** |
+| Vetro may not use the microphone | **Open Settings**, at the Microphone page of macOS |
+| This Mac has no microphone. The text offers a locked iPhone | **Try Again** |
+| The microphone did not start | **Open Sound Settings** |
+| Apple Speech does not know the language | **Download** for Whisper Base, or **Choose Language** |
+
+**Settings** → **Permissions** has a row for the microphone, with its present state.
+
 ## Follow-ups
 
 | You say | Vetro does |
@@ -161,6 +179,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 - Given a phone or a connected tool, then each step waits for its approval in both choices [criterion:TALK-8].
 - Given a lock, a password field or a Session, then each microphone of Vetro on this Mac closes in one second, also when nobody speaks. A calibration line ends after 10 seconds, and Stop always works [criterion:TALK-9].
 - Given a click on the microphone in a place where Vetro cannot listen, then no microphone opens, and the card says the reason. It has one button when a person can change the reason in Vetro or in macOS [criterion:TALK-10].
+- Given a failure of speech or of the microphone, then the microphone closes, and the card shows one text and one button. Given Ask turned on with a missing speech file, then the download starts, and 0 microphones open before a click [criterion:TALK-11].
 
 ## Controls
 
@@ -189,6 +208,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-8 | `desktop-approval-tool`, `desktop-approval-phone` | `apps/HostMacTests/DesktopTrustTests.swift` |
 | TALK-9 | `desktop-mic-lock`, `desktop-mic-calibration` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
 | TALK-10 | `desktop-target-reason`, `desktop-target-follows`, `desktop-target-off`, `desktop-target-return` | `apps/HostMacTests/DesktopTargetTests.swift` |
+| TALK-11 | `desktop-voice-fault`, `desktop-voice-first`, `desktop-voice-file`, `desktop-voice-settings`, `desktop-voice-question` | `apps/HostMacTests/DesktopVoiceFaultTests.swift` |
 
 ## Measurements
 

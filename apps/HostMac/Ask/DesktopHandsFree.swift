@@ -13,8 +13,9 @@ extension DesktopAsk {
         if talk.ear.phase == .finishing { return .thinking }
         if !(talk.ear.text + talk.ear.partial).isEmpty { return .hearing }
         if awaitsApproval { return .review }
-        guard talk.isOn else { return .off }
+        guard talk.isOn else { return draft.phase == .preparing && talk.asksForMicrophone ? .asking : .off }
         if case .blocked = talk.notice { return .held }
+        if talk.ear.phase == .preparing, talk.asksForMicrophone { return .asking }
         return talk.ear.phase == .listening ? .listening : .starting
     }
 
@@ -66,8 +67,12 @@ extension DesktopAsk {
             talk.lastHeard = .now
             if speech?.isSpeaking == false { stopSpeaking() }
         }
-        if talk.ear.problem != nil { return endTalkForProblem() }
+        if let failure = talk.ear.failure {
+            endTalk()
+            return fail(failure, on: mac)
+        }
         if isBusy { talk.lastHeard = max(talk.lastHeard, talk.changedAt) }
+        if stage == .asking { talk.lastHeard = .now }
         guard talk.isOn, talk.lastHeard.duration(to: .now) < DesktopTalk.longestQuiet else { return endTalk() }
         if talk.heard.isEmpty, !isHearing, !readingAnswer { settle(on: mac) }
         let isTyping = phase == .idle && !words.isEmpty
@@ -78,12 +83,6 @@ extension DesktopAsk {
         } else if replacement == nil, !mac.ask.services.link.isPending, !isTyping {
             await openEar(on: mac, using: input)
         }
-    }
-
-    private func endTalkForProblem() {
-        let problem = talk.ear.problem
-        endTalk()
-        talk.notice = problem.map { .missed(String(localized: $0)) }
     }
 
     var isListening: Bool { talk.isOn || draft.isRecording || commands.isRecording }
@@ -139,6 +138,7 @@ extension DesktopAsk {
         talk.ear.text = ""
         talk.heard = ""
         talk.suppressedEchoReply = nil
+        talk.asksForMicrophone = options.microphones.access() == .notAsked
         talk.earFront = front
         talk.ear.start(
             with: input?(audio) ?? options.speech.backend(audio),

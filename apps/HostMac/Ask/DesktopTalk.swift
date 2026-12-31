@@ -9,48 +9,6 @@ import Synchronization
 @MainActor
 @Observable
 final class DesktopTalk {
-    enum Notice: Equatable {
-        case approveByHand
-        case question(FollowUp.Question)
-        case missed(String)
-        case blocked(DesktopTarget.Block)
-        case ready
-        case toolWaits
-        case afterStep
-        case notByHand
-        case noPicture
-
-        var text: String {
-            switch self {
-            case .approveByHand: "A voice cannot approve. Click the copper button or press ⌃⇧↩."
-            case let .question(question): question.text
-            case let .missed(reason): reason
-            case let .blocked(block): block.text
-            case .ready: "Ready."
-            case .toolWaits: "A connected tool waits for your answer. Answer it first, then talk."
-            case .afterStep: "Vetro listens again after this step."
-            case .noPicture: "macOS gave Vetro no picture of this window."
-            case .notByHand: "Another program sent that click. Use the mouse, the trackpad or the keyboard of this Mac."
-            }
-        }
-
-        var ways: [DesktopWayOut] {
-            switch self {
-            case let .blocked(block): block.way.map { [$0] } ?? []
-            case .ready: [.talk("Talk")]
-            case .approveByHand, .question, .missed, .notByHand, .noPicture, .toolWaits, .afterStep: []
-            }
-        }
-
-        var symbol: String {
-            switch self {
-            case .approveByHand: "hand.tap"
-            case .ready: "checkmark.circle"
-            case .question, .missed, .notByHand, .noPicture, .blocked, .toolWaits, .afterStep: "exclamationmark.bubble"
-            }
-        }
-    }
-
     struct Planned: Equatable {
         let words: String
         var capability: Capability?
@@ -162,6 +120,7 @@ final class DesktopTalk {
     var quietLimit = Conversation.longestPause
     var isOn = false
     @ObservationIgnored var earFront: FrontApp?
+    var asksForMicrophone = false
     var isSpoken = false
     var isFromVoice = false
     var isSpeakerVerified = false

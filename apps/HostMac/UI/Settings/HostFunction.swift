@@ -24,7 +24,8 @@ extension HostFunction {
     private static let approvals = [phoneApproval, phoneAlerts, screenSteps, agentCommands]
     private static let general = [macAppUpdate, updateChannel, startWithMac, blackScreens, sessionEnd, licenses]
     private static let permissions = [
-        screenRecording, accessibility, localNetwork, appManagement, fullDiskAccess, unlockWithIPhone, gestureShortcuts
+        screenRecording, accessibility, localNetwork, microphone, appManagement, fullDiskAccess, unlockWithIPhone,
+        gestureShortcuts
     ]
 
     static let sharing = HostFunction(
@@ -197,6 +198,13 @@ extension HostFunction {
         title: "Local Network",
         sentence: "Lets your phone find this Mac on your Wi-Fi.",
         words: ["Privacy", "Wi-Fi", "Bonjour"]
+    )
+    static let microphone = HostFunction(
+        id: "microphone",
+        pane: .permissions,
+        title: "Microphone",
+        sentence: "Lets you talk to Ask on this Mac. It is on only after your click, and your speech stays here.",
+        words: ["Privacy", "Voice", "Talk", "Dictation"]
     )
     static let appManagement = HostFunction(
         id: "appManagement",

@@ -147,40 +147,11 @@ struct DesktopRecording: View {
 
     private var status: String {
         switch draft.phase {
+        case .preparing where desktop.stage == .asking: desktop.stage.title
         case .preparing: "Preparing microphone…"
         case .listening: desktop.waitingForWake ? "Say “Hey Vetro”" : "Listening on this Mac"
         case .finishing: "Finishing dictation…"
         case .idle: ""
-        }
-    }
-}
-
-struct DesktopVoice: View {
-    let mac: HostSessionController
-    let desktop: DesktopAsk
-    let canListen: Bool
-
-    var body: some View {
-        let draft = desktop.draft
-        let options = mac.ask.services.preferences
-        if draft.missingLanguage != nil, options.speech.selected == .apple {
-            DesktopLanguageRow(mac: mac, options: options)
-        } else {
-            HStack(spacing: 10) {
-                Button {
-                    desktop.beginVoice(on: mac)
-                } label: {
-                    Label("Dictate", systemImage: "mic.fill")
-                }
-                .buttonStyle(.kit())
-                .disabled(!canListen)
-                .accessibilityIdentifier("desktopAsk.dictate")
-                if draft.missingLanguage != nil {
-                    Text("Start dictation again to use Whisper Base.").foregroundStyle(palette.textSecondary.color)
-                } else if let problem = draft.problem {
-                    Text(problem).foregroundStyle(palette.textSecondary.color)
-                }
-            }
         }
     }
 }
@@ -265,7 +236,7 @@ struct DesktopMicButton: View {
                         press()
                     }.onEnded { _ in
                         held = false
-                        Task { await desktop.draft.stop() }
+                        Task { await desktop.releaseMicrophone() }
                     })
                     .help("Hold to talk")
                     .accessibilityLabel("Hold to talk")

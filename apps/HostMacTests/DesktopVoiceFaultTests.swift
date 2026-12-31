@@ -1,0 +1,214 @@
+import Foundation
+import Synchronization
+import Testing
+@testable import VetroHost
+
+@MainActor
+@Suite("Each failure of voice has one text and one button", .serialized, .timeLimit(.minutes(1)))
+struct DesktopVoiceFaultTests {
+    private let suite = DesktopAskTests()
+
+    struct Fault: Sendable, CustomTestStringConvertible {
+        let error: DictationBackendError
+        var microphones = [DictationMicrophone(id: "desk", name: "Desk Microphone", device: 1)]
+        var language = "en-GB"
+        let text: String
+        let button: String
+
+        var testDescription: String { button + ": " + text }
+    }
+
+    nonisolated static let faults = [
+        Fault(
+            error: .permissionDenied,
+            text: "Vetro can’t use the microphone. Turn on Vetro for Mac in Privacy & Security, Microphone.",
+            button: "Open Settings"
+        ),
+        Fault(
+            error: .needsDownload("en-GB"),
+            text: "Vetro needs the English (United Kingdom) speech file from Apple. You can type in the meantime.",
+            button: "Download"
+        ),
+        Fault(
+            error: .audioEngineFailed("no input"),
+            microphones: [],
+            text: "This Mac has no microphone. Your iPhone can be one. Lock it and lay it on its side near this Mac.",
+            button: "Try Again"
+        ),
+        Fault(
+            error: .audioEngineFailed("busy"),
+            text: "The microphone did not start. Check it in Sound settings.",
+            button: "Open Sound Settings"
+        ),
+        Fault(
+            error: .unsupportedLocale,
+            language: "eu-ES",
+            text: "Apple Speech does not know this language. Whisper Base does.",
+            button: "Download"
+        ),
+        Fault(
+            error: .unsupportedLocale,
+            language: "zu-ZA",
+            text: "Vetro does not know this speech language. Choose a different one.",
+            button: "Choose Language"
+        ),
+        Fault(
+            error: .onDeviceAssetUnavailable,
+            text: "Speech is not ready on this Mac. Wait a moment.",
+            button: "Try Again"
+        ),
+        Fault(error: .analyzerFailed("raw"), text: "Vetro stopped listening because of a fault.", button: "Talk Again")
+    ]
+
+    private func makeMac(
+        _ backend: FakeDictationBackend, listening: DesktopPreferences.Listening = .conversation
+    ) throws -> HostSessionController {
+        let mac = try suite.makeMac()
+        let options = mac.ask.services.preferences
+        options.speech.openInput = { _ in backend }
+        options.speech.language.availability = { _ in .missing("en-GB") }
+        options.speech.language.backend = backend
+        (options.language, options.listening) = ("en-GB", listening)
+        return mac
+    }
+
+    @Test(
+        "A failure closes the microphone and shows one text with one button [control:desktop-voice-fault]",
+        arguments: faults, [DesktopPreferences.Listening.conversation, .tap]
+    )
+    func fault(_ fault: Fault, listening: DesktopPreferences.Listening) async throws {
+        let backend = FakeDictationBackend()
+        let mac = try makeMac(backend, listening: listening)
+        mac.ask.services.preferences.language = fault.language
+        mac.ask.services.preferences.microphones.available = { fault.microphones }
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.endTalk() }
+        backend.setStartError(fault.error)
+        await desktop.pressMicrophone(on: mac)
+        try await suite.waitUntil { desktop.talk.notice != nil }
+        let line = try #require(desktop.noticeLine(on: mac))
+        #expect(line.text.hasPrefix(fault.text), "\(line.text)")
+        #expect(line.ways.map(\.title) == [fault.button])
+        #expect(!desktop.isListening && backend.openedMicrophoneCount == 0)
+        #expect(!line.text.contains("raw") && !line.text.contains("→"))
+    }
+
+    @Test("Turn On and Talk listens at once when the speech file is there [control:desktop-voice-first]")
+    func turnOnReady() async throws {
+        let backend = FakeDictationBackend()
+        let mac = try makeMac(backend)
+        mac.ask.services.preferences.speech.language.availability = { .ready($0.identifier(.bcp47)) }
+        let desktop = mac.ask.services.desktop
+        defer { desktop.endTalk() }
+        #expect(!mac.ask.isOn)
+        await desktop.turnOnAndTalk(on: mac)
+        try await suite.waitUntil { desktop.talk.ear.phase == .listening }
+        #expect(mac.ask.isOn && desktop.talk.notice == nil)
+        #expect(backend.assets.state.withLock { $0.downloads.isEmpty })
+    }
+
+    @Test("Turning Ask on gets a missing speech file, and nothing listens until a click [control:desktop-voice-file]")
+    func turnOnMissing() async throws {
+        let backend = FakeDictationBackend()
+        let mac = try makeMac(backend)
+        let desktop = mac.ask.services.desktop
+        let assets = backend.assets
+        defer { desktop.endTalk() }
+        await desktop.turnOnAndTalk(on: mac)
+        try await suite.waitUntil { assets.state.withLock { $0.downloads == ["en-GB"] } }
+        let callback = assets.state.withLock(\.progress)
+        let progress = try #require(callback)
+        progress(40)
+        var line = try #require(desktop.noticeLine(on: mac))
+        #expect(line.text == "Getting English (United Kingdom) speech from Apple. You can type in the meantime.")
+        #expect(line.percent == 40 && line.ways == [.cancelSpeechFile])
+
+        await desktop.take(.cancelSpeechFile, on: mac)
+        line = try #require(desktop.noticeLine(on: mac))
+        #expect(line.ways.map(\.title) == ["Download"] && line.percent == nil)
+        assets.finish()
+
+        assets.state.withLock { $0.failure = .onDeviceAssetUnavailable }
+        await desktop.take(.speechFile("Download"), on: mac)
+        try await suite.waitUntil { assets.state.withLock { $0.downloads.count == 2 } }
+        assets.finish()
+        try await suite.waitUntil { desktop.noticeLine(on: mac)?.ways.map(\.title) == ["Try Again"] }
+        #expect(desktop.noticeLine(on: mac)?.text.hasSuffix("did not arrive. Check the network.") == true)
+
+        assets.state.withLock { $0.failure = nil }
+        await desktop.take(.speechFile("Try Again"), on: mac)
+        try await suite.waitUntil { assets.state.withLock { $0.downloads.count == 3 } }
+        assets.finish()
+        try await suite.waitUntil { desktop.noticeLine(on: mac)?.text == "Ready." }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(backend.totalStarts == 0 && !desktop.isListening)
+
+        await desktop.take(.talk("Talk"), on: mac)
+        try await suite.waitUntil { desktop.talk.ear.phase == .listening }
+        #expect(desktop.talk.notice == nil && backend.openedMicrophoneCount == 1)
+    }
+
+    @Test("Turning Ask on in Settings gets the file and opens no microphone [control:desktop-voice-settings]")
+    func turnOnInSettings() async throws {
+        let backend = FakeDictationBackend()
+        let mac = try makeMac(backend)
+        await mac.ask.services.desktop.turnOn(on: mac)
+        #expect(mac.ask.isOn && mac.ask.services.desktop.talk.notice == nil)
+        try await suite.waitUntil { backend.assets.state.withLock { $0.downloads == ["en-GB"] } }
+        backend.assets.finish()
+        try await suite.waitUntil { mac.ask.services.preferences.speech.language.status == .ready("en-GB") }
+        #expect(backend.totalStarts == 0)
+    }
+
+    @Test("While macOS asks, Vetro says it, and the answer starts one microphone [control:desktop-voice-question]")
+    func question() async throws {
+        let mac = try makeMac(FakeDictationBackend(), listening: .hold)
+        let question = MicrophoneQuestion()
+        mac.ask.services.preferences.speech.openInput = { _ in question }
+        mac.ask.services.preferences.microphones.access = { question.access }
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.draft.clear() }
+        await desktop.pressMicrophone(on: mac)
+        try await suite.waitUntil { question.isShown }
+        #expect(desktop.stage == .asking)
+        #expect(DesktopTalk.Stage.asking.title == "macOS asks for the microphone. Click Allow.")
+        await desktop.releaseMicrophone()
+        #expect(desktop.draft.isRecording)
+        question.allow()
+        try await suite.waitUntil { desktop.draft.phase == .listening }
+        #expect(question.backend.openedMicrophoneCount == 1)
+        await desktop.releaseMicrophone()
+        try await suite.waitUntil { !desktop.draft.isRecording }
+    }
+}
+
+final class MicrophoneQuestion: DictationInput {
+    let backend = FakeDictationBackend()
+    private let state = Mutex<(answered: Bool, waiting: CheckedContinuation<Void, Never>?)>((false, nil))
+
+    var access: DesktopMicrophones.Access { state.withLock { $0.answered } ? .allowed : .notAsked }
+    var isShown: Bool { state.withLock { $0.waiting != nil } }
+
+    func allow() {
+        state.withLock { state -> CheckedContinuation<Void, Never>? in
+            state.answered = true
+            defer { state.waiting = nil }
+            return state.waiting
+        }?.resume()
+    }
+
+    func requestMicrophonePermission() async -> DictationPermissionStatus {
+        if access == .notAsked {
+            await withCheckedContinuation { waiting in state.withLock { $0.waiting = waiting } }
+        }
+        return .granted
+    }
+
+    func startSession(
+        locale: Locale, isStillAuthorized: @escaping @MainActor @Sendable () -> Bool
+    ) async throws(DictationBackendError) -> any DictationTranscribingSession {
+        try await backend.startSession(locale: locale, isStillAuthorized: isStillAuthorized)
+    }
+}

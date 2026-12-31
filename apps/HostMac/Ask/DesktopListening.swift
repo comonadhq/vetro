@@ -7,7 +7,7 @@ import Foundation
 
 extension DesktopTalk {
     enum Stage: Equatable {
-        case off, starting, held, listening, hearing, thinking, review, acting, speaking
+        case off, starting, asking, held, listening, hearing, thinking, review, acting, speaking
     }
 }
 
@@ -169,6 +169,10 @@ extension DesktopAsk {
         commands.start(
             with: backend,
             locale: mac.ask.services.preferences.locale,
+            ended: { [weak self, weak mac] _ in
+                guard let self, let mac else { return }
+                self.fail(self.commands.failure, on: mac)
+            },
             transcript: { [weak self, weak mac] words, final in
                 guard let self, let mac, self.commandID == scope else { return "" }
                 if !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,

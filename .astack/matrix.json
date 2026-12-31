@@ -694,6 +694,7 @@
     "apps/HostMacTests/DesktopButtonLabelsTests.swift",
     "apps/HostMacTests/DesktopOpenMicrophoneTests.swift",
     "apps/HostMacTests/DesktopTargetTests.swift",
+    "apps/HostMacTests/DesktopVoiceFaultTests.swift",
     "apps/HostMacTests/HostSetupLookTests.swift"
   ],
   "links": [
@@ -5496,6 +5497,16 @@
         "desktop-target-follows",
         "desktop-target-off",
         "desktop-target-return"
+      ]
+    },
+    {
+      "criterion": "TALK-11",
+      "controls": [
+        "desktop-voice-fault",
+        "desktop-voice-first",
+        "desktop-voice-file",
+        "desktop-voice-settings",
+        "desktop-voice-question"
       ]
     },
     {

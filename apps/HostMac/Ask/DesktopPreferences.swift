@@ -68,6 +68,7 @@ final class DesktopPreferences {
     var continuePlan: Bool { didSet { save(continuePlan, "continue") } }
     let speech: DesktopSpeech
     let activity: DesktopActivity
+    @ObservationIgnored var microphones: DesktopMicrophones
     var recordTimings: Bool {
         didSet {
             save(recordTimings, "timings")
@@ -85,6 +86,7 @@ final class DesktopPreferences {
         func key(_ name: String) -> String { defaults?.string(forKey: base + name) ?? "" }
         speech = DesktopSpeech(defaults)
         activity = DesktopActivity(defaults)
+        microphones = defaults == nil ? .sample : .live
         idleBar = IdleBar(rawValue: key("idleBar")) ?? .open
         language = key("language")
         voice = key("voice")
@@ -141,30 +143,6 @@ final class DesktopPreferences {
 
     func synthesizer() -> any AnswerSpeech {
         makeVoice(voice, Float(speed), locale)
-    }
-}
-
-struct DictationMicrophone: Identifiable, Sendable {
-    let id: String
-    let name: String
-    let device: AudioDeviceID
-    var isPhone = false
-
-    var title: String { isPhone ? "\(name) · iPhone microphone" : name }
-
-    static func isPhone(_ transport: UInt32?) -> Bool {
-        transport == kAudioDeviceTransportTypeContinuityCaptureWired
-            || transport == kAudioDeviceTransportTypeContinuityCaptureWireless
-    }
-
-    static var available: [Self] {
-        guard let devices = try? AudioHardwareSystem.shared.devices else { return [] }
-        return devices.compactMap { device in
-            guard let channels = try? device.inputStreamConfiguration,
-                  channels.contains(where: { $0.mNumberChannels > 0 }),
-                  let uid = try? device.uid, let name = try? device.name else { return nil }
-            return Self(id: uid, name: name, device: device.id, isPhone: isPhone(try? device.transportType))
-        }
     }
 }
 
