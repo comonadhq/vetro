@@ -38,6 +38,7 @@ guard let context = CGContext(
 ) else {
     fatalError("no picture")
 }
+
 context.translateBy(x: 0, y: size.height * scale)
 context.scaleBy(x: scale, y: -scale)
 context.setFillColor(color(0xF4F3EF))
@@ -81,9 +82,11 @@ NSAttributedString(string: "Drag Vetro to Applications", attributes: [
 guard let picture = context.makeImage() else {
     fatalError("no picture")
 }
+
 let bitmap = NSBitmapImageRep(cgImage: picture)
 bitmap.size = size
 guard let png = bitmap.representation(using: .png, properties: [:]) else {
     fatalError("no picture")
 }
+
 try png.write(to: output)
