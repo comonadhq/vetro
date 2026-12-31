@@ -96,13 +96,14 @@ struct ApprovalsPane: View {
     private func alertRow(_ line: String) -> some View {
         let isReady = route == .ready
         return KitRow(
-            glyph: KitRowGlyph(systemImage: "bell.badge.fill", tint: isReady ? .red : .gray),
+            glyph: KitRowGlyph(systemImage: "bell.badge.fill", tint: isReady ? .blue : .gray),
             title: "Alert My Phone",
             subtitle: isReady && controller.alerts.isOn ? Self.otherSwitch : line
         ) {
             if isReady {
                 Toggle("Alert My Phone", isOn: Binding(get: { controller.alerts.isOn }, set: controller.turnAlerts))
                     .labelsHidden()
+                    .toggleStyle(.switch)
             }
         }
         .home(.phoneAlerts)

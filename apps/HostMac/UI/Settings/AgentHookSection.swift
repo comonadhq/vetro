@@ -118,6 +118,13 @@ struct AgentHookSheet: View {
     let change: AgentHookChange
 
     @State private var isChoosingFolder = false
+    @State private var sendsAlerts: Bool
+
+    init(controller: HostSessionController, change: AgentHookChange) {
+        self.controller = controller
+        self.change = change
+        _sendsAlerts = State(initialValue: controller.alerts.isOn)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -150,12 +157,9 @@ struct AgentHookSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if controller.alerts.services.sender.route == .ready {
-                Toggle(
-                    "Alert my phone when Vetro is closed there",
-                    isOn: Binding(get: { controller.alerts.isOn }, set: controller.turnAlerts)
-                )
-                .toggleStyle(.switch)
-                .controlSize(.small)
+                Toggle("Alert my phone when Vetro is closed there", isOn: $sendsAlerts)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
             }
             Text("Start a new session of Claude Code after this change.")
                 .kitType(.note)
@@ -165,7 +169,7 @@ struct AgentHookSheet: View {
                 Button("Cancel") { controller.leaveAgentHookSetup() }
                     .buttonStyle(.kit())
                     .keyboardShortcut(.cancelAction)
-                Button("Turn On") { controller.turnOnAgentHook(change) }
+                Button("Turn On") { controller.turnOnAgentHook(change, alertsPhone: sendsAlerts) }
                     .buttonStyle(.kit(.consent))
             }
         }
