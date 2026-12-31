@@ -44,6 +44,12 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 
 `UnaskedStep.swift` in `Sources/AskEngine` holds the rule for controls and menus. `DesktopApproval.swift` holds the rule for the other steps.
 
+## The language that Vetro hears
+
+- In English, the first example is “Open Notes”. It is one step with one yes.
+- In a different language, one line says the limit: names of buttons, menus and switches work, and opening apps and moving windows needs English. The button **Switch to English** changes the language.
+- The examples then use verbs of that language that Ask knows. `SpokenExamples` holds them, and a test finds a control with each one.
+
 ## Your yes
 
 - The copper button is always **Do It**, at the same place. The title of the card says what it does.
@@ -221,6 +227,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 - Given Return while the Ask bar has the keyboard, then one press approves one card, 0.7 seconds after it came. A held key, a second fast press, a text field and a program approve nothing [criterion:TALK-14].
 - Given a finished step that Vetro can take back, then its row has the button **Undo**. A later step with nothing to take back has no button for the earlier one [criterion:TALK-15].
 - Given Ask turned off, then the card shows the nine facts before **Turn On and Talk**. Given the setup, then the key ⌃⇧Space stays off until one click [criterion:TALK-16].
+- Given a speech language, then each example of Vetro finds its step in that language [criterion:TALK-19].
 
 ## Controls
 
@@ -256,6 +263,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-14 | `desktop-return-twice`, `desktop-return-held`, `desktop-return-place`, `desktop-return-rest`, `desktop-return-card` | `apps/HostMacTests/DesktopReturnTests.swift` |
 | TALK-15 | `desktop-undo-button`, `desktop-undo-row`, `desktop-undo-hand` | `apps/HostMacTests/DesktopUndoButtonTests.swift` |
 | TALK-16 | `desktop-turn-on`, `desktop-setup-guide` | `apps/HostMacTests/DesktopAskGalleryTests.swift` |
+| TALK-19 | `voice-examples-english`, `voice-examples-limit`, `voice-examples-work` | `apps/HostMacTests/SpokenExamplesTests.swift` |
 
 ## Measurements
 

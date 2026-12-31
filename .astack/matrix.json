@@ -700,6 +700,7 @@
     "apps/HostMacTests/DesktopReturnTests.swift",
     "apps/HostMacTests/DesktopUndoButtonTests.swift",
     "apps/HostMacTests/DesktopAskGalleryTests.swift",
+    "apps/HostMacTests/SpokenExamplesTests.swift",
     "apps/HostMacTests/HostSetupLookTests.swift"
   ],
   "links": [
@@ -5561,6 +5562,14 @@
       "controls": [
         "desktop-turn-on",
         "desktop-setup-guide"
+      ]
+    },
+    {
+      "criterion": "TALK-19",
+      "controls": [
+        "voice-examples-english",
+        "voice-examples-limit",
+        "voice-examples-work"
       ]
     },
     {
