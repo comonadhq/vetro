@@ -131,21 +131,26 @@ struct SystemMacPromptFinder: MacPromptFinding {
             window.alpha > 0 && min(window.size.width, window.size.height) >= smallestSide
                 && window.program.hasPrefix(sealedFolder) && !window.program.contains("/../")
         }
-        for owner in owners {
-            let own = visible.filter { window in
-                owner.bundles.contains { window.program.contains($0) } && isFromApple(window.owner)
+        let matches: [(window: ShownWindow, owner: Owner)] = visible.compactMap { window in
+            guard let owner = owners.first(where: { owner in
+                owner.bundles.contains { window.program.contains($0) }
+            }), isFromApple(window.owner) else {
+                return nil
             }
-            if let top = own.first {
-                return OpenMacPrompt(
-                    prompt: owner.prompt,
-                    window: top.number,
-                    ownerPID: top.owner,
-                    frame: top.frame,
-                    supportsRemoteDialogAction: owner.supportsRemoteDialogAction
-                )
-            }
+            return (window, owner)
         }
-        return nil
+        guard let top = matches.first(where: {
+            $0.owner.prompt == .password || $0.owner.prompt == .touchID || $0.owner.supportsRemoteDialogAction
+        }) ?? matches.first else {
+            return nil
+        }
+        return OpenMacPrompt(
+            prompt: top.owner.prompt,
+            window: top.window.number,
+            ownerPID: top.window.owner,
+            frame: top.window.frame,
+            supportsRemoteDialogAction: top.owner.supportsRemoteDialogAction
+        )
     }
 
     static func shownWindows() -> [ShownWindow] {

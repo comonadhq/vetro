@@ -147,12 +147,12 @@ struct HostMacPromptTests {
         #expect(approval == nil)
     }
 
-    @Test("Finder selects frontmost Z-order window rather than highest window number")
+    @Test("Finder selects frontmost Z-order window across owners while keeping banner-only lower priority")
     func finderSelectsFrontmostZOrderWindow() {
         let front = ShownWindow(
             number: 10,
             owner: 41,
-            program: "/System/Library/CoreServices/AuthorizationPromptService.app/Contents/MacOS/Program",
+            program: "/System/Library/CoreServices/CoreLocationAgent.app/Contents/MacOS/Program",
             alpha: 1,
             size: CGSize(width: 300, height: 180)
         )
@@ -164,7 +164,17 @@ struct HostMacPromptTests {
             size: CGSize(width: 300, height: 180)
         )
         let found = SystemMacPromptFinder.openPrompt(among: [front, behind]) { _ in true }
-        #expect(found?.window == 10 && found?.ownerPID == 41)
+        #expect(found?.window == 10 && found?.ownerPID == 41 && found?.prompt == .question)
+
+        let banner = ShownWindow(
+            number: 5,
+            owner: 40,
+            program: "/System/Library/CoreServices/UserNotificationCenter.app/Contents/MacOS/Program",
+            alpha: 1,
+            size: CGSize(width: 300, height: 180)
+        )
+        let beneathBanner = SystemMacPromptFinder.openPrompt(among: [banner, front, behind]) { _ in true }
+        #expect(beneathBanner?.window == 10 && beneathBanner?.ownerPID == 41)
     }
 
     @Test("Inspector stops after successful AXPress, enforces window bounds, and blocks occluded points")
