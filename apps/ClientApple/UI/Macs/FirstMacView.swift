@@ -115,7 +115,6 @@ struct LocalNetworkOffCard: View {
             .accessibilityElement(children: .combine)
             AppSettingsRow()
         }
-        .accessibilityIdentifier("localNetwork.off")
     }
 }
 
@@ -163,6 +162,7 @@ struct MacSetupCard: View {
                 .fontWeight(.semibold)
                 .foregroundStyle(palette.textPrimary.color)
                 .textSelection(.enabled)
+                .accessibilityLabel(Text("Web address \(Self.downloadAddress)"))
             Text(isSent ? "Sent. Open it on your Mac." : "Needs macOS 27.")
                 .foregroundStyle(palette.textSecondary.color)
             SendToMacButton(address: Self.downloadAddress, onEnd: onSent)

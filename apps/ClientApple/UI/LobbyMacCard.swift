@@ -12,9 +12,17 @@ struct LobbyMacCard: View {
     let onOpenTailnetSignIn: (TailnetSignInSheet) -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
-            macAndWindows
-            AwayCardView(store: store, host: host, onOpenSignIn: onOpenTailnetSignIn)
+        TailnetStallScope(phase: store.tailnetReach(for: host)) { isStalled, onRetry in
+            VStack(spacing: 12) {
+                macAndWindows
+                AwayCardView(
+                    store: store,
+                    host: host,
+                    isStalled: isStalled,
+                    onRetry: onRetry,
+                    onOpenSignIn: onOpenTailnetSignIn
+                )
+            }
         }
     }
 

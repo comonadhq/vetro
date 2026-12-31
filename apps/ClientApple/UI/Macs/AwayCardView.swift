@@ -7,6 +7,8 @@ struct AwayCardView: View {
     let store: WorkspaceStore
     let host: PairedHostRecord
     var showsHelp = true
+    var isStalled = false
+    var onRetry: () -> Void = {}
     let onOpenSignIn: (TailnetSignInSheet) -> Void
 
     var body: some View {
@@ -23,7 +25,6 @@ struct AwayCardView: View {
                     .accessibilityIdentifier("away.remind")
                 KitActionRow(title: "Try Anyway") { store.openMac(host) }
             }
-            .accessibilityIdentifier("away.card")
         case .back:
             KitCard {
                 KitRow(
@@ -35,9 +36,15 @@ struct AwayCardView: View {
                 KitActionRow(title: "Set Up") { store.openAwayPage(of: host) }
                 KitActionRow(title: "Not Now") { store.setAwayWish(.closed, for: host) }
             }
-            .accessibilityIdentifier("away.back")
         case let .help(reach) where showsHelp:
-            ReachHelpCard(store: store, reach: reach, host: host, onOpenSignIn: onOpenSignIn)
+            ReachHelpCard(
+                store: store,
+                reach: reach,
+                host: host,
+                isStalled: isStalled,
+                onRetry: onRetry,
+                onOpenSignIn: onOpenSignIn
+            )
         case .help, nil:
             EmptyView()
         }
@@ -62,7 +69,6 @@ struct DeviceReachCard: View {
                 KitActionRow(title: "Show Me How") { store.openAwayPage(of: host) }
                 KitActionRow(title: "Not Now", action: store.closeAwayOffer)
             }
-            .accessibilityIdentifier("away.offer")
         }
     }
 }
@@ -71,20 +77,20 @@ private struct ReachHelpCard: View {
     let store: WorkspaceStore
     let reach: TailnetReach
     let host: PairedHostRecord
+    var isStalled = false
+    var onRetry: () -> Void = {}
     let onOpenSignIn: (TailnetSignInSheet) -> Void
 
     var body: some View {
-        TailnetStallScope(phase: reach) { isStalled, onRetry in
-            if let card = TailnetJoinCard(reach: reach, hostName: host.hostName, isStalled: isStalled),
-               card.action != nil {
-                TailnetActionScope(
-                    store: store,
-                    retryHost: host,
-                    onRetry: onRetry,
-                    onOpenSignIn: onOpenSignIn
-                ) { perform in
-                    TailnetJoinCardContent(card: card, onAction: perform)
-                }
+        if let card = TailnetJoinCard(reach: reach, hostName: host.hostName, isStalled: isStalled),
+           card.action != nil {
+            TailnetActionScope(
+                store: store,
+                retryHost: host,
+                onRetry: onRetry,
+                onOpenSignIn: onOpenSignIn
+            ) { perform in
+                TailnetJoinCardContent(card: card, onAction: perform)
             }
         }
     }

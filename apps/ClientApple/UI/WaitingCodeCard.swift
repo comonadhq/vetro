@@ -19,6 +19,5 @@ struct WaitingCodeCard: View {
                 }
             }
         }
-        .accessibilityIdentifier("pairing.waiting")
     }
 }
