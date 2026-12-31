@@ -208,6 +208,7 @@ def package_run(name, bundle, signer, *options, folder=None):
     shutil.copy(entitlements, copy / "apps/HostMac")
     for script in ("package-host-dmg.sh", "parse-release-version.sh", "check-host-profile.py"):
         shutil.copy(root / "scripts" / script, copy / "scripts")
+    shutil.copytree(root / "scripts/dmg", copy / "scripts/dmg")
     changed = copy / "scripts/check-host-profile.py"
     changed.write_text(changed.read_text().replace("f27b44d5ae32ff2d83af54447e74ae5b985bd61f", release_sha1))
     (copy / "scripts/package-host-notices.py").write_text(

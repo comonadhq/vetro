@@ -9,6 +9,8 @@ for script in \
   "$REPO_ROOT/scripts/parse-release-version.sh" \
   "$REPO_ROOT/scripts/package-host-dmg.sh" \
   "$REPO_ROOT/scripts/package-host-notices.py" \
+  "$REPO_ROOT/scripts/dmg/make-image.sh" \
+  "$REPO_ROOT/scripts/dmg/verify-layout.sh" \
   "$REPO_ROOT/scripts/generate-host-appcast.sh" \
   "$REPO_ROOT/scripts/publish-host-appcast-branch.sh" \
   "$REPO_ROOT/scripts/generate-homebrew-cask.sh"; do
@@ -137,6 +139,7 @@ test -f "$TMP_OUT/VetroHost-0.2.0-beta.1.zip.sha256"
 hdiutil attach "$TMP_OUT/VetroHost-0.2.0-beta.1.dmg" -mountpoint "$MOUNT_POINT" -nobrowse -readonly -quiet
 test -d "$MOUNT_POINT/VetroHost.app"
 test -L "$MOUNT_POINT/Applications"
+"$REPO_ROOT/scripts/dmg/verify-layout.sh" "$MOUNT_POINT"
 test -f "$MOUNT_POINT/THIRD-PARTY-NOTICES.txt"
 test -f "$MOUNT_POINT/VetroHost.app/Contents/Resources/Assets.car"
 test -f "$MOUNT_POINT/VetroHost.app/Contents/Resources/AppIcon.icns"
