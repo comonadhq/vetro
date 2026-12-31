@@ -46,6 +46,14 @@ extension DesktopTarget.Block {
         } else { .noWindow }
     }
 
+    var endsListening: Bool {
+        switch self {
+        case .noWindow, .question: false
+        case .askOff, .session, .screenLocked, .passwordField, .viewOnly, .sharingStopped, .screenAccess,
+             .accessibility, .oneApp, .protected, .excluded: true
+        }
+    }
+
     var text: String {
         switch self {
         case .askOff: "Ask is off on this Mac."

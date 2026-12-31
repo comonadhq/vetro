@@ -5507,6 +5507,7 @@
         "desktop-target-off",
         "desktop-target-return",
         "desktop-hold-release",
+        "desktop-target-ends",
         "desktop-mic-wish"
       ]
     },

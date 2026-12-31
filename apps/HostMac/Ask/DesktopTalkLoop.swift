@@ -69,6 +69,11 @@ extension DesktopAsk {
             talk.forgetAll()
             return true
         }
+        if case let .blocked(block) = target(on: mac), block.endsListening {
+            endTalk(halts: false)
+            talk.notice = .blocked(block)
+            return true
+        }
         if readingAnswer {
             talk.lastHeard = .now
             if speech?.isSpeaking == false { stopSpeaking() }

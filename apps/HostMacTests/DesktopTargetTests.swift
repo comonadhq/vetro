@@ -94,21 +94,45 @@ struct DesktopTargetTests {
         #expect(desktop.talk.notice == nil)
     }
 
-    @Test(
-        "The microphone still turns off while a window that Vetro cannot use is in front [control:desktop-target-off]"
-    )
-    func offInTerminal() async throws {
+    @Test("With no window in front, listening waits, and a click turns it off [control:desktop-target-off]")
+    func offWithNoWindow() async throws {
         let mac = try suite.makeMac()
         mac.turnAsk(true)
         let desktop = mac.ask.services.desktop
         defer { desktop.endTalk() }
         desktop.beginTalk(on: mac) { _ in FakeDictationBackend() }
         try await suite.waitUntil { desktop.talk.ear.phase == .listening }
-        suite.front.front = try front("Terminal", "com.apple.Terminal")
-        try await suite.waitUntil { desktop.talk.notice == .blocked(.protected("Terminal")) }
+        suite.front.front = nil
+        try await suite.waitUntil { desktop.talk.notice == .blocked(.noWindow) }
         #expect(desktop.talk.isOn && desktop.stage == .held && !desktop.talk.ear.isRecording)
         await desktop.pressMicrophone(on: mac)
         #expect(!desktop.talk.isOn && desktop.talk.notice == nil)
+    }
+
+    @Test(
+        "An app that Vetro must skip ends listening, and only a click starts it again [control:desktop-target-ends]",
+        arguments: [Place.terminal, .settings, .excluded]
+    )
+    func endsInSkippedApp(_ place: Place) async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let letter = suite.front.front
+        let desktop = mac.ask.services.desktop
+        defer { desktop.endTalk() }
+        let backend = FakeDictationBackend()
+        desktop.beginTalk(on: mac) { _ in backend }
+        try await suite.waitUntil { desktop.talk.ear.phase == .listening }
+        switch place {
+        case .terminal: suite.front.front = try front("Terminal", "com.apple.Terminal")
+        case .settings: suite.front.front = try front("System Settings", "com.apple.systempreferences")
+        default: mac.ask.services.preferences.blocked = ["com.example.letter": "Letter"]
+        }
+        try await suite.waitUntil { !desktop.talk.ear.isRecording && desktop.talk.notice != nil }
+        #expect(desktop.talk.notice?.text == place.expected.text)
+        (suite.front.front, mac.ask.services.preferences.blocked) = (letter, [:])
+        _ = desktop.refreshDraft(on: mac)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(desktop.talk.notice == .ready && !desktop.isListening && backend.totalStarts == 1)
     }
 
     enum GivingUp: CaseIterable { case fold, close, stop }
