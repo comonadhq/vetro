@@ -272,6 +272,7 @@ private extension DesktopAskView {
             }
         case .looking, .acting:
             ProgressView(desktop.phase == .looking ? "Looking at controls…" : "Applying step…")
+            AskQuestionNotice(mac: mac)
         case let .menus(matches):
             let guided = mac.ask.services.preferences.guideOnly(matches.app.bundleID.value)
             DesktopMenuResults(matches: matches, readOnly: guided || mac.ask.services.assistant.showOnly) { row in
@@ -393,7 +394,7 @@ private extension DesktopAskView {
                         Button("Find Page Controls") {
                             work = Task { await desktop.findPageControls(on: mac) }
                         }
-                        .buttonStyle(.kit(.prominent))
+                        .buttonStyle(.kit(.consent))
                         .accessibilityIdentifier("desktopAsk.findPage")
                     }
                     .padding(12)

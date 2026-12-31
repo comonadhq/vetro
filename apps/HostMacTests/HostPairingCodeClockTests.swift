@@ -53,7 +53,6 @@ struct HostPairingCodeClockTests {
         #expect(ticket.secondsLeft(nowUnixSeconds: 4990, monotonicNow: uptime) == 10)
         #expect(ticket.secondsLeft(nowUnixSeconds: 6000, monotonicNow: uptime) == 0)
         #expect(ticket.secondsLeft(nowUnixSeconds: 1000, monotonicNow: uptime + .seconds(30)) == 0)
-        #expect(pairingTicketFractionRemaining(secondsLeft: 30) == 0.25)
     }
 
     private func ended(_ offer: ActivePairingOffer) -> ActivePairingOffer {

@@ -23,10 +23,10 @@ enum RemoteAccessFixture: View {
 
     var windowHeight: CGFloat {
         switch self {
-        case .signedIn: 1090
+        case .signedIn: 620
         case .signedOut: 560
-        case .expiring: 1160
-        case .cloudflareSignedIn: 840
+        case .expiring: 700
+        case .cloudflareSignedIn: 760
         }
     }
 
@@ -102,6 +102,8 @@ enum RemoteAccessFixture: View {
             clock: { now }
         )
         host.isHosting = true
+        settings.setHasStoredSignIn(true)
+        host.tailscaleRoute = try .tailnet(TailnetRoute(magicDNSName: "studio-mac-vetro.tail1a2b3.ts.net"))
         host.remoteSetup.nodeState = .running(node)
         host.remoteSetup.status = status
         host.pairedPeers = [

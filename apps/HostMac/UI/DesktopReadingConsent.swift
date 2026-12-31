@@ -24,7 +24,9 @@ struct DesktopReadingConsent: View {
                 title: title,
                 detail: "The result stays on this Mac until you dismiss it or change windows."
             )
-            if request.scanFailed {
+            if let line = mac.askScreenLine {
+                AskScreenNotice(mac: mac, line: line)
+            } else if request.scanFailed {
                 Label(
                     "Vetro couldn’t scan this window. Try Read Visible Text.",
                     systemImage: "exclamationmark.triangle"
@@ -97,7 +99,7 @@ struct DesktopReadingConsent: View {
         VStack(alignment: .leading, spacing: 3) {
             Label(label, systemImage: icon).font(.headline).padding(.leading, 8).padding(.bottom, 3)
             if options.isEmpty {
-                Text("Allow Screen Recording in Privacy & Security to scan an image.")
+                Text("Allow Vetro for Mac in \(HostFunction.screenRecording.title) to scan an image.")
                     .font(.callout).foregroundStyle(palette.textSecondary.color).padding(.leading, 8)
             }
             ForEach(options, id: \.self) { option in

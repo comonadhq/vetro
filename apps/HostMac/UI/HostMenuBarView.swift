@@ -18,14 +18,18 @@ struct HostMenuBarView: View {
                 gestureShortcutWarningBanner
             }
             PairingApprovalCard(approvals: controller.pendingPairingApprovals, controller: controller)
-            sessionCard
-            Button {
-                controller.ask.services.panel.show(controller)
-            } label: {
-                Label("Ask Vetro on This Mac", systemImage: "sparkle.magnifyingglass")
+            if showsControls {
+                sessionCard
             }
-            .buttonStyle(.kit())
-            .accessibilityIdentifier("host.desktopAsk")
+            if showsControls || controller.ask.isOn {
+                Button {
+                    controller.ask.services.panel.show(controller)
+                } label: {
+                    Label("Ask Vetro on This Mac", systemImage: "sparkle.magnifyingglass")
+                }
+                .buttonStyle(.kit())
+                .accessibilityIdentifier("host.desktopAsk")
+            }
             if controller.ask.isOn, controller.ask.services.assistant.updates.available != nil {
                 Button { openSettings(HostSettingsRoute(.screenSteps)) } label: {
                     Label("Model Update Available", systemImage: "arrow.down.circle.fill")
@@ -41,14 +45,29 @@ struct HostMenuBarView: View {
         .modifier(VetroOptics())
     }
 
+    private var showsControls: Bool {
+        guard case .loaded(count: 0) = controller.shownDevices else {
+            return true
+        }
+        return controller.activeSessionID != nil
+    }
+
+    private var setupStep: HostSetupStep? {
+        controller.setupPage?.step
+    }
+
     private var statusHeader: some View {
         VStack(alignment: .leading, spacing: 8) {
             HostConnectStatusView(
                 controller: controller,
                 lifecycleStore: lifecycleStore,
-                stepsOnThisScreen: [.pairDevice],
                 openRoute: openSettings
             )
+            if let setupStep, controller.connectStatus(needsLoginItemApproval: false).step == .continueSetup {
+                Text("Step \(setupStep.rawValue) of \(HostSetupStep.allCases.count). \(setupStep.title)")
+                    .font(.subheadline)
+                    .foregroundStyle(palette.textSecondary.color)
+            }
             if let errorMessage = controller.lastErrorMessage {
                 Text(errorMessage)
                     .font(.caption)
@@ -118,13 +137,20 @@ struct HostMenuBarView: View {
 
     private var actions: some View {
         HStack(spacing: 8) {
-            if controller.sharing.wish != .notSet {
+            if controller.sharing.setup.isOpen {
+                if controller.connectStatus(needsLoginItemApproval: false).step != .continueSetup {
+                    Button(HostConnectStep.continueSetup.title) {
+                        controller.sharing.setup.services.showWindow()
+                    }
+                    .buttonStyle(.kit())
+                }
+            } else if controller.shownDevices != .loaded(count: 0) {
                 Button {
                     openSettings(.pairDevice)
                 } label: {
                     Label("Pair Device", systemImage: "qrcode")
                 }
-                .buttonStyle(.kit(.prominent))
+                .buttonStyle(.kit())
             }
             Button {
                 openSettings(.remoteAccess)

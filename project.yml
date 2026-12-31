@@ -396,8 +396,9 @@ targets:
         LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
         LSUIElement: true
         NSMicrophoneUsageDescription: "Vetro uses the microphone to turn your spoken request into editable text on this Mac."
+        NSScreenCaptureUsageDescription: "Vetro for Mac shows this screen on the iPhone or iPad that you pair."
         NSDownloadsFolderUsageDescription: "Vetro for Mac saves files and photos from your iPhone or iPad in Downloads."
-        NSLocalNetworkUsageDescription: "Vetro for Mac advertises local network pairing and encrypted remote control sessions."
+        NSLocalNetworkUsageDescription: "Vetro for Mac uses your Wi-Fi so that your iPhone or iPad can find this Mac and connect to it."
         NSBonjourServices:
           - _vetro._udp
         SUEnableAutomaticChecks: true

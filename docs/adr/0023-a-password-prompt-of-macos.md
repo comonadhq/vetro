@@ -42,6 +42,8 @@ The message says what macOS asks and that the answer is on the Mac. Ask and a fo
 
 > Amended 2026-12-30: On `.password` and `.touchID` prompts, the Client banner offers biometric password fill once the Host prompt field is ready. Direct typing, pointer taps, and Client-to-Host text paste stay open. On `.permission` and `.question` dialogs, the Host watches for open dialogs even with no open Session. The Host sends a sealed `CloudAlert` push to opted-in paired devices and sends a `MacPromptApproval` card inside the Session. `Allow` needs fresh `PairingBiometrics` on iPhone or iPad. `SystemMacPromptInspector` checks the live Apple-signed window ID and PID right before clicking through Accessibility or Virtual HID (`HostMousePort` and `HostKeyboardPort`). Ask and followed jobs stay excluded through `ProtectedApps.ownAnswers`.
 
+> Amended 2026-12-31: the Host sends no approval card for a question of macOS that names Vetro for Mac. Ask and a followed job never press its buttons. The words of the Mac thus never ask a person on the phone to give Vetro a permission. A phone with control can still tap on the picture of the Mac.
+
 ### D3. A typed password at a prompt waits for the probe
 
 This version types nothing there. The function starts only when the probe shows that one path works, with `CGEvent` or with the virtual keyboard.

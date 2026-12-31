@@ -15,6 +15,7 @@ final class DesktopTalk {
         case missed(String)
         case unavailable
         case notByHand
+        case noPicture
 
         var text: String {
             switch self {
@@ -22,6 +23,7 @@ final class DesktopTalk {
             case let .question(question): question.text
             case let .missed(reason): reason
             case .unavailable: "Bring a window to the front that Vetro can use."
+            case .noPicture: "macOS gave Vetro no picture of this window."
             case .notByHand: "Another program sent that click. Use the mouse, the trackpad or the keyboard of this Mac."
             }
         }
@@ -242,6 +244,10 @@ final class DesktopTalk {
 
     func isRested(at now: ContinuousClock.Instant = .now) -> Bool {
         changedAt.duration(to: now) >= Self.rest
+    }
+
+    func forgetPicture() {
+        if notice == .noPicture { notice = nil }
     }
 
     var hasNews: Bool {

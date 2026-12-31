@@ -27,6 +27,19 @@ struct OpenMacPrompt: Equatable, Sendable {
 
 protocol MacPromptFinding: Sendable {
     func openPrompt() -> OpenMacPrompt?
+    func screenQuestions() -> Set<Int>
+}
+
+extension OpenMacPrompt {
+    var canAskAboutTheScreen: Bool {
+        prompt == .question && !supportsRemoteDialogAction
+    }
+}
+
+extension MacPromptFinding {
+    func screenQuestions() -> Set<Int> {
+        Set([openPrompt()].compactMap(\.self).filter(\.canAskAboutTheScreen).map(\.window))
+    }
 }
 
 struct ShownWindow: Equatable, Sendable {
@@ -126,31 +139,37 @@ struct SystemMacPromptFinder: MacPromptFinding {
         Self.openPrompt(among: Self.shownWindows(), isFromApple: AppleProgram.isSigned)
     }
 
+    func screenQuestions() -> Set<Int> {
+        let open = Self.prompts(among: Self.shownWindows(), isFromApple: AppleProgram.isSigned)
+        return Set(open.filter(\.canAskAboutTheScreen).map(\.window))
+    }
+
     static func openPrompt(among windows: [ShownWindow], isFromApple: (pid_t) -> Bool) -> OpenMacPrompt? {
+        let open = prompts(among: windows, isFromApple: isFromApple)
+        return open.first {
+            $0.prompt == .password || $0.prompt == .touchID || $0.supportsRemoteDialogAction
+        } ?? open.first
+    }
+
+    static func prompts(among windows: [ShownWindow], isFromApple: (pid_t) -> Bool) -> [OpenMacPrompt] {
         let visible = windows.filter { window in
             window.alpha > 0 && min(window.size.width, window.size.height) >= smallestSide
                 && window.program.hasPrefix(sealedFolder) && !window.program.contains("/../")
         }
-        let matches: [(window: ShownWindow, owner: Owner)] = visible.compactMap { window in
+        return visible.compactMap { window in
             guard let owner = owners.first(where: { owner in
                 owner.bundles.contains { window.program.contains($0) }
             }), isFromApple(window.owner) else {
                 return nil
             }
-            return (window, owner)
+            return OpenMacPrompt(
+                prompt: owner.prompt,
+                window: window.number,
+                ownerPID: window.owner,
+                frame: window.frame,
+                supportsRemoteDialogAction: owner.supportsRemoteDialogAction
+            )
         }
-        guard let top = matches.first(where: {
-            $0.owner.prompt == .password || $0.owner.prompt == .touchID || $0.owner.supportsRemoteDialogAction
-        }) ?? matches.first else {
-            return nil
-        }
-        return OpenMacPrompt(
-            prompt: top.owner.prompt,
-            window: top.window.number,
-            ownerPID: top.window.owner,
-            frame: top.window.frame,
-            supportsRemoteDialogAction: top.owner.supportsRemoteDialogAction
-        )
     }
 
     static func shownWindows() -> [ShownWindow] {

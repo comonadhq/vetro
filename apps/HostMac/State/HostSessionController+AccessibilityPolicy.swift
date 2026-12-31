@@ -220,7 +220,7 @@ extension HostSessionController {
 
     func sendAuthorizedWelcomeAndSurface(
         displays: [DisplayDescriptor],
-        initialOutcome: SurfaceOutcome,
+        initialOutcome: SurfaceOutcome?,
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async -> Bool? {
@@ -263,8 +263,10 @@ extension HostSessionController {
                 )
                 try await host.sendFrame(disabledFrame, forSession: sessionID)
             }
-            let surfacePayload = try ControlMessage.surfaceChanged(initialOutcome).encode()
-            try await host.sendFrame(WireFrame(channel: .control, payload: surfacePayload), forSession: sessionID)
+            if let initialOutcome {
+                let surfacePayload = try ControlMessage.surfaceChanged(initialOutcome).encode()
+                try await host.sendFrame(WireFrame(channel: .control, payload: surfacePayload), forSession: sessionID)
+            }
             return welcomeInputEnabled
         } catch {
             await handleWelcomeFailure(error, for: sessionID, on: host)

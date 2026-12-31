@@ -111,6 +111,8 @@ struct VetroHostSmokeTests {
         )
         #expect(liveCounts == StoreEvaluationCounts(identity: 1, tailnet: 1, peers: 1, revokes: 1, cloudflare: 1))
         #expect(liveController.identityStore != nil)
+        #expect(AskScreen.owner.mac === liveController)
+        #expect(liveController.sharing.screenServices.check != nil)
         #expect((liveController.peerStore as? KeychainPeerStore) === livePeerStore)
         #expect((liveController.revokeMarkStore as? HostRevokeMarks) === liveRevokeStore)
         #expect(liveController.hostPublicKey == nil)

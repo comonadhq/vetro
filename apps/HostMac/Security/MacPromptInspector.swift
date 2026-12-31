@@ -138,7 +138,7 @@ final class SystemMacPromptInspector: MacPromptInspecting {
         texts: [String],
         buttons: [PromptButtonCandidate]
     ) -> InspectedMacPrompt? {
-        guard open.supportsRemoteDialogAction,
+        guard open.supportsRemoteDialogAction, !OwnNames.areIn(texts),
               let selection = selectButtons(from: buttons)
         else { return nil }
         let cleanedTexts = deduplicatedNonEmpty(texts)

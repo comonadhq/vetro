@@ -44,7 +44,7 @@ _Avoid_: Raw endpoint, socket route
 _Code_: `TransportRoute`
 
 **Way**:
-The name that a person sees for a Transport Route. The Client and the Host take the order and the words from one type. No text calls a way LAN, Local Network or Cloudflare Tunnel.
+The name that a person sees for a Transport Route. The Client and the Host take the order and the words from one type. In the apps, no way has the name LAN, Local Network or Cloudflare Tunnel. The row Cloudflare Tunnel in the Mac settings names the setup.
 _Avoid_: Raw route name in UI text
 _Code_: `MacWay`
 
@@ -131,6 +131,11 @@ _Code_: `EntitlementMode`
 The Host power assertions that keep the Mac and its display awake while one authenticated Session is active. Each end of the Session releases them.
 _Avoid_: Global wake lock, sleep timer toggle
 _Code_: `HostSessionHold`
+
+**Awake Hold**:
+The choice of the owner that keeps the Mac awake between Sessions while it has power. It needs Sharing and a paired Client.
+_Avoid_: Caffeinate, no-sleep mode
+_Code_: `HostAwakeHold`
 
 **Care Preview**:
 The Session-scoped cleanup or app-removal snapshot issued by the Host before confirmation. Only the newest preview can be confirmed, and only its listed items can be removed.

@@ -421,16 +421,10 @@ fi
 
 ditto -c -k --sequesterRsrc --keepParent "$STAGED_APP" "$STAGED_ZIP"
 
-STAGE_DIR="$WORK_DIR/dmg-root"
-mkdir -p "$STAGE_DIR"
-ditto "$STAGED_APP" "$STAGE_DIR/VetroHost.app"
-cp "$STAGED_APP/Contents/Resources/THIRD-PARTY-NOTICES.txt" "$STAGE_DIR/THIRD-PARTY-NOTICES.txt"
-ln -s /Applications "$STAGE_DIR/Applications"
-
-diskutil image create from \
-  --format UDZO \
-  --volumeName "Vetro for Mac" \
-  "$STAGE_DIR" \
+"$REPO_ROOT/scripts/dmg/make-image.sh" \
+  "$STAGED_APP" \
+  "$STAGED_APP/Contents/Resources/THIRD-PARTY-NOTICES.txt" \
+  "Vetro for Mac" \
   "$STAGED_DMG"
 
 if [ "$UNSIGNED" -eq 0 ]; then

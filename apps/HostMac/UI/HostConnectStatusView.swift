@@ -18,15 +18,24 @@ struct HostConnectStatusView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: KitMetrics.tileGap) {
                 KitGlyphTile(systemImage: status.systemImage, tint: status.tint, size: 30)
-                Text(status.line)
-                    .font(.headline)
-                    .foregroundStyle(palette.textPrimary.color)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(status.line)
+                        .font(.headline)
+                        .foregroundStyle(palette.textPrimary.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let detail = status.detail {
+                        Text(detail)
+                            .font(.subheadline)
+                            .foregroundStyle(palette.textSecondary.color)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
             }
             if let step = status.step, !stepsOnThisScreen.contains(step) {
                 Button(step.title) { perform(step) }
                     .buttonStyle(.kit(.prominent))
+                    .disabled(controller.isChecking(for: step))
             }
         }
         .accessibilityElement(children: .contain)
@@ -47,13 +56,21 @@ struct HostConnectStatusView: View {
             await refresh()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            Task { await refresh() }
+            Task {
+                await refresh()
+                await controller.askAgainForTheLocalNetwork()
+            }
         }
     }
 
     private func refresh() async {
         lifecycleStore.refreshLaunchAtStartupStatus()
         await controller.recheckPermissions()
+    }
+
+    private func signIn(with action: RemoteSetupAction) {
+        openRoute(HostSettingsRoute(.tailscaleAccount))
+        Task { await controller.performRemoteSetupAction(action) }
     }
 
     private func perform(_ step: HostConnectStep) {
@@ -66,19 +83,19 @@ struct HostConnectStatusView: View {
             isAskingToStartAgain = true
         case .pairDevice:
             openRoute(.pairDevice)
-        case .openSetup:
-            openRoute(.remoteAccess)
-        case .openNetworkSettings, .openScreenRecording, .openAccessibility, .openLoginItems:
-            controller.openSystemSettings(for: step)
-        }
-    }
-}
-
-extension HostSessionController {
-    func openSystemSettings(for step: HostConnectStep) {
-        requestPermission(for: step)
-        if let settingsURL = step.settingsURL.flatMap(URL.init(string:)) {
-            openURL(settingsURL)
+        case .continueSetup:
+            controller.sharing.setup.services.showWindow()
+        case .renewTailscale:
+            signIn(with: .renew)
+        case .retryTailscale:
+            signIn(with: .retry)
+        case .signInToTailscaleAgain:
+            signIn(with: .signInAgain)
+        case .openAdminConsole:
+            Task { await controller.performRemoteSetupAction(.openAdminConsole) }
+        case .openNetworkSettings, .openLocalNetwork, .allowScreenRecording, .openScreenRecording, .checkScreen,
+             .askForScreenAgain, .restartVetro, .openAccessibility, .openLoginItems:
+            controller.takePermissionStep(step)
         }
     }
 }
@@ -93,16 +110,18 @@ struct MissingPermissionCard: View {
                     HStack(alignment: .top, spacing: KitMetrics.tileGap) {
                         KitGlyphTile(systemImage: status.systemImage, tint: status.tint, size: 30)
                         VStack(alignment: .leading, spacing: 10) {
-                            Text(status.line)
-                                .foregroundStyle(palette.textPrimary.color)
-                                .fixedSize(horizontal: false, vertical: true)
-                            if step == .openScreenRecording, controller.sharing.hasAskedForScreenRecording {
-                                Text("If you allowed it, quit Vetro and open it again.")
-                                    .foregroundStyle(palette.textSecondary.color)
-                                    .fixedSize(horizontal: false, vertical: true)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(status.line)
+                                    .foregroundStyle(palette.textPrimary.color)
+                                if let detail = status.detail {
+                                    Text(detail)
+                                        .foregroundStyle(palette.textSecondary.color)
+                                }
                             }
-                            Button(step.title) { controller.openSystemSettings(for: step) }
-                                .buttonStyle(.kit(.prominent))
+                            .fixedSize(horizontal: false, vertical: true)
+                            Button(step.title) { controller.takePermissionStep(step) }
+                                .buttonStyle(.kit())
+                                .disabled(controller.isChecking(for: step))
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -111,12 +130,7 @@ struct MissingPermissionCard: View {
                 .accessibilityIdentifier("host.missingPermission")
             }
         }
-        .task {
-            await controller.recheckPermissions()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            Task { await controller.recheckPermissions() }
-        }
+        .watchesPermissions(of: controller)
     }
 }
 

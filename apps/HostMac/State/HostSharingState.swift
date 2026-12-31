@@ -69,16 +69,31 @@ struct HostSharingState {
     var devices = PairedDeviceList.unread
     var isStarting = false
     var hasNetwork = true
-    var hasAskedForScreenRecording = false
+    var localNetwork = HostLocalNetwork.unknown
     var sessionEndAction: SessionEndAction
     var startsWithBlackScreens: Bool
+    var staysAwake: Bool
+    var hasOfferedToStayAwake: Bool
+    var setup: HostSetupState
+    var screen = HostScreenAccess.notChecked
+    var screenCheck = HostScreenCheck.idle
+    var screenCheckTurn: UInt64 = 0
+    var screenServices = HostScreenServices()
 
     init(settings: HostSharingSettings) {
         self.settings = settings
         wish = settings.wish
         sessionEndAction = settings.sessionEndAction
         startsWithBlackScreens = settings.startsWithBlackScreens
+        staysAwake = settings.staysAwake
+        hasOfferedToStayAwake = settings.hasOfferedToStayAwake
+        setup = HostSetupState(settings: settings)
     }
+}
+
+enum HostReturnPlace: String, Equatable, Sendable {
+    case pairDevice
+    case permissions
 }
 
 struct HostSharingSettings: Sendable {
@@ -87,15 +102,19 @@ struct HostSharingSettings: Sendable {
     static let isTunnelOffKey = "uk.co.comonad.vetro.host.cloudflare.isTunnelOff"
     static let sessionEndActionKey = "uk.co.comonad.vetro.host.sessionEnd.action"
     static let startsWithBlackScreensKey = "uk.co.comonad.vetro.host.blackScreens.startsWithSession"
-    static let returnsToPairDeviceKey = "uk.co.comonad.vetro.host.pairDevice.returnsAtLaunch"
+    static let returnPlaceKey = "uk.co.comonad.vetro.host.returnPlaceAtLaunch"
+    static let setupProgressKey = "uk.co.comonad.vetro.host.setup.progress"
+    static let skippedPermissionsKey = "uk.co.comonad.vetro.host.setup.skippedPermissions"
+    static let screenAnswerKey = "uk.co.comonad.vetro.host.screenRecording.answer"
+    static let isScreenCheckDueKey = "uk.co.comonad.vetro.host.screenRecording.isCheckDue"
+    static let hasAskedForScreenKey = "uk.co.comonad.vetro.host.screenRecording.hasAsked"
+    static let staysAwakeKey = "uk.co.comonad.vetro.host.staysAwake.isWanted"
+    static let hasOfferedToStayAwakeKey = "uk.co.comonad.vetro.host.staysAwake.hasOffered"
 
     private struct Values {
-        var wish = SharingWish.notSet
-        var isViewOnly = false
-        var isTunnelOff = false
-        var returnsToPairDevice = false
-        var sessionEndAction = SessionEndAction.nothing
-        var startsWithBlackScreens = false
+        var texts: [String: String] = [:]
+        var flags: Set<String> = []
+        var lists: [String: [String]] = [:]
     }
 
     private final class Memory: Sendable {
@@ -118,116 +137,166 @@ struct HostSharingSettings: Sendable {
     }
 
     static func inMemory(wish: SharingWish = .notSet) -> Self {
-        let memory = Memory()
-        memory.values.withLock { $0.wish = wish }
-        return Self(memory: memory)
+        let settings = Self(memory: Memory())
+        settings.setWish(wish)
+        return settings
     }
 
     var wish: SharingWish {
-        switch storage {
-        case let .userDefaults(defaults):
-            defaults.string(forKey: Self.wishKey).flatMap(SharingWish.init(rawValue:)) ?? .notSet
-        case let .inMemory(memory):
-            memory.values.withLock { $0.wish }
-        }
+        text(Self.wishKey).flatMap(SharingWish.init(rawValue:)) ?? .notSet
     }
 
     func setWish(_ wish: SharingWish) {
-        switch storage {
-        case let .userDefaults(defaults):
-            defaults.set(wish.rawValue, forKey: Self.wishKey)
-        case let .inMemory(memory):
-            memory.values.withLock { $0.wish = wish }
-        }
+        save(wish.rawValue, Self.wishKey)
     }
 
     var isTunnelOff: Bool {
-        switch storage {
-        case let .userDefaults(defaults):
-            defaults.bool(forKey: Self.isTunnelOffKey)
-        case let .inMemory(memory):
-            memory.values.withLock { $0.isTunnelOff }
-        }
+        flag(Self.isTunnelOffKey)
     }
 
     func setIsTunnelOff(_ isTunnelOff: Bool) {
-        switch storage {
-        case let .userDefaults(defaults):
-            defaults.set(isTunnelOff, forKey: Self.isTunnelOffKey)
-        case let .inMemory(memory):
-            memory.values.withLock { $0.isTunnelOff = isTunnelOff }
-        }
+        save(isTunnelOff, Self.isTunnelOffKey)
     }
 
     var sessionEndAction: SessionEndAction {
-        switch storage {
-        case let .userDefaults(defaults):
-            defaults.string(forKey: Self.sessionEndActionKey).flatMap(SessionEndAction.init(rawValue:)) ?? .nothing
-        case let .inMemory(memory):
-            memory.values.withLock { $0.sessionEndAction }
-        }
+        text(Self.sessionEndActionKey).flatMap(SessionEndAction.init(rawValue:)) ?? .nothing
     }
 
     func setSessionEndAction(_ action: SessionEndAction) {
-        switch storage {
-        case let .userDefaults(defaults):
-            defaults.set(action.rawValue, forKey: Self.sessionEndActionKey)
-        case let .inMemory(memory):
-            memory.values.withLock { $0.sessionEndAction = action }
-        }
+        save(action.rawValue, Self.sessionEndActionKey)
     }
 
     var startsWithBlackScreens: Bool {
-        switch storage {
-        case let .userDefaults(defaults):
-            defaults.bool(forKey: Self.startsWithBlackScreensKey)
-        case let .inMemory(memory):
-            memory.values.withLock { $0.startsWithBlackScreens }
-        }
+        flag(Self.startsWithBlackScreensKey)
     }
 
     func setStartsWithBlackScreens(_ isOn: Bool) {
-        switch storage {
-        case let .userDefaults(defaults):
-            defaults.set(isOn, forKey: Self.startsWithBlackScreensKey)
-        case let .inMemory(memory):
-            memory.values.withLock { $0.startsWithBlackScreens = isOn }
-        }
+        save(isOn, Self.startsWithBlackScreensKey)
     }
 
-    var returnsToPairDevice: Bool {
-        switch storage {
-        case let .userDefaults(defaults):
-            defaults.bool(forKey: Self.returnsToPairDeviceKey)
-        case let .inMemory(memory):
-            memory.values.withLock { $0.returnsToPairDevice }
-        }
+    var returnPlace: HostReturnPlace? {
+        text(Self.returnPlaceKey).flatMap(HostReturnPlace.init(rawValue:))
     }
 
-    func setReturnsToPairDevice(_ returnsToPairDevice: Bool) {
-        switch storage {
-        case let .userDefaults(defaults):
-            defaults.set(returnsToPairDevice, forKey: Self.returnsToPairDeviceKey)
-        case let .inMemory(memory):
-            memory.values.withLock { $0.returnsToPairDevice = returnsToPairDevice }
-        }
+    func setReturnPlace(_ place: HostReturnPlace?) {
+        save(place?.rawValue, Self.returnPlaceKey)
     }
 
     var isViewOnly: Bool {
-        switch storage {
-        case let .userDefaults(defaults):
-            defaults.bool(forKey: Self.isViewOnlyKey)
-        case let .inMemory(memory):
-            memory.values.withLock { $0.isViewOnly }
-        }
+        flag(Self.isViewOnlyKey)
     }
 
     func setIsViewOnly(_ isViewOnly: Bool) {
+        save(isViewOnly, Self.isViewOnlyKey)
+    }
+
+    var setupProgress: HostSetupProgress? {
+        text(Self.setupProgressKey).flatMap(HostSetupProgress.init(rawValue:))
+    }
+
+    func setSetupProgress(_ progress: HostSetupProgress) {
+        save(progress.rawValue, Self.setupProgressKey)
+    }
+
+    var skippedPermissions: Set<HostPermission> {
+        Set(list(Self.skippedPermissionsKey).compactMap(HostPermission.init(rawValue:)))
+    }
+
+    func setSkippedPermissions(_ permissions: Set<HostPermission>) {
+        save(permissions.map(\.rawValue).sorted(), Self.skippedPermissionsKey)
+    }
+
+    var hasAskedForScreen: Bool {
+        flag(Self.hasAskedForScreenKey)
+    }
+
+    func setHasAskedForScreen(_ hasAsked: Bool) {
+        save(hasAsked, Self.hasAskedForScreenKey)
+    }
+
+    var isScreenCheckDue: Bool {
+        flag(Self.isScreenCheckDueKey)
+    }
+
+    func setIsScreenCheckDue(_ isDue: Bool) {
+        save(isDue, Self.isScreenCheckDueKey)
+    }
+
+    var screenAnswer: SavedScreenAnswer? {
+        text(Self.screenAnswerKey)
+            .flatMap { try? JSONDecoder().decode(SavedScreenAnswer.self, from: Data($0.utf8)) }
+    }
+
+    func setScreenAnswer(_ answer: SavedScreenAnswer?) {
+        let text = answer.flatMap { try? JSONEncoder().encode($0) }.flatMap { String(bytes: $0, encoding: .utf8) }
+        save(text, Self.screenAnswerKey)
+    }
+
+    var staysAwake: Bool {
+        flag(Self.staysAwakeKey)
+    }
+
+    func setStaysAwake(_ staysAwake: Bool) {
+        save(staysAwake, Self.staysAwakeKey)
+    }
+
+    var hasOfferedToStayAwake: Bool {
+        flag(Self.hasOfferedToStayAwakeKey)
+    }
+
+    func setHasOfferedToStayAwake(_ hasOffered: Bool) {
+        save(hasOffered, Self.hasOfferedToStayAwakeKey)
+    }
+}
+
+private extension HostSharingSettings {
+    func text(_ key: String) -> String? {
+        switch storage {
+        case let .userDefaults(defaults): defaults.string(forKey: key)
+        case let .inMemory(memory): memory.values.withLock { $0.texts[key] }
+        }
+    }
+
+    func save(_ text: String?, _ key: String) {
+        switch storage {
+        case let .userDefaults(defaults): defaults.set(text, forKey: key)
+        case let .inMemory(memory): memory.values.withLock { $0.texts[key] = text }
+        }
+    }
+
+    func flag(_ key: String) -> Bool {
+        switch storage {
+        case let .userDefaults(defaults): defaults.bool(forKey: key)
+        case let .inMemory(memory): memory.values.withLock { $0.flags.contains(key) }
+        }
+    }
+
+    func save(_ flag: Bool, _ key: String) {
         switch storage {
         case let .userDefaults(defaults):
-            defaults.set(isViewOnly, forKey: Self.isViewOnlyKey)
+            defaults.set(flag, forKey: key)
         case let .inMemory(memory):
-            memory.values.withLock { $0.isViewOnly = isViewOnly }
+            memory.values.withLock { values in
+                if flag {
+                    values.flags.insert(key)
+                } else {
+                    values.flags.remove(key)
+                }
+            }
+        }
+    }
+
+    func list(_ key: String) -> [String] {
+        switch storage {
+        case let .userDefaults(defaults): defaults.stringArray(forKey: key) ?? []
+        case let .inMemory(memory): memory.values.withLock { $0.lists[key] ?? [] }
+        }
+    }
+
+    func save(_ list: [String], _ key: String) {
+        switch storage {
+        case let .userDefaults(defaults): defaults.set(list, forKey: key)
+        case let .inMemory(memory): memory.values.withLock { $0.lists[key] = list }
         }
     }
 }

@@ -57,6 +57,7 @@ extension HostSessionController {
             return
         }
         guard isOn else {
+            surfaceState.owesBlackScreens = false
             surfaceState.blackScreensWish = nil
             blackScreens.turnOff()
             blackScreens.answers.run { [weak self] in await self?.publishBlackScreens(sessionID: sessionID) }
@@ -76,6 +77,7 @@ extension HostSessionController {
             if let refusal = await self.turnOnBlackScreens(wish, sessionID: sessionID) {
                 await self.refuseBlackScreens(refusal, requestID: requestID, sessionID: sessionID, on: host)
             } else {
+                self.surfaceState.owesBlackScreens = false
                 await self.publishBlackScreens(sessionID: sessionID)
             }
         }

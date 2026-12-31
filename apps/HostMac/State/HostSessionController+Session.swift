@@ -7,9 +7,13 @@ import NetworkAdapters
 import RateControl
 
 extension HostSessionController {
-    func installServerCallbacks(on _: HostQuicServer) async {
+    func installServerCallbacks(on activeServer: HostQuicServer) async {
         guard let arbiter = sessionArbiter else {
             return
+        }
+        let epoch = hostingEpoch
+        await activeServer.setLocalNetworkHandler { [weak self] news in
+            Task { @MainActor in self?.noteLocalNetwork(news, epoch: epoch) }
         }
         await arbiter.setManualSASVerifier { [weak self] request in
             guard let self else {
@@ -305,18 +309,18 @@ extension HostSessionController {
         guard await prepareAccessibilityForHello(sessionID: sessionID) else {
             return
         }
-        let displays = await listAdvertisedDisplays(for: sessionID) ?? []
         let features = await host.negotiatedFeatures(for: sessionID)
         guard isHosting, activeSessionID == sessionID else {
             return
         }
         await showMacCursor(features?.contains(.macCursorChoice) != true)
         let welcomeGate = WelcomeFrameGate()
-        let initialOutcome = await startInitialSurfaceForSession(
+        let start = startFirstPicture(
             sessionID: sessionID,
             codec: hello.supportsHEVC ? .hevc : .h264,
             welcomeGate: welcomeGate
         )
+        let first = await firstPicture(from: start, sessionID: sessionID)
         guard await prepareAccessibilityForHello(sessionID: sessionID) else {
             return
         }
@@ -330,8 +334,8 @@ extension HostSessionController {
         await finishInlineRevokedTransfer(from: syncResult, notifyClient: false)
         guard syncResult.inputEnabled != nil, isHosting, activeSessionID == sessionID,
               let welcomeInputEnabled = await sendAuthorizedWelcomeAndSurface(
-                  displays: displays,
-                  initialOutcome: initialOutcome,
+                  displays: first?.displays ?? [],
+                  initialOutcome: first?.outcome,
                   sessionID: sessionID,
                   on: host
               ), isHosting, activeSessionID == sessionID else {
@@ -347,7 +351,7 @@ extension HostSessionController {
         await sendInitialPasswordFillStateIfNegotiated(sessionID: sessionID, on: host)
         await publishInputBlockIfChanged(sessionID: sessionID, on: host)
         await followNewAddresses(sessionID: sessionID, on: host)
-        startWithBlackScreens(sessionID: sessionID, on: host)
+        finishFirstPicture(first, from: start, sessionID: sessionID, on: host)
         await watchInputBlock(sessionID: sessionID, on: host)
         await runDeferredDisplayCheckIfNeeded()
     }

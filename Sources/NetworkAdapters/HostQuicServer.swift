@@ -47,9 +47,10 @@ public actor HostQuicServer {
 
     private let listenerID = UUID()
     private let ownsArbiter: Bool
-    private var listener: NWListener?
+    var listener: NWListener?
     var releases = ListenerReleases()
-    private var listeningPort: UInt16?
+    var listeningPort: UInt16?
+    var localNetworkHandler: (@Sendable (LocalNetworkNews) -> Void)?
     var isStopped = false
     var serverEpoch: UInt64 = 0
     private var nextServerEpoch: UInt64 = 0

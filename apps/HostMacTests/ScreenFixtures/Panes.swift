@@ -16,6 +16,7 @@ enum PaneFixture: View {
     case approvalsAgentUnreadable
     case permissions
     case permissionsSomeApps
+    case permissionsScreenRefused
     case permissionsShortcutWarning
 
     var body: some View {
@@ -28,7 +29,7 @@ enum PaneFixture: View {
         case .devices: .devices
         case .approvals, .approvalsWaiting, .approvalsAgentOn, .approvalsAgentPaused,
              .approvalsAgentUnreadable: .approvals
-        case .permissions, .permissionsSomeApps, .permissionsShortcutWarning: .permissions
+        case .permissions, .permissionsSomeApps, .permissionsScreenRefused, .permissionsShortcutWarning: .permissions
         }
     }
 
@@ -64,9 +65,9 @@ enum PaneFixture: View {
             let host = makeRemoteSetupHost(hostTailnet: nil)
             host.agentHook.problem = .settingsNotReadable
             return host
-        case .permissions:
+        case .permissions, .permissionsScreenRefused:
             let host = makeRemoteSetupHost(hostTailnet: nil)
-            host.screenRecordingPermission = .allowed
+            host.sharing.screen = self == .permissionsScreenRefused ? .refused : .works(.sample)
             host.accessibilityPermission = .allowed
             host.gestureShortcutCheckResult = .allMatching
             return host
@@ -75,7 +76,7 @@ enum PaneFixture: View {
                 hostTailnet: nil,
                 accessibilityChecker: MutableAccessibilityChecker(trusted: true, chosenApps: ["com.apple.finder"])
             )
-            host.screenRecordingPermission = .allowed
+            host.sharing.screen = .works(.sample)
             host.accessibilityPermission = .someApps
             host.gestureShortcutCheckResult = .allMatching
             return host
@@ -94,7 +95,7 @@ enum PaneFixture: View {
                     )
                 )
             )
-            host.screenRecordingPermission = .allowed
+            host.sharing.screen = .works(.sample)
             host.accessibilityPermission = .allowed
             host.recheckGestureShortcuts()
             return host

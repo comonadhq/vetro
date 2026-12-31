@@ -75,7 +75,7 @@ extension HostSessionController {
 
     func finishPairingOffer(after session: AuthenticatedPeerSession) {
         if session.wasNewlyPaired {
-            sharing.settings.setReturnsToPairDevice(false)
+            endReturnToPairDevice()
         }
         let showsTheEnd = activePairingOffer != nil || sharing.setupWork.contains(.pairing)
         let hasPaired = hasPairedNewDevice || session.wasNewlyPaired && showsTheEnd

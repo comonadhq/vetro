@@ -112,6 +112,7 @@ extension HostSessionController {
                 }
                 surfaceState.activeWindowEntry = entry
                 forgetPointerNotice()
+                noteScreenWorked()
                 if let outcome = try? SurfaceOutcome(
                     requestID: activation.requestID,
                     surfaceRevision: receipt.token.revision,
@@ -132,6 +133,9 @@ extension HostSessionController {
         streamID: UUID,
         on host: HostSessionArbiter
     ) async {
+        if error == .screenRecordingPermissionDenied {
+            noteScreenRefused()
+        }
         let streamAlreadyCleared = surfaceState.activeWindowStreamID != streamID
         if surfaceState.activeWindowStreamID == streamID {
             surfaceState.activeWindowStreamID = nil
@@ -344,6 +348,7 @@ extension HostSessionController {
                     return .failure(.encoderInvalidated)
                 }
                 forgetPointerNotice()
+                noteScreenWorked()
                 return .success(receipt)
             } catch {
                 let isCurrentStream = isHosting
@@ -379,9 +384,7 @@ extension HostSessionController {
             return .failure(.userStopped)
         }
         if error == .screenRecordingPermissionDenied {
-            if isCurrentStream {
-                screenRecordingPermission = .notAllowed
-            }
+            noteScreenRefused()
             return .failure(.screenRecordingPermissionDenied)
         }
         if isCurrentStream, case .hiddenProcessNotListed = error {
