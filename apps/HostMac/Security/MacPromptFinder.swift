@@ -1,3 +1,4 @@
+import AccessibilityReader
 import AppKit
 import CoreGraphics
 import CoreProtocol
@@ -134,7 +135,7 @@ struct SystemMacPromptFinder: MacPromptFinding {
             let own = visible.filter { window in
                 owner.bundles.contains { window.program.contains($0) } && isFromApple(window.owner)
             }
-            if let top = own.max(by: { $0.number < $1.number }) {
+            if let top = own.first {
                 return OpenMacPrompt(
                     prompt: owner.prompt,
                     window: top.number,
@@ -147,7 +148,7 @@ struct SystemMacPromptFinder: MacPromptFinding {
         return nil
     }
 
-    private static func shownWindows() -> [ShownWindow] {
+    static func shownWindows() -> [ShownWindow] {
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []
         return windows.compactMap { window in
@@ -162,6 +163,30 @@ struct SystemMacPromptFinder: MacPromptFinding {
             let alpha = window[kCGWindowAlpha as String] as? Double ?? 1
             return ShownWindow(number: number, owner: owner, program: program, alpha: alpha, frame: frame)
         }
+    }
+
+    static func isPointUnoccluded(
+        at point: CGPoint,
+        in open: OpenMacPrompt,
+        among windows: [ShownWindow]
+    ) -> Bool {
+        for window in windows {
+            if window.number == open.window {
+                return window.owner == open.ownerPID && window.frame.contains(point)
+            }
+            if window.alpha > 0, window.owner != open.ownerPID, window.frame.contains(point) {
+                return false
+            }
+        }
+        return false
+    }
+
+    static func isCoordinateClickTargetUnoccluded(at point: CGPoint, for open: OpenMacPrompt) -> Bool {
+        guard isPointUnoccluded(at: point, in: open, among: shownWindows()),
+              let hit = try? SystemAccessibilityPort().element(at: point) else {
+            return false
+        }
+        return hit.processID == open.ownerPID
     }
 
     private static func program(of owner: pid_t) -> String? {

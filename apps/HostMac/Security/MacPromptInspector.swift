@@ -72,20 +72,21 @@ final class SystemMacPromptInspector: MacPromptInspecting {
 
     private let virtualMouse: (any VirtualMousePort)?
     private let windowReader: @Sendable (OpenMacPrompt) -> MacPromptWindowSnapshot?
-    private let warpCursor: @Sendable (CGPoint) -> Void
+    private let coordinateClickGuard: @Sendable (CGPoint, OpenMacPrompt) -> Bool
     private let cgClick: @Sendable (CGPoint) -> Bool
     private let settleDuration: Duration
 
     init(
         virtualMouse: (any VirtualMousePort)? = nil,
         windowReader: (@Sendable (OpenMacPrompt) -> MacPromptWindowSnapshot?)? = nil,
-        warpCursor: @escaping @Sendable (CGPoint) -> Void = { CGWarpMouseCursorPosition($0) },
+        coordinateClickGuard: @escaping @Sendable (CGPoint, OpenMacPrompt) -> Bool =
+            SystemMacPromptFinder.isCoordinateClickTargetUnoccluded,
         cgClick: @escaping @Sendable (CGPoint) -> Bool = SystemMacPromptInspector.postCGEventClick,
         settleDuration: Duration = SystemMacPromptInspector.defaultSettleDuration
     ) {
         self.virtualMouse = virtualMouse
         self.windowReader = windowReader ?? SystemMacPromptInspector.readVerifiedWindowSnapshot
-        self.warpCursor = warpCursor
+        self.coordinateClickGuard = coordinateClickGuard
         self.cgClick = cgClick
         self.settleDuration = settleDuration
     }
@@ -104,19 +105,29 @@ final class SystemMacPromptInspector: MacPromptInspecting {
     ) async -> ApprovalEnd {
         var didActivate = false
         if let end = await attemptStep(decision, on: inspected, liveState: liveState, didActivate: &didActivate, {
-            $0.press()
+            $0.node.press()
         }) {
             return end
         }
+        guard !didActivate else {
+            return .failed
+        }
         if virtualMouse != nil,
            let end = await attemptStep(decision, on: inspected, liveState: liveState, didActivate: &didActivate, {
-               guard let center = Self.buttonCenter($0.candidate.frame) else { return false }
+               guard let center = Self.verifiedClickCenter(for: $0.node.candidate.frame, in: $0.open),
+                     self.coordinateClickGuard(center, $0.open)
+               else { return false }
                return await self.clickViaVirtualMouse(at: center)
            }) {
             return end
         }
+        guard !didActivate else {
+            return .failed
+        }
         let final = await attemptStep(decision, on: inspected, liveState: liveState, didActivate: &didActivate) {
-            guard let center = Self.buttonCenter($0.candidate.frame) else { return false }
+            guard let center = Self.verifiedClickCenter(for: $0.node.candidate.frame, in: $0.open),
+                  self.coordinateClickGuard(center, $0.open)
+            else { return false }
             return self.cgClick(center)
         }
         return final ?? .failed
@@ -155,8 +166,13 @@ final class SystemMacPromptInspector: MacPromptInspecting {
         )
     }
 
+    private struct LiveButtonTarget {
+        let node: MacPromptButtonNode
+        let open: OpenMacPrompt
+    }
+
     private enum LiveButtonCheck {
-        case ready(MacPromptButtonNode)
+        case ready(LiveButtonTarget)
         case finish(ApprovalEnd)
     }
 
@@ -170,11 +186,11 @@ final class SystemMacPromptInspector: MacPromptInspecting {
         on inspected: InspectedMacPrompt,
         liveState: @Sendable () async -> MacPromptLiveState,
         didActivate: inout Bool,
-        _ activate: (MacPromptButtonNode) async -> Bool
+        _ activate: (LiveButtonTarget) async -> Bool
     ) async -> ApprovalEnd? {
         switch await resolveLiveButton(decision, expected: inspected, liveState: liveState, closedIsDone: didActivate) {
-        case let .ready(node):
-            guard await activate(node) else { return nil }
+        case let .ready(target):
+            guard await activate(target) else { return nil }
             didActivate = true
             return await awaitDismissal(expected: inspected, liveState: liveState)
         case let .finish(end):
@@ -195,19 +211,18 @@ final class SystemMacPromptInspector: MacPromptInspecting {
         }
         guard let snapshot = windowReader(currentOpen),
               let rechecked = Self.buildApproval(
-                  open: currentOpen,
-                  texts: snapshot.texts,
-                  buttons: snapshot.buttons.map(\.candidate)
+                  open: currentOpen, texts: snapshot.texts, buttons: snapshot.buttons.map(\.candidate)
               ),
               Self.matchesInspectedContent(inspected, rechecked)
         else { return .finish(.changed) }
         let targetTitle = decision == .approved ? rechecked.allowButtonTitle : rechecked.denyButtonTitle
         let matchingNodes = snapshot.buttons.filter { $0.candidate.title == targetTitle }
-        guard matchingNodes.count == 1, let node = matchingNodes.first else {
-            return .finish(.changed)
-        }
+        guard matchingNodes.count == 1, let node = matchingNodes.first else { return .finish(.changed) }
         switch await verifyOpenTarget(expected: inspected, liveState: liveState, closedIsDone: closedIsDone) {
-        case .success: return .ready(node)
+        case let .success(recheckedOpen):
+            return recheckedOpen.frame == currentOpen.frame
+                ? .ready(LiveButtonTarget(node: node, open: recheckedOpen))
+                : .finish(.changed)
         case let .failure(end): return .finish(end)
         }
     }
@@ -220,14 +235,11 @@ final class SystemMacPromptInspector: MacPromptInspecting {
         guard !Task.isCancelled else { return .failure(.withdrawn) }
         switch await liveState() {
         case let .open(open):
-            guard Self.matchesTarget(inspected.open, current: open) else {
-                return .failure(closedIsDone ? .done : .changed)
-            }
-            return .success(open)
-        case .closed:
-            return .failure(closedIsDone ? .done : .changed)
-        case let .stopped(end):
-            return .failure(end)
+            return Self.matchesTarget(inspected.open, current: open)
+                ? .success(open)
+                : .failure(closedIsDone ? .done : .changed)
+        case .closed: return .failure(closedIsDone ? .done : .changed)
+        case let .stopped(end): return .failure(end)
         }
     }
 
@@ -235,9 +247,7 @@ final class SystemMacPromptInspector: MacPromptInspecting {
         expected inspected: InspectedMacPrompt,
         liveState: @Sendable () async -> MacPromptLiveState
     ) async -> ApprovalEnd? {
-        if settleDuration > .zero {
-            try? await Task.sleep(for: settleDuration)
-        }
+        if settleDuration > .zero { try? await Task.sleep(for: settleDuration) }
         switch await liveState() {
         case let .open(open): return Self.matchesTarget(inspected.open, current: open) ? nil : .done
         case .closed: return .done
@@ -247,7 +257,7 @@ final class SystemMacPromptInspector: MacPromptInspecting {
 
     private func clickViaVirtualMouse(at point: CGPoint) async -> Bool {
         guard let virtualMouse else { return false }
-        warpCursor(point)
+        CGWarpMouseCursorPosition(point)
         do {
             try virtualMouse.send(
                 RelativeMouseReport.encode(RelativeMouseState(buttons: RelativeMouseState.leftButtonMask))
@@ -280,9 +290,11 @@ private extension SystemMacPromptInspector {
         current.window == expected.window && current.ownerPID == expected.ownerPID
     }
 
-    static func buttonCenter(_ frame: CGRect?) -> CGPoint? {
+    static func verifiedClickCenter(for frame: CGRect?, in open: OpenMacPrompt) -> CGPoint? {
         guard let frame, frame.width > 0, frame.height > 0 else { return nil }
-        return CGPoint(x: frame.midX, y: frame.midY)
+        let center = CGPoint(x: frame.midX, y: frame.midY)
+        guard open.frame.contains(center) else { return nil }
+        return center
     }
 
     static func selectButtons(

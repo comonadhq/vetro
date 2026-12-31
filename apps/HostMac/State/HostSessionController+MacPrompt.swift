@@ -204,6 +204,7 @@ extension HostSessionController {
         case let .stopped(end):
             return end
         }
+        await inputEngine.releaseAllInputs(reason: .biometricUnlock)
         return await macPromptInspector.perform(decision, on: inspected) { [weak self] in
             guard let self else { return .stopped(.withdrawn) }
             return await self.liveMacPromptState(for: inspected.open, isInTime: isInTime)

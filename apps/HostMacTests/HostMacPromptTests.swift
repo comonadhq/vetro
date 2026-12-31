@@ -147,6 +147,136 @@ struct HostMacPromptTests {
         #expect(approval == nil)
     }
 
+    @Test("Finder selects frontmost Z-order window rather than highest window number")
+    func finderSelectsFrontmostZOrderWindow() {
+        let front = ShownWindow(
+            number: 10,
+            owner: 41,
+            program: "/System/Library/CoreServices/AuthorizationPromptService.app/Contents/MacOS/Program",
+            alpha: 1,
+            size: CGSize(width: 300, height: 180)
+        )
+        let behind = ShownWindow(
+            number: 99,
+            owner: 42,
+            program: "/System/Library/CoreServices/AuthorizationPromptService.app/Contents/MacOS/Program",
+            alpha: 1,
+            size: CGSize(width: 300, height: 180)
+        )
+        let found = SystemMacPromptFinder.openPrompt(among: [front, behind]) { _ in true }
+        #expect(found?.window == 10 && found?.ownerPID == 41)
+    }
+
+    @Test("Inspector stops after successful AXPress, enforces window bounds, and blocks occluded points")
+    func inspectorStopsAfterSuccessfulAXPressAndBlocksOccludedClicks() async throws {
+        let open = OpenMacPrompt(
+            prompt: .permission,
+            window: 88,
+            ownerPID: 55,
+            frame: CGRect(x: 100, y: 100, width: 300, height: 180)
+        )
+        let clickCount = Mutex(0)
+        let axPressCount = Mutex(0)
+        let slowSnapshot = makeInspectorSnapshot(
+            allowFrame: CGRect(x: 240, y: 220, width: 90, height: 30),
+            onAllowPress: {
+                axPressCount.withLock { $0 += 1 }
+                return true
+            }
+        )
+        let inspector = SystemMacPromptInspector(
+            virtualMouse: nil,
+            windowReader: { $0.window == 88 ? slowSnapshot : nil },
+            coordinateClickGuard: { _, _ in true },
+            cgClick: { _ in
+                clickCount.withLock { $0 += 1 }
+                return true
+            },
+            settleDuration: .zero
+        )
+        let inspected = try #require(inspector.inspect(open))
+        #expect(await inspector.perform(.approved, on: inspected) { .open(open) } == .failed)
+        #expect(axPressCount.withLock { $0 } == 1 && clickCount.withLock { $0 } == 0)
+
+        let outsideSnapshot = makeInspectorSnapshot(
+            allowFrame: CGRect(x: 900, y: 900, width: 90, height: 30),
+            onAllowPress: { false }
+        )
+        let outsideInspector = SystemMacPromptInspector(
+            virtualMouse: nil,
+            windowReader: { $0.window == 88 ? outsideSnapshot : nil },
+            coordinateClickGuard: { _, _ in true },
+            cgClick: { _ in
+                clickCount.withLock { $0 += 1 }
+                return true
+            },
+            settleDuration: .zero
+        )
+        let outsideInspected = try #require(outsideInspector.inspect(open))
+        #expect(await outsideInspector.perform(.approved, on: outsideInspected) { .open(open) } == .failed)
+        #expect(clickCount.withLock { $0 } == 0)
+    }
+
+    @Test("Coordinate click occlusion guard blocks points covered by a higher-Z window")
+    func coordinateClickOcclusionGuardBlocksHigherZCover() {
+        let open = OpenMacPrompt(
+            prompt: .permission,
+            window: 88,
+            ownerPID: 55,
+            frame: CGRect(x: 100, y: 100, width: 300, height: 180)
+        )
+        let promptWindow = ShownWindow(
+            number: 88,
+            owner: 55,
+            program: "/System/Library/CoreServices/AuthorizationPromptService.app",
+            alpha: 1,
+            frame: open.frame
+        )
+        let coverWindow = ShownWindow(
+            number: 99,
+            owner: 77,
+            program: "/Applications/Cover.app",
+            alpha: 1,
+            frame: CGRect(x: 200, y: 200, width: 150, height: 80)
+        )
+        let targetPoint = CGPoint(x: 285, y: 235)
+        #expect(SystemMacPromptFinder.isPointUnoccluded(at: targetPoint, in: open, among: [promptWindow]))
+        #expect(!SystemMacPromptFinder.isPointUnoccluded(
+            at: targetPoint,
+            in: open,
+            among: [coverWindow, promptWindow]
+        ))
+    }
+
+    private func makeInspectorSnapshot(
+        allowFrame: CGRect,
+        onAllowPress: @escaping @Sendable () -> Bool
+    ) -> MacPromptWindowSnapshot {
+        MacPromptWindowSnapshot(
+            texts: ["Allow Camera?"],
+            buttons: [
+                MacPromptButtonNode(
+                    candidate: PromptButtonCandidate(
+                        title: "Don't Allow",
+                        frame: CGRect(x: 120, y: 220, width: 90, height: 30),
+                        isDefault: false,
+                        isCancel: true
+                    ),
+                    press: { false }
+                ),
+                MacPromptButtonNode(
+                    candidate: PromptButtonCandidate(
+                        title: "Allow",
+                        frame: allowFrame,
+                        isDefault: true,
+                        isCancel: false
+                    ),
+                    press: onAllowPress
+                )
+            ]
+        )
+    }
+
     nonisolated static func system(_ bundle: String, alpha: Double = 1, side: CGFloat = 300) -> ShownWindow {
         window("/System/Library/\(bundle)/Contents/MacOS/Program", alpha: alpha, side: side)
     }

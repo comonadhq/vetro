@@ -31,6 +31,14 @@ public struct AccessibilityElement: Hashable, @unchecked Sendable {
     init(_ reference: AXUIElement) {
         self.reference = reference
     }
+
+    public var processID: Int32? {
+        var pid: pid_t = 0
+        guard AXUIElementGetPid(reference, &pid) == .success, pid > 0 else {
+            return nil
+        }
+        return pid
+    }
 }
 
 public struct RawMenuShortcut: Equatable, Sendable {
