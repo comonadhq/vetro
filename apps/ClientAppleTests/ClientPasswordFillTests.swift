@@ -1,6 +1,7 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
+import NetworkAdapters
 import Synchronization
 import Testing
 import UIKit
@@ -264,6 +265,74 @@ struct ClientPasswordFillTests {
             try await Task.sleep(for: .milliseconds(10))
         }
         Issue.record("Timed out waiting for ClientPasswordFillTests condition")
+    }
+}
+
+extension ClientPasswordFillTests {
+    @Test("CloudAlert Allow on a password prompt opens the live prompt without blind password fill")
+    func passwordPromptAlertAllowDoesNotAutoFillBlind() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let mac = NoisePrivateKey()
+        let identities = ClientIdentityStore(backend: keychain)
+        let identity = try identities.loadOrCreateStaticKey().key
+        let transport = ScriptedHostUpdateTransport()
+        let tokenStore = InMemoryPairingBiometricTokenStore()
+        #expect(tokenStore.enrollToken(forHostPublicKeyHex: mac.publicKey.hexString))
+        let biometry = Data("owner-face".utf8)
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: identities,
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            faceIDLockController: FaceIDLockController(
+                authPort: AvailableBiometricAuthPort(),
+                preferences: InMemoryClientPreferenceBackend()
+            ),
+            macUnlockAuthenticator: MacUnlockBiometricAuthenticator(
+                isPhoneIdiom: { true },
+                readBiometricState: { biometry },
+                tokenStore: tokenStore
+            ),
+            enableBonjour: false,
+            transportFactory: { _ in transport }
+        )
+        try await store.hostStore.saveHost(PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: mac.publicKey.hexString,
+            endpoints: ["lan://127.0.0.1:54321"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil,
+            biometricBinding: .currentSetToken(stateHash: biometry)
+        ))
+        store.alerts = ClientAlerts(preferences: InMemoryClientPreferenceBackend())
+        await store.loadPairedHosts()
+        store.markSurfaceLaunchHydratedAndDrainIfReady()
+        #expect(store.faceIDLockController.enableLock())
+        await store.handleScenePhaseChange(.background)
+        await store.handleScenePhaseChange(.active)
+        #expect(await store.unlockWithFaceID())
+
+        let alertID = UUID()
+        let now = UInt64(Date.now.timeIntervalSince1970)
+        let seal = try ApprovalAlertSeal(host: mac, client: identity.publicKey)
+        let sealed = try #require(seal.seal(ApprovalAlert(id: alertID, endsAtUnixSeconds: now + 60))).sealed
+        await store.openAlert(sealed, atUnixSeconds: now, action: .allow)
+        try await waitForCondition { store.connectionState.isConnected }
+        defer { Task { await store.disconnect(reason: "finished") } }
+
+        try await transport.enqueueControl(.macPrompt(.password))
+        try await transport.enqueueControl(.passwordFill(.state(PasswordFillStatePayload(
+            isEnabled: true,
+            isConfigured: true,
+            isSecureInputActive: true,
+            activeAlertID: alertID
+        ))))
+        try await waitForCondition { store.alerts.pendingAlertAction == nil }
+        try await Task.sleep(for: .milliseconds(50))
+
+        #expect(store.visibleMacPrompt == .password)
+        #expect(await !transport.sentControlMessages.contains {
+            if case .passwordFill(.requestChallenge) = $0 { true } else { false }
+        })
     }
 }
 
