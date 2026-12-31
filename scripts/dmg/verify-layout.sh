@@ -9,9 +9,9 @@ if [ -z "$MOUNT" ]; then
   WORK=$(mktemp -d "${TMPDIR:-/tmp}/vetro-layout.XXXXXX")
   MOUNT="$WORK/mount"
   trap 'hdiutil detach "$MOUNT" -quiet >/dev/null 2>&1 || true; rm -rf "$WORK"' EXIT
-  mkdir -p "$WORK/VetroHost.app/Contents" "$MOUNT"
-  printf 'notices' > "$WORK/VetroHost.app/Contents/notices"
-  "$HERE/make-image.sh" "$WORK/VetroHost.app" "$WORK/VetroHost.app/Contents/notices" "Vetro Layout Check" "$WORK/check.dmg" >/dev/null
+  mkdir -p "$WORK/Vetro for Mac.app/Contents" "$MOUNT"
+  printf 'notices' > "$WORK/Vetro for Mac.app/Contents/notices"
+  "$HERE/make-image.sh" "$WORK/Vetro for Mac.app" "$WORK/Vetro for Mac.app/Contents/notices" "Vetro Layout Check" "$WORK/check.dmg" >/dev/null
   hdiutil attach "$WORK/check.dmg" -nobrowse -readonly -mountpoint "$MOUNT" -quiet
 fi
 

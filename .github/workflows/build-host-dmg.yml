@@ -111,7 +111,7 @@ jobs:
       - name: Start the final signed app
         run: |
           csrutil status
-          ./scripts/check-host-launch.sh dist/VetroHost.app 5
+          ./scripts/check-host-launch.sh "dist/Vetro for Mac.app" 5
 
       - name: Keep the build for a test Mac
         uses: actions/upload-artifact@v7

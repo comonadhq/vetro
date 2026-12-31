@@ -22,7 +22,7 @@ final class AgentAnswers: Sendable {
 @MainActor
 struct HostAgentHookSettingsTests {
     private let made = MadeFolders()
-    private let files = HostAgentHookFiles(helper: "/Applications/VetroHost.app/Contents/Helpers/VetroAsk")
+    private let files = HostAgentHookFiles(helper: "/Applications/Vetro for Mac.app/Contents/Helpers/VetroAsk")
 
     @Test("The Mac shows exactly the text that it adds [control:host-agent-change]")
     func macShowsWhatItAdds() throws {
@@ -35,7 +35,7 @@ struct HostAgentHookSettingsTests {
           "hooks": {
             "PermissionRequest": [
               { "matcher": "Bash|Monitor", "hooks": [{ "type": "command", \
-        "command": "/Applications/VetroHost.app/Contents/Helpers/VetroAsk", "args": [], "timeout": 150 }] }
+        "command": "/Applications/Vetro for Mac.app/Contents/Helpers/VetroAsk", "args": [], "timeout": 150 }] }
             ]
           }
         """)
@@ -46,7 +46,7 @@ struct HostAgentHookSettingsTests {
 
     @Test("The Mac shows the complete old entry and the complete new entry [control:host-agent-replace]")
     func macShowsBothEntries() throws {
-        let old = HostAgentHookFiles(helper: "/Users/a/Applications/VetroHost.app/Contents/Helpers/VetroAsk")
+        let old = HostAgentHookFiles(helper: "/Users/a/Applications/Vetro for Mac.app/Contents/Helpers/VetroAsk")
         let file = try makeFile("{}")
         try old.write(old.turningOn(in: file))
 

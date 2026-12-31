@@ -115,8 +115,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-mkdir -p "$TMP_OUT/VetroHost.app"
-printf 'stale' > "$TMP_OUT/VetroHost.app/stale.txt"
+mkdir -p "$TMP_OUT/Vetro for Mac.app"
+printf 'stale' > "$TMP_OUT/Vetro for Mac.app/stale.txt"
 printf 'stale-dmg' > "$TMP_OUT/VetroHost-0.2.0-beta.1.dmg"
 
 "$REPO_ROOT/scripts/package-host-dmg.sh" \
@@ -126,7 +126,7 @@ printf 'stale-dmg' > "$TMP_OUT/VetroHost-0.2.0-beta.1.dmg"
   --output-dir "$TMP_OUT" \
   --derived-data "$DERIVED_DATA"
 
-test ! -e "$TMP_OUT/VetroHost.app/stale.txt"
+test ! -e "$TMP_OUT/Vetro for Mac.app/stale.txt"
 test -z "$(find "$TMP_OUT" -maxdepth 1 -name '.vetro-publish.*')"
 
 test -f "$TMP_OUT/VetroHost-0.2.0-beta.1.dmg"
@@ -137,18 +137,18 @@ test -f "$TMP_OUT/VetroHost-0.2.0-beta.1.zip.sha256"
 (cd "$TMP_OUT" && shasum -a 256 -c VetroHost-0.2.0-beta.1.zip.sha256)
 
 hdiutil attach "$TMP_OUT/VetroHost-0.2.0-beta.1.dmg" -mountpoint "$MOUNT_POINT" -nobrowse -readonly -quiet
-test -d "$MOUNT_POINT/VetroHost.app"
+test -d "$MOUNT_POINT/Vetro for Mac.app"
 test -L "$MOUNT_POINT/Applications"
 "$REPO_ROOT/scripts/dmg/verify-layout.sh" "$MOUNT_POINT"
 test -f "$MOUNT_POINT/THIRD-PARTY-NOTICES.txt"
-test -f "$MOUNT_POINT/VetroHost.app/Contents/Resources/Assets.car"
-test -f "$MOUNT_POINT/VetroHost.app/Contents/Resources/AppIcon.icns"
-test -f "$MOUNT_POINT/VetroHost.app/Contents/Resources/ThirdPartyNotices.json"
-test -f "$MOUNT_POINT/VetroHost.app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
+test -f "$MOUNT_POINT/Vetro for Mac.app/Contents/Resources/Assets.car"
+test -f "$MOUNT_POINT/Vetro for Mac.app/Contents/Resources/AppIcon.icns"
+test -f "$MOUNT_POINT/Vetro for Mac.app/Contents/Resources/ThirdPartyNotices.json"
+test -f "$MOUNT_POINT/Vetro for Mac.app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
 cmp -s "$REPO_ROOT/apps/HostMac/Resources/ThirdPartyNotices.json" \
-  "$MOUNT_POINT/VetroHost.app/Contents/Resources/ThirdPartyNotices.json"
+  "$MOUNT_POINT/Vetro for Mac.app/Contents/Resources/ThirdPartyNotices.json"
 cmp -s "$MOUNT_POINT/THIRD-PARTY-NOTICES.txt" \
-  "$MOUNT_POINT/VetroHost.app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
+  "$MOUNT_POINT/Vetro for Mac.app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
 for required_notice in \
   "Vetro for Mac" \
   "Go Standard Library & Runtime" \
@@ -162,45 +162,45 @@ for required_notice in \
   "github.com/tailscale/hujson"; do
   grep -Fq "$required_notice" "$MOUNT_POINT/THIRD-PARTY-NOTICES.txt"
 done
-test -x "$MOUNT_POINT/VetroHost.app/Contents/Frameworks/llama.framework/llama"
-test -x "$MOUNT_POINT/VetroHost.app/Contents/Frameworks/whisper.framework/whisper"
-test -z "$(find "$MOUNT_POINT/VetroHost.app" \( -name '*.gguf' -o -name 'ggml-*.bin' \) -print -quit)"
-test -d "$MOUNT_POINT/VetroHost.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc"
-test -d "$MOUNT_POINT/VetroHost.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc"
-test -f "$MOUNT_POINT/VetroHost.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate"
-test -d "$MOUNT_POINT/VetroHost.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app"
+test -x "$MOUNT_POINT/Vetro for Mac.app/Contents/Frameworks/llama.framework/llama"
+test -x "$MOUNT_POINT/Vetro for Mac.app/Contents/Frameworks/whisper.framework/whisper"
+test -z "$(find "$MOUNT_POINT/Vetro for Mac.app" \( -name '*.gguf' -o -name 'ggml-*.bin' \) -print -quit)"
+test -d "$MOUNT_POINT/Vetro for Mac.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc"
+test -d "$MOUNT_POINT/Vetro for Mac.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc"
+test -f "$MOUNT_POINT/Vetro for Mac.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate"
+test -d "$MOUNT_POINT/Vetro for Mac.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app"
 
 DMG_VOLNAME=$(diskutil info -plist "$MOUNT_POINT" | plutil -extract VolumeName raw -)
 test "$DMG_VOLNAME" = "Vetro for Mac"
-DMG_DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$MOUNT_POINT/VetroHost.app/Contents/Info.plist")
+DMG_DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$MOUNT_POINT/Vetro for Mac.app/Contents/Info.plist")
 test "$DMG_DISPLAY_NAME" = "Vetro for Mac"
-DMG_SHORT=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$MOUNT_POINT/VetroHost.app/Contents/Info.plist")
-DMG_BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$MOUNT_POINT/VetroHost.app/Contents/Info.plist")
+DMG_SHORT=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$MOUNT_POINT/Vetro for Mac.app/Contents/Info.plist")
+DMG_BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$MOUNT_POINT/Vetro for Mac.app/Contents/Info.plist")
 test "$DMG_SHORT" = "0.2.0-beta.1"
 test "$DMG_BUILD" = "200201"
-DMG_MINIMUM=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$MOUNT_POINT/VetroHost.app/Contents/Info.plist")
+DMG_MINIMUM=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$MOUNT_POINT/Vetro for Mac.app/Contents/Info.plist")
 test "$DMG_MINIMUM" = "27.0"
-test "$(lipo -archs "$MOUNT_POINT/VetroHost.app/Contents/MacOS/VetroHost")" = "arm64"
-KEEPER="$MOUNT_POINT/VetroHost.app/Contents/Library/LoginItems/VetroKeeper.app"
+test "$(lipo -archs "$MOUNT_POINT/Vetro for Mac.app/Contents/MacOS/VetroHost")" = "arm64"
+KEEPER="$MOUNT_POINT/Vetro for Mac.app/Contents/Library/LoginItems/VetroKeeper.app"
 test "$(lipo -archs "$KEEPER/Contents/MacOS/VetroKeeper")" = "arm64"
 test "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$KEEPER/Contents/Info.plist")" = "uk.co.comonad.vetro.host.keeper"
-ASK="$MOUNT_POINT/VetroHost.app/Contents/Helpers/VetroAsk"
+ASK="$MOUNT_POINT/Vetro for Mac.app/Contents/Helpers/VetroAsk"
 test "$(lipo -archs "$ASK")" = "arm64"
 test -z "$(printf '{}' | "$ASK")"
 
 ditto -x -k "$TMP_OUT/VetroHost-0.2.0-beta.1.zip" "$UNZIP_DIR"
-test -d "$UNZIP_DIR/VetroHost.app/Contents/Frameworks/Sparkle.framework"
-test -f "$UNZIP_DIR/VetroHost.app/Contents/Resources/ThirdPartyNotices.json"
-test -f "$UNZIP_DIR/VetroHost.app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
+test -d "$UNZIP_DIR/Vetro for Mac.app/Contents/Frameworks/Sparkle.framework"
+test -f "$UNZIP_DIR/Vetro for Mac.app/Contents/Resources/ThirdPartyNotices.json"
+test -f "$UNZIP_DIR/Vetro for Mac.app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
 cmp -s "$MOUNT_POINT/THIRD-PARTY-NOTICES.txt" \
-  "$UNZIP_DIR/VetroHost.app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
+  "$UNZIP_DIR/Vetro for Mac.app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
 
 /usr/bin/python3 "$REPO_ROOT/scripts/package-host-notices.py" \
-  --app "$UNZIP_DIR/VetroHost.app" \
+  --app "$UNZIP_DIR/Vetro for Mac.app" \
   --repo-root "$REPO_ROOT" \
   --derived-data "$DERIVED_DATA"
 
-/usr/bin/python3 - "$REPO_ROOT" "$UNZIP_DIR/VetroHost.app" "$DERIVED_DATA" "$TMP_OUT" <<'PY'
+/usr/bin/python3 - "$REPO_ROOT" "$UNZIP_DIR/Vetro for Mac.app" "$DERIVED_DATA" "$TMP_OUT" <<'PY'
 import json
 import os
 import shutil
@@ -385,19 +385,19 @@ pub_code = pub_match.group(1)
 
 pub_dmg = "VetroHost-0.2.0-beta.1.dmg"
 pub_zip = "VetroHost-0.2.0-beta.1.zip"
-pub_rels = ("VetroHost.app", pub_dmg, pub_dmg + ".sha256", pub_zip, pub_zip + ".sha256")
+pub_rels = ("Vetro for Mac.app", pub_dmg, pub_dmg + ".sha256", pub_zip, pub_zip + ".sha256")
 
 def make_pub_set(root, tag):
-    os.makedirs(os.path.join(root, "VetroHost.app"), exist_ok=True)
-    with open(os.path.join(root, "VetroHost.app", "tag.txt"), "w", encoding="utf-8") as f:
+    os.makedirs(os.path.join(root, "Vetro for Mac.app"), exist_ok=True)
+    with open(os.path.join(root, "Vetro for Mac.app", "tag.txt"), "w", encoding="utf-8") as f:
         f.write(tag)
     for rel in pub_rels[1:]:
         with open(os.path.join(root, rel), "w", encoding="utf-8") as f:
             f.write(f"{tag}:{rel}")
 
 def read_pub_set(root):
-    with open(os.path.join(root, "VetroHost.app", "tag.txt"), encoding="utf-8") as f:
-        vals = {"VetroHost.app": f.read()}
+    with open(os.path.join(root, "Vetro for Mac.app", "tag.txt"), encoding="utf-8") as f:
+        vals = {"Vetro for Mac.app": f.read()}
     for rel in pub_rels[1:]:
         with open(os.path.join(root, rel), encoding="utf-8") as f:
             vals[rel] = f.read()
@@ -415,7 +415,7 @@ sigterm_injected = pub_code.replace(
     "    _orig_rename = os.rename\n"
     "    def _sigterm_after_first_backup(a, b):\n"
     "        res = _orig_rename(a, b)\n"
-    "        if a.endswith('VetroHost.app') and '/prev/' in b:\n"
+    "        if a.endswith('Vetro for Mac.app') and '/prev/' in b:\n"
     "            os.kill(os.getpid(), signal.SIGTERM)\n"
     "        return res\n"
     "    os.rename = _sigterm_after_first_backup",
@@ -428,7 +428,7 @@ sig_proc = subprocess.run(
 )
 assert sig_proc.returncode == -signal.SIGTERM, (sig_proc.returncode, sig_proc.stderr)
 assert read_pub_set(sigterm_out) == {
-    "VetroHost.app": "new",
+    "Vetro for Mac.app": "new",
     pub_dmg: f"new:{pub_dmg}",
     pub_dmg + ".sha256": f"new:{pub_dmg}.sha256",
     pub_zip: f"new:{pub_zip}",
@@ -460,7 +460,7 @@ mk_proc = subprocess.run(
 )
 assert mk_proc.returncode == -signal.SIGTERM, (mk_proc.returncode, mk_proc.stderr)
 assert not [x for x in os.listdir(mkdtemp_out) if x.startswith(".vetro-publish.")], os.listdir(mkdtemp_out)
-assert read_pub_set(mkdtemp_out)["VetroHost.app"] == "old"
+assert read_pub_set(mkdtemp_out)["Vetro for Mac.app"] == "old"
 
 rb_out = os.path.join(tmp_out, "pub-rb-out")
 rb_stage = os.path.join(tmp_out, "pub-rb-stage")
@@ -511,7 +511,7 @@ assert ce_proc.returncode != 0
 preserved_dirs = [x for x in os.listdir(closed_err_out) if x.startswith(".vetro-publish.")]
 assert len(preserved_dirs) == 1, preserved_dirs
 assert os.path.isfile(os.path.join(closed_err_out, preserved_dirs[0], "prev", pub_dmg))
-with open(os.path.join(closed_err_out, "VetroHost.app", "tag.txt"), encoding="utf-8") as f:
+with open(os.path.join(closed_err_out, "Vetro for Mac.app", "tag.txt"), encoding="utf-8") as f:
     assert f.read() == "old"
 
 import fcntl
@@ -555,7 +555,7 @@ time.sleep(0.2)
 assert pre_proc.returncode == -signal.SIGTERM, pre_proc.returncode
 assert not [x for x in os.listdir(prelock_out) if x.startswith(".vetro-publish.")], os.listdir(prelock_out)
 assert not os.path.exists(prelock_work), prelock_work
-assert read_pub_set(prelock_out)["VetroHost.app"] == "old"
+assert read_pub_set(prelock_out)["Vetro for Mac.app"] == "old"
 
 gap_out = os.path.join(tmp_out, "pub-gap-out")
 gap_stage = os.path.join(tmp_out, "pub-gap-stage")
@@ -584,7 +584,7 @@ assert gap_proc.returncode == -signal.SIGTERM, (gap_proc.returncode, gap_proc.st
 assert not [x for x in os.listdir(gap_out) if x.startswith(".vetro-publish.")], os.listdir(gap_out)
 assert not os.path.exists(gap_work), gap_work
 assert read_pub_set(gap_out) == {
-    "VetroHost.app": "old",
+    "Vetro for Mac.app": "old",
     pub_dmg: f"old:{pub_dmg}",
     pub_dmg + ".sha256": f"old:{pub_dmg}.sha256",
     pub_zip: f"old:{pub_zip}",
@@ -629,15 +629,15 @@ for t in threads:
     t.join()
 assert not race_errors, race_errors
 final_race = read_pub_set(race_out)
-winner = final_race["VetroHost.app"]
+winner = final_race["Vetro for Mac.app"]
 assert winner.startswith("run-"), final_race
 for rel in pub_rels[1:]:
     assert final_race[rel] == f"{winner}:{rel}", (winner, final_race)
-assert not os.path.exists(os.path.join(race_out, "VetroHost.app", "VetroHost.app"))
+assert not os.path.exists(os.path.join(race_out, "Vetro for Mac.app", "Vetro for Mac.app"))
 assert not [x for x in os.listdir(race_out) if x.startswith(".vetro-publish.")], os.listdir(race_out)
 PY
-ZIP_SHORT=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$UNZIP_DIR/VetroHost.app/Contents/Info.plist")
-ZIP_BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$UNZIP_DIR/VetroHost.app/Contents/Info.plist")
+ZIP_SHORT=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$UNZIP_DIR/Vetro for Mac.app/Contents/Info.plist")
+ZIP_BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$UNZIP_DIR/Vetro for Mac.app/Contents/Info.plist")
 test "$ZIP_SHORT" = "0.2.0-beta.1"
 test "$ZIP_BUILD" = "200201"
 
@@ -979,7 +979,7 @@ DMG_SHA=$(awk '{print $1}' "$TMP_OUT/VetroHost-0.2.0-beta.1.dmg.sha256")
 grep -q 'cask "vetro-host@beta" do' "$TMP_OUT/vetro-host@beta.rb"
 grep -q 'name "Vetro for Mac"' "$TMP_OUT/vetro-host@beta.rb"
 grep -q 'desc "End-to-end encrypted host for Vetro remote control"' "$TMP_OUT/vetro-host@beta.rb"
-grep -q 'app "VetroHost.app"' "$TMP_OUT/vetro-host@beta.rb"
+grep -q 'app "Vetro for Mac.app"' "$TMP_OUT/vetro-host@beta.rb"
 if grep -E '^[[:space:]]*desc ' "$TMP_OUT/vetro-host@beta.rb" | grep -Eqi '\b(macOS|Mac( ?OS( ?X)?)?|OS ?X)\b'; then
   echo "Homebrew cask desc must not contain a platform word" >&2
   exit 1

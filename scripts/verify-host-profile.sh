@@ -257,10 +257,10 @@ results = {name: future.result() for name, future in finished.items()}
 
 result, out, calls = results["good"]
 assert result.returncode == 0, result.stderr
-assert run(good, "--signed-app", out / "VetroHost.app", signer=release).returncode == 0
+assert run(good, "--signed-app", out / "Vetro for Mac.app", signer=release).returncode == 0
 assert (out / "VetroHost-1.0.1.dmg").is_file()
 claiming = [index for index, call in enumerate(calls) if "--entitlements" in call]
-signed_apps = [index for index, call in enumerate(calls) if call.endswith("/VetroHost.app")]
+signed_apps = [index for index, call in enumerate(calls) if call.endswith("/Vetro for Mac.app")]
 for runtime in ("llama", "whisper"):
     signed_model = [index for index, call in enumerate(calls) if call.endswith(f"/{runtime}.framework")]
     assert len(signed_model) == 1 and signed_model[0] < signed_apps[0], calls
@@ -268,8 +268,8 @@ assert claiming == signed_apps == [len(calls) - 2] and calls[-1].endswith(".dmg"
 
 result, out, calls = results["plain"]
 assert result.returncode == 0, result.stderr
-assert not (out / "VetroHost.app/Contents/embedded.provisionprofile").exists()
-plain = subprocess.check_output(["codesign", "-d", "--entitlements", "-", "--xml", out / "VetroHost.app"])
+assert not (out / "Vetro for Mac.app/Contents/embedded.provisionprofile").exists()
+plain = subprocess.check_output(["codesign", "-d", "--entitlements", "-", "--xml", out / "Vetro for Mac.app"])
 assert plain and plistlib.loads(plain) == {"com.apple.security.device.audio-input": True}, "Expected only microphone access on a Host without a profile"
 
 for name, reason in [

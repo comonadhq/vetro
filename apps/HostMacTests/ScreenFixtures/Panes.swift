@@ -171,7 +171,7 @@ struct AgentHookSheetFixture: View {
     init() {
         let settings = Data("{\n  \"model\": \"opus\"\n}\n".utf8)
         let before = try? AgentHookSettings(settings)
-        let after = try? before?.turningOn(helper: "/Applications/VetroHost.app" + AgentHookSettings.helperPath)
+        let after = try? before?.turningOn(helper: "/Applications/Vetro for Mac.app" + AgentHookSettings.helperPath)
         let change = after.map {
             AgentHookChange(file: AgentHookPlace.settings(), before: before, withoutVetro: before, after: $0)
         }

@@ -66,7 +66,7 @@ extension DesktopAskTests {
         let files = FileManager.default
         try files.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? files.removeItem(at: home) }
-        let setup = DesktopToolSetup(bundle: "/Applications/VetroHost.app")
+        let setup = DesktopToolSetup(bundle: "/Applications/Vetro for Mac.app")
         for client in DesktopClient.allCases {
             let destination = home.appending(path: client.location)
             let file = DesktopClientFile(client: client, home: home, helper: setup.path)
@@ -105,7 +105,7 @@ extension DesktopAskTests {
         try files.createDirectory(at: other, withIntermediateDirectories: true)
         defer { try? files.removeItem(at: home) }
         let file = DesktopClientFile(
-            client: .cursor, home: home, helper: DesktopToolSetup(bundle: "/Applications/VetroHost.app").path
+            client: .cursor, home: home, helper: DesktopToolSetup(bundle: "/Applications/Vetro for Mac.app").path
         )
         let add = try await file.preview()
         try files.createSymbolicLink(at: parent, withDestinationURL: other)

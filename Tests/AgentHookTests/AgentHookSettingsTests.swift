@@ -4,7 +4,7 @@ import Testing
 
 @Suite("Agent Hook Settings Tests")
 struct AgentHookSettingsTests {
-    private static let helper = "/Applications/VetroHost.app/Contents/Helpers/VetroAsk"
+    private static let helper = "/Applications/Vetro for Mac.app/Contents/Helpers/VetroAsk"
 
     private static let files = [
         "{\n  \"model\": \"opus\"\n}\n",

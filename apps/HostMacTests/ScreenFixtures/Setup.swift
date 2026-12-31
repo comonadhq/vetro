@@ -49,7 +49,7 @@ enum SetupFixture: View {
         host.sharing.devices = .loaded(count: 0)
         switch self {
         case .move:
-            let target = URL(filePath: "/Applications/VetroHost.app", directoryHint: .isDirectory)
+            let target = URL(filePath: "/Applications/Vetro for Mac.app", directoryHint: .isDirectory)
             host.sharing.setup.services.place = .elsewhere(.copy(to: target))
         case .controlWaiting:
             host.sharing.setup.hasAskedForControl = true

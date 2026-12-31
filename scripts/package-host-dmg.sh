@@ -387,7 +387,7 @@ fi
 if [ "$UNSIGNED" -eq 0 ]; then
   BUILT_ED_KEY=$(/usr/libexec/PlistBuddy -c "Print :SUPublicEDKey" "$APP_SRC/Contents/Info.plist" 2>/dev/null || true)
   if ! validate_ed25519_public_key "$BUILT_ED_KEY"; then
-    echo "Signed release requires a valid 32-byte base64 SUPublicEDKey in VetroHost.app/Contents/Info.plist" >&2
+    echo "Signed release requires a valid 32-byte base64 SUPublicEDKey in the Info.plist of the app" >&2
     exit 1
   fi
 fi
@@ -396,10 +396,11 @@ DMG_NAME="VetroHost-${VERSION}.dmg"
 ZIP_NAME="VetroHost-${VERSION}.zip"
 DMG_PATH="$OUTPUT_DIR/$DMG_NAME"
 ZIP_PATH="$OUTPUT_DIR/$ZIP_NAME"
-APP_OUT="$OUTPUT_DIR/VetroHost.app"
+APP_NAME="Vetro for Mac.app"
+APP_OUT="$OUTPUT_DIR/$APP_NAME"
 
 STAGE_OUT="$WORK_DIR/out"
-STAGED_APP="$STAGE_OUT/VetroHost.app"
+STAGED_APP="$STAGE_OUT/$APP_NAME"
 STAGED_ZIP="$STAGE_OUT/$ZIP_NAME"
 STAGED_DMG="$STAGE_OUT/$DMG_NAME"
 mkdir -p "$STAGE_OUT"
@@ -481,7 +482,7 @@ def emit_stderr(lines: list[str]) -> None:
 def main() -> int:
     output_dir, stage_out, dmg_name, zip_name, cancel_file, gate_fifo = sys.argv[1:7]
     rel_names = (
-        "VetroHost.app",
+        "Vetro for Mac.app",
         dmg_name,
         f"{dmg_name}.sha256",
         zip_name,
@@ -521,7 +522,7 @@ def main() -> int:
         os.makedirs(new_dir)
         os.makedirs(backup_dir)
         subprocess.run(
-            ["ditto", os.path.join(stage_out, "VetroHost.app"), os.path.join(new_dir, "VetroHost.app")],
+            ["ditto", os.path.join(stage_out, rel_names[0]), os.path.join(new_dir, rel_names[0])],
             check=True,
         )
         for rel in rel_names[1:]:
