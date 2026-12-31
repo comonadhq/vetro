@@ -222,6 +222,7 @@ extension DesktopAsk.Phase {
 extension DesktopAsk {
     func approveByHand(
         _ hand: DesktopHand,
+        shown card: ContinuousClock.Instant? = nil,
         on mac: HostSessionController,
         _ action: @MainActor (HostSessionController) async -> Void
     ) async {
@@ -229,9 +230,17 @@ extension DesktopAsk {
             talk.notice = .notByHand
             return
         }
-        guard talk.isRested(), !mac.ask.services.assistant.showOnly else { return }
+        guard card == nil || card == talk.changedAt, talk.isRested(),
+              !mac.ask.services.assistant.showOnly else { return }
         talk.notice = nil
         await action(mac)
+    }
+
+    func takeReturn(_ hand: DesktopHand, isHeld: Bool, on mac: HostSessionController) -> Bool {
+        guard awaitsApproval, !mac.ask.services.link.isPending else { return false }
+        let card = talk.changedAt
+        if !isHeld { Task { await approveByHand(hand, shown: card, on: mac, approveShown) } }
+        return true
     }
 
     var awaitsApproval: Bool {

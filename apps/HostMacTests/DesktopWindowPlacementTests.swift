@@ -40,7 +40,7 @@ extension DesktopAskTests {
         desktop.reviewWindow(selected, on: mac)
         #expect(desktop.phase == .focus(selected))
         #expect(windows.state.withLock { $0.broughtToFront.isEmpty })
-        try requestImage(mac, name: "focus", height: 337, expected: ["Summer", "Preview", "Bring Window to Front"])
+        try requestImage(mac, name: "focus", height: 337, expected: ["Summer", "Preview", "Do It"])
         await desktop.focusWindow(selected, on: mac)
         #expect(desktop.phase == .ended(.done) && desktop.feedback == .focused)
         await desktop.focusWindow(selected, on: mac)

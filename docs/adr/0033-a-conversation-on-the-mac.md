@@ -87,6 +87,10 @@ A switch lets Vetro give the names of native controls to the speech engine while
 
 > Amended 2026-12-30: The Host freezes pointer or Finder selection targets when a request starts and caches Accessibility scans off the main thread for up to 1.5 seconds. Input or window drift clears the cache at once. Demonstration recording builds code-free Skills with named slots and digest checks while skipping protected apps and password fields. Optional on-device speaker checks save compact voice features in the Data Protection Keychain, discard raw audio and gate D9 unasked steps only. Three-line phrase calibration saves safe command aliases without saving audio. Encrypted Client voice requests travel over `Noise_IKpsk2`, keep per-step Approvals and never approve a step by voice. Optional speech and command model backends select only from the D8 allowlist and require two passes in reversed order to match.
 
+> Amended 2026-12-31: Return also approves, but only while the Ask bar is the key window and no text field has the focus. One press approves one card, the 0.7 seconds of D4 stay, and a held key approves nothing. ⌃⇧↩ stays the key from each other app. The button shows the 0.7 seconds and the key that works. The last finished row offers Undo, and a click on it counts as a hand and opens a review.
+
+> Amended 2026-12-31: The end of a talk after D3 says why. A microphone with no signal ends after 15 seconds. After a download or an interruption, Vetro never opens the microphone by itself. A protected app in front closes it at once. The calibration line of 30 December ends at a lock and after 10 seconds.
+
 ## Domain and effects
 
 Terms. Host, Approval, Ask Step, Conversation, Skill, Command Model

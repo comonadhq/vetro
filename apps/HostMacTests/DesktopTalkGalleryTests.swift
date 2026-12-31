@@ -60,7 +60,7 @@ extension DesktopAskTests {
         await desktop.take(utterance: "No, Preview", on: mac)
         await desktop.take(utterance: "yes", on: mac)
         try requestImage(mac, name: "talk-review", height: 546, expected: [
-            "No, Preview", "Press Preview", "Approve Step", "A voice cannot approve", "Stop"
+            "No, Preview", "Press Preview", "Do It", "Vetro needs your hand", "Stop"
         ])
         desktop.reset()
         await desktop.take(utterance: "Fill the quantity field with free.", on: mac)
@@ -68,7 +68,7 @@ extension DesktopAskTests {
             mac,
             name: "talk-text",
             height: 546,
-            expected: ["Quantity", "free", "Approve Step", "Add Full Stop"]
+            expected: ["Quantity", "free", "Do It", "Add Full Stop"]
         )
         desktop.retype("3")
         await desktop.approve(on: mac)

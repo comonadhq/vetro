@@ -69,7 +69,8 @@ final class DesktopShortcut {
             let hand = DesktopHand(SystemAskKey.isReturnDown ? .hardware : .program)
             guard let mac, mac.ask.isOn, mac.activeSessionID == nil else { return }
             let desktop = mac.ask.services.desktop
-            Task { await desktop.approveByHand(hand, on: mac, desktop.approveShown) }
+            let card = desktop.talk.changedAt
+            Task { await desktop.approveByHand(hand, shown: card, on: mac, desktop.approveShown) }
         }
         approvalKey = success ? next : .off
     }

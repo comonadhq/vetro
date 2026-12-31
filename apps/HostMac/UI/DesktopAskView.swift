@@ -299,13 +299,11 @@ private extension DesktopAskView {
             DesktopStepCard(symbol: "menubar.rectangle", title: row.command.title, detail: row.command.menuPath)
             Text("Run this menu command in \(desktop.appName ?? "the front app")?")
             DesktopApproveButton(
-                title: "Approve Step",
                 mac: mac,
                 desktop: desktop,
                 work: $work,
                 action: desktop.approveMenu
             )
-            .accessibilityIdentifier("desktopAsk.approveMenu")
             .onHover { hoveringApproval = $0 }
             .onDisappear { hoveringApproval = false }
         case let .choose(controls, method):

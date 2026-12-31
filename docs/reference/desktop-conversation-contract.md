@@ -5,7 +5,7 @@ This document gives the rules for a conversation with Ask on the Mac. `docs/adr/
 ## Use it
 
 1. Open **Ask Vetro on This Mac** and click the microphone one time. Say “Open Notes and put it on the left”.
-2. Check the card. It shows your words and what Vetro understood. Click the copper button or press ⌃⇧↩.
+2. Check the card. It shows your words and what Vetro understood. Click **Do It** or press Return. In a different app, press ⌃⇧↩.
 3. The next card opens alone. Approve it, or say “no, the right side”.
 4. Go on with “now open Calendar”, “the same for Safari” or “do that again”. Say “stop” to end the work.
 
@@ -43,6 +43,15 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 - With the microphone on, a voice nearby can start a step from the left column. The settings page says so before the change.
 
 `UnaskedStep.swift` in `Sources/AskEngine` holds the rule for controls and menus. `DesktopApproval.swift` holds the rule for the other steps.
+
+## Your yes
+
+- The copper button is always **Do It**, at the same place. The title of the card says what it does.
+- The button shows the key that works now: ↩ while the Ask bar has the keyboard, and ⌃⇧↩ from each other app.
+- In the first 0.7 seconds of a card, the button fills from the left to the right. A click or a key does nothing in that time. With Reduce Motion, it changes one time.
+- One press of Return approves one card, and only the card that was there at the press. A held key repeats and approves nothing. In a text field with the focus, Return stays with the field.
+- When a voice says yes, the card says: “Almost. Vetro needs your hand for this.” The phone uses the same sentence.
+- The last finished row has the button **Undo** for an app, a window, a scroll, a switch or added text. It opens the way back as a review. The key is ⌃⌥Z.
 
 ## Where Vetro listens
 
@@ -209,6 +218,8 @@ Vetro compares the action that waits for approval with the permissions, not only
 - Given a failure of speech or of the microphone, then the microphone closes, and the card shows one text and one button. Given Ask turned on with a missing speech file, then the download starts, and 0 microphones open before a click [criterion:TALK-11].
 - Given an end of listening that the person did not ask for, then the card says why and offers one way back. Close, a new opening and a new request remove an old reason [criterion:TALK-12].
 - Given a microphone that arrives or leaves, then the open list shows it. Given a lost choice, then Vetro keeps the choice and takes a different microphone only after a click [criterion:TALK-13].
+- Given Return while the Ask bar has the keyboard, then one press approves one card, 0.7 seconds after it came. A held key, a second fast press, a text field and a program approve nothing [criterion:TALK-14].
+- Given a finished step that Vetro can take back, then its row has the button **Undo**. A later step with nothing to take back has no button for the earlier one [criterion:TALK-15].
 
 ## Controls
 
@@ -241,6 +252,8 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-12 | `desktop-end-quiet`, `desktop-end-silent`, `desktop-end-iphone`, `desktop-end-closed`, `desktop-end-app`, `desktop-end-dictation`, `desktop-end-time`, `desktop-end-old` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
 | TALK-1 | `desktop-talk-between` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
 | TALK-13 | `desktop-mic-list`, `desktop-mic-lost`, `desktop-mic-follows`, `desktop-mic-steps` | `apps/HostMacTests/DesktopMicrophoneListTests.swift` |
+| TALK-14 | `desktop-return-twice`, `desktop-return-held`, `desktop-return-place`, `desktop-return-rest`, `desktop-return-card` | `apps/HostMacTests/DesktopReturnTests.swift` |
+| TALK-15 | `desktop-undo-button`, `desktop-undo-row`, `desktop-undo-hand` | `apps/HostMacTests/DesktopUndoButtonTests.swift` |
 
 ## Measurements
 

@@ -41,6 +41,7 @@ final class DesktopBar {
     var page: Page?
     var folded = false
     var isVisible = false
+    var isKey = false
     var options = false
     var presentingOptions = false
     var focus = 0
@@ -59,14 +60,24 @@ final class DesktopBar {
 final class DesktopRequestPanel: NSPanel {
     var check: (@MainActor (DesktopHand) -> Void)?
     var allowsKeyFocus: (@MainActor () -> Bool)?
+    var takesReturn: (@MainActor (DesktopHand, _ isHeld: Bool) -> Bool)?
 
     override func sendEvent(_ event: NSEvent) {
         if event.type == .leftMouseDown || event.type == .keyDown { check?(DesktopHand(event: event)) }
+        if event.isPlainReturn, isKeyWindow, !(firstResponder is NSText),
+           takesReturn?(DesktopHand(event: event), event.isARepeat) == true { return }
         super.sendEvent(event)
     }
 
     override var canBecomeKey: Bool { allowsKeyFocus?() ?? true }
     override var canBecomeMain: Bool { false }
+}
+
+private extension NSEvent {
+    var isPlainReturn: Bool {
+        type == .keyDown && [36, 76].contains(keyCode)
+            && modifierFlags.isDisjoint(with: [.command, .control, .option, .shift])
+    }
 }
 
 struct DesktopMark: View {

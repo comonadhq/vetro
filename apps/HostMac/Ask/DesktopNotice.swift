@@ -44,7 +44,7 @@ extension DesktopTalk {
         func line(_ files: DesktopSpeech.Files) -> DesktopNoticeLine {
             switch self {
             case .approveByHand:
-                DesktopNoticeLine(text: "A voice cannot approve. Click the copper button or press ⌃⇧↩.")
+                DesktopNoticeLine(text: "Almost. Vetro needs your hand for this.")
             case let .question(question): DesktopNoticeLine(text: question.text)
             case let .missed(reason): DesktopNoticeLine(text: reason)
             case .notByHand:

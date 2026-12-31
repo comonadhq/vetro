@@ -200,10 +200,9 @@ struct DesktopWindowReview: View {
                 Label("Next, review “\(desktop.title(of: next))”", systemImage: "arrow.turn.down.right")
                     .foregroundStyle(palette.textSecondary.color)
             }
-            DesktopApproveButton(title: "Bring Window to Front", mac: mac, desktop: desktop, work: $work) {
+            DesktopApproveButton(mac: mac, desktop: desktop, work: $work) {
                 await desktop.focusWindow(choice, on: $0)
             }
-            .accessibilityIdentifier("desktopAsk.focusWindow")
         case let .bringForward(app):
             DesktopStepCard(symbol: "macwindow.on.rectangle", title: app.name, detail: app.path, appPath: app.path)
             Text(app.needsLaunch ? "Open this app on your Mac?" : "Bring this running app to the front?")
@@ -215,13 +214,11 @@ struct DesktopWindowReview: View {
                     .foregroundStyle(palette.textSecondary.color)
             }
             DesktopApproveButton(
-                title: app.needsLaunch ? "Open \(app.name)" : "Switch to \(app.name)",
                 mac: mac,
                 desktop: desktop,
                 work: $work,
                 action: desktop.approveAppChange
             )
-            .accessibilityIdentifier("desktopAsk.switch")
         default: EmptyView()
         }
     }

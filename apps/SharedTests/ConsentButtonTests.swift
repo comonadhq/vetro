@@ -19,7 +19,7 @@ struct ConsentButtonTests {
         Row(file: "ClientApple/UI/PasswordInputBarView.swift", label: "Text(\"Mac Password\")"),
         Row(file: "ClientApple/UI/WorkspaceMacUnlockBannerView.swift", label: "Text(\"Unlock\")"),
         Row(file: "HostMac/UI/BiometricReconfirmPanel.swift", label: "Button(\"Allow\""),
-        Row(file: "HostMac/UI/DesktopApproveButton.swift", label: "Button(title)"),
+        Row(file: "HostMac/UI/DesktopApproveButton.swift", label: "struct DesktopApproveStyle"),
         Row(file: "HostMac/UI/DesktopAskView.swift", label: "Button(\"Find Row\")"),
         Row(file: "HostMac/UI/DesktopAskView.swift", label: "Button(\"Find Page Controls\")"),
         Row(file: "HostMac/UI/DesktopClientView.swift", label: "\"Add Vetro\""),

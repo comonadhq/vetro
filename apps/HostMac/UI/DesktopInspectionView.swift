@@ -36,7 +36,6 @@ struct DesktopInspectionView: View {
             Text("Opening this address shares it with the browser and website. Check the full address first.")
                 .foregroundStyle(palette.textSecondary.color)
             DesktopApproveButton(
-                title: "Open in \(site.browserName)",
                 mac: mac,
                 desktop: desktop,
                 work: $work,
@@ -53,7 +52,7 @@ struct DesktopInspectionView: View {
             }
             ProgressView(value: target)
             DesktopApproveButton(
-                title: "Scroll Once", mac: mac, desktop: desktop, work: $work, action: desktop.approveScroll
+                mac: mac, desktop: desktop, work: $work, action: desktop.approveScroll
             )
         case let .suggestion(route):
             if let layout = desktop.layout {

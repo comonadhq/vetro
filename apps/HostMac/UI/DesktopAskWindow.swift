@@ -42,6 +42,10 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
             guard let self else { return true }
             return !self.bar.folded && desktop?.talk.recorder.isRecording != true
         }
+        shown.takesReturn = { [weak desktop, weak mac] hand, isHeld in
+            guard let desktop, let mac else { return false }
+            return desktop.takeReturn(hand, isHeld: isHeld, on: mac)
+        }
         shown.isReleasedWhenClosed = false
         shown.hidesOnDeactivate = false
         shown.isMovableByWindowBackground = true
@@ -211,8 +215,12 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         bar.isVisible = panel?.occlusionState.contains(.visible) == true
     }
 
+    func windowDidBecomeKey(_: Notification) { bar.isKey = true }
+
+    func windowDidResignKey(_: Notification) { bar.isKey = false }
+
     func windowWillClose(_: Notification) {
-        bar.isVisible = false
+        (bar.isVisible, bar.isKey) = (false, false)
         spaces?.cancel()
         observeTakeover(nil)
         observeEscape(nil)

@@ -49,7 +49,7 @@ extension DesktopAskTests {
             switch self {
             case .explore: ["Stop", "3 controls", "Letter", "Refresh"]
             case .answer: ["Stop", "Found Preview", "Preview", "Refresh"]
-            case .review: ["Stop", "Approve Step", "Step 1 of 2", "Up next", "Search"]
+            case .review: ["Stop", "Do It", "Step 1 of 2", "Up next", "Search"]
             case .pause: ["Stop", "Resume", "Paused"]
             }
         }
@@ -322,7 +322,7 @@ extension DesktopAskTests {
             mac,
             name: "app",
             height: 380,
-            expected: ["Open Calculator", "Calculator.app", "menu Basic", "Stop"]
+            expected: ["Calculator", "Calculator.app", "Basic", "Do It", "Stop"]
         )
     }
 

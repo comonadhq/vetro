@@ -33,13 +33,11 @@ struct DesktopControlReview: View {
         }
         HStack {
             DesktopApproveButton(
-                title: "Approve Step",
                 mac: mac,
                 desktop: desktop,
                 work: $work,
                 action: desktop.approve
             )
-            .accessibilityIdentifier("desktopAsk.approve")
             .onHover { hovering = $0 }
             .onDisappear { hovering = false }
             if !mac.ask.services.link.isPending {

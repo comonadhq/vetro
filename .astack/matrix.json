@@ -697,6 +697,8 @@
     "apps/HostMacTests/DesktopVoiceFaultTests.swift",
     "apps/HostMacTests/DesktopVoiceEndTests.swift",
     "apps/HostMacTests/DesktopMicrophoneListTests.swift",
+    "apps/HostMacTests/DesktopReturnTests.swift",
+    "apps/HostMacTests/DesktopUndoButtonTests.swift",
     "apps/HostMacTests/HostSetupLookTests.swift"
   ],
   "links": [
@@ -5533,6 +5535,24 @@
         "desktop-mic-lost",
         "desktop-mic-follows",
         "desktop-mic-steps"
+      ]
+    },
+    {
+      "criterion": "TALK-14",
+      "controls": [
+        "desktop-return-twice",
+        "desktop-return-held",
+        "desktop-return-place",
+        "desktop-return-rest",
+        "desktop-return-card"
+      ]
+    },
+    {
+      "criterion": "TALK-15",
+      "controls": [
+        "desktop-undo-button",
+        "desktop-undo-row",
+        "desktop-undo-hand"
       ]
     },
     {
