@@ -11,7 +11,15 @@ struct AskPlanTests {
     func reviewSteps() async throws {
         let store = ApprovalFixture.makeConnectedStore()
         let composer = AskComposer(store: store, onBack: {}, start: { _, _ in })
-        let page = try await recognizeRenderedLines(in: composer, style: .light).map(\.text).joined(separator: " ")
+        func words() async throws -> String {
+            try await recognizeRenderedLines(in: composer, style: .light).map(\.text).joined(separator: " ")
+        }
+        let blocked = try await words()
+        #expect(blocked.contains("takes no requests now"), "\(blocked)")
+        #expect(!blocked.contains("microphone"), "\(blocked)")
+
+        store.sessionStateMachine = try FixtureSession.agreed()
+        let page = try await words()
         #expect(page.contains("Ask Vetro"), "\(page)")
         #expect(page.contains("Tap the microphone and speak"), "\(page)")
         let steps = try AskPlan("Turn on Bluetooth then Next Month").steps
