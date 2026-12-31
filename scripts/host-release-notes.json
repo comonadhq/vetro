@@ -4,6 +4,11 @@
     "Switch displays from the Vetro button on iPhone or iPad. For alerts outside a session, use the same Apple Account and turn on alerts in Approvals on the Mac and Security on your mobile device. Open Vetro to review and answer.",
     "This update needs Apple silicon and macOS 27 or later. Installation restarts Vetro and ends the session. If you use Cloudflare Tunnel, update both apps to 1.0 together and keep another way to reach your Mac. Confirm setup on the Mac if prompted."
   ],
+  "1.0.0-rc.13": [
+    "Keep Face ID and Touch ID working across iPhone, iPad, and app updates without re-pairing your Mac. If biometrics change, tap Confirm on Mac to re-enable them locally on your unlocked Mac.",
+    "Fixes dropped keystrokes when typing or using AutoFill into Mac password fields, and prevents App Lock from interrupting biometric Mac Password fill.",
+    "Requires Apple silicon and macOS 27 or later. Updating restarts Vetro and ends the current session."
+  ],
   "1.0.0-rc.12": [
     "Fill Mac password prompts and unlocked password fields with Face ID or Touch ID on your iPhone or iPad. Turn this on in Vetro for Mac Settings. Your Mac password stays on your Mac. You can also type or paste into any Mac password field using your iPhone or iPad password manager.",
     "Receive private alerts on your iPhone or iPad when macOS asks for permission or a password even outside an active session. Tap Allow, Don’t Allow, or Show Mac directly from the notification.",
