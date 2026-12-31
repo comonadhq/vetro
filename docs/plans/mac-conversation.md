@@ -1,7 +1,7 @@
 ---
 plan: mac-conversation
 tier: standard
-status: active
+status: paused
 home: repo
 tracker: none
 delegate: off
@@ -68,8 +68,6 @@ inv  CV1 Conversation: a follow-up gets its own review and gives no approval
 inv  CV2 Conversation: a skill step runs only in an app and with a permission of its file
 inv  CV3 Conversation: spoken text never becomes a step
 inv  CV4 Conversation: a lock, a password field, a Session or a closed bar removes the memory
-step read : (Words, Subject) -> Eff<never, never, Reading>
-step plan : Order -> Eff<never, never, CommandPlan>
 law  L1 CV1 a voice gives 0 approvals  check: prop desktop-talk-consent
 law  L2 CV2 a step outside the scope gives 0 changes  check: prop desktop-skill-scope
 law  L3 CV3 dictated words give one step  check: prop desktop-talk-typing
@@ -115,20 +113,7 @@ Fog. The Client hears and approves on its own screen today. The Host reads each 
 
 ### S6 The branch goes into version 1.0
 
-State. now
-Depends on. S1.
-Exit.
-- Given the release branch, then the branch sits on top of it and keeps the All Clear step of the Calculator.
-- Given **Destructive steps only**, then a known step runs with no approval, and each other step waits [criterion:TALK-7].
-- Given a phone or a connected tool, then each step waits in both choices [criterion:TALK-8].
-- Given the pull request, then each check passes and the review loop has no open finding.
-Proof. `swift test -Xswiftc -warnings-as-errors && swiftlint lint --strict && swiftformat --lint . && astack check spec-drift .astack/matrix.json`
-
-| # | Step | Wave | Lane | Files | Covers | Exit | Proof | Checkpoint |
-|---|---|---|---|---|---|---|---|---|
-| 1 | Put the branch on top of the release branch | W1 | a | Sources/Commander/Interpreter.swift#read, Sources/Commander/Commander.swift#plan, apps/HostMac/Ask/DesktopSequences.swift | D1, D9 | A calculation asks before All Clear | `swift test -Xswiftc -warnings-as-errors --filter CommanderTests` | report |
-| 2 | Add the choice for destructive steps only | W1 | a | Sources/AskEngine/UnaskedStep.swift, apps/HostMac/Ask/DesktopApproval.swift, apps/HostMacTests/DesktopApprovalTests.swift | D2 | An unknown step gives 0 changes with no hand | `swift test -Xswiftc -warnings-as-errors --filter UnaskedStepTests` | report |
-| 3 | Open the pull request and run the review loop | W2 | integrator | docs/plans/mac-conversation.md | D1, D2 | Each check passes with no open finding | `astack check plan --all --strict` | report |
+State. done
 
 ## How each step runs
 

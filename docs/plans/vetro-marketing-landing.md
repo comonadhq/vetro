@@ -1,13 +1,13 @@
 ---
 plan: vetro-marketing-landing
 tier: standard
-status: active
+status: paused
 home: repo
 tracker: none
 delegate: off
 checkpoints: report
 owner-gates: [production merge, hosted migration, money, legal, accounts, secrets, client messages, destructive resets]
-execute: S1
+execute: none
 reviewed: 2026-12-28
 terms: [Host, Client, Pairing, Session, Transport Route, Dual-WSS, Tailnet Node, Vetro Display, Window Arrangement, Menu Command, Vetro Plan, Care Preview, Approval, Agent Request, Ask Step]
 ---
@@ -71,10 +71,6 @@ inv  WL1 WaitlistEntry: accepted entries hold normalized email, closed plate cho
 inv  WL2 WaitlistEntry: GET verify mutates 0 state, and POST verify requires valid constant-time HMAC before expiry
 inv  WL3 WaitlistEntry: verified entries upsert Resend Contacts idempotently and fail closed on missing env or Resend errors
 cap  ResendMail [network, env] @ apps/website/src/lib/waitlist/resend-port.ts: sendVerify(write), upsertContact(write), sendPlate(write)
-step parseEntry : unknown -> Eff<never, WaitlistInputError, WaitlistSubmission>
-step verifyClaim : (string, SecretKey) -> Eff<never, TokenVerifyError, VerifiedClaim>
-step requestVerify : WaitlistSubmission -> Eff<ResendMail, WaitlistDeliveryError, VerifyReceipt>
-step finishVerify : VerifiedClaim -> Eff<ResendMail, WaitlistDeliveryError, ConfirmedReceipt>
 law  L1 WL1 bad emails, CRLF headers, and unknown plate options reject with 0 Resend calls  check: prop wl-input-boundary
 law  L2 WL2 GET verify does 0 writes and tampered or expired tokens fail closed  check: prop wl-token-verify
 law  L3 WL3 repeat POST verify stays idempotent, sends 1 welcome email, and fails closed with 503 on missing env  check: prop wl-confirm-idempotent
@@ -86,34 +82,11 @@ rung R3
 
 ### S1 Vetro Glass brand tokens, Resend double opt-in backend, and privacy updates pass all automated tests
 
-State. now
-Depends on. None.
-Baseline. `0` waitlist routes, `0` `WL-*` controls, and `13` `SITE-*` controls exist on `main` today (`apps/website` runs `npm ci`, lint, typecheck, test, and build in CI).
-Exit.
-- Given `apps/website/src/lib/waitlist/` tests, then `WL-1` through `WL-8` pass with deterministic Resend fakes and 0 live network calls.
-- Given `GET /waitlist/confirm?token=...`, then 0 Resend writes occur until `POST /api/waitlist/confirm` verifies the HMAC token.
-- Given `/privacy` in `PlainFrame`, then it discloses Resend waitlist handling and keeps 0 home, guide, source, or self-build hrefs (`SITE-APP-PAGES-1`).
-- Given `docs/brand.md`, `globals.css`, and `layout.tsx`, then the Vetro Glass palette passes >= 5.10 contrast math and `test/brand.test.mjs` passes with 0 failures.
-Proof. `npm --prefix apps/website run lint && npm --prefix apps/website run typecheck && npm --prefix apps/website test && npm --prefix apps/website run build`
-
-| # | Step | Wave | Lane | Files | Covers | Exit | Proof | Checkpoint |
-|---|---|---|---|---|---|---|---|---|
-| 1 | Evolve `docs/brand.md`, optical glass CSS tokens, and Archivo plus Geist fonts | W1 | a | docs/brand.md, apps/website/src/app/globals.css, apps/website/src/app/layout.tsx, apps/website/test/brand.test.mjs | D4, D7 | Contrast check >= 5.10 and `brand.test.mjs` pass with 0 failures | `npm --prefix apps/website test` | report |
-| 2 | Implement pure waitlist parser, HMAC tokens, rate limits, and setup plate builder | W1 | b | apps/website/src/lib/waitlist/schema.ts#parseEntry, apps/website/src/lib/waitlist/token.ts#verifyClaim, apps/website/src/lib/waitlist/blueprint.ts, apps/website/src/lib/waitlist/rate-limit.ts | D2, D3, D8 | Invalid input, bad HMAC, expiry, and bursts return 0 Resend writes | `npm --prefix apps/website test` | report |
-| 3 | Add typed Resend adapter, plate emails, and waitlist API plus verify routes | W2 | b | apps/website/package.json, apps/website/src/lib/waitlist/resend-port.ts#requestVerify, apps/website/src/lib/waitlist/resend-port.ts#finishVerify, apps/website/src/lib/waitlist/emails.ts, apps/website/src/app/api/waitlist/route.ts, apps/website/src/app/api/waitlist/confirm/route.ts, apps/website/src/app/waitlist/confirm/page.tsx | D3, D5, D8, D10 | Double opt-in, idempotent repeat verify, and missing-env 503 pass | `npm --prefix apps/website test` | report |
-| 4 | Update `/privacy` for Resend waitlist disclosures and run all S1 web gates | W3 | integrator | apps/website/src/lib/privacy-policy.ts, apps/website/src/lib/copy-contract.test.tsx, apps/website/src/lib/waitlist/waitlist.test.ts | D1, D3, D9 | `/privacy` keeps 0 disallowed hrefs and all `WL-*` plus `SITE-*` tests pass | `npm --prefix apps/website run lint && npm --prefix apps/website run typecheck && npm --prefix apps/website test && npm --prefix apps/website run build` | report |
+State. done
 
 ### S2 Optical glass landing page, four interactive demos, and ungated Setup Blueprint plate launch on `/`
 
-State. next
-Depends on. S1.
-Exit.
-- Given `/` on desktop and mobile in light and dark modes, then all 10 tonal bands render on `@ui-sdk/react` primitives with 0 hydration warnings.
-- Given the four interactive demos, then at most 1 canvas runs at DPR <= 2 with keyboard controls and text equivalents.
-- Given the Setup Blueprint plate, then Copy and A4 Print work without an email, and "Email me this plate" submits to `POST /api/waitlist`.
-- Given `prefers-reduced-motion: reduce`, then every canvas and the hero clip stay still until a person presses Play (`SITE-CLIP-1`).
-- Given the hero and closing download band, then "$24.99 a year" precedes "Download for Mac", 0 self-build hrefs appear on `/`, and every named mark is credited (`SITE-HOME-1`, `SITE-PLAN-1`, `SITE-CREDIT-1`).
-Proof. `npm --prefix apps/website run lint && npm --prefix apps/website run typecheck && npm --prefix apps/website test && npm --prefix apps/website run build`
+State. done
 
 ### S3 Social cards, contract sync, Playwright audit, and cross-model review complete release readiness
 
