@@ -70,10 +70,10 @@ struct AskComposer: View {
         .onChange(of: canListen) { _, ready in
             if !ready { voice.closeMicrophone() }
         }
-        .onChange(of: store.askContext) { voice.forget() }
-        .onChange(of: store.frontmostAppBundleID) { voice.forget() }
+        .onChange(of: store.askContext) { voice.contextChanged(from: $0, to: $1) }
+        .onChange(of: store.frontmostAppBundleID) { voice.frontAppChanged(to: app?.name) }
         .onChange(of: store.supportsGuidance) { _, supported in
-            if guidance, !supported { voice.forget() }
+            if !supported { guidance = false }
         }
         .onChange(of: guidance) { voice.closeMicrophone() }
     }
@@ -114,11 +114,7 @@ struct AskComposer: View {
     private var app: MacAppArtwork? {
         guard !store.hidesWindowNames, !store.faceIDLockController.shouldBlockVideoFrames, store.canAsk,
               let bundle = store.frontmostAppBundleID?.value else { return nil }
-        let key = store.activeConnectedHostPublicKeyHex
-        let recent = key.flatMap { store.firstScreen.windows[$0] }
-        let name = targetApp ?? recent?.all.first { $0.bundleID == bundle }?.appName
-            ?? store.shownWindows.first { $0.window.bundleID == bundle }?.window.applicationName
-        return name.map { store.artwork(name: $0, bundle: bundle) }
+        return (targetApp ?? store.nameOfTheFrontApp).map { store.artwork(name: $0, bundle: bundle) }
     }
 
     @ViewBuilder private var modes: some View {

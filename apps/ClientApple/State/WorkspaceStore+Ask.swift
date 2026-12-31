@@ -70,6 +70,15 @@ extension WorkspaceStore {
             && inputBlockReason == nil && !needsActionOnMac
     }
 
+    var nameOfTheFrontApp: String? {
+        guard !hidesWindowNames, let bundle = frontmostAppBundleID?.value else {
+            return nil
+        }
+        let recent = activeConnectedHostPublicKeyHex.flatMap { firstScreen.windows[$0] }
+        return recent?.all.first { $0.bundleID == bundle }?.appName
+            ?? shownWindows.first { $0.window.bundleID == bundle }?.window.applicationName
+    }
+
     var hasOpenAskWork: Bool {
         ask.isRunning || ask.checkTask != nil || ask.nextStep != nil
     }

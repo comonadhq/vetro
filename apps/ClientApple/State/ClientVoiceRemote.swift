@@ -69,6 +69,17 @@ final class ClientVoiceRemote {
         }
     }
 
+    func frontAppChanged(to name: String?) {
+        closeMicrophone()
+        guard !draft.text.allSatisfy(\.isWhitespace) else { return }
+        notice = name.map { "\($0) is in front now. Check your request." }
+            ?? "Another app is in front now. Check your request."
+    }
+
+    func contextChanged(from old: AskContext, to next: AskContext) {
+        if old.isSameVisit(as: next) { closeMicrophone() } else { forget() }
+    }
+
     private struct ListenScope {
         let generation: UInt64
         let context: AskContext
@@ -97,6 +108,7 @@ final class ClientVoiceRemote {
         notice = nil
         store.dismissDictationDownload()
         phase = .listening
+        let before = draft.text
         draft.start(
             with: AskingDictationInput(store: store, backend: backend ?? store.dictationBackend),
             locale: store.dictationLocale,
@@ -104,10 +116,14 @@ final class ClientVoiceRemote {
             completed: { [weak self, weak store] in
                 guard let self, let store, self.generation == scope.generation else { return }
                 self.phase = .idle
+                defer { self.hold.isHeld = false }
+                guard self.draft.text != before else {
+                    self.notice = DictationCancellationReason.heardNothing.sentence
+                    return
+                }
                 if self.hold.isHeld || self.isHalt(self.draft.text, on: store) {
                     self.dispatchIfUnchanged(self.draft.text, scope: scope, on: store)
                 }
-                self.hold.isHeld = false
             },
             ended: { [weak self] _ in
                 guard let self, self.generation == scope.generation else { return }
@@ -153,14 +169,10 @@ final class ClientVoiceRemote {
     }
 
     private func dispatchIfUnchanged(_ spoken: String, scope: ListenScope, on store: WorkspaceStore) {
-        guard store.askContext == scope.context, store.frontmostAppBundleID == scope.targetBundle else {
-            notice = "The front app changed on the Mac. Voice request cancelled."
-            return
-        }
-        Task { @MainActor [weak self, weak store] in
+        Task { [weak self, weak store] in
             guard let self, let store, self.generation == scope.generation else { return }
             guard store.askContext == scope.context, store.frontmostAppBundleID == scope.targetBundle else {
-                self.notice = "The front app changed on the Mac. Voice request cancelled."
+                self.frontAppChanged(to: store.nameOfTheFrontApp)
                 return
             }
             await self.handleTranscript(spoken, on: store, guidance: scope.guidance, dispatch: scope.dispatch)
@@ -169,7 +181,7 @@ final class ClientVoiceRemote {
 
     func finishListening() async {
         guard draft.isRecording else {
-            cancelListening()
+            closeMicrophone()
             return
         }
         await draft.stop()

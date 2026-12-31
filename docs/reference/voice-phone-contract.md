@@ -69,6 +69,17 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 - VoiceOver calls the button "Speak" and then "Done". It needs no hold.
 - A sent request passes the checks for the Session, the front app, an open card and the stop words. A request that does not pass stays in the field.
 
+## A reason for each end
+
+- Each end that the person did not ask for gives one sentence (`DictationCancellationReason`). Examples are "You left Vetro, so it stopped listening." and "A page covered the Mac, so Vetro stopped listening."
+- An end with no word at all says: "Vetro heard nothing. Tap to try again."
+- A reason that needs no answer has the life of news (`phone-messages-contract.md`). A failure stays until Dismiss.
+- A sentence that asks for a tap has the button Speak, because the microphone key can be out of view.
+- The text of a request stays on the phone when the display, the front app or a block changes, and at an inactive moment. The tentative words stay too, because the person checks the request before it goes out.
+- After a change of the front app, the page says which app is in front now.
+- Only the end of the Session, App Lock and the closed page delete the text.
+- Dictation into the Mac loses its tentative words at an interruption, because such text never goes out by itself.
+
 ## Acceptance criteria
 
 - Given a first tap on a microphone and Allow, then Vetro listens one time and only in an active app. Given the background or a refusal, then it opens no microphone [criterion:VOICE-ASK-1].
@@ -79,6 +90,7 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 - Given 45 quiet seconds, then the microphone closes. Given a finish that hangs, then it ends after 3 seconds and the words before it stay [criterion:VOICE-TIME-1].
 - Given a missing speech file on a page, then its name, one button and the progress show. No text says that a download failed before one started [criterion:VOICE-FILE-1].
 - Given a tap, then the words stay in the field and 0 requests go out. Given a hold, then the lift sends the text of the field one time [criterion:VOICE-FIELD-1].
+- Given an end that the person did not ask for, then one sentence gives the reason. A request keeps its text until the Session ends or App Lock closes [criterion:VOICE-END-1].
 
 ## Controls
 
@@ -98,6 +110,8 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 | VOICE-FILE-1 | `voice-file-name`, `voice-file-card`, `voice-file-download` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 | VOICE-FIELD-1 | `voice-touch-steps` | `apps/ClientAppleTests/MicrophoneHoldTests.swift` |
 | VOICE-FIELD-1 | `voice-one-microphone`, `voice-tap-and-hold`, `voice-hold-early-lift`, `voice-words-colors` | `apps/ClientAppleTests/AskVoiceTests.swift` |
+| VOICE-END-1 | `voice-end-reason`, `voice-end-news` | `apps/ClientAppleTests/DictationSwitchTests+Microphone.swift` |
+| VOICE-END-1 | `voice-words-stay`, `voice-words-lock`, `voice-heard-nothing` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 
 ## Limits
 

@@ -156,6 +156,9 @@ extension DictationSwitchTests {
             try await waitForClientCondition(label: "the end") { !phone.store.dictationState.isActive }
             #expect(phone.sentence == sentence)
             #expect(session.finishedCount == 1 && phone.backend.totalStarts == 1)
+            #expect(phone.store.canGoOnDictating)
+            await phone.store.toggleDictation()
+            #expect(phone.backend.totalStarts == 2 && phone.store.dictationState.isMicrophoneOpen)
         }
     }
 
@@ -200,6 +203,50 @@ extension DictationSwitchTests {
             #expect(phone.sentence == "Vetro missed the last words. Check your text.")
             #expect(session.cancelledCount == 1)
             #expect(await phone.sentWords == ["see you"])
+        }
+    }
+
+    @Test(
+        "Each end of dictation gives its reason in one line [control:voice-end-reason]",
+        arguments: Interruption.allCases
+    )
+    func eachEndGivesItsReason(end: Interruption) async throws {
+        try await withDictation { phone in
+            await phone.store.startDictation()
+            let session = try #require(phone.backend.latestSession)
+            switch end {
+            case .left:
+                await phone.store.handleScenePhaseChange(.inactive)
+                await phone.store.handleScenePhaseChange(.active)
+            case .page:
+                await phone.store.setModalPresented(true)
+                await phone.store.setModalPresented(false)
+            case .taken:
+                session.emit(.interrupted(.audioUnavailable))
+                try await waitForClientCondition(label: "the end") { !phone.store.dictationState.isActive }
+            }
+            #expect(phone.sentence == end.sentence)
+            #expect(!phone.store.dictationState.isActive)
+        }
+    }
+
+    @Test("A reason that needs no answer goes away by itself, and words end with none [control:voice-end-news]")
+    func newsGoesAwayByItself() async throws {
+        try await withDictation { phone in
+            let place = MessagePlace.workspace(isCovered: false, showsGuide: false)
+            await phone.store.startDictation()
+            await phone.store.stopDictation()
+            #expect(phone.sentence == "Vetro heard nothing. Tap to try again.")
+            let news = phone.store.messagesThatEnd(in: place)
+            #expect(news.map(\.kind) == [.dictation])
+            phone.store.endMessages(news)
+            #expect(phone.sentence == nil)
+
+            await phone.store.startDictation()
+            try #require(phone.backend.latestSession).emit(.finalized("hello"))
+            #expect(await phone.dictated(1) == ["hello"])
+            await phone.store.stopDictation()
+            #expect(phone.sentence == nil)
         }
     }
 }

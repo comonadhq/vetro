@@ -268,6 +268,9 @@ struct WorkspaceMessageView: View {
                     Task { await store.stopDictationBanner() }
                 }
             } else {
+                if store.canGoOnDictating {
+                    KitBannerButton(title: "Speak") { Task { await store.toggleDictation() } }
+                }
                 if store.isMicrophoneRefused {
                     KitBannerButton(title: "Open Settings") { openVetroSettings(with: openURL) }
                 }

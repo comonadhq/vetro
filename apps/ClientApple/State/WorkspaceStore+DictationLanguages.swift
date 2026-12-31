@@ -27,6 +27,18 @@ extension WorkspaceStore {
         return error != .ended(.passwordField) || textFocus?.isPassword == true
     }
 
+    private var dictationEnd: DictationCancellationReason? {
+        if case let .failed(.ended(reason)) = dictationState { reason } else { nil }
+    }
+
+    var isDictationNews: Bool {
+        dictationEnd?.isNews == true
+    }
+
+    var canGoOnDictating: Bool {
+        dictationEnd?.asksForATap == true
+    }
+
     var isMicrophoneRefused: Bool {
         dictationState == .failed(.permissionDenied)
     }

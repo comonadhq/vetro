@@ -59,6 +59,7 @@ extension WorkspaceStore {
             case .clipboard: dismissClipboardPushStatus()
             case .power: clearPowerActionNotice()
             case .controllerOffer: endControllerOffer()
+            case .dictation: dismissDictationBanner()
             default: break
             }
         }
@@ -248,7 +249,8 @@ extension WorkspaceStore {
                 OpenMessage(
                     dictationState.isActive ? .openMicrophone : .dictation,
                     key: "\(isDictationBannerRunning)",
-                    words: isDictationBannerRunning || spokenDownloadEnd != nil ? nil : banner.words
+                    words: isDictationBannerRunning || spokenDownloadEnd != nil ? nil : banner.words,
+                    endsByItself: isDictationNews
                 )
             },
             clipboardPushStatus.noticeText.map {

@@ -18,13 +18,31 @@ enum DictationCancellationReason: Equatable, Sendable {
     case microphoneTaken
     case quiet
     case lateWords
+    case heardNothing
+
+    var asksForATap: Bool {
+        switch self {
+        case .microphoneChanged, .microphoneTaken, .audioUnavailable, .heardNothing: true
+        case .userStopped, .viewOnly, .blocked, .passwordField, .backgrounded, .privacyLocked, .unfocused,
+             .permissionLost, .disconnected, .assetUnavailable, .unsupportedLocale, .quiet, .lateWords: false
+        }
+    }
+
+    var isNews: Bool {
+        switch self {
+        case .backgrounded, .unfocused, .quiet, .heardNothing: true
+        case .userStopped, .viewOnly, .blocked, .passwordField, .privacyLocked, .permissionLost, .disconnected,
+             .assetUnavailable, .unsupportedLocale, .audioUnavailable, .microphoneChanged, .microphoneTaken,
+             .lateWords: false
+        }
+    }
 
     var keepsLastWords: Bool {
         switch self {
         case .microphoneChanged, .microphoneTaken, .quiet: true
         case .userStopped, .viewOnly, .blocked, .passwordField, .backgrounded, .privacyLocked, .unfocused,
              .permissionLost, .disconnected, .assetUnavailable, .unsupportedLocale, .audioUnavailable,
-             .lateWords: false
+             .lateWords, .heardNothing: false
         }
     }
 }
@@ -41,9 +59,12 @@ enum DictationCancellationReason: Equatable, Sendable {
             case .passwordField: "Vetro does not listen in a password field. Type it instead."
             case .microphoneChanged: "The microphone changed. Tap to go on."
             case .quiet: "Stopped after 45 quiet seconds."
+            case .heardNothing: "Vetro heard nothing. Tap to try again."
+            case .backgrounded, .privacyLocked: "You left Vetro, so it stopped listening."
+            case .unfocused: "A page covered the Mac, so Vetro stopped listening."
             case .lateWords: "Vetro missed the last words. Check your text."
             case .microphoneTaken: "A call or another app took the microphone. Tap to go on."
-            case .userStopped, .blocked, .backgrounded, .privacyLocked, .unfocused, .disconnected: ""
+            case .userStopped, .blocked, .disconnected: ""
             }
         }
     }

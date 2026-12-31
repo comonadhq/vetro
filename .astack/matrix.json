@@ -7004,6 +7004,16 @@
         "voice-hold-early-lift",
         "voice-words-colors"
       ]
+    },
+    {
+      "criterion": "VOICE-END-1",
+      "controls": [
+        "voice-end-reason",
+        "voice-end-news",
+        "voice-words-stay",
+        "voice-words-lock",
+        "voice-heard-nothing"
+      ]
     }
   ],
   "exemptions": []

@@ -299,6 +299,65 @@ extension ClientBiometricUnlockTests {
         #expect(String(shown.characters) == "Open Notes then")
         #expect(Set(shown.runs.map(\.foregroundColor)).count == 2)
     }
+
+    @Test("A new front app closes the microphone and keeps the request [control:voice-words-stay]")
+    func newFrontAppKeepsTheRequest() async throws {
+        let phone = try await askPhone()
+        let (store, voice) = (phone.store, phone.store.voiceRemote)
+        let backend = FakeDictationBackend()
+        voice.open(with: "Open Notes")
+        voice.touch(.tap, on: store, backend: backend)
+        try await waitForClientCondition { voice.draft.phase == .listening }
+        try #require(backend.latestSession).emit(.volatile("then Search"))
+        try await waitForClientCondition { !voice.draft.partial.isEmpty }
+        voice.frontAppChanged(to: "Notes")
+        #expect(voice.draft.text == "Open Notes then Search" && !voice.isActive)
+        #expect(voice.notice?.key == "%@ is in front now. Check your request.")
+        let context = store.askContext
+        let display = AskContext(session: context.session, revision: 9, lock: context.lock, blocks: 4)
+        voice.contextChanged(from: context, to: display)
+        #expect(voice.draft.text == "Open Notes then Search")
+        await store.handleScenePhaseChange(.inactive)
+        await store.handleScenePhaseChange(.active)
+        #expect(voice.draft.text == "Open Notes then Search")
+        await store.disconnect(reason: "test complete")
+        #expect(voice.draft.text.isEmpty && voice.notice == nil)
+    }
+
+    @Test("App Lock deletes the request, and leaving Vetro only closes the microphone [control:voice-words-lock]")
+    func appLockDeletesTheRequest() async throws {
+        let phone = try await askPhone(.on)
+        let (store, voice) = (phone.store, phone.store.voiceRemote)
+        let backend = FakeDictationBackend()
+        voice.open(with: "Open Notes")
+        voice.touch(.tap, on: store, backend: backend)
+        try await waitForClientCondition { voice.draft.phase == .listening }
+        await store.handleScenePhaseChange(.inactive)
+        #expect(!voice.isActive && voice.draft.text == "Open Notes")
+        #expect(voice.notice?.key == "You left Vetro, so it stopped listening.")
+        await store.handleScenePhaseChange(.background)
+        #expect(voice.draft.text.isEmpty)
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("With no word, Ask says so and sends no typed text [control:voice-heard-nothing]")
+    func askSaysThatItHeardNothing() async throws {
+        let phone = try await askPhone()
+        let voice = phone.store.voiceRemote
+        let backend = FakeDictationBackend()
+        var asked: [String] = []
+        voice.open(with: "Open Notes")
+        voice.touch(.hold, on: phone.store, backend: backend) { words, _ in asked.append(words) }
+        try await waitForClientCondition { voice.draft.phase == .listening }
+        voice.touch(.lift, on: phone.store, backend: backend)
+        try await waitForClientCondition { !voice.draft.isRecording }
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(voice.notice?.key == "Vetro heard nothing. Tap to try again.")
+        #expect(asked.isEmpty && voice.draft.text == "Open Notes")
+        await voice.finishListening()
+        #expect(voice.draft.text == "Open Notes")
+        await phone.store.disconnect(reason: "test complete")
+    }
 }
 
 private extension AskRequest {

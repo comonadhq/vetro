@@ -53,6 +53,7 @@ extension WorkspaceStore {
         let sessionToken = activeSessionToken
         productivity.dictationState = .preparing
         productivity.dictationEnd = nil
+        productivity.hasDictatedWords = false
 
         let startTask = Task<Void, Never> { @MainActor [weak self] in
             await self?.runDictationStart(expectedEpoch: expectedEpoch, sessionToken: sessionToken)
@@ -205,11 +206,13 @@ extension WorkspaceStore {
             || productivity.dictationStartTask != nil
             || productivity.dictationTask != nil
         guard wasActive else {
-            if reason == .privacyLocked || reason == .disconnected {
+            let tellsThatThePersonLeft = productivity.dictationState == .failed(.ended(.backgrounded))
+            if reason == .disconnected || (reason == .privacyLocked && !tellsThatThePersonLeft) {
                 productivity.dictationState = .idle
             }
             return
         }
+        let end = productivity.dictationEnd.flatMap { $0.keepsLastWords ? $0 : nil } ?? reason
         productivity.dictationEpoch &+= 1
         let detachedSession = productivity.activeDictationSession
         let detachedStartTask = productivity.dictationStartTask
@@ -220,7 +223,7 @@ extension WorkspaceStore {
         productivity.dictationQuiet?.cancel()
         detachedStartTask?.cancel()
         detachedTask?.cancel()
-        productivity.dictationState = Self.cancelledDictationState(for: reason)
+        productivity.dictationState = Self.cancelledDictationState(for: reason == .disconnected ? reason : end)
         if reason == .viewOnly || reason == .blocked {
             showInputBlockNotice()
         }
@@ -289,6 +292,7 @@ extension WorkspaceStore {
             switch event {
             case let .volatile(text):
                 let cleaned = DictationChunker.stripLineBreaks(text)
+                productivity.hasDictatedWords = productivity.hasDictatedWords || !cleaned.isEmpty
                 if productivity.dictationState != .finalizing {
                     productivity.dictationState = .listening(volatileText: cleaned)
                 }
@@ -310,8 +314,15 @@ extension WorkspaceStore {
         if productivity.dictationEpoch == expectedEpoch {
             productivity.activeDictationSession = nil
             productivity.dictationTask = nil
-            productivity.dictationState = Self.cancelledDictationState(for: productivity.dictationEnd ?? .userStopped)
+            productivity.dictationState = Self.cancelledDictationState(for: finishedDictationEnd)
         }
+    }
+
+    private var finishedDictationEnd: DictationCancellationReason {
+        let end = productivity.dictationEnd ?? .userStopped
+        let hasNothingToTell = productivity.hasDictatedWords || productivity.dictationRestart != nil
+            || productivity.dictationDownload != nil
+        return end != .userStopped || hasNothingToTell ? end : .heardNothing
     }
 
     private func dispatchFinalizedDictationText(
@@ -323,6 +334,7 @@ extension WorkspaceStore {
         guard !chunks.isEmpty else {
             return
         }
+        productivity.hasDictatedWords = true
         productivity.lastDictatedCharacter = chunks.last?.last
         for chunk in chunks {
             guard productivity.dictationEpoch == expectedEpoch,
@@ -351,7 +363,7 @@ extension WorkspaceStore {
         case .unsupportedLocale:
             .failed(.unsupportedLocale)
         case .userStopped, .blocked, .backgrounded, .privacyLocked, .unfocused, .disconnected, .audioUnavailable,
-             .microphoneChanged, .microphoneTaken, .quiet, .lateWords:
+             .microphoneChanged, .microphoneTaken, .quiet, .lateWords, .heardNothing:
             .idle
         }
     }
@@ -364,9 +376,12 @@ extension WorkspaceStore {
             .failed(.onDeviceAssetUnavailable)
         case .unsupportedLocale:
             .failed(.unsupportedLocale)
-        case .audioUnavailable, .passwordField, .microphoneChanged, .microphoneTaken, .quiet, .lateWords:
+        case .audioUnavailable, .passwordField, .microphoneChanged, .microphoneTaken, .quiet, .lateWords,
+             .heardNothing, .backgrounded, .unfocused:
             .failed(.ended(reason))
-        case .userStopped, .viewOnly, .blocked, .backgrounded, .privacyLocked, .unfocused, .disconnected:
+        case .privacyLocked:
+            .failed(.ended(.backgrounded))
+        case .userStopped, .viewOnly, .blocked, .disconnected:
             .idle
         }
     }
