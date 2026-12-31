@@ -184,55 +184,55 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro verwendet das Mikrofon für geräteinterne Sprachdiktate an deinen Mac."
+            "value" : "Wenn du auf das Mikrofon tippst, wandelt Vetro deine Sprache auf diesem Gerät in Text um. So tippt es ihn auf deinem Mac oder bittet deinen Mac um einen Schritt, zum Beispiel „Sichern drücken“."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro uses the microphone for on-device voice dictation to your Mac."
+            "value" : "After you tap the microphone, Vetro turns your speech into text on this device, to type it on your Mac or to ask your Mac for a step, such as “press Save”."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro usa el micrófono para el dictado por voz en el dispositivo hacia tu Mac."
+            "value" : "Cuando tocas el micrófono, Vetro convierte tu voz en texto en este dispositivo para escribirlo en tu Mac o pedirle un paso, por ejemplo, «pulsa Guardar»."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro utilise le micro pour la dictée vocale sur l’appareil vers votre Mac."
+            "value" : "Quand vous touchez le micro, Vetro convertit votre voix en texte sur cet appareil, pour l’écrire sur votre Mac ou demander une étape à votre Mac, par exemple « appuie sur Enregistrer »."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro usa il microfono per la dettatura vocale sul dispositivo verso il tuo Mac."
+            "value" : "Quando tocchi il microfono, Vetro trasforma la tua voce in testo su questo dispositivo, per scriverlo sul Mac o chiedere al Mac un passaggio, ad esempio “premi Salva”."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VetroはMacへのオンデバイス音声入力のためにマイクを使用します。"
+            "value" : "マイクをタップすると、Vetroはこのデバイス上で音声をテキストに変換し、Macに入力するか、「保存を押す」のような操作をMacに依頼します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro는 Mac으로의 온디바이스 음성 받아쓰기를 위해 마이크를 사용합니다."
+            "value" : "마이크를 탭하면 Vetro가 이 기기에서 음성을 텍스트로 바꿔 Mac에 입력하거나 ‘저장 누르기’ 같은 단계를 Mac에 요청합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Vetro usa o microfone para ditado de voz no dispositivo para o seu Mac."
+            "value" : "Quando você toca no microfone, o Vetro transforma sua fala em texto neste dispositivo, para digitá-lo no Mac ou pedir uma etapa ao Mac, como “pressione Salvar”."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro 使用麦克风进行设备端语音听写并输入到你的 Mac。"
+            "value" : "轻点麦克风后，Vetro 会在此设备上将你的语音转换为文本，用于在 Mac 上输入，或请求 Mac 执行一个步骤，例如“按下存储”。"
           }
         }
       }

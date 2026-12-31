@@ -7014,6 +7014,12 @@
         "voice-words-lock",
         "voice-heard-nothing"
       ]
+    },
+    {
+      "criterion": "VOICE-TEXT-1",
+      "controls": [
+        "voice-purpose-text"
+      ]
     }
   ],
   "exemptions": []

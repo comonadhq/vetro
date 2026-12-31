@@ -81,6 +81,11 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 - Only the end of the Session, App Lock and the closed page delete the text.
 - Dictation into the Mac loses its tentative words at an interruption, because such text never goes out by itself.
 
+## Text of the iOS question
+
+- The question of iOS names both uses, typing on the Mac and asking for a step, with one example. It has the same text in `project.yml`, `Info.plist` and `InfoPlist.xcstrings`, in 9 languages.
+- The privacy policy of the website names both uses too.
+
 ## Acceptance criteria
 
 - Given a first tap on a microphone and Allow, then Vetro listens one time and only in an active app. Given the background or a refusal, then it opens no microphone [criterion:VOICE-ASK-1].
@@ -92,6 +97,7 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 - Given a missing speech file on a page, then its name, one button and the progress show. No text says that a download failed before one started [criterion:VOICE-FILE-1].
 - Given a tap, then the words stay in the field and 0 requests go out. Given a hold, then the lift sends the text of the field one time [criterion:VOICE-FIELD-1].
 - Given an end that the person did not ask for, then one sentence gives the reason. A request keeps its text until the Session ends or App Lock closes [criterion:VOICE-END-1].
+- Given the question of iOS for the microphone, then it names each use of the microphone in the build [criterion:VOICE-TEXT-1].
 
 ## Controls
 
@@ -113,6 +119,7 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 | VOICE-FIELD-1 | `voice-one-microphone`, `voice-tap-and-hold`, `voice-hold-early-lift`, `voice-words-colors` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 | VOICE-END-1 | `voice-end-reason`, `voice-end-news` | `apps/ClientAppleTests/DictationSwitchTests+Microphone.swift` |
 | VOICE-END-1 | `voice-words-stay`, `voice-words-lock`, `voice-heard-nothing` | `apps/ClientAppleTests/AskVoiceTests.swift` |
+| VOICE-TEXT-1 | `voice-purpose-text` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 
 ## Limits
 

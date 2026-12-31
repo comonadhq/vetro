@@ -358,6 +358,12 @@ extension ClientBiometricUnlockTests {
         #expect(voice.draft.text == "Open Notes")
         await phone.store.disconnect(reason: "test complete")
     }
+
+    @Test("The question of iOS names typing and asking [control:voice-purpose-text]")
+    func purposeTextNamesBothUses() throws {
+        let text = try #require(Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") as? String)
+        #expect(text.contains("type it on your Mac") && text.contains("ask your Mac for a step"), "\(text)")
+    }
 }
 
 private extension AskRequest {
