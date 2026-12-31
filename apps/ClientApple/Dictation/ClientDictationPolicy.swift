@@ -14,6 +14,16 @@ enum DictationCancellationReason: Equatable, Sendable {
     case assetUnavailable
     case unsupportedLocale
     case audioUnavailable
+    case microphoneChanged
+    case microphoneTaken
+
+    var keepsLastWords: Bool {
+        switch self {
+        case .microphoneChanged, .microphoneTaken: true
+        case .userStopped, .viewOnly, .blocked, .passwordField, .backgrounded, .privacyLocked, .unfocused,
+             .permissionLost, .disconnected, .assetUnavailable, .unsupportedLocale, .audioUnavailable: false
+        }
+    }
 }
 
 #if os(iOS)
@@ -26,6 +36,8 @@ enum DictationCancellationReason: Equatable, Sendable {
             case .unsupportedLocale: DictationBackendError.unsupportedLocale.userMessage
             case .audioUnavailable: DictationBackendError.analyzerFailed("").userMessage
             case .passwordField: "Vetro does not listen in a password field. Type it instead."
+            case .microphoneChanged: "The microphone changed. Tap to go on."
+            case .microphoneTaken: "A call or another app took the microphone. Tap to go on."
             case .userStopped, .blocked, .backgrounded, .privacyLocked, .unfocused, .disconnected: ""
             }
         }

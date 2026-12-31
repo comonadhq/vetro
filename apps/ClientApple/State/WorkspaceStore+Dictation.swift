@@ -52,6 +52,7 @@ extension WorkspaceStore {
         let expectedEpoch = productivity.dictationEpoch
         let sessionToken = activeSessionToken
         productivity.dictationState = .preparing
+        productivity.dictationEnd = nil
 
         let startTask = Task<Void, Never> { @MainActor [weak self] in
             await self?.runDictationStart(expectedEpoch: expectedEpoch, sessionToken: sessionToken)
@@ -141,12 +142,18 @@ extension WorkspaceStore {
         productivity.dictationRestart = nil
     }
 
-    func finishDictation() async {
+    func finishDictation(because reason: DictationCancellationReason = .userStopped) async {
+        guard reason == .userStopped || dictationState.isMicrophoneOpen else {
+            return
+        }
         guard let session = productivity.activeDictationSession else {
             if productivity.dictationState.isActive {
                 cancelOpenDictation(reason: .userStopped)
             }
             return
+        }
+        if productivity.dictationState != .finalizing {
+            productivity.dictationEnd = reason
         }
         productivity.dictationState = .finalizing
         let consumerTask = productivity.dictationTask
@@ -258,14 +265,18 @@ extension WorkspaceStore {
                     sessionToken: sessionToken
                 )
             case let .interrupted(reason):
-                cancelDictationSynchronously(reason: reason)
-                return
+                guard reason.keepsLastWords else {
+                    cancelDictationSynchronously(reason: reason)
+                    return
+                }
+                cancelDictationRestart()
+                Task { await finishDictation(because: reason) }
             }
         }
         if productivity.dictationEpoch == expectedEpoch {
             productivity.activeDictationSession = nil
             productivity.dictationTask = nil
-            productivity.dictationState = .idle
+            productivity.dictationState = Self.cancelledDictationState(for: productivity.dictationEnd ?? .userStopped)
         }
     }
 
@@ -305,7 +316,8 @@ extension WorkspaceStore {
             .failed(.onDeviceAssetUnavailable)
         case .unsupportedLocale:
             .failed(.unsupportedLocale)
-        case .userStopped, .blocked, .backgrounded, .privacyLocked, .unfocused, .disconnected, .audioUnavailable:
+        case .userStopped, .blocked, .backgrounded, .privacyLocked, .unfocused, .disconnected, .audioUnavailable,
+             .microphoneChanged, .microphoneTaken:
             .idle
         }
     }
@@ -318,7 +330,7 @@ extension WorkspaceStore {
             .failed(.onDeviceAssetUnavailable)
         case .unsupportedLocale:
             .failed(.unsupportedLocale)
-        case .audioUnavailable, .passwordField:
+        case .audioUnavailable, .passwordField, .microphoneChanged, .microphoneTaken:
             .failed(.ended(reason))
         case .userStopped, .viewOnly, .blocked, .backgrounded, .privacyLocked, .unfocused, .disconnected:
             .idle

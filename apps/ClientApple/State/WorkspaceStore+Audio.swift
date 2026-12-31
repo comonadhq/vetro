@@ -149,6 +149,7 @@ final class ClientProductivityState {
 
     private(set) var isDictationActive = false
     var isAskingForMicrophone = false
+    @ObservationIgnored var dictationEnd: DictationCancellationReason?
     @ObservationIgnored var dictationEpoch: UInt64 = 0
     @ObservationIgnored var activeDictationSession: (any DictationTranscribingSession)?
     @ObservationIgnored var dictationStartTask: Task<Void, Never>?

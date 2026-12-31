@@ -106,7 +106,7 @@ private final class SpeechAnalyzerDictationSession: DictationTranscribingSession
     private let inputContinuation: AsyncStream<AnalyzerInput>.Continuation
     private let analyzer: SpeechAnalyzer
     private let audioBox: DictationAudioEngineBox
-    private let observerBox = NotificationTokenListBox()
+    private var watch: MicrophoneWatch?
     private let stateLock = Mutex(())
     private var isEnded = false
     private var resultsTask: Task<Void, Never>?
@@ -123,7 +123,9 @@ private final class SpeechAnalyzerDictationSession: DictationTranscribingSession
         let (stream, continuation) = AsyncStream.makeStream(of: DictationStreamEvent.self)
         events = stream
         outputContinuation = continuation
-        installAudioSessionObservers()
+        watch = MicrophoneWatch(audioBox) { [weak self] reason in
+            self?.microphoneEnded(reason)
+        }
         resultsTask = Task { [weak self] in
             await self?.consumeResults(from: transcriber)
         }
@@ -138,7 +140,7 @@ private final class SpeechAnalyzerDictationSession: DictationTranscribingSession
         guard shouldFinish else {
             return
         }
-        observerBox.clear()
+        watch?.stop()
         audioBox.stop()
         inputContinuation.finish()
         try? await analyzer.finalizeAndFinishThroughEndOfInput()
@@ -156,7 +158,7 @@ private final class SpeechAnalyzerDictationSession: DictationTranscribingSession
         guard shouldCancel else {
             return
         }
-        observerBox.clear()
+        watch?.stop()
         audioBox.stop()
         inputContinuation.finish()
         let task = stateLock.withLock { _ -> Task<Void, Never>? in
@@ -196,50 +198,18 @@ private final class SpeechAnalyzerDictationSession: DictationTranscribingSession
         outputContinuation.finish()
     }
 
-    private func installAudioSessionObservers() {
-        let center = NotificationCenter.default
-        #if os(macOS)
-            let token = center.addObserver(
-                forName: .AVAudioEngineConfigurationChange,
-                object: nil,
-                queue: nil
-            ) { [weak self] notice in
-                guard let self, self.audioBox.owns(notice.object) else { return }
-                self.handleSystemInterruption(.audioUnavailable)
-            }
-            observerBox.store([token])
-        #else
-            let interruptToken = center.addObserver(
-                forName: AVAudioSession.didBecomeInactiveNotification,
-                object: nil,
-                queue: nil
-            ) { [weak self] notification in
-                let key = AVAudioSession.deactivationContextKey
-                let context = notification.userInfo?[key] as? AVAudioSession.DeactivationContext
-                guard context?.source == .system else {
-                    return
-                }
-                self?.handleSystemInterruption(.audioUnavailable)
-            }
-            let resetToken = center.addObserver(
-                forName: AVAudioSession.mediaServicesWereResetNotification,
-                object: nil,
-                queue: nil
-            ) { [weak self] _ in
-                self?.handleSystemInterruption(.audioUnavailable)
-            }
-            observerBox.store([interruptToken, resetToken])
-        #endif
-    }
-
-    private func handleSystemInterruption(_ reason: DictationCancellationReason) {
+    private func microphoneEnded(_ reason: DictationCancellationReason) {
         let active = stateLock.withLock { _ in !isEnded }
         guard active else {
             return
         }
         outputContinuation.yield(.interrupted(reason))
         Task { [weak self] in
-            await self?.cancelImmediately()
+            if reason.keepsLastWords {
+                self?.audioBox.stop()
+            } else {
+                await self?.cancelImmediately()
+            }
         }
     }
 }

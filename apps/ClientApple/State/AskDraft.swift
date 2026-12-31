@@ -101,6 +101,7 @@ final class AskDraft {
             guard let interruption = await consume(voice, in: locale, transcript: transcript, while: current),
                   current() else { return }
             if interruption == .permissionLost { throw .permissionDenied }
+            if interruption.keepsLastWords { throw .ended(interruption) }
             guard interruption == .audioUnavailable, let recover, attempts < 2, phase == .listening else {
                 throw .analyzerFailed("")
             }
@@ -128,6 +129,7 @@ final class AskDraft {
         transcript: @MainActor (String, Bool) -> String,
         while current: @MainActor () -> Bool
     ) async -> DictationCancellationReason? {
+        var end: DictationCancellationReason?
         for await event in voice.events {
             guard current() else { return .permissionLost }
             switch event {
@@ -137,11 +139,15 @@ final class AskDraft {
                 let phrase = transcript(words, true)
                 text += DictationLanguages.spaced(phrase, after: text.last, in: locale.identifier(.bcp47))
             case let .interrupted(reason):
-                await voice.cancelImmediately()
-                return reason
+                guard reason.keepsLastWords else {
+                    await voice.cancelImmediately()
+                    return reason
+                }
+                end = reason
+                Task { await stop() }
             }
         }
-        return nil
+        return end
     }
 
     func stop() async {

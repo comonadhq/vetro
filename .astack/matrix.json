@@ -685,7 +685,8 @@
     "apps/ClientAppleTests/OSSurfaceLaunchCoordinatorTests+Hardening.swift",
     "apps/ClientAppleTests/PrivacyPasscodeTests.swift",
     "apps/ClientAppleTests/DictationSwitchTests+Microphone.swift",
-    "apps/ClientAppleTests/AskVoiceTests.swift"
+    "apps/ClientAppleTests/AskVoiceTests.swift",
+    "apps/ClientAppleTests/MicrophoneWatchTests.swift"
   ],
   "links": [
     {
@@ -6967,6 +6968,14 @@
         "voice-block-password",
         "voice-block-lock",
         "voice-in-reach"
+      ]
+    },
+    {
+      "criterion": "VOICE-CHANGE-1",
+      "controls": [
+        "voice-engine-watch",
+        "voice-microphone-changed",
+        "voice-microphone-changed-ask"
       ]
     }
   ],

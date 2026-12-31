@@ -134,6 +134,30 @@ extension DictationSwitchTests {
             #expect(phone.store.shownKinds == [.fileTransfer])
         }
     }
+
+    @Test(
+        "A change of the microphone keeps the last words and ends [control:voice-microphone-changed]",
+        arguments: [
+            (DictationCancellationReason.microphoneChanged, "The microphone changed. Tap to go on."),
+            (.microphoneTaken, "A call or another app took the microphone. Tap to go on.")
+        ]
+    )
+    func changeOfTheMicrophoneEndsCleanly(reason: DictationCancellationReason, sentence: String) async throws {
+        try await withDictation { phone in
+            await phone.store.startDictation()
+            let session = try #require(phone.backend.latestSession)
+            session.holdFinish()
+            session.emit(.finalized("see you"))
+            session.emit(.interrupted(reason))
+            session.emit(.interrupted(reason))
+            try await phone.waitForTheLastWords()
+            session.releaseFinish(lastWords: " at nine")
+            #expect(await phone.dictated(2) == ["see you", " at nine"])
+            try await waitForClientCondition(label: "the end") { !phone.store.dictationState.isActive }
+            #expect(phone.sentence == sentence)
+            #expect(session.finishedCount == 1 && phone.backend.totalStarts == 1)
+        }
+    }
 }
 
 extension DictationSwitchTests.Phone {

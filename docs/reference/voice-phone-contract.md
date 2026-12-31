@@ -38,12 +38,20 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 - The message of an open microphone has its own kind, `openMicrophone`. It stays in reach below each other message, with Stop.
 - Red shows an open microphone and no other thing about the microphone. The key and the symbol are blue while the microphone starts or finishes.
 
+## A microphone that changes
+
+- `MicrophoneWatch` hears when headphones connect or leave and iOS stops the audio engine of Vetro. The change of another engine does nothing.
+- Vetro closes the microphone, waits for the last words and keeps them. Then it says: "The microphone changed. Tap to go on."
+- After a call or another app that takes the microphone, it says: "A call or another app took the microphone. Tap to go on."
+- Vetro never opens the microphone again by itself.
+
 ## Acceptance criteria
 
 - Given a first tap on a microphone and Allow, then Vetro listens one time and only in an active app. Given the background or a refusal, then it opens no microphone [criterion:VOICE-ASK-1].
 - Given a card, then no voice approves it. The sentence about the card goes away with the card [criterion:VOICE-CARD-1].
 - Given a stop word and open work, then the work stops one time. Given no open work, then "Pause the music" is one request and "Stop" is none [criterion:VOICE-HALT-1].
 - Given a block, a locked Mac or a password field, then the microphone closes and 0 later words go out. The phone says why [criterion:VOICE-BLOCK-1].
+- Given a change of the microphone, then the words before it stay, the microphone closes one time, and a sentence says why [criterion:VOICE-CHANGE-1].
 
 ## Controls
 
@@ -55,6 +63,9 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 | VOICE-CARD-1 | `voice-card-notice` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 | VOICE-HALT-1 | `voice-halt-request`, `voice-halt-only`, `voice-halt-stops`, `voice-halt-microphone` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 | VOICE-BLOCK-1 | `voice-block-closes`, `voice-block-password`, `voice-block-lock`, `voice-in-reach` | `apps/ClientAppleTests/DictationSwitchTests+Microphone.swift` |
+| VOICE-CHANGE-1 | `voice-engine-watch` | `apps/ClientAppleTests/MicrophoneWatchTests.swift` |
+| VOICE-CHANGE-1 | `voice-microphone-changed` | `apps/ClientAppleTests/DictationSwitchTests+Microphone.swift` |
+| VOICE-CHANGE-1 | `voice-microphone-changed-ask` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 
 ## Limits
 

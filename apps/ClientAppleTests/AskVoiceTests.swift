@@ -119,6 +119,23 @@ extension ClientBiometricUnlockTests {
         #expect(await phone.requests().isEmpty)
         await phone.store.disconnect(reason: "test complete")
     }
+
+    @Test("A change of the microphone keeps each word of a request [control:voice-microphone-changed-ask]")
+    func changeOfTheMicrophoneKeepsTheRequest() async throws {
+        let backend = FakeDictationBackend()
+        let draft = AskDraft()
+        draft.start(with: backend, locale: Locale(identifier: "en-GB")) { true }
+        try await waitForClientCondition { draft.phase == .listening }
+        let session = try #require(backend.latestSession)
+        session.holdFinish()
+        session.emit(.finalized("Open Notes"))
+        session.emit(.interrupted(.microphoneChanged))
+        try await waitForClientCondition { draft.phase == .finishing }
+        session.releaseFinish(lastWords: "and start a new note")
+        try await waitForClientCondition { !draft.isRecording }
+        #expect(draft.text == "Open Notes and start a new note")
+        #expect(draft.failure == .ended(.microphoneChanged) && backend.totalStarts == 1)
+    }
 }
 
 private extension AskRequest {
