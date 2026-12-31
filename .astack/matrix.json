@@ -5503,7 +5503,8 @@
         "mac-prompt-signature",
         "mac-prompt-limit",
         "mac-prompt-limit-below",
-        "mac-prompt-protected"
+        "mac-prompt-protected",
+        "mac-prompt-own"
       ]
     },
     {

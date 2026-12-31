@@ -13,6 +13,7 @@ This document gives the rules for the prompts of macOS during a Session and whil
 - The background watcher runs while hosting (also with no open Session) so disconnected devices receive sealed `CloudAlert` pushes for `.permission`, `.password`, and `.touchID` prompts when alerts are enabled.
 - For `.permission` and `.question` dialogs, `SystemMacPromptInspector` reads visible dialog text and button labels through Accessibility and sends `MacPromptApproval` (bit 47). Right before acting, it checks the live window ID and PID and clicks through Accessibility or Virtual HID (`HostMousePort` and `HostKeyboardPort`).
 - For `.password` and `.touchID` prompts, `HostPasswordPromptFillCoordinator` runs opt-in biometric password fill on Tag 111 (bit 45) using `HostUnlockPasswordStore`. It enforces 30-second single-use nonces, 3 attempts per 60 seconds, fsync audit logging before typing, and `VirtualKeyboardPort` with single-scalar `CGEvent` fallback.
+- A question that names Vetro for Mac gives no approval card (`OwnNames`). A phone with control can still tap on the picture of the Mac, and the password fill does not change.
 - A password prompt comes before Touch ID, Touch ID comes before permission, and permission comes before question, when two are open.
 - A locked Mac reports no prompt. The Lock Screen has its own message.
 
@@ -33,7 +34,7 @@ This document gives the rules for the prompts of macOS during a Session and whil
 ## Acceptance criteria
 
 - Given a prompt of the seven programs, then the phone names it in 1 second and offers the matching action [criterion:PROMPT-1].
-- Given a window of a program that is not from Apple, then the Mac reports no prompt [criterion:PROMPT-2].
+- Given a window of a program that is not from Apple, then the Mac reports no prompt. Given a question about Vetro for Mac, then the phone gets no approval [criterion:PROMPT-2].
 - Given a closed prompt, a locked Mac or a lost Session, then the message goes away and open prompt approvals withdraw [criterion:PROMPT-3].
 - Given the messages, then each one keeps its bytes, its direction, and bits 30, 44, 45, 46, and 47 [criterion:PROMPT-4].
 
@@ -42,7 +43,7 @@ This document gives the rules for the prompts of macOS during a Session and whil
 | Criterion | Control | Test file |
 |---|---|---|
 | PROMPT-1 | `host-mac-prompt`, `host-mac-prompt-approval` | `apps/HostMacTests/HostMacPromptTests.swift`, `apps/HostMacTests/HostMacPromptApprovalTests.swift` |
-| PROMPT-2 | `mac-prompt-owner`, `mac-prompt-signature`, `mac-prompt-limit`, `mac-prompt-limit-below`, `mac-prompt-protected` | `apps/HostMacTests/HostMacPromptTests.swift` |
+| PROMPT-2 | `mac-prompt-owner`, `mac-prompt-signature`, `mac-prompt-limit`, `mac-prompt-limit-below`, `mac-prompt-protected`, `mac-prompt-own` | `apps/HostMacTests/HostMacPromptTests.swift` |
 | PROMPT-3 | `client-mac-prompt`, `client-mac-prompt-order`, `client-mac-prompt-spoken` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |
 | PROMPT-4 | `mac-prompt-wire`, `password-fill-protocol` | `Tests/CoreProtocolTests/InputBlockReasonTests.swift`, `Tests/CoreProtocolTests/PasswordFillProtocolTests.swift` |
 

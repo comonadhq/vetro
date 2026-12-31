@@ -147,6 +147,33 @@ struct HostMacPromptTests {
         #expect(approval == nil)
     }
 
+    @Test("A question of macOS about Vetro itself gives the phone no answer to send [control:mac-prompt-own]")
+    func questionAboutVetroStaysAtTheMac() throws {
+        let buttons = [
+            PromptButtonCandidate(title: "Don't Allow", frame: nil, isDefault: false, isCancel: true),
+            PromptButtonCandidate(title: "Allow", frame: nil, isDefault: true, isCancel: false)
+        ]
+        let screen = try #require(SystemMacPromptFinder.openPrompt(
+            among: [Self.system("CoreServices/UserNotificationCenter.app")]
+        ) { _ in true })
+        let permission = try #require(SystemMacPromptFinder.openPrompt(
+            among: [Self.system("CoreServices/AuthorizationPromptService.app")]
+        ) { _ in true })
+        #expect(permission.supportsRemoteDialogAction)
+        #expect(OwnNames.all.contains("Vetro for Mac"))
+        for text in ["“Vetro for Mac” would like to access the microphone.", "VETROHOST asks for the screen."] {
+            for open in [screen, permission] {
+                #expect(SystemMacPromptInspector.buildApproval(open: open, texts: [text], buttons: buttons) == nil)
+            }
+        }
+        let other = SystemMacPromptInspector.buildApproval(
+            open: permission,
+            texts: ["“Notes” would like to access your contacts."],
+            buttons: buttons
+        )
+        #expect(other != nil)
+    }
+
     @Test("Finder selects frontmost Z-order window across owners while keeping banner-only lower priority")
     func finderSelectsFrontmostZOrderWindow() {
         let front = ShownWindow(
