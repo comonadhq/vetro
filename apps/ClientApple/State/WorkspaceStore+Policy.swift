@@ -187,12 +187,12 @@ extension WorkspaceStore {
             return record
         } catch {
             await dials.end()
-            let failure = error == .unreached && nearby.access == .refused ? .localNetworkOff : error
+            let failure = error.named(for: request, with: nearby.access)
             guard !Task.isCancelled, failure != .localNetworkOff else {
                 connectionState = .disconnected
                 throw failure
             }
-            showPairingFailure(failure.sentence(forTypedDetails: request.isTyped))
+            showPairingFailure(isPasted ? failure.linkSentence : failure.sentence(forTypedDetails: request.isTyped))
             throw failure
         }
     }

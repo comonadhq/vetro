@@ -138,7 +138,7 @@ The references are input only. This document uses a neutral key for each referen
 ## Client sheets and banners
 
 - Pair Mac opens on the scanner. "Enter Details Instead" opens the manual page (`apps/ClientApple/UI/PairingSheetView.swift`).
-- `QRCameraScannerView.manualEntryButtonTitle` holds that button title. The camera texts name the same button (`apps/ClientApple/Pairing/QRCameraScannerView.swift`).
+- `CameraAccess` gives the state of the camera, and `PairingScannerView` gives the text and the button for a camera that is off or missing (`apps/ClientApple/UI/PairingScannerView.swift`).
 - The tailnet sign-in, Windows and Cloudflare Sign-In sheets use the kit cards (`apps/ClientApple/UI/`).
 - `PrivacyLockOverlayView` shows the Vetro mark, one title and a glass Unlock button (`apps/ClientApple/UI/PrivacyLockOverlayView.swift`).
 - Each message on the Mac picture is a `KitBanner`: rounded glass, all lines of its text and buttons of 44 points. Only the live text of a dictation stops at 2 lines (`apps/ClientApple/UI/Kit/KitBanner.swift`).

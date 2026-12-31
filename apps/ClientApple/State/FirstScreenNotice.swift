@@ -89,7 +89,7 @@ extension WorkspaceStore {
         }
     }
 
-    private func isToldByAwayCard(_ ended: EndedSession) -> Bool {
+    func isToldByAwayCard(_ ended: EndedSession) -> Bool {
         guard case .notConnected = ended.end,
               let mac = pairedHosts.first(where: { $0.publicKeyHex == ended.hostPublicKeyHex })
         else {

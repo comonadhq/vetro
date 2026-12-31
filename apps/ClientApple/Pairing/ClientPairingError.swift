@@ -88,6 +88,23 @@ extension ClientPairingError {
         }
     }
 
+    var linkSentence: LocalizedStringResource {
+        switch self {
+        case .expiredPayload:
+            "This link is too old. Copy the new pairing link on your Mac."
+        case .invalidQRCode:
+            "This is not a pairing link. Click Copy Pairing Link on your Mac."
+        case .refused(.notAccepted):
+            "The Mac did not accept this link. Copy the new pairing link on your Mac."
+        default:
+            userMessage
+        }
+    }
+
+    func named(for request: PairingRequest, with access: LocalNetworkAccess) -> Self {
+        self == .unreached && access == .refused && request.hasLocalAddress ? .localNetworkOff : self
+    }
+
     static func failure(for error: NetworkAdapterError) -> Self {
         switch error {
         case .pairingNotActive, .pairingTokenExpired, .pairingTokenReplayed, .quickTunnelDisabled, .quickTunnelExpired:
@@ -125,6 +142,15 @@ extension ClientPairingError {
         case .tailscalePeerDenied, .tailscaleLocalAPIUnavailable, .cloudflareAccessDenied,
              .dualWebSocketMediaBindFailed:
             .unreached
+        }
+    }
+}
+
+private extension PairingRequest {
+    var hasLocalAddress: Bool {
+        switch self {
+        case let .qr(payload): payload.endpoints.contains { $0.hasPrefix("lan://") }
+        case let .manual(parsed): parsed.route.isLocalNetwork
         }
     }
 }

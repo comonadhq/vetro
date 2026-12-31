@@ -145,7 +145,40 @@ struct FirstMacPageTests {
         let attempt = PairingAttempt()
         attempt.start(.link("https://example.com"), in: store) { _ in }
         try await waitForClientCondition { !attempt.isRunning }
-        #expect(attempt.errorMessage == ClientPairingError.invalidQRCode("").userMessage)
+        #expect(attempt.errorMessage == ClientPairingError.invalidQRCode("").linkSentence)
+    }
+
+    @Test("A pasted link keeps its digits when the person goes back [control:client-pair-back]")
+    func digitsStayAfterBack() async throws {
+        let transport = CodeWatchingTransport(isHeld: true)
+        let store = Self.makeStore(transport: transport)
+        let attempt = PairingAttempt()
+        let link = try FirstRunPairingTests.code(endpoints: ["lan://127.0.0.1:50000"]).encodeURI()
+        attempt.start(.link(link), in: store) { _ in }
+        try await waitForClientCondition(label: "the pairing") { await transport.gaveCode == [true] }
+        #expect(attempt.foundMac == "Studio Mac")
+        #expect(!attempt.isFromCamera)
+        store.connectionState = .pairing(provisionalSAS: "482913")
+
+        let words = try await Self.words(on: PairingSheetView(store: store, camera: .off, attempt: attempt) { _ in })
+        #expect(words.contains("482913"), "\(words)")
+        #expect(!words.contains("Vetro read the code"), "\(words)")
+        #expect(attempt.notice == nil)
+        await transport.release()
+        try await waitForClientCondition { !attempt.isRunning }
+    }
+
+    @Test("Only an action that leaves this device counts as sent [control:first-page-share]", arguments: [
+        (UIActivity.ActivityType?.some(.airDrop), true),
+        (.message, true),
+        (.mail, true),
+        (.copyToPasteboard, false),
+        (.print, false),
+        (UIActivity.ActivityType("com.apple.DocumentManagerUICore.SaveToFiles"), false),
+        (nil, false)
+    ])
+    func onlyAnActionThatLeavesCounts(activity: UIActivity.ActivityType?, isSent: Bool) {
+        #expect(SendToMacButton.leavesThisDevice(activity) == isSent)
     }
 
     @Test("A slow connection asks if the Mac is awake [control:connecting-help]")

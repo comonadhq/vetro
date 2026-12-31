@@ -8,7 +8,7 @@ This document gives the first screen on an iPad and an open iPhone Duo (`#262`).
 - A vertical fold separates the columns, and the sidebar has the left half. With a horizontal fold, the Mac is above the fold and the controls are below it.
 - Narrow windows, the cover and other iPhones show one list. In landscape, Settings, Notifications and Add Mac stay beside the list.
 - The sidebar holds the Macs with their states, Settings, Notifications, Add Mac and the search. It also holds the filter of the groups and the Macs that this device found on the network.
-- With no paired Mac, the first steps and Scan the Code stand together in the middle of the screen. A window that is wider than high shows them in two columns.
+- With no paired Mac, a wide iPad window shows the first steps and Scan the Code together in the middle. A window that is wider than high shows them in two columns. The open iPhone Duo, a narrow window and the largest text sizes keep one column with the button at the bottom.
 - The selected Mac stays the same when the person closes and opens the phone.
 - VoiceOver reads the sidebar before the page of the Mac.
 

@@ -2892,6 +2892,65 @@
         }
       }
     },
+    "Now sign in on the Mac too. Open Settings in Vetro there, then Remote Access." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melde dich jetzt auch am Mac an. Öffne dort in Vetro „Settings“, dann „Remote Access“."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now sign in on the Mac too. Open Settings in Vetro there, then Remote Access."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora inicia sesión también en el Mac. Abre allí “Settings” en Vetro y luego “Remote Access”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous maintenant aussi sur le Mac. Ouvrez-y « Settings » dans Vetro, puis « Remote Access »."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ora accedi anche sul Mac. Lì apri “Settings” in Vetro, poi “Remote Access”."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次にMacでもサインインしてください。MacのVetroで「Settings」、「Remote Access」の順に開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이제 Mac에서도 로그인하세요. Mac의 Vetro에서 ‘Settings’를 연 다음 ‘Remote Access’를 여세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agora inicie sessão no Mac também. Lá, abra “Settings” no Vetro e depois “Remote Access”."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现在也请在 Mac 上登录。在那里的 Vetro 中打开“Settings”，再打开“Remote Access”。"
+          }
+        }
+      }
+    },
     "On the same Wi-Fi" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4308,6 +4367,65 @@
         }
       }
     },
+    "Signed in. Now copy the new pairing link on your Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angemeldet. Kopiere jetzt den neuen Kopplungslink auf deinem Mac."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in. Now copy the new pairing link on your Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesión iniciada. Ahora copia el nuevo enlace de vinculación en tu Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecté. Copiez maintenant le nouveau lien de jumelage sur votre Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accesso effettuato. Ora copia il nuovo link di abbinamento sul tuo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サインインしました。Macで新しいペアリングリンクをコピーしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로그인했습니다. 이제 Mac에서 새 페어링 링크를 복사하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessão iniciada. Agora copie o novo link de emparelhamento no seu Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已登录。现在请在 Mac 上拷贝新的配对链接。"
+          }
+        }
+      }
+    },
     "Signed in. Now scan the new code on your Mac." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4522,13 +4640,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nouvel essai en cours. %@ est-il réveillé ?"
+            "value" : "Connexion toujours en cours. %@ est-il réveillé ?"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ancora un tentativo. %@ è attivo?"
+            "value" : "Connessione ancora in corso. %@ è attivo?"
           }
         },
         "ja" : {
@@ -4612,6 +4730,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "相机未能启动。请关闭正在使用相机的其他 App，然后重试。"
+          }
+        }
+      }
+    },
+    "The Mac did not accept this link. Copy the new pairing link on your Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Mac hat diesen Link nicht akzeptiert. Kopiere den neuen Kopplungslink auf deinem Mac."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac did not accept this link. Copy the new pairing link on your Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Mac no ha aceptado este enlace. Copia el nuevo enlace de vinculación en tu Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Mac n’a pas accepté ce lien. Copiez le nouveau lien de jumelage sur votre Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il Mac non ha accettato questo link. Copia il nuovo link di abbinamento sul tuo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macがこのリンクを受け付けませんでした。Macで新しいペアリングリンクをコピーしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac이 이 링크를 수락하지 않았습니다. Mac에서 새 페어링 링크를 복사하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Mac não aceitou este link. Copie o novo link de emparelhamento no seu Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 未接受此链接。请在 Mac 上拷贝新的配对链接。"
           }
         }
       }
@@ -4970,6 +5147,65 @@
         }
       }
     },
+    "This device then learns the rest by itself, while this Session is open." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den Rest lernt dieses Gerät dann von selbst, solange diese Sitzung offen ist."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device then learns the rest by itself, while this Session is open."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este dispositivo aprende el resto por sí solo mientras esta sesión esté abierta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet appareil apprend ensuite le reste tout seul, tant que cette session est ouverte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo dispositivo impara poi il resto da solo, finché questa sessione è aperta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残りは、このセッションが開いている間に自動で設定されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "나머지는 이 세션이 열려 있는 동안 자동으로 처리됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este dispositivo aprende o resto sozinho enquanto esta sessão estiver aberta."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在此会话打开期间，其余信息会自动获取。"
+          }
+        }
+      }
+    },
     "This device uses %@. %@ uses %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5084,6 +5320,124 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此设备使用 %1$@。%2$@ 使用另一个 Tailscale 网络。"
+          }
+        }
+      }
+    },
+    "This is not a pairing link. Click Copy Pairing Link on your Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist kein Kopplungslink. Klicke auf deinem Mac auf „Copy Pairing Link“."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is not a pairing link. Click Copy Pairing Link on your Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto no es un enlace de vinculación. Haz clic en “Copy Pairing Link” en tu Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce n’est pas un lien de jumelage. Cliquez sur « Copy Pairing Link » sur votre Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo non è un link di abbinamento. Fai clic su “Copy Pairing Link” sul tuo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これはペアリングリンクではありません。Macで「Copy Pairing Link」をクリックしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "페어링 링크가 아닙니다. Mac에서 ‘Copy Pairing Link’를 클릭하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este não é um link de emparelhamento. Clique em “Copy Pairing Link” no seu Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这不是配对链接。请在 Mac 上点按“Copy Pairing Link”。"
+          }
+        }
+      }
+    },
+    "This link is too old. Copy the new pairing link on your Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Link ist zu alt. Kopiere den neuen Kopplungslink auf deinem Mac."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This link is too old. Copy the new pairing link on your Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este enlace ha caducado. Copia el nuevo enlace de vinculación en tu Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce lien est trop ancien. Copiez le nouveau lien de jumelage sur votre Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo link è troppo vecchio. Copia il nuovo link di abbinamento sul tuo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このリンクは古くなっています。Macで新しいペアリングリンクをコピーしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 링크는 너무 오래되었습니다. Mac에서 새 페어링 링크를 복사하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este link é antigo demais. Copie o novo link de emparelhamento no seu Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此链接已过期。请在 Mac 上拷贝新的配对链接。"
           }
         }
       }

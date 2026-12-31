@@ -19,6 +19,7 @@ enum PlanWishEnd: CaseIterable, Sendable {
     case lock
     case removal
     case otherPage
+    case otherSheet
 }
 
 struct PlanIntroCase: Sendable {
@@ -83,11 +84,15 @@ struct MacAfterPlanTests {
             await store.handleScenePhaseChange(.background)
             await store.handleScenePhaseChange(.active)
             #expect(await store.unlockWithFaceID())
+            #expect(store.macAfterPlan == nil)
             store.isPlanPagePresented = false
         case .removal:
             await store.removeHost(phone.studio)
         case .otherPage:
             store.openPage = .settings
+        case .otherSheet:
+            store.replacePlanPage()
+            #expect(store.payment.macAfterPlan == nil)
         }
         billing.setVerifiedEntitlements([boughtOnce])
         await store.refreshEntitlement()
@@ -146,6 +151,9 @@ struct MacAfterPlanTests {
         let phone = try await SessionPhone.start(hasPlan: false, reconnects: true)
         try await Self.tapStudio(on: phone)
         #expect(await phone.store.proof(of: phone.studio)?.latencyMs == 5)
+        #expect(phone.store.wayAfterPairing == .wifi)
+        phone.store.payment.proof = MacProof(route: .cloudflareNamedTunnel(hostname: "mac.example.com"), latencyMs: 9)
+        #expect(phone.store.wayAfterPairing == nil)
 
         let lines = try await recognizeRenderedLines(
             in: PersonalUpgradeSheetView(store: phone.store),

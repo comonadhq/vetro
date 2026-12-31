@@ -120,7 +120,7 @@ extension WorkspaceStore {
             step: awayStep(of: mac),
             state: macState(of: mac),
             wish: away.wishes[mac.publicKeyHex] ?? .none,
-            isHere: isHere(mac),
+            isHere: isAtTheMac(mac),
             isAskedNow: away.askedNow.contains(mac.publicKeyHex)
         ))
     }
@@ -129,13 +129,29 @@ extension WorkspaceStore {
         firstScreen.localAnswers[mac.publicKeyHex] != nil || mac.discovered(in: discoveredHosts) != nil
     }
 
+    func isAtTheMac(_ mac: PairedHostRecord) -> Bool {
+        let hasLocalNetwork = lastNetworkPathSnapshot?.hasLocalNetworkInterface ?? true
+        return mac.discovered(in: discoveredHosts) != nil
+            || hasLocalNetwork && firstScreen.localAnswers[mac.publicKeyHex] != nil
+    }
+
+    func offersAway(_ mac: PairedHostRecord) -> Bool {
+        awayStep(of: mac).isOffered && mac.cloudflareNamedRoute == nil
+    }
+
+    func isInSession(with mac: PairedHostRecord) -> Bool {
+        connectionState.isConnected && activeConnectedHostPublicKeyHex == mac.publicKeyHex
+    }
+
     var macToOfferAway: PairedHostRecord? {
         guard away.hadLocalSession, !away.isOfferClosed, touchAndToolbar.hasEndedPractice,
               !pairedHosts.contains(where: { awayCard(of: $0) != nil })
         else {
             return nil
         }
-        return orderedMacs(inGroupID: nil).first { isHere($0) && awayStep(of: $0).isOffered }
+        return orderedMacs(inGroupID: nil).first { mac in
+            isAtTheMac(mac) && offersAway(mac) && away.wishes[mac.publicKeyHex] != .closed
+        }
     }
 
     var macOfDeviceReach: PairedHostRecord? {
@@ -143,6 +159,9 @@ extension WorkspaceStore {
     }
 
     func setAwayWish(_ wish: AwayWish, for mac: PairedHostRecord) {
+        if let endedSession, endedSession.hostPublicKeyHex == mac.publicKeyHex, isToldByAwayCard(endedSession) {
+            dismissCard()
+        }
         away.wishes[mac.publicKeyHex] = wish
         away.askedNow.remove(mac.publicKeyHex)
         awayDefaults?.set(wish.rawValue, forKey: AwayPreference.wishKey + mac.publicKeyHex)
@@ -205,7 +224,7 @@ extension WorkspaceStore {
         guard let key = away.newInSession, key == activeConnectedHostPublicKeyHex,
               activeTransportRoute?.isLocalNetwork == true, touchAndToolbar.practice == nil,
               let mac = pairedHosts.first(where: { $0.publicKeyHex == key }),
-              awayStep(of: mac) == .connectDevice(.signIn)
+              offersAway(mac), awayStep(of: mac) == .connectDevice(.signIn)
         else {
             return nil
         }

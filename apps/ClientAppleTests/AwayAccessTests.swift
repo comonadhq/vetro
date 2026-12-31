@@ -140,6 +140,61 @@ struct AwayAccessTests {
         await store.checkMacs()
         #expect(store.awayCard(of: phone.studio) == .away)
         #expect(store.notices(onPageOf: nil).isEmpty)
+
+        store.failoverStatus = .exhausted
+        store.setAwayWish(.remind, for: phone.studio)
+        #expect(store.awayCard(of: phone.studio) == nil)
+        #expect(store.notices(onPageOf: nil).isEmpty)
+        #expect(store.endedSession == nil)
+        #expect(store.failoverStatus == .idle)
+    }
+
+    @Test("A refused local network is no cause on cellular [control:away-network-card]", arguments: [true, false])
+    func refusedNetworkIsNoCauseOnCellular(isOnCellular: Bool) async throws {
+        let phone = try await SessionPhone.start()
+        let store = phone.store
+        let script = NearbyScript()
+        store.nearby.events = script.events
+        store.nearby.beat = .milliseconds(10)
+        store.askForLocalNetwork()
+        try await phone.wait("the search") { script.count == 1 }
+        script.send(.access(isAllowed: false))
+        try await phone.wait("the refusal") { store.nearby.access == .refused }
+        store.lastNetworkPathSnapshot = isOnCellular ? street : wifi
+        await store.checkMacs()
+        #expect(store.notices(onPageOf: nil).contains(.localNetworkOff) == !isOnCellular)
+    }
+
+    @Test("An answer through a VPN is no return to the Mac [control:away-vpn]")
+    func answerThroughAVPNIsNoReturn() async throws {
+        let phone = try await SessionPhone.start(reconnects: true)
+        let store = phone.store
+        store.setAwayWish(.remind, for: phone.studio)
+        store.noteLocalSessionEnd()
+        store.touchAndToolbar.hasEndedPractice = true
+        store.lastNetworkPathSnapshot = street
+        await store.checkMacs()
+        #expect(store.isHere(phone.studio))
+        #expect(store.awayCard(of: phone.studio) == nil)
+        #expect(store.macToOfferAway == nil)
+        store.lastNetworkPathSnapshot = wifi
+        #expect(store.awayCard(of: phone.studio) == .back)
+    }
+
+    @Test("A Mac with an own Cloudflare address needs no offer [control:away-offer]")
+    func cloudflareMacNeedsNoOffer() async throws {
+        let phone = try await SessionPhone.start()
+        let endpoints = ["lan://127.0.0.1:9443", "ts://studio.tail1234.ts.net", "cf://mac.example.com"]
+        let mac = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: phone.studio.publicKeyHex,
+            endpoints: endpoints,
+            pairedAtUnixSeconds: 1,
+            lastConnectedAtUnixSeconds: nil
+        )
+        #expect(phone.store.awayStep(of: mac).isOffered)
+        #expect(!phone.store.offersAway(mac))
+        #expect(phone.store.offersAway(phone.studio))
     }
 
     @Test("The reminder shows at the Mac, one No ends it, and a new start keeps both [control:away-reminder]")
@@ -181,6 +236,11 @@ struct AwayAccessTests {
         store.setAwayWish(.remind, for: phone.laptop)
         #expect(store.macToOfferAway == nil)
         store.setAwayWish(.closed, for: phone.laptop)
+        #expect(store.macToOfferAway != nil)
+
+        store.setAwayWish(.closed, for: phone.studio)
+        #expect(store.macToOfferAway == nil)
+        store.setAwayWish(.none, for: phone.studio)
         #expect(store.macToOfferAway != nil)
 
         store.closeAwayOffer()
@@ -236,67 +296,5 @@ struct AwayAccessTests {
         #expect(store.connectionState.isConnected == isAtHome)
         #expect(phone.shelf.count == (isAtHome ? 1 : 0))
         await phone.stop()
-    }
-
-    @Test("The page has one main button for each state [control:away-page]", arguments: [
-        (AwayStep.setUpMac, true, AwayPageAction.openMac),
-        (.setUpMac, false, .remind),
-        (.connectDevice(.signIn), true, .connectDevice),
-        (.connectDevice(.signIn), false, .signIn),
-        (.connectDevice(.renew), true, .solve(.renew)),
-        (.ready, false, .done)
-    ])
-    func pageHasOneMainButton(step: AwayStep, isHere: Bool, action: AwayPageAction) {
-        #expect(AwayPageAction(step: step, isHere: isHere) == action)
-    }
-
-    @Test("The page names both ways and says that the Mac must be awake [control:away-page-words]")
-    func pageNamesBothWays() async throws {
-        let phone = try await SessionPhone.start()
-        let words = try await recognizeRenderedLines(
-            in: AwayAccessPageView(store: phone.store, host: phone.studio),
-            size: CGSize(width: 402, height: 1100),
-            style: .light
-        ).map(\.text).joined(separator: " ")
-        for text in [
-            "At home: Wi-Fi", "Away: Tailscale", "Remote Access", "Sign In to Tailscale", "must be awake",
-            "Remind Me at the Mac", "Not Now"
-        ] {
-            #expect(words.contains(text), "\(text) in \(words)")
-        }
-    }
-
-    @Test("Mac Details shows both ways of a Mac with only a local address [control:away-details]")
-    func detailsShowBothWays() async throws {
-        let phone = try await SessionPhone.start()
-        let words = try await recognizeRenderedLines(
-            in: MacDetailsSheetView(store: phone.store, host: phone.studio),
-            style: .light
-        ).map(\.text).joined(separator: " ")
-        for text in ["On the same Wi-Fi", "From anywhere else", "Not set up", "Set Up"] {
-            #expect(words.contains(text), "\(text) in \(words)")
-        }
-    }
-
-    @Test("The sheet says that it works only for a ready way [control:tailnet-sheet-page]", arguments: try [
-        (TailnetNodeState.stopped, TailnetReach?.some(.signIn), TailnetSignInPage.signingIn),
-        (.awaitingApproval, .awaitingApproval, .solve(.awaitingApproval)),
-        (.running(#require(signedInClientStatus().selfNode)), .findingRoute, .checking),
-        (.running(#require(signedInClientStatus().selfNode)), .offline, .solve(.offline)),
-        (.running(#require(signedInClientStatus().selfNode)), .ready, .done),
-        (.running(#require(signedInClientStatus().selfNode)), nil, .done)
-    ])
-    func sheetSaysThatItWorks(node: TailnetNodeState, reach: TailnetReach?, page: TailnetSignInPage) {
-        #expect(TailnetSignInPage(node: node, reach: reach) == page)
-    }
-
-    @Test("No text of the app has the word tailnet [control:no-tailnet-word]")
-    func noTextSaysTailnet() throws {
-        let catalog = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("ClientApple/Localizable.xcstrings")
-        let texts = try StringCatalogFile.load(from: catalog).strings.flatMap { key, entry in
-            [key] + (entry.localizations ?? [:]).values.compactMap(\.stringUnit?.value)
-        }
-        #expect(!texts.contains { $0.localizedCaseInsensitiveContains("tailnet") })
     }
 }

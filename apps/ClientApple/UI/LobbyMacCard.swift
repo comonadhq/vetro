@@ -69,7 +69,7 @@ struct LobbyMacCard: View {
             }
             if isReconnecting {
                 ReconnectionCardView(store: store).cancel
-            } else if store.awayStep(of: host).isOffered {
+            } else if store.offersAway(host) {
                 AwayLine(store: store, host: host)
             }
         }

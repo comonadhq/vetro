@@ -77,7 +77,7 @@ struct FirstRunPairingTests {
         arguments: [
             ("Pair Device", 6), ("Unlock With iPhone", 3), ("Mac Key", 2), ("One-Time Key", 4), (
                 "Copy Pairing Link",
-                1
+                2
             ),
             ("Open Sign-In Page", 2)
         ]

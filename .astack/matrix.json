@@ -3011,6 +3011,7 @@
         "first-page-steps",
         "first-page-found",
         "first-page-sent",
+        "first-page-share",
         "first-page-ipad",
         "first-run-voiceover",
         "first-run-large-text"
@@ -3030,7 +3031,8 @@
       "controls": [
         "scanner-face",
         "client-pair-no-camera",
-        "client-pair-found"
+        "client-pair-found",
+        "client-pair-back"
       ]
     },
     {
@@ -3071,7 +3073,8 @@
       "criterion": "FIRST-DIGITS-1",
       "controls": [
         "client-code-only-when-asked",
-        "client-pair-paste"
+        "client-pair-paste",
+        "client-pair-paste-waits"
       ]
     },
     {
@@ -3106,6 +3109,7 @@
         "client-pair-dead-code",
         "client-pair-waiting-camera",
         "client-pair-signed-in",
+        "client-pair-network-tailscale",
         "host-pair-refused-code",
         "host-pair-hides-used",
         "host-pair-used-code",
@@ -4536,14 +4540,16 @@
         "away-asks-first",
         "away-tap",
         "away-card",
-        "away-one-card"
+        "away-one-card",
+        "away-network-card"
       ]
     },
     {
       "criterion": "MACS-10",
       "controls": [
         "away-reminder",
-        "away-offer"
+        "away-offer",
+        "away-vpn"
       ]
     },
     {

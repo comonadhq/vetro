@@ -43,6 +43,13 @@ final class FirstRunUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 10))
     }
 
+    func testTheStepsJoinTheFoundMac() {
+        let app = launch("lobby-found")
+        app.buttons["Set Up Another Mac"].tap()
+        XCTAssertTrue(app.buttons["lobby.sendToMac"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["lobby.foundMac"].exists)
+    }
+
     private func launch(_ screen: String, textSize: String = "UICTContentSizeCategoryL") -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [

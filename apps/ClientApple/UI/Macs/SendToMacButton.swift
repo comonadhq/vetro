@@ -2,6 +2,15 @@ import SwiftUI
 import UIKit
 
 struct SendToMacButton: View {
+    private static let staysHere: Set<UIActivity.ActivityType> = [
+        .print, .copyToPasteboard, .saveToCameraRoll, .assignToContact, .markupAsPDF,
+        UIActivity.ActivityType("com.apple.DocumentManagerUICore.SaveToFiles")
+    ]
+
+    static func leavesThisDevice(_ activity: UIActivity.ActivityType?) -> Bool {
+        activity.map { !staysHere.contains($0) } ?? false
+    }
+
     let address: String
     let onEnd: (Bool) -> Void
 
@@ -56,9 +65,9 @@ private final class ShareSheetController: UIViewController {
         isOpen = true
         let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
         sheet.popoverPresentationController?.sourceView = view
-        sheet.completionWithItemsHandler = { [weak self] _, isSent, _, _ in
+        sheet.completionWithItemsHandler = { [weak self] activity, isDone, _, _ in
             self?.isOpen = false
-            onEnd(isSent)
+            onEnd(isDone && SendToMacButton.leavesThisDevice(activity))
         }
         Task {
             present(sheet, animated: true)

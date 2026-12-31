@@ -106,18 +106,20 @@ final class PairingAttempt {
     private(set) var notice: PairingNotice?
     private(set) var foundMac: String?
     private(set) var isPaired = false
+    private(set) var isFromCamera: Bool
     private(set) var updateNotice: LocalizedStringResource?
     private(set) var scan = PairingScan.looking
     var auth = PairingCloudflareAuthState()
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var deadCodes: Set<String> = []
-    @ObservationIgnored private var codeForLater: String?
+    @ObservationIgnored private var sourceForLater: PairingAuthRetrySource?
     private let successTime: Duration
 
     init(successTime: Duration = .zero, foundMac: String? = nil, isPaired: Bool = false) {
         self.successTime = successTime
         self.foundMac = foundMac
         self.isPaired = isPaired
+        isFromCamera = foundMac != nil
     }
 
     var errorMessage: LocalizedStringResource? {
@@ -145,12 +147,13 @@ final class PairingAttempt {
         }
         notice = nil
         updateNotice = nil
-        codeForLater = nil
+        sourceForLater = nil
         auth.clearAll()
         scan = .stopped
         isRunning = true
         isPaired = false
         foundMac = source.macName(at: store.clock())
+        isFromCamera = source.isFromCamera
         task = Task {
             let result = await Self.pair(source, in: store)
             if case .success = result, foundMac != nil, !Task.isCancelled {
@@ -178,8 +181,8 @@ final class PairingAttempt {
         in store: WorkspaceStore,
         onPaired: @escaping @MainActor (PairedHostRecord) -> Void
     ) {
-        if let codeForLater {
-            start(.qrURI(codeForLater), in: store, onPaired: onPaired)
+        if let sourceForLater {
+            start(sourceForLater, in: store, onPaired: onPaired)
         }
     }
 
@@ -204,7 +207,7 @@ final class PairingAttempt {
     func lookAgain(in store: WorkspaceStore) {
         store.pendingTailnetPairing = nil
         notice = nil
-        codeForLater = nil
+        sourceForLater = nil
         if !isRunning {
             scan = .looking
         }
@@ -215,7 +218,7 @@ final class PairingAttempt {
     }
 
     func notice(on page: PairingSheetPage, isWaitingForTailscale: Bool) -> PairingNotice? {
-        page == .scanner && isWaitingForTailscale ? nil : notice
+        page == .scanner && isWaitingForTailscale && notice != .localNetworkOff ? nil : notice
     }
 
     private static func pair(
@@ -243,28 +246,37 @@ final class PairingAttempt {
         if case let .cloudflareAccessRequired(hostname, _) = error {
             auth.recordAuthRequired(hostname: hostname, retrySource: source)
         }
+        guard error != .localNetworkOff else {
+            sourceForLater = source
+            notice = .localNetworkOff
+            return
+        }
         switch source {
         case let .qrURI(code) where error.isDeadCode:
             askForNewCode(after: code, because: .failure(error.userMessage))
-        case let .qrURI(code) where error == .localNetworkOff:
-            codeForLater = code
-            notice = .localNetworkOff
-        case .link where error == .localNetworkOff, .manual where error == .localNetworkOff:
-            notice = .localNetworkOff
         case .qrURI:
             notice = .failure(error.userMessage)
-        case .link, .manual:
+        case .link:
+            notice = .failure(error.linkSentence)
+        case .manual:
             notice = .failure(error.sentence(forTypedDetails: true))
         }
     }
 }
 
 private extension PairingAuthRetrySource {
+    var isFromCamera: Bool {
+        if case .qrURI = self { true } else { false }
+    }
+
     func macName(at now: Int64) -> String? {
-        guard case let .qrURI(code) = self else {
-            return nil
+        switch self {
+        case let .qrURI(code), let .link(code):
+            return try? QRScannerAdapter.parseQRURI(code, nowUnixSeconds: now).hostName
+        case let .manual(input):
+            let name = input.hostName.trimmingCharacters(in: .whitespacesAndNewlines)
+            return name.isEmpty ? String(localized: "Mac") : name
         }
-        return try? QRScannerAdapter.parseQRURI(code, nowUnixSeconds: now).hostName
     }
 }
 

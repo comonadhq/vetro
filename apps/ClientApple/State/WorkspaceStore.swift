@@ -452,7 +452,12 @@ extension WorkspaceStore {
             return try await performPairing(request: .qr(payload), isPasted: isPasted)
         } catch {
             if !Task.isCancelled {
-                pendingTailnetPairing = pendingTailnetPairing(after: error, uri: uri, payload: payload)
+                pendingTailnetPairing = pendingTailnetPairing(
+                    after: error,
+                    uri: uri,
+                    payload: payload,
+                    isPasted: isPasted
+                )
             }
             throw error
         }

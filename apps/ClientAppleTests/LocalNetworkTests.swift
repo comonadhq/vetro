@@ -158,6 +158,10 @@ struct LocalNetworkTests {
             preSharedKeyBase64URL: NoisePreSharedKey.generate().base64URLString
         )), in: store) { _ in }
         try await waitForClientCondition(label: "the reason") { attempt.notice == .localNetworkOff }
+        attempt.tryAgainWithLocalNetwork(in: store) { _ in }
+        #expect(attempt.isRunning)
+        #expect(attempt.notice == nil)
+        try await waitForClientCondition { !attempt.isRunning }
     }
 
     private static func makeStore(

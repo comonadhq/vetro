@@ -8,9 +8,10 @@ enum TailnetSignInPage: Equatable, Sendable {
     case signingIn
     case checking
     case solve(TailnetReach)
+    case macIsMissing
     case done
 
-    init(node: TailnetNodeState, reach: TailnetReach?) {
+    init(node: TailnetNodeState, reach: TailnetReach?, hasCloudflare: Bool = false) {
         switch node {
         case .stopped, .starting, .signedOut, .awaitingLogin, .failed:
             self = .signingIn
@@ -18,7 +19,8 @@ enum TailnetSignInPage: Equatable, Sendable {
             self = .solve(.awaitingApproval)
         case .running:
             self = switch reach {
-            case nil, .ready, .connected, .lanOnly: .done
+            case nil, .ready, .connected: .done
+            case .lanOnly: hasCloudflare ? .done : .macIsMissing
             case .findingRoute, .contactingTailscale: .checking
             case let reach?: .solve(reach)
             }
@@ -75,7 +77,8 @@ struct TailnetSignInSheetView: View {
         let current = mac.flatMap { mac in store.pairedHosts.first { $0.publicKeyHex == mac.publicKeyHex } }
         return TailnetSignInPage(
             node: store.signInSheetNodeState,
-            reach: current.map { store.tailnetReach(for: $0) }
+            reach: current.map { store.tailnetReach(for: $0) },
+            hasCloudflare: current?.cloudflareNamedRoute != nil
         )
     }
 
@@ -155,6 +158,15 @@ struct TailnetSignInSheetView: View {
             if stalledKey == stallKey {
                 KitPrimaryButton(title: "Done") { dismiss() }
             }
+        case .macIsMissing:
+            KitCard {
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "checkmark", tint: .green),
+                    title: "Signed in to Tailscale",
+                    subtitle: "Now sign in on the Mac too. Open Settings in Vetro there, then Remote Access."
+                )
+            }
+            KitPrimaryButton(title: "Done") { dismiss() }
         case let .solve(reach):
             TailnetJoinCardView(store: store, reach: reach, hostName: mac?.hostName ?? "Mac", retryHost: mac)
         case .done:

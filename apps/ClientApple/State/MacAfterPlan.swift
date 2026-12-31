@@ -55,7 +55,10 @@ extension PairedHostRecord {
 
 extension WorkspaceStore {
     var macAfterPlan: PairedHostRecord? {
-        payment.macAfterPlan.flatMap { wish in pairedHosts.first { $0.publicKeyHex == wish.publicKeyHex } }
+        guard let wish = payment.macAfterPlan, wish.lockGeneration == faceIDLockController.lockGeneration else {
+            return nil
+        }
+        return pairedHosts.first { $0.publicKeyHex == wish.publicKeyHex }
     }
 
     func rememberMacAfterPlan(_ mac: PairedHostRecord, token: UUID) {
@@ -73,6 +76,13 @@ extension WorkspaceStore {
         }
     }
 
+    func replacePlanPage() {
+        if isPlanPagePresented {
+            isPlanPagePresented = false
+            forgetMacAfterPlan()
+        }
+    }
+
     func openMacAfterPlan() {
         guard let wish = payment.macAfterPlan, planAccess == .open,
               !isPlanPagePresented, !payment.isBuying, isSceneActive
@@ -81,13 +91,21 @@ extension WorkspaceStore {
         }
         let mac = macAfterPlan
         payment.macAfterPlan = nil
-        guard let mac, wish.lockGeneration == faceIDLockController.lockGeneration,
-              !faceIDLockController.shouldBlockVideoFrames,
+        guard let mac, !faceIDLockController.shouldBlockVideoFrames,
               operationState == .idle, !connectionState.isConnected, !hasOpenPage
         else {
             return
         }
         openMac(mac, at: wish.target)
+    }
+
+    var wayAfterPairing: PicturedWay? {
+        switch payment.proof?.route {
+        case .localNetwork: .wifi
+        case .tailnet: .tailscale
+        case .cloudflareNamedTunnel, .cloudflareQuickTunnel: nil
+        case nil: macAfterPlan?.isOnlyLocal == true ? .wifi : nil
+        }
     }
 
     func proveMacAfterPlan() async {

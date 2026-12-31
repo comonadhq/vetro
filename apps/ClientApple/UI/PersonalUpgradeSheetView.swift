@@ -97,7 +97,12 @@ struct PersonalUpgradeSheetView: View {
     private func headline(_ state: PaymentPageState) -> some View {
         switch PlanPageIntro(mac: store.macAfterPlan, details: store.planDetails) {
         case let .paired(macName):
-            PairedMacHeadline(macName: macName, line: nextStep(in: state), proof: store.payment.proof)
+            PairedMacHeadline(
+                macName: macName,
+                line: nextStep(in: state),
+                proof: store.payment.proof,
+                way: store.wayAfterPairing
+            )
         case let .oneStepLeft(macName):
             title("One step left to open \(macName).")
         case .facts:
@@ -284,12 +289,15 @@ private struct PairedMacHeadline: View {
     let macName: String
     let line: LocalizedStringResource
     let proof: MacProof?
+    let way: PicturedWay?
 
     var body: some View {
         VStack(spacing: 6) {
-            WayPicture(way: .wifi, isReady: true)
-                .frame(maxWidth: 190)
-                .padding(.bottom, 6)
+            if let way {
+                WayPicture(way: way, isReady: true)
+                    .frame(maxWidth: 190)
+                    .padding(.bottom, 6)
+            }
             Label {
                 Text("\(macName) is paired")
             } icon: {

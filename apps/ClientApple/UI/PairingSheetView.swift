@@ -16,6 +16,8 @@ struct PairingSheetView: View {
     @State private var page: PairingSheetPage
     @State private var attempt: PairingAttempt
     @State private var camera: CameraAccess
+    @State private var typedDetails = ManualPairingInput()
+    @State private var showsTypedDetails = false
 
     init(
         store: WorkspaceStore,
@@ -45,7 +47,14 @@ struct PairingSheetView: View {
             content: {
                 switch page {
                 case .scanner: scannerPage
-                case .manual: ManualPairingView(attempt: attempt, notices: notices, onPair: pair)
+                case .manual:
+                    ManualPairingView(
+                        attempt: attempt,
+                        notices: notices,
+                        input: $typedDetails,
+                        showsValues: $showsTypedDetails,
+                        onPair: pair
+                    )
                 }
             }
         )
@@ -102,7 +111,7 @@ struct PairingSheetView: View {
             return nil
         }
         guard attempt.foundMac == nil else {
-            return "Vetro read the code."
+            return attempt.isFromCamera ? "Vetro read the code." : nil
         }
         return macName.map { "Point the camera at the code on \($0)." } ?? "Point the camera at the code on your Mac."
     }
@@ -136,6 +145,7 @@ private extension PairingSheetView {
         KitScrollPage {
             PairingScannerView(
                 face: ScannerFace(camera: camera, needsTap: attempt.needsTap(in: store), found: foundMac),
+                hasPicture: camera == .ready,
                 onScannedCode: { attempt.scanned($0, in: store, onPaired: onPaired) },
                 onCameraError: { attempt.showCameraError($0.userMessage) },
                 onScanAgain: { attempt.lookAgain(in: store) },
@@ -167,12 +177,16 @@ private extension PairingSheetView {
         switch step {
         case .pair:
             store.pendingTailnetPairing = nil
-            pair(.qrURI(pending.uri))
+            pair(pending.isPasted ? .link(pending.uri) : .qrURI(pending.uri))
         case .rescan:
             store.pendingTailnetPairing = nil
             attempt.askForNewCode(
                 after: pending.uri,
-                because: .progress("Signed in. Now scan the new code on your Mac.")
+                because: .progress(
+                    pending.isPasted
+                        ? "Signed in. Now copy the new pairing link on your Mac."
+                        : "Signed in. Now scan the new code on your Mac."
+                )
             )
         case .waitForReach, nil:
             break
@@ -186,7 +200,7 @@ struct PairingNotices: View {
     let page: PairingSheetPage
 
     var body: some View {
-        if page == .manual, case let .pairing(digits?) = store.connectionState {
+        if page == .manual || attempt.foundMac == nil, case let .pairing(digits?) = store.connectionState {
             KitCard {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "checkmark.shield.fill", tint: .blue),

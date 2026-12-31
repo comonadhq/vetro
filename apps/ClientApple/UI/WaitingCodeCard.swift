@@ -12,7 +12,7 @@ struct WaitingCodeCard: View {
                 reach: reach,
                 hostName: pending.hostName,
                 isStalled: isStalled,
-                isPairing: pending.reason == .unreached
+                isPairing: pending.reason == .unreached && store.nearby.access != .refused
             ) {
                 TailnetActionScope(store: store, retryHost: nil, onRetry: onRetry) { perform in
                     TailnetJoinCardContent(card: card, onAction: perform)

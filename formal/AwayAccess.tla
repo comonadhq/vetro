@@ -22,6 +22,7 @@ OfferCard ==
     /\ ~offerClosed
     /\ tried
     /\ answers
+    /\ wish # "closed"
     /\ ~BackCard
 
 TypeOK ==
@@ -83,7 +84,15 @@ RemindMe ==
     /\ askedNow' = FALSE
     /\ UNCHANGED <<place, tried, answers, offerClosed, hadSession, practice, setUp>>
 
-NotNow ==
+RemindMeOnThePage ==
+    /\ ~setUp
+    /\ practice # "runs"
+    /\ ~answers
+    /\ wish' = "remind"
+    /\ askedNow' = FALSE
+    /\ UNCHANGED <<place, tried, answers, offerClosed, hadSession, practice, setUp>>
+
+AnswerTheReminder ==
     /\ BackCard
     /\ wish' = "closed"
     /\ askedNow' = FALSE
@@ -106,7 +115,8 @@ Next ==
     \/ TapMac
     \/ EndPractice
     \/ RemindMe
-    \/ NotNow
+    \/ RemindMeOnThePage
+    \/ AnswerTheReminder
     \/ CloseOffer
     \/ SetUpAtTheMac
 
@@ -125,7 +135,7 @@ OneCardAtATime ==
     /\ ~(AwayCard /\ OfferCard)
     /\ ~(BackCard /\ OfferCard)
 
-ANoChangesOnlyAfterATap == [][(wish = "closed" /\ wish' # "closed") => askedNow]_vars
+ANoChangesOnlyToAReminder == [][(wish = "closed" /\ wish' # "closed") => (wish' = "remind" /\ UNCHANGED <<place, tried, answers>>)]_vars
 
 AClosedOfferStaysClosed == [][offerClosed => offerClosed']_vars
 

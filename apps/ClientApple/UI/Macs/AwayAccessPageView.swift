@@ -6,14 +6,16 @@ private let palette = KitPalette.standard
 
 enum AwayPageAction: Equatable, Sendable {
     case openMac
+    case stayInSession
     case remind
     case connectDevice
     case signIn
     case solve(TailnetReach)
     case done
 
-    init(step: AwayStep, isHere: Bool) {
+    init(step: AwayStep, isHere: Bool, isInSession: Bool = false) {
         self = switch step {
+        case .setUpMac where isInSession: .stayInSession
         case .setUpMac: isHere ? .openMac : .remind
         case .connectDevice(.signIn): isHere ? .connectDevice : .signIn
         case let .connectDevice(reach): .solve(reach)
@@ -35,7 +37,11 @@ struct AwayAccessPageView: View {
     }
 
     private var action: AwayPageAction {
-        AwayPageAction(step: store.awayStep(of: mac), isHere: store.isHere(mac))
+        AwayPageAction(
+            step: store.awayStep(of: mac),
+            isHere: store.isHere(mac),
+            isInSession: store.isInSession(with: mac)
+        )
     }
 
     var body: some View {
@@ -76,15 +82,14 @@ struct AwayAccessPageView: View {
     @ViewBuilder
     private var nextStep: some View {
         switch action {
-        case .openMac, .remind:
+        case .openMac, .remind, .stayInSession:
             KitSection(header: "First, on \(mac.hostName)") {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "desktopcomputer", tint: .blue),
                     title: "Open Settings in Vetro, then Remote Access. Click Sign In to Tailscale.",
-                    subtitle: """
-                    Then open \(mac.hostName) here one time on its Wi-Fi. \
-                    This device learns the rest by itself.
-                    """
+                    subtitle: action == .stayInSession
+                        ? "This device then learns the rest by itself, while this Session is open."
+                        : "Then open \(mac.hostName) here one time on its Wi-Fi. This device learns the rest by itself."
                 )
             }
         case .connectDevice, .signIn:
@@ -133,7 +138,7 @@ struct AwayAccessPageView: View {
                 notNow
             case .solve:
                 notNow
-            case .done:
+            case .stayInSession, .done:
                 primary("Done") { dismiss() }
             }
         }

@@ -130,6 +130,7 @@ struct MacSetupCard: View {
 
     var body: some View {
         KitCard {
+            ForEach(found, id: \.self, content: foundRow)
             if found.isEmpty || showsSteps {
                 SetupStep(number: 1, isDone: isSent, title: "Open this address on your Mac") {
                     address
@@ -139,7 +140,6 @@ struct MacSetupCard: View {
                         .foregroundStyle(palette.textSecondary.color)
                 }
             } else {
-                ForEach(found, id: \.self, content: foundRow)
                 KitActionRow(title: "Set Up Another Mac") { showsSteps = true }
             }
         }

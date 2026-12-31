@@ -42,7 +42,10 @@ extension WorkspaceStore {
         guard nearby.access == .refused else {
             return false
         }
-        return pairedHosts.isEmpty || pairedHosts.contains { macState(of: $0).isOutOfTouch }
+        guard !pairedHosts.isEmpty else {
+            return true
+        }
+        return lastNetworkPathSnapshot?.kind != .cellular && pairedHosts.contains { macState(of: $0).isOutOfTouch }
     }
 
     func startNearbySearchIfAnswered() {

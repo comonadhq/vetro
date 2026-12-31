@@ -41,6 +41,19 @@ final class SheetLayoutUITests: XCTestCase {
         XCTAssertGreaterThan(app.textFields["One-Time Key"].frame.width, app.frame.width / 2)
     }
 
+    func testTypedValuesStayAfterBack() {
+        let app = launch("pair-mac-manual", textSize: "UICTContentSizeCategoryL")
+        openTheValues(in: app)
+        app.textFields["Address"].tap()
+        app.textFields["Address"].typeText("lan://192.168.1.20:47800")
+        app.buttons["Back"].tap()
+        let again = app.buttons["Enter Details Instead"]
+        XCTAssertTrue(again.waitForExistence(timeout: 10))
+        again.tap()
+        XCTAssertTrue(app.textFields["Address"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.textFields["Address"].value as? String, "lan://192.168.1.20:47800")
+    }
+
     private func openTheValues(in app: XCUIApplication) {
         let values = app.buttons["pairing.values"]
         XCTAssertTrue(values.waitForExistence(timeout: 10))

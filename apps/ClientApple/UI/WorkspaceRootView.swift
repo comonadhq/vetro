@@ -431,7 +431,7 @@ extension WorkspaceRootView {
         }
         store.dismissSleepConfirmation()
         if !keepsPlanPage {
-            store.isPlanPagePresented = false
+            store.replacePlanPage()
         }
     }
 }

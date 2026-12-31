@@ -115,6 +115,77 @@ struct PairingSheetTests {
         #expect(!attempt.isRunning)
     }
 
+    @Test("A pasted link that waits for Tailscale shows the digits [control:client-pair-paste-waits]", arguments: [
+        true, false
+    ])
+    func waitingLinkShowsTheDigits(isPasted: Bool) async throws {
+        let (away, answering) = (
+            CodeWatchingTransport(failure: .connectionFailed("timed out")), CodeWatchingTransport()
+        )
+        let isSignedIn = AtomicBox(false)
+        let store = try join.makeJoinStore(
+            driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
+            billing: nil,
+            tailnetSettings: makeIsolatedTailnetSettings(),
+            transportFactory: { _ in isSignedIn.get() ? answering : away }
+        )
+        await store.startDiscoveryAndLoad()
+        await store.handleScenePhaseChange(.active)
+        let link = try ClientTailnetJoinTests.pairingURI(version: PairingPayload.currentVersion)
+        _ = try? await store.pairWithQRURI(link, isPasted: isPasted)
+        #expect(store.pendingTailnetPairing?.isPasted == isPasted)
+
+        isSignedIn.set(true)
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            window.rootViewController = UIHostingController(rootView: WorkspaceRootView(store: store))
+            window.makeKeyAndVisible()
+            store.pairingEntry = PairingEntry()
+            try await waitForClientCondition { window.rootViewController?.presentedViewController != nil }
+            await store.signInToTailnet(deviceName: "iPhone 18 Pro")
+            try await waitForClientCondition(timeout: .seconds(8), label: "the second try") {
+                await !answering.gaveCode.isEmpty
+            }
+        }
+        #expect(await answering.gaveCode == [isPasted])
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("With no local network, a code still offers Tailscale [control:client-pair-network-tailscale]")
+    func refusedNetworkStillOffersTailscale() async throws {
+        let script = NearbyScript()
+        let store = try join.makeJoinStore(
+            driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
+            billing: nil,
+            tailnetSettings: makeIsolatedTailnetSettings(),
+            transport: RecordingRouteTransport(failHosts: ["192.168.1.20": .connectionFailed("NWError 65")])
+        )
+        store.nearby.events = script.events
+        store.nearby.beat = .milliseconds(10)
+        store.askForLocalNetwork()
+        try await waitForClientCondition(label: "the search") { script.count == 1 }
+        script.send(.access(isAllowed: false))
+        try await waitForClientCondition(label: "the refusal") { store.nearby.access == .refused }
+
+        let code = try ClientTailnetJoinTests.pairingURI(version: PairingPayload.currentVersion)
+        await #expect(throws: ClientPairingError.localNetworkOff) { try await store.pairWithQRURI(code) }
+        #expect(store.pendingTailnetPairing != nil)
+        let attempt = PairingAttempt()
+        attempt.askForNewCode(after: "vetro://pair?old", because: .localNetworkOff)
+        #expect(attempt.notice(on: .scanner, isWaitingForTailscale: true) == .localNetworkOff)
+
+        let payload = try QRScannerAdapter.parseQRURI(code, nowUnixSeconds: 1500)
+        let tailscaleOnly = try PairingPayload(
+            hostPublicKey: payload.hostPublicKey,
+            preSharedKey: payload.preSharedKey,
+            expiresAtUnixSeconds: 2000,
+            endpoints: [studioTailnetEndpoint],
+            hostName: "Studio Mac"
+        )
+        let named = ClientPairingError.unreached.named(for: .qr(tailscaleOnly), with: .refused)
+        #expect(named == .unreached)
+        #expect(ClientPairingError.unreached.named(for: .qr(payload), with: .refused) == .localNetworkOff)
+    }
+
     @Test("The camera sends nothing while a code waits for Tailscale [control:client-pair-waiting-camera]")
     func cameraWaitsWithTheCode() async throws {
         let transport = CodeWatchingTransport()

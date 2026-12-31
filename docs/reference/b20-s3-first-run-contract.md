@@ -7,11 +7,11 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 
 - With no paired Mac, the Client shows one line about the same Wi-Fi and two steps (`apps/ClientApple/UI/Macs/FirstMacView.swift`). The first step opens an address on the Mac. The second step follows the setup of the Mac until it shows a code. This step also names Pair Device, because a Mac with a finished setup shows no code by itself. One button, Scan the Code, opens the scanner.
 - On a wide iPad, the steps and the button stay together in the middle of the screen. A narrow window and the largest text sizes keep the button at the bottom.
-- The first step shows the address `vetro.comonad.co.uk/mac` as text. Send to Mac opens the share sheet of iOS with that address, for example for AirDrop (`MacSetupCard`). After Send to Mac, the step has a check mark until a Mac is paired.
+- The first step shows the address `vetro.comonad.co.uk/mac` as text. Send to Mac opens the share sheet of iOS with that address, for example for AirDrop (`MacSetupCard`). After Send to Mac, the step has a check mark until a Mac is paired. An action that stays on this device, such as Copy or Print, gives no check mark.
 - On a Mac, the address starts the download. On each other device, it shows a page with no guide and no source link (`apps/website/src/app/mac/page.tsx`).
 - With one or more paired Macs, a plus button adds the next one. No second button does the same.
 - A Mac that the Client finds on the network shows with its name until the person pairs it (`apps/ClientApple/State/NearbyMacs.swift`). The Client compares the first 16 characters of the key.
-- With no paired Mac, a found Mac takes the place of the two steps. Set Up Another Mac shows the steps again.
+- With no paired Mac, a found Mac takes the place of the two steps. Set Up Another Mac shows the steps below it.
 - A tap on a found Mac opens the scanner with that name below the title. Any device on the network can send a name, so the name gives no trust.
 - Vetro for Mac is in English only. So each language of the Client keeps the names `Pair Device` and `Copy Pairing Link`.
 
@@ -20,8 +20,9 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 - With no paired Mac, the Client does not search at the start. The search starts after the first tap on Send to Mac or Scan the Code, and iOS then asks (`WorkspaceStore.askForLocalNetwork()`). While iOS asks, one line on the page explains the question.
 - After the first answer, or with a paired Mac, the search starts with the app.
 - iOS can block the search before the person answers. So the Client reports a refusal only after a quiet second with the app in front (`LocalNetworkAccess`).
-- After a refusal, one card names the setting and opens the Settings app. With a paired Mac, the card shows only when a Mac does not answer.
+- After a refusal, one card names the setting and opens the Settings app. With a paired Mac, the card shows only when a Mac does not answer, and not on cellular. So the card is also absent for a Mac on the hotspot of this device.
 - At each return to the app after a refusal, the Client starts a new search. The card goes away when iOS allows it.
+- The waiting line, the refusal and the second try are the same for a scan, a pasted link and typed details.
 - A code waits while iOS asks, so the question uses no time of the connection. After a refusal, a code with only a local address ends at once. The same code runs again by itself when the person allows the network and the code is still valid.
 
 ## Scan
@@ -39,7 +40,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 - A refused Tailscale account is not such an answer, because another route can still work. So the Cloudflare sign-in comes before it.
 - Only an unreached Mac, or a Mac that refuses the Tailscale account, offers the Tailscale sign-in.
 - A failure stops the camera, and one tap on Scan the Code starts it again (`PairingScan`). So the reason and an open sign-in sheet stay.
-- A code that waits for Tailscale is the one exception. The open sheet uses it again by itself when Tailscale is ready. Until then, the camera is off, and one card says that this is not the Wi-Fi of the Mac and offers the sign-in. A failure of typed details shows only on its own page.
+- Two codes run again with no tap: a code that waits for Tailscale, and a code that waits for Local Network. A pasted link keeps its mark in both cases, so it still shows the 6 digits. The open sheet uses it again by itself when Tailscale is ready. Until then, the camera is off, and one card gives the next step. For an unreached Mac, it names the Wi-Fi and offers the sign-in. For a refused account, it names the account. A failure of typed details shows only on its own page.
 - When the sign-in takes longer than the code lasts, the page says that the sign-in worked and asks for the new code. This is no failure.
 - After a code that can never work, the camera continues and ignores that code. Such a code is too old, or it is not from Vetro.
 
@@ -50,7 +51,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 - When the person closes the sheet during the pairing, no Session opens later. The Mac can stay in the list, because the pairing can end first.
 - When App Lock starts, the sheet closes, and no Session opens behind the lock.
 - A code that waits for Tailscale ends with the sheet. The next sheet starts with no code.
-- The Client offers the way for the time away only after the first Session, not after the scan (`docs/reference/b20-s10-first-screen-macs-contract.md`).
+- The card of the Mac has the quiet line about its Wi-Fi from the pairing on. The offer of the device waits for the first Session (`docs/reference/b20-s10-first-screen-macs-contract.md`).
 
 ## Pair Device on the Mac
 
@@ -85,13 +86,13 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 - Given a camera that is off or missing, then the page gives 1 way on. Given a read code, then the page names its Mac at once [criterion:FIRST-SCAN-1].
 - Given a connection that takes 4 seconds, then the page asks if the Mac is awake [criterion:FIRST-WAIT-1].
 - Given a finished scan and an open plan or a self-build, then the Session opens with 0 more taps. With no plan, the payment page opens, and the Session opens after the purchase [criterion:FIRST-OPEN-1].
-- Given a closed sheet, a closed payment page or App Lock, then no Session opens later. A pairing also ends a Session that opened under its page [criterion:FIRST-STOP-1].
+- Given a closed sheet, App Lock, or a closed payment page with no purchase that waits for approval, then no Session opens later. A pairing also ends a Session that opened under its page [criterion:FIRST-STOP-1].
 - Given a pairing failure, then one plain sentence says what happened and the next step, in 9 languages [criterion:FIRST-WORDS-1].
 - Given a code that needs no check on the Mac, then the phone shows no digits. A pasted link always shows them [criterion:FIRST-DIGITS-1].
 - Given a found Mac or an address, then only the scanned code starts a pairing [criterion:FIRST-TRUST-1].
 - Given a Mac with a missing permission, then the sheet names it before the scan [criterion:FIRST-PERMIT-1].
 - Given a paired device, then the Mac counts it and makes 0 new codes until someone asks for one [criterion:FIRST-CODE-1].
-- Given a failed pairing, then the phone sends no code before a tap, unless it waits for Tailscale. The Mac shows a new code [criterion:FIRST-RETRY-1].
+- Given a failed pairing, then the phone sends no code before a tap, unless it waits for Tailscale or for Local Network. The Mac shows a new code [criterion:FIRST-RETRY-1].
 - Given a device that controls the Mac, then the sheet names it and shows no code. After the Session, it shows a new code [criterion:FIRST-BUSY-1].
 
 ## Controls
@@ -99,11 +100,11 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 | Criterion | Control | Test file |
 |---|---|---|
 | FIRST-ADDRESS-1 | `client-mac-address` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
-| FIRST-PAGE-1 | `first-page-title`, `first-page-steps`, `first-page-found`, `first-page-sent`, `first-page-ipad` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
+| FIRST-PAGE-1 | `first-page-title`, `first-page-steps`, `first-page-found`, `first-page-sent`, `first-page-share`, `first-page-ipad` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
 | FIRST-PAGE-1 | `first-run-voiceover`, `first-run-large-text` | `apps/ClientAppleUITests/FirstRunUITests.swift` |
 | FIRST-NETWORK-1 | `client-network-after-tap`, `client-network-refused`, `client-network-pairing` | `apps/ClientAppleTests/LocalNetworkTests.swift` |
 | FIRST-NETWORK-1 | `local-network-state` | `Tests/NetworkAdaptersTests/BonjourAccessTests.swift` |
-| FIRST-SCAN-1 | `scanner-face`, `client-pair-no-camera`, `client-pair-found` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
+| FIRST-SCAN-1 | `scanner-face`, `client-pair-no-camera`, `client-pair-found`, `client-pair-back` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
 | FIRST-WAIT-1 | `connecting-help` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
 | FIRST-OPEN-1 | `client-pair-opens-session` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-OPEN-1 | `client-pair-root` | `apps/ClientAppleTests/PairingSheetTests.swift` |
@@ -113,12 +114,12 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 | FIRST-WORDS-1 | `client-setup-plain-words`, `client-setup-plain-texts`, `client-typed-words`, `client-mac-button-name` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-WORDS-1 | `client-pair-answer`, `client-pair-reason-shows` | `apps/ClientAppleTests/PairingSheetTests.swift` |
 | FIRST-DIGITS-1 | `client-code-only-when-asked` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
-| FIRST-DIGITS-1 | `client-pair-paste` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
+| FIRST-DIGITS-1 | `client-pair-paste`, `client-pair-paste-waits` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
 | FIRST-TRUST-1 | `client-nearby-macs`, `client-pair-address`, `client-pair-address-sheet` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-PERMIT-1 | `host-pair-permission`, `host-pair-permission-ask`, `host-pair-return`, `host-pair-quit` | `apps/HostMacTests/HostPairDeviceSheetTests.swift` |
 | FIRST-CODE-1 | `host-pair-no-new-code`, `host-pair-status`, `host-pair-late-success` | `apps/HostMacTests/HostPairDeviceSheetTests.swift` |
 | FIRST-RETRY-1 | `client-pair-scan-again`, `client-pair-dead-code` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
-| FIRST-RETRY-1 | `client-pair-waiting-camera`, `client-pair-signed-in` | `apps/ClientAppleTests/PairingSheetTests.swift` |
+| FIRST-RETRY-1 | `client-pair-waiting-camera`, `client-pair-signed-in`, `client-pair-network-tailscale` | `apps/ClientAppleTests/PairingSheetTests.swift` |
 | FIRST-RETRY-1 | `pairing-events` | `Tests/NetworkAdaptersTests/PairingTicketInvalidationTests.swift` |
 | FIRST-RETRY-1 | `host-pair-refused-code`, `host-pair-used-code` | `apps/HostMacTests/HostPairDeviceSheetTests.swift` |
 | FIRST-RETRY-1 | `host-pair-hides-used` | `apps/HostMacTests/HostPairingApprovalTests.swift` |

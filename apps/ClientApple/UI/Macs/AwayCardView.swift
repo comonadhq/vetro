@@ -33,7 +33,10 @@ struct AwayCardView: View {
                     subtitle: "Set it up for away from home now?"
                 )
                 .accessibilityElement(children: .combine)
-                KitActionRow(title: "Set Up") { store.openAwayPage(of: host) }
+                KitActionRow(title: "Set Up") {
+                    store.setAwayWish(.closed, for: host)
+                    store.openAwayPage(of: host)
+                }
                 KitActionRow(title: "Not Now") { store.setAwayWish(.closed, for: host) }
             }
         case let .help(reach) where showsHelp:

@@ -39,6 +39,7 @@ struct PairingScannerView: View {
     static let markSide: CGFloat = 132
 
     let face: ScannerFace
+    let hasPicture: Bool
     let onScannedCode: (String) -> Void
     let onCameraError: (ClientPairingError) -> Void
     let onScanAgain: () -> Void
@@ -88,9 +89,13 @@ struct PairingScannerView: View {
         case .stopped:
             StoppedScannerView(onScan: onScanAgain)
         case .camera(.ready), .found:
-            CameraPreview(isFrozen: face.found != nil, onScannedCode: onScannedCode, onCameraError: onCameraError)
-                .overlay { Color.black.opacity(face.found == nil ? 0 : 0.62) }
-                .accessibilityHidden(true)
+            if hasPicture {
+                CameraPreview(isFrozen: face.found != nil, onScannedCode: onScannedCode, onCameraError: onCameraError)
+                    .overlay { Color.black.opacity(face.found == nil ? 0 : 0.62) }
+                    .accessibilityHidden(true)
+            } else {
+                Color.black
+            }
         }
     }
 
@@ -110,14 +115,26 @@ private struct FoundMacView: View {
     let mac: ScannedMac
 
     var body: some View {
+        ViewThatFits(in: .vertical) {
+            content(showsMark: true)
+            content(showsMark: false)
+            ScrollView { content(showsMark: false) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("pairing.found")
+    }
+
+    private func content(showsMark: Bool) -> some View {
         VStack(spacing: 10) {
-            PairingReticle(side: PairingScannerView.markSide)
-                .overlay {
-                    Circle()
-                        .trim(from: 0, to: mac.isPaired ? 1 : 0)
-                        .stroke(KitTint.green.color, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                }
+            if showsMark {
+                PairingReticle(side: PairingScannerView.markSide)
+                    .overlay {
+                        Circle()
+                            .trim(from: 0, to: mac.isPaired ? 1 : 0)
+                            .stroke(KitTint.green.color, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                    }
+            }
             if mac.isPaired {
                 Label("\(mac.name) is paired", systemImage: "checkmark.circle.fill")
                     .font(.headline)
@@ -143,8 +160,6 @@ private struct FoundMacView: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .padding(KitMetrics.rowInset)
         .environment(\.colorScheme, .dark)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("pairing.found")
     }
 }
 

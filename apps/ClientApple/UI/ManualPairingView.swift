@@ -5,10 +5,9 @@ private let palette = KitPalette.standard
 struct ManualPairingView: View {
     let attempt: PairingAttempt
     let notices: PairingNotices
+    @Binding var input: ManualPairingInput
+    @Binding var showsValues: Bool
     let onPair: (PairingAuthRetrySource) -> Void
-
-    @State private var input = ManualPairingInput()
-    @State private var showsValues = false
 
     private var needsPort: Bool {
         let address = input.hostAddress.trimmingCharacters(in: .whitespacesAndNewlines)
