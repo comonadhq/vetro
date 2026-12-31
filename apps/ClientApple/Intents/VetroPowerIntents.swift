@@ -384,31 +384,6 @@ struct SleepHostIntent: AppIntent {
     }
 }
 
-struct WakeHostIntent: AppIntent {
-    static let title: LocalizedStringResource = "Wake Computer"
-    static let description = IntentDescription("Wakes a computer on your network.")
-    static let supportedModes: IntentModes = .background
-    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
-
-    @Parameter(title: "Computer")
-    var host: WidgetHostEntity
-
-    init() {}
-
-    init(host: WidgetHostEntity) {
-        self.host = host
-    }
-
-    @MainActor
-    func perform() async throws -> some IntentResult & ProvidesDialog {
-        let result = await executeBackgroundWakeIntent(hostID: host.id)
-        return .result(dialog: IntentDialog(OSSurfaceWakeDialogCopy.message(
-            for: result,
-            hostName: host.displayName
-        )))
-    }
-}
-
 @MainActor
 private func executeBackgroundPowerIntent(
     hostID: UUID,
@@ -424,12 +399,4 @@ private func executeBackgroundPowerIntent(
         action: action.powerActionKind,
         source: .appIntent
     )
-}
-
-@MainActor
-private func executeBackgroundWakeIntent(hostID: UUID) async -> OSSurfaceWakeExecutionResult {
-    if OSSurfaceWakeDispatch.hasRegisteredHandler() {
-        return await OSSurfaceWakeDispatch.submit(hostID: hostID)
-    }
-    return await OSSurfaceWakeCoordinator.makeLiveFallback().runWakeIntent(hostID: hostID)
 }

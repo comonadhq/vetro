@@ -144,8 +144,8 @@ extension ClientWakeOnLANTests {
         #expect(!snapshotText.contains(mac.canonicalString))
     }
 
-    @Test("Wake timeout preserves asleep snapshot and WakeHostIntent wakes without opening a Session")
-    func wakeTimeoutCancellationAndSiriIntent() async throws {
+    @Test("Wake timeout preserves asleep snapshot and a background wake opens no Session")
+    func wakeTimeoutAndBackgroundWake() async throws {
         let hostKey = NoisePrivateKey().publicKey
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
@@ -195,7 +195,7 @@ extension ClientWakeOnLANTests {
         store.registerForOSSurfaceLaunches()
         defer { store.unregisterForOSSurfaceLaunches() }
 
-        _ = try await WakeHostIntent(host: WidgetHostEntity(id: hostID, displayName: "Studio Mac")).perform()
+        _ = await store.handleOSSurfaceWakeRequest(hostID: hostID)
         #expect(readyBroadcasts.value == 1)
         #expect(!store.connectionState.isConnected)
         #expect(try snapshotStore.load().hosts.first(where: { $0.id == hostID })?.powerState == .awake)

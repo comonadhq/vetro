@@ -26,10 +26,9 @@ The plan in `docs/plans/vetro-v1/B18.md` records the decisions of this change.
 - `apps/ClientApple/Security/WakeOnLANEntitlementChecker.swift` requires `VetroMulticastEntitlementConfigured` and, when `embedded.mobileprovision` exists, a boolean `true` `com.apple.developer.networking.multicast` entry.
 - `apps/ClientApple/Security/ClientKeychainStore.swift` stores `wakeMACAddresses` in Client Keychain only and writes 0 MAC bytes to App Group widget snapshots.
 - `apps/ClientApple/Intents/VetroWakeCoordinator.swift` enforces device lock, Face ID lock, Keychain availability, pairing exclusion, entitlement, MAC presence, and LAN checks before broadcasts.
-- `apps/ClientApple/Intents/VetroPowerIntents.swift` and `VetroAppIntents.swift` wire `WakeHostIntent` and `"Wake ${host} in ${applicationName}"` across all 9 languages without Apple trademark terms.
 - `MacDetailsSections.swift` starts Wake Mac. The row is off for the Mac of the open Session. It shows only in a build with the entitlement. `FirstScreenNotices.swift` shows the progress, Cancel and the reason of a failure. `WorkspaceStore+WakeOnLAN.swift` connects after the wake.
 - `scripts/check-client-localizations.sh`, `scripts/verify-client-release-archive.sh`, and `apps/ClientAppleTests/ClientReleaseComplianceTests.swift` verify all 9 languages, `ITMS-90626` compliance, and multicast flag parity.
-- The Shortcuts app and Siri show `Wake Computer` in each build. iOS reads the list of App Shortcuts at build time, so no check in the app can hide it. Without the entitlement, the action says that this version cannot wake a Mac yet, and what to do.
+- No build has a Wake action for the Shortcuts app or Siri. iOS reads the list of App Shortcuts at build time, so no check in the app can hide an action that always fails. The archive check refuses a build that has it. When Apple grants the entitlement, a revert of the commit "take Wake Computer out of Siri and Shortcuts" brings the action back with its 9 languages.
 
 ## Acceptance criteria
 

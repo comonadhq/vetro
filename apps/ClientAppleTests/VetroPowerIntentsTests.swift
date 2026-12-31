@@ -17,11 +17,9 @@ struct VetroPowerIntentsTests {
     func powerIntentsRequireAuthAndRunShortNoiseWithoutSession() async throws {
         #expect(LockHostIntent.authenticationPolicy == .requiresAuthentication)
         #expect(SleepHostIntent.authenticationPolicy == .requiresAuthentication)
-        #expect(WakeHostIntent.authenticationPolicy == .requiresAuthentication)
         #expect(RunHostPowerControlIntent.authenticationPolicy == .requiresAuthentication)
         #expect(LockHostIntent.supportedModes == .background)
         #expect(SleepHostIntent.supportedModes == .background)
-        #expect(WakeHostIntent.supportedModes == .background)
 
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
@@ -71,9 +69,6 @@ struct VetroPowerIntentsTests {
         #expect(fixture.store.firstScreen.facts[hostKey.publicKey.hexString]?.condition == .asleep)
         #expect(asleepSnap.powerStateUpdatedAtUnixSeconds == 1_800_000_050)
         #expect(reloadCount.withLock { $0 } >= 2)
-
-        _ = try await WakeHostIntent(host: entity).perform()
-        #expect(receivedActions.withLock { $0 } == [.lock, .sleep])
     }
 
     @Test(
