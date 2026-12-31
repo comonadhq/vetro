@@ -21,6 +21,27 @@ struct SetupPanesDrawing: View {
     }
 }
 
+struct SetupMoveDrawing: View {
+    var body: some View {
+        HStack(spacing: 26) {
+            icon(NSApplication.shared.applicationIconImage)
+            Image(systemName: "arrow.right")
+                .font(.system(size: 30, weight: .semibold))
+                .foregroundStyle(KitTint.blue.color)
+            icon(NSWorkspace.shared.icon(forFile: URL.applicationDirectory.path))
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 28)
+        .accessibilityHidden(true)
+    }
+
+    private func icon(_ image: NSImage) -> some View {
+        Image(nsImage: image)
+            .resizable()
+            .frame(width: 96, height: 96)
+    }
+}
+
 struct SetupListDrawing: View {
     enum Control {
         case appSwitch
@@ -69,6 +90,7 @@ struct SetupWayDrawing: View {
 
     let way: Way
     let isReady: Bool
+    var height: CGFloat = 78
 
     private static let box = CGSize(width: 220, height: 74)
 
@@ -86,7 +108,7 @@ struct SetupWayDrawing: View {
             drawRod(in: context)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 78)
+        .frame(height: height)
         .accessibilityHidden(true)
     }
 

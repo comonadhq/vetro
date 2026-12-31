@@ -53,7 +53,7 @@ struct HostCloudflareSectionView: View {
             glyph: statusGlyph,
             title: "Cloudflare",
             subtitle: subtitle,
-            isSubtitleMonospaced: !showsSignInSubtitle && !showsSavedStopped && !isTokenTunnelStopped
+            isSubtitleMonospaced: !showsSignInSubtitle && !showsSavedStopped && !isTokenTunnelStopped && !isNotSetUp
         ) {
             HStack(spacing: 8) {
                 if step.showsProgress {

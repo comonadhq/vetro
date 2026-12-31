@@ -161,7 +161,7 @@ private struct SetupWayCard<Extra: View>: View {
                 if isReady {
                     Image(systemName: "checkmark")
                         .font(.subheadline.weight(.bold))
-                        .foregroundStyle(KitTint.green.solid)
+                        .foregroundStyle(KitTint.green.color)
                         .accessibilityLabel("Ready")
                 }
             }

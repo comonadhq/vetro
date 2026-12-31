@@ -31,9 +31,6 @@ struct RemoteAccessPane: View {
     @ViewBuilder
     var sections: some View {
         HostingCard(controller: controller)
-        if controller.offersToStayAwake {
-            StayAwakeOffer(controller: controller)
-        }
         KitSectionHeader(title: "Ways to This Mac")
         SetupWayDrawing(way: hasRemoteWay ? .tailscale : .wifi, isReady: hasRemoteWay || controller.isHosting)
         KitCard {
@@ -120,8 +117,14 @@ private struct HostingCard: View {
                     .padding(.vertical, 10)
             }
             ViewOnlyRow(controller: controller)
-            StayAwakeRow(controller: controller)
-                .home(.stayAwake)
+            Group {
+                if controller.offersToStayAwake {
+                    StayAwakeOffer(controller: controller)
+                } else {
+                    StayAwakeRow(controller: controller)
+                }
+            }
+            .home(.stayAwake)
         }
     }
 }
@@ -155,18 +158,15 @@ private struct StayAwakeOffer: View {
     let controller: HostSessionController
 
     var body: some View {
-        KitCard {
-            KitRow(
-                glyph: KitRowGlyph(systemImage: "moon.zzz.fill", tint: .indigo),
-                title: "Keep this Mac awake while it has power?",
-                subtitle: "A sleeping Mac cannot answer your phone. On a MacBook, leave the lid open."
-            ) {
-                HStack(spacing: 8) {
-                    Button("Not Now") { controller.endOfferToStayAwake() }
-                    Button("Keep It Awake") { controller.setStaysAwake(true) }
-                }
-                .buttonStyle(.kit())
+        KitRow(
+            title: "Keep this Mac awake while it has power?",
+            subtitle: "A sleeping Mac cannot answer your phone. On a MacBook, leave the lid open."
+        ) {
+            HStack(spacing: 8) {
+                Button("Not Now") { controller.endOfferToStayAwake() }
+                Button("Keep It Awake") { controller.setStaysAwake(true) }
             }
+            .buttonStyle(.kit())
         }
         .accessibilityIdentifier("host.stayAwakeOffer")
     }
