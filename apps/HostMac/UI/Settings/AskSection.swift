@@ -42,7 +42,7 @@ struct AskSection: View {
                 DesktopPreferenceRows(mac: controller, options: controller.ask.services.preferences)
                 KitRow(
                     title: "Read Button Labels in the Picture",
-                    subtitle: "Use Screen Recording to read unnamed button images on this Mac. Vetro only points."
+                    subtitle: "Reads the picture of unnamed buttons on this Mac. Vetro only points."
                 ) {
                     Toggle("Read Button Labels", isOn: Binding(
                         get: { assistant.readsButtons },
@@ -399,7 +399,7 @@ struct AskSetupGuide: View {
                     Text(microphone ? "Allowed" : "Set up later").foregroundStyle(.secondary)
                 }
             }
-            Text("After changing Screen Recording, macOS may ask you to reopen Vetro.")
+            Text("After a change of the screen permission, macOS can ask you to reopen Vetro.")
                 .foregroundStyle(.secondary).font(.callout)
         }
     }

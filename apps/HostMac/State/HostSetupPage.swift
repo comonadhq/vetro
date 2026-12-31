@@ -41,7 +41,7 @@ enum HostSetupStepState: Equatable, Sendable {
 struct HostSetupFacts: Equatable, Sendable {
     var isOpen = true
     var place = HostAppPlace.applications
-    var screen = HostScreenAccess.notAsked
+    var screen = HostScreenAccess.notChecked
     var control = HostControlAccess.notAsked
     var skipped: Set<HostPermission> = []
     var isSharing = false
@@ -79,7 +79,7 @@ func hostSetupPage(for facts: HostSetupFacts) -> HostSetupPage? {
     if case let .elsewhere(move) = facts.place {
         return .move(move)
     }
-    if facts.screen != .allowed, !facts.skipped.contains(.screenRecording) {
+    if facts.screen.proof == nil, !facts.skipped.contains(.screenRecording) {
         return .showScreen(facts.screen)
     }
     if facts.control != .allowed, !facts.skipped.contains(.accessibility) {
@@ -97,7 +97,7 @@ func hostSetupPage(for facts: HostSetupFacts) -> HostSetupPage? {
 
 func hostSetupStepState(_ step: HostSetupStep, for facts: HostSetupFacts) -> HostSetupStepState {
     let isDone = switch step {
-    case .showScreen: facts.screen == .allowed
+    case .showScreen: facts.screen.proof != nil
     case .allowControl: facts.control == .allowed
     case .scan: (facts.pairedDevices ?? 0) > 0
     }

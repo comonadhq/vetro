@@ -33,7 +33,7 @@ This replaces the setup screen of ADR 0016 D1. The button tells the person that 
 
 ### D4. Only a click asks macOS
 
-The first click for Screen Recording only asks. A later click asks and opens the list. The click for control asks and opens the list together, because macOS shows no question there. A check never opens a question.
+The first click for Screen Recording only asks. A later click asks and opens the list. After that click and the restart, Vetro takes one tiny picture one time, because the person started this step. The step ends only when the picture worked (`docs/reference/screen-access-contract.md`). The click for control asks and opens the list together, because macOS shows no question there. A look at a switch never opens a question. A picture can open one, so each other picture check needs its own click.
 
 While the list is open, the window of Vetro moves to the right edge of the screen. It never comes in front of System Settings by itself.
 

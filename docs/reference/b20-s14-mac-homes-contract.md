@@ -10,7 +10,7 @@ This document gives the one place of each function in Vetro for Mac, and the rul
 | Devices | Pair Device, Paired Devices |
 | Approvals | Ask on Your Phone, Alert My Phone (only in a build with alerts), Find a Step on the Screen, Commands of Claude Code |
 | General | Updates, Update Channel, Start With the Mac, Black Screens in a Session, When a Session Ends, Open-Source Licenses |
-| Permissions | Screen Recording, Accessibility, Local Network, App Management, Full Disk Access, Unlock With iPhone, Gesture Shortcuts |
+| Permissions | Screen & System Audio Recording, Accessibility, Local Network, App Management, Full Disk Access, Unlock With iPhone, Gesture Shortcuts |
 
 - `HostFunction` holds the pane, the name, the sentence and the search words of each function (`apps/HostMac/UI/Settings/HostFunction.swift`).
 - `Black Screens in a Session` shows only with its key (`docs/reference/b22-s4-black-screens-contract.md`). Without the key, the search does not find it.

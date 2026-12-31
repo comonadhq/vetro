@@ -58,7 +58,10 @@ enum HostSettingsPane: String, CaseIterable, Identifiable, Sendable {
         case .approvals: []
         case .general: [.openLoginItems]
         case .permissions:
-            [.allowScreenRecording, .openScreenRecording, .restartVetro, .openAccessibility, .openLocalNetwork]
+            [
+                .allowScreenRecording, .openScreenRecording, .checkScreen, .askForScreenAgain, .restartVetro,
+                .openAccessibility, .openLocalNetwork
+            ]
         }
     }
 

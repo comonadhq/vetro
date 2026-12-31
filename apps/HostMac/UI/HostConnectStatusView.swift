@@ -37,6 +37,7 @@ struct HostConnectStatusView: View {
             if let step = status.step, !stepsOnThisScreen.contains(step) {
                 Button(step.title) { perform(step) }
                     .buttonStyle(.kit(.prominent))
+                    .disabled(controller.isChecking(for: step))
             }
         }
         .overlay(alignment: .topLeading) {
@@ -103,8 +104,8 @@ struct HostConnectStatusView: View {
             signIn(with: .signInAgain)
         case .openAdminConsole:
             Task { await controller.performRemoteSetupAction(.openAdminConsole) }
-        case .openNetworkSettings, .openLocalNetwork, .allowScreenRecording, .openScreenRecording, .restartVetro,
-             .openAccessibility, .openLoginItems:
+        case .openNetworkSettings, .openLocalNetwork, .allowScreenRecording, .openScreenRecording, .checkScreen,
+             .askForScreenAgain, .restartVetro, .openAccessibility, .openLoginItems:
             controller.takePermissionStep(step)
         }
     }
@@ -131,6 +132,7 @@ struct MissingPermissionCard: View {
                             .fixedSize(horizontal: false, vertical: true)
                             Button(step.title) { controller.takePermissionStep(step) }
                                 .buttonStyle(.kit())
+                                .disabled(controller.isChecking(for: step))
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }

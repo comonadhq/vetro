@@ -10,7 +10,7 @@ struct HostSetupPageTests {
         let change: @Sendable (inout HostSetupFacts) -> Void
 
         var facts: HostSetupFacts {
-            var facts = HostSetupFacts(screen: .allowed, control: .allowed)
+            var facts = HostSetupFacts(screen: .works(.sample), control: .allowed)
             change(&facts)
             return facts
         }
@@ -27,11 +27,13 @@ struct HostSetupPageTests {
         Row(testDescription: "outside Applications, before each permission", page: .move(copy)) {
             $0 = HostSetupFacts(place: .elsewhere(copy))
         },
-        Row(testDescription: "a new Mac", page: .showScreen(.notAsked)) { $0 = HostSetupFacts() },
-        Row(testDescription: "macOS asked", page: .showScreen(.asked)) { $0.screen = .asked },
-        Row(testDescription: "one restart left", page: .showScreen(.allowedAfterRestart)) {
-            $0.screen = .allowedAfterRestart
+        Row(testDescription: "a new Mac", page: .showScreen(.notChecked)) { $0 = HostSetupFacts() },
+        Row(testDescription: "macOS asked", page: .showScreen(.switchOff(.asked))) { $0.screen = .switchOff(.asked) },
+        Row(testDescription: "one restart left", page: .showScreen(.switchOff(.allowedAfterRestart))) {
+            $0.screen = .switchOff(.allowedAfterRestart)
         },
+        Row(testDescription: "the switch alone is not enough", page: .showScreen(.switchOn)) { $0.screen = .switchOn },
+        Row(testDescription: "macOS refused the picture", page: .showScreen(.refused)) { $0.screen = .refused },
         Row(testDescription: "the screen is skipped", page: .allowControl(.notAsked)) {
             $0 = HostSetupFacts(skipped: [.screenRecording])
         },
@@ -73,9 +75,9 @@ struct HostSetupPageTests {
             $0.control = .asked
             $0.skipped = [.accessibility]
         },
-        Row(testDescription: "a removed permission after the pairing", page: .showScreen(.asked)) {
+        Row(testDescription: "a removed permission after the pairing", page: .showScreen(.switchOff(.asked))) {
             $0.pairedDevices = 1
-            $0.screen = .asked
+            $0.screen = .switchOff(.asked)
         }
     ]
 
@@ -86,7 +88,7 @@ struct HostSetupPageTests {
 
     @Test("Each set of facts gives at most one step that is now [control:host-setup-rail]")
     func atMostOneStepIsNow() {
-        for screen in HostScreenAccess.allCases {
+        for screen in HostScreenAccessTests.states {
             for control in HostControlAccess.allCases {
                 for skipped in [Set<HostPermission>(), [.screenRecording], [.accessibility], [
                     .screenRecording,
@@ -102,7 +104,7 @@ struct HostSetupPageTests {
                         let states = HostSetupStep.allCases.map { hostSetupStepState($0, for: facts) }
                         let now = HostSetupStep.allCases.filter { hostSetupStepState($0, for: facts) == .now }
                         #expect(now == [hostSetupPage(for: facts)?.step].compactMap(\.self), "\(facts)")
-                        #expect((states[0] == .done) == (screen == .allowed))
+                        #expect((states[0] == .done) == (screen.proof != nil))
                         #expect((states[1] == .done) == (control == .allowed))
                     }
                 }
@@ -117,16 +119,6 @@ struct HostSetupPageTests {
             #expect(!isHostSetupOpen(saved: .finished, wish: wish))
             #expect(isHostSetupOpen(saved: nil, wish: wish) == (wish == .notSet))
         }
-    }
-
-    @Test("Only a granted screen counts as allowed, also before a restart [control:host-screen-access]")
-    func screenAccessHasOneMeaning() {
-        let read = hostScreenAccess(for:)
-        #expect(read(HostScreenAccessReading()) == .notAsked)
-        #expect(read(HostScreenAccessReading(hasAsked: true)) == .asked)
-        #expect(read(HostScreenAccessReading(isGrantedToANewStart: true)) == .allowedAfterRestart)
-        #expect(read(HostScreenAccessReading(isGrantedToANewStart: true, hasAsked: true)) == .allowedAfterRestart)
-        #expect(read(HostScreenAccessReading(isGranted: true)) == .allowed)
     }
 
     @Test("Only the two folders for apps are a fixed place [control:host-app-place]", arguments: [

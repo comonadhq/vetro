@@ -207,6 +207,8 @@ enum HostAppBootstrap {
         controller.macPromptInspector = SystemMacPromptInspector(virtualMouse: promptMouse)
         controller.fieldLeave.appSwitch = .live
         controller.sharing.setup.services = .live()
+        controller.sharing.screenServices = HostScreenServices(check: .live)
+        AskScreen.owner.mac = controller
     }
 
     @MainActor

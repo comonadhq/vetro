@@ -11,6 +11,7 @@ struct SetupMovePage: View {
 
     var body: some View {
         SetupStage(title: HostSetupPage.move(move).title, text: text) {
+            SetupMoveDrawing()
             if hasFailed {
                 KitErrorText(text: "Vetro could not move itself. Drag it to Applications in the Finder.")
             }
@@ -48,72 +49,6 @@ struct SetupMovePage: View {
         switch move {
         case .copy: "Move and Reopen"
         case .openInstalled: "Open the Installed Copy"
-        }
-    }
-}
-
-struct SetupScreenPage: View {
-    let controller: HostSessionController
-    let access: HostScreenAccess
-
-    var body: some View {
-        SetupStage(title: HostSetupPage.showScreen(access).title, text: text) {
-            switch access {
-            case .notAsked, .allowed:
-                SetupPanesDrawing(step: .showScreen)
-            case .asked:
-                SetupListDrawing(control: .appSwitch)
-                SetupNumberedLines(lines: [
-                    "In the question of macOS, choose Open System Settings.",
-                    "Switch on Vetro for Mac.",
-                    "Choose Quit & Reopen. Vetro comes back to this window by itself."
-                ])
-                SetupWaitingLine(text: "Waiting for macOS")
-                HStack(spacing: 6) {
-                    Text("Is it on, and this page stays?")
-                        .foregroundStyle(palette.textSecondary.color)
-                    Button("Restart Vetro") { controller.restartVetro() }
-                        .buttonStyle(.setupQuiet)
-                }
-            case .allowedAfterRestart:
-                SetupListDrawing(control: .appSwitch)
-            }
-        } quiet: {
-            if access != .allowedAfterRestart {
-                Button("Skip for Now") { controller.skipInSetup(.screenRecording) }
-                    .buttonStyle(.setupQuiet)
-            }
-        } primary: {
-            Button(button) { perform() }
-                .buttonStyle(.kit(.prominent))
-                .keyboardShortcut(.defaultAction)
-        }
-    }
-
-    private var text: String? {
-        switch access {
-        case .notAsked, .allowed:
-            "macOS asks before an app can see your screen. The picture goes only to phones that you pair, "
-                + "and it is encrypted on this Mac."
-        case .asked:
-            nil
-        case .allowedAfterRestart:
-            "macOS gives Vetro the screen after a restart of Vetro. This window then comes back by itself."
-        }
-    }
-
-    private var button: String {
-        switch access {
-        case .notAsked, .allowed: "Allow Screen Recording"
-        case .asked: "Open the List"
-        case .allowedAfterRestart: "Restart Vetro"
-        }
-    }
-
-    private func perform() {
-        switch access {
-        case .notAsked, .asked, .allowed: controller.openSystemSettings(for: .screenRecording)
-        case .allowedAfterRestart: controller.restartVetro()
         }
     }
 }

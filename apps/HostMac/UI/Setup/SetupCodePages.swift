@@ -11,7 +11,8 @@ struct SetupExplainCodePage: View {
             text: "macOS can ask about your local network now. Choose Allow, so your phone can find this Mac on your "
                 + "Wi-Fi."
         ) {
-            SetupWayDrawing(way: .wifi, isReady: true)
+            SetupWayDrawing(way: .wifi, isReady: true, height: 130)
+                .padding(.vertical, 28)
             SetupSkippedLines(controller: controller)
         } quiet: {
             EmptyView()
@@ -67,8 +68,14 @@ struct SetupSkippedLines: View {
 
     var body: some View {
         let facts = controller.setupFacts
-        if facts.screen != .allowed {
-            SetupCautionLine(text: "Your phone will connect but show no picture.", action: "Allow It Now") {
+        if facts.screen.proof == nil {
+            let isOn = facts.screen.permission == .allowed
+            SetupCautionLine(
+                text: isOn
+                    ? "Vetro did not see a picture of this screen yet."
+                    : "Your phone will connect but show no picture.",
+                action: isOn ? "Check It Now" : "Allow It Now"
+            ) {
                 controller.returnInSetup(to: .screenRecording)
             }
         }

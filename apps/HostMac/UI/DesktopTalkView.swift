@@ -95,7 +95,9 @@ struct DesktopTalkView: View {
                     ForEach(shown) { DesktopTurnRow(turn: $0) }
                 }
             }
-            if let notice = talk.notice {
+            if talk.notice == .noPicture {
+                AskScreenNotice(mac: mac, line: mac.askNoPictureLine)
+            } else if let notice = talk.notice {
                 Label(notice.text, systemImage: notice == .approveByHand ? "hand.tap" : "exclamationmark.bubble")
                     .font(.callout.weight(.medium))
                     .foregroundStyle(palette.textCaution.color)

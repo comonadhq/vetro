@@ -33,15 +33,20 @@ extension HostSessionController {
         case .accessibility: .openAccessibility
         case .localNetwork: .openLocalNetwork
         case .screenRecording:
-            switch screenAccess {
-            case .notAsked: .allowScreenRecording
-            case .asked, .allowed: .openScreenRecording
-            case .allowedAfterRestart: .restartVetro
+            switch sharing.screen {
+            case .switchOff(.notAsked): .allowScreenRecording
+            case .switchOff(.asked): .openScreenRecording
+            case .switchOff(.allowedAfterRestart): .restartVetro
+            case .refused: .askForScreenAgain
+            case .notChecked, .switchOn, .asking, .works: .checkScreen
             }
         }
     }
 
     func openSystemSettings(for permission: HostPermission) {
+        if permission == .screenRecording, sharing.screen == .notChecked {
+            readScreenSwitch()
+        }
         takePermissionStep(permissionStep(permission))
     }
 
@@ -56,6 +61,8 @@ extension HostSessionController {
             sharing.setup.hasAskedForControl = true
             accessibilityChecker.requestAccessibility()
             openList(of: step)
+        case .checkScreen, .askForScreenAgain:
+            Task { await checkScreen() }
         case .restartVetro:
             restartVetro()
         case .openNetworkSettings, .openLocalNetwork, .openLoginItems:

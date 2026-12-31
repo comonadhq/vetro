@@ -57,7 +57,7 @@ struct HostSetupTests {
             let settings = HostSharingSettings(defaults: defaults)
             let host = makeSetupHost(settings: settings, hasScreen: false, hasControl: false)
             await host.recheckPermissions()
-            #expect(host.setupPage == .showScreen(.notAsked))
+            #expect(host.setupPage == .showScreen(.switchOff(.notAsked)))
             host.skipInSetup(.screenRecording)
             #expect(host.setupPage == .allowControl(.notAsked))
             host.skipInSetup(.accessibility)
@@ -68,7 +68,7 @@ struct HostSetupTests {
             await next.recheckPermissions()
             #expect(next.setupPage == .explainCode)
             next.returnInSetup(to: .screenRecording)
-            #expect(next.setupPage == .showScreen(.notAsked))
+            #expect(next.setupPage == .showScreen(.switchOff(.notAsked)))
         }
     }
 
@@ -81,7 +81,7 @@ struct HostSetupTests {
 
         host.openSystemSettings(for: .screenRecording)
         #expect(asked.steps == [.asked(.screenRecording)])
-        #expect(host.setupPage == .showScreen(.asked))
+        #expect(host.setupPage == .showScreen(.switchOff(.asked)))
         var asides = 0
         host.sharing.setup.services.stepAside = { asides += 1 }
         host.openSystemSettings(for: .screenRecording)
@@ -113,13 +113,13 @@ struct HostSetupTests {
         #expect(newStarts.withLock { $0 } == 0)
         await host.lookAtPermissions(alsoInANewStart: true)
 
-        #expect(host.setupPage == .showScreen(.allowedAfterRestart))
+        #expect(host.setupPage == .showScreen(.switchOff(.allowedAfterRestart)))
         #expect(asked.steps == [.asked(.screenRecording)])
-        host.sharing.setup.isScreenGrantedToANewStart = false
+        host.sharing.screen = .switchOff(.asked)
         host.skipInSetup(.screenRecording)
         await host.lookAtPermissions(alsoInANewStart: true)
         #expect(newStarts.withLock { $0 } == 1)
-        host.sharing.setup.isScreenGrantedToANewStart = true
+        host.sharing.screen = .switchOff(.allowedAfterRestart)
         var restarts = 0
         host.sharing.setup.services.reopen = {
             restarts += 1
@@ -129,16 +129,53 @@ struct HostSetupTests {
         #expect(restarts == 1)
     }
 
-    @Test("The rail and the page show each state of the setup [control:host-setup-texts]", arguments: [
-        (HostScreenAccess.notAsked, "Allow Screen Recording"),
-        (.asked, "Open the List"),
-        (.allowedAfterRestart, "Restart Vetro")
-    ])
-    func windowShowsOneButton(access: HostScreenAccess, button: String) async throws {
-        let host = makeSetupHost(settings: .inMemory(), hasScreen: false)
+    @Test("The screen step ends only after a picture worked [control:host-setup-screen-check]")
+    func screenStepNeedsAPicture() async {
+        let host = makeRemoteSetupHost(hostTailnet: nil)
+        host.sharing.devices = .loaded(count: 0)
         await host.recheckPermissions()
-        host.sharing.setup.hasAskedForScreen = access != .notAsked
-        host.sharing.setup.isScreenGrantedToANewStart = access == .allowedAfterRestart
+        #expect(host.setupPage == .showScreen(.switchOn))
+        #expect(hostSetupStepState(.showScreen, for: host.setupFacts) == .now)
+
+        host.sharing.screenServices = HostScreenServices(check: ScreenAccessCheck { .refused })
+        await host.checkScreen()
+        #expect(host.setupPage == .showScreen(.refused))
+
+        host.sharing.screenServices = HostScreenServices(check: ScreenAccessCheck { .worked })
+        await host.checkScreen()
+        #expect(host.setupPage == .explainCode)
+        #expect(hostSetupStepState(.showScreen, for: host.setupFacts) == .done)
+    }
+
+    @Test("A skipped screen step with no picture has a way back [control:host-setup-skipped-check]", arguments: [
+        (HostScreenAccess.switchOn, "Check It Now"),
+        (.refused, "Allow It Now")
+    ])
+    func skippedStepHasAWayBack(access: HostScreenAccess, action: String) throws {
+        let host = makeSetupHost(settings: .inMemory())
+        host.sharing.screen = access
+        host.skipInSetup(.screenRecording)
+        #expect(host.setupPage == .explainCode)
+
+        let text = try visibleText(
+            of: HostSetupView(controller: host, lifecycleStore: makeTestLifecycleStore()),
+            expecting: [action]
+        )
+        #expect(text.contains(action), "\(text)")
+        host.returnInSetup(to: .screenRecording)
+        #expect(host.setupPage == .showScreen(access))
+    }
+
+    @Test("The rail and the page show each state of the setup [control:host-setup-texts]", arguments: [
+        (HostScreenAccess.switchOff(.notAsked), "Allow Screen Recording"),
+        (.switchOff(.asked), "Open the List"),
+        (.switchOff(.allowedAfterRestart), "Restart Vetro"),
+        (.switchOn, "Check the Screen"),
+        (.refused, "Ask Again")
+    ])
+    func windowShowsOneButton(access: HostScreenAccess, button: String) throws {
+        let host = makeSetupHost(settings: .inMemory(), hasScreen: access.permission == .allowed || access == .refused)
+        host.sharing.screen = access
         let words = ["Set Up Vetro", "Show your screen", "Let your phone control it", "Scan the code", button]
 
         let text = try visibleText(
@@ -157,6 +194,7 @@ struct HostSetupTests {
         let asked = PermissionRecorder(hasScreen: true, asksPerApp: true)
         let host = makeSetupHost(settings: .inMemory(), recorder: asked)
         await host.recheckPermissions()
+        host.sharing.screen = .works(.sample)
         let words = ["macOS shows a strong warning next.", "click and type for the phones you pair"]
 
         let text = try visibleText(
@@ -272,7 +310,11 @@ struct HostSetupTests {
     @Test("An open setup comes back by itself, and Settings stays closed [control:host-setup-return]")
     func openSetupComesBackByItself() {
         let settings = HostSharingSettings.inMemory()
-        let controller = makeRemoteSetupHost(hostTailnet: nil, sharingSettings: settings)
+        let controller = makeRemoteSetupHost(
+            hostTailnet: nil,
+            sharingSettings: settings,
+            screenRecordingChecker: StubScreenRecordingChecker(granted: false)
+        )
         controller.saveOpenSetup()
         controller.openSystemSettings(for: .screenRecording)
 
@@ -294,7 +336,7 @@ struct HostSetupTests {
             screenRecordingChecker: StubScreenRecordingChecker(granted: hasScreen)
         )
         host.sharing.devices = .loaded(count: 0)
-        host.screenRecordingPermission = hasScreen ? .allowed : .notAllowed
+        host.sharing.screen = hasScreen ? .works(.sample) : .switchOff(.notAsked)
         host.accessibilityPermission = hasControl ? .allowed : .notAllowed
         return host
     }

@@ -43,7 +43,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 - The code page has the code at the left and three numbered lines at the right. It shows no address and no countdown. The code still changes by itself after 2 minutes.
 - Three quiet questions help: another network, no Vetro on the phone, and no camera.
 - With no camera, the Mac gives Copy Pairing Link for the manual ticket only. The phone and the Mac then show the 6 digits. The link leaves the clipboard when its ticket ends. The single values stay below Type It Instead.
-- The page names a missing permission above the code: Screen Recording first, then control. The status line of the window has the same text after a pairing.
+- The page names a missing permission above the code: the screen first, then control. The status line of the window has the same text after a pairing.
 - The first click for Screen Recording only asks macOS. A later click asks again and opens the list, because macOS asks only one time. The click for control asks and opens the list together. The Permissions pane and Ask use the same steps.
 - On macOS 27.3 the text names the list and the choice for all apps (`docs/reference/accessibility-permission-contract.md`).
 - macOS gives Screen Recording only to a new start of the app. After a request, the next start shows the page that asked, one time: Pair Device, or Permissions when the screen is allowed now. An open setup comes back at each start.
@@ -110,7 +110,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 | Step | Action | Expected |
 |---|---|---|
 | 1 | Use a Mac with no permission for Vetro and a phone with no Vetro. Install both apps. | The setup of the Mac starts with the screen. |
-| 2 | Click Allow Screen Recording. Switch on Vetro for Mac, and select Quit & Reopen. Then allow control and click Show the Code. | After the restart, the setup comes back on its second step. At the end it shows a code. |
+| 2 | Click Allow Screen Recording. Switch on Vetro for Mac, and select Quit & Reopen. Then allow control and click Show the Code. | After the restart, the setup comes back on the screen step, takes one tiny picture and goes on to the second step. At the end it shows a code. |
 | 3 | Scan the code. A second person counts taps and questions. | With an open plan or a self-build: 3 taps or fewer, 0 questions, and the live picture shows. With no plan, the payment page opens. |
 | 4 | Look at the Mac. Type a word on the phone. Click Next and Done. | The setup names the phone and shows the practice field. After Done, the window closes. |
 | 5 | Open Pair Device from the menu bar. | The sheet names the first phone and shows no code. |

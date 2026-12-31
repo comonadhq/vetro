@@ -204,14 +204,23 @@ struct PermissionsPane: View {
 
     private func stateAccessory(for permission: HostPermission) -> some View {
         let isIncomplete = [.notAllowed, .someApps].contains(controller.permissionStatus(permission))
+        let isScreen = permission == .screenRecording
+        let isChecking = isScreen && controller.sharing.screenCheck == .running
+        let hasFailed = controller.sharing.screen == .refused && controller.sharing.screenCheck == .failed
+        let saysCheck = isScreen && (isChecking || hasFailed || !isIncomplete)
         return HStack(spacing: 10) {
-            Text(controller.permissionStateWord(permission))
-                .foregroundStyle(isIncomplete ? palette.textDestructive.color : palette.textSecondary.color)
-            if isIncomplete {
+            Text(saysCheck ? controller.screenCheckLine : controller.permissionStateWord(permission))
+                .foregroundStyle(
+                    isIncomplete && !isChecking
+                        ? palette.textDestructive.color
+                        : palette.textSecondary.color
+                )
+            if isIncomplete || isScreen {
                 Button(controller.permissionStep(permission).title) {
                     controller.openSystemSettings(for: permission)
                 }
                 .buttonStyle(.kit())
+                .disabled(isChecking)
             }
         }
     }

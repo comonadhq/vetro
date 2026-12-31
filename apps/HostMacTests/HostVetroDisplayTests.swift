@@ -150,6 +150,27 @@ struct HostVetroDisplayTests {
         #expect(shown.displayID == 1)
     }
 
+    @Test("A window picture that macOS refuses marks the Mac, and one that works ends it [control:host-window-screen]")
+    func windowPictureTellsAboutTheScreen() async throws {
+        let harness = try await start()
+        defer { Task { await harness.stop() } }
+        let window = try await firstWindow(harness)
+        let controller = harness.controller
+        await harness.captureSource.simulateDisplayInactive(reason: .userStopped)
+        try await waitUntilMain { controller.surfaceState.isCaptureSuppressedByUserStop }
+
+        await harness.captureSource.blockNextWindowStart(throwing: .screenRecordingPermissionDenied)
+        let request = UUID()
+        try await harness.send(.focusWindow(requestID: request, identity: window))
+        await harness.captureSource.awaitWindowStartEntered()
+        await harness.captureSource.releaseBlockedWindowStart()
+        _ = try await harness.answer(to: request)
+        #expect(controller.sharing.screen == .refused)
+
+        _ = try await harness.requestSurface { .focusWindow(requestID: $0, identity: window) }
+        #expect(controller.sharing.screen.proof != nil)
+    }
+
     @Test("The end of a display that is not on the screen keeps the picture [control:host-vetro-off-unseen]")
     func endOfAnUnseenDisplayKeepsThePicture() async throws {
         let harness = try await start()

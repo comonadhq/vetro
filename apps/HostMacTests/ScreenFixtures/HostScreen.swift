@@ -6,6 +6,8 @@ enum HostScreen: String, CaseIterable, Sendable {
     case setupMove = "setup-move"
     case setupScreenWaiting = "setup-screen-waiting"
     case setupScreenRestart = "setup-screen-restart"
+    case setupScreenCheck = "setup-screen-check"
+    case setupScreenRefused = "setup-screen-refused"
     case setupControl = "setup-control"
     case setupControlWaiting = "setup-control-waiting"
     case setupControlSomeApps = "setup-control-some-apps"
@@ -41,6 +43,7 @@ enum HostScreen: String, CaseIterable, Sendable {
     case approvalsAskSheet = "approvals-ask-sheet"
     case permissions
     case permissionsSomeApps = "permissions-some-apps"
+    case permissionsScreenRefused = "permissions-screen-refused"
     case permissionsShortcutWarning = "permissions-shortcut-warning"
     case menuBar = "menu-bar"
     case menuBarReady = "menu-bar-ready"
@@ -57,6 +60,8 @@ enum HostScreen: String, CaseIterable, Sendable {
         case .setupMove: SetupFixture.move
         case .setupScreenWaiting: SetupFixture.screenWaiting
         case .setupScreenRestart: SetupFixture.screenRestart
+        case .setupScreenCheck: SetupFixture.screenCheck
+        case .setupScreenRefused: SetupFixture.screenRefused
         case .setupControl: SetupFixture.control
         case .setupControlWaiting: SetupFixture.controlWaiting
         case .setupControlSomeApps: SetupFixture.controlSomeApps
@@ -96,6 +101,7 @@ enum HostScreen: String, CaseIterable, Sendable {
         case .approvalsAskSheet: AskConsentSheet(controller: makeRemoteSetupHost(hostTailnet: nil))
         case .permissions: PaneFixture.permissions
         case .permissionsSomeApps: PaneFixture.permissionsSomeApps
+        case .permissionsScreenRefused: PaneFixture.permissionsScreenRefused
         case .permissionsShortcutWarning: PaneFixture.permissionsShortcutWarning
         case .menuBar: MenuBarFixture.idle
         case .menuBarReady: MenuBarFixture.ready

@@ -7,7 +7,7 @@ This document gives the rules for the setup, the start, the sharing and the stat
 - One window shows one page at a time (`apps/HostMac/UI/Setup/HostSetupView.swift`). A rail at the left shows the three steps and marks the ones that are done or skipped.
 - `hostSetupPage` selects the page from facts (`apps/HostMac/State/HostSetupPage.swift`). Its order is: place of the app, screen, control, code, practice, "At home and away".
 - The Host saves if the setup is open or finished, and the skipped permissions. It saves no page. A Mac with a saved sharing choice and no saved setup never shows the window.
-- The page of a permission looks at it each second. When the permission comes, the step gets its mark, and the next page follows after 0.8 seconds. With VoiceOver, the person clicks Continue.
+- The page of a permission looks at it each second. When control comes or the first picture works, the step gets its mark, and the next page follows after 0.8 seconds. With VoiceOver, the person clicks Continue.
 - Show the Code turns sharing on and starts the listener, so macOS can ask about the local network then. The code shows when Bonjour accepts the name of the Mac, or after 8 seconds.
 - A refusal of the local network shows only after 20 seconds, because macOS gives the same answer while its question is open. The code stays, because Tailscale can still work.
 - In the first Session, the page has the practice field. Next opens the last page. A phone that can only watch gets no practice. After a choice on the last page, that page stays.
@@ -85,7 +85,7 @@ This document gives the rules for the setup, the start, the sharing and the stat
 
 | Criterion | Control | Automated Test / Command |
 |---|---|---|
-| SELF-SETUP-1 | `host-setup-page`, `host-setup-rail`, `host-setup-open`, `host-screen-access`, `host-app-place`, `host-app-move` | `apps/HostMacTests/HostSetupPageTests.swift` |
+| SELF-SETUP-1 | `host-setup-page`, `host-setup-rail`, `host-setup-open`, `host-app-place`, `host-app-move` | `apps/HostMacTests/HostSetupPageTests.swift` |
 | SELF-SETUP-1 | `host-setup-code`, `host-setup-done`, `host-setup-skip`, `host-setup-texts`, `host-setup-close` | `apps/HostMacTests/HostSetupTests.swift` |
 | SELF-SETUP-1 | `host-setup-tailscale`, `host-remote-pages`, `host-local-network`, `host-local-network-news`, `host-setup-login-item` | `apps/HostMacTests/HostSetupPartsTests.swift` |
 | SELF-SETUP-2 | `host-setup-return`, `host-setup-live-check`, `host-setup-place`, `host-setup-window` | `apps/HostMacTests/HostSetupTests.swift` |
@@ -119,8 +119,8 @@ Use a signed build in the Applications folder. Write down the exact words of mac
 | 6 | Click Quit. Wait one minute. | Vetro for Mac stays closed. |
 | 7 | Remove the permission in Login Items. Open Vetro for Mac. | The first line gives Open Login Items. |
 | 8 | Update from the Mac, and one time from the phone. | One copy runs, and sharing returns. |
-| 9 | On a clean Mac, click Allow Screen Recording. Switch on Vetro and choose Later. | The page says that one restart is left. Restart Vetro brings the window back in front on the next step. |
-| 10 | Do step 9 again and choose Quit & Reopen. | The window comes back in front on the next step. |
+| 9 | On a clean Mac, click Allow Screen Recording. Switch on Vetro and choose Later. | The page says that one restart is left. Restart Vetro brings the window back in front. It takes one tiny picture and goes on to the next step. |
+| 10 | Do step 9 again and choose Quit & Reopen. | The window comes back in front and goes on in the same way. |
 | 11 | Open the app in the disk image. Click Move and Reopen. Do it also with a standard account. | Vetro opens from Applications, and macOS shows no second question about the download. |
 | 12 | Click Don't Allow for the local network. | After 20 seconds, the page names Local Network, and its button opens the correct list. |
 | 13 | Turn on Stay Awake for Your Phone. Wait longer than the sleep time of the Mac. Then remove the power. | The Mac answers while it has power. On the battery, it sleeps. |

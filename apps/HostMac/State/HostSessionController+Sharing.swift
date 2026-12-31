@@ -119,9 +119,10 @@ extension HostSessionController {
     }
 
     func noteScreenRecordingRequest() {
-        sharing.setup.hasAskedForScreen = true
+        noteScreen(.asked)
         sharing.settings.setHasAskedForScreen(true)
         guard !sharing.setup.isOpen else {
+            sharing.settings.setIsScreenCheckDue(true)
             return
         }
         let isPairing = sharing.setupWork.contains(.pairing) && !hasPairedNewDevice

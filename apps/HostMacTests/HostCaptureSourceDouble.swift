@@ -24,6 +24,7 @@ final class DisplayBoundsBox: Sendable {
 actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, DisplayListDouble {
     nonisolated let displayBounds = DisplayBoundsBox()
     private let heldStartGate = UnlockAsyncTestGate()
+    private var heldStartError: CaptureError?
     private let heldListGate = UnlockAsyncTestGate()
     private let heldWindowListGate = UnlockAsyncTestGate()
     private(set) var displays: [DisplayDescriptor]
@@ -68,7 +69,11 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
     func startCallCount() -> Int { starts }
     func failNextStarts(_ count: Int) { failingStarts = count }
 
-    func holdNextStart() async { await heldStartGate.arm() }
+    func holdNextStart(throwing error: CaptureError? = nil) async {
+        heldStartError = error
+        await heldStartGate.arm()
+    }
+
     func awaitHeldStart() async { await heldStartGate.awaitEntered() }
     func releaseHeldStart() async { await heldStartGate.release() }
     func holdNextWindowList() async { await heldWindowListGate.arm() }
@@ -163,6 +168,10 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
             throw .hiddenProcessNotListed(processID)
         }
         await heldStartGate.pauseIfArmed()
+        if let error = heldStartError {
+            heldStartError = nil
+            throw error
+        }
         sendDisplayFrame = onFrame
         activeDisplayInactive = onInactive
         hiddenAtStarts.append(configuration.hiddenProcessID)

@@ -10,6 +10,8 @@ enum HostConnectStep: Equatable, Sendable {
     case openLocalNetwork
     case allowScreenRecording
     case openScreenRecording
+    case checkScreen
+    case askForScreenAgain
     case restartVetro
     case openAccessibility
     case openLoginItems
@@ -29,6 +31,8 @@ enum HostConnectStep: Equatable, Sendable {
         case .openLocalNetwork: "Open Local Network"
         case .allowScreenRecording: "Allow Screen Recording"
         case .openScreenRecording, .openAccessibility: "Open System Settings"
+        case .checkScreen: "Check Now"
+        case .askForScreenAgain: "Ask Again"
         case .restartVetro: "Restart Vetro"
         case .openLoginItems: "Open Login Items"
         case .renewTailscale: "Renew Sign-In"
@@ -46,10 +50,17 @@ enum HostConnectStep: Equatable, Sendable {
             "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_ScreenCapture"
         case .openAccessibility: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
         case .openLoginItems: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension"
-        case .continueSetup, .startSharing, .tryAgain, .startAgain, .pairDevice, .allowScreenRecording, .restartVetro,
-             .renewTailscale, .retryTailscale, .signInToTailscaleAgain, .openAdminConsole: nil
+        case .continueSetup, .startSharing, .tryAgain, .startAgain, .pairDevice, .allowScreenRecording, .checkScreen,
+             .askForScreenAgain, .restartVetro, .renewTailscale, .retryTailscale, .signInToTailscaleAgain,
+             .openAdminConsole: nil
         }
     }
+}
+
+enum HostMenuSign: Equatable, Sendable {
+    case normal
+    case sharing
+    case needsOwner
 }
 
 enum HostConnectTone: Equatable, Sendable {
@@ -136,7 +147,7 @@ struct HostConnectStatusInput: Equatable, Sendable {
     var isStarting = false
     var hasNetwork = true
     var isLocalNetworkRefused = false
-    var screen = HostScreenAccess.allowed
+    var screen = HostScreenAccess.switchOn
     var accessibilityGap: AccessibilityGap?
     var needsLoginItemApproval = false
     var isViewOnly = false
@@ -219,18 +230,30 @@ extension HostConnectStatus {
     private static func missingScreen(_ access: HostScreenAccess) -> Self? {
         let line = "A phone can connect, but it gets no picture."
         return switch access {
-        case .allowed:
+        case .notChecked, .switchOn, .works:
             nil
-        case .notAsked:
-            limited(line, .allowScreenRecording, detail: "Allow Screen Recording. macOS asks you first.")
-        case .asked:
+        case .switchOff(.notAsked):
+            limited(
+                line,
+                .allowScreenRecording,
+                detail: "Allow Vetro for Mac in Screen & System Audio Recording. macOS asks you first."
+            )
+        case .switchOff(.asked):
             limited(
                 line,
                 .openScreenRecording,
-                detail: "Switch on Vetro for Mac in the Screen Recording list, then choose Quit & Reopen."
+                detail: "Switch on Vetro for Mac in Screen & System Audio Recording, then choose Quit & Reopen."
             )
-        case .allowedAfterRestart:
+        case .switchOff(.allowedAfterRestart):
             limited(line, .restartVetro, detail: "macOS gives Vetro the screen after a restart of Vetro.")
+        case .asking:
+            limited(
+                line,
+                nil,
+                detail: "This Mac shows a question. If it asks about Vetro and this screen, choose Allow."
+            )
+        case .refused:
+            limited(line, .askForScreenAgain, detail: "macOS asked about the screen and got no Allow.")
         }
     }
 
@@ -324,8 +347,16 @@ extension HostSessionController {
         HostConnectStatus(connectStatusInput(needsLoginItemApproval: needsLoginItemApproval))
     }
 
+    var menuSign: HostMenuSign {
+        if isSharingBadgeVisible, isCaptureActive || screenRecordingPermission != .notAllowed {
+            return .sharing
+        }
+        return isSharingBadgeVisible || needsOwnerInTheMenuBar ? .needsOwner : .normal
+    }
+
     var needsOwnerInTheMenuBar: Bool {
-        sharing.wish == .on && tailscaleReach.isAtRisk
+        let hasNoPicture = hasPairedPhone && screenRecordingPermission == .notAllowed
+        return sharing.wish == .on && (tailscaleReach.isAtRisk || hasNoPicture)
     }
 
     var tailscaleReach: HostTailscaleReach {
@@ -366,7 +397,7 @@ extension HostSessionController {
             isStarting: sharing.isStarting,
             hasNetwork: sharing.hasNetwork,
             isLocalNetworkRefused: sharing.localNetwork == .refused,
-            screen: screenRecordingPermission == .unchecked ? .allowed : screenAccess,
+            screen: sharing.screen,
             accessibilityGap: accessibilityGap,
             needsLoginItemApproval: needsLoginItemApproval,
             isViewOnly: isViewOnly,

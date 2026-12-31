@@ -308,7 +308,7 @@ extension HostSessionController {
         on host: HostSessionArbiter
     ) async {
         guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
-        guard plan.invalidatedSurface else {
+        guard plan.invalidatedSurface || surfaceState.activeOutcome == nil else {
             await rejectPreservingCurrentSurface(
                 requestID: requestID,
                 rejection: plan.rejection,

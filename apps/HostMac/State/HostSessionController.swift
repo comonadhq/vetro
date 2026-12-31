@@ -131,6 +131,7 @@ final class HostSessionController {
     @ObservationIgnored var sharingNetworkTask: Task<Void, Never>?
     @ObservationIgnored var localNetworkAnswerTask: Task<Void, Never>?
     @ObservationIgnored var tailscaleWaitTask: Task<Void, Never>?
+    @ObservationIgnored var firstPictureTime: Duration = .seconds(2)
     @ObservationIgnored var pairingLinkClipboard = PairingLinkClipboard()
 
     var sharing: HostSharingState
@@ -166,7 +167,6 @@ final class HostSessionController {
     var keyProblem: HostErrorNotice?
     @ObservationIgnored var answers = SessionAnswers()
     var accessibilityPermission: HostPermissionStatus = .unchecked
-    var screenRecordingPermission: HostPermissionStatus = .unchecked
     var gestureShortcutCheckResult: HostGestureShortcutCheckResult = .unchecked
     var isGestureShortcutWarningDismissed = false
     var activeSessionID: UUID? {

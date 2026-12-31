@@ -23,6 +23,7 @@ struct HostDisplaySurfaceState {
     var activeWindowEntry: AdvertisedWindowEntry?
     var pendingSurfaceActivationTokens: Set<UUID> = []
     var hasDeferredDisplayCheck = false
+    var owesFirstOutcome = false
     var hasDeferredWindowFallback = false
     var hasDeferredUnlockRecovery = false
     var isUnlockCaptureRestartInFlight = false
@@ -401,10 +402,10 @@ extension HostSessionController {
         }
         let endsUserStop = surfaceState.isCaptureSuppressedByUserStop
         await withPendingSurfaceActivation(sessionID: sessionID, on: host) {
-            let opEpoch = beginSurfaceOperation(clearsWindowStream: false)
+            let lookEpoch = surfaceState.surfaceOperationEpoch
             let liveWindows = await (try? captureCoordinator.listWindows(catalogRevision: identity.catalogRevision)) ??
                 []
-            guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
+            guard isSurfaceOperationCurrent(lookEpoch, sessionID: sessionID) else { return }
             guard let verified = liveWindows.first(where: { $0.descriptor.identity == identity }) else {
                 await handleListWindows(requestID: requestID, sessionID: sessionID, on: host)
                 await rejectPreservingCurrentSurface(
@@ -419,7 +420,7 @@ extension HostSessionController {
                 WindowSurfaceActivation(
                     entry: verified,
                     requestID: requestID,
-                    opEpoch: opEpoch,
+                    opEpoch: beginSurfaceOperation(clearsWindowStream: false),
                     sessionID: sessionID,
                     endsUserStop: endsUserStop
                 ),
@@ -464,6 +465,7 @@ extension HostSessionController {
         guard isHosting, activeSessionID == sessionID else {
             return
         }
+        await sendOwedOutcome(before: outcome, sessionID: sessionID, on: host)
         await sendControl(.surfaceChanged(outcome), sessionID: sessionID, on: host)
         guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
             return

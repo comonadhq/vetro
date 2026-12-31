@@ -84,23 +84,37 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `lobby-reconnecting` | `#238` | The first screen while the phone connects again after a lost Session. |
 | Client | `lobby-empty` | P2 | The first screen with two steps and the Scan the Code button. |
 | Client | `workspace-ipad-keyboard` | W4 | The full-screen iPad workspace with a hardware keyboard, hidden deck and floating More button. |
-| Host | `remote-access` | M2 | The Remote Access pane with the hosting card, the Remote Address row and the 6 groups. |
-| Host | `remote-access-signed-out` | M2 | The same pane before sign-in. |
-| Host | `remote-access-expiring` | M2 | The same pane with a key that expires soon. |
+| Host | `remote-access` | M2 | The Remote Access pane with the sharing card, one drawing and the three ways to this Mac. |
+| Host | `remote-access-signed-out` | M2 | The same pane before sign-in, with Sign In to Tailscale. |
+| Host | `remote-access-expiring` | M2 | The same pane with a sign-in that ends in 3 days. |
+| Host | `remote-access-cloudflare` | M2 | The same pane with a tunnel address, and the offer to keep the Mac awake. |
+| Host | `cloudflare-setup` | M2 | The sheet with the three ways to a web address. |
 | Host | `pair-device` | M1 | The Pair Device sheet with the QR on a white tile with the Vetro mark. |
-| Host | `pair-device-manual` | M1 | The same sheet with the manual details. |
+| Host | `pair-device-manual` | M1 | The same sheet with the pairing link, and the details to type behind Type It Instead. |
 | Host | `pair-device-approval` | `#241` | The same sheet with the question of an approval and no code. |
-| Host | `pair-device-permission` | `#241` | The same sheet with the line for a missing permission. |
-| Host | `pair-device-done` | `#241` | The same sheet after a pairing, with the device that controls the Mac. |
+| Host | `pair-device-permission` | `#241` | The same sheet with the line for a missing permission above the whole code. |
+| Host | `pair-device-done` | `#241` | The same sheet after a pairing, with the practice text. |
+| Host | `pair-device-busy` | `#241` | The same sheet during a Session, with End Session and no code. |
 | Host | `sign-in-approval` | M1 | The sign-in approval panel with a header glyph, a title, one line and 2 buttons. |
 | Host | `general` | M3 | The General pane with the update card, the channel picker and Start With the Mac. |
 | Host | `devices` | P2, M2 | The Devices pane with each paired Client and Revoke. |
-| Host | `permissions` | M2 | The Permissions pane with Screen Recording and Accessibility rows. |
-| Host | `setup` | `#261` | The setup with Start With the Mac and Share by Itself. |
+| Host | `permissions` | M2 | The Permissions pane with the time of the last screen check and Check Now. |
+| Host | `permissions-screen-refused` | M2 | The same pane after macOS got no Allow, with Ask Again. |
+| Host | `permissions-some-apps` | M2 | The same pane when macOS lets Vetro control only some apps. |
+| Host | `setup` | S5 | The setup window with its rail of 3 steps, at the request for the screen. |
+| Host | `setup-move` | S5 | The page for an app outside Applications. |
+| Host | `setup-screen-waiting`, `setup-screen-restart` | S5 | The screen step while System Settings is open, and with the restart that macOS wants. |
+| Host | `setup-screen-check`, `setup-screen-refused` | S5 | The last picture check of the screen step, and its page after a refusal. |
+| Host | `setup-control`, `setup-control-waiting`, `setup-control-some-apps` | S5 | The control step before the click, while macOS waits, and with only some apps. |
+| Host | `setup-code-ask`, `setup-code`, `setup-code-skipped`, `setup-code-refused` | S5 | The words before the code, the code, the code after a skip, and the code with no local network. |
+| Host | `setup-try-it` | S5 | The practice text of the first Session. |
+| Host | `setup-ways`, `setup-ways-ready` | S5, S6 | At home and away, before and after the sign-in to Tailscale. |
 | Host | `menu-bar` | M2 | The menu bar panel with View-Only on. |
 | Host | `menu-bar-ready` | `#261` | The menu bar panel when a phone can connect. |
 | Host | `menu-bar-off` | `#261` | The menu bar panel after Stop Sharing. |
 | Host | `menu-bar-no-device` | `#261` | The menu bar panel with no paired phone. |
+| Host | `menu-bar-setup` | S5 | The menu bar panel during the setup, with Continue Setup and the name of the step. |
+| Host | `menu-bar-lost-sign-in` | S5 | The menu bar panel after the Tailscale sign-in ended. |
 | Host | `menu-bar-sharing` | M2 | The menu bar panel during a Session. |
 
 ## Client kit and gallery
@@ -153,9 +167,9 @@ The references are input only. This document uses a neutral key for each referen
 ## Host Settings window
 
 - `HostSettingsPane.search(_:)` keeps each pane whose title holds the query and each function whose name or search word holds it. No match gives one empty line (`apps/HostMac/UI/Settings/HostSettingsPane.swift`).
-- The window shows only the setup until the owner confirms it (`docs/reference/mac-self-start-contract.md`).
+- The setup has its own window. ADR 0035 gives its pages (`apps/HostMac/UI/Setup/HostSetupWindow.swift`, `docs/reference/mac-self-start-contract.md`).
 - `HostSettingsRoute` holds the selected pane, the row to show and the Pair Device sheet state. The app, the menu bar panel and the window share one value (`apps/HostMac/UI/Settings/HostSettingsView.swift`).
-- `RemoteAccessPane` holds the sharing card with View-Only, the Remote Address row, and the Tailscale, Access, Connection and Cloudflare groups. `docs/reference/b20-s14-mac-homes-contract.md` gives the place of each function (`apps/HostMac/UI/Settings/RemoteAccessPane.swift`).
+- `RemoteAccessPane` holds the sharing card with View-Only and Stay Awake, and the group Ways to This Mac. The other Tailscale rows sit behind Tailscale Options, and Cloudflare has a sheet. `docs/reference/b20-s14-mac-homes-contract.md` gives the place of each function (`apps/HostMac/UI/Settings/RemoteAccessPane.swift`).
 - `GeneralPane`, `DevicesPane` and `PermissionsPane` hold the update, launch, Pair Device, paired Client and permission rows (`apps/HostMac/UI/Settings/`).
 
 ## Pair Device sheet
@@ -163,13 +177,14 @@ The references are input only. This document uses a neutral key for each referen
 - The Pair Device sheet sits on the Devices pane of the Settings window. The Devices pane and the menu bar panel open it (`apps/HostMac/UI/Settings/PairDeviceSheet.swift`).
 - `PairingCodeTile` asks `QRCodeRenderer` for correction level H and draws the Vetro mark on a white tile (`apps/HostMac/UI/RemoteSetupComponents.swift`, `apps/HostMac/Pairing/QRCodeRenderer.swift`).
 - `keepPairingOfferFresh` renews an expired QR code while the Host hosts, on the local network path and on the tailnet path. It renews a Manual Details key when the key expires, or when the Host denies its code or its Quick Tunnel pairing (`apps/HostMac/State/HostSessionController+RemoteSetup.swift`).
-- The sheet shows the manual details and the code prompt in place of the QR code.
+- No camera? shows Copy Pairing Link in place of the QR code. Type It Instead opens the manual details there.
+- The setup shows the same code with the same steps (`apps/HostMac/UI/PairingCode.swift`).
 - `docs/reference/b20-s3-first-run-contract.md` holds the permission line and the page after a pairing.
 
 ## Menu bar panel
 
-- `HostMenuBarView` shows 5 groups or fewer (`apps/HostMac/UI/HostMenuBarView.swift`). They are the status header, the permission banners, the Session card, the 2 actions and the footer.
-- The permission banners show only while a permission is off. The footer holds the version and Quit.
+- `HostMenuBarView` shows the status header with its step, the Session card, the actions and the footer (`apps/HostMac/UI/HostMenuBarView.swift`). A warning about Gesture Shortcuts and a waiting pairing come between them only when there is one.
+- The header says in one line if a phone can connect, and gives one step when it cannot. The footer holds the version and Quit.
 - Pair Device opens the Settings window at Devices with the Pair Device sheet. Settings opens the window at Remote Access.
 - The Session card shows if View-Only is on, with a link to its row, and the screen summary. It changes no setting.
 - `HostAppSettingsSectionView` is gone. The General pane holds its rows.

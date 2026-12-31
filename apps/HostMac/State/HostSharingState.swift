@@ -75,6 +75,10 @@ struct HostSharingState {
     var staysAwake: Bool
     var hasOfferedToStayAwake: Bool
     var setup: HostSetupState
+    var screen = HostScreenAccess.notChecked
+    var screenCheck = HostScreenCheck.idle
+    var screenCheckTurn: UInt64 = 0
+    var screenServices = HostScreenServices()
 
     init(settings: HostSharingSettings) {
         self.settings = settings
@@ -101,6 +105,8 @@ struct HostSharingSettings: Sendable {
     static let returnPlaceKey = "uk.co.comonad.vetro.host.returnPlaceAtLaunch"
     static let setupProgressKey = "uk.co.comonad.vetro.host.setup.progress"
     static let skippedPermissionsKey = "uk.co.comonad.vetro.host.setup.skippedPermissions"
+    static let screenAnswerKey = "uk.co.comonad.vetro.host.screenRecording.answer"
+    static let isScreenCheckDueKey = "uk.co.comonad.vetro.host.screenRecording.isCheckDue"
     static let hasAskedForScreenKey = "uk.co.comonad.vetro.host.screenRecording.hasAsked"
     static let staysAwakeKey = "uk.co.comonad.vetro.host.staysAwake.isWanted"
     static let hasOfferedToStayAwakeKey = "uk.co.comonad.vetro.host.staysAwake.hasOffered"
@@ -206,6 +212,24 @@ struct HostSharingSettings: Sendable {
 
     func setHasAskedForScreen(_ hasAsked: Bool) {
         save(hasAsked, Self.hasAskedForScreenKey)
+    }
+
+    var isScreenCheckDue: Bool {
+        flag(Self.isScreenCheckDueKey)
+    }
+
+    func setIsScreenCheckDue(_ isDue: Bool) {
+        save(isDue, Self.isScreenCheckDueKey)
+    }
+
+    var screenAnswer: SavedScreenAnswer? {
+        text(Self.screenAnswerKey)
+            .flatMap { try? JSONDecoder().decode(SavedScreenAnswer.self, from: Data($0.utf8)) }
+    }
+
+    func setScreenAnswer(_ answer: SavedScreenAnswer?) {
+        let text = answer.flatMap { try? JSONEncoder().encode($0) }.flatMap { String(bytes: $0, encoding: .utf8) }
+        save(text, Self.screenAnswerKey)
     }
 
     var staysAwake: Bool {

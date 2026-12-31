@@ -180,9 +180,9 @@ extension HostFunction {
     static let screenRecording = HostFunction(
         id: "screenRecording",
         pane: .permissions,
-        title: "Screen Recording",
-        sentence: "Shows this Mac on your iPhone or iPad.",
-        words: ["Privacy"]
+        title: "Screen & System Audio Recording",
+        sentence: "Shows this Mac on your iPhone or iPad. macOS can ask about it again from time to time.",
+        words: ["Privacy", "Screen Recording"]
     )
     static let accessibility = HostFunction(
         id: "accessibility",

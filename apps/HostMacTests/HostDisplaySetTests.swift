@@ -128,7 +128,7 @@ struct HostDisplaySetTests {
             Issue.record("The welcome is not the first message")
             return
         }
-        #expect(welcome.displays == [builtIn, external])
+        #expect(welcome.displays == [resized])
         #expect(try await harness.awaitNextSurfaceOutcome().surface == Self.surface(of: builtIn))
         #expect(try await harness.awaitNextSurfaceOutcome().surface == Self.surface(of: resized))
         #expect(try await harness.awaitMessage(Self.displayList) == [resized])

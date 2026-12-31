@@ -4,7 +4,7 @@ import SwiftUI
 private let palette = KitPalette.standard
 
 struct HostSetupView: View {
-    static let size = CGSize(width: 780, height: 560)
+    static let size = CGSize(width: 780, height: 600)
     static let restTime: Duration = .milliseconds(800)
 
     let controller: HostSessionController
@@ -157,9 +157,7 @@ extension HostSetupPage {
     var title: String {
         switch self {
         case .move: "Move Vetro to Applications"
-        case .showScreen(.asked): "Switch on Vetro for Mac"
-        case .showScreen(.allowedAfterRestart): "Allowed. One restart left"
-        case .showScreen(.notAsked), .showScreen(.allowed): "Show your screen on your phone"
+        case let .showScreen(access): access.setupTitle
         case .allowControl(.asked): "Add Vetro for Mac"
         case .allowControl(.someApps): "Vetro can control only some apps"
         case .allowControl(.notAsked), .allowControl(.allowed): "Let your phone control this Mac"

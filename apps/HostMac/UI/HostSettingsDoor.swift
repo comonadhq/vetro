@@ -29,11 +29,12 @@ struct HostMenuBarLabel: View {
     }
 
     @ViewBuilder private var mark: some View {
-        if controller.isSharingBadgeVisible {
+        switch controller.menuSign {
+        case .sharing:
             Label("Vetro for Mac", systemImage: "record.circle.fill")
-        } else if controller.needsOwnerInTheMenuBar {
+        case .needsOwner:
             Image(nsImage: HostMenuMark.needsOwner).accessibilityLabel("Vetro for Mac, needs you")
-        } else {
+        case .normal:
             Image(nsImage: HostMenuMark.normal).accessibilityLabel("Vetro for Mac")
         }
     }

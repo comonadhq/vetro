@@ -42,6 +42,30 @@ struct HostPermissionsPaneTests: CleanupScanReading {
         #expect(controller.permissionLine(.localNetwork) == HostFunction.localNetwork.sentence)
     }
 
+    @Test(
+        "The screen row gives the time of the last picture and Check Now [control:host-permissions-check]",
+        arguments: [
+            (HostScreenAccess.works(.sample), HostScreenCheck.idle, ["Checked today", "Check Now"]),
+            (.works(.sample), .failed, ["No picture. Try again.", "Check Now"]),
+            (.refused, .idle, ["Not Allowed", "Ask Again"]),
+            (.refused, .failed, ["No picture. Try again.", "Ask Again"]),
+            (.refused, .running, ["Checking", "Ask Again"])
+        ]
+    )
+    func screenRowSaysWhatIsProven(access: HostScreenAccess, check: HostScreenCheck, words: [String]) throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        controller.sharing.screenServices.now = { ScreenProof.sample.takenAt }
+        controller.sharing.screen = access
+        controller.sharing.screenCheck = check
+        let text = try visibleText(
+            of: PermissionsPane(controller: controller).frame(width: 640, height: 560),
+            size: CGSize(width: 640, height: 560),
+            expecting: words
+        )
+        #expect(text.showsAll, "\(text)")
+        #expect(text.lacks(check == .running ? "Not Allowed" : "Checking"))
+    }
+
     @Test("Permissions pane shows App Management row with Privacy and Security button")
     func permissionsPaneShowsAppManagementRowAndPrivacyButton() throws {
         let controller = try makeDeniedHost()

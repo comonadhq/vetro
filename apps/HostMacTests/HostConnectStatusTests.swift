@@ -56,7 +56,7 @@ struct HostConnectStatusTests {
             step: .continueSetup
         ) {
             $0.isSetupOpen = true
-            $0.screen = .notAsked
+            $0.screen = .switchOff(.notAsked)
         },
         Row(
             testDescription: "off, before each other fault",
@@ -67,7 +67,7 @@ struct HostConnectStatusTests {
             $0.isListening = false
             $0.devices = .unreadable
             $0.hasNetwork = false
-            $0.screen = .notAsked
+            $0.screen = .switchOff(.notAsked)
         },
         Row(
             testDescription: "missing key",
@@ -127,24 +127,39 @@ struct HostConnectStatusTests {
         Row(
             testDescription: "both permissions missing",
             line: noPicture,
-            detail: "Allow Screen Recording. macOS asks you first.",
+            detail: "Allow Vetro for Mac in Screen & System Audio Recording. macOS asks you first.",
             step: .allowScreenRecording
         ) {
-            $0.screen = .notAsked
+            $0.screen = .switchOff(.notAsked)
             $0.accessibilityGap = .noApp(asksPerApp: false)
         },
         Row(
             testDescription: "macOS asked about the screen",
             line: noPicture,
-            detail: "Switch on Vetro for Mac in the Screen Recording list, then choose Quit & Reopen.",
+            detail: "Switch on Vetro for Mac in Screen & System Audio Recording, then choose Quit & Reopen.",
             step: .openScreenRecording
-        ) { $0.screen = .asked },
+        ) { $0.screen = .switchOff(.asked) },
         Row(
             testDescription: "one restart left",
             line: noPicture,
             detail: "macOS gives Vetro the screen after a restart of Vetro.",
             step: .restartVetro
-        ) { $0.screen = .allowedAfterRestart },
+        ) { $0.screen = .switchOff(.allowedAfterRestart) },
+        Row(
+            testDescription: "macOS asks about the picture, also in a Session",
+            line: noPicture,
+            detail: "This Mac shows a question. If it asks about Vetro and this screen, choose Allow.",
+            step: nil
+        ) {
+            $0.screen = .asking(wasRefused: false)
+            $0.connectedPhone = "Alex iPhone"
+        },
+        Row(
+            testDescription: "macOS refused the picture",
+            line: noPicture,
+            detail: "macOS asked about the screen and got no Allow.",
+            step: .askForScreenAgain
+        ) { $0.screen = .refused },
         Row(
             testDescription: "Accessibility missing",
             line: "A phone can connect, but it can only watch.",

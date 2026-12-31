@@ -11,6 +11,8 @@ enum SetupFixture: View {
     case screen
     case screenWaiting
     case screenRestart
+    case screenCheck
+    case screenRefused
     case control
     case controlWaiting
     case controlSomeApps
@@ -39,7 +41,7 @@ enum SetupFixture: View {
             ),
             screenRecordingChecker: StubScreenRecordingChecker(granted: hasScreen)
         )
-        host.screenRecordingPermission = hasScreen ? .allowed : .notAllowed
+        host.sharing.screen = screenAccess
         host.accessibilityPermission = switch self {
         case .controlSomeApps: .someApps
         default: hasControl ? .allowed : .notAllowed
@@ -49,10 +51,6 @@ enum SetupFixture: View {
         case .move:
             let target = URL(filePath: "/Applications/VetroHost.app", directoryHint: .isDirectory)
             host.sharing.setup.services.place = .elsewhere(.copy(to: target))
-        case .screenWaiting:
-            host.sharing.setup.hasAskedForScreen = true
-        case .screenRestart:
-            host.sharing.setup.isScreenGrantedToANewStart = true
         case .controlWaiting:
             host.sharing.setup.hasAskedForControl = true
         case .code, .codeSkipped, .codeRefused:
@@ -61,6 +59,7 @@ enum SetupFixture: View {
             host.listeningPort = 47800
             if self == .codeSkipped { host.sharing.setup.skipped = [.screenRecording, .accessibility] }
             if self == .codeRefused { host.sharing.localNetwork = .refused }
+            host.activePairingOffer = try PairDeviceFixture.qrCode.makeOffer(mode: .qrCode, reachesAway: false)
         case .tryIt, .ways, .waysReady:
             host.sharing.wish = .on
             host.isHosting = true
@@ -69,18 +68,30 @@ enum SetupFixture: View {
             host.activeSessionID = self == .tryIt ? UUID() : nil
             host.activePeerName = self == .tryIt ? "iPhone 18 Pro" : nil
             if self == .waysReady { host.remoteSetup.nodeState = .running(node) }
-        case .screen, .control, .controlSomeApps, .codeAsk:
+        case .screen, .screenWaiting, .screenRestart, .screenCheck, .screenRefused, .control, .controlSomeApps,
+             .codeAsk:
             break
         }
         return host
     }
 
+    private var screenAccess: HostScreenAccess {
+        switch self {
+        case .move, .screen, .codeSkipped: .switchOff(.notAsked)
+        case .screenWaiting: .switchOff(.asked)
+        case .screenRestart: .switchOff(.allowedAfterRestart)
+        case .screenCheck: .switchOn
+        case .screenRefused: .refused
+        default: .works(.sample)
+        }
+    }
+
     private var hasScreen: Bool {
-        ![.screen, .screenWaiting, .screenRestart, .codeSkipped].contains(self)
+        ![.move, .screen, .screenWaiting, .screenRestart, .codeSkipped].contains(self)
     }
 
     private var hasControl: Bool {
-        hasScreen && ![.control, .controlWaiting, .controlSomeApps].contains(self)
+        hasScreen && ![.screenCheck, .screenRefused, .control, .controlWaiting, .controlSomeApps].contains(self)
     }
 }
 

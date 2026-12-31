@@ -55,7 +55,7 @@ enum PairDeviceFixture: View {
         host.sharing.setup.isOpen = false
         host.sharing.devices = .loaded(count: 1)
         host.accessibilityPermission = .allowed
-        host.screenRecordingPermission = self == .missingPermission ? .notAllowed : .allowed
+        host.sharing.screen = self == .missingPermission ? .switchOff(.notAsked) : .works(.sample)
         host.listeningPort = 47800
         host.tailscaleRoute = try .tailnet(TailnetRoute(magicDNSName: Self.macName))
         host.tailscaleStableNodeID = try TailnetStableNodeID(validating: Self.nodeID)
@@ -83,12 +83,17 @@ enum PairDeviceFixture: View {
         self == .guideQRCode || self == .guideManualDetails
     }
 
-    func makeOffer(mode: PairingChannelMode, tailnetAdvert: TailnetAdvert? = nil) throws -> ActivePairingOffer {
+    func makeOffer(
+        mode: PairingChannelMode,
+        tailnetAdvert: TailnetAdvert? = nil,
+        reachesAway: Bool = true
+    ) throws -> ActivePairingOffer {
         let publicKey = NoisePrivateKey().publicKey
         let preSharedKey = try NoisePreSharedKey(rawBytes: Data(repeating: 0x5C, count: NoisePreSharedKey.byteCount))
         let expiresAt = Int64(Date().timeIntervalSince1970) + 54
         let tailnet = try TailnetRoute(magicDNSName: Self.macName)
-        let routes: [TransportRoute] = [.localNetwork(host: "192.168.1.42", port: 47800), .tailnet(tailnet)]
+        let home = TransportRoute.localNetwork(host: "192.168.1.42", port: 47800)
+        let routes = reachesAway ? [home, .tailnet(tailnet)] : [home]
         let payload = try PairingPayload(
             hostPublicKey: publicKey,
             preSharedKey: preSharedKey,

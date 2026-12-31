@@ -5,6 +5,14 @@ import CoreProtocol
 import Foundation
 import Observation
 
+private extension AskEnd {
+    var isNoAnswer: Bool {
+        [
+            .nothingFound, .unclear, .modelRefused, .modelNotReady, .modelTurnedOff, .modelNotOnThisMac, .otherLanguage
+        ].contains(self)
+    }
+}
+
 extension DesktopAsk {
     func reviewRequest(_ next: Request, on mac: HostSessionController) async {
         if let layout { return await reviewLayoutStep(next, layout: layout, on: mac) }
@@ -152,14 +160,15 @@ extension DesktopAsk {
 
     private func matchControls(_ next: Request, in look: ScreenLook, on mac: HostSessionController) async {
         var result = await AskFinder(model: nil, onlyExact: currentScope != nil).find(next.words, in: look.reading)
+        var label = DesktopLabelFinding.nothing
         if result == .nothing {
             guard canContinue(next, on: mac) else { return }
             if !look.reading.isQuestion, canCheckMenu(next),
                await searchMenus(next, on: mac, direct: true, fallback: true) { return }
-            let button = await next.buttonLabel(in: look, on: mac)
+            label = await next.buttonLabel(in: look, on: mac)
             guard canContinue(next, on: mac) else { return }
-            if let button {
-                phase = .label(next.words, button)
+            if case let .button(frame) = label {
+                phase = .label(next.words, frame)
                 return
             }
             if await proposeAppPlan(next, seeing: look, on: mac) { return }
@@ -178,6 +187,7 @@ extension DesktopAsk {
         }
         guard canContinue(next, on: mac) else { return }
         showMatch(result, on: mac)
+        if label == .noPicture, case let .ended(end) = phase, end.isNoAnswer { talk.notice = .noPicture }
     }
 
     private func showMatch(_ result: AskFinding, on mac: HostSessionController) {

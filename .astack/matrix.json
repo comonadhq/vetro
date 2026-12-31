@@ -49,6 +49,7 @@
     "docs/reference/still-screen-contract.md",
     "docs/reference/session-end-contract.md",
     "docs/reference/mac-self-start-contract.md",
+    "docs/reference/screen-access-contract.md",
     "docs/reference/b23-s1-menu-search-contract.md",
     "docs/reference/b20-s2-device-display-contract.md",
     "docs/reference/b20-s3-first-run-contract.md",
@@ -328,6 +329,7 @@
     "apps/HostMacTests/HostTailnetStateTests.swift",
     "apps/ClientAppleTests/ClientTailnetStateKeyTests.swift",
     "Tests/NetworkAdaptersTests/LocalNetworkNewsTests.swift",
+    "apps/HostMacTests/HostScreenAccessTests.swift",
     "apps/HostMacTests/HostSetupPageTests.swift",
     "apps/HostMacTests/HostSetupTests.swift",
     "apps/HostMacTests/HostSetupPartsTests.swift",
@@ -673,7 +675,11 @@
     "apps/ClientAppleTests/ClientLeaveFieldTests.swift",
     "apps/ClientAppleTests/AppLockReinstallTests.swift",
     "apps/HostMacTests/HostSharingStopTests.swift",
-    "apps/HostMacTests/HostCleanMacHardeningTests.swift"
+    "apps/HostMacTests/HostCleanMacHardeningTests.swift",
+    "apps/HostMacTests/HostFirstPictureTests.swift",
+    "apps/HostMacTests/AskScreenTests.swift",
+    "apps/HostMacTests/DesktopButtonLabelsTests.swift",
+    "apps/HostMacTests/HostSetupLookTests.swift"
   ],
   "links": [
     {
@@ -2796,7 +2802,6 @@
         "host-setup-page",
         "host-setup-rail",
         "host-setup-open",
-        "host-screen-access",
         "host-app-place",
         "host-app-move",
         "host-setup-code",
@@ -2838,6 +2843,62 @@
         "host-awake-rule",
         "host-awake-hold",
         "host-awake-offer"
+      ]
+    },
+    {
+      "criterion": "SCREEN-STATE-1",
+      "controls": [
+        "screen-access-law",
+        "screen-access-refusal",
+        "screen-access-switch",
+        "screen-check-line",
+        "screen-check-error",
+        "host-screen-refused",
+        "host-screen-proof",
+        "host-screen-question",
+        "host-screen-no-check",
+        "screen-access-saved",
+        "host-screen-saved",
+        "host-screen-failed",
+        "host-screen-silent",
+        "host-menu-sign",
+        "host-screen-other",
+        "host-permissions-check",
+        "host-screen-gone",
+        "host-window-screen"
+      ]
+    },
+    {
+      "criterion": "SCREEN-SETUP-1",
+      "controls": [
+        "host-setup-screen-check",
+        "host-setup-skipped-check",
+        "host-screen-due",
+        "host-setup-look"
+      ]
+    },
+    {
+      "criterion": "SCREEN-WELCOME-1",
+      "controls": [
+        "host-first-picture-limit",
+        "host-first-picture-time",
+        "host-first-picture-owed",
+        "host-first-picture-choice",
+        "host-first-picture-displays",
+        "host-first-picture-question",
+        "host-first-picture-black",
+        "host-first-picture-window",
+        "host-display-set-welcome"
+      ]
+    },
+    {
+      "criterion": "SCREEN-ASK-1",
+      "controls": [
+        "host-ask-screen",
+        "host-ask-proof",
+        "host-ask-question",
+        "host-ask-label-refusal",
+        "host-ask-label-model"
       ]
     },
     {

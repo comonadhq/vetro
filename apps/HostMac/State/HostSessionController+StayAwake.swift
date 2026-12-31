@@ -5,17 +5,17 @@ extension HostSessionController {
         HostAwakeFacts(
             isWanted: sharing.staysAwake,
             isSharing: sharing.isManaged && sharing.wish == .on,
-            hasDevice: hasLoadedDevice,
+            hasDevice: hasPairedPhone,
             hasPower: power.source.hasPower
         )
     }
 
     var offersToStayAwake: Bool {
-        !sharing.setup.isOpen && !sharing.staysAwake && !sharing.hasOfferedToStayAwake && hasLoadedDevice
+        !sharing.setup.isOpen && !sharing.staysAwake && !sharing.hasOfferedToStayAwake && hasPairedPhone
             && (tailscaleRoute != nil || cloudflareState.activeRoute != nil)
     }
 
-    private var hasLoadedDevice: Bool {
+    var hasPairedPhone: Bool {
         guard case let .loaded(count) = sharing.devices else {
             return false
         }

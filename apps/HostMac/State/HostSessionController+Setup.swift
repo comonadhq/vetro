@@ -4,9 +4,7 @@ import InputEngine
 struct HostSetupState {
     var isOpen: Bool
     var skipped: Set<HostPermission>
-    var hasAskedForScreen: Bool
     var hasAskedForControl = false
-    var isScreenGrantedToANewStart = false
     var hasPracticed = false
     var hasActedOnWays = false
     var startsAtSignIn = true
@@ -16,19 +14,10 @@ struct HostSetupState {
     init(settings: HostSharingSettings) {
         isOpen = isHostSetupOpen(saved: settings.setupProgress, wish: settings.wish)
         skipped = settings.skippedPermissions
-        hasAskedForScreen = settings.hasAskedForScreen
     }
 }
 
 extension HostSessionController {
-    var screenAccess: HostScreenAccess {
-        hostScreenAccess(for: HostScreenAccessReading(
-            isGranted: screenRecordingPermission == .allowed,
-            isGrantedToANewStart: sharing.setup.isScreenGrantedToANewStart,
-            hasAsked: sharing.setup.hasAskedForScreen
-        ))
-    }
-
     var controlAccess: HostControlAccess {
         hostControlAccess(for: accessibilityPermission, hasAsked: sharing.setup.hasAskedForControl)
     }
@@ -37,7 +26,7 @@ extension HostSessionController {
         HostSetupFacts(
             isOpen: sharing.setup.isOpen,
             place: sharing.setup.services.place,
-            screen: screenAccess,
+            screen: sharing.screen,
             control: controlAccess,
             skipped: sharing.setup.skipped,
             isSharing: sharing.wish == .on,
@@ -147,16 +136,16 @@ extension HostSessionController {
     }
 
     func lookAtPermissions(alsoInANewStart: Bool) async {
-        let hasScreen = screenRecordingChecker.isScreenRecordingGranted()
-        if hasScreen != (screenRecordingPermission == .allowed) || readControlPermission() != accessibilityPermission {
+        readScreenSwitch()
+        if readControlPermission() != accessibilityPermission {
             await recheckPermissions()
         }
-        guard alsoInANewStart, setupPage == .showScreen(.asked) else {
+        guard alsoInANewStart, setupPage == .showScreen(.switchOff(.asked)) else {
             return
         }
         let isGranted = await sharing.setup.services.readScreenAccessInANewStart()
-        if isGranted, screenAccess == .asked {
-            sharing.setup.isScreenGrantedToANewStart = true
+        if isGranted {
+            noteScreen(.newStartHasTheSwitch)
         }
     }
 }

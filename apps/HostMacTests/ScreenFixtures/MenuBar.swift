@@ -38,7 +38,7 @@ enum MenuBarFixture: View {
             host.sharing.wish = .notSet
             host.sharing.devices = .loaded(count: 0)
             host.isHosting = false
-            host.screenRecordingPermission = .allowed
+            host.sharing.screen = .works(.sample)
         case .lostSignIn:
             host.tailnetSettings.setHasStoredSignIn(true)
             host.remoteSetup.nodeState = .signedOut(.keyExpired)
@@ -49,7 +49,7 @@ enum MenuBarFixture: View {
             host.activeShortAuthenticationString = "482-913"
         case .shortcutWarning:
             host.accessibilityPermission = .allowed
-            host.screenRecordingPermission = .allowed
+            host.sharing.screen = .works(.sample)
             host.gestureShortcutCheckResult = HostGestureShortcutChecker.evaluate(
                 .success(PaneFixture.sampleShortcutMismatchEntries)
             )
