@@ -159,6 +159,8 @@ extension ControlMessage {
             (.leaveField, "leaveField")
         case .passwordFill:
             (.passwordPromptFill, "passwordPromptFill")
+        case .biometricReconfirm:
+            (.biometricReconfirm, "biometricReconfirm")
         default:
             nil
         }

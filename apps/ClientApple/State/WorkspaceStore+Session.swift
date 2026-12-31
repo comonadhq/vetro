@@ -223,6 +223,7 @@ extension WorkspaceStore {
         noteSessionEnd(isActiveMacAsleep ? .macSleeps : .closed)
         cancelPendingMacUnlockFlow(clearNotice: true)
         cancelPendingPasswordFillFlow(clearNotice: true)
+        resetBiometricReconfirmStateForSessionEnd()
         closeManualPasswordInput()
         stopApprovalCheck()
         let hasEstablishedSession: Bool = if case .active = sessionStateMachine.phase {
@@ -271,6 +272,7 @@ extension WorkspaceStore {
         sessionStateMachine.close(reason: reason)
         resetMacUnlockStateForSessionEnd()
         resetPasswordFillStateForSessionEnd()
+        resetBiometricReconfirmStateForSessionEnd()
         closeManualPasswordInput()
         endAnswersOfSession(isNews: false)
         resetClientProductivitySynchronouslyForSessionEnd()
@@ -415,6 +417,7 @@ extension WorkspaceStore {
         sessionStateMachine.close(reason: String(localized: endedSession.end.message(macName: endedSession.macName)))
         resetMacUnlockStateForSessionEnd()
         resetPasswordFillStateForSessionEnd()
+        resetBiometricReconfirmStateForSessionEnd()
         closeManualPasswordInput()
         endAnswersOfSession(isNews: true)
         resetDisplayFocusStateForSessionEnd()

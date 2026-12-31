@@ -12,44 +12,96 @@ final class MacUnlockBiometricAuthenticator {
     private let isPhoneIdiom: PhoneIdiomChecker
     private let evaluateBiometrics: FreshBiometricEvaluator
     private let readBiometricState: BiometricStateReader
+    private let tokenStore: (any PairingBiometricTokenStoring)?
 
     init(
         isPhoneIdiom: @escaping PhoneIdiomChecker = { UIDevice.current.userInterfaceIdiom == .phone },
-        evaluateBiometrics: @escaping FreshBiometricEvaluator = MacUnlockBiometricAuthenticator.evaluateFreshLAContext,
-        readBiometricState: @escaping BiometricStateReader = MacUnlockBiometricAuthenticator.readEnrolledState
+        evaluateBiometrics: FreshBiometricEvaluator? = nil,
+        readBiometricState: BiometricStateReader? = nil,
+        tokenStore: (any PairingBiometricTokenStoring)? = nil
     ) {
         self.isPhoneIdiom = isPhoneIdiom
-        self.evaluateBiometrics = evaluateBiometrics
-        self.readBiometricState = readBiometricState
+        let usesLegacyTestClosures = evaluateBiometrics != nil || readBiometricState != nil
+        self.evaluateBiometrics = evaluateBiometrics ?? MacUnlockBiometricAuthenticator.evaluateFreshLAContext
+        self.readBiometricState = readBiometricState ?? MacUnlockBiometricAuthenticator.readEnrolledState
+        self.tokenStore = tokenStore ?? (usesLegacyTestClosures ? nil : SystemPairingBiometricTokenStore())
     }
 
     var isSupportedDevice: Bool {
         isPhoneIdiom()
     }
 
+    var usesBiometricTokenStore: Bool {
+        tokenStore != nil
+    }
+
+    var pairingTokenStore: (any PairingBiometricTokenStoring)? {
+        tokenStore
+    }
+
+    var isBiometryAvailable: Bool {
+        readBiometricState() != nil
+    }
+
     func biometricState() -> Data? {
         readBiometricState()
+    }
+
+    func enrollBiometricToken(forHostPublicKeyHex hostPublicKeyHex: String) -> Bool {
+        guard let tokenStore else {
+            return false
+        }
+        return tokenStore.enrollToken(forHostPublicKeyHex: hostPublicKeyHex)
+    }
+
+    func hasValidBiometricToken(forHostPublicKeyHex hostPublicKeyHex: String) -> Bool {
+        guard let tokenStore else {
+            return false
+        }
+        return tokenStore.hasValidToken(forHostPublicKeyHex: hostPublicKeyHex)
+    }
+
+    func deleteBiometricToken(forHostPublicKeyHex hostPublicKeyHex: String) {
+        tokenStore?.deleteToken(forHostPublicKeyHex: hostPublicKeyHex)
     }
 
     func checkPerson(reason: String) async -> BiometricUnlockClientOutcome {
         await evaluateBiometrics(reason)
     }
 
+    func checkPerson(
+        forHostPublicKeyHex hostPublicKeyHex: String?,
+        binding: PairingBiometricBinding,
+        reason: String
+    ) async -> PairingBiometricCheckOutcome {
+        if binding == .currentSetToken, let hostPublicKeyHex, let tokenStore {
+            return await tokenStore.verifyFreshToken(forHostPublicKeyHex: hostPublicKeyHex, reason: reason)
+        }
+        return await PairingBiometricCheckOutcome(evaluateBiometrics(reason))
+    }
+
     func buildApproval(
         for challenge: UnlockChallengePayload,
-        hostName: String
-    ) async -> UnlockApprovalPayload? {
+        hostName: String,
+        hostPublicKeyHex: String? = nil,
+        binding: PairingBiometricBinding = .none
+    ) async -> (payload: UnlockApprovalPayload?, outcome: PairingBiometricCheckOutcome) {
         guard isSupportedDevice else {
-            return nil
+            return (nil, .unavailable)
         }
         let reason = String(localized: "Unlock \(hostName)")
-        let outcome = await evaluateBiometrics(reason)
-        return try? UnlockApprovalPayload(
+        let outcome = await checkPerson(
+            forHostPublicKeyHex: hostPublicKeyHex,
+            binding: binding,
+            reason: reason
+        )
+        let payload = try? UnlockApprovalPayload(
             requestID: challenge.requestID,
             challengeID: challenge.challengeID,
             nonce: challenge.nonce,
-            biometricOutcome: outcome
+            biometricOutcome: outcome.unlockOutcome
         )
+        return (payload, outcome)
     }
 
     nonisolated static func readEnrolledState() -> Data? {

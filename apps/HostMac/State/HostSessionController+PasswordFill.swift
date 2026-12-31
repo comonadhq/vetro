@@ -152,6 +152,13 @@ extension HostSessionController {
         await publishPasswordFillStateIfChanged(sessionID: sessionID, on: arbiter)
     }
 
+    func prepareVirtualKeyboardInBackground() {
+        let injector = unlockPasswordInjector
+        Task.detached(priority: .userInitiated) {
+            injector.prepareVirtualKeyboard()
+        }
+    }
+
     private func currentPasswordFillState() -> PasswordFillStatePayload {
         let isReady = isUnlockedSecureInputReadyForPasswordFill()
         let activeAlertID = correlatedPasswordPromptAlertID()
@@ -214,6 +221,7 @@ extension HostSessionController {
         }
         switch outcome {
         case let .issued(challenge):
+            prepareVirtualKeyboardInBackground()
             await sendControl(.passwordFill(.challenge(challenge)), sessionID: sessionID, on: host)
         case let .refused(status):
             await sendControl(
@@ -306,7 +314,7 @@ extension HostSessionController {
         let locked = power.powerControlPort.isScreenLockedForInput()
         let openPrompt = locked ? nil : macPromptFinder.openPrompt()
         return PasswordFillRuntimeGates(
-            isViewOnly: isViewOnly || isForcedViewOnly,
+            isViewOnly: isViewOnly || isForcedViewOnly || isRemoteInputPausedForLocalConfirmation,
             isAccessibilityTrusted: accessibilityTrusted ?? canControlAllMacApps,
             isCaptureSuppressed: surfaceState.isCaptureSuppressedByUserStop,
             isScreenLockedForInput: locked,

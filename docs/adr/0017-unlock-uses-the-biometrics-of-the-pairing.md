@@ -31,6 +31,8 @@ Before each unlock request, the Client compares the present state with the saved
 
 A new Pairing needs the code that the Mac shows, so the person must reach an unlocked Mac. The iPhone passcode is not enough, because the threat is a person who knows it.
 
+> Amended 2026-12-31: Each new Pairing creates one Keychain item per Mac with `SecAccessControl` `.biometryCurrentSet` and `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`. The record stores `PairedHostRecord.biometricBinding` as `.currentSetToken`. The Secure Enclave keeps that item valid across app updates and iOS updates when the enrolled faces and fingers stay the same. When a Session opens for a record with a legacy `biometricState` hash that matches the current hash, the Client creates the `.currentSetToken` item and clears the legacy hash. A cleared hash prevents a later migration after a real biometric change. When a token is absent or no longer valid, the Client can send a `biometricReconfirm` request (`ControlMessage` tag 113, `ProtocolFeatureSet` bit 48) on an open Session. Before the Host shows the local confirmation panel on the unlocked Mac, the Host pauses all remote input and lifts held keys. Only a local Allow click on the Mac returns `.approved`, so the Client creates a new `.currentSetToken` item without a new Pairing.
+
 ## Domain and effects
 
 Terms. Host, Client, Pairing, Session

@@ -62,6 +62,13 @@ extension WorkspaceStore {
         passwordFillState.isFailureNotice = false
     }
 
+    private func preparePasswordBarForBiometricPrompt() {
+        phoneTyping.passwordInput?.clearAndForget()
+        if let passwordInput = phoneTyping.passwordInput, passwordInput.isFirstResponder {
+            passwordInput.leave(passwordInput.resignAsFirstResponder)
+        }
+    }
+
     @discardableResult
     func requestBiometricPasswordFill(target: PasswordFillTarget) async -> UUID? {
         guard canOfferBiometricPasswordFill(for: target),
@@ -78,6 +85,7 @@ extension WorkspaceStore {
             passwordFillState.isFailureNotice = true
             return nil
         }
+        preparePasswordBarForBiometricPrompt()
         let requestID = UUID()
         passwordFillState.activeRequestID = requestID
         passwordFillState.activeRequestSessionToken = activeSessionToken
@@ -138,8 +146,11 @@ extension WorkspaceStore {
             }
             return
         }
+        preparePasswordBarForBiometricPrompt()
         let startLockGeneration = faceIDLockController.lockGeneration
         let hostName = macDisplayName
+        let hostPublicKeyHex = activeConnectedHostPublicKeyHex
+        let binding = activePairingBiometricBinding
         passwordFillRuntime.timeoutTask?.cancel()
         passwordFillRuntime.timeoutTask = nil
         passwordFillState.isAwaitingChallenge = false
@@ -147,34 +158,63 @@ extension WorkspaceStore {
         let promptToken = faceIDLockController.beginExternalBiometricPrompt()
         passwordFillRuntime.promptTask?.cancel()
         passwordFillRuntime.externalPromptToken = promptToken
+        let request = PasswordFillPromptRequest(
+            challenge: challenge,
+            hostName: hostName,
+            hostPublicKeyHex: hostPublicKeyHex,
+            binding: binding,
+            token: token,
+            startLockGeneration: startLockGeneration,
+            promptToken: promptToken
+        )
         passwordFillRuntime.promptTask = Task<Void, Never> { @MainActor [weak self] in
-            guard let self else {
-                return
-            }
-            let reason = String(localized: "Fill Mac password on \(hostName)")
-            let outcome = await self.macUnlockAuthenticator.checkPerson(reason: reason)
-            let approval = try? PasswordFillApprovalPayload(
-                requestID: challenge.requestID,
-                challengeID: challenge.challengeID,
-                nonce: challenge.nonce,
-                biometricOutcome: outcome
-            )
-            let answer = self.answerPasswordFillChallenge(
-                challenge,
-                approval: approval,
-                token: token,
-                startLockGeneration: startLockGeneration
-            )
-            self.endBiometricPrompt(promptToken, ownerApproved: approval?.biometricOutcome == .authenticated)
-            if self.passwordFillRuntime.externalPromptToken == promptToken {
-                self.passwordFillRuntime.externalPromptToken = nil
-            }
-            if let answer {
-                await self.sendControlMessage(.passwordFill(.submitApproval(answer)), while: { [weak self] in
-                    answer.biometricOutcome != .authenticated
-                        || self?.passwordFillState.activeRequestID == answer.requestID
-                })
-            }
+            await self?.runBiometricPasswordFillPrompt(request)
+        }
+    }
+
+    private struct PasswordFillPromptRequest {
+        let challenge: PasswordFillChallengePayload
+        let hostName: String
+        let hostPublicKeyHex: String?
+        let binding: PairingBiometricBinding
+        let token: UUID
+        let startLockGeneration: UInt64
+        let promptToken: UUID?
+    }
+
+    private func runBiometricPasswordFillPrompt(_ request: PasswordFillPromptRequest) async {
+        let reason = String(localized: "Fill Mac password on \(request.hostName)")
+        let checkOutcome = await macUnlockAuthenticator.checkPerson(
+            forHostPublicKeyHex: request.hostPublicKeyHex,
+            binding: request.binding,
+            reason: reason
+        )
+        let approval = try? PasswordFillApprovalPayload(
+            requestID: request.challenge.requestID,
+            challengeID: request.challenge.challengeID,
+            nonce: request.challenge.nonce,
+            biometricOutcome: checkOutcome.unlockOutcome
+        )
+        let answer = answerPasswordFillChallenge(
+            request.challenge,
+            approval: approval,
+            token: request.token,
+            startLockGeneration: request.startLockGeneration
+        )
+        endBiometricPrompt(request.promptToken, ownerApproved: approval?.biometricOutcome == .authenticated)
+        if passwordFillRuntime.externalPromptToken == request.promptToken {
+            passwordFillRuntime.externalPromptToken = nil
+        }
+        if checkOutcome == .biometricsChanged, activeSessionToken == request.token {
+            cancelPendingPasswordFillFlow(clearNotice: false)
+            passwordFillState.noticeMessage = Self.pairMacAgainForPasswordFillNotice
+            passwordFillState.isFailureNotice = true
+        }
+        if let answer {
+            await sendControlMessage(.passwordFill(.submitApproval(answer)), while: { [weak self] in
+                answer.biometricOutcome != .authenticated
+                    || self?.passwordFillState.activeRequestID == answer.requestID
+            })
         }
     }
 

@@ -153,6 +153,7 @@ extension HostSessionController {
         if let previousSessionID, previousSessionID != session.sessionID {
             releaseSessionHold(for: previousSessionID)
             endSignInApproval(of: previousSessionID)
+            endBiometricReconfirm(of: previousSessionID)
             await retireSessionSurface(previousSessionID, releaseInputReason: nil, revokedGrant: previousGrant)
         }
         guard isHosting, activeSessionID == session.sessionID else {
@@ -278,7 +279,7 @@ extension HostSessionController {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
-             .submitUnlockApproval, .unlockResult, .passwordFill, .inputBlock,
+             .submitUnlockApproval, .unlockResult, .passwordFill, .biometricReconfirm, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult, .setMacCursorShown,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens, .touch,
@@ -421,6 +422,7 @@ extension HostSessionController {
         isCaptureActive = false
         forgetPointerNotice()
         endSignInApproval(of: activeSessionID)
+        endBiometricReconfirm(of: activeSessionID)
         activeSessionID = nil
         answers = SessionAnswers()
         activeTransportKind = .localNetwork

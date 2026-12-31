@@ -115,6 +115,8 @@ final class HostSessionController {
     @ObservationIgnored var tailnetRelayServer: HostQuicServer?
     @ObservationIgnored var remoteSetupWatch: Task<Void, Never>?
     @ObservationIgnored var signInApprovalExpiry: Task<Void, Never>?
+    @ObservationIgnored var biometricReconfirmExpiry: Task<Void, Never>?
+    @ObservationIgnored var isPreparingBiometricReconfirm = false
     @ObservationIgnored var tailscalePolicyInstallTask: Task<InstalledTailscalePeerPolicy?, Never>?
     var onSharingBadgeChange: ((Bool, Bool) -> Void)?
 
@@ -134,6 +136,7 @@ final class HostSessionController {
     var tailscaleStatusSummary = "Unavailable"
     var remoteSetup = HostRemoteSetupState()
     var signInApproval = HostSignInApproval()
+    var biometricReconfirm = HostBiometricReconfirm()
     var tailscalePeerPolicy: TailscalePeerPolicy?
     var desiredTailscalePeerPolicy: TailscalePeerPolicy?
     var desiredTailscalePolicyGeneration: UInt64 = 0

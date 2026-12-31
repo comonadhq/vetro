@@ -327,6 +327,7 @@ struct VetroHostApp: App {
     @State private var settingsRoute: HostSettingsRoute
     private let badgeWindowController = SharingBadgeWindowController()
     private let signInApprovalPanel = SignInApprovalPanelController()
+    private let biometricReconfirmPanel = BiometricReconfirmPanelController()
     private let opensSettingsAtLaunch: Bool
     private static let menuMark: NSImage = {
         let image = NSImage(size: NSSize(width: 16, height: 16), flipped: true) { rect in
@@ -364,6 +365,7 @@ struct VetroHostApp: App {
             )
         }
         signInApprovalPanel.follow(initialController)
+        biometricReconfirmPanel.follow(initialController)
         appDelegate.runLock = runLock
         appDelegate.controller = initialController
     }

@@ -11,7 +11,8 @@ private func sleepHostClipboardPoll<C: Clock>(
 
 extension HostSessionController {
     var hostClipboardSyncPausedForMac: Bool {
-        power.powerControlPort.isSecureEventInputEnabled()
+        isRemoteInputPausedForLocalConfirmation
+            || power.powerControlPort.isSecureEventInputEnabled()
             || surfaceState.lastSentMacPrompt?.prompt.pausesHostClipboardSync == true
             || (!power.powerControlPort.isScreenLockedForInput()
                 && macPromptFinder.openPrompt()?.prompt.pausesHostClipboardSync == true)
@@ -71,7 +72,8 @@ extension HostSessionController {
         }
         productivity.clipboardSessionID = sessionID
         let supportsPasswordInput = await host.negotiatedFeatures(for: sessionID)?.contains(.passwordTextFocus) == true
-        let isBlockedByMac = !supportsPasswordInput && hostClipboardSyncPausedForMac
+        let isBlockedByMac = isRemoteInputPausedForLocalConfirmation
+            || (!supportsPasswordInput && hostClipboardSyncPausedForMac)
         var authority = writeAuthority(isPermitted: access == .allowed, sessionID: sessionID)
         if case .interactive = authority, isBlockedByMac {
             authority = .blocked

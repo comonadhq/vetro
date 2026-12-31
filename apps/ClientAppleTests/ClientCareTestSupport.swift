@@ -28,11 +28,15 @@ enum ClientCareTestSupport {
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
         let transport = RecordingCareControlTransport(features: features)
+        let effectiveLock = lock ?? FaceIDLockController(
+            authPort: CareAvailableBiometricPort(),
+            preferences: InMemoryClientPreferenceBackend()
+        )
         let store = WorkspaceStore(
             hostStore: hostStore,
             identityStore: ClientIdentityStore(backend: keychain),
             entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
-            faceIDLockController: lock,
+            faceIDLockController: effectiveLock,
             macUnlockAuthenticator: macUnlockAuthenticator,
             enableBonjour: false,
             transportFactory: { _ in transport },

@@ -102,7 +102,7 @@ extension WorkspaceStore {
         case let .hostAddresses(list):
             await handleIncomingAddresses(list, token: token)
         case .hostLockState, .inputBlock, .textFocus, .unlockChallenge, .unlockResult, .passwordFill,
-             .approvalRequest, .approvalEnded:
+             .biometricReconfirm, .approvalRequest, .approvalEnded:
             await applyMacAccessControl(message, token: token)
         case .menuSearchAnswer, .menuRunResult, .windows, .clipboard, .touch, .device, .pong,
              .jobState, .jobSign, .jobAnswerResult, .askState, .macPrompt, .leaveField:
@@ -181,6 +181,8 @@ extension WorkspaceStore {
             await handleIncomingUnlockResult(result, token: token)
         case let .passwordFill(fillMessage):
             await handleIncomingPasswordFill(fillMessage, token: token)
+        case let .biometricReconfirm(reconfirmMessage):
+            await handleIncomingBiometricReconfirm(reconfirmMessage, token: token)
         case .approvalRequest, .approvalEnded:
             applyApprovalControl(message)
         default:
@@ -264,6 +266,7 @@ extension WorkspaceStore {
         loadDeviceDisplayChoice()
         startPracticeIfNeeded()
         await sendInitialProductivityStateOnWelcome()
+        await migrateLegacyBiometricBindingIfNeeded()
         await openWantedPlace(token: token)
         askForRecentWindowsSoon()
         await askForOneResourceSample()

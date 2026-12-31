@@ -121,16 +121,27 @@ struct QRScannerAdapter: Sendable {
             onProvisionalSAS: onProvisionalSAS
         )
 
+        let hostPublicKeyHex = plan.hostPublicKey.hexString
+        let didEnrollToken: Bool
+        let biometricBinding: PairingBiometricBinding
+        if let enroll = context.enrollBiometricToken {
+            didEnrollToken = enroll(hostPublicKeyHex)
+            biometricBinding = didEnrollToken ? .currentSetToken : .none
+        } else {
+            didEnrollToken = false
+            biometricBinding = context.biometricState.map(PairingBiometricBinding.legacyStateHash) ?? .none
+        }
+
         let record = PairedHostRecord(
             hostName: plan.hostName,
-            publicKeyHex: plan.hostPublicKey.hexString,
+            publicKeyHex: hostPublicKeyHex,
             endpoints: plan.preservedEndpoints,
             pairedAtUnixSeconds: context.nowUnixSeconds,
             lastConnectedAtUnixSeconds: context.nowUnixSeconds,
             stableNodeID: plan.stableNodeID,
             signerLoginName: plan.signerLoginName,
             wakeMACAddresses: plan.wakeMACAddresses,
-            biometricState: context.biometricState,
+            biometricBinding: biometricBinding,
             addressTimes: Dictionary(
                 plan.preservedEndpoints.map { ($0, context.nowUnixSeconds) },
                 uniquingKeysWith: { first, _ in first }
@@ -143,6 +154,9 @@ struct QRScannerAdapter: Sendable {
             saved = try await context.hostStore.saveHost(record)
         } catch {
             await connection.transport.close()
+            if didEnrollToken {
+                context.deleteBiometricToken?(hostPublicKeyHex)
+            }
             if identity.didCreateNewKey {
                 try? context.identityStore.deleteStaticKey()
             }

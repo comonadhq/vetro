@@ -18,7 +18,10 @@ enum HostApprovalTest: Equatable, Sendable {
 
 extension HostSessionController {
     var isApprovalAllowed: Bool {
-        !isViewOnly && !isForcedViewOnly && !surfaceState.isCaptureSuppressedByUserStop
+        !isViewOnly
+            && !isForcedViewOnly
+            && !surfaceState.isCaptureSuppressedByUserStop
+            && !isRemoteInputPausedForLocalConfirmation
     }
 
     func sendTestApproval() async {

@@ -5,7 +5,7 @@ struct BiometricUnlockFuzz {
     static let streamSalt: UInt64 = 0xB018_0463_2026_1220
 
     private static let mutationAlphabet: [UInt8] = [
-        0x00, 0x01, 0x02, 0x04, 0x05, 0x0A, 0x0B, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x6F, 0x70, 0xFF
+        0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x07, 0x0A, 0x0B, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x6F, 0x70, 0x71, 0xFF
     ]
 
     private struct GeneratedContext {
@@ -96,7 +96,10 @@ struct BiometricUnlockFuzz {
                 hasSelection: true,
                 isPassword: true,
                 cursor: cursor
-            )).encode()
+            )).encode(),
+            ControlMessage.biometricReconfirm(.request(requestID: requestID)).encode(),
+            ControlMessage.biometricReconfirm(.cancel(requestID: requestID)).encode(),
+            ControlMessage.biometricReconfirm(.result(requestID: requestID, status: .approved)).encode()
         ]
     }
 
@@ -209,6 +212,14 @@ struct BiometricUnlockFuzz {
                 hasSelection: (rng.next() & 2) == 0,
                 isPassword: (rng.next() & 4) == 0,
                 cursor: nil
+            )),
+            .biometricReconfirm(.request(requestID: context.requestID)),
+            .biometricReconfirm(.cancel(requestID: context.requestID)),
+            .biometricReconfirm(.result(
+                requestID: context.requestID,
+                status: BiometricReconfirmStatus.allCases[
+                    rng.nextIndex(below: BiometricReconfirmStatus.allCases.count)
+                ]
             ))
         ]
     }

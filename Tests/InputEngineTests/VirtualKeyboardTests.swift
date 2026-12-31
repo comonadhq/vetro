@@ -155,6 +155,77 @@ struct VirtualKeyboardTests {
             #expect(keyboard.closeCount == 1)
         #endif
     }
+
+    @Test("Secure unicode typing paces virtual HID press and release reports [control:virtual-keyboard-pacing]")
+    func secureUnicodeTypingPacesVirtualKeystrokes() throws {
+        #if os(macOS)
+            let keyboard = RecordedKeyboardPort()
+            let pacingCount = Mutex(0)
+            let map = ASCIICapableLayoutMap(entries: [
+                "a": ASCIICapableKeystroke(hidUsage: 0x04, hidModifiers: 0),
+                "A": ASCIICapableKeystroke(hidUsage: 0x04, hidModifiers: 0x02)
+            ])
+            let injector = CGEventInjector(
+                virtualKeyboard: keyboard,
+                layoutMapProvider: { map },
+                keystrokePacing: { pacingCount.withLock { $0 += 1 } }
+            )
+
+            injector.prepareVirtualKeyboard()
+            #expect(keyboard.prepareCount == 1)
+
+            try injector.inject(.unicodeText("aA"), secureInputActive: true)
+            #expect(keyboard.reports == [
+                KeyboardReport.encode(KeyboardReportState(modifiers: 0, usages: [0x04])),
+                KeyboardReport.encode(.neutral),
+                KeyboardReport.encode(KeyboardReportState(modifiers: 0x02, usages: [0x04])),
+                KeyboardReport.encode(.neutral)
+            ])
+            #expect(pacingCount.withLock(\.self) == 4)
+        #endif
+    }
+
+    @Test("Biometric unlock release clears held keys without closing virtual keyboard [control:virtual-keyboard-warm]")
+    func biometricUnlockReleaseKeepsVirtualKeyboardWarm() async throws {
+        #if os(macOS)
+            let keyboard = RecordedKeyboardPort()
+            let injector = CGEventInjector(
+                virtualKeyboard: keyboard,
+                keystrokePacing: {}
+            )
+            let permissions = StubAlwaysTrustedPermissions()
+            let security = StubSecureInputSecurity()
+            let engine = InputEngine(
+                injector: injector,
+                permissionChecker: permissions,
+                sessionSecurityChecker: security
+            )
+            let sessionID = UUID()
+            await engine.activateSession(sessionID, inputEnabled: true)
+            try await engine.handleInput(
+                .key(scancode: 0x00, isDown: true, modifiers: []),
+                sessionID: sessionID,
+                sessionPhase: .active(peerID: "phone", inputEnabled: true, activeDisplayID: 1)
+            )
+            #expect(keyboard.reports.count == 1)
+
+            await engine.releaseAllInputs(reason: .biometricUnlock)
+            #expect(keyboard.reports.last == KeyboardReport.encode(.neutral))
+            #expect(keyboard.closeCount == 0)
+
+            await engine.releaseAllInputs(reason: .disconnect)
+            #expect(keyboard.closeCount == 1)
+        #endif
+    }
+}
+
+private struct StubAlwaysTrustedPermissions: AccessibilityPermissionChecking {
+    func isAccessibilityTrusted() -> Bool { true }
+}
+
+private struct StubSecureInputSecurity: InputSessionSecurityChecking {
+    func isScreenLocked() -> Bool { false }
+    func isSecureEventInputEnabled() -> Bool { true }
 }
 
 #if os(macOS)
@@ -188,6 +259,7 @@ struct VirtualKeyboardTests {
 private final class RecordedKeyboardPort: VirtualKeyboardPort {
     private struct State {
         var reports: [Data] = []
+        var prepareCount = 0
         var closeCount = 0
         var failNext = false
     }
@@ -195,10 +267,13 @@ private final class RecordedKeyboardPort: VirtualKeyboardPort {
     private let state = Mutex(State())
 
     var reports: [Data] { state.withLock(\.reports) }
+    var prepareCount: Int { state.withLock(\.prepareCount) }
     var closeCount: Int { state.withLock(\.closeCount) }
 
     func failNext() { state.withLock { $0.failNext = true } }
     func clear() { state.withLock { $0.reports.removeAll() } }
+
+    func prepare() { state.withLock { $0.prepareCount += 1 } }
 
     func send(_ report: Data) throws(InputEngineError) {
         let shouldFail = state.withLock { state -> Bool in

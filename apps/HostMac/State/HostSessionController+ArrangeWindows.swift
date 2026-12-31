@@ -200,7 +200,10 @@ extension HostSessionController {
     }
 
     private var windowMoveBlock: InputBlockReason? {
-        currentInputBlock.flatMap { $0 == .passwordField ? nil : $0 }
+        if isRemoteInputPausedForLocalConfirmation {
+            return .viewOnly
+        }
+        return currentInputBlock.flatMap { $0 == .passwordField ? nil : $0 }
     }
 
     private var shownDisplayID: UInt32? {

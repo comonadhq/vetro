@@ -163,7 +163,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens, .touch,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt, .leaveField, .passwordFill, .device:
+             .askRequest, .askState, .macPrompt, .leaveField, .passwordFill, .biometricReconfirm, .device:
             return .acceptControl(message)
         }
     }
@@ -237,6 +237,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             message.isFromClient
         case let .passwordFill(message):
             message.isFromClient
+        case let .biometricReconfirm(message):
+            message.isFromClient
         }
     }
 
@@ -279,6 +281,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             !message.isFromClient
         case let .passwordFill(message):
             !message.isFromClient
+        case let .biometricReconfirm(message):
+            !message.isFromClient
         }
     }
 
@@ -300,7 +304,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens, .touch,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt, .leaveField, .passwordFill, .device:
+             .askRequest, .askState, .macPrompt, .leaveField, .passwordFill, .biometricReconfirm, .device:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -364,7 +368,7 @@ extension SessionStateMachine {
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult, .hostStatus,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt, .leaveField, .passwordFill, .device:
+             .askRequest, .askState, .macPrompt, .leaveField, .passwordFill, .biometricReconfirm, .device:
             nil
         }
     }

@@ -9,6 +9,8 @@ struct PairingExecutionContext: Sendable {
     let clientName: String
     let nowUnixSeconds: Int64
     let biometricState: Data?
+    let enrollBiometricToken: (@Sendable (String) -> Bool)?
+    let deleteBiometricToken: (@Sendable (String) -> Void)?
     let hostAddressResolver: ConnectionCheckEngine.HostAddressResolver
     let tailnetDialEndpoint: TailnetDialEndpointResolver
     let transportFactory: QRScannerAdapter.TransportFactory
@@ -21,6 +23,8 @@ struct PairingExecutionContext: Sendable {
         clientName: String,
         nowUnixSeconds: Int64,
         biometricState: Data? = nil,
+        enrollBiometricToken: (@Sendable (String) -> Bool)? = nil,
+        deleteBiometricToken: (@Sendable (String) -> Void)? = nil,
         hostAddressResolver: @escaping ConnectionCheckEngine.HostAddressResolver = {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
         },
@@ -38,6 +42,8 @@ struct PairingExecutionContext: Sendable {
         self.clientName = clientName
         self.nowUnixSeconds = nowUnixSeconds
         self.biometricState = biometricState
+        self.enrollBiometricToken = enrollBiometricToken
+        self.deleteBiometricToken = deleteBiometricToken
         self.hostAddressResolver = hostAddressResolver
         self.tailnetDialEndpoint = tailnetDialEndpoint
         self.transportFactory = transportFactory

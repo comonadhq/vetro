@@ -116,4 +116,30 @@ struct ClientPasswordInputTests {
         #expect(PhonePasswordInputView.sanitizePastedPassword("a!@#\r\nb\nc\r") == "a!@#bc")
         #expect(PhonePasswordInputView.sanitizePastedPassword("\r\n").isEmpty)
     }
+
+    @Test("typePasswordOnPhone never flashes Sent when input cannot be enqueued [control:password-sent-truthful]")
+    func passwordBarDoesNotFlashSentWhenUnfocused() async throws {
+        let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
+        defer { Task { await store.disconnect(reason: "test complete") } }
+        try await ClientCareTestSupport.waitUntilCareCondition { store.readyInputSurfaceRevision != nil }
+
+        store.handleIncomingTextFocus(TextFocus(field: 11, isOneLine: true, isPassword: true, cursor: nil))
+        await store.updateWorkspaceFocus(false, reason: .workspaceBlurred)?.value
+        #expect(!store.isWorkspaceFocused)
+
+        let beforeCount = store.screenState.passwordSentCount
+        let sent = store.typePasswordOnPhone([.type("DroppedSecret!")])
+        #expect(!sent)
+        #expect(store.screenState.passwordSentCount == beforeCount)
+        let sentEvents = await transport.sentInputEvents
+        #expect(!sentEvents.contains(.typedText("DroppedSecret!")))
+
+        await store.updateWorkspaceFocus(true)?.value
+        let sentFocused = store.typePasswordOnPhone([.type("DeliveredSecret!")])
+        #expect(sentFocused)
+        #expect(store.screenState.passwordSentCount == beforeCount + 1)
+        try await ClientCareTestSupport.waitUntilCareCondition {
+            await transport.sentInputEvents.contains(.typedText("DeliveredSecret!"))
+        }
+    }
 }

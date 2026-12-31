@@ -138,6 +138,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-30: Version 11 allocates `ProtocolFeatureSet` bits 45 (`passwordPromptFill`), 46 (`passwordTextFocus`), and 47 (`macPromptApprovals`) inside `v1Baseline`. Tag 111 (`passwordFill`) in `PasswordFill.swift` holds kinds 1 to 5 (`state`, `requestChallenge`, `challenge`, `submitApproval`, `result`) with 0 password bytes. Target byte 1 is `systemPrompt` and byte 2 is `secureField`. Tag 112 (`passwordTextFocus`) carries password `TextFocus` values with bits 15 and 46, keeping tag 56 unchanged for older peers. Tag 100 (`approvalRequest`) allocates subject byte 4 (`macPrompt`) with bits 26, 30, and 47. `MacPromptApproval` accepts `permission` or `question` with a title up to 240 UTF-8 bytes and a message up to 1024 UTF-8 bytes. Its allow and deny labels hold 1 to 80 UTF-8 bytes each. `SessionStateMachine` checks direction, negotiation, and feature bits on all three additions.
 
+> Amended 2026-12-31: Version 11 allocates `ProtocolFeatureSet` bit 48 (`biometricReconfirm`) inside `v1Baseline`. Tag 113 (`biometricReconfirm`) in `BiometricReconfirm.swift` holds kinds 1 to 3 (`request`, `cancel`, `result`) with a 16-byte `requestID` and 0 password bytes. Result status bytes 1 to 7 are `approved`, `denied`, `expired`, `refusedScreenLocked`, `refusedRateLimited`, `refusedNotPaired`, and `refusedPending`, and any other byte fails with `valueOutOfRange`. `SessionStateMachine` checks direction, post-negotiation state, and bit 48 on all three kinds. ADR 0017 records the re-confirmation rules.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

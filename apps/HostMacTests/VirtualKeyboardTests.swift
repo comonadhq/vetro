@@ -16,12 +16,30 @@ struct VirtualKeyboardTests {
         let device = RecordedKeyboard()
         let port = HostKeyboardPort { device }
         try port.send(neutral)
-        #expect(device.reports.isEmpty)
+        #expect(device.events.isEmpty)
         try port.send(pressA)
         try port.send(pressShiftA)
         port.close()
         port.close()
-        #expect(device.reports == [neutral, pressA, pressShiftA, neutral, nil])
+        #expect(device.events == [
+            .waitReady,
+            .report(neutral),
+            .report(pressA),
+            .report(pressShiftA),
+            .report(neutral),
+            .cancel
+        ])
+    }
+
+    @Test("Prepare attaches once before first report so initial keystrokes are never dropped")
+    func preparePrewarmsBeforeFirstReport() throws {
+        let device = RecordedKeyboard()
+        let port = HostKeyboardPort { device }
+        port.prepare()
+        port.prepare()
+        try port.send(pressA)
+        try port.send(neutral)
+        #expect(device.events == [.waitReady, .report(neutral), .report(pressA), .report(neutral)])
     }
 
     @Test("Malformed reports and creation or delivery errors never leave a stuck virtual keyboard")
@@ -32,30 +50,74 @@ struct VirtualKeyboardTests {
         let device = RecordedKeyboard()
         let port = HostKeyboardPort { device }
         #expect(throws: InputEngineError.self) { try port.send(Data([1, 2])) }
-        #expect(device.reports.isEmpty)
+        #expect(device.events.isEmpty)
 
         try port.send(pressA)
         device.failNext()
         #expect(throws: InputEngineError.self) { try port.send(pressShiftA) }
         try port.send(neutral)
-        #expect(device.reports == [neutral, pressA, pressShiftA, neutral, nil])
+        #expect(device.events == [
+            .waitReady,
+            .report(neutral),
+            .report(pressA),
+            .report(pressShiftA),
+            .report(neutral),
+            .cancel
+        ])
+    }
+
+    @Test("Readiness timeout cancels unopened device without posting and allows retry")
+    func readinessTimeoutCancelsAndRetries() throws {
+        let unopenedPrepare = RecordedKeyboard(isReady: false)
+        let unopenedSend = RecordedKeyboard(isReady: false)
+        let readyRetry = RecordedKeyboard(isReady: true)
+        let queue = Mutex<[RecordedKeyboard]>([unopenedPrepare, unopenedSend, readyRetry])
+        let port = HostKeyboardPort {
+            queue.withLock { $0.isEmpty ? nil : $0.removeFirst() }
+        }
+
+        port.prepare()
+        #expect(unopenedPrepare.events == [.waitReady, .cancel])
+
+        #expect(throws: InputEngineError.self) { try port.send(pressA) }
+        #expect(unopenedSend.events == [.waitReady, .cancel])
+
+        try port.send(pressA)
+        try port.send(neutral)
+        #expect(readyRetry.events == [.waitReady, .report(neutral), .report(pressA), .report(neutral)])
     }
 }
 
 private final class RecordedKeyboard: KeyboardConnection, Sendable {
-    private let log = Mutex<[Data?]>([])
+    enum Event: Equatable {
+        case waitReady
+        case report(Data)
+        case cancel
+    }
+
+    private let log = Mutex<[Event]>([])
     private let fails = Mutex(false)
-    var reports: [Data?] { log.withLock { $0 } }
+    private let isReady: Bool
+    var events: [Event] { log.withLock { $0 } }
+
+    init(isReady: Bool = true) {
+        self.isReady = isReady
+    }
 
     func failNext() { fails.withLock { $0 = true } }
 
+    func waitUntilReady() -> Bool {
+        log.withLock { $0.append(.waitReady) }
+        return isReady
+    }
+
     func post(_ report: Data) -> Bool {
-        log.withLock { $0.append(report) }
+        log.withLock { $0.append(.report(report)) }
         return fails.withLock {
             defer { $0 = false }
             return !$0
         }
     }
 
-    func cancel() { log.withLock { $0.append(nil) } }
+    func cancel() { log.withLock { $0.append(.cancel) } }
 }

@@ -144,7 +144,8 @@ struct ClientBiometricUnlockTests {
             ),
             hostName: "Studio Mac"
         )
-        #expect(directApproval == nil)
+        #expect(directApproval.payload == nil)
+        #expect(directApproval.outcome == .unavailable)
         #expect(promptCount.withLock { $0 } == 0)
         #expect(await transport.sentControlMessages.count == sentCount)
     }

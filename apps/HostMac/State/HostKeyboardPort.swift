@@ -1,14 +1,20 @@
 import CoreProtocol
 import Foundation
 import InputEngine
+import IOKit
 import IOKit.hid
 import IOKit.hidsystem
 import Security
 import Synchronization
 
 protocol KeyboardConnection: AnyObject {
+    func waitUntilReady() -> Bool
     func post(_ report: Data) -> Bool
     func cancel()
+}
+
+extension KeyboardConnection {
+    func waitUntilReady() -> Bool { true }
 }
 
 final class HostKeyboardPort: VirtualKeyboardPort {
@@ -35,6 +41,17 @@ final class HostKeyboardPort: VirtualKeyboardPort {
 
     deinit { close() }
 
+    func prepare() {
+        state.withLock { state in
+            guard state.device == nil, let created = create() else { return }
+            guard created.waitUntilReady(), created.post(Self.neutral) else {
+                created.cancel()
+                return
+            }
+            state.device = created
+        }
+    }
+
     func send(_ report: Data) throws(InputEngineError) {
         try sendVirtualReport(report)
     }
@@ -48,7 +65,7 @@ final class HostKeyboardPort: VirtualKeyboardPort {
             if state.device == nil {
                 guard decoded != .neutral else { return true }
                 guard let created = create() else { return false }
-                guard created.post(Self.neutral) else {
+                guard created.waitUntilReady(), created.post(Self.neutral) else {
                     created.cancel()
                     return false
                 }
@@ -77,28 +94,68 @@ final class HostKeyboardPort: VirtualKeyboardPort {
     }
 }
 
+private final class RetainedHIDUserDevice: @unchecked Sendable {
+    var device: IOHIDUserDevice?
+
+    init(_ device: IOHIDUserDevice) {
+        self.device = device
+    }
+}
+
 final class MacKeyboardConnection: KeyboardConnection {
+    private static let readyTimeoutNanoseconds: UInt64 = 250_000_000
+    private static let readyPollSeconds: TimeInterval = 0.002
+    private static let postAttachSettleSeconds: TimeInterval = 0.010
+
     private let device: IOHIDUserDevice
+    private let serialNumber: String
+    private let isCancelled = Mutex(false)
 
     init?() {
+        let serial = "vetro-kbd-\(UUID().uuidString)"
         let properties: [String: Any] = [
             kIOHIDReportDescriptorKey: KeyboardReport.descriptor,
             kIOHIDVendorIDKey: 1,
             kIOHIDProductIDKey: 5,
             kIOHIDTransportKey: "Virtual",
             kIOHIDProductKey: "Vetro Keyboard",
+            kIOHIDSerialNumberKey: serial,
             kIOHIDCountryCodeKey: 0,
             "AppleVendorSupported": kCFBooleanTrue as Any
         ]
         guard let device = IOHIDUserDeviceCreateWithProperties(kCFAllocatorDefault, properties as CFDictionary, 0)
         else { return nil }
         self.device = device
-        IOHIDUserDeviceSetDispatchQueue(device, DispatchQueue(label: "uk.co.comonad.vetro.keyboard"))
+        serialNumber = serial
+        let queue = DispatchQueue(label: "uk.co.comonad.vetro.keyboard")
+        let retained = RetainedHIDUserDevice(device)
+        IOHIDUserDeviceSetCancelHandler(device) {
+            retained.device = nil
+        }
+        IOHIDUserDeviceSetDispatchQueue(device, queue)
         IOHIDUserDeviceActivate(device)
     }
 
+    func waitUntilReady() -> Bool {
+        let deadline = DispatchTime.now().uptimeNanoseconds &+ Self.readyTimeoutNanoseconds
+        while true {
+            if isCancelled.withLock(\.self) {
+                return false
+            }
+            if Self.isDeviceOpenedByEventSystem(serialNumber: serialNumber) {
+                Thread.sleep(forTimeInterval: Self.postAttachSettleSeconds)
+                return !isCancelled.withLock(\.self)
+            }
+            if DispatchTime.now().uptimeNanoseconds >= deadline {
+                return false
+            }
+            Thread.sleep(forTimeInterval: Self.readyPollSeconds)
+        }
+    }
+
     func post(_ report: Data) -> Bool {
-        report.withUnsafeBytes { bytes in
+        guard !isCancelled.withLock(\.self) else { return false }
+        return report.withUnsafeBytes { bytes in
             guard let start = bytes.bindMemory(to: UInt8.self).baseAddress else { return false }
             return IOHIDUserDeviceHandleReportWithTimeStamp(
                 device, mach_absolute_time(), start, bytes.count
@@ -107,6 +164,44 @@ final class MacKeyboardConnection: KeyboardConnection {
     }
 
     func cancel() {
-        IOHIDUserDeviceCancel(device)
+        let shouldCancel = isCancelled.withLock { cancelled -> Bool in
+            guard !cancelled else { return false }
+            cancelled = true
+            return true
+        }
+        if shouldCancel {
+            IOHIDUserDeviceCancel(device)
+        }
+    }
+
+    private static func isDeviceOpenedByEventSystem(serialNumber: String) -> Bool {
+        guard let matching = IOServiceMatching("IOHIDUserDevice") else { return false }
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, matching, &iterator) == KERN_SUCCESS else {
+            return false
+        }
+        defer { IOObjectRelease(iterator) }
+        var service = IOIteratorNext(iterator)
+        while service != 0 {
+            defer {
+                IOObjectRelease(service)
+                service = IOIteratorNext(iterator)
+            }
+            guard let serialRef = IORegistryEntryCreateCFProperty(
+                      service, kIOHIDSerialNumberKey as CFString, kCFAllocatorDefault, 0
+                  )?.takeRetainedValue() as? String,
+                  serialRef == serialNumber
+            else { continue }
+            if let opened = IORegistryEntrySearchCFProperty(
+                service,
+                kIOServicePlane,
+                "DeviceOpenedByEventSystem" as CFString,
+                kCFAllocatorDefault,
+                IOOptionBits(kIORegistryIterateRecursively)
+            ) as? Bool, opened {
+                return true
+            }
+        }
+        return false
     }
 }

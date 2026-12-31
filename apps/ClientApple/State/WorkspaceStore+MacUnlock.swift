@@ -89,6 +89,7 @@ extension WorkspaceStore {
         if state.isScreenLocked {
             cancelWindowCheck()
             cancelPendingPasswordFillFlow(clearNotice: false)
+            clearPendingBiometricReconfirm(clearNotice: false)
             closeManualPasswordInput()
             windowIcons.pending = nil
             let previous = sessionQuestion
@@ -106,7 +107,9 @@ extension WorkspaceStore {
                 powerState: state.isScreenLocked ? .locked : .awake
             )
         }
-        if (wasLocked && !state.isScreenLocked && macUnlockState.isFailureNotice)
+        let preserveReconfirmNotice = macUnlockState.noticeMessage?.key == Self.pairMacAgainNotice.key
+            && canOfferBiometricReconfirm
+        if (wasLocked && !state.isScreenLocked && macUnlockState.isFailureNotice && !preserveReconfirmNotice)
             || (!wasLocked && state.isScreenLocked && macUnlockState.noticeMessage != nil) {
             macUnlockState.noticeMessage = nil
             macUnlockState.isFailureNotice = false
@@ -134,6 +137,8 @@ extension WorkspaceStore {
         }
         let startLockGeneration = faceIDLockController.lockGeneration
         let hostName = macDisplayName
+        let hostPublicKeyHex = activeConnectedHostPublicKeyHex
+        let binding = activePairingBiometricBinding
         macUnlockRuntime.timeoutTask?.cancel()
         macUnlockRuntime.timeoutTask = nil
         macUnlockState.isAwaitingChallenge = false
@@ -145,7 +150,13 @@ extension WorkspaceStore {
             guard let self else {
                 return
             }
-            let approval = await self.macUnlockAuthenticator.buildApproval(for: challenge, hostName: hostName)
+            let result = await self.macUnlockAuthenticator.buildApproval(
+                for: challenge,
+                hostName: hostName,
+                hostPublicKeyHex: hostPublicKeyHex,
+                binding: binding
+            )
+            let approval = result.payload
             let answer = self.answerMacUnlockChallenge(
                 challenge,
                 approval: approval,
@@ -155,6 +166,11 @@ extension WorkspaceStore {
             self.endBiometricPrompt(promptToken, ownerApproved: approval?.biometricOutcome == .authenticated)
             if self.macUnlockRuntime.externalPromptToken == promptToken {
                 self.macUnlockRuntime.externalPromptToken = nil
+            }
+            if result.outcome == .biometricsChanged, self.activeSessionToken == token {
+                self.cancelPendingMacUnlockFlow(clearNotice: false)
+                self.macUnlockState.noticeMessage = Self.pairMacAgainNotice
+                self.macUnlockState.isFailureNotice = true
             }
             if let answer {
                 await self.sendControlMessage(.submitUnlockApproval(answer), while: { [weak self] in

@@ -29,8 +29,8 @@ struct WorkspaceMessageView: View {
             stateMessage
         case .microphoneAsks, .controllerOffer, .pictureMode:
             deviceMessage
-        case .surfaceNotice, .unlockNotice, .passwordFillNotice, .macPrompt, .menuNotice, .clipboard,
-             .hostClipboard, .power, .hostUpdate:
+        case .surfaceNotice, .unlockNotice, .passwordFillNotice, .biometricReconfirm, .macPrompt, .menuNotice,
+             .clipboard, .hostClipboard, .power, .hostUpdate:
             notice
         }
     }
@@ -115,20 +115,24 @@ struct WorkspaceMessageView: View {
                 onDismiss: store.dismissSurfaceNotice
             )
         case .unlockNotice:
-            dismissibleStatusBanner(
+            biometricAwareStatusBanner(
                 store.macUnlockState.noticeMessage,
                 systemImage: store.macUnlockState.isFailureNotice ? "exclamationmark.triangle.fill" : "lock.open.fill",
                 tint: store.macUnlockState.isFailureNotice ? .caution : .blue,
+                offersReconfirm: store.macUnlockState.isFailureNotice && store.canOfferBiometricReconfirm,
                 onDismiss: store.dismissMacUnlockNotice
             )
         case .passwordFillNotice:
-            dismissibleStatusBanner(
+            biometricAwareStatusBanner(
                 store.passwordFillState.noticeMessage,
                 systemImage: store.passwordFillState.isFailureNotice
                     ? "exclamationmark.triangle.fill" : "checkmark.circle.fill",
                 tint: store.passwordFillState.isFailureNotice ? .caution : .blue,
+                offersReconfirm: store.passwordFillState.isFailureNotice && store.canOfferBiometricReconfirm,
                 onDismiss: store.dismissPasswordFillNotice
             )
+        case .biometricReconfirm:
+            biometricReconfirmBanner
         case .macPrompt:
             if let prompt = store.visibleMacPrompt {
                 macPromptBanner(prompt)
@@ -275,6 +279,60 @@ struct WorkspaceMessageView: View {
             } message: {
                 Text(message)
             } actions: {
+                KitBannerButton(title: "Dismiss", action: onDismiss)
+            }
+        }
+    }
+}
+
+private extension WorkspaceMessageView {
+    @ViewBuilder
+    var biometricReconfirmBanner: some View {
+        if store.biometricReconfirmState.isWaitingForMac {
+            KitBanner {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(width: 24, height: 24)
+            } message: {
+                Text("Confirm on your Mac to re-enable Face ID or Touch ID.")
+            } actions: {
+                KitBannerButton(title: "Cancel") {
+                    Task { await store.cancelBiometricReconfirm() }
+                }
+            }
+            .accessibilityIdentifier("workspace.biometricReconfirmWaiting")
+        } else {
+            biometricAwareStatusBanner(
+                store.biometricReconfirmState.noticeMessage,
+                systemImage: store.biometricReconfirmState.isFailureNotice
+                    ? "exclamationmark.triangle.fill" : "checkmark.circle.fill",
+                tint: store.biometricReconfirmState.isFailureNotice ? .caution : .blue,
+                offersReconfirm: store.biometricReconfirmState.isFailureNotice && store.canOfferBiometricReconfirm,
+                onDismiss: store.dismissBiometricReconfirmNotice
+            )
+        }
+    }
+
+    @ViewBuilder
+    func biometricAwareStatusBanner(
+        _ message: LocalizedStringResource?,
+        systemImage: String,
+        tint: KitTint = .blue,
+        offersReconfirm: Bool,
+        onDismiss: @escaping () -> Void
+    ) -> some View {
+        if let message {
+            KitBanner {
+                KitBannerSymbol(systemImage: systemImage, tint: tint)
+            } message: {
+                Text(message)
+            } actions: {
+                if offersReconfirm {
+                    KitBannerButton(title: "Confirm on Mac") {
+                        Task { _ = await store.requestBiometricReconfirm() }
+                    }
+                    .accessibilityIdentifier("workspace.confirmBiometricsOnMac")
+                }
                 KitBannerButton(title: "Dismiss", action: onDismiss)
             }
         }
