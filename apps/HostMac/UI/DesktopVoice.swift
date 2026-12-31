@@ -262,7 +262,7 @@ struct DesktopMicButton: View {
                     .gesture(DragGesture(minimumDistance: 0).onChanged { _ in
                         guard !held else { return }
                         held = true
-                        desktop.beginVoice(on: mac)
+                        press()
                     }.onEnded { _ in
                         held = false
                         Task { await desktop.draft.stop() }
@@ -270,16 +270,10 @@ struct DesktopMicButton: View {
                     .help("Hold to talk")
                     .accessibilityLabel("Hold to talk")
                     .accessibilityAddTraits(.isButton)
-                    .accessibilityAction {
-                        if desktop.draft.isRecording {
-                            Task { await desktop.draft.stop() }
-                        } else {
-                            desktop.beginVoice(on: mac)
-                        }
-                    }
+                    .accessibilityAction { press() }
             } else if mac.ask.services.preferences.listening == .conversation {
                 Button {
-                    desktop.toggleTalk(on: mac)
+                    press()
                 } label: {
                     Image(systemName: desktop.talk.isOn ? "mic.slash.fill" : "mic.fill").frame(width: 28, height: 32)
                         .foregroundStyle(desktop.talk.isOn ? KitTone.cobalt.color : .primary)
@@ -289,7 +283,7 @@ struct DesktopMicButton: View {
                 .accessibilityLabel(desktop.talk.isOn ? "Stop listening" : "Talk")
             } else {
                 Button {
-                    desktop.beginVoice(on: mac)
+                    press()
                 } label: {
                     Image(systemName: "mic.fill").frame(width: 28, height: 32)
                 }
@@ -299,6 +293,10 @@ struct DesktopMicButton: View {
             }
         }
         .accessibilityIdentifier("desktopAsk.dictate")
+    }
+
+    private func press() {
+        Task { await desktop.pressMicrophone(on: mac) }
     }
 }
 
@@ -320,18 +318,7 @@ struct DesktopVoiceControls: View {
             .accessibilityIdentifier("desktopAsk.muteCommands")
         } else if desktop.canPause || desktop.isPaused {
             Button {
-                let options = mac.ask.services.preferences
-                let input = MacAudioInput(
-                    uid: options.input,
-                    echo: options.echo,
-                    hints: phrases.vocabulary,
-                    captureAudio: mac.ask.services.voiceprint.isEnabled
-                )
-                desktop.listenForCommands(
-                    on: mac,
-                    using: options.speech.backend(input, reviewCommands: phrases),
-                    audio: input
-                )
+                desktop.beginCommands(on: mac)
             } label: {
                 Label(listener.problem == nil ? "Voice controls" : "Try mic again", systemImage: "mic")
                     .font(.callout)

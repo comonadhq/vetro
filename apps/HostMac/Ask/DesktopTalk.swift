@@ -13,7 +13,10 @@ final class DesktopTalk {
         case approveByHand
         case question(FollowUp.Question)
         case missed(String)
-        case unavailable
+        case blocked(DesktopTarget.Block)
+        case ready
+        case toolWaits
+        case afterStep
         case notByHand
         case noPicture
 
@@ -22,9 +25,28 @@ final class DesktopTalk {
             case .approveByHand: "A voice cannot approve. Click the copper button or press ⌃⇧↩."
             case let .question(question): question.text
             case let .missed(reason): reason
-            case .unavailable: "Bring a window to the front that Vetro can use."
+            case let .blocked(block): block.text
+            case .ready: "Ready."
+            case .toolWaits: "A connected tool waits for your answer. Answer it first, then talk."
+            case .afterStep: "Vetro listens again after this step."
             case .noPicture: "macOS gave Vetro no picture of this window."
             case .notByHand: "Another program sent that click. Use the mouse, the trackpad or the keyboard of this Mac."
+            }
+        }
+
+        var ways: [DesktopWayOut] {
+            switch self {
+            case let .blocked(block): block.way.map { [$0] } ?? []
+            case .ready: [.talk("Talk")]
+            case .approveByHand, .question, .missed, .notByHand, .noPicture, .toolWaits, .afterStep: []
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .approveByHand: "hand.tap"
+            case .ready: "checkmark.circle"
+            case .question, .missed, .notByHand, .noPicture, .blocked, .toolWaits, .afterStep: "exclamationmark.bubble"
             }
         }
     }
@@ -139,6 +161,7 @@ final class DesktopTalk {
     var doubleEscape = DoubleEscapeGuard()
     var quietLimit = Conversation.longestPause
     var isOn = false
+    @ObservationIgnored var earFront: FrontApp?
     var isSpoken = false
     var isFromVoice = false
     var isSpeakerVerified = false

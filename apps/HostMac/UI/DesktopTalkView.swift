@@ -38,7 +38,7 @@ struct DesktopStageStrip: View {
 
     private var active: Part? {
         switch stage {
-        case .off, .speaking, .starting: nil
+        case .off, .speaking, .starting, .held: nil
         case .listening, .hearing: .listen
         case .thinking: .think
         case .review: .review
@@ -70,6 +70,7 @@ extension DesktopTalk.Stage {
         switch self {
         case .off: "Microphone off"
         case .starting: "Starting the microphone"
+        case .held: "Waiting for a window that Vetro can use"
         case .listening: "Listening"
         case .hearing: "Hearing you"
         case .thinking: "Looking for the step"
@@ -98,11 +99,7 @@ struct DesktopTalkView: View {
             if talk.notice == .noPicture {
                 AskScreenNotice(mac: mac, line: mac.askNoPictureLine)
             } else if let notice = talk.notice {
-                Label(notice.text, systemImage: notice == .approveByHand ? "hand.tap" : "exclamationmark.bubble")
-                    .font(.callout.weight(.medium))
-                    .foregroundStyle(palette.textCaution.color)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("desktopAsk.notice")
+                DesktopNoticeRow(mac: mac, desktop: desktop, notice: notice)
             }
             if talk.isOn, desktop.phase == .idle, shown.isEmpty { DesktopTalkIdeas(mac: mac, desktop: desktop) }
         }
@@ -149,6 +146,7 @@ struct DesktopTalkLine: View {
         if let message = desktop.audioInput?.silentMessage { return message }
         return switch desktop.stage {
         case .starting, .off: "Starting the microphone…"
+        case .held: "Vetro listens again in a window that it can use."
         case .speaking: "Speaking. Say “stop” or a new request."
         case .thinking: "One moment…"
         case .acting: "Doing the step. Say “stop” to end after it."

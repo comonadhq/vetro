@@ -1,0 +1,68 @@
+import AccessibilityReader
+import CoreProtocol
+import Foundation
+
+extension DesktopAsk {
+    private static let longestReturn = Duration.seconds(1)
+
+    func pressMicrophone(on mac: HostSessionController) async {
+        if isListening { return await closeMicrophone() }
+        if target(on: mac) == .blocked(.noWindow) { await returnToLastApp(on: mac) }
+        switch target(on: mac) {
+        case let .blocked(block): talk.notice = .blocked(block)
+        case .ready where mac.ask.services.link.isPending: talk.notice = .toolWaits
+        case .ready: openMicrophone(on: mac)
+        }
+    }
+
+    private func openMicrophone(on mac: HostSessionController) {
+        talk.notice = nil
+        if mac.ask.services.preferences.listening == .conversation {
+            beginTalk(on: mac)
+        } else if phase == .idle {
+            beginVoice(on: mac)
+        } else if canPause || isPaused {
+            beginCommands(on: mac)
+        } else {
+            talk.notice = .afterStep
+        }
+    }
+
+    private func closeMicrophone() async {
+        if draft.isRecording { return await draft.stop() }
+        commands.clear()
+        endTalk()
+        if case .blocked = talk.notice { talk.notice = nil }
+    }
+
+    private func returnToLastApp(on mac: HostSessionController) async {
+        let own = ProcessInfo.processInfo.processIdentifier
+        guard mac.frontmostAppObserver.frontmostProcessID == own,
+              let last = NextApp.choice(after: own, among: mac.fieldLeave.appSwitch.openApps()) else { return }
+        await mac.fieldLeave.appSwitch.bringToFront(last.processID)
+        let end = ContinuousClock.now + Self.longestReturn
+        while target(on: mac) == .blocked(.noWindow), end > .now {
+            guard await (try? Task.sleep(for: .milliseconds(40))) != nil else { return }
+        }
+    }
+
+    func followTarget(on mac: HostSessionController) {
+        guard case .blocked = talk.notice, !talk.isOn else { return }
+        switch target(on: mac) {
+        case let .blocked(block): talk.notice = .blocked(block)
+        case .ready: talk.notice = words.isEmpty ? .ready : nil
+        }
+    }
+
+    func hasLeftEar(on mac: HostSessionController) -> Bool {
+        if let process = mac.frontmostAppObserver.frontmostProcessID,
+           process == talk.earFront?.processID { return false }
+        return availableTarget(on: mac) != talk.earFront
+    }
+
+    func dropWords() {
+        talk.ear.cancel()
+        talk.ear.text = ""
+        talk.heard = ""
+    }
+}

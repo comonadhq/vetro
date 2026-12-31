@@ -14,11 +14,8 @@ extension DesktopAsk {
         if !(talk.ear.text + talk.ear.partial).isEmpty { return .hearing }
         if awaitsApproval { return .review }
         guard talk.isOn else { return .off }
+        if case .blocked = talk.notice { return .held }
         return talk.ear.phase == .listening ? .listening : .starting
-    }
-
-    func toggleTalk(on mac: HostSessionController) {
-        if talk.isOn { endTalk() } else { beginTalk(on: mac) }
     }
 
     func beginTalk(
@@ -76,6 +73,7 @@ extension DesktopAsk {
         let isTyping = phase == .idle && !words.isEmpty
         if talk.ear.isRecording {
             if isTyping, talk.heard.isEmpty { return talk.ear.cancel() }
+            if hasLeftEar(on: mac) { return dropWords() }
             await tendEar(on: mac)
         } else if replacement == nil, !mac.ask.services.link.isPending, !isTyping {
             await openEar(on: mac, using: input)
@@ -125,11 +123,14 @@ extension DesktopAsk {
     private func openEar(
         on mac: HostSessionController, using input: (@MainActor (MacAudioInput) -> any DictationInput)?
     ) async {
-        guard let front = availableTarget(on: mac) else {
-            talk.notice = .unavailable
+        let front: FrontApp
+        switch target(on: mac) {
+        case let .ready(app): front = app
+        case let .blocked(block):
+            talk.notice = .blocked(block)
             return
         }
-        if talk.notice == .unavailable { talk.notice = nil }
+        if case .blocked = talk.notice { talk.notice = nil }
         let options = mac.ask.services.preferences
         let names = options.hearNames ? await controlNames(in: front, on: mac) : []
         guard talk.isOn, !talk.ear.isRecording, availableTarget(on: mac) == front else { return }
@@ -138,6 +139,7 @@ extension DesktopAsk {
         talk.ear.text = ""
         talk.heard = ""
         talk.suppressedEchoReply = nil
+        talk.earFront = front
         talk.ear.start(
             with: input?(audio) ?? options.speech.backend(audio),
             locale: options.locale,

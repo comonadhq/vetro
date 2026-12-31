@@ -32,6 +32,13 @@ final class DesktopBar {
         }
     }
 
+    enum Page: Int, Identifiable {
+        case voice = 0, appAccess = 2
+
+        var id: Self { self }
+    }
+
+    var page: Page?
     var folded = false
     var isVisible = false
     var options = false
@@ -239,7 +246,7 @@ struct DesktopCommandBar: View {
         }
     }
 
-    private var canRun: Bool { desktop.canStart && target != nil }
+    private var canRun: Bool { desktop.canStart }
 
     private var prompt: String {
         switch desktop.mode {
@@ -255,7 +262,7 @@ struct DesktopCommandBar: View {
     private var controls: some View {
         HStack(spacing: 6) {
             if !desktop.draft.isRecording || mac.ask.services.preferences.listening == .hold {
-                DesktopMicButton(mac: mac, desktop: desktop).disabled(target == nil)
+                DesktopMicButton(mac: mac, desktop: desktop)
             }
             if !desktop.draft.isRecording {
                 Button(action: run) {

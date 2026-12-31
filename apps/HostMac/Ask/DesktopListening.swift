@@ -7,7 +7,7 @@ import Foundation
 
 extension DesktopTalk {
     enum Stage: Equatable {
-        case off, starting, listening, hearing, thinking, review, acting, speaking
+        case off, starting, held, listening, hearing, thinking, review, acting, speaking
     }
 }
 
@@ -26,6 +26,18 @@ extension DesktopAsk {
         )
         audioInput = input
         dictate(on: mac, using: options.speech.backend(input))
+    }
+
+    func beginCommands(on mac: HostSessionController) {
+        let options = mac.ask.services.preferences
+        let phrases = DesktopVoiceCommands(options.locale)
+        let input = MacAudioInput(
+            uid: options.input,
+            echo: options.echo,
+            hints: phrases.vocabulary,
+            captureAudio: mac.ask.services.voiceprint.isEnabled
+        )
+        listenForCommands(on: mac, using: options.speech.backend(input, reviewCommands: phrases), audio: input)
     }
 
     func transcribe(_ words: String, final: Bool) -> String {

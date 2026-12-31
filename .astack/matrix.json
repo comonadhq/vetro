@@ -693,6 +693,7 @@
     "apps/HostMacTests/AskScreenTests.swift",
     "apps/HostMacTests/DesktopButtonLabelsTests.swift",
     "apps/HostMacTests/DesktopOpenMicrophoneTests.swift",
+    "apps/HostMacTests/DesktopTargetTests.swift",
     "apps/HostMacTests/HostSetupLookTests.swift"
   ],
   "links": [
@@ -5486,6 +5487,15 @@
       "controls": [
         "desktop-mic-lock",
         "desktop-mic-calibration"
+      ]
+    },
+    {
+      "criterion": "TALK-10",
+      "controls": [
+        "desktop-target-reason",
+        "desktop-target-follows",
+        "desktop-target-off",
+        "desktop-target-return"
       ]
     },
     {

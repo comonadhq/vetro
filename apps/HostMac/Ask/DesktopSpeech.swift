@@ -26,10 +26,12 @@ final class DesktopSpeech {
     private(set) var saved: Int64
     private(set) var progress: Int?
     private(set) var failure: String?
+    @ObservationIgnored var openInput: (@MainActor (MacAudioInput) -> any DictationInput)?
     var busy: Bool { transfer != nil }
 
     init(_ defaults: UserDefaults?) {
         self.defaults = defaults
+        if defaults == nil { openInput = { _ in NoDictationInput() } }
         let available = defaults != nil && model.asset.installed
         installed = available
         hasFile = defaults != nil && model.asset.exists
@@ -46,7 +48,8 @@ final class DesktopSpeech {
     }
 
     func backend(_ input: MacAudioInput, reviewCommands: DesktopVoiceCommands? = nil) -> any DictationInput {
-        switch selected {
+        if let openInput { return openInput(input) }
+        return switch selected {
         case .apple: SpeechAnalyzerDictationBackend(microphone: input)
         case .whisper: DesktopSpeechInput(model: model, microphone: input, commands: reviewCommands)
         }
@@ -182,6 +185,16 @@ final class DesktopLanguageSetup {
         transfer?.cancel()
         transfer = nil
         if case let .downloading(name, _) = status { status = .missing(name) }
+    }
+}
+
+private struct NoDictationInput: DictationInput {
+    func requestMicrophonePermission() async -> DictationPermissionStatus { .microphoneDenied }
+
+    func startSession(
+        locale _: Locale, isStillAuthorized _: @escaping @MainActor @Sendable () -> Bool
+    ) async throws(DictationBackendError) -> any DictationTranscribingSession {
+        throw .permissionDenied
     }
 }
 

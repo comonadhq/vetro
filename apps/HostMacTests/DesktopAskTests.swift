@@ -3,6 +3,7 @@ import AskEngine
 import CoreProtocol
 import CryptoNoise
 import Foundation
+import InputEngine
 import NetworkAdapters
 import SwiftUI
 import Testing
@@ -28,6 +29,7 @@ struct DesktopAskTests {
         windowServices: HostWindowServices = HostWindowServices(),
         labels: DesktopButtonLabels = .unavailable,
         screenGranted: Bool = true,
+        access: any AccessibilityPermissionChecking = StubAccessibilityChecker(trusted: true),
         applications: DesktopApplications = .init(
             running: { [] }, activate: { _, _ in false }, isFrontmost: { _ in true }
         )
@@ -41,7 +43,7 @@ struct DesktopAskTests {
             hostStaticKey: NoisePrivateKey(),
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
-            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            accessibilityChecker: access,
             screenRecordingChecker: StubScreenRecordingChecker(granted: screenGranted),
             tailnetSettings: .inMemory(),
             productivityServices: HostProductivityServices(

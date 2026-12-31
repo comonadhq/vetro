@@ -44,6 +44,23 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 
 `UnaskedStep.swift` in `Sources/AskEngine` holds the rule for controls and menus. `DesktopApproval.swift` holds the rule for the other steps.
 
+## Where Vetro listens
+
+`DesktopTarget` is one sum. It is ready with one app, or it is blocked with one reason. The bar, the card and the microphone read this one value.
+
+| In front or on | The card says | Button |
+|---|---|---|
+| A terminal, System Settings or a password app | Vetro does not work in that app. Click another window, then talk | None |
+| An app of the list **Excluded apps** | You told Vetro to skip it | **Change…** |
+| Accessibility is off, or off for this app | What Vetro needs | **Open Settings** |
+| View-Only | View-Only is on, so Vetro changes nothing on this Mac | **Change…** |
+| A password field or a locked Mac | Voice is off, and why | None |
+
+- The microphone button is never grey without a reason. While the microphone is on, a click always turns it off.
+- When Vetro itself is in front, a click brings the last usable app forward and listens there. With no such app, the card asks for a click on a window.
+- The reason follows the window in front. When the window becomes usable, the card says “Ready.” with the button **Talk**. The microphone stays closed until that click.
+- `ProtectedApps` stays as it is. No request runs in a protected app (ADR 0022 D4).
+
 ## Follow-ups
 
 | You say | Vetro does |
@@ -143,6 +160,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 - Given **Destructive steps only**, then a known step runs with no approval, and each other step waits for the hand [criterion:TALK-7].
 - Given a phone or a connected tool, then each step waits for its approval in both choices [criterion:TALK-8].
 - Given a lock, a password field or a Session, then each microphone of Vetro on this Mac closes in one second, also when nobody speaks. A calibration line ends after 10 seconds, and Stop always works [criterion:TALK-9].
+- Given a click on the microphone in a place where Vetro cannot listen, then no microphone opens, and the card says the reason. It has one button when a person can change the reason in Vetro or in macOS [criterion:TALK-10].
 
 ## Controls
 
@@ -170,6 +188,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-7 | `desktop-approval-hand`, `desktop-approval-choice`, `desktop-approval-draft`, `desktop-approval-consent`, `desktop-approval-guess` | `apps/HostMacTests/DesktopTrustTests.swift` |
 | TALK-8 | `desktop-approval-tool`, `desktop-approval-phone` | `apps/HostMacTests/DesktopTrustTests.swift` |
 | TALK-9 | `desktop-mic-lock`, `desktop-mic-calibration` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
+| TALK-10 | `desktop-target-reason`, `desktop-target-follows`, `desktop-target-off`, `desktop-target-return` | `apps/HostMacTests/DesktopTargetTests.swift` |
 
 ## Measurements
 

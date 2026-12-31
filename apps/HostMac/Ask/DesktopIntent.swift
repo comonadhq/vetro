@@ -252,21 +252,13 @@ extension DesktopAsk {
             mac.ask.services.calibration.cancel()
         }
         let front = availableTarget(on: mac)
+        followTarget(on: mac)
         if !isBusy, !canEdit, remaining.isEmpty {
             if draftFront != nil, draftFront != front || front == nil {
                 draft.clear()
             }
             draftFront = front
         }
-        return front
-    }
-
-    func availableTarget(on mac: HostSessionController) -> FrontApp? {
-        guard mac.ask.isOn, mac.activeSessionID == nil, mac.currentInputBlock == nil,
-              let front = mac.frontmostAppObserver.frontApp(), front.canAsk,
-              mac.ask.services.preferences.permits(front.app.bundleID.value),
-              mac.accessibilityChecker.isAccessibilityTrusted(),
-              mac.accessibilityChecker.canControl(.app(bundleID: front.app.bundleID.value)) else { return nil }
         return front
     }
 }
