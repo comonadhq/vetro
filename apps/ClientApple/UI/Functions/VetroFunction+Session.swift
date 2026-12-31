@@ -58,7 +58,7 @@ extension VetroFunction {
         place: .controls,
         title: "Commands",
         sentence: "Finds and runs a menu command of the Mac app.",
-        glyph: KitRowGlyph(systemImage: "command", tint: .red),
+        glyph: KitRowGlyph(systemImage: "command", tint: .purple),
         words: ["Search Commands"]
     )
     static let keepAsKey = VetroFunction(
