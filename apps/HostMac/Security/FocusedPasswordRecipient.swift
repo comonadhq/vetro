@@ -113,12 +113,39 @@ struct PasswordFillRuntimeGates: Equatable, Sendable {
     let openMacPrompt: OpenMacPrompt?
     let focusedRecipient: FocusedPasswordRecipient?
     let isPeerPaired: Bool
+    let sharedWindowOwnerPID: Int32?
+
+    init(
+        isViewOnly: Bool,
+        isAccessibilityTrusted: Bool,
+        isCaptureSuppressed: Bool,
+        isScreenLockedForInput: Bool,
+        unlockSessionState: HostUnlockSessionState,
+        isSecureEventInputEnabled: Bool,
+        openMacPrompt: OpenMacPrompt?,
+        focusedRecipient: FocusedPasswordRecipient?,
+        isPeerPaired: Bool,
+        sharedWindowOwnerPID: Int32? = nil
+    ) {
+        self.isViewOnly = isViewOnly
+        self.isAccessibilityTrusted = isAccessibilityTrusted
+        self.isCaptureSuppressed = isCaptureSuppressed
+        self.isScreenLockedForInput = isScreenLockedForInput
+        self.unlockSessionState = unlockSessionState
+        self.isSecureEventInputEnabled = isSecureEventInputEnabled
+        self.openMacPrompt = openMacPrompt
+        self.focusedRecipient = focusedRecipient
+        self.isPeerPaired = isPeerPaired
+        self.sharedWindowOwnerPID = sharedWindowOwnerPID
+    }
 
     var isUnlockedSecureInputReady: Bool {
-        !isScreenLockedForInput
+        !isCaptureSuppressed
+            && !isScreenLockedForInput
             && unlockSessionState.isUnlockedOnActiveConsole
             && isSecureEventInputEnabled
             && openMacPrompt?.prompt.isPermissionPrompt != true
+            && (sharedWindowOwnerPID == nil || focusedRecipient?.processID == sharedWindowOwnerPID)
     }
 }
 

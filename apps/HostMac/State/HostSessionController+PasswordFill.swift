@@ -180,12 +180,28 @@ extension HostSessionController {
         return active.alertID
     }
 
+    private var sharedWindowOwnerPIDForPasswordFill: Int32? {
+        if case let .window(shown) = activeSurfaceOutcome?.surface {
+            return shown.identity.ownerPID
+        }
+        return nil
+    }
+
     private func isUnlockedSecureInputReadyForPasswordFill() -> Bool {
-        guard !power.powerControlPort.isScreenLockedForInput(),
+        guard !surfaceState.isCaptureSuppressedByUserStop,
+              !isScreenRecordingUnavailable,
+              hasReadySurface,
+              !power.powerControlPort.isScreenLockedForInput(),
               power.powerControlPort.unlockSessionState().isUnlockedOnActiveConsole,
               power.powerControlPort.isSecureEventInputEnabled()
         else {
             return false
+        }
+        if let sharedOwnerPID = sharedWindowOwnerPIDForPasswordFill {
+            let focusedPID = currentFocusedPasswordRecipient()?.processID ?? frontmostAppObserver.frontmostProcessID
+            guard focusedPID == sharedOwnerPID else {
+                return false
+            }
         }
         return macPromptFinder.openPrompt()?.prompt.isPermissionPrompt != true
     }
@@ -316,13 +332,16 @@ extension HostSessionController {
         return PasswordFillRuntimeGates(
             isViewOnly: isViewOnly || isForcedViewOnly || isRemoteInputPausedForLocalConfirmation,
             isAccessibilityTrusted: accessibilityTrusted ?? canControlAllMacApps,
-            isCaptureSuppressed: surfaceState.isCaptureSuppressedByUserStop,
+            isCaptureSuppressed: surfaceState.isCaptureSuppressedByUserStop
+                || isScreenRecordingUnavailable
+                || !hasReadySurface,
             isScreenLockedForInput: locked,
             unlockSessionState: power.powerControlPort.unlockSessionState(),
             isSecureEventInputEnabled: power.powerControlPort.isSecureEventInputEnabled(),
             openMacPrompt: openPrompt,
             focusedRecipient: currentFocusedPasswordRecipient(),
-            isPeerPaired: isPeerPaired
+            isPeerPaired: isPeerPaired,
+            sharedWindowOwnerPID: sharedWindowOwnerPIDForPasswordFill
         )
     }
 

@@ -1,3 +1,4 @@
+import CapturePipeline
 import CoreProtocol
 import CryptoNoise
 import Foundation
@@ -227,6 +228,68 @@ extension HostPasswordFillTests {
             return false
         }
         #expect(!leaked)
+    }
+
+    @Test("Password fill and text focus respect Screen Recording availability and single-window isolation")
+    func passwordFillAndTextFocusRespectScreenRecordingAndWindowIsolation() async throws {
+        let sharedWindow = try AdvertisedWindowEntry(
+            descriptor: WindowDescriptor(
+                identity: WindowIdentity(windowID: 42, ownerPID: 42, catalogRevision: 1),
+                title: "Notes",
+                applicationName: "Notes",
+                bundleID: "com.apple.Notes",
+                availability: .visible
+            ),
+            windowFrameGlobalPoints: SurfaceRect(x: 0, y: 0, width: 640, height: 400),
+            scaleFactor: 2
+        )
+        let observer = FakeFrontmostAppObserver()
+        observer.frontmostProcessID = 99
+        let recipientBox = MutableRecipientBox(FocusedPasswordRecipient(
+            processID: 99,
+            window: .synthetic("foreign-win"),
+            field: .synthetic("foreign-field")
+        ))
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            windows: [sharedWindow],
+            productivityServices: HostProductivityServices(frontmostAppObserver: observer)
+        )
+        defer { Task { await harness.stop() } }
+        harness.controller.focusedPasswordRecipientReader = { recipientBox.current }
+        _ = try await harness.awaitNextSurfaceOutcome()
+        try await harness.controller.enableRemoteUnlock(password: "Window-Bound-42!", enablePromptFill: true)
+
+        try await harness.send(.listWindows(requestID: UUID()))
+        _ = try await harness.awaitMessage { message -> [WindowDescriptor]? in
+            if case let .windowList(_, _, windows) = message { windows } else { nil }
+        }
+        _ = try await harness.requestSurface { .focusWindow(requestID: $0, identity: sharedWindow.descriptor.identity) }
+        harness.powerPort.setSecureEventInputEnabled(true)
+
+        #expect(try await requestPromptFillRefusal(requestID: UUID(), target: .secureField, on: harness) ==
+            .refusedNotReady)
+
+        try harness.controller.textFocusMayHaveChanged(
+            sessionID: #require(harness.controller.activeSessionID),
+            on: #require(harness.controller.sessionArbiter)
+        )
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(harness.controller.productivity.textFocus.sent == nil)
+
+        recipientBox.set(FocusedPasswordRecipient(
+            processID: 42,
+            window: .synthetic("notes-win"),
+            field: .synthetic("notes-field")
+        ))
+        harness.controller.surfaceState.activeOutcome = try SurfaceOutcome(
+            requestID: nil,
+            surfaceRevision: 0,
+            surface: .unavailable(.screenRecordingDenied)
+        )
+        #expect(try await requestPromptFillRefusal(requestID: UUID(), target: .secureField, on: harness) ==
+            .refusedViewOnly)
     }
 
     private func awaitPromptBeforePasswordFillState(on harness: BiometricUnlockTestHarness) async throws -> Bool {

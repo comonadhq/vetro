@@ -165,7 +165,7 @@ extension HostSessionController {
                     return
                 }
                 await publishInputBlockIfChanged(sessionID: sessionID, on: host)
-                await send(synthesizedSecureTextFocus(), sessionID: sessionID, on: host)
+                await send(synthesizedSecureTextFocus(on: surface), sessionID: sessionID, on: host)
                 return
             }
             if let processID = productivity.textFocus.watchedProcessID {
@@ -276,15 +276,23 @@ extension HostSessionController {
             )
         case .noField:
             if supportsPasswordFocus, isUnlockedSecureInput {
-                return synthesizedSecureTextFocus()
+                return synthesizedSecureTextFocus(on: surface)
             }
             productivity.textFocus.clearField()
             return nil
         }
     }
 
-    private func synthesizedSecureTextFocus() -> TextFocus {
-        TextFocus(
+    private func synthesizedSecureTextFocus(on surface: InputSurfaceState) -> TextFocus? {
+        if case let .ready(geometry) = surface, case .window = geometry {
+            guard let processID = productivity.textFocus.watchedProcessID,
+                  geometry.shows(windowOf: processID, at: nil)
+            else {
+                productivity.textFocus.clearField()
+                return nil
+            }
+        }
+        return TextFocus(
             field: productivity.textFocus.syntheticSecureNumber(),
             isOneLine: true,
             hasSelection: false,
