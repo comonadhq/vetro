@@ -34,7 +34,7 @@ extension PairedHostRecord: Codable {
         let encodedBinding = try container.decodeIfPresent(String.self, forKey: .biometricBinding)
         let legacyState = try container.decodeIfPresent(Data.self, forKey: .biometricState)
         let biometricBinding: PairingBiometricBinding = if encodedBinding == Self.currentSetTokenEncoding {
-            .currentSetToken
+            .currentSetToken(stateHash: legacyState)
         } else if let legacyState {
             .legacyStateHash(legacyState)
         } else {
@@ -72,8 +72,9 @@ extension PairedHostRecord: Codable {
             break
         case let .legacyStateHash(data):
             try container.encode(data, forKey: .biometricState)
-        case .currentSetToken:
+        case let .currentSetToken(stateHash):
             try container.encode(Self.currentSetTokenEncoding, forKey: .biometricBinding)
+            try container.encodeIfPresent(stateHash, forKey: .biometricState)
         }
         if !addressTimes.isEmpty {
             try container.encode(addressTimes, forKey: .addressTimes)

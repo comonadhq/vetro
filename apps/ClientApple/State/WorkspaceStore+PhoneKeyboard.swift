@@ -47,11 +47,17 @@ protocol PhonePasswordTextInput: AnyObject {
     func resignAsFirstResponder() -> Bool
 }
 
+enum PhoneTypingKind: Equatable, Sendable {
+    case idle
+    case text
+    case password
+}
+
 struct PhoneTypingRuntime {
     weak var input: (any PhoneTextInput)?
     weak var passwordInput: (any PhonePasswordTextInput)?
     var onPasswordResponderMounted: (() -> Void)?
-    var isTyping = false
+    var typingKind: PhoneTypingKind = .idle
 }
 
 extension WorkspaceStore {
@@ -217,7 +223,7 @@ extension WorkspaceStore {
     }
 
     func finishPhoneText() {
-        if !phoneTyping.isTyping {
+        if phoneTyping.typingKind == .idle {
             phoneTyping.input?.finish()
         }
     }
@@ -230,8 +236,8 @@ extension WorkspaceStore {
         if !isResponderFocused, phoneTyping.passwordInput?.isFirstResponder == true {
             isResponderFocused = true
         }
-        phoneTyping.isTyping = true
-        defer { phoneTyping.isTyping = false }
+        phoneTyping.typingKind = .password
+        defer { phoneTyping.typingKind = .idle }
         var sentSecret = false
         var sentAny = false
         for effect in effects {
@@ -264,8 +270,8 @@ extension WorkspaceStore {
             showInputBlockNotice()
             return false
         }
-        phoneTyping.isTyping = true
-        defer { phoneTyping.isTyping = false }
+        phoneTyping.typingKind = .text
+        defer { phoneTyping.typingKind = .idle }
         var rest = replacingCompletion(effects, isReplacement: isReplacement)[...]
         while let effect = rest.popFirst() {
             switch effect {
@@ -323,7 +329,7 @@ extension WorkspaceStore {
         }
     }
 
-    private var allowsTransientAutoFillDelivery: Bool {
+    var allowsTransientAutoFillDelivery: Bool {
         !isWorkspaceFocused
             && faceIDLockController.sceneState == .inactive
             && !faceIDLockController.shouldBlockVideoFrames

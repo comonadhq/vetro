@@ -74,8 +74,12 @@ final class MacUnlockBiometricAuthenticator {
         binding: PairingBiometricBinding,
         reason: String
     ) async -> PairingBiometricCheckOutcome {
-        if binding == .currentSetToken, let hostPublicKeyHex, let tokenStore {
-            return await tokenStore.verifyFreshToken(forHostPublicKeyHex: hostPublicKeyHex, reason: reason)
+        if binding.isCurrentSetToken, let hostPublicKeyHex, let tokenStore {
+            let outcome = await tokenStore.verifyFreshToken(forHostPublicKeyHex: hostPublicKeyHex, reason: reason)
+            if outcome == .biometricsChanged {
+                tokenStore.deleteToken(forHostPublicKeyHex: hostPublicKeyHex)
+            }
+            return outcome
         }
         return await PairingBiometricCheckOutcome(evaluateBiometrics(reason))
     }

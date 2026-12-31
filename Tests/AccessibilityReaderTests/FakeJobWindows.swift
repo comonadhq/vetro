@@ -61,6 +61,7 @@ final class FakeJobWindows: AccessibilityPort {
         var failure: AccessibilityFailure?
         var pressFailure: AccessibilityFailure?
         var frames: [AccessibilityElement: CGRect] = [:]
+        var elementPIDs: [AccessibilityElement: Int32] = [:]
         var identifiers: [AccessibilityElement: String] = [:]
         var descriptions: [AccessibilityElement: String] = [:]
         var axHelps: [AccessibilityElement: String] = [:]
@@ -101,6 +102,10 @@ final class FakeJobWindows: AccessibilityPort {
 
     var pressed: [String] {
         state.withLock { $0.pressed }
+    }
+
+    func processID(of element: AccessibilityElement) -> Int32? {
+        state.withLock { $0.elementPIDs[element] ?? Self.processID }
     }
 
     func pageAccess(in _: FrontApp) -> PageAccess? {

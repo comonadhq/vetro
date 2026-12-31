@@ -217,6 +217,33 @@ struct VirtualKeyboardTests {
             #expect(keyboard.closeCount == 1)
         #endif
     }
+
+    @Test("Secure unicode keystroke tracks held state across pacing and clears stale held scancodes")
+    func secureUnicodeKeystrokeUpdatesTracker() throws {
+        #if os(macOS)
+            let keyboard = RecordedKeyboardPort()
+            let map = ASCIICapableLayoutMap(entries: [
+                "b": ASCIICapableKeystroke(hidUsage: 0x05, hidModifiers: 0)
+            ])
+            let sawHeldDuringPacing = Mutex(false)
+            let injectorBox = Mutex<CGEventInjector?>(nil)
+            let injector = CGEventInjector(
+                virtualKeyboard: keyboard,
+                layoutMapProvider: { map },
+                keystrokePacing: {
+                    if !sawHeldDuringPacing.withLock(\.self), let current = injectorBox.withLock(\.self) {
+                        sawHeldDuringPacing.withLock { $0 = true }
+                        current.releaseVirtualInputs(closingVirtualKeyboard: false)
+                    }
+                }
+            )
+            injectorBox.withLock { $0 = injector }
+
+            try injector.inject(.unicodeText("b"), secureInputActive: true)
+            #expect(keyboard.reports.count == 3)
+            #expect(keyboard.reports[1] == KeyboardReport.encode(.neutral))
+        #endif
+    }
 }
 
 private struct StubAlwaysTrustedPermissions: AccessibilityPermissionChecking {

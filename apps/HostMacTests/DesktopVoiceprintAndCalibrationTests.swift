@@ -453,4 +453,40 @@ extension DesktopVoiceprintAndCalibrationTests {
         #expect(!desktop.remaining.isEmpty)
         #expect(!desktop.runsUnasked(on: mac))
     }
+
+    @Test("Voiceprint audio buffer purges prior owner audio after silence gap and ignored echo")
+    func voiceprintPurgesPriorOwnerAudioAfterSilenceGap() async throws {
+        suite.windows.show([.window("Letter", [.button("Preview").placed(x: 100, y: 100)])])
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        try await enrollAndEnable(mac.ask.services.voiceprint, on: mac)
+
+        let input = MacAudioInput(uid: "", echo: false, captureAudio: true)
+        let other = otherVoice()
+        try feedAudio(ownerVoice(), into: input)
+        try feedAudio([Float](repeating: 0, count: 14400), into: input)
+        try feedAudio(other, into: input)
+        let snapshot = input.snapshotSpeechSamples()
+        #expect(snapshot.samples.count == other.count)
+        let verdict = mac.ask.services.voiceprint.verifyUtterance(snapshot.samples, sampleRate: snapshot.sampleRate)
+        if case .unverified = verdict {} else { Issue.record("Expected unverified, got \(verdict)") }
+
+        desktop.audioInput = input
+        desktop.talk.recentSpeech = SpeechEchoFilter.RecentSpeech(
+            text: "Click Preview",
+            spokeAt: .now,
+            isSpeaking: true
+        )
+        try feedAudio(ownerVoice(), into: input)
+        await desktop.take(utterance: "Click Preview", on: mac, speakerVerified: true)
+        #expect(input.snapshotSpeechSamples().samples.isEmpty)
+        desktop.talk.recentSpeech = nil
+
+        desktop.waitingForWake = true
+        try feedAudio(ownerVoice(), into: input)
+        #expect(desktop.transcribe("hello world", final: true).isEmpty)
+        #expect(input.snapshotSpeechSamples().samples.isEmpty)
+    }
 }

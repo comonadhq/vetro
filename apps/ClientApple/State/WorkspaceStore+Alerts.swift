@@ -289,9 +289,10 @@ extension WorkspaceStore {
     private func performPendingPasswordPromptAction(_ action: AlertAction) {
         switch action {
         case .allow:
-            guard canOfferBiometricPasswordFill(for: .systemPrompt), isSceneActive else { return }
+            guard isSceneActive else { return }
             alerts.pendingAlertAction = nil
-            Task { _ = await requestBiometricPasswordFill(target: .systemPrompt) }
+            screenState.isMacPromptNoticeVisible = true
+            triggerSurfaceLaunchSheetDismissal(keepsPlanPage: false, keepsPhotos: true)
         case .deny:
             guard isEffectiveInputEnabled,
                   inputBlockReason == nil,

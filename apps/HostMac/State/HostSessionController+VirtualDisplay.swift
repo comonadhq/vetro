@@ -110,7 +110,7 @@ extension HostSessionController {
         sessionID: UUID
     ) async -> VirtualMutationPrecheck {
         guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return .superseded }
-        guard !isViewOnly, !isForcedViewOnly else { return .viewOnlyBlocked }
+        guard !isRemoteControlBlocked else { return .viewOnlyBlocked }
         guard accessibilityChecker.isAccessibilityTrusted() else { return .accessibilityLost }
         let priorSurface: VirtualDisplayRollbackTarget? = switch surfaceState.activeOutcome?.surface {
         case let .display(info):
@@ -233,7 +233,7 @@ extension HostSessionController {
         guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
             return .superseded
         }
-        if isViewOnly || isForcedViewOnly {
+        if isRemoteControlBlocked {
             return .viewOnlyBlocked
         }
         if !accessibilityChecker.isAccessibilityTrusted() {
@@ -248,7 +248,7 @@ extension HostSessionController {
                 check = .superseded
                 return
             }
-            if self.isViewOnly || self.isForcedViewOnly {
+            if self.isRemoteControlBlocked {
                 check = .viewOnlyBlocked
                 return
             }

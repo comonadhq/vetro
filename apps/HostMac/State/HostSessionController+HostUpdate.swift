@@ -26,7 +26,7 @@ extension HostSessionController {
             disarmAndCancelRemoteUpdate(forSession: nil)
             return
         }
-        guard !isViewOnly, !isForcedViewOnly else {
+        guard !isRemoteControlBlocked else {
             disarmAndCancelRemoteUpdate(forSession: sessionID, notifyReason: .viewOnlyDenied)
             return
         }

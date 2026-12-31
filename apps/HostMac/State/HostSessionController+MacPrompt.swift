@@ -123,7 +123,7 @@ extension HostSessionController {
 
     private func handleObservedMacPrompt(_ open: OpenMacPrompt) {
         guard canStartPromptNotification(for: open) else { return }
-        if open.prompt.supportsRemoteDialogAction {
+        if open.supportsRemoteDialogAction {
             startRemoteDialogPrompt(for: open)
         } else if open.prompt.supportsBiometricPasswordFill, !activeSessionWelcomeSent, alerts.canSend {
             startDisconnectedPasswordPrompt(for: open)
@@ -204,6 +204,7 @@ extension HostSessionController {
         case let .stopped(end):
             return end
         }
+        await inputEngine.releaseAllInputs(reason: .biometricUnlock)
         return await macPromptInspector.perform(decision, on: inspected) { [weak self] in
             guard let self else { return .stopped(.withdrawn) }
             return await self.liveMacPromptState(for: inspected.open, isInTime: isInTime)

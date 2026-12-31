@@ -18,6 +18,7 @@ struct ClientApprovals {
     var openID: UUID?
     var lastOpenedID: UUID?
     var answersFrom: ContinuousClock.Instant?
+    var stripAnswersFrom: ContinuousClock.Instant?
     var resultRest = TapRest()
     var problem: LocalizedStringResource?
     var canApprove = true
@@ -32,13 +33,14 @@ struct ClientApprovals {
 
 enum PairingBiometrics {
     case same
+    case needsTokenVerification
     case changed
     case unavailable
     case neverSaved
 
     var approvalRefusal: LocalizedStringResource? {
         switch self {
-        case .same:
+        case .same, .needsTokenVerification:
             nil
         case .changed:
             "Pair this Mac again to approve here. Vetro needs the Face ID or Touch ID of that pairing. You can deny."
@@ -54,13 +56,14 @@ extension WorkspaceStore {
             return .neverSaved
         }
         switch record.biometricBinding {
-        case .currentSetToken:
-            guard macUnlockAuthenticator.isBiometryAvailable else {
+        case let .currentSetToken(savedHash):
+            guard let current = macUnlockAuthenticator.biometricState() else {
                 return .unavailable
             }
-            return macUnlockAuthenticator.hasValidBiometricToken(forHostPublicKeyHex: record.publicKeyHex)
-                ? .same
-                : .changed
+            guard macUnlockAuthenticator.hasValidBiometricToken(forHostPublicKeyHex: record.publicKeyHex) else {
+                return .changed
+            }
+            return savedHash == current ? .same : .needsTokenVerification
         case let .legacyStateHash(paired):
             guard let current = macUnlockAuthenticator.biometricState() else {
                 return .unavailable
@@ -136,6 +139,10 @@ extension WorkspaceStore {
         approvals.answersFrom = now + ClientApprovals.settlingTime
     }
 
+    func approvalStripAppeared(at now: ContinuousClock.Instant = .now) {
+        approvals.stripAnswersFrom = now + ClientApprovals.settlingTime
+    }
+
     func approvalEndWasSeen(_ id: UUID) {
         if isApprovalPanelOpen {
             approvals.inbox.noteEndWasSeen(of: id)
@@ -169,9 +176,7 @@ extension WorkspaceStore {
     }
 
     func approveInline(_ id: UUID) {
-        guard approvalCard?.id == id,
-              approvalCard?.request.subject.isMacPrompt == true,
-              approvalCard?.phase == .asking,
+        guard takesInlineApprovalAnswer(for: id),
               isSceneActive,
               !macUnlockState.isInProgress,
               !passwordFillState.isInProgress,
@@ -193,10 +198,7 @@ extension WorkspaceStore {
     }
 
     func denyInline(_ id: UUID) async {
-        guard approvalCard?.id == id,
-              approvalCard?.request.subject.isMacPrompt == true,
-              approvalCard?.phase == .asking
-        else {
+        guard takesInlineApprovalAnswer(for: id) else {
             return
         }
         stopApprovalCheck()
@@ -205,9 +207,20 @@ extension WorkspaceStore {
 
     private func startApprovalExecution(for request: ApprovalRequest) {
         let id = request.id
-        if biometricDecisionForMacAction == .proceedWithoutPrompt || isAskCheckFresh(for: request) {
-            approvals.checkTask = Task { await sendApprovalAnswer(to: id, .approved) }
+        switch biometricDecisionForMacAction {
+        case let .refused(state):
+            approvals.inbox.returnToAsking(id)
+            approvals.problem = state.approvalRefusal
+            approvals.canApprove = false
             return
+        case .proceedWithoutPrompt:
+            sendTrustedApprovalAnswer(id)
+            return
+        case .requireFreshPrompt:
+            if isAskCheckFresh(for: request), pairingBiometrics == .same {
+                sendTrustedApprovalAnswer(id)
+                return
+            }
         }
         let lockGeneration = faceIDLockController.lockGeneration
         let hostPublicKeyHex = activeConnectedHostPublicKeyHex
@@ -224,9 +237,31 @@ extension WorkspaceStore {
             else {
                 return
             }
-            let isOwner = outcome == .authenticated && self.faceIDLockController.lockGeneration == lockGeneration
-            self.endApprovalPrompt(ownerApproved: isOwner)
+            if outcome == .authenticated {
+                await self.refreshVerifiedBiometricStateHashIfNeeded(forHostPublicKeyHex: hostPublicKeyHex)
+            }
+            let isOwner = outcome == .authenticated
+                && self.pairingBiometrics == .same
+                && self.faceIDLockController.lockGeneration == lockGeneration
+            let wasChecking = self.isApprovalPromptOpen
+            if !isOwner {
+                self.approvals.inbox.returnToAsking(id)
+            }
+            if wasChecking {
+                self.finishApprovalPrompt(ownerApproved: isOwner)
+            }
             guard isOwner else {
+                self.explainFailedCheck()
+                return
+            }
+            await self.sendApprovalAnswer(to: id, .approved)
+        }
+    }
+
+    private func sendTrustedApprovalAnswer(_ id: UUID) {
+        approvals.checkTask = Task { @MainActor [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            guard self.pairingBiometrics == .same else {
                 self.approvals.inbox.returnToAsking(id)
                 self.explainFailedCheck()
                 return
@@ -288,9 +323,12 @@ extension WorkspaceStore {
     func stopApprovalCheck() {
         approvals.checkTask?.cancel()
         approvals.checkTask = nil
-        endApprovalPrompt(ownerApproved: false)
+        let wasChecking = isApprovalPromptOpen
         if let id = approvals.inbox.shown?.id {
             approvals.inbox.returnToAsking(id)
+        }
+        if wasChecking {
+            finishApprovalPrompt(ownerApproved: false)
         }
     }
 
@@ -314,7 +352,10 @@ extension WorkspaceStore {
         change(&approvals.inbox)
         updateSessionNotice(after: question)
         let now = approvals.inbox.shown
-        if earlier?.id != now?.id { approvals.finish = nil }
+        if earlier?.id != now?.id {
+            approvals.finish = nil
+            approvals.stripAnswersFrom = now?.phase == .asking ? .now + ClientApprovals.settlingTime : nil
+        }
         if let earlier, let now, earlier.id == now.id, !earlier.phase.isOver, now.phase.isOver {
             approvals.resultRest.start()
             let sent: ApprovalDecision? = if case let .waitingForMac(answer) = earlier.phase { answer } else { nil }
@@ -357,6 +398,17 @@ extension WorkspaceStore {
         return start <= .now
     }
 
+    private func takesInlineApprovalAnswer(for id: UUID) -> Bool {
+        guard approvalCard?.id == id,
+              approvalCard?.request.subject.isMacPrompt == true,
+              approvalCard?.phase == .asking,
+              let start = approvals.stripAnswersFrom
+        else {
+            return false
+        }
+        return start <= .now
+    }
+
     private func explainFailedCheck() {
         if case let .refused(state) = biometricDecisionForMacAction {
             approvals.problem = state.approvalRefusal
@@ -375,10 +427,7 @@ extension WorkspaceStore {
         }
     }
 
-    private func endApprovalPrompt(ownerApproved: Bool) {
-        guard isApprovalPromptOpen else {
-            return
-        }
+    private func finishApprovalPrompt(ownerApproved: Bool) {
         let token = approvals.promptToken
         approvals.promptToken = nil
         endBiometricPrompt(token, ownerApproved: ownerApproved)

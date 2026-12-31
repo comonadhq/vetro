@@ -64,12 +64,34 @@ enum SystemFocusedPasswordRecipientReader {
             ?? copyElement(app, attribute: kAXFocusedUIElementAttribute as CFString)
         let window = field.flatMap { copyElement($0, attribute: kAXWindowAttribute as CFString) }
             ?? copyElement(app, attribute: kAXFocusedWindowAttribute as CFString)
+        return resolveRecipient(appProcessID: pid, field: field, window: window)
+    }
+
+    static func resolveRecipient(
+        appProcessID: pid_t,
+        field: AXUIElement?,
+        window: AXUIElement?,
+        pidOf: (AXUIElement) -> pid_t? = elementProcessID
+    ) -> FocusedPasswordRecipient? {
+        guard appProcessID > 0 else {
+            return nil
+        }
+        let verifiedField = field.flatMap { pidOf($0) == appProcessID ? $0 : nil }
+        let verifiedWindow = window.flatMap { pidOf($0) == appProcessID ? $0 : nil }
         let recipient = FocusedPasswordRecipient(
-            processID: pid,
-            window: window.map(FocusedAXToken.element),
-            field: field.map(FocusedAXToken.element)
+            processID: appProcessID,
+            window: verifiedWindow.map(FocusedAXToken.element),
+            field: verifiedField.map(FocusedAXToken.element)
         )
         return recipient.hasVerifiedIdentity ? recipient : nil
+    }
+
+    static func elementProcessID(_ element: AXUIElement) -> pid_t? {
+        var pid: pid_t = 0
+        guard AXUIElementGetPid(element, &pid) == .success, pid > 0 else {
+            return nil
+        }
+        return pid
     }
 
     private static func copyElement(_ element: AXUIElement, attribute: CFString) -> AXUIElement? {
@@ -113,12 +135,39 @@ struct PasswordFillRuntimeGates: Equatable, Sendable {
     let openMacPrompt: OpenMacPrompt?
     let focusedRecipient: FocusedPasswordRecipient?
     let isPeerPaired: Bool
+    let sharedWindowOwnerPID: Int32?
+
+    init(
+        isViewOnly: Bool,
+        isAccessibilityTrusted: Bool,
+        isCaptureSuppressed: Bool,
+        isScreenLockedForInput: Bool,
+        unlockSessionState: HostUnlockSessionState,
+        isSecureEventInputEnabled: Bool,
+        openMacPrompt: OpenMacPrompt?,
+        focusedRecipient: FocusedPasswordRecipient?,
+        isPeerPaired: Bool,
+        sharedWindowOwnerPID: Int32? = nil
+    ) {
+        self.isViewOnly = isViewOnly
+        self.isAccessibilityTrusted = isAccessibilityTrusted
+        self.isCaptureSuppressed = isCaptureSuppressed
+        self.isScreenLockedForInput = isScreenLockedForInput
+        self.unlockSessionState = unlockSessionState
+        self.isSecureEventInputEnabled = isSecureEventInputEnabled
+        self.openMacPrompt = openMacPrompt
+        self.focusedRecipient = focusedRecipient
+        self.isPeerPaired = isPeerPaired
+        self.sharedWindowOwnerPID = sharedWindowOwnerPID
+    }
 
     var isUnlockedSecureInputReady: Bool {
-        !isScreenLockedForInput
+        !isCaptureSuppressed
+            && !isScreenLockedForInput
             && unlockSessionState.isUnlockedOnActiveConsole
             && isSecureEventInputEnabled
             && openMacPrompt?.prompt.isPermissionPrompt != true
+            && (sharedWindowOwnerPID == nil || focusedRecipient?.processID == sharedWindowOwnerPID)
     }
 }
 

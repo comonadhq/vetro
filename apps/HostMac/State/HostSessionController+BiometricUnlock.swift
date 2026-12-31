@@ -277,6 +277,7 @@ extension HostSessionController {
             },
             typePassword: { [weak self] password, isStillAuthorized in
                 guard let self else { return false }
+                defer { self.unlockPasswordInjector.releaseVirtualInputs(closingVirtualKeyboard: true) }
                 return await HostUnlockPasswordTyper.typeLoginPassword(
                     password,
                     using: self.unlockPasswordInjector,

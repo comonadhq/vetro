@@ -48,7 +48,7 @@ struct ClientBiometricReconfirmTests {
         ).encodeURI()
 
         let paired = try await store.pairWithQRURI(uri)
-        #expect(paired.biometricBinding == .currentSetToken)
+        #expect(paired.biometricBinding == .currentSetToken(stateHash: Data("ios-27.1-hash".utf8)))
         #expect(paired.biometricState == nil)
         #expect(tokenStore.hasValidToken(forHostPublicKeyHex: hostKey.hexString))
 
@@ -57,6 +57,9 @@ struct ClientBiometricReconfirmTests {
         #expect(store.pairingBiometrics == .same)
 
         hash.withLock { $0 = Data("ios-27.2-beta-shifted-hash".utf8) }
+        #expect(store.pairingBiometrics == .needsTokenVerification)
+        #expect(store.biometricDecisionForMacAction == .requireFreshPrompt)
+        await store.refreshVerifiedBiometricStateHashIfNeeded(forHostPublicKeyHex: hostKey.hexString)
         #expect(store.pairingBiometrics == .same)
 
         tokenStore.simulateBiometricChange()
@@ -115,15 +118,17 @@ struct ClientBiometricReconfirmTests {
         await store.loadPairedHosts()
         try await store.connect(to: legacyRecord)
         try await waitForCondition {
-            store.pairedHosts.first?.biometricBinding == .currentSetToken
+            store.pairedHosts.first?.biometricBinding == .currentSetToken(stateHash: legacyHash)
         }
 
         let persisted = try await hostStore.loadHosts().first
-        #expect(persisted?.biometricBinding == .currentSetToken)
+        #expect(persisted?.biometricBinding == .currentSetToken(stateHash: legacyHash))
         #expect(persisted?.biometricState == nil)
         #expect(tokenStore.hasValidToken(forHostPublicKeyHex: hostKey.hexString))
 
         currentHash.withLock { $0 = Data("shifted-after-os-update".utf8) }
+        #expect(store.pairingBiometrics == .needsTokenVerification)
+        await store.refreshVerifiedBiometricStateHashIfNeeded(forHostPublicKeyHex: hostKey.hexString)
         #expect(store.pairingBiometrics == .same)
 
         tokenStore.simulateBiometricChange()
@@ -141,7 +146,7 @@ struct ClientBiometricReconfirmTests {
         let hostKey = NoisePrivateKey().publicKey
         let (store, transport) = try await makeConnectedReconfirmStore(
             hostKey: hostKey,
-            binding: .currentSetToken,
+            binding: .currentSetToken(stateHash: nil),
             tokenStore: tokenStore,
             readBiometricState: { Data("active".utf8) }
         )
@@ -177,7 +182,7 @@ struct ClientBiometricReconfirmTests {
         let hostKey = NoisePrivateKey().publicKey
         let (store, transport) = try await makeConnectedReconfirmStore(
             hostKey: hostKey,
-            binding: .currentSetToken,
+            binding: .currentSetToken(stateHash: nil),
             tokenStore: tokenStore,
             readBiometricState: { Data("active".utf8) }
         )
@@ -217,7 +222,7 @@ struct ClientBiometricReconfirmTests {
         let hostKey = NoisePrivateKey().publicKey
         let (store, transport) = try await makeConnectedReconfirmStore(
             hostKey: hostKey,
-            binding: .currentSetToken,
+            binding: .currentSetToken(stateHash: nil),
             tokenStore: tokenStore,
             readBiometricState: { Data("active".utf8) }
         )
@@ -293,9 +298,58 @@ struct ClientBiometricReconfirmTests {
     }
 }
 
+extension ClientBiometricReconfirmTests {
+    @Test("Re-pairing when biometric enrollment fails deletes any prior Keychain token")
+    func rePairingWhenBiometricEnrollmentFailsDeletesStaleToken() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let tokenStore = InMemoryPairingBiometricTokenStore()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            cloudflareAuthStore: CloudflareAuthStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            faceIDLockController: FaceIDLockController(
+                authPort: CountingPrivacyAuthPort(),
+                preferences: InMemoryClientPreferenceBackend()
+            ),
+            macUnlockAuthenticator: MacUnlockBiometricAuthenticator(
+                isPhoneIdiom: { true },
+                readBiometricState: { Data("face-v1".utf8) },
+                tokenStore: tokenStore
+            ),
+            enableBonjour: false,
+            clock: { 1500 },
+            transportFactory: { _ in ScriptedHostUpdateTransport() },
+            networkPathMonitor: nil,
+            widgetSnapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend())
+        )
+        await store.refreshEntitlement()
+
+        let hostKey = NoisePrivateKey().publicKey
+        let uri = try PairingPayload(
+            hostPublicKey: hostKey,
+            preSharedKey: NoisePreSharedKey.generate(),
+            expiresAtUnixSeconds: 2000,
+            endpoints: ["lan://192.168.1.20:54321"],
+            hostName: "Studio Mac"
+        ).encodeURI()
+
+        _ = try await store.pairWithQRURI(uri)
+        #expect(tokenStore.hasValidToken(forHostPublicKeyHex: hostKey.hexString))
+
+        tokenStore.setEnrollShouldFail(true)
+        let repaired = try await store.pairWithQRURI(uri)
+        #expect(repaired.biometricBinding == .none)
+        #expect(!tokenStore.hasValidToken(forHostPublicKeyHex: hostKey.hexString))
+    }
+}
+
 final class InMemoryPairingBiometricTokenStore: PairingBiometricTokenStoring {
     private struct State {
         var enrolledHosts: Set<String> = []
+        var invalidatedSecretHosts: Set<String> = []
+        var enrollShouldFail = false
         var deleteCount = 0
         var verifyCount = 0
     }
@@ -310,13 +364,30 @@ final class InMemoryPairingBiometricTokenStore: PairingBiometricTokenStoring {
         state.withLock(\.verifyCount)
     }
 
+    func setEnrollShouldFail(_ shouldFail: Bool) {
+        state.withLock { $0.enrollShouldFail = shouldFail }
+    }
+
     func simulateBiometricChange() {
-        state.withLock { $0.enrolledHosts.removeAll() }
+        state.withLock {
+            $0.enrolledHosts.removeAll()
+            $0.invalidatedSecretHosts.removeAll()
+        }
+    }
+
+    func simulateBiometricSetChangedKeepingAttributeRow() {
+        state.withLock {
+            $0.invalidatedSecretHosts.formUnion($0.enrolledHosts)
+        }
     }
 
     func enrollToken(forHostPublicKeyHex hostPublicKeyHex: String) -> Bool {
-        _ = state.withLock { $0.enrolledHosts.insert(hostPublicKeyHex) }
-        return true
+        state.withLock {
+            guard !$0.enrollShouldFail else { return false }
+            $0.invalidatedSecretHosts.remove(hostPublicKeyHex)
+            _ = $0.enrolledHosts.insert(hostPublicKeyHex)
+            return true
+        }
     }
 
     func hasValidToken(forHostPublicKeyHex hostPublicKeyHex: String) -> Bool {
@@ -326,6 +397,7 @@ final class InMemoryPairingBiometricTokenStore: PairingBiometricTokenStoring {
     func deleteToken(forHostPublicKeyHex hostPublicKeyHex: String) {
         state.withLock {
             $0.enrolledHosts.remove(hostPublicKeyHex)
+            $0.invalidatedSecretHosts.remove(hostPublicKeyHex)
             $0.deleteCount += 1
         }
     }
@@ -336,7 +408,9 @@ final class InMemoryPairingBiometricTokenStore: PairingBiometricTokenStoring {
     ) async -> PairingBiometricCheckOutcome {
         state.withLock {
             $0.verifyCount += 1
-            return $0.enrolledHosts.contains(hostPublicKeyHex) ? .authenticated : .biometricsChanged
+            let isValid = $0.enrolledHosts.contains(hostPublicKeyHex)
+                && !$0.invalidatedSecretHosts.contains(hostPublicKeyHex)
+            return isValid ? .authenticated : .biometricsChanged
         }
     }
 }

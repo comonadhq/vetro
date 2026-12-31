@@ -86,6 +86,7 @@ struct HostMacPromptApprovalTests {
         let inspector = SystemMacPromptInspector(
             virtualMouse: nil,
             windowReader: { open in snapshotBox.withLock { $0[open.window] } },
+            coordinateClickGuard: { _, _ in true },
             cgClick: { point in
                 clickedPoints.withLock { $0.append(point) }
                 liveOpenBox.withLock { $0 = .closed }

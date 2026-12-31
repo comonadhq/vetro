@@ -7,7 +7,14 @@ import Security
 enum PairingBiometricBinding: Equatable, Hashable, Sendable {
     case none
     case legacyStateHash(Data)
-    case currentSetToken
+    case currentSetToken(stateHash: Data?)
+
+    var isCurrentSetToken: Bool {
+        if case .currentSetToken = self {
+            return true
+        }
+        return false
+    }
 
     var legacyStateHashData: Data? {
         if case let .legacyStateHash(data) = self {

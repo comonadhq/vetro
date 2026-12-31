@@ -186,20 +186,31 @@ extension DesktopSkillRecorder {
 }
 
 private extension DesktopSkillRecorder {
+    func validateMouseDownForEnqueue(
+        source: Int64,
+        point: CGPoint,
+        on mac: HostSessionController
+    ) -> QueuedInput? {
+        guard source == 0 else {
+            noteSyntheticInput()
+            return nil
+        }
+        if isInsideAskPanel(point, on: mac) { return nil }
+        guard let front = mac.frontmostAppObserver.frontApp() else { return nil }
+        guard front.canAsk, mac.ask.services.preferences.permits(front.app.bundleID.value) else {
+            return .rejectedProtected
+        }
+        return switch mac.accessibilityReader.immediateClickCheck(at: point, in: front) {
+        case let .target(target): .mouseDown(front: front, point: point, target: target)
+        case .unavailable: .mouseDown(front: front, point: point, target: nil)
+        case .rejected: nil
+        }
+    }
+
     func validateForEnqueue(_ input: HardwareInput, on mac: HostSessionController) -> QueuedInput? {
         switch input {
         case let .mouseDown(source, point):
-            guard source == 0 else {
-                noteSyntheticInput()
-                return nil
-            }
-            if isInsideAskPanel(point, on: mac) { return nil }
-            guard let front = mac.frontmostAppObserver.frontApp() else { return nil }
-            guard front.canAsk, mac.ask.services.preferences.permits(front.app.bundleID.value) else {
-                return .rejectedProtected
-            }
-            let target = mac.accessibilityReader.immediateClickTarget(at: point, in: front)
-            return .mouseDown(front: front, point: point, target: target)
+            return validateMouseDownForEnqueue(source: source, point: point, on: mac)
         case let .mouseUp(source, point):
             guard source == 0, let front = mac.frontmostAppObserver.frontApp(), front.canAsk,
                   mac.ask.services.preferences.permits(front.app.bundleID.value) else { return nil }
@@ -366,6 +377,88 @@ private extension DesktopSkillRecorder {
             let leftArea = look.frame(of: lhs).map { $0.width * $0.height } ?? .greatestFiniteMagnitude
             let rightArea = look.frame(of: rhs).map { $0.width * $0.height } ?? .greatestFiniteMagnitude
             return leftArea < rightArea
+        }
+    }
+}
+
+extension DesktopAsk {
+    func toggleWatchAndLearn(on mac: HostSessionController, hand: DesktopHand) {
+        guard hand.source != .program else {
+            talk.notice = .notByHand
+            return
+        }
+        if talk.recorder.isRecording {
+            Task {
+                _ = await talk.recorder.finishForReview(named: "", on: mac)
+                mac.ask.services.panel.show(mac)
+            }
+        } else if talk.recorder.isReviewing {
+            mac.ask.services.panel.show(mac)
+        } else if talk.recorder.start(on: mac) {
+            mac.ask.services.panel.show(mac)
+        }
+    }
+
+    func handleWatchLearn(_ text: String, on mac: HostSessionController, trusted: Bool) async -> Bool {
+        let origin: DesktopTalk.WatchLearnOrigin = talk.isFromVoice
+            ? .voice(verified: talk.isSpeakerVerified, trusted: trusted)
+            : .typed
+        return await handleWatchLearnCommand(text, on: mac, origin: origin)
+    }
+
+    private func rejectWatchLearnVoice() -> Bool {
+        talk.notice = .approveByHand
+        words = ""
+        return true
+    }
+
+    private func handleNonCommandWatchLearn(_ text: String, allowed: Bool) -> Bool {
+        if talk.recorder.isRecording, AskFinder.isHalting(text) {
+            guard allowed else { return rejectWatchLearnVoice() }
+            talk.recorder.cancel()
+            talk.notice = .missed("Skill recording discarded.")
+            words = ""
+            return true
+        }
+        if talk.recorder.isReviewing, Self.isConsent(text) || text.lowercased().contains("save skill") {
+            return rejectWatchLearnVoice()
+        }
+        return talk.recorder.isRecording
+    }
+
+    func handleWatchLearnCommand(
+        _ text: String,
+        on mac: HostSessionController,
+        origin: DesktopTalk.WatchLearnOrigin = .typed
+    ) async -> Bool {
+        let allowed = origin.permits(voiceprintEnabled: mac.ask.services.voiceprint.isEnabled)
+        guard let command = WatchLearnCommand.parse(text) else {
+            return handleNonCommandWatchLearn(text, allowed: allowed)
+        }
+        guard allowed else { return rejectWatchLearnVoice() }
+        words = ""
+        switch command {
+        case .start:
+            if !talk.recorder.isRecording {
+                if talk.recorder.isReviewing { talk.recorder.cancel() }
+                if talk.recorder.start(on: mac) { mac.ask.services.panel.show(mac) }
+            }
+            return true
+        case let .finish(name):
+            guard talk.recorder.isRecording else {
+                talk.notice = .missed("Vetro is not currently recording a skill.")
+                return true
+            }
+            if await talk.recorder.finishForReview(named: name, on: mac) {
+                mac.ask.services.panel.show(mac)
+            }
+            return true
+        case .cancel:
+            if talk.recorder.isActive {
+                talk.recorder.cancel()
+                talk.notice = .missed("Skill recording discarded.")
+            }
+            return true
         }
     }
 }

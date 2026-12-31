@@ -78,6 +78,8 @@ The Client asks for Face ID or Touch ID with no passcode and no reuse of an earl
 A denial needs no match. A cancelled or failed match sends nothing, and the person can try again until the time ends.
 
 > Amended 2026-12-31: `SessionBiometricTrust` applies `MacActionBiometricPolicy` (`oncePerSession` by default) to approvals inside an open foreground Session. In `oncePerSession`, one foreground biometric unlock or check covers later approvals until Vetro backgrounds or locks, while `PairingBiometrics == .same` stays enforced. On `.macPrompt` cards, `ApprovalStripView` shows inline Allow and Don't Allow buttons next to the live Mac dialog, while `.test` and `.agentCommand` requests keep their Review-first flow.
+>
+> Amended 2026-12-31 (delta audit): Tapping `Allow` on a `CloudAlert` password-prompt notification opens the live prompt notice without triggering blind password fill. `ApprovalStripView` enforces a 0.6 s settling delay (`stripAnswersFrom`), shows inline Allow only when the full prompt text fits without truncation (falling back to Review otherwise), and blocks answers during active `TouchRestView` touches. On the Host, `SystemMacPromptInspector` selects the frontmost window by Z-order, stops after one successful `AXPress`, verifies unchanged window frame, contained button bounds, and unoccluded hit-test ownership via `PointOwner`, and releases held inputs before clicking. `UserNotificationCenter` remains banner-only (`supportsRemoteDialogAction = false`).
 
 ### D4. The person decides about the request that they read
 

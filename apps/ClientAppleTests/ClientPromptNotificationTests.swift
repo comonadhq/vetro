@@ -84,8 +84,8 @@ struct ClientPromptNotificationTests {
         }
     }
 
-    @Test("Disconnected password alert waits for matching prompt and requests systemPrompt regardless of order")
-    func disconnectedPasswordAlertRequestsSystemPromptRegardlessOfOrder() async throws {
+    @Test("Disconnected password alert waits for matching prompt and shows live screen without blind fill")
+    func disconnectedPasswordAlertShowsLivePromptWithoutBlindFillRegardlessOfOrder() async throws {
         for sendFillStateFirst in [true, false] {
             let env = try await makeNotificationStore(authenticateBiometrics: true)
             defer { Task { await env.store.disconnect(reason: "test complete") } }
@@ -106,9 +106,7 @@ struct ClientPromptNotificationTests {
             if sendFillStateFirst {
                 try await env.transport.enqueueControl(.passwordFill(.state(state)))
                 try await Task.sleep(for: .milliseconds(50))
-                #expect(await env.transport.sentControlMessages.allSatisfy {
-                    if case .passwordFill(.requestChallenge) = $0 { false } else { true }
-                })
+                #expect(env.store.alerts.pendingAlertAction != nil)
                 try await env.transport.enqueueControl(.macPrompt(.password))
             } else {
                 try await env.transport.enqueueControl(.macPrompt(.password))
@@ -116,13 +114,12 @@ struct ClientPromptNotificationTests {
             }
 
             try await waitForClientCondition {
-                let messages = await env.transport.sentControlMessages
-                return messages.contains {
-                    if case .passwordFill(.requestChallenge(_, .systemPrompt)) = $0 { true } else { false }
-                }
+                env.store.alerts.pendingAlertAction == nil
+                    && env.store.screenState.macPrompt == .password
             }
+            #expect(env.store.openPage == nil && !env.store.isApprovalPanelOpen)
             #expect(await env.transport.sentControlMessages.allSatisfy {
-                if case .passwordFill(.requestChallenge(_, .secureField)) = $0 { false } else { true }
+                if case .passwordFill(.requestChallenge) = $0 { false } else { true }
             })
         }
     }

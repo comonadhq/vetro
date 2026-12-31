@@ -40,8 +40,7 @@ extension HostSessionController {
         guard isHosting,
               let sessionID = activeSessionID,
               activeSessionWelcomeSent,
-              !isViewOnly,
-              !isForcedViewOnly
+              !isRemoteControlBlocked
         else {
             _ = detachAndBeginRevokingFileWriteGrant()
             return

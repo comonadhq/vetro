@@ -145,22 +145,15 @@ extension WorkspaceStore {
         }
         let context = askContext
         let macName = macDisplayName
-        if biometricDecisionForMacAction == .proceedWithoutPrompt {
-            ask.isGuidance = guidance
-            ask.remaining = steps.dropFirst()
-            ask.context = context
-            ask.checkTask = Task { @MainActor [weak self] in
-                guard let self, !Task.isCancelled, self.activeSessionToken == context.session else {
-                    return
-                }
-                self.ask.checkTask = nil
-                guard self.canAsk, self.askContext == context else {
-                    self.ask.problem = Self.macNotReady
-                    return
-                }
-                await self.sendAskStart(text, macName: macName, checkedAt: nil)
-            }
+        switch biometricDecisionForMacAction {
+        case let .refused(state):
+            ask.problem = state.askRefusal
             return
+        case .proceedWithoutPrompt:
+            startTrustedAskSteps(steps, text: text, guidance: guidance, context: context, macName: macName)
+            return
+        case .requireFreshPrompt:
+            break
         }
         let hostPublicKeyHex = activeConnectedHostPublicKeyHex
         let binding = activePairingBiometricBinding
@@ -177,13 +170,16 @@ extension WorkspaceStore {
             else {
                 return
             }
-            let isOwner = outcome == .authenticated && self.faceIDLockController.lockGeneration == context.lock
+            if outcome == .authenticated {
+                await self.refreshVerifiedBiometricStateHashIfNeeded(forHostPublicKeyHex: hostPublicKeyHex)
+            }
+            let isOwner = outcome == .authenticated
+                && self.pairingBiometrics == .same
+                && self.faceIDLockController.lockGeneration == context.lock
             let isMacReady = self.canAsk && self.askContext == context
             self.endAskCheck(ownerApproved: isOwner)
             guard isOwner, isMacReady else {
-                self.ask.problem = isOwner
-                    ? Self.macNotReady
-                    : "Ask did not start, because the check did not finish."
+                self.ask.problem = self.askCheckFailureMessage(isOwner: isOwner)
                 return
             }
             self.ask.isGuidance = guidance
@@ -191,6 +187,43 @@ extension WorkspaceStore {
             self.ask.context = self.askContext
             await self.sendAskStart(text, macName: macName, checkedAt: .now)
         }
+    }
+
+    private func startTrustedAskSteps(
+        _ steps: ArraySlice<AskText>,
+        text: AskText,
+        guidance: Bool,
+        context: AskContext,
+        macName: String
+    ) {
+        ask.isGuidance = guidance
+        ask.remaining = steps.dropFirst()
+        ask.context = context
+        ask.checkTask = Task { @MainActor [weak self] in
+            guard let self, !Task.isCancelled, self.activeSessionToken == context.session else {
+                return
+            }
+            self.ask.checkTask = nil
+            guard self.pairingBiometrics == .same else {
+                self.ask.problem = self.askCheckFailureMessage(isOwner: false)
+                return
+            }
+            guard self.canAsk, self.askContext == context else {
+                self.ask.problem = Self.macNotReady
+                return
+            }
+            await self.sendAskStart(text, macName: macName, checkedAt: nil)
+        }
+    }
+
+    private func askCheckFailureMessage(isOwner: Bool) -> LocalizedStringResource {
+        if isOwner {
+            return Self.macNotReady
+        }
+        if case let .refused(state) = biometricDecisionForMacAction, let refusal = state.askRefusal {
+            return refusal
+        }
+        return "Ask did not start, because the check did not finish."
     }
 
     func chooseAskTarget(_ index: Int) async {
@@ -379,7 +412,7 @@ private extension InputEvent {
 private extension PairingBiometrics {
     var askRefusal: LocalizedStringResource? {
         switch self {
-        case .same:
+        case .same, .needsTokenVerification:
             nil
         case .changed:
             "Pair this Mac again to use Ask. Vetro needs the Face ID or Touch ID of that pairing."

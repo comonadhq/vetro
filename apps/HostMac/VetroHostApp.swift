@@ -149,7 +149,7 @@ enum HostAppBootstrap {
         configureLiveServices(
             on: controller,
             defaults: liveDefaults,
-            virtualMouse: virtualMouse
+            promptMouse: HostMousePort.live()
         )
         return controller
     }
@@ -177,12 +177,12 @@ enum HostAppBootstrap {
     private static func configureLiveServices(
         on controller: HostSessionController,
         defaults: UserDefaults,
-        virtualMouse: (any VirtualMousePort)?
+        promptMouse: (any VirtualMousePort)?
     ) {
         controller.history = NotificationHistory(defaults: defaults)
         controller.alerts = HostAlertState(services: .live(defaults: defaults))
         controller.macPromptFinder = SystemMacPromptFinder()
-        controller.macPromptInspector = SystemMacPromptInspector(virtualMouse: virtualMouse)
+        controller.macPromptInspector = SystemMacPromptInspector(virtualMouse: promptMouse)
         controller.fieldLeave.appSwitch = .live
     }
 

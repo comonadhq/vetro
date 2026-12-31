@@ -116,7 +116,10 @@ final class HostSessionController {
     @ObservationIgnored var remoteSetupWatch: Task<Void, Never>?
     @ObservationIgnored var signInApprovalExpiry: Task<Void, Never>?
     @ObservationIgnored var biometricReconfirmExpiry: Task<Void, Never>?
-    @ObservationIgnored var isPreparingBiometricReconfirm = false
+    @ObservationIgnored var preparingBiometricReconfirmRequestID: UUID?
+    @ObservationIgnored var cancelledBiometricReconfirmRequestIDs: Set<UUID> = []
+    @ObservationIgnored var biometricReconfirmPrepTask: Task<Void, Never>?
+    @ObservationIgnored var prepareVirtualKeyboardTask: Task<Void, Never>?
     @ObservationIgnored var tailscalePolicyInstallTask: Task<InstalledTailscalePeerPolicy?, Never>?
     var onSharingBadgeChange: ((Bool, Bool) -> Void)?
 

@@ -29,7 +29,7 @@ extension HostSessionController {
         guard let sessionID = productivity.microphoneSessionID, let host = sessionArbiter else {
             return
         }
-        let isBlocked = isViewOnly || isForcedViewOnly || !makeNamesMayLeave()()
+        let isBlocked = isRemoteControlBlocked || !makeNamesMayLeave()()
         applyMicrophone(productivity.microphone.blockChanged(to: isBlocked), sessionID: sessionID, on: host)
     }
 

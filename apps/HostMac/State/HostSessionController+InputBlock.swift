@@ -30,7 +30,7 @@ extension HostSessionController {
         if isScreenRecordingUnavailable {
             return .screenRecordingMissing
         }
-        if isViewOnly {
+        if isViewOnly || isRemoteInputPausedForLocalConfirmation {
             return .viewOnly
         }
         return nil
@@ -87,7 +87,10 @@ extension HostSessionController {
                     && !self.power.powerControlPort.isScreenLockedForInput()
                 if secureInputNow != self.surfaceState.lastObservedSecureInput {
                     self.surfaceState.lastObservedSecureInput = secureInputNow
+                    self.productivity.clipboardEchoGuard.baseline(changeCount: self.hostPasteboard.changeCount)
                     if secureInputNow {
+                        self.productivity.clipboardHandoffGeneration &+= 1
+                        self.stopHostClipboardImage(cancelIncoming: true)
                         self.prepareVirtualKeyboardInBackground()
                     }
                     await self.publishPasswordFillStateIfChanged(sessionID: sessionID, on: host)

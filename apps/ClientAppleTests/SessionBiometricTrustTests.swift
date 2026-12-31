@@ -2,6 +2,7 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import SwiftUI
+import Synchronization
 import Testing
 import UIKit
 @testable import VetroClient
@@ -26,6 +27,8 @@ struct SessionBiometricTrustTests {
 
         for policy in MacActionBiometricPolicy.allCases {
             trust.policy = policy
+            #expect(trust.decide(pairingBiometrics: .needsTokenVerification, currentLockGeneration: 1) ==
+                .requireFreshPrompt)
             for refused in [PairingBiometrics.changed, .unavailable, .neverSaved] {
                 #expect(trust.decide(pairingBiometrics: refused, currentLockGeneration: 1) == .refused(refused))
             }
@@ -92,6 +95,7 @@ struct SessionBiometricTrustTests {
             subject: .macPrompt(promptApproval)
         )
         store.applyApprovalControl(.approvalRequest(request))
+        store.approvalStripAppeared(at: .now - .seconds(1))
         store.approveInline(request.id)
         try await waitForCondition {
             await fixture.transport.sentControlMessages.contains {
@@ -209,6 +213,7 @@ struct SessionBiometricTrustTests {
             ))
         )
         store.applyApprovalControl(.approvalRequest(promptRequest))
+        store.approvalStripAppeared(at: .now - .seconds(1))
         await store.denyInline(promptRequest.id)
         try await waitForCondition {
             await fixture.transport.sentControlMessages.contains {
@@ -373,7 +378,8 @@ private extension SessionBiometricTrustTests {
 
     func makeConnectedStore(
         tokenStore: InMemoryPairingBiometricTokenStore,
-        lockController: FaceIDLockController? = nil
+        lockController: FaceIDLockController? = nil,
+        readBiometricState: MacUnlockBiometricAuthenticator.BiometricStateReader? = nil
     ) async throws -> ConnectedTrustFixture {
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
@@ -381,6 +387,7 @@ private extension SessionBiometricTrustTests {
         _ = try identityStore.loadOrCreateStaticKey()
         let hostKey = NoisePrivateKey().publicKey
         #expect(tokenStore.enrollToken(forHostPublicKeyHex: hostKey.hexString))
+        let defaultHash = readBiometricState?() ?? pairedBiometrics
         let record = try await hostStore.saveHost(
             PairedHostRecord(
                 hostName: "Studio Mac",
@@ -388,7 +395,7 @@ private extension SessionBiometricTrustTests {
                 endpoints: ["lan://192.168.1.20:51234"],
                 pairedAtUnixSeconds: 1000,
                 lastConnectedAtUnixSeconds: 1000,
-                biometricBinding: .currentSetToken
+                biometricBinding: .currentSetToken(stateHash: defaultHash)
             )
         )
         let transport = ScriptedHostUpdateTransport()
@@ -405,7 +412,7 @@ private extension SessionBiometricTrustTests {
             macUnlockAuthenticator: MacUnlockBiometricAuthenticator(
                 isPhoneIdiom: { true },
                 evaluateBiometrics: { _ in .authenticated },
-                readBiometricState: { self.pairedBiometrics },
+                readBiometricState: readBiometricState ?? { defaultHash },
                 tokenStore: tokenStore
             ),
             enableBonjour: false,

@@ -1,3 +1,4 @@
+import AccessibilityReader
 import AppKit
 import CoreGraphics
 import CoreProtocol
@@ -7,12 +8,20 @@ struct OpenMacPrompt: Equatable, Sendable {
     let window: Int
     let ownerPID: pid_t
     let frame: CGRect
+    let supportsRemoteDialogAction: Bool
 
-    init(prompt: MacPrompt, window: Int, ownerPID: pid_t = 0, frame: CGRect = .zero) {
+    init(
+        prompt: MacPrompt,
+        window: Int,
+        ownerPID: pid_t = 0,
+        frame: CGRect = .zero,
+        supportsRemoteDialogAction: Bool? = nil
+    ) {
         self.prompt = prompt
         self.window = window
         self.ownerPID = ownerPID
         self.frame = frame
+        self.supportsRemoteDialogAction = supportsRemoteDialogAction ?? prompt.supportsRemoteDialogAction
     }
 }
 
@@ -53,17 +62,30 @@ struct SystemMacPromptFinder: MacPromptFinding {
         let bundles: [String]
         let identifier: String
         let prompt: MacPrompt
+        let supportsRemoteDialogAction: Bool
 
-        init(bundle: String, identifier: String, prompt: MacPrompt) {
+        init(
+            bundle: String,
+            identifier: String,
+            prompt: MacPrompt,
+            supportsRemoteDialogAction: Bool? = nil
+        ) {
             bundles = [bundle]
             self.identifier = identifier
             self.prompt = prompt
+            self.supportsRemoteDialogAction = supportsRemoteDialogAction ?? prompt.supportsRemoteDialogAction
         }
 
-        init(bundles: [String], identifier: String, prompt: MacPrompt) {
+        init(
+            bundles: [String],
+            identifier: String,
+            prompt: MacPrompt,
+            supportsRemoteDialogAction: Bool? = nil
+        ) {
             self.bundles = bundles
             self.identifier = identifier
             self.prompt = prompt
+            self.supportsRemoteDialogAction = supportsRemoteDialogAction ?? prompt.supportsRemoteDialogAction
         }
     }
 
@@ -84,7 +106,8 @@ struct SystemMacPromptFinder: MacPromptFinding {
         Owner(
             bundle: "/UserNotificationCenter.app/",
             identifier: "com.apple.UserNotificationCenter",
-            prompt: .question
+            prompt: .question,
+            supportsRemoteDialogAction: false
         ),
         Owner(
             bundle: "/universalAccessAuthWarn.app/",
@@ -108,23 +131,29 @@ struct SystemMacPromptFinder: MacPromptFinding {
             window.alpha > 0 && min(window.size.width, window.size.height) >= smallestSide
                 && window.program.hasPrefix(sealedFolder) && !window.program.contains("/../")
         }
-        for owner in owners {
-            let own = visible.filter { window in
-                owner.bundles.contains { window.program.contains($0) } && isFromApple(window.owner)
+        let matches: [(window: ShownWindow, owner: Owner)] = visible.compactMap { window in
+            guard let owner = owners.first(where: { owner in
+                owner.bundles.contains { window.program.contains($0) }
+            }), isFromApple(window.owner) else {
+                return nil
             }
-            if let top = own.max(by: { $0.number < $1.number }) {
-                return OpenMacPrompt(
-                    prompt: owner.prompt,
-                    window: top.number,
-                    ownerPID: top.owner,
-                    frame: top.frame
-                )
-            }
+            return (window, owner)
         }
-        return nil
+        guard let top = matches.first(where: {
+            $0.owner.prompt == .password || $0.owner.prompt == .touchID || $0.owner.supportsRemoteDialogAction
+        }) ?? matches.first else {
+            return nil
+        }
+        return OpenMacPrompt(
+            prompt: top.owner.prompt,
+            window: top.window.number,
+            ownerPID: top.window.owner,
+            frame: top.window.frame,
+            supportsRemoteDialogAction: top.owner.supportsRemoteDialogAction
+        )
     }
 
-    private static func shownWindows() -> [ShownWindow] {
+    static func shownWindows() -> [ShownWindow] {
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []
         return windows.compactMap { window in
@@ -139,6 +168,30 @@ struct SystemMacPromptFinder: MacPromptFinding {
             let alpha = window[kCGWindowAlpha as String] as? Double ?? 1
             return ShownWindow(number: number, owner: owner, program: program, alpha: alpha, frame: frame)
         }
+    }
+
+    static func isPointUnoccluded(
+        at point: CGPoint,
+        in open: OpenMacPrompt,
+        among windows: [ShownWindow]
+    ) -> Bool {
+        for window in windows {
+            if window.number == open.window {
+                return window.owner == open.ownerPID && window.frame.contains(point)
+            }
+            if window.alpha > 0, window.owner != open.ownerPID, window.frame.contains(point) {
+                return false
+            }
+        }
+        return false
+    }
+
+    static func isCoordinateClickTargetUnoccluded(at point: CGPoint, for open: OpenMacPrompt) -> Bool {
+        guard isPointUnoccluded(at: point, in: open, among: shownWindows()),
+              let hit = try? SystemAccessibilityPort().element(at: point) else {
+            return false
+        }
+        return hit.processID == open.ownerPID
     }
 
     private static func program(of owner: pid_t) -> String? {

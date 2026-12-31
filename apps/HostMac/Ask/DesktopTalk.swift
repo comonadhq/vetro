@@ -54,6 +54,18 @@ final class DesktopTalk {
         let isExact: Bool
     }
 
+    enum WatchLearnOrigin: Equatable {
+        case typed
+        case voice(verified: Bool, trusted: Bool)
+
+        func permits(voiceprintEnabled: Bool) -> Bool {
+            switch self {
+            case .typed: true
+            case let .voice(verified, trusted): trusted && (!voiceprintEnabled || verified)
+            }
+        }
+    }
+
     struct SuppressedEcho: Equatable {
         let text: String
         let expiresAt: ContinuousClock.Instant
@@ -102,6 +114,7 @@ final class DesktopTalk {
 
     static let longestQuiet = Duration.seconds(45)
     static let rest = Duration.milliseconds(700)
+    static let speechUntrustedTail = Duration.milliseconds(3100)
 
     let ear = AskDraft()
     let recorder = DesktopSkillRecorder()
@@ -111,6 +124,8 @@ final class DesktopTalk {
     @ObservationIgnored let textEditCounter = TextEditEpoch()
     @ObservationIgnored var textEditMonitor: Any?
     var recentSpeech: SpeechEchoFilter.RecentSpeech?
+    var lastSpeechEndedAt: ContinuousClock.Instant?
+    var heardDuringSpeech = false
     var suppressedEchoReply: SuppressedEcho?
     var pendingRawChordSteps: Set<Int> = []
     var frozenTarget: FrozenTarget?
@@ -261,6 +276,8 @@ final class DesktopTalk {
             guard await (try? Task.sleep(for: quietLimit)) != nil else { return }
             self?.clearUndoHistory()
             self?.recentSpeech = nil
+            self?.lastSpeechEndedAt = nil
+            self?.heardDuringSpeech = false
             self?.suppressedEchoReply = nil
             self?.clearGrounding()
             self?.pendingFileChoices = []
@@ -282,6 +299,8 @@ final class DesktopTalk {
         notice = nil
         clearUndoHistory()
         recentSpeech = nil
+        lastSpeechEndedAt = nil
+        heardDuringSpeech = false
         suppressedEchoReply = nil
         conversation.clear()
     }

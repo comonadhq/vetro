@@ -4,6 +4,7 @@ import Foundation
 import InputEngine
 import NetworkAdapters
 import Testing
+import TransportCore
 @testable import VetroHost
 
 @Suite("Host Biometric Re-confirm Flow", .serialized, .timeLimit(.minutes(1)))
@@ -272,6 +273,43 @@ struct HostBiometricReconfirmTests {
         await harness.controller.resolveBiometricReconfirmDenial(requestID: reconfirmID)
     }
 
+    @Test("Confirmation pause blocks Care, Power, FileDrop, and interactive access until closed")
+    func confirmationPauseBlocksCarePowerFileDropAndInteractiveAccess() async throws {
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil
+        )
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+        let sessionID = try #require(harness.controller.activeSessionID)
+
+        let requestID = UUID()
+        try await harness.send(.biometricReconfirm(.request(requestID: requestID)))
+        try await waitUntil { harness.controller.biometricReconfirm.prompt?.requestID == requestID }
+
+        #expect(harness.controller.manualInputBlock == .viewOnly)
+        #expect(await harness.controller.evaluateInteractiveAccess(forSession: sessionID) == .refusedViewOnly)
+        #expect(harness.controller.careAuthorityRefusalStatus(for: sessionID) == .refusedViewOnly)
+        #expect(harness.controller.productivity.fileWriteAuthorityGate == nil)
+
+        let lockReq = UUID()
+        try await harness.send(.lockMac(requestID: lockReq))
+        let lockResult = try await harness.awaitMessage { message -> PowerActionStatus? in
+            if case let .powerActionResult(res) = message, res.requestID == lockReq { res.status } else { nil }
+        }
+        #expect(lockResult == .refusedViewOnly)
+        #expect(!harness.powerPort.isScreenLockedForInput())
+
+        await harness.controller.resolveBiometricReconfirmApproval(requestID: requestID)
+        _ = try await harness.awaitMessage { message -> BiometricReconfirmStatus? in
+            if case let .biometricReconfirm(.result(id, status)) = message, id == requestID { status } else { nil }
+        }
+        #expect(harness.controller.manualInputBlock == nil)
+        #expect(await harness.controller.evaluateInteractiveAccess(forSession: sessionID) == .allowed)
+        #expect(harness.controller.careAuthorityRefusalStatus(for: sessionID) == nil)
+        #expect(harness.controller.productivity.fileWriteAuthorityGate != nil)
+    }
+
     private func waitUntil(
         attempts: Int = 200,
         condition: @MainActor () -> Bool
@@ -292,5 +330,171 @@ struct HostBiometricReconfirmTests {
             }
         }
         return text
+    }
+}
+
+extension HostBiometricReconfirmTests {
+    @Test("Wire cancel and overlapping request dispatch during paused peer lookup and lock race refuses approval")
+    func concurrentPrepCancelAndLockRaceRefuseCleanly() async throws {
+        let race = try await ReconfirmRaceHarness.start(waitUntil: waitUntil)
+        defer { Task { await race.stop() } }
+        let (firstID, secondID, thirdID) = (UUID(), UUID(), UUID())
+
+        await race.peerStore.pauseNextContainsPeer()
+        try await race.sendWireReconfirm(.request(requestID: firstID))
+        await race.peerStore.waitUntilContainsPeerPaused()
+
+        try await race.sendWireReconfirm(.request(requestID: secondID))
+        try await race.sendWireReconfirm(.cancel(requestID: firstID))
+        try await waitUntil(attempts: 200) { race.controller.cancelledBiometricReconfirmRequestIDs.contains(firstID) }
+        await race.peerStore.resumeContainsPeer()
+        try await waitUntil(attempts: 200) { !race.controller.isRemoteInputPausedForLocalConfirmation }
+        #expect(race.controller.biometricReconfirm.prompt == nil)
+
+        try await race.sendWireReconfirm(.request(requestID: thirdID))
+        try await waitUntil(attempts: 200) { race.controller.biometricReconfirm.prompt?.requestID == thirdID }
+
+        await race.peerStore.setOnContainsPeer { race.powerPort.setScreenLocked(true) }
+        await race.controller.resolveBiometricReconfirmApproval(requestID: thirdID)
+        let statuses = try await race.receiveStatuses(until: thirdID)
+        #expect(statuses[secondID] == .refusedPending)
+        #expect(statuses[thirdID] == .refusedScreenLocked)
+    }
+}
+
+@MainActor
+private struct ReconfirmRaceHarness {
+    let controller: HostSessionController
+    let peerStore: GatedPeerStore
+    let powerPort: UnlockTestPowerPort
+    let client: ClientQuicTransport
+    let sessionID: UUID
+    let host: HostSessionArbiter
+    let auditDir: URL
+
+    static func start(waitUntil: (Int, @MainActor () -> Bool) async throws -> Void) async throws -> Self {
+        let (hostKey, clientKey) = (NoisePrivateKey(), NoisePrivateKey())
+        let peer = PairedPeer(
+            id: "peer-race",
+            name: "Owner iPhone",
+            publicKey: clientKey.publicKey,
+            pairedAtUnixSeconds: 1000
+        )
+        let powerPort = UnlockTestPowerPort(initialLocked: false)
+        let peerStore = GatedPeerStore(initialPeers: [peer])
+        let capture = CountingDisplayCaptureSource(
+            displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)],
+            windows: []
+        )
+        let auditDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vetro-reconfirm-race-\(UUID().uuidString)", isDirectory: true)
+        let controller = try HostSessionController(
+            hostStaticKey: hostKey,
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: peerStore,
+            captureSource: capture,
+            inputInjector: UnlockVerifyingHIDInjector(expectedPassword: nil) {},
+            accessibilityChecker: MutableAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            displayBoundsResolver: { _ in capture.displayBounds.value },
+            virtualDisplayManager: StubVirtualDisplayProvider(captureDouble: capture),
+            tailnetSettings: makeIsolatedHostTailnetSettings(),
+            powerServices: HostPowerServices(powerControlPort: powerPort, sleepObserver: InertSystemSleepObserver()),
+            careServices: HostCareServices(auditLog: HostAuditLog(directoryURL: auditDir)),
+            unlockServices: HostUnlockServices(
+                passwordStore: InMemoryHostUnlockPasswordStore(),
+                settings: .inMemory(),
+                screenLockObserver: InertScreenLockObserver()
+            ),
+            localProtocolFeatures: .v1Baseline
+        )
+        try await controller.startHosting(port: 0)
+        let client = ClientQuicTransport(clientStaticKey: clientKey)
+        _ = try await client.connect(
+            host: "127.0.0.1",
+            port: #require(controller.listeningPort),
+            hostPublicKey: hostKey.publicKey
+        )
+        try await client.sendFrame(WireFrame(
+            channel: .control,
+            payload: ControlMessage.hello(
+                HelloPayload(deviceName: "Owner iPhone", supportsHEVC: true, features: .v1Baseline)
+            ).encode()
+        ))
+        try await waitUntil(200) { controller.activeSessionWelcomeSent }
+        return try Self(
+            controller: controller,
+            peerStore: peerStore,
+            powerPort: powerPort,
+            client: client,
+            sessionID: #require(controller.activeSessionID),
+            host: #require(controller.sessionArbiter),
+            auditDir: auditDir
+        )
+    }
+
+    func sendWireReconfirm(_ message: BiometricReconfirmMessage) async throws {
+        try await client.sendFrame(WireFrame(
+            channel: .control,
+            payload: ControlMessage.biometricReconfirm(message).encode()
+        ))
+    }
+
+    func receiveStatuses(until targetID: UUID) async throws -> [UUID: BiometricReconfirmStatus] {
+        var statuses: [UUID: BiometricReconfirmStatus] = [:]
+        for _ in 0 ..< 20 {
+            let frame = try await client.receiveFrame()
+            if frame.channel == .control,
+               case let .biometricReconfirm(.result(id, status)) = try? ControlMessage.decode(frame.payload) {
+                statuses[id] = status
+                if statuses[targetID] != nil { break }
+            }
+        }
+        return statuses
+    }
+
+    func stop() async { await client.close()
+        await controller.stopHosting()
+        try? FileManager.default.removeItem(at: auditDir)
+    }
+}
+
+private actor GatedPeerStore: PeerStore {
+    private let base: InMemoryPeerStore
+    private var shouldPause = false
+    private var isPaused = false
+    private var pausedWaiter: CheckedContinuation<Void, Never>?
+    private var resumeGate: CheckedContinuation<Void, Never>?
+    private var onContainsPeer: (@Sendable () -> Void)?
+
+    init(initialPeers: [PairedPeer]) { base = InMemoryPeerStore(initialPeers: initialPeers) }
+    func pauseNextContainsPeer() { (shouldPause, isPaused) = (true, false) }
+    func setOnContainsPeer(_ action: (@Sendable () -> Void)?) { onContainsPeer = action }
+    func waitUntilContainsPeerPaused() async { if !isPaused { await withCheckedContinuation { pausedWaiter = $0 } } }
+    func resumeContainsPeer() {
+        isPaused = false
+        resumeGate?.resume()
+        resumeGate = nil
+    }
+
+    func loadPeers() async throws(NetworkAdapterError) -> [PairedPeer] { try await base.loadPeers() }
+    func savePeer(_ peer: PairedPeer) async throws(NetworkAdapterError) { try await base.savePeer(peer) }
+    func updateTailnetNodeID(_ id: TailnetStableNodeID, ofPeerWith key: NoisePublicKey)
+        async throws(NetworkAdapterError) { try await base.updateTailnetNodeID(id, ofPeerWith: key) }
+    func clearTailnetNodeIDs() async throws(NetworkAdapterError) { try await base.clearTailnetNodeIDs() }
+    func revokePeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError) {
+        try await base.revokePeer(publicKey: publicKey)
+    }
+
+    func containsPeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError) -> Bool {
+        if shouldPause {
+            (shouldPause, isPaused) = (false, true)
+            pausedWaiter?.resume()
+            pausedWaiter = nil
+            await withCheckedContinuation { resumeGate = $0 }
+        }
+        onContainsPeer?()
+        return try await base.containsPeer(publicKey: publicKey)
     }
 }

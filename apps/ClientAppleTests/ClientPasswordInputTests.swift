@@ -142,4 +142,90 @@ struct ClientPasswordInputTests {
             await transport.sentInputEvents.contains(.typedText("DeliveredSecret!"))
         }
     }
+
+    @Test("Queued password chunks drop when App Lock or input block activates before flush")
+    func queuedPasswordChunksDropOnAppLockAndInputBlock() async throws {
+        let suiteName = "vetro.test.password-queue.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let lockController = FaceIDLockController(
+            authPort: AvailableBiometricAuthPort(),
+            preferences: InMemoryClientPreferenceBackend()
+        )
+        let fixture = try await KeyboardToolbarTests().makeConnectedToolbarStore(
+            defaults: defaults,
+            pauseFirstInput: true,
+            lockController: lockController
+        )
+        let store = fixture.store
+        let transport = fixture.transport
+        do {
+            try #require(store.readyInputSurfaceRevision == 1)
+            #expect(store.faceIDLockController.enableLock())
+            store.handleIncomingTextFocus(TextFocus(field: 21, isOneLine: true, isPassword: true, cursor: nil))
+            #expect(store.isPasswordInputActive)
+
+            #expect(store.typePasswordOnPhone([.type("FirstChunk")]))
+            await transport.waitUntilFirstInputPaused()
+            #expect(store.typePasswordOnPhone([.type("SecondSecretAfterLock")]))
+
+            let backgroundTask = store.applyScenePhaseChangeSynchronously(.background)
+            #expect(store.faceIDLockController.isLocked)
+
+            await transport.resumeFirstInput()
+            await backgroundTask?.value
+            await store.sendQueueTail?.value
+
+            let sent = await transport.sentInputEvents
+            #expect(sent.contains(.typedText("FirstChunk")))
+            #expect(!sent.contains(.typedText("SecondSecretAfterLock")))
+        } catch {
+            await transport.resumeFirstInput()
+            await store.disconnect(reason: "test failed")
+            throw error
+        }
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("Queued password chunks drop on Mac field switch without backgrounding while manual entry works")
+    func queuedPasswordChunksDropOnFieldSwitchAndPreserveManualEntry() async throws {
+        let suiteName = "vetro.test.password-field-switch.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let fixture = try await KeyboardToolbarTests().makeConnectedToolbarStore(
+            defaults: defaults,
+            pauseFirstInput: true
+        )
+        let store = fixture.store
+        let transport = fixture.transport
+        do {
+            try #require(store.readyInputSurfaceRevision == 1)
+            store.handleIncomingTextFocus(TextFocus(field: 21, isOneLine: true, isPassword: true, cursor: nil))
+
+            #expect(store.typePasswordOnPhone([.type("Field21First")]))
+            await transport.waitUntilFirstInputPaused()
+            #expect(store.typePasswordOnPhone([.type("Field21LeakedTo22")]))
+
+            store.handleIncomingTextFocus(TextFocus(field: 22, isOneLine: true, isPassword: false, cursor: nil))
+            await transport.resumeFirstInput()
+            await store.sendQueueTail?.value
+
+            let sentAfterSwitch = await transport.sentInputEvents
+            #expect(sentAfterSwitch.contains(.typedText("Field21First")))
+            #expect(!sentAfterSwitch.contains(.typedText("Field21LeakedTo22")))
+
+            store.handleIncomingTextFocus(nil)
+            store.openManualPasswordInput(kind: .password)
+            #expect(store.typePasswordOnPhone([.type("ManualSecret")]))
+            await store.sendQueueTail?.value
+            #expect(await transport.sentInputEvents.contains(.typedText("ManualSecret")))
+        } catch {
+            await transport.resumeFirstInput()
+            await store.disconnect(reason: "test failed")
+            throw error
+        }
+        await store.disconnect(reason: "test complete")
+    }
 }

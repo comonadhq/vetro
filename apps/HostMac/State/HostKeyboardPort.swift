@@ -7,7 +7,7 @@ import IOKit.hidsystem
 import Security
 import Synchronization
 
-protocol KeyboardConnection: AnyObject {
+protocol KeyboardConnection: AnyObject, Sendable {
     func waitUntilReady() -> Bool
     func post(_ report: Data) -> Bool
     func cancel()
@@ -21,6 +21,7 @@ final class HostKeyboardPort: VirtualKeyboardPort {
     private struct State {
         var device: (any KeyboardConnection)?
         var isHeld = false
+        var closeEpoch: UInt64 = 0
     }
 
     private static let neutral = KeyboardReport.encode(.neutral)
@@ -42,13 +43,23 @@ final class HostKeyboardPort: VirtualKeyboardPort {
     deinit { close() }
 
     func prepare() {
-        state.withLock { state in
-            guard state.device == nil, let created = create() else { return }
-            guard created.waitUntilReady(), created.post(Self.neutral) else {
-                created.cancel()
-                return
+        let startEpoch: UInt64? = state.withLock { state in
+            state.device == nil ? state.closeEpoch : nil
+        }
+        guard let startEpoch, let created = create() else { return }
+        guard created.waitUntilReady() else {
+            created.cancel()
+            return
+        }
+        let shouldCancel = state.withLock { state -> Bool in
+            guard state.closeEpoch == startEpoch, state.device == nil, created.post(Self.neutral) else {
+                return true
             }
             state.device = created
+            return false
+        }
+        if shouldCancel {
+            created.cancel()
         }
     }
 
@@ -90,7 +101,8 @@ final class HostKeyboardPort: VirtualKeyboardPort {
             _ = state.device?.post(neutral)
         }
         state.device?.cancel()
-        state = State()
+        let nextEpoch = state.closeEpoch &+ 1
+        state = State(closeEpoch: nextEpoch)
     }
 }
 
@@ -102,7 +114,7 @@ private final class RetainedHIDUserDevice: @unchecked Sendable {
     }
 }
 
-final class MacKeyboardConnection: KeyboardConnection {
+final class MacKeyboardConnection: KeyboardConnection, @unchecked Sendable {
     private static let readyTimeoutNanoseconds: UInt64 = 250_000_000
     private static let readyPollSeconds: TimeInterval = 0.002
     private static let postAttachSettleSeconds: TimeInterval = 0.010

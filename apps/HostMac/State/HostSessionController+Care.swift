@@ -11,7 +11,7 @@ extension HostSessionController {
             disarmAndClearCareState(reason: .refusedNotReady)
             return
         }
-        guard !isViewOnly, !isForcedViewOnly else {
+        guard !isRemoteControlBlocked else {
             disarmAndClearCareState(reason: .refusedViewOnly)
             return
         }
@@ -79,7 +79,7 @@ extension HostSessionController {
         guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
             return .refusedNotReady
         }
-        if isViewOnly || isForcedViewOnly {
+        if isRemoteControlBlocked {
             return .refusedViewOnly
         }
         if let expectedEpoch, !care.authorityGate.isCurrent(expectedEpoch) {

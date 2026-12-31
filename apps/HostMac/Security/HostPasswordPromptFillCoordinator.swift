@@ -277,7 +277,8 @@ private extension HostPasswordPromptFillCoordinator {
         guard !gates.isViewOnly, !gates.isCaptureSuppressed else { return .refused(.refusedViewOnly) }
         guard gates.isUnlockedSecureInputReady,
               let recipient = gates.focusedRecipient,
-              recipient.hasVerifiedIdentity
+              recipient.hasVerifiedIdentity,
+              gates.sharedWindowOwnerPID == nil || recipient.processID == gates.sharedWindowOwnerPID
         else { return .refused(.refusedNotReady) }
         switch target {
         case .systemPrompt:
@@ -346,7 +347,10 @@ private extension HostPasswordPromptFillCoordinator {
     }
 
     func matchesBoundTarget(_ boundTarget: BoundPasswordFillTarget, gates: PasswordFillRuntimeGates) -> Bool {
-        guard let liveRecipient = gates.focusedRecipient, liveRecipient.hasVerifiedIdentity else {
+        guard let liveRecipient = gates.focusedRecipient,
+              liveRecipient.hasVerifiedIdentity,
+              gates.sharedWindowOwnerPID == nil || liveRecipient.processID == gates.sharedWindowOwnerPID
+        else {
             return false
         }
         switch boundTarget {

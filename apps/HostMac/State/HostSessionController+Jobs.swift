@@ -156,7 +156,7 @@ extension HostSessionController {
         !Task.isCancelled && activeSessionID == sessionID && productivity.job?.tracker.id == id
     }
 
-    private func stopFollowing() {
+    func stopFollowing() {
         productivity.job?.answering?.set()
         productivity.job?.watch?.cancel()
         productivity.job?.signing?.cancel()

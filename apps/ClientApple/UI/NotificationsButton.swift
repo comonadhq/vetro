@@ -3,8 +3,10 @@ import SwiftUI
 struct NotificationsButton: View {
     let store: WorkspaceStore
     @State private var isPresented = false
+    @State private var stripFrame: CGRect?
 
     var body: some View {
+        let sheetSpace = "notifications.sheet"
         Button { isPresented = true } label: {
             NotificationsLabel(history: store.history)
                 .labelStyle(.iconOnly)
@@ -19,8 +21,19 @@ struct NotificationsButton: View {
                         .safeAreaInset(edge: .top, spacing: 0) {
                             if let card = store.approvalCard, card.phase == .asking {
                                 ApprovalStripView(store: store, card: card, closesPage: true)
+                                    .onGeometryChange(for: CGRect.self) {
+                                        $0.frame(in: .named(sheetSpace))
+                                    } action: { stripFrame = $0 }
+                                    .onDisappear { stripFrame = nil }
                             }
                         }
+                        .overlay {
+                            TouchRestView(
+                                content: store.approvalCard?.id,
+                                frame: store.approvalCard?.phase == .asking ? stripFrame : nil
+                            )
+                        }
+                        .coordinateSpace(name: sheetSpace)
                         .navigationTitle("Notifications")
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {

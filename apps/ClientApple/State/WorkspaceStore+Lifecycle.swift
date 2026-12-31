@@ -71,10 +71,15 @@ extension WorkspaceStore {
     }
 
     var keepsLiveScreenDuringTransientInactive: Bool {
-        isPasswordInputActive
-            || passwordFillState.isAwaitingChallenge
+        let hasActivePhonePasswordOverlay = isPasswordInputActive
+            && !screenState.hasHardwareKeyboard
+            && !isModalPresented
+            && !displayFocusState.isDisplayFocusSheetPresented
+            && tailnetSignInSheet == nil
+            && !isAnswerPanelOpen
+            && phoneTyping.passwordInput?.isFirstResponder == true
+        return hasActivePhonePasswordOverlay
             || passwordFillState.isAuthenticating
-            || macUnlockState.isAwaitingChallenge
             || macUnlockState.isAuthenticating
             || isApprovalPromptOpen
             || ask.isCheckingPerson

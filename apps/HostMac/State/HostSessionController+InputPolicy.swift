@@ -319,7 +319,7 @@ extension HostSessionController {
         var revokedSessionID: UUID?
         var revokedGrant: DetachedFileWriteGrant?
         while activeSessionID == sessionID {
-            var targetInputEnabled = hasReadySurface && !isViewOnly && !isForcedViewOnly
+            var targetInputEnabled = hasReadySurface && !isRemoteControlBlocked
             if targetInputEnabled, !accessibilityChecker.isAccessibilityTrusted() {
                 let loss = markForcedViewOnlySynchronously()
                 if loss.revokedGrant.gate != nil {
@@ -337,7 +337,7 @@ extension HostSessionController {
                     revokedGrant: revokedGrant
                 )
             }
-            var latestInputEnabled = hasReadySurface && !isViewOnly && !isForcedViewOnly
+            var latestInputEnabled = hasReadySurface && !isRemoteControlBlocked
             if latestInputEnabled, !accessibilityChecker.isAccessibilityTrusted() {
                 let loss = markForcedViewOnlySynchronously()
                 if loss.revokedGrant.gate != nil {
@@ -368,7 +368,7 @@ extension HostSessionController {
                 return
             }
             try? await host.setInputEnabled(true, forSession: sessionID)
-            guard activeSessionID == sessionID, !isViewOnly, !isForcedViewOnly, hasReadySurface,
+            guard activeSessionID == sessionID, !isRemoteControlBlocked, hasReadySurface,
                   accessibilityChecker.isAccessibilityTrusted() else {
                 return
             }
@@ -403,7 +403,7 @@ extension HostSessionController {
         guard let targetSessionID, activeSessionID == targetSessionID else {
             return nil
         }
-        let sessionInputEnabled = !isViewOnly && !isForcedViewOnly && hasReadySurface
+        let sessionInputEnabled = !isRemoteControlBlocked && hasReadySurface
         try? await sessionArbiter?.setInputEnabled(sessionInputEnabled, forSession: targetSessionID)
         guard inputPolicyEpoch == epoch, activeSessionID == targetSessionID else {
             return nil

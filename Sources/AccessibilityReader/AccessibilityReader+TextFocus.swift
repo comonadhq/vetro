@@ -9,13 +9,22 @@ public extension AccessibilityReader {
         public let isOn: Bool?
     }
 
-    nonisolated func immediateClickTarget(at point: CGPoint, in front: FrontApp) -> ImmediateClickTarget? {
-        guard front.canAsk, (try? port.isFrontmost(front.processID)) == true,
-              var current = try? port.element(at: point) else { return nil }
+    enum ImmediateClickCheck: Sendable {
+        case target(ImmediateClickTarget)
+        case unavailable
+        case rejected
+    }
+
+    nonisolated func immediateClickCheck(at point: CGPoint, in front: FrontApp) -> ImmediateClickCheck {
+        guard front.canAsk, (try? port.isFrontmost(front.processID)) == true else { return .rejected }
+        guard var current = try? port.element(at: point) else { return .unavailable }
+        guard port.processID(of: current) == front.processID else { return .rejected }
         var matched: ImmediateClickTarget?
+        var reachedWindow = false
         for depth in 0 ..< 32 {
-            guard let part = try? port.windowPart(current) else { break }
-            if part.role == "AXWebArea" || WindowRules.isQuestion(part) { return nil }
+            guard port.processID(of: current) == front.processID,
+                  let part = try? port.windowPart(current) else { return .rejected }
+            if part.role == "AXWebArea" || WindowRules.isQuestion(part) { return .rejected }
             if matched == nil, depth < 4, part.isEnabled,
                let kind = Self.immediateKind(for: part) {
                 let isOn: Bool? = kind == .onOffSwitch
@@ -28,25 +37,61 @@ public extension AccessibilityReader {
                     isOn: isOn
                 )
             }
+            if part.role == "AXWindow" {
+                reachedWindow = true
+                break
+            }
             guard let parent = try? port.parent(of: current) else { break }
             current = parent
         }
-        return matched
+        guard reachedWindow else { return .rejected }
+        return matched.map(ImmediateClickCheck.target) ?? .unavailable
+    }
+
+    nonisolated func immediateClickTarget(at point: CGPoint, in front: FrontApp) -> ImmediateClickTarget? {
+        guard case let .target(target) = immediateClickCheck(at: point, in: front) else {
+            return nil
+        }
+        return target
+    }
+
+    enum ImmediateFieldCheck: Equatable, Sendable {
+        case native(name: String?)
+        case excluded
+    }
+
+    nonisolated func immediateFieldCheck(
+        for element: AccessibilityElement,
+        in front: FrontApp
+    ) -> ImmediateFieldCheck {
+        guard front.canAsk, (try? port.isFrontmost(front.processID)) == true,
+              port.processID(of: element) == front.processID,
+              let part = try? port.windowPart(element),
+              part.isEnabled,
+              Self.immediateKind(for: part) == .field else { return .excluded }
+        var current = element
+        var reachedWindow = false
+        for _ in 0 ..< 32 {
+            guard let parent = try? port.parent(of: current) else { break }
+            guard port.processID(of: parent) == front.processID,
+                  let parentPart = try? port.windowPart(parent) else { return .excluded }
+            if parentPart.role == "AXWebArea" || WindowRules.isQuestion(parentPart) { return .excluded }
+            if parentPart.role == "AXWindow" {
+                reachedWindow = true
+                break
+            }
+            current = parent
+        }
+        guard reachedWindow else { return .excluded }
+        let name = part.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return .native(name: name.isEmpty ? nil : name)
     }
 
     nonisolated func immediateFieldName(for element: AccessibilityElement, in front: FrontApp) -> String? {
-        guard front.canAsk, (try? port.isFrontmost(front.processID)) == true,
-              let part = try? port.windowPart(element),
-              part.isEnabled,
-              Self.immediateKind(for: part) == .field else { return nil }
-        var current = element
-        for _ in 0 ..< 32 {
-            guard let parent = try? port.parent(of: current) else { break }
-            if (try? port.windowPart(parent).role) == "AXWebArea" { return nil }
-            current = parent
+        guard case let .native(name) = immediateFieldCheck(for: element, in: front) else {
+            return nil
         }
-        let name = part.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return name.isEmpty ? nil : name
+        return name
     }
 
     private static func immediateKind(for part: WindowPart) -> AskTargetKind? {

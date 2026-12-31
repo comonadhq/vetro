@@ -278,6 +278,45 @@ extension HostPasswordFillTests {
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         return try files.map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n")
     }
+
+    @Test("Secure Input transitions baseline clipboard echo guard even for passwordTextFocus peers")
+    func secureInputTransitionBaselinesClipboardEchoGuard() async throws {
+        let pasteboard = FakeHostPasteboard(initialText: "before-secure")
+        let clock = HostManualClock()
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            productivityServices: HostProductivityServices(
+                pasteboard: pasteboard,
+                clipboardPollInterval: .seconds(30),
+                clipboardClock: clock
+            )
+        )
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+        try await harness.send(.clientActivity(.foreground))
+        try await harness.send(.setClipboardSync(enabled: true, generation: 1))
+        await clock.waitForSleeps(1)
+
+        harness.powerPort.setSecureEventInputEnabled(true)
+        try await Task.sleep(for: .milliseconds(650))
+        pasteboard.simulateLocalCopy("secret-copied-in-secure-input")
+        harness.powerPort.setSecureEventInputEnabled(false)
+        try await Task.sleep(for: .milliseconds(650))
+
+        clock.advance(by: .seconds(30))
+        await clock.waitForSleeps(2)
+        try await harness.send(.ping(timestampMs: 909))
+        try await harness.awaitPong(timestampMs: 909)
+
+        let leaked = harness.capturedWirePayloads().contains { payload in
+            if case let .clipboardFromHost(_, _, text) = try? ControlMessage.decode(payload) {
+                return text == "secret-copied-in-secure-input"
+            }
+            return false
+        }
+        #expect(!leaked)
+    }
 }
 
 final class MutablePromptBox: MacPromptFinding {
