@@ -40,6 +40,16 @@ struct VirtualMouseTests {
         try port.send(neutral)
         #expect(device.reports == [neutral, move, move, nil])
     }
+
+    @Test("Close sends neutral before cancel when a mouse button is held")
+    func closeReleasesHeldButtonBeforeCancel() throws {
+        let leftDown = RelativeMouseReport.encode(RelativeMouseState(buttons: RelativeMouseState.leftButtonMask))
+        let device = RecordedMouse()
+        let port = HostMousePort { device }
+        try port.send(leftDown)
+        port.close()
+        #expect(device.reports == [neutral, leftDown, neutral, nil])
+    }
 }
 
 private final class RecordedMouse: MouseConnection, Sendable {
