@@ -345,8 +345,7 @@ extension HostSessionController {
         isHosting
             && activeSessionID == sessionID
             && activeSessionWelcomeSent
-            && !isViewOnly
-            && !isForcedViewOnly
+            && !isRemoteControlBlocked
     }
 
     private func finalizeSleepOutcome(

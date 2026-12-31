@@ -18,7 +18,7 @@ extension HostSessionController {
         guard isHosting, sessionArbiter != nil else {
             return .refusedNotReady
         }
-        guard !isViewOnly, !isForcedViewOnly else {
+        guard !isRemoteControlBlocked else {
             return .refusedViewOnly
         }
         guard accessibilityChecker.isAccessibilityTrusted() else {

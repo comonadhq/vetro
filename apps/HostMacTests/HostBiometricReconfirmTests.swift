@@ -272,6 +272,43 @@ struct HostBiometricReconfirmTests {
         await harness.controller.resolveBiometricReconfirmDenial(requestID: reconfirmID)
     }
 
+    @Test("Confirmation pause blocks Care, Power, FileDrop, and interactive access until closed")
+    func confirmationPauseBlocksCarePowerFileDropAndInteractiveAccess() async throws {
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil
+        )
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+        let sessionID = try #require(harness.controller.activeSessionID)
+
+        let requestID = UUID()
+        try await harness.send(.biometricReconfirm(.request(requestID: requestID)))
+        try await waitUntil { harness.controller.biometricReconfirm.prompt?.requestID == requestID }
+
+        #expect(harness.controller.manualInputBlock == .viewOnly)
+        #expect(await harness.controller.evaluateInteractiveAccess(forSession: sessionID) == .refusedViewOnly)
+        #expect(harness.controller.careAuthorityRefusalStatus(for: sessionID) == .refusedViewOnly)
+        #expect(harness.controller.productivity.fileWriteAuthorityGate == nil)
+
+        let lockReq = UUID()
+        try await harness.send(.lockMac(requestID: lockReq))
+        let lockResult = try await harness.awaitMessage { message -> PowerActionStatus? in
+            if case let .powerActionResult(res) = message, res.requestID == lockReq { res.status } else { nil }
+        }
+        #expect(lockResult == .refusedViewOnly)
+        #expect(!harness.powerPort.isScreenLockedForInput())
+
+        await harness.controller.resolveBiometricReconfirmApproval(requestID: requestID)
+        _ = try await harness.awaitMessage { message -> BiometricReconfirmStatus? in
+            if case let .biometricReconfirm(.result(id, status)) = message, id == requestID { status } else { nil }
+        }
+        #expect(harness.controller.manualInputBlock == nil)
+        #expect(await harness.controller.evaluateInteractiveAccess(forSession: sessionID) == .allowed)
+        #expect(harness.controller.careAuthorityRefusalStatus(for: sessionID) == nil)
+        #expect(harness.controller.productivity.fileWriteAuthorityGate != nil)
+    }
+
     private func waitUntil(
         attempts: Int = 200,
         condition: @MainActor () -> Bool

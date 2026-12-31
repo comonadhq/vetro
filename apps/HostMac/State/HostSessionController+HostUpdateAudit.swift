@@ -100,8 +100,7 @@ extension HostSessionController {
             && isHosting
             && activeSessionID == peer.sessionID
             && activeSessionWelcomeSent
-            && !isViewOnly
-            && !isForcedViewOnly
+            && !isRemoteControlBlocked
             && remoteUpdate.authorityGate.isArmed(for: peer.sessionID)
             && accessibilityChecker.isAccessibilityTrusted()
     }

@@ -82,8 +82,12 @@ enum InteractiveAccessDecision: Equatable, Sendable {
 }
 
 extension HostSessionController {
+    var isRemoteControlBlocked: Bool {
+        isViewOnly || isForcedViewOnly || isRemoteInputPausedForLocalConfirmation
+    }
+
     func applyInteractivePolicy() {
-        let isAllowed = !isViewOnly && !isForcedViewOnly
+        let isAllowed = !isRemoteControlBlocked
         interactivePolicyAllowedMirror.setAllowed(isAllowed)
         updateMicrophoneBlock()
         if !isAllowed {
@@ -166,7 +170,7 @@ extension HostSessionController {
         guard isHosting, activeSessionID == sessionID, !requireWelcomeSent || activeSessionWelcomeSent else {
             return .sessionUnavailable
         }
-        if isViewOnly || isForcedViewOnly {
+        if isRemoteControlBlocked {
             return .refusedViewOnly
         }
         let trusted = await ensureAccessibilityTrustedOrForceViewOnly(
@@ -176,7 +180,7 @@ extension HostSessionController {
         guard isHosting, activeSessionID == sessionID, !requireWelcomeSent || activeSessionWelcomeSent else {
             return .sessionUnavailable
         }
-        guard trusted, !isViewOnly, !isForcedViewOnly else {
+        guard trusted, !isRemoteControlBlocked else {
             return .refusedViewOnly
         }
         return .allowed

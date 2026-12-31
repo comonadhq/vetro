@@ -30,7 +30,7 @@ extension HostSessionController {
         if isScreenRecordingUnavailable {
             return .screenRecordingMissing
         }
-        if isViewOnly {
+        if isViewOnly || isRemoteInputPausedForLocalConfirmation {
             return .viewOnly
         }
         return nil
