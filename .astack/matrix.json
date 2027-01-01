@@ -2575,7 +2575,8 @@
         "biometric-reconfirm-order",
         "biometric-current-set",
         "biometric-reconfirm",
-        "biometric-reconfirm-hand"
+        "biometric-reconfirm-hand",
+        "biometry-refusal-privacy"
       ]
     },
     {
@@ -5963,7 +5964,8 @@
         "fallback-sleep-forgets",
         "start-launch-waits",
         "start-first-dial-waits",
-        "start-first-dial-ends"
+        "start-first-dial-ends",
+        "start-first-dial-opens"
       ]
     },
     {
@@ -7225,7 +7227,8 @@
         "privacy-change-order",
         "privacy-lower-known-person",
         "privacy-lower-each-mac",
-        "privacy-lower-cover"
+        "privacy-lower-cover",
+        "privacy-lower-after-update"
       ]
     },
     {

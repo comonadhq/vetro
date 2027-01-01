@@ -69,7 +69,7 @@ The phone deletes the screen, the own start and the Mac Icon of this Mac. When t
 | START-3 | `start-page-says` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | START-4 | `start-never-opened`, `start-after-sleep` | `apps/ClientAppleTests/StartTests+Launch.swift` |
 | START-4 | `start-open-left-mac`, `start-reconnect-counts`, `start-ended-tries`, `start-waits-for-route`, `start-launch-waits` | `apps/ClientAppleTests/StartTests.swift` |
-| START-4 | `start-returns-while-away`, `start-first-dial-waits`, `start-first-dial-ends` | `apps/ClientAppleTests/ClientSessionEndCardTests.swift` |
+| START-4 | `start-returns-while-away`, `start-first-dial-waits`, `start-first-dial-ends`, `start-first-dial-opens` | `apps/ClientAppleTests/ClientSessionEndCardTests.swift` |
 | START-5 | `start-late-quick-action` | `apps/ClientAppleTests/StartTests+Launch.swift` |
 | START-4 | `fallback-sleep-forgets` | `apps/ClientAppleTests/PhonePowerRequestTests.swift` |
 | START-5 | `start-widget-wins` | `apps/ClientAppleTests/StartTests.swift` |

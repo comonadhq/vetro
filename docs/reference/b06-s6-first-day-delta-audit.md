@@ -25,7 +25,7 @@ It covers `main` from there through commit `06335ee9c`, the merge of pull reques
 
 | ID | Severity | Area | What was wrong | Repair |
 |---|---|---|---|---|
-| `PHONE-1` | Medium | Client privacy level | A lower choice for actions on the Mac needed a fresh check of the device, but not a face or finger that a Pairing knows | Ask for `PairingBiometrics.same` of each paired Mac before such a choice, because one choice is for all Macs. Name the first Mac that does not know the face |
+| `PHONE-1` | Medium | Client privacy level | A lower choice for actions on the Mac needed a fresh check of the device, but not a face or finger that a Pairing knows | Ask for `PairingBiometrics.same` of each paired Mac before such a choice, because one choice is for all Macs. Name the first Mac that does not know the face. After an update of iOS, the check of each Pairing runs first |
 | `HOST-1` | Low | Host reconfirmation | Allow for a changed face or finger did not look at the source of the click | Take `DesktopHand` in `approveBiometricReconfirm(requestID:by:)`, and keep the question open after a click of a program. A real click counts for 2 seconds, so it cannot stand in for a later press |
 | `HOST-2` | Low | Host Watch-and-Learn | The typed words for a skill recording did not follow the rule of the hand that its key and its button have | Give `WatchLearnOrigin.typed` the trust of the hand, and show the same refusal |
 | `HOST-3` | Low | Host pairing | The approval of a new Pairing with six digits did not look at the source of the click | Take `DesktopHand` in `approvePairing(_:by:)` for typed details and for Quick Tunnel |
@@ -37,7 +37,7 @@ It covers `main` from there through commit `06335ee9c`, the merge of pull reques
 
 - `HOST-1`, `HOST-2`, and `HOST-3` need a program that macOS already permits to send events. The threat model of `docs/reference/b06-s1-security-audit.md` does not count such a program as an adversary.
 - A press by VoiceOver or Switch Control counts as a hand.
-- `PHONE-1`, `HOST-1`, and `HOST-3` are older than this range.
+- `PHONE-1`, `HOST-1`, `HOST-2`, and `HOST-3` are older than this range.
 
 ## Verification
 

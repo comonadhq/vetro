@@ -91,6 +91,7 @@ struct PrivacySettingsView: View {
                     verbatimTitle: reason
                 )
             }
+            ConfirmOnMacView(store: store)
         case .lockedOut:
             KitCard {
                 KitRow(

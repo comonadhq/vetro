@@ -76,6 +76,7 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 | UNLOCK-8 | `biometry-refusal-words` | `apps/ClientAppleTests/BiometryRefusalTests.swift` | "Only a set that changed says that it changed, and each way names its step" |
 | UNLOCK-8 | `biometry-refusal-way` | `apps/ClientAppleTests/BiometryRefusalTests.swift` | "A Mac that can confirm never sends the person to a new Pairing" |
 | UNLOCK-8 | `biometry-refusal-button` | `apps/ClientAppleTests/BiometryRefusalTests.swift` | "A stopped Ask and a stopped window tap offer the confirmation" |
+| UNLOCK-8 | `biometry-refusal-privacy` | `apps/ClientAppleTests/BiometryRefusalTests.swift` | "A refused lower choice offers the confirmation on its page" |
 | UNLOCK-8 | `biometry-refusal-lock` | `apps/ClientAppleTests/BiometryRefusalTests.swift` | "An open request follows the lock of the Mac with its next step" |
 | UNLOCK-8 | `biometric-current-set`, `biometric-reconfirm` | `apps/ClientAppleTests/ClientBiometricReconfirmTests.swift` | "1-tap Confirm on Mac enrolls a fresh token on approval without re-pairing" |
 | UNLOCK-8 | `biometric-reconfirm-hand` | `apps/HostMacTests/HostAnswerByHandTests.swift` | "A program cannot trust a changed face or finger, and a hand can" |

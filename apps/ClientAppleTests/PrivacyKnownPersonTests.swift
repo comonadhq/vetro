@@ -49,16 +49,18 @@ struct PrivacyKnownPersonTests {
     @Test("One Mac that knows a new face takes no check away from another Mac [control:privacy-lower-each-mac]")
     func eachMacMustKnowTheFace() async throws {
         let face = Mutex(Data("the face of the Pairing".utf8))
+        let tokens = InMemoryPairingBiometricTokenStore()
         let store = try await privacyStore(
             with: privacyLock(port: ScriptedCheckPort(), isOn: false),
             people: MacUnlockBiometricAuthenticator(
                 isPhoneIdiom: { true },
                 readBiometricState: { face.withLock(\.self) },
-                tokenStore: InMemoryPairingBiometricTokenStore()
+                tokenStore: tokens
             )
         )
         let studio = try #require(store.pairedHosts.first)
         face.withLock { $0 = Data("a face that came later".utf8) }
+        tokens.simulateBiometricSetChangedKeepingAttributeRow()
         let second = PairedHostRecord(
             hostName: "Second Mac",
             publicKeyHex: NoisePrivateKey().publicKey.hexString,
@@ -76,6 +78,26 @@ struct PrivacyKnownPersonTests {
         #expect(store.faceIDLockController.lastAuthOutcome == .failed(
             "First use Face ID or Touch ID for one action on Studio Mac. Then change this setting."
         ))
+    }
+
+    @Test("After an update of iOS, the same face can still choose less [control:privacy-lower-after-update]")
+    func updateOfTheSystemLocksNobodyOut() async throws {
+        let state = Mutex(Data("before the update".utf8))
+        let tokens = InMemoryPairingBiometricTokenStore()
+        let store = try await privacyStore(
+            with: privacyLock(port: ScriptedCheckPort(), isOn: false),
+            people: MacUnlockBiometricAuthenticator(
+                isPhoneIdiom: { true },
+                readBiometricState: { state.withLock(\.self) },
+                tokenStore: tokens
+            )
+        )
+        state.withLock { $0 = Data("after the update".utf8) }
+        #expect(try store.pairingBiometrics(of: #require(store.pairedHosts.first)) == .needsTokenVerification)
+
+        #expect(await store.setPrivacy(store.privacyChoice.with { $0.actions = .off }))
+        #expect(store.privacyChoice.actions == .off && tokens.verifyCount == 1)
+        #expect(try store.pairingBiometrics(of: #require(store.pairedHosts.first)) == .same)
     }
 
     @Test("A lower cover, and a phone with no Mac, need only the check of the device [control:privacy-lower-cover]")

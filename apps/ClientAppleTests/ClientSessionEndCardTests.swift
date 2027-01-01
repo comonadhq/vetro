@@ -261,6 +261,29 @@ struct ClientSessionEndCardTests {
         #expect(!store.connectionState.isConnected)
     }
 
+    @Test("A first connection that opens under Control Center is the open Mac [control:start-first-dial-opens]")
+    func firstDialOpensWhileInactive() async throws {
+        let gate = FailoverStepGate()
+        let harness = try await SessionEndHarness.make(betweenTries: gate)
+        let store = harness.store
+        await harness.disconnect()
+        await store.handleNetworkPathChange(Self.noNetwork)
+        try await harness.tapRow(failingWith: .requestTimedOut)
+        harness.probeFailure.set(.requestTimedOut)
+        await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
+        await gate.waitUntilEntered()
+
+        await store.handleScenePhaseChange(.inactive)
+        #expect(store.start.openMac == nil)
+        harness.probeFailure.set(nil)
+        harness.connectFailure.set(nil)
+        await gate.release()
+        try await waitUntilFailoverCondition { store.connectionState.isConnected }
+        await store.handleScenePhaseChange(.background)
+        #expect(store.start.openMac == harness.host.publicKeyHex)
+        await harness.disconnect()
+    }
+
     private func lobby(of store: WorkspaceStore) -> WorkspaceLobbyView {
         WorkspaceLobbyView(
             store: store,

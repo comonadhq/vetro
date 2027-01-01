@@ -46,7 +46,7 @@ extension WorkspaceStore {
     }
 
     func rememberOpenMac() {
-        guard isSceneActive else {
+        guard isSceneActive || (start.openMac == nil && connectionState.isConnected) else {
             return
         }
         guard connectionState.isConnected else {
