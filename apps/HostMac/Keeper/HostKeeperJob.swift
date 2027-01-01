@@ -83,6 +83,14 @@ struct HostKeeperCall: Sendable {
         }
     }
 
+    func screenAccess() async -> Bool? {
+        switch await status(of: .readScreenAccess) {
+        case .some(EXIT_SUCCESS): true
+        case .some(EXIT_FAILURE): false
+        case .some, .none: nil
+        }
+    }
+
     func start(_ job: HostKeeperJob) -> Bool {
         let process = Process()
         process.executableURL = executableURL

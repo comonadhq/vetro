@@ -58,7 +58,7 @@ This document gives the rules for the setup, the start, the sharing and the stat
 - The helper removes an old quit mark before it opens the Mac app, so a failed start counts as a fault.
 - The helper replaces the earlier login item only after macOS allows it. Until then, the earlier item stays.
 - Restart Vetro starts the helper with `reopen` and quits. The helper waits for the end of its own Mac app, for 20 seconds at most, and then opens the app in front. When another copy still holds the lock then, it does nothing.
-- The helper with `screen-access` reads if a new start has the screen permission, and it ends (`apps/HostMac/Keeper/HostKeeperJob.swift`).
+- The helper with `screen-access` reads if a new start has the screen permission, and it ends (`apps/HostMac/Keeper/HostKeeperJob.swift`). Only a clear yes or no counts as an answer.
 - The helper with `clear-copy` waits for the end of a pairing ticket, for 10 minutes at most. Then it clears the clipboard, but only when the clipboard still holds the link of that ticket.
 - A test with a small app measured 0.1 seconds from the first fault to the new start, and 5.2 seconds from the second one.
 
@@ -92,7 +92,7 @@ This document gives the rules for the setup, the start, the sharing and the stat
 | SELF-SETUP-1 | `host-setup-one-primary`, `host-setup-other-code`, `host-setup-no-listener`, `host-pair-network-back` | `apps/HostMacTests/HostSetupAfterwardsTests.swift` |
 | SELF-SETUP-2 | `host-setup-later-restart` | `apps/HostMacTests/HostSetupAfterwardsTests.swift` |
 | SELF-SETUP-2 | `host-setup-return`, `host-setup-live-check`, `host-setup-place`, `host-setup-window` | `apps/HostMacTests/HostSetupTests.swift` |
-| SELF-SETUP-2 | `host-keeper-jobs`, `host-keeper-reopen`, `host-keeper-screen` | `apps/HostMacTests/HostSetupPartsTests.swift` |
+| SELF-SETUP-2 | `host-keeper-jobs`, `host-keeper-reopen`, `host-keeper-screen`, `host-keeper-screen-answer` | `apps/HostMacTests/HostSetupPartsTests.swift` |
 | SELF-MOVE-1 | `host-app-copy`, `host-app-own`, `host-app-mover`, `host-app-foreign`, `host-app-damaged` | `apps/HostMacTests/HostSetupPartsTests.swift` |
 | SELF-AWAKE-1 | `host-awake-rule`, `host-awake-hold`, `host-awake-offer`, `host-awake-power` | `apps/HostMacTests/HostAwakeHoldTests.swift` |
 | SELF-SHARE-1 | `host-share-goal`, `host-share-launch`, `host-share-owner-stop`, `host-share-read-retry`, `host-share-view-only`, `host-view-only-returns` | `apps/HostMacTests/HostSharingTests.swift` |

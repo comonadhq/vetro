@@ -142,15 +142,12 @@ extension HostSessionController {
         if readControlPermission() != accessibilityPermission {
             await recheckPermissions()
         }
-        let isWaiting = sharing.setup.isOpen
-            ? setupPage == .showScreen(.switchOff(.asked))
-            : sharing.screen == .switchOff(.asked)
-        guard alsoInANewStart, isWaiting else {
+        let isShown = !sharing.setup.isOpen || setupPage == .showScreen(sharing.screen)
+        guard alsoInANewStart, isShown, sharing.screen.needsANewStart,
+              let isOn = await sharing.setup.services.readScreenAccessInANewStart()
+        else {
             return
         }
-        let isGranted = await sharing.setup.services.readScreenAccessInANewStart()
-        if isGranted {
-            noteScreen(.newStartHasTheSwitch)
-        }
+        noteScreen(.newStartRead(isOn: isOn))
     }
 }

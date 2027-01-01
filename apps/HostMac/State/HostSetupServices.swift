@@ -25,7 +25,7 @@ struct HostAppMover {
 
 struct HostSetupServices {
     var place = HostAppPlace.applications
-    var readScreenAccessInANewStart: @Sendable () async -> Bool = { false }
+    var readScreenAccessInANewStart: @Sendable () async -> Bool? = { nil }
     var reopen: @MainActor () -> Bool = { false }
     var move: @MainActor (HostAppMove) async -> Bool = { _ in false }
     var showWindow: @MainActor () -> Void = {}
@@ -43,7 +43,7 @@ struct HostSetupServices {
         let call = HostKeeperCall(executableURL: keeper)
         return Self(
             place: place,
-            readScreenAccessInANewStart: { await call.status(of: .readScreenAccess) == EXIT_SUCCESS },
+            readScreenAccessInANewStart: { await call.screenAccess() },
             reopen: { quit(after: call, opening: bundle.bundleURL) },
             move: { move in
                 let mover = HostAppMover(

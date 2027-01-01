@@ -361,6 +361,14 @@ extension HostSetupPartsTests {
         #expect(HostKeeperJob(arguments: ["VetroKeeper", "clear-copy", "A board", "x", "120"]) == .watch)
     }
 
+    @Test("Only a yes or a no of the helper counts as an answer [control:host-keeper-screen-answer]")
+    func helperThatFailsGivesNoAnswer() async {
+        let answers: [(String, Bool?)] = [("/usr/bin/true", true), ("/usr/bin/false", false), ("/nonexistent", nil)]
+        for (path, answer) in answers {
+            #expect(await HostKeeperCall(executableURL: URL(filePath: path)).screenAccess() == answer)
+        }
+    }
+
     @Test("A ticket that ended gives no link, and the clipboard keeps its text [control:host-pairing-link-late]")
     func endedTicketGivesNoLink() async throws {
         let board = NSPasteboard(name: NSPasteboard.Name("vetro-test-\(UUID().uuidString)"))

@@ -19,6 +19,13 @@ enum HostScreenSwitch: Hashable, Sendable, CaseIterable {
     case notAsked
     case asked
     case allowedAfterRestart
+
+    func afterNewStart(isOn: Bool) -> Self {
+        switch self {
+        case .notAsked: isOn ? .allowedAfterRestart : .notAsked
+        case .asked, .allowedAfterRestart: isOn ? .allowedAfterRestart : .asked
+        }
+    }
 }
 
 enum HostScreenAccess: Hashable, Sendable {
@@ -51,6 +58,13 @@ enum HostScreenAccess: Hashable, Sendable {
         }
     }
 
+    var needsANewStart: Bool {
+        switch self {
+        case .switchOff(.asked), .switchOff(.allowedAfterRestart): true
+        case .switchOff(.notAsked), .notChecked, .switchOn, .asking, .refused, .works: false
+        }
+    }
+
     var permission: HostPermissionStatus {
         switch self {
         case .notChecked: .unchecked
@@ -63,7 +77,7 @@ enum HostScreenAccess: Hashable, Sendable {
 enum HostScreenEvent: Equatable, Sendable {
     case switchRead(isOn: Bool, hasAsked: Bool)
     case asked
-    case newStartHasTheSwitch
+    case newStartRead(isOn: Bool)
     case captureWaits
     case captureRefused
     case captureWorked(ScreenProof)
@@ -84,9 +98,9 @@ func hostScreenAccess(_ access: HostScreenAccess, after event: HostScreenEvent) 
         access
     case (.asked, .notChecked), (.asked, .switchOff(.notAsked)):
         .switchOff(.asked)
-    case (.newStartHasTheSwitch, .switchOff):
-        .switchOff(.allowedAfterRestart)
-    case (.asked, _), (.newStartHasTheSwitch, _), (.captureWaits, .switchOff), (.captureRefused, .switchOff):
+    case let (.newStartRead(isOn), .switchOff(state)):
+        .switchOff(state.afterNewStart(isOn: isOn))
+    case (.asked, _), (.newStartRead, _), (.captureWaits, .switchOff), (.captureRefused, .switchOff):
         access
     case (.captureWaits, _):
         .asking(wasRefused: access.wasRefused)

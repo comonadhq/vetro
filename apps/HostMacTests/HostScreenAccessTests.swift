@@ -21,8 +21,8 @@ struct HostScreenAccessTests {
     private static let isOn = HostScreenEvent.switchRead(isOn: true, hasAsked: true)
     private static let isOff = HostScreenEvent.switchRead(isOn: false, hasAsked: true)
     private static let events: [HostScreenEvent] = [
-        isOn, isOff, .asked, .newStartHasTheSwitch, .captureWaits, .captureRefused, .captureWorked(.sample),
-        .captureEnded
+        isOn, isOff, .asked, .newStartRead(isOn: true), .newStartRead(isOn: false), .captureWaits, .captureRefused,
+        .captureWorked(.sample), .captureEnded
     ]
 
     @Test("Only a picture that worked gives works, and each event twice is one event [control:screen-access-law]")
@@ -79,7 +79,8 @@ struct HostScreenAccessTests {
         let off = HostScreenAccess.switchOff(.asked)
         #expect(hostScreenAccess(off, after: .captureRefused) == off)
         #expect(hostScreenAccess(off, after: .captureWaits) == off)
-        #expect(hostScreenAccess(off, after: .newStartHasTheSwitch) == .switchOff(.allowedAfterRestart))
+        #expect(hostScreenAccess(off, after: .newStartRead(isOn: true)) == .switchOff(.allowedAfterRestart))
+        #expect(hostScreenAccess(off, after: .newStartRead(isOn: false)) == off)
         #expect(hostScreenAccess(.switchOff(.notAsked), after: .asked) == off)
         #expect(hostScreenAccess(.refused, after: .switchRead(isOn: false, hasAsked: false)) == .switchOff(.notAsked))
     }

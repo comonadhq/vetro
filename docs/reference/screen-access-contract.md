@@ -13,6 +13,7 @@ This document gives the rules for the access of Vetro for Mac to the screen. ADR
 - `HostScreenAccess` is one sum: not checked, switch off, switch on, question open, refused, or works with the proof of the last picture (`apps/HostMac/State/HostScreenAccess.swift`).
 - `hostScreenAccess` is the step from a state and an event to the next state. Its second form adds the saved answer. For a new state, look at each wildcard there and add the state to `HostScreenAccessTests.states`.
 - A switch that is off wins, and it ends each older answer. While the switch stays on, a refusal stays until a picture works.
+- macOS gives a new permission to the running app only after a restart. While the switch is off for the running app, the helper looks at it each second. When the helper has the switch, the page says that one restart is left. When the switch goes off again, the page goes back to the list and to Skip for Now. A helper with no answer changes nothing.
 - The proof holds its time, the version of macOS and the version of Vetro. After an update of one of them, the switch is on and the picture is not proven.
 - The Host saves the last answer: a proof or a refusal. A refusal stays also after a restart. A question removes a saved proof, so an old proof never answers for a new question. A switch that goes off removes each saved answer.
 - A question that ends with no answer goes back to a refusal, when there was one before.
@@ -70,7 +71,7 @@ This document gives the rules for the access of Vetro for Mac to the screen. ADR
 | SCREEN-STATE-1 | `host-permissions-check` | `apps/HostMacTests/HostPermissionsPaneTests.swift` |
 | SCREEN-STATE-1 | `mac-prompt-screen-question` | `apps/HostMacTests/HostMacPromptTests.swift` |
 | SCREEN-STATE-1 | `host-window-screen` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
-| SCREEN-SETUP-1 | `host-setup-screen-check`, `host-setup-skipped-check` | `apps/HostMacTests/HostSetupTests.swift` |
+| SCREEN-SETUP-1 | `host-setup-screen-check`, `host-setup-skipped-check`, `host-setup-grant-back` | `apps/HostMacTests/HostSetupTests.swift` |
 | SCREEN-SETUP-1 | `host-setup-look` | `apps/HostMacTests/HostSetupLookTests.swift` |
 | SCREEN-SETUP-1 | `host-screen-due`, `screen-check-picture` | `apps/HostMacTests/HostScreenAccessTests.swift` |
 | SCREEN-WELCOME-1 | `host-first-picture-limit`, `host-first-picture-time`, `host-first-picture-owed`, `host-first-picture-choice`, `host-first-picture-displays`, `host-first-picture-question`, `host-first-picture-black`, `host-first-picture-black-choice`, `host-first-picture-black-off`, `host-first-picture-window` | `apps/HostMacTests/HostFirstPictureTests.swift` |

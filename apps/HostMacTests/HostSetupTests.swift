@@ -350,6 +350,26 @@ struct HostSetupTests {
 }
 
 extension HostSetupTests {
+    @Test("A permission that goes off again ends the wait for a restart [control:host-setup-grant-back]")
+    func revokedPermissionEndsTheWaitForARestart() async {
+        let asked = PermissionRecorder(hasScreen: false, asksPerApp: true)
+        let host = makeSetupHost(settings: .inMemory(), recorder: asked)
+        let answer = Mutex<Bool?>(true)
+        host.sharing.setup.services.readScreenAccessInANewStart = { answer.withLock(\.self) }
+        await host.recheckPermissions()
+        host.openSystemSettings(for: .screenRecording)
+        await host.lookAtPermissions(alsoInANewStart: true)
+        #expect(host.setupPage == .showScreen(.switchOff(.allowedAfterRestart)))
+
+        answer.withLock { $0 = nil }
+        await host.lookAtPermissions(alsoInANewStart: true)
+        #expect(host.setupPage == .showScreen(.switchOff(.allowedAfterRestart)))
+
+        answer.withLock { $0 = false }
+        await host.lookAtPermissions(alsoInANewStart: true)
+        #expect(host.setupPage == .showScreen(.switchOff(.asked)))
+    }
+
     @Test("The window goes to the right edge while System Settings is open [control:host-setup-place]")
     func windowStaysBesideSystemSettings() {
         let visible = NSRect(x: 0, y: 40, width: 1470, height: 880)
