@@ -71,14 +71,48 @@ struct PagesOverLockTests {
 
     @Test("After the unlock, the Tailscale sheet is there and starts one new sign-in [control:tailnet-lock-returns]")
     func tailscaleSheetReturns() async throws {
-        let driver = RecordingTailnetNodeDriver(savedStatus: TailnetNodeStatus(
-            backendState: .needsLogin,
-            signInURL: URL(string: "https://login.example.com/a/7e57c0de"),
-            selfNode: nil,
-            homeRelayRegion: nil,
-            peers: []
-        ))
+        let driver = signedOutDriver()
         let store = try makeStore(driver: driver)
+        try await expectOneNewSignIn(afterALockOf: store, driver: driver) { _ in
+            store.tailnetSignInSheet = .signIn(mac: nil)
+        }
+        #expect(store.tailnetSignInSheet == .signIn(mac: nil))
+    }
+
+    @Test(
+        "After the unlock, Use It Anywhere is at its sign-in again [control:away-lock-returns]",
+        arguments: [false, true]
+    )
+    func awaySignInReturns(isInMacDetails: Bool) async throws {
+        let driver = signedOutDriver()
+        let store = try makeStore(driver: driver)
+        let mac = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: String(repeating: "a", count: 64),
+            endpoints: ["lan://192.168.1.97:47800", "ts://studio.tail1234.ts.net"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await store.hostStore.saveHost(mac)
+        let signIn: WorkspacePage = isInMacDetails ? .macDetails(mac) : .macDetailsPage(mac, .awaySignIn)
+        try await expectOneNewSignIn(afterALockOf: store, driver: driver) { root in
+            if isInMacDetails {
+                store.leftPages.macDetails = .awaySignIn
+            } else {
+                store.openAwayPage(of: mac)
+                try await waitForThePage(over: root)
+                #expect(await signIns(of: driver) == 0)
+            }
+            store.openPage = signIn
+        }
+        #expect(store.openPage == signIn)
+    }
+
+    private func expectOneNewSignIn(
+        afterALockOf store: WorkspaceStore,
+        driver: RecordingTailnetNodeDriver,
+        open: @MainActor (UIViewController) async throws -> Void
+    ) async throws {
         await store.startDiscoveryAndLoad()
         await store.handleScenePhaseChange(.active)
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
@@ -86,7 +120,7 @@ struct PagesOverLockTests {
             window.rootViewController = root
             window.makeKeyAndVisible()
             window.layoutIfNeeded()
-            store.tailnetSignInSheet = .signIn(mac: nil)
+            try await open(root)
             try await waitForClientCondition(timeout: .seconds(8), label: "the first sign-in") {
                 await signIns(of: driver) == 1
             }
@@ -106,9 +140,17 @@ struct PagesOverLockTests {
             }
             try await Task.sleep(for: .milliseconds(500))
             #expect(await signIns(of: driver) == 2)
-            #expect(store.tailnetSignInSheet == .signIn(mac: nil))
-            store.tailnetSignInSheet = nil
         }
+    }
+
+    private func signedOutDriver() -> RecordingTailnetNodeDriver {
+        RecordingTailnetNodeDriver(savedStatus: TailnetNodeStatus(
+            backendState: .needsLogin,
+            signInURL: URL(string: "https://login.example.com/a/7e57c0de"),
+            selfNode: nil,
+            homeRelayRegion: nil,
+            peers: []
+        ))
     }
 
     private func signIns(of driver: RecordingTailnetNodeDriver) async -> Int {

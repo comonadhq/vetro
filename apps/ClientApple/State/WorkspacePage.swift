@@ -3,6 +3,7 @@ import Foundation
 enum MacDetailsPage: Equatable, Sendable {
     case cloudflareSignIn(hostname: String)
     case awayAccess
+    case awaySignIn
     #if VETRO_WORD_LINE
         case microphone
     #endif
@@ -10,7 +11,7 @@ enum MacDetailsPage: Equatable, Sendable {
     var id: String {
         switch self {
         case let .cloudflareSignIn(hostname): hostname
-        case .awayAccess: "awayAccess"
+        case .awayAccess, .awaySignIn: "awayAccess"
         #if VETRO_WORD_LINE
             case .microphone: "microphone"
         #endif
@@ -19,7 +20,7 @@ enum MacDetailsPage: Equatable, Sendable {
 
     var opensAgainAfterLock: Bool {
         switch self {
-        case .cloudflareSignIn, .awayAccess: true
+        case .cloudflareSignIn, .awayAccess, .awaySignIn: true
         #if VETRO_WORD_LINE
             case .microphone: false
         #endif

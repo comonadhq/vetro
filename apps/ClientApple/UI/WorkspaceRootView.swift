@@ -136,7 +136,9 @@ struct WorkspaceRootView: View {
             case let .macDetails(host):
                 MacDetailsSheetView(store: store, host: host) { closePage(thenOpen: .tailnetSignIn($0)) }
             case let .macDetailsPage(host, page):
-                MacDetailsPageView(store: store, host: host, page: page)
+                MacDetailsPageView(store: store, host: host, page: page) { next in
+                    store.openPage = .macDetailsPage(host, next)
+                }
             case .ownMac:
                 OwnMacView(onSetUp: { closePage(thenOpen: .endOfSample) }, onClose: { store.openPage = nil })
             }

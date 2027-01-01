@@ -4,14 +4,21 @@ struct MacDetailsPageView: View {
     let store: WorkspaceStore
     let host: PairedHostRecord
     let page: MacDetailsPage
+    let onOpenPage: (MacDetailsPage) -> Void
     var onBack: (() -> Void)?
 
     var body: some View {
         switch page {
         case let .cloudflareSignIn(hostname):
             CloudflareAuthSheetView(store: store, hostname: hostname, onCredentialsUpdated: {}, onBack: onBack)
-        case .awayAccess:
-            AwayAccessPageView(store: store, host: host, onBack: onBack)
+        case .awayAccess, .awaySignIn:
+            AwayAccessPageView(
+                store: store,
+                host: host,
+                signsIn: page == .awaySignIn,
+                onSignIn: { onOpenPage(.awaySignIn) },
+                onBack: onBack
+            )
         #if VETRO_WORD_LINE
             case .microphone:
                 MicrophonePageView(store: store, host: host, onBack: onBack)

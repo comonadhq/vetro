@@ -228,7 +228,8 @@
 
         @ViewBuilder private var screen: some View {
             switch fixture {
-            case .awayPage, .awayPageHere: AwayAccessPageView(store: store, host: studioHost)
+            case .awayPage, .awayPageHere:
+                AwayAccessPageView(store: store, host: studioHost, signsIn: false, onSignIn: {})
             case .signedIn: TailnetSignInSheetView(store: store, mac: studioHost)
             default: WorkspaceRootView(store: store, firstScreenQuery: fixture.query)
             }

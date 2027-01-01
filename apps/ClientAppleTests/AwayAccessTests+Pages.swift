@@ -22,7 +22,7 @@ extension AwayAccessTests {
     func pageNamesBothWays() async throws {
         let phone = try await SessionPhone.start()
         let words = try await recognizeRenderedLines(
-            in: AwayAccessPageView(store: phone.store, host: phone.studio),
+            in: AwayAccessPageView(store: phone.store, host: phone.studio, signsIn: false, onSignIn: {}),
             size: CGSize(width: 402, height: 1100),
             style: .light
         ).map(\.text).joined(separator: " ")

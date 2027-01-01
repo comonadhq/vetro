@@ -27,10 +27,11 @@ enum AwayPageAction: Equatable, Sendable {
 struct AwayAccessPageView: View {
     let store: WorkspaceStore
     let host: PairedHostRecord
+    let signsIn: Bool
+    let onSignIn: () -> Void
     var onBack: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
-    @State private var signsIn = false
 
     private var mac: PairedHostRecord {
         store.pairedHosts.first { $0.publicKeyHex == host.publicKeyHex } ?? host
@@ -129,12 +130,12 @@ struct AwayAccessPageView: View {
                         dismiss()
                         store.connectThisDevice(to: mac)
                     } else {
-                        signsIn = true
+                        onSignIn()
                     }
                 }
                 notNow
             case .signIn:
-                primary(TailnetJoinAction.signIn.title) { signsIn = true }
+                primary(TailnetJoinAction.signIn.title, action: onSignIn)
                 notNow
             case .solve:
                 notNow

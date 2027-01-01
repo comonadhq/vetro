@@ -26,7 +26,13 @@ struct MacDetailsSheetView: View {
 
     var body: some View {
         if let openPage {
-            MacDetailsPageView(store: store, host: currentHost, page: openPage) { show(nil) }
+            MacDetailsPageView(
+                store: store,
+                host: currentHost,
+                page: openPage,
+                onOpenPage: { show($0) },
+                onBack: { show(nil) }
+            )
         } else {
             KitSheet(verbatimTitle: currentHost.hostName, onClose: { dismiss() }, content: {
                 KitScrollPage {
