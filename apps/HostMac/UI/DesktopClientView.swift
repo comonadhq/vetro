@@ -72,7 +72,9 @@ struct DesktopClientView: View {
             } catch DesktopClient.Problem.conflict {
                 result = "\(client.rawValue) has another entry with the name vetro. Check ~/\(file.location)."
             } catch {
-                result = "Vetro can’t safely edit ~/\(file.location), so it changed nothing."
+                let entry = client.entry(helper: setup.path) ?? ""
+                result = "Vetro can’t safely edit ~/\(file.location), so it changed nothing. To add Vetro yourself, "
+                    + "put this entry below “\(client.group)”:\n\(entry)"
             }
         }
     }

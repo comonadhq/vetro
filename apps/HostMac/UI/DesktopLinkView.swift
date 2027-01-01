@@ -34,13 +34,13 @@ struct DesktopLinkView: View {
                     Text("10 minutes").tag(10)
                 }
                 AskCheckbox(
-                    title: "Allow window image requests",
+                    title: DesktopLink.Permission.images.rawValue,
                     line: "The assistant can ask for a picture of this window, and you see it first.",
                     isOn: $options.images
                 )
                 .disabled(!mac.screenRecordingChecker.isScreenRecordingGranted())
                 AskCheckbox(
-                    title: "Allow proposals for actions",
+                    title: DesktopLink.Permission.actions.rawValue,
                     line: "The assistant can propose steps in this app, and you click each one.",
                     isOn: Binding(get: { !readOnly }, set: { readOnly = !$0 })
                 )
@@ -50,12 +50,12 @@ struct DesktopLinkView: View {
                 )
                 if !readOnly {
                     AskCheckbox(
-                        title: "Open apps and HTTPS links",
+                        title: DesktopLink.Permission.destinations.rawValue,
                         line: "A proposed step can open an app or a web page.",
                         isOn: $options.destinations
                     )
                     AskCheckbox(
-                        title: "Draw inside a canvas",
+                        title: DesktopLink.Permission.drawing.rawValue,
                         line: "A proposed step can draw in a drawing area of this app.",
                         isOn: $options.drawing
                     )

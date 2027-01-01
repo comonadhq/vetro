@@ -515,6 +515,7 @@
     "apps/HostMacTests/HostAgentHookSettingsTests.swift",
     "apps/HostMacTests/HostAgentHookTests.swift",
     "apps/HostMacTests/AskAssistantsTests.swift",
+    "apps/HostMacTests/DesktopLinkTests.swift",
     "Tests/AccessibilityReaderTests/JobReaderTests.swift",
     "apps/ClientAppleTests/ClientJobTests.swift",
     "apps/HostMacTests/HostJobTests.swift",
@@ -7826,7 +7827,8 @@
         "assistant-wait-ends",
         "assistant-wait-first",
         "assistant-instructions",
-        "assistant-tool-hints"
+        "assistant-tool-hints",
+        "assistant-old-connection"
       ]
     },
     {

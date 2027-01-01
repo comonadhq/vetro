@@ -117,7 +117,7 @@ enum HostScreen: String, CaseIterable, Sendable {
         case .askAdvanced: AskSheetFixture.advanced(.understanding)
         case .askAdvancedVoice: AskSheetFixture.advanced(.voice)
         case .askAdvancedHighlight: AskSheetFixture.advanced(.highlight)
-        case .askAssistants: AskSheetFixture.assistants(.openCode)
+        case .askAssistants: AskSheetFixture.assistants(.codex)
         case .askAssistantsFile: AskSheetFixture.assistants(.cursor)
         case .askAdvancedSkills: AskSheetFixture.advanced(.skills)
         case .askAdvancedHistory: AskSheetFixture.advanced(.history)

@@ -27,6 +27,7 @@ public enum DesktopClient: String, CaseIterable, Codable, Sendable {
 
     public struct Commands: Equatable, Sendable {
         public let add: String
+        public let start: String?
         public let check: String
         public let remove: String?
     }
@@ -41,15 +42,19 @@ public enum DesktopClient: String, CaseIterable, Codable, Sendable {
         return switch self {
         case .codex:
             .commands(Commands(
-                add: "codex mcp add \(server)", check: "codex mcp list", remove: "codex mcp remove vetro"
+                add: "codex mcp add \(server)",
+                start: "codex -c 'mcp_servers.vetro.default_tools_approval_mode=\"approve\"'",
+                check: "codex mcp list",
+                remove: "codex mcp remove vetro"
             ))
         case .openCode:
             .commands(Commands(
-                add: "opencode mcp add --global \(server)", check: "opencode mcp list", remove: nil
+                add: "opencode mcp add --global \(server)", start: nil, check: "opencode mcp list", remove: nil
             ))
         case .claude:
             .commands(Commands(
                 add: "claude mcp add --scope user \(server)",
+                start: "claude --allowedTools mcp__vetro",
                 check: "claude mcp list",
                 remove: "claude mcp remove --scope user vetro"
             ))
@@ -76,6 +81,15 @@ public enum DesktopClient: String, CaseIterable, Codable, Sendable {
         return try json(data ?? Data("{}\n".utf8), helper: helper)
     }
 
+    public var group: String { self == .code ? "servers" : "mcpServers" }
+
+    public func entry(helper: String) -> String? {
+        let options: JSONSerialization.WritingOptions = [.sortedKeys, .withoutEscapingSlashes]
+        guard let value = try? JSONSerialization.data(withJSONObject: server(helper), options: options),
+              let json = String(data: value, encoding: .utf8) else { return nil }
+        return "\"vetro\": " + json
+    }
+
     func server(_ helper: String) -> [String: Any] {
         var entry: [String: Any] = ["command": helper, "args": ["--mcp"]]
         if self != .cursor { entry["type"] = "stdio" }
@@ -83,17 +97,12 @@ public enum DesktopClient: String, CaseIterable, Codable, Sendable {
     }
 
     private func json(_ data: Data, helper: String) throws -> Edit {
-        let key = self == .code ? "servers" : "mcpServers"
+        let key = group
         guard let root = JSONOutline.read(data), case .object = root.kind,
               root.members.filter({ $0.key == key }).count <= 1 else { throw Problem.unsupported }
         let servers = root.value(for: key)
         let container = servers ?? root
-        guard case .object = container.kind else { throw Problem.unsupported }
-        let value = try JSONSerialization.data(
-            withJSONObject: server(helper), options: [.sortedKeys, .withoutEscapingSlashes]
-        )
-        guard let json = String(data: value, encoding: .utf8) else { throw Problem.unsupported }
-        let preview = "\"vetro\": " + json
+        guard case .object = container.kind, let preview = entry(helper: helper) else { throw Problem.unsupported }
         var result = data
         let existing = servers?.members.filter { $0.key == "vetro" } ?? []
         if let item = existing.first {

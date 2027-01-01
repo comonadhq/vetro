@@ -253,10 +253,12 @@ An assistant on the same Mac, such as Codex or OpenCode, can use Ask through the
 - A connection is for one app. It ends when another app comes to the front, and terminals are never a target. So a person asks in the terminal first, clicks the app and then clicks Connect.
 - For this, the first request waits 2 minutes at most for that click. Only `look`, `screenshot` and `open` can start a connection, and only they wait. Codex gives a tool 5 minutes, and OpenCode gives it 12 hours.
 - The wait gives the assistant no access. The person still chooses the app, clicks Connect and reviews each request.
-- A question of the assistant in its terminal also ends the connection. So the tools say that they only read, or that they destroy nothing and stay on this Mac. Codex then asks nothing more. `open` can go to a web page, so Codex asks about it. OpenCode asks nothing, and Claude Code needs `--allowedTools mcp__vetro`.
-- A new connection can only look. Allow proposals for actions permits steps. Without it, a step ends at once, and the answer names this switch.
+- A question of the assistant in its terminal also ends the connection. The tools claim only what always holds: `look`, `screenshot` and `stop` only read, and `type` and `scroll` destroy nothing. A click can reach a web page, so Vetro claims nothing for it, and Codex asks. The page shows the option of Codex and of Claude Code that permits the tools of Vetro from the start. The person decides this in the assistant. OpenCode asks nothing.
+- A new connection can only look. Steps, pictures, other apps and drawings each have a switch. Without it, a request ends at once, and the answer names the switch.
+- A request belongs to the connection that took it. After Disconnect, it never starts the next connection.
+- When two assistants wait at one time, the first one takes the connection. The card and the menu bar name it, and the filter **Assistant** limits it to one name.
 - The names of menu commands are in English. In an app with other menus, `press` finds nothing.
-- The filter **Assistant** only narrows access. The assistant supplies its own name. A different helper process cannot continue a connection, also with the same name.
+- This filter only narrows access. The assistant supplies its own name. A different helper process cannot continue a connection, also with the same name.
 - The phone approval of commands is a different function, and it knows only Claude Code (`agent-permission-contract.md`).
 
 ## Acceptance criteria
@@ -332,6 +334,7 @@ An assistant on the same Mac, such as Codex or OpenCode, can use Ask through the
 | ASK-16 | `assistant-commands`, `assistant-command-quotes`, `assistant-open-code` | `Tests/AgentHookTests/DesktopConnectionTests.swift` |
 | ASK-16 | `ask-assistant-steps` | `apps/HostMacTests/AskAssistantsTests.swift` |
 | ASK-17 | `assistant-waits-for-connect`, `assistant-wait-ends`, `assistant-wait-first`, `assistant-instructions`, `assistant-tool-hints` | `Tests/AgentHookTests/DesktopConnectionTests.swift` |
+| ASK-17 | `assistant-old-connection` | `apps/HostMacTests/DesktopLinkTests.swift` |
 
 ## Formal model
 

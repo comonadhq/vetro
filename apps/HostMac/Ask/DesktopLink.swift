@@ -10,9 +10,8 @@ import Observation
 @Observable
 final class DesktopLink {
     private static let stopped = "Stopped. Check Ask Vetro and request a fresh look."
-    private static let canOnlyLook = "Stopped. This connection can only look. For a step, the person disconnects and "
-        + "connects again with Allow proposals for actions."
     private var server: AgentHookServer?
+    private(set) var connection: UUID?
     private var expiry: ContinuousClock.Instant?
     private var timer: Task<Void, Never>?
     private var peer: Data?
@@ -43,13 +42,6 @@ final class DesktopLink {
         return "Waiting for an assistant · \(scope)"
     }
 
-    var reviewNotice: String {
-        if let reportedClient { return "An assistant says that it is \(reportedClient.rawValue). "
-            + "Check what it will receive or change."
-        }
-        return "Request of an assistant · Check what it will receive or change."
-    }
-
     var failed = false
 
     struct Options {
@@ -71,9 +63,10 @@ final class DesktopLink {
         guard !connected, desk.availableTarget(on: mac) == app, !desk.isBusy,
               !desk.draft.isRecording, mac.ask.task == nil else { return }
         let socket = path ?? DesktopTool.socket(host: Bundle.main.bundleIdentifier ?? "uk.co.comonad.vetro.host")
+        let connection = UUID()
         let listener = AgentHookServer(path: socket, desktop: { [weak mac, weak self] tool, peer, client, reply in
             guard let self, let mac, !Task.isCancelled else { return }
-            let result = await self.handle(tool, from: peer, reporting: client, on: mac)
+            let result = await self.handle(tool, from: peer, reporting: client, in: connection, on: mac)
             if !Task.isCancelled { _ = reply.respond(result) }
         })
         guard listener.start() else {
@@ -82,6 +75,7 @@ final class DesktopLink {
         }
         failed = false
         server = listener
+        self.connection = connection
         front = app
         desktop = desk
         self.readOnly = readOnly || mac.ask.services.assistant.showOnly ||
@@ -111,6 +105,7 @@ final class DesktopLink {
         timer = nil
         server?.stop()
         server = nil
+        connection = nil
         options = Options()
         front = nil
         peer = nil
@@ -138,6 +133,17 @@ final class DesktopLink {
     func handle(
         _ call: DesktopTool,
         from identity: Data,
+        reporting client: DesktopClient?,
+        in connection: UUID,
+        on mac: HostSessionController
+    ) async -> String {
+        guard connection == self.connection else { return Self.stopped }
+        return await handle(call, from: identity, reporting: client, on: mac)
+    }
+
+    func handle(
+        _ call: DesktopTool,
+        from identity: Data,
         reporting client: DesktopClient? = nil,
         on mac: HostSessionController
     ) async -> String {
@@ -158,7 +164,7 @@ final class DesktopLink {
             reportedClient = client
         }
         guard peer == identity, let text = description(of: call) else { return Self.stopped }
-        guard call.onlyReads || !readOnly else { return Self.canOnlyLook }
+        if let permission = missingPermission(for: call) { return permission.refusal }
         let current = DesktopAsk.Request(front, words: text)
         pending = current
         defer {

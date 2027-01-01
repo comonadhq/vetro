@@ -14,7 +14,7 @@ struct AskAssistantsTests {
         for (client, expected) in [
             (DesktopClient.codex, ["codex mcp add vetro", "codex mcp list", "codex mcp remove vetro"]),
             (.claude, ["claude mcp add --scope user vetro", "claude mcp remove", "allowedTools"]),
-            (.openCode, ["opencode mcp add", "opencode mcp list", "opencode.json"]),
+            (.openCode, ["opencode mcp add", "opencode mcp list", "opencode.json", "This needs OpenCode 2"]),
             (.cursor, ["Vetro adds one entry to the settings of Cursor", "Add or Remove for Me"])
         ] {
             let page = AskAssistantsSheet(mac: mac, setup: setup, client: client)

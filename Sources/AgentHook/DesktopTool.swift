@@ -17,13 +17,6 @@ public enum DesktopTool: Equatable, Sendable {
     case press(String)
     case stop
 
-    public var onlyReads: Bool {
-        switch self {
-        case .look, .inspect, .screenshot, .stop: true
-        case .click, .type, .scroll, .press, .drag, .open: false
-        }
-    }
-
     public var startsConnection: Bool {
         switch self {
         case .look, .inspect, .screenshot, .open: true
@@ -115,12 +108,13 @@ extension DesktopExchange {
     private static let connectTime = Duration.seconds(120)
 
     func reach(_ path: String, within time: Duration) -> UnixSocket? {
-        let end = ContinuousClock.now + time
+        let pause = 0.1
+        let lastTry = ContinuousClock.now + time - .seconds(pause)
         while !cancelled, let peer = UnixSocket.make() {
             if peer.connect(to: path) { return peer }
             peer.close()
-            guard ContinuousClock.now < end else { return nil }
-            Thread.sleep(forTimeInterval: 0.1)
+            guard ContinuousClock.now < lastTry else { return nil }
+            Thread.sleep(forTimeInterval: pause)
         }
         return nil
     }

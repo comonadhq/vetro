@@ -32,13 +32,13 @@ struct AskAssistantsSheet: View {
             .accessibilityIdentifier("ask.assistants.client")
             KitPlate {
                 AskAssistantSetupStep(client: client, link: link, setup: setup)
-                KitStepRow(
-                    2,
-                    of: 3,
-                    title: Text("Start a New Session and Ask"),
-                    detail: Text("For example: “Use Vetro to look at the Preview window and zoom in.”"),
-                    state: .now
+                AskCommandStep(
+                    number: 2,
+                    title: "Start a New Session and Ask",
+                    detail: client.startLine(setup),
+                    command: client.commands(setup)?.start
                 )
+                .id(client)
                 KitStepRow(
                     3,
                     of: 3,
@@ -46,8 +46,8 @@ struct AskAssistantsSheet: View {
                     detail: Text(
                         (mac.ask.isOn ? "" : "Turn on Ask Vetro in Settings first. ")
                             + "Click a window of that app and open Ask Vetro. In its menu ⋯, choose Connect an "
-                            + "Assistant…. For more than a look, turn on Allow proposals for actions. Then click "
-                            + "Connect. The request waits 2 minutes for you."
+                            + "Assistant…, and turn on \(DesktopLink.Permission.actions.rawValue) if it must do more "
+                            + "than look. Then click Connect. The request waits 2 minutes for you."
                     ),
                     state: .now
                 )
@@ -67,13 +67,49 @@ private struct AskAssistantSetupStep: View {
     let link: DesktopLink
     let setup: DesktopToolSetup
 
+    private var title: String { "Add Vetro to \(client.rawValue)" }
+
+    var body: some View {
+        switch client.setup(helper: setup.path) {
+        case let .commands(commands):
+            AskCommandStep(
+                number: 1,
+                title: title,
+                detail: "Paste this line in Terminal and press Return."
+                    + (client == .openCode ? " This needs OpenCode 2." : ""),
+                command: commands.add
+            )
+            .id(client)
+        case .file:
+            VStack(alignment: .leading, spacing: 0) {
+                AskCommandStep(
+                    number: 1,
+                    title: title,
+                    detail: "Vetro adds one entry to the settings of \(client.rawValue). You see it first.",
+                    command: nil
+                )
+                DesktopClientView(client: client, link: link, setup: setup)
+                    .padding(.horizontal, KitMetrics.rowInset)
+                    .padding(.bottom, 14)
+            }
+            .id(client)
+        }
+    }
+}
+
+private struct AskCommandStep: View {
+    let number: Int
+    let title: String
+    let detail: String
+    let command: String?
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            switch client.setup(helper: setup.path) {
-            case let .commands(commands):
-                row(detail: "Paste this line in Terminal and press Return.") { CopyCommandButton(command: commands.add)
-                }
-                Text(verbatim: commands.add)
+            KitStepRow(number, of: 3, title: Text(verbatim: title), detail: Text(verbatim: detail), state: .now) {
+                if let command { CopyCommandButton(title: title, command: command) }
+            }
+            if let command {
+                Text(verbatim: command)
                     .font(.system(.callout, design: .monospaced))
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
@@ -81,29 +117,14 @@ private struct AskAssistantSetupStep: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(palette.badge.color, in: .rect(cornerRadius: KitRadius.inner))
                     .padding(.horizontal, KitMetrics.rowInset)
-            case .file:
-                row(detail: "Vetro adds one entry to the settings of \(client.rawValue). You see it first.") {}
-                DesktopClientView(client: client, link: link, setup: setup)
-                    .padding(.horizontal, KitMetrics.rowInset)
+                    .padding(.bottom, 14)
             }
         }
-        .padding(.bottom, 14)
-        .id(client)
-    }
-
-    private func row(detail: String, @ViewBuilder control: () -> some View) -> some View {
-        KitStepRow(
-            1,
-            of: 3,
-            title: Text("Add Vetro to \(client.rawValue)"),
-            detail: Text(verbatim: detail),
-            state: .now,
-            control: control
-        )
     }
 }
 
 private struct CopyCommandButton: View {
+    let title: String
     let command: String
     @State private var hasCopied = false
 
@@ -112,21 +133,29 @@ private struct CopyCommandButton: View {
             NSPasteboard.general.clearContents()
             hasCopied = NSPasteboard.general.setString(command, forType: .string)
         }
-        .buttonStyle(.kit(.prominent))
-        .accessibilityIdentifier("ask.assistants.copy")
+        .buttonStyle(.kit())
+        .accessibilityLabel(hasCopied ? "Copied" : "Copy Command, \(title)")
     }
 }
 
 extension DesktopClient {
+    func commands(_ setup: DesktopToolSetup) -> Commands? {
+        if case let .commands(commands) = self.setup(helper: setup.path) { commands } else { nil }
+    }
+
+    func startLine(_ setup: DesktopToolSetup) -> String {
+        let example = "For example, ask: “Use Vetro to look at the Preview window and zoom in.”"
+        guard commands(setup)?.start != nil else { return example }
+        return "With this line, it asks no question in Terminal while you work in the app. You still review each "
+            + "request here. \(example)"
+    }
+
     func careLine(_ setup: DesktopToolSetup) -> String {
         switch self.setup(helper: setup.path) {
         case let .commands(commands):
             let remove = commands.remove.map { "To remove Vetro, use “\($0)”." }
                 ?? "To remove Vetro, delete its entry in ~/.config/opencode/opencode.json or opencode.jsonc."
-            let start = self == .claude
-                ? " Start it with “claude --allowedTools mcp__vetro”. Then it asks no question in Terminal while you "
-                + "work in the app." : ""
-            return "To check, use “\(commands.check)”. \(remove)\(start)"
+            return "To check, use “\(commands.check)”. \(remove)"
         case .file:
             return "To remove Vetro from \(rawValue), choose Add or Remove for Me again."
         }

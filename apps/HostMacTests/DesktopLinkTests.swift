@@ -44,6 +44,8 @@ extension DesktopAskTests {
             let answer = await link.handle(call, from: peer, reporting: .codex, on: mac)
             #expect(answer.hasPrefix("Stopped") && answer.contains("Allow proposals for actions"), "\(answer)")
         }
+        let picture = await link.handle(.screenshot, from: peer, reporting: .codex, on: mac)
+        #expect(picture.hasPrefix("Stopped") && picture.contains("Allow window image requests"))
         #expect(link.connected && desktop.phase == .idle)
         let second = Task { await link.handle(.look("Preview"), from: peer, reporting: .codex, on: mac) }
         defer { second.cancel() }
@@ -423,5 +425,30 @@ extension DesktopAskTests {
         await desktop.approve(on: mac)
         #expect(await action.value.hasPrefix("Stopped"))
         #expect(windows.pressed.isEmpty)
+    }
+}
+
+extension DesktopAskTests {
+    @Test("A request of an ended connection never starts the next one [control:assistant-old-connection]")
+    func oldConnection() async throws {
+        let mac = try makeMac()
+        mac.turnAsk(true)
+        let link = mac.ask.services.link
+        let folder = URL(filePath: "/private/tmp/\(UUID().uuidString)")
+        defer {
+            link.disconnect()
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let app = try #require(front.front)
+        let path = folder.appending(path: "test.sock").path
+        link.connect(on: mac, to: app, readOnly: true, path: path)
+        let old = try #require(link.connection)
+        link.disconnect()
+        #expect(link.connection == nil)
+        link.connect(on: mac, to: app, readOnly: true, path: path)
+        #expect(link.connection != nil && link.connection != old)
+        let answer = await link.handle(.look(""), from: Data([1]), reporting: .codex, in: old, on: mac)
+        #expect(answer.hasPrefix("Stopped"))
+        #expect(link.reportedClient == nil && !link.isPending)
     }
 }

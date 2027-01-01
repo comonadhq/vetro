@@ -10,13 +10,17 @@ struct DesktopConnectionTests {
     func commands() {
         let place = "-- '/Applications/Vetro for Mac.app/Contents/Helpers/VetroAsk' --mcp"
         #expect(DesktopClient.codex.setup(helper: helper) == .commands(.init(
-            add: "codex mcp add vetro \(place)", check: "codex mcp list", remove: "codex mcp remove vetro"
+            add: "codex mcp add vetro \(place)",
+            start: #"codex -c 'mcp_servers.vetro.default_tools_approval_mode="approve"'"#,
+            check: "codex mcp list",
+            remove: "codex mcp remove vetro"
         )))
         #expect(DesktopClient.openCode.setup(helper: helper) == .commands(.init(
-            add: "opencode mcp add --global vetro \(place)", check: "opencode mcp list", remove: nil
+            add: "opencode mcp add --global vetro \(place)", start: nil, check: "opencode mcp list", remove: nil
         )))
         #expect(DesktopClient.claude.setup(helper: helper) == .commands(.init(
             add: "claude mcp add --scope user vetro \(place)",
+            start: "claude --allowedTools mcp__vetro",
             check: "claude mcp list",
             remove: "claude mcp remove --scope user vetro"
         )))
@@ -102,9 +106,12 @@ struct DesktopConnectionTests {
         let look = AgentHookRequest(folder: "look", command: "{}")
         let late = try #require(DesktopToolSession.response(Data("2".utf8), nil, for: look))
         #expect(String(bytes: late, encoding: .utf8)?.contains("ask you again first") == true)
+        let step = AgentHookRequest(folder: "press", command: #"{"command":"Zoom In"}"#)
+        let lost = try #require(DesktopToolSession.response(Data("3".utf8), nil, for: step))
+        #expect(String(bytes: lost, encoding: .utf8)?.contains("Start again with look") == true)
     }
 
-    @Test("Codex asks no second question for a step that Vetro reviews [control:assistant-tool-hints]")
+    @Test("The hints of each tool claim only what always holds [control:assistant-tool-hints]")
     func hints() throws {
         var session = DesktopToolSession()
         for line in [
@@ -120,7 +127,8 @@ struct DesktopConnectionTests {
             let name = try #require(tool["name"] as? String)
             let hints = try #require(tool["annotations"] as? [String: Bool])
             #expect(hints["readOnlyHint"] == ["look", "screenshot", "stop"].contains(name), "\(name)")
-            #expect(hints["destructiveHint"] == false && hints["openWorldHint"] == (name == "open"), "\(name)")
+            let staysLocal = ["type", "scroll"].contains(name) ? false : Bool?.none
+            #expect(hints["destructiveHint"] == staysLocal && hints["openWorldHint"] == staysLocal, "\(name)")
         }
     }
 }
