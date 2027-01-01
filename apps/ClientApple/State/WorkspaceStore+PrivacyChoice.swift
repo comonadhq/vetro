@@ -61,12 +61,12 @@ extension WorkspaceStore {
     }
 
     private var unknownPersonRefusal: LocalizedStringResource? {
-        guard let mac = activeConnectedHostRecord ?? pairedHosts.first,
-              !pairedHosts.contains(where: { pairingBiometrics(of: $0) == .same })
-        else {
+        if let open = activeConnectedHostRecord, let refusal = biometryRefusal(for: pairingBiometrics(of: open)) {
+            return refusal
+        }
+        guard let mac = pairedHosts.first(where: { pairingBiometrics(of: $0) != .same }) else {
             return nil
         }
-        return activeConnectedHostRecord.flatMap { biometryRefusal(for: pairingBiometrics(of: $0)) }
-            ?? "First use Face ID or Touch ID for one action on \(mac.hostName). Then change this setting."
+        return "First use Face ID or Touch ID for one action on \(mac.hostName). Then change this setting."
     }
 }

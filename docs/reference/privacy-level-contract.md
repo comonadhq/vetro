@@ -16,7 +16,7 @@ Customize shows each single choice. A mix that fits no level has the name Custom
 
 A higher level needs no check until App Lock goes on. A lower level always needs one. When the check fails or the person cancels it, nothing changes.
 
-A choice that asks less before actions on the Mac also needs a face or finger that a paired Mac knows (`WorkspaceStore.setPrivacy(_:)`). After a new face or finger, the person confirms on the Mac first. The page says this, and nothing changes before it.
+A choice that asks less before actions on the Mac also needs a face or finger that each paired Mac knows (`WorkspaceStore.setPrivacy(_:)`), because one choice is for all Macs. After a new face or finger, the person confirms on the Mac first. The page says this, and nothing changes before it.
 
 ## Cover
 
@@ -98,7 +98,7 @@ A question that ends while Vetro is not active gets the cover in 1 second, and t
 |---|---|---|
 | PRIV-LEVEL-1 | `privacy-default`, `privacy-levels`, `privacy-choice-never-lowers`, `privacy-cover-saved` | `apps/ClientAppleTests/PrivacyChoiceTests.swift`, `apps/ClientAppleTests/PrivacyCoverTests.swift` |
 | PRIV-LEVEL-2 | `privacy-lower-asks`, `privacy-lower-mixed`, `privacy-change-asks`, `privacy-change-old-match`, `privacy-change-order` | `apps/ClientAppleTests/PrivacyChoiceTests.swift`, `apps/ClientAppleTests/AppLockInterruptionTests.swift` |
-| PRIV-LEVEL-2 | `privacy-lower-known-person`, `privacy-lower-cover` | `apps/ClientAppleTests/PrivacyKnownPersonTests.swift` |
+| PRIV-LEVEL-2 | `privacy-lower-known-person`, `privacy-lower-each-mac`, `privacy-lower-cover` | `apps/ClientAppleTests/PrivacyKnownPersonTests.swift` |
 | PRIV-COVER-1 | `privacy-frost-cells`, `privacy-frost-odd-zoom`, `privacy-frost-averages`, `privacy-frost-place`, `privacy-frost-sizes`, `privacy-frost-smooth`, `privacy-cover-cells`, `privacy-cover-plain`, `privacy-cover-turns-plain`, `privacy-cover-above`, `privacy-cover-kept`, `privacy-cover-reused` | `apps/ClientAppleTests/PrivacyFrostTests.swift`, `apps/ClientAppleTests/PrivacyCoverTests.swift` |
 | PRIV-COVER-2 | `privacy-cover-waits` | `apps/ClientAppleTests/PrivacyCoverTests.swift` |
 | PRIV-LOCK-1 | `applock-interruption`, `applock-interruptions-apart`, `applock-background`, `applock-background-question`, `applock-visit-end`, `applock-absence-after-question`, `applock-late-match` | `apps/ClientAppleTests/AppLockInterruptionTests.swift` |

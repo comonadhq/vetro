@@ -1,3 +1,4 @@
+import CryptoNoise
 import Foundation
 import Synchronization
 import Testing
@@ -43,6 +44,38 @@ struct PrivacyKnownPersonTests {
             #expect(await store.setPrivacy(lower))
             #expect(store.privacyChoice == lower)
         }
+    }
+
+    @Test("One Mac that knows a new face takes no check away from another Mac [control:privacy-lower-each-mac]")
+    func eachMacMustKnowTheFace() async throws {
+        let face = Mutex(Data("the face of the Pairing".utf8))
+        let store = try await privacyStore(
+            with: privacyLock(port: ScriptedCheckPort(), isOn: false),
+            people: MacUnlockBiometricAuthenticator(
+                isPhoneIdiom: { true },
+                readBiometricState: { face.withLock(\.self) },
+                tokenStore: InMemoryPairingBiometricTokenStore()
+            )
+        )
+        let studio = try #require(store.pairedHosts.first)
+        face.withLock { $0 = Data("a face that came later".utf8) }
+        let second = PairedHostRecord(
+            hostName: "Second Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: studio.endpoints,
+            pairedAtUnixSeconds: studio.pairedAtUnixSeconds,
+            lastConnectedAtUnixSeconds: nil,
+            biometricBinding: .legacyStateHash(face.withLock(\.self))
+        )
+        store.pairedHosts = [second, studio]
+        let present = store.privacyChoice
+
+        #expect(store.pairingBiometrics(of: second) == .same)
+        #expect(await !store.setPrivacy(present.with { $0.actions = .off }))
+        #expect(store.privacyChoice == present)
+        #expect(store.faceIDLockController.lastAuthOutcome == .failed(
+            "First use Face ID or Touch ID for one action on Studio Mac. Then change this setting."
+        ))
     }
 
     @Test("A lower cover, and a phone with no Mac, need only the check of the device [control:privacy-lower-cover]")

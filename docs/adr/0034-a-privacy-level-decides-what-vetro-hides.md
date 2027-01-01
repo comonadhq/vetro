@@ -60,7 +60,7 @@ A locked Vetro asks when it becomes active. When iOS interrupts this check, Vetr
 
 A saved App Lock with the choice for one check each visit shows as Private. A person without App Lock keeps each other saved choice. App Lock can go on only after a match, so nobody locks themselves out.
 
-> Amended 2027-01-01: A choice that asks less before actions on the Mac also needs a face or finger that a Pairing knows (ADR 0017). At least one paired Mac must give `PairingBiometrics.same`. With no paired Mac, the check of the device is sufficient. The cover and App Lock keep the check of the device.
+> Amended 2027-01-01: A choice that asks less before actions on the Mac also needs a face or finger that each Pairing knows (ADR 0017). Each paired Mac must give `PairingBiometrics.same`, because one choice is for all Macs. With no paired Mac, the check of the device is sufficient. The cover and App Lock keep the check of the device.
 
 ### D7. The passcode of the device opens Vetro after a missed check
 
