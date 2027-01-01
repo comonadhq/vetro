@@ -92,7 +92,7 @@ struct PlanSettingsView: View {
     private var subscriptionActions: some View {
         switch store.planDetails {
         case .trial, .yearly:
-            KitActionRow(title: PersonalUpgradeCopy.manageLabel, action: manageSubscription)
+            KitActionRow(title: PersonalUpgradeCopy.cancelLabel, action: manageSubscription)
             KitActionRow(title: PersonalUpgradeCopy.payOnceLabel, action: onOpenPlanPage)
         case .once(_?):
             KitActionRow(title: PersonalUpgradeCopy.cancelLabel, action: manageSubscription)

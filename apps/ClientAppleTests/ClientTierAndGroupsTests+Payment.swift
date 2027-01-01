@@ -85,6 +85,34 @@ extension ClientTierAndGroupsTests {
         #expect(store.planAccess == .open)
     }
 
+    @Test(
+        "A subscriber finds Cancel Subscription on the page Plan, as the plan summary says [control:client-plan-cancel]",
+        arguments: [true, false]
+    )
+    func subscriberFindsCancelSubscription(isFreeTrial: Bool) async throws {
+        let billing = CountingStoreKitClient()
+        billing.setSubscription(SubscriptionRecord(endsAt: trialEnd, isFreeTrial: isFreeTrial, renewal: .renews))
+        billing.setNextPurchaseResult(
+            .verified(
+                VerifiedEntitlement(productID: StoreKitProductID.personalYearly.rawValue, expirationDate: trialEnd)
+            )
+        )
+        let store = makePaymentStore(billing)
+        await store.purchasePersonal(.personalYearly)
+        #expect(
+            store.planDetails == (isFreeTrial ? .trial(endsAt: trialEnd, renews: true) : .yearly(
+                endsAt: trialEnd,
+                renews: true
+            ))
+        )
+
+        let lines = try await recognizeRenderedLines(
+            in: PlanSettingsView(store: store, onOpenPlanPage: {}),
+            style: .light
+        )
+        #expect(lines.contains { $0.text.contains("Cancel Subscription") }, "\(lines)")
+    }
+
     @Test("The page closes when the person cancels the subscription that a one-time purchase replaces")
     func cancelAfterAOneTimePurchaseClosesThePage() async {
         let billing = CountingStoreKitClient()
