@@ -22,6 +22,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - An answer to a request that is not open gets the end `expired` for its own ID. The open request does not change.
 - The handler of the message takes the answer and returns. The wait and the action run in the task of the caller, so an approval does not hold the input.
 - The log lines are in the folder `care-audit/approvals`. `makeCareAuditEntry` gives each line the time.
+- Notifications of the Mac keep the request and its end with the phone that got the request. This holds also when another phone has the Session at the end.
 - Settings, Approvals sends a test request. The test does nothing on the Mac.
 
 ## Phone
@@ -93,6 +94,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 | APPROVE-4 | `host-approval-view-only`, `host-approval-removed`, `host-approval-removing`, `host-approval-stopped`, `host-approval-disconnect` | `apps/HostMacTests/HostApprovalTests.swift` |
 | APPROVE-4 | `client-approval-ends-check` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
 | APPROVE-5 | `host-approval-log-first`, `host-approval-log` | `apps/HostMacTests/HostApprovalDeskTests.swift` |
+| APPROVE-5 | `host-approval-history` | `apps/HostMacTests/HostApprovalHistoryTests.swift` |
 | APPROVE-6 | `approval-needs-check`, `approval-try-again` | `Tests/CoreProtocolTests/ApprovalInboxTests.swift` |
 | APPROVE-6 | `client-approval-no-match`, `client-approval-deny`, `client-approval-policy`, `client-approval-pairing`, `client-approval-ipad` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
 | APPROVE-6 | `client-approval-app-lock`, `client-approval-prompt-visible`, `client-approval-background`, `client-approval-one-prompt`, `client-approval-lock-message` | `apps/ClientAppleTests/ClientApprovalTests.swift` |

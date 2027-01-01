@@ -66,7 +66,7 @@ extension HostSessionController {
                 await (try? self?.peerStore.containsPeer(publicKey: peer.peerPublicKey)) ?? false
             },
             send: { [weak self] message in
-                await self?.sendApproval(message, sessionID: sessionID, on: host)
+                await self?.sendApproval(message, to: peer, on: host)
             }
         )
         return await approvalDesk.ask(
@@ -79,8 +79,9 @@ extension HostSessionController {
         )
     }
 
-    private func sendApproval(_ message: ControlMessage, sessionID: UUID, on host: HostSessionArbiter) async {
-        history.recordApproval(message, of: activePeerPublicKey?.hexString)
+    private func sendApproval(_ message: ControlMessage, to peer: SessionPeer, on host: HostSessionArbiter) async {
+        let sessionID = peer.sessionID
+        history.recordApproval(message, of: peer.peerPublicKey.hexString)
         guard case let .approvalRequest(request) = message, case .askStep = request.subject else {
             await sendControl(message, sessionID: sessionID, on: host)
             return
