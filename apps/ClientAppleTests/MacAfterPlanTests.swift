@@ -2,6 +2,7 @@ import Foundation
 import NetworkAdapters
 import SwiftUI
 import Testing
+import TransportCore
 @testable import VetroClient
 
 private let onceID = StoreKitProductID.personalLifetime.rawValue
@@ -111,6 +112,38 @@ struct MacAfterPlanTests {
         #expect(store.activeConnectedHostPublicKeyHex == phone.studio.publicKeyHex)
         #expect(phone.shelf.count == dials + 1)
         #expect(store.payment.macAfterPlan == nil)
+        await phone.stop()
+    }
+
+    @Test("Use This Way Now keeps its way through the payment [control:plan-keeps-way]")
+    func chosenWayStaysAfterThePayment() async throws {
+        let billing = CountingStoreKitClient()
+        let phone = try await SessionPhone.start(
+            hasPlan: false,
+            reconnects: true,
+            doubles: SessionPhoneDoubles(billing: billing)
+        )
+        let store = phone.store
+        let second = "lan://127.0.0.2:9443"
+        let studio = PairedHostRecord(
+            hostName: phone.studio.hostName,
+            publicKeyHex: phone.studio.publicKeyHex,
+            endpoints: phone.studio.endpoints + [second],
+            pairedAtUnixSeconds: phone.studio.pairedAtUnixSeconds,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await phone.save(studio)
+        await store.loadPairedHosts()
+        let route = try TransportRoute.parse(second)
+
+        store.openMac(studio, over: route)
+        try await phone.wait("the payment page") { store.isPlanPagePresented && store.operationState == .idle }
+        billing.setNextPurchaseResult(.verified(boughtOnce))
+        #expect(await store.purchasePersonal(.personalLifetime) == .unlocked)
+        try await phone.wait("the Mac") { store.connectionState.isConnected }
+
+        #expect(store.activeTransportRoute == route)
+        #expect(phone.shelf.count == 1)
         await phone.stop()
     }
 

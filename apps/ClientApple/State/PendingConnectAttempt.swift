@@ -10,6 +10,7 @@ struct PendingConnectAttempt: Equatable, Sendable {
     var way: MacWay
     var hasPlan = false
     var staysInList = false
+    var chosenRoute: TransportRoute?
 }
 
 extension PairedHostRecord {
@@ -41,7 +42,8 @@ extension WorkspaceStore {
                 answered: lobbyRoute(for: record),
                 isRemoteFirst: preferRemoteOverLocalNetwork
             ),
-            staysInList: !connectionState.isConnected && macState(of: record).isUnlikelyToAnswer
+            staysInList: !connectionState.isConnected && macState(of: record).isUnlikelyToAnswer,
+            chosenRoute: preferredRoute
         )
         firstScreen.chosenMac = record.publicKeyHex
     }

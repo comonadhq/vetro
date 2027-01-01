@@ -5,6 +5,7 @@ import TransportCore
 struct MacAfterPlan: Equatable, Sendable {
     let publicKeyHex: String
     let target: MacTarget
+    let route: TransportRoute?
     let lockGeneration: UInt64
 }
 
@@ -63,9 +64,11 @@ extension WorkspaceStore {
 
     func rememberMacAfterPlan(_ mac: PairedHostRecord, token: UUID) {
         let wanted = firstScreen.wanted.flatMap { $0.connectToken == token ? $0.target : nil }
+        let attempt = pendingConnectAttempt.flatMap { $0.token == token ? $0 : nil }
         payment.macAfterPlan = MacAfterPlan(
             publicKeyHex: mac.publicKeyHex,
             target: wanted ?? .desktop,
+            route: attempt?.chosenRoute,
             lockGeneration: faceIDLockController.lockGeneration
         )
     }
@@ -105,7 +108,7 @@ extension WorkspaceStore {
         else {
             return
         }
-        openMac(mac, at: wish.target)
+        openMac(mac, at: wish.target, over: wish.route)
     }
 
     var wayAfterPairing: MacWay? {

@@ -47,7 +47,7 @@ ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-p
 ## After a purchase
 
 - The verified purchase opens the plan at once. The Client keeps it until the App Store lists it.
-- The page closes. The Mac that needed the plan opens by itself (`WorkspaceStore.openMacAfterPlan()`). The person taps nothing.
+- The page closes. The Mac that needed the plan opens by itself (`WorkspaceStore.openMacAfterPlan()`). The person taps nothing. After Use This Way Now, the Mac opens on the way that the person chose.
 - The Client keeps the wish for this Mac when a connection stops because of the plan. This is so for a new connection, and also for an open Session, a dial and a reconnection at the end of a plan. The change of the plan starts the Mac. So a restore, a purchase on another device and an approval by a parent open it too.
 - The wish ends when the person closes the page, opens another Mac, or removes the Mac. It also ends when another sheet takes the place of the page, or when a page is open at the moment when the plan opens. It also ends at App Lock. A purchase that waits for approval keeps the wish after the person closes the page. It does not keep the wish after another sheet took the place of the page, or after the app closes.
 - After a one-time purchase, the Client reads the subscription. If it still renews, the Client opens the subscription page of the App Store one time (D20). The payment page stays open behind it, also after App Lock closed it.
@@ -96,7 +96,7 @@ ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-p
 | PAGE-5 | `payment-failures` | `apps/ClientAppleTests/PaymentPageTests.swift` |
 | PAGE-5 | `client-restore-results`, `plan-page-old-result` | `apps/ClientAppleTests/ClientTierAndGroupsTests+Payment.swift` |
 | PAGE-6 | `payment-price-size` | `apps/ClientAppleTests/PaymentPageLayoutTests.swift` |
-| PAGE-7 | `plan-opens-mac`, `plan-renewed-mac`, `plan-wish-ends`, `plan-mac-after-page` | `apps/ClientAppleTests/MacAfterPlanTests.swift` |
+| PAGE-7 | `plan-opens-mac`, `plan-keeps-way`, `plan-renewed-mac`, `plan-wish-ends`, `plan-mac-after-page` | `apps/ClientAppleTests/MacAfterPlanTests.swift` |
 | PAGE-8 | `plan-page-intro`, `plan-page-paired`, `plan-page-pending` | `apps/ClientAppleTests/MacAfterPlanTests.swift` |
 
 Two more tests in `PaymentPageLayoutTests.swift` hold the page of an iPhone on its side and the order at the largest text size.
