@@ -209,6 +209,37 @@ struct ClientSessionEndCardTests {
     }
 
     @Test(
+        "A network that returns while the failed dial closes still gives one try [control:client-end-network-at-close]",
+        arguments: [ScenePhase.active, .inactive]
+    )
+    func networkThatReturnsAtTheCloseCounts(phase: ScenePhase) async throws {
+        let closing = FailoverStepGate()
+        let harness = try await SessionEndHarness.make(failedCloseGate: closing)
+        let store = harness.store
+        await harness.disconnect()
+        await store.handleNetworkPathChange(Self.noNetwork)
+        harness.connectFailure.set(.requestTimedOut)
+        store.openMac(harness.host)
+        await closing.waitUntilEntered()
+        await store.handleScenePhaseChange(phase)
+        harness.connectFailure.set(nil)
+        let dials = harness.transports.get().count
+
+        await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
+        await closing.release()
+        try await waitUntilFailoverCondition { store.operationState == .idle }
+        try #require(store.endedSession == nil)
+        if phase == .inactive {
+            #expect(store.failoverStatus == .waitingForNetwork(hostName: "Studio Mac"))
+            #expect(harness.transports.get().count == dials)
+            await store.handleScenePhaseChange(.active)
+        }
+        try await waitUntilFailoverCondition { store.connectionState.isConnected }
+        #expect(harness.transports.get().count == dials + 1)
+        await harness.disconnect()
+    }
+
+    @Test(
         "A first connection waits for the person, and its Mac is not left open [control:start-first-dial-waits]",
         arguments: [ScenePhase.inactive, .background]
     )

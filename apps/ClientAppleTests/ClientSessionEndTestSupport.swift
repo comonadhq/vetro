@@ -32,6 +32,7 @@ struct SessionEndHarness {
     static func make(
         maxCycles: Int = 2,
         closeGate: FailoverStepGate? = nil,
+        failedCloseGate: FailoverStepGate? = nil,
         betweenTries: FailoverStepGate? = nil
     ) async throws -> SessionEndHarness {
         let keychain = InMemoryClientKeychainBackend()
@@ -55,10 +56,11 @@ struct SessionEndHarness {
             enableBonjour: false,
             transportFactory: { _ in
                 let behavior = connectFailure.get().map(ScriptedFailoverTransport.ConnectBehavior.fail)
+                let gate = transports.get().isEmpty ? closeGate : nil
                 let transport = ScriptedFailoverTransport(
                     behaviorByTarget: ["192.168.1.40:54321": behavior ?? .succeed(welcomeHost: "Studio Mac")],
                     inboundFrames: framesBeforeWelcome.get(),
-                    closeGate: transports.get().isEmpty ? closeGate : nil
+                    closeGate: behavior == nil ? gate : failedCloseGate
                 )
                 transports.modify { $0.append(transport) }
                 return transport

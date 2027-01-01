@@ -113,7 +113,7 @@ extension WorkspaceStore {
         beginAutomaticFailover(for: target)
     }
 
-    func beginAutomaticFailover(for record: PairedHostRecord) {
+    func beginAutomaticFailover(for record: PairedHostRecord, waitsForThePerson: Bool = false) {
         guard pairedHosts.contains(where: { $0.publicKeyHex == record.publicKeyHex }) else {
             cancelFailover()
             return
@@ -124,7 +124,7 @@ extension WorkspaceStore {
             return
         }
         failoverTargetHost = record
-        if let snapshot = lastNetworkPathSnapshot, !snapshot.isSatisfied {
+        if waitsForThePerson || !hasNetwork {
             failoverGeneration &+= 1
             failoverTask?.cancel()
             failoverTask = nil
