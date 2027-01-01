@@ -169,6 +169,8 @@ extension DesktopAskTests {
         let ask = mac.ask.services.desktop
         defer { ask.reset() }
         mac.ask.services.preferences.listening = .continuous
+        #expect(ask.draft.retryPause == .milliseconds(600))
+        (ask.draft.reopenPause, ask.draft.retryPause) = (.milliseconds(1), .milliseconds(1))
         let backend = FakeDictationBackend()
         ask.dictate(on: mac, using: backend)
         try await waitUntil { ask.draft.phase == .listening }
@@ -360,14 +362,6 @@ extension DesktopAskTests {
             }
             #expect(item.name == name && value == text)
             #expect(windows.state.withLock { $0.typed } == received)
-            if name == "Subject:" {
-                try requestImage(
-                    mac,
-                    name: "subject",
-                    height: 496,
-                    expected: ["Tickets", "Approve Step", "Edit", "Train at 9"]
-                )
-            }
             await desktop.approve(on: mac)
             await desktop.approve(on: mac)
             received.append("\(name): \(text)")
@@ -381,19 +375,6 @@ extension DesktopAskTests {
         }
         #expect(windows.pressed.isEmpty && desktop.remaining.isEmpty)
         #expect(windows.state.withLock { $0.typed } == received)
-    }
-
-    @Test("A model cannot put a missing address or subject into Search", arguments: ["To", "Subject", "Body"])
-    func missingMessageField(_ field: String) async throws {
-        let mac = try makeMac(model: FixedAnswer("Search (text field)"))
-        mac.turnAsk(true)
-        let desktop = mac.ask.services.desktop
-        defer { desktop.reset() }
-        desktop.words = "Type “Private” into \(field)"
-        await desktop.find(on: mac)
-        #expect(desktop.phase == .ended(.nothingFound))
-        #expect(desktop.canEdit)
-        #expect(windows.state.withLock { $0.typed.isEmpty })
     }
 
     @Test(

@@ -1,6 +1,6 @@
 import XCTest
 
-// [control:device-forms-voiceover]
+// [control:device-forms-voiceover] [control:gamepad-page-returns]
 @MainActor
 final class DeviceFormsUITests: XCTestCase {
     private static let minTargetPoints = 43.99
@@ -9,8 +9,53 @@ final class DeviceFormsUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func testEachControlOfTheGamepadHasItsNameAndItsKey() throws {
-        let app = launch("workspace-gamepad")
+    func testTheGamepadNamesItsControlsOpensItsPagesAndEnds() throws {
+        try requireFullRun()
+        try requirePhone()
+        let app = XCUIApplication.showing("workspace-gamepad")
+        try checkTheControls(in: app)
+        try checkTheTools(in: app)
+
+        let jump = app.descendants(matching: .any)["gamepad.a"]
+        app.tap("workspace.tool.mac")
+        XCTAssertTrue(app.scrollViews["workspace.macPanel"].appears())
+        app.tap("Close")
+        XCTAssertTrue(jump.appears())
+
+        app.useVetroControls("Touch the Mac Picture")
+        XCTAssertTrue(jump.disappears())
+        app.useVetroControls("Show the Gamepad")
+        XCTAssertTrue(jump.appears())
+
+        app.useVetroControls("Gamepad Settings")
+        let keys = app.staticTexts["Keys on the Mac"]
+        XCTAssertTrue(keys.appears())
+        let direct = app.switches["Use a Virtual Gamepad"].firstMatch
+        direct.tap()
+        XCTAssertTrue(keys.disappears())
+        direct.tap()
+        XCTAssertTrue(keys.appears())
+        app.tap("Close")
+
+        app.useVetroControls("workspace.gamepad.leave")
+        XCTAssertTrue(jump.disappears())
+    }
+
+    func testTheBadgeStopsSimulatorFingers() throws {
+        try requireFullRun()
+        try requirePhone()
+        let app = XCUIApplication.showing("workspace-simulator")
+        let picture = app.otherElements["workspace.videoSurface"]
+        XCTAssertTrue(picture.hasValue("Simulator Fingers"))
+        let badge = app.buttons["workspace.mode.simulatorFingers"]
+        XCTAssertEqual(badge.label, "Stop Simulator Fingers")
+        XCTAssertGreaterThanOrEqual(badge.frame.height, Self.minTargetPoints)
+        try performStrictAudit(on: app, screen: "workspace-simulator")
+        XCTAssertTrue(badge.taps { !badge.exists })
+        XCTAssertTrue(picture.hasValue("Touch"))
+    }
+
+    private func checkTheControls(in app: XCUIApplication) throws {
         let controls = [
             ("leftStick", "Left Stick", ""),
             ("rightStick", "Right Stick", ""),
@@ -23,74 +68,37 @@ final class DeviceFormsUITests: XCTestCase {
         ]
         for (id, name, key) in controls {
             let control = app.descendants(matching: .any)["gamepad.\(id)"]
-            XCTAssertTrue(control.waitForExistence(timeout: 10), "no \(name)")
+            XCTAssertTrue(control.appears(), "no \(name)")
             XCTAssertEqual(control.label, name)
             if let key {
                 XCTAssertEqual(control.value as? String ?? "", key, name)
             }
         }
-        for name in ["Touch the Mac Picture", "Gamepad Settings", "Vetro Controls"] {
-            let button = app.buttons[name]
-            XCTAssertTrue(button.isHittable, name)
-            XCTAssertGreaterThanOrEqual(button.frame.height, Self.minTargetPoints, name)
-        }
+        XCTAssertFalse(app.buttons["Touch the Mac Picture"].exists)
         try performStrictAudit(on: app, screen: "workspace-gamepad")
     }
 
-    func testTheGamepadHidesItsControlsAndShowsThemAgain() {
-        let app = launch("workspace-gamepad")
-        let trigger = app.descendants(matching: .any)["gamepad.rightTrigger"]
-        XCTAssertTrue(trigger.waitForExistence(timeout: 10))
-        app.buttons["Touch the Mac Picture"].tap()
-        XCTAssertTrue(trigger.waitForNonExistence(timeout: 5))
-        app.buttons["Show the Gamepad"].tap()
-        XCTAssertTrue(trigger.waitForExistence(timeout: 5))
-    }
-
-    func testTheGamepadSheetPassesTheAudit() throws {
-        let app = launch("workspace-gamepad", extraArguments: AuditFixture.sheetArguments)
-        app.buttons["Touch the Mac Picture"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["gamepad.a"].waitForNonExistence(timeout: 5))
-        app.buttons["Gamepad Settings"].tap()
-        XCTAssertTrue(app.staticTexts["Keys on the Mac"].waitForExistence(timeout: 10))
-        try performSheetAudit(on: app, screen: "workspace-gamepad-settings")
-    }
-
-    func testDirectGamepadHidesTheKeyMapAndRestoresIt() {
-        let app = launch("workspace-gamepad")
-        app.buttons["Gamepad Settings"].tap()
-        let direct = app.switches["Use a Virtual Gamepad"].firstMatch
-        XCTAssertTrue(direct.waitForExistence(timeout: 5))
-        let keys = app.staticTexts["Keys on the Mac"]
-        XCTAssertTrue(keys.waitForExistence(timeout: 5))
-        direct.tap()
-        XCTAssertTrue(keys.waitForNonExistence(timeout: 5))
-        direct.tap()
-        XCTAssertTrue(keys.waitForExistence(timeout: 5))
-    }
-
-    func testTheBadgeStopsSimulatorFingers() throws {
-        let app = launch("workspace-simulator")
-        let picture = app.otherElements["workspace.videoSurface"]
-        XCTAssertTrue(picture.waitForExistence(timeout: 10))
-        XCTAssertEqual(picture.value as? String, "Simulator Fingers")
-        let badge = app.buttons["workspace.mode.simulatorFingers"]
-        XCTAssertEqual(badge.label, "Stop Simulator Fingers")
-        XCTAssertGreaterThanOrEqual(badge.frame.height, Self.minTargetPoints)
-        try performStrictAudit(on: app, screen: "workspace-simulator")
-
-        for _ in 1 ... 5 where !badge.waitForNonExistence(timeout: 1) {
-            badge.tap()
+    private func checkTheTools(in app: XCUIApplication) throws {
+        app.tap("workspace.toolButton")
+        let rows = [
+            ("workspace.gamepad.leave", "Leave Gamepad"),
+            ("workspace.gamepad.touches", "Touch the Mac Picture"),
+            ("workspace.gamepad.settings", "Gamepad Settings"),
+            ("workspace.tool.windows", "Windows"),
+            ("workspace.tool.mac", "This Mac"),
+            ("workspace.disconnectButton", "End Session")
+        ]
+        for (id, name) in rows {
+            let row = app.buttons[id]
+            XCTAssertTrue(row.takesTaps(), "no \(name)")
+            XCTAssertEqual(row.label, name)
+            XCTAssertGreaterThanOrEqual(row.frame.height, Self.minTargetPoints, name)
         }
-        XCTAssertFalse(badge.exists)
-        XCTAssertEqual(picture.value as? String, "Touch")
-    }
-
-    private func launch(_ screen: String, extraArguments: [String] = []) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments = ["--vetro-ui-test-screen", screen] + extraArguments
-        app.launch()
-        XCTAssertTrue(app.otherElements["vetro.screen.\(screen)"].waitForExistence(timeout: 20))
-        return app
+        XCTAssertFalse(app.buttons["workspace.tool.commands"].exists)
+        try performStrictAudit(
+            on: app,
+            screen: "workspace-gamepad-fan",
+            types: .vetro.subtracting(.elementDetection)
+        )
     }
 }

@@ -68,6 +68,7 @@ extension ClientBiometricUnlockTests {
             widgetSnapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend())
         )
         await store.refreshEntitlement()
+        store.privacy.cover = .strong
         await store.loadPairedHosts()
         try await store.connect(to: record)
         try await waitForCondition { store.connectionState.isConnected }
@@ -75,14 +76,15 @@ extension ClientBiometricUnlockTests {
     }
 
     func waitForCondition(
-        attempts: Int = 2000,
+        timeout: Duration = .seconds(20),
         condition: @MainActor () async -> Bool
     ) async throws {
-        for _ in 0 ..< attempts {
+        let deadline = ContinuousClock.now + timeout
+        while ContinuousClock.now < deadline {
             if await condition() {
                 return
             }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
         Issue.record("Timed out waiting for ClientBiometricUnlockTests condition")
     }

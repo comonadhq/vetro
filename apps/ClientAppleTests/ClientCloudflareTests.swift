@@ -177,6 +177,40 @@ struct ClientCloudflareTests {
     }
 
     @Test(
+        "Details that changed while the try ran do not pair after the sign-in [control:client-cloudflare-edited]",
+        arguments: [false, true]
+    )
+    func changedDetailsDoNotPairAfterTheSignIn(isChanged: Bool) async throws {
+        let hostKey = NoisePrivateKey()
+        let server = try HostDualWebSocketServer(
+            hostStaticKey: hostKey,
+            peerStore: InMemoryPeerStore(),
+            routeMode: .namedTunnel(accessValidator: makeClientAccessValidator(
+                fixture: makeClientES256Fixture(kid: "edited-cf-1")
+            ))
+        )
+        let loopbackPort = try await server.listen(port: 0)
+        defer { Task { await server.stop() } }
+        let store = makeCloudflareStore(
+            keychain: InMemoryClientKeychainBackend(),
+            billingClient: CountingStoreKitClient(),
+            webSignInJWT: "",
+            loopbackPort: loopbackPort
+        )
+        let input = ManualPairingInput(
+            hostAddress: "cf://edited-mac.example.com",
+            hostPublicKeyBase64URL: hostKey.publicKey.base64URLString,
+            preSharedKeyBase64URL: NoisePreSharedKey.generate().base64URLString
+        )
+        let attempt = PairingAttempt()
+        attempt.start(.manual(input), in: store) { _ in }
+        if isChanged { attempt.detailsChanged() }
+        try await waitForClientCondition(label: "the sign-in") { attempt.auth.presentedPrompt != nil }
+        #expect(attempt.auth.presentedPrompt?.hostname == "edited-mac.example.com")
+        #expect(attempt.auth.presentedPrompt?.retrySource == (isChanged ? nil : .manual(input)))
+    }
+
+    @Test(
         "Dismissing QR Cloudflare auth prompt never retries old QR URI when saving manual credentials for another host"
     )
     func pairingCloudflareAuthPromptBindsRetryToTriggeringHostAndInput() throws {
@@ -199,6 +233,14 @@ struct ClientCloudflareTests {
         let retryPrompt = try #require(authState.presentedPrompt)
         #expect(retryPrompt.hostname == "host-a.example.com")
         #expect(authState.consumeRetryOnSave(for: retryPrompt) == .qrURI(qrURI))
+
+        authState.recordAuthRequired(hostname: "host-b.example.com", retrySource: .manual(manualInput))
+        authState.dismissPresented()
+        authState.forgetTypedRetry()
+        authState.openPendingRetryPrompt()
+        let editedPrompt = try #require(authState.presentedPrompt)
+        #expect(editedPrompt.hostname == "host-b.example.com")
+        #expect(authState.consumeRetryOnSave(for: editedPrompt) == nil)
     }
 
     @Test("Late save from dismissed Cloudflare auth prompt never dismisses a newer prompt or retries stale pairing")
@@ -296,13 +338,7 @@ private func makeCloudflareStore(
 
 @MainActor
 private func waitUntilConnected(_ store: WorkspaceStore) async throws {
-    for _ in 0 ..< 100 {
-        if store.connectionState.isConnected {
-            return
-        }
-        try await Task.sleep(for: .milliseconds(20))
-    }
-    Issue.record("Timed out waiting for Client WorkspaceStore connected state")
+    try await waitForClientCondition(label: "the connection") { store.connectionState.isConnected }
 }
 
 private func installWelcomeHandler(on arbiter: HostSessionArbiter, hostName: String) async {

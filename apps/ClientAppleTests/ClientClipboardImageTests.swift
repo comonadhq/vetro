@@ -176,7 +176,7 @@ struct ClientClipboardImageTests {
             ),
             (
                 .accessDenied,
-                "macOS does not let Vetro read the clipboard. "
+                "macOS doesn’t let Vetro read the clipboard. "
                     + "Allow Vetro in System Settings on the Mac, in Paste from Other Apps."
             )
         ]

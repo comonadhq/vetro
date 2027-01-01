@@ -3,9 +3,12 @@ import Foundation
 struct PaymentFlow {
     var subscription: SubscriptionRecord?
     var isBuying = false
+    var isAtTheStore = false
     var purchaseMessage: LocalizedStringResource?
     var restoreMessage: LocalizedStringResource?
     var renewalCheck: Task<Void, Never>?
+    var macAfterPlan: MacAfterPlan?
+    var proof: MacProof?
     fileprivate var startedReads = 0
     fileprivate var appliedRead = 0
 }
@@ -58,6 +61,7 @@ extension WorkspaceStore {
         payment.subscription = latest
         if planDetails == .once(subscriptionRenewsAt: nil) {
             isPlanPagePresented = false
+            openMacAfterPlan()
         }
     }
 
@@ -93,6 +97,8 @@ extension WorkspaceStore {
         payment.purchaseMessage = nil
         payment.restoreMessage = nil
         isPlanPagePresented = false
+        forgetMacAfterPlan()
+        openMacAfterPlan()
     }
 
     private func rememberRenewalWarning() {
@@ -103,12 +109,15 @@ extension WorkspaceStore {
 
     @discardableResult
     func purchasePersonal(_ productID: StoreKitProductID) async -> PurchaseOutcome {
+        defer { openMacAfterPlan() }
         let hadPlan = planAccess == .open
         let hadPage = isPlanPagePresented
         payment.purchaseMessage = nil
         payment.restoreMessage = nil
         payment.isBuying = true
+        payment.isAtTheStore = true
         let outcome = await entitlementAdapter.purchase(productID: productID)
+        payment.isAtTheStore = false
         await refreshEntitlement()
         await loadSubscription()
         payment.isBuying = false

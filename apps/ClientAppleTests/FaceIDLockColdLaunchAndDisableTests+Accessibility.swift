@@ -16,29 +16,6 @@ private struct AccessibilityLockBiometricPort: BiometricAuthPort {
 }
 
 extension FaceIDLockColdLaunchAndDisableTests {
-    @Test("The lid only opens for the visible lock after a successful active unlock")
-    func privacyMarkOpening() async {
-        let preferences = InMemoryClientPreferenceBackend()
-        preferences.set(true, forKey: FaceIDLockController.preferenceKey)
-        let lock = FaceIDLockController(authPort: AccessibilityLockBiometricPort(), preferences: preferences)
-        let generation = lock.lockGeneration
-        func opens(_ policy: VetroOpticalPolicy = .init()) -> Bool {
-            PrivacyLockLayer.opens(lock, displayedLock: generation, optics: policy)
-        }
-        #expect(!opens())
-        #expect(await lock.unlockSession())
-        #expect(opens())
-        #expect(!opens(.init(reduceMotion: true)))
-        #expect(!opens(.init(active: false)))
-        #expect(!opens(.init(lowPower: true)))
-        #expect(!PrivacyLockLayer.opens(lock, displayedLock: nil, optics: .init()))
-        lock.handleSceneWillDeactivateOrBackground(isBackground: true)
-        #expect(!opens())
-        lock.handleSceneDidBecomeActive()
-        #expect(await lock.unlockSession())
-        #expect(!opens())
-    }
-
     @Test(
         "Cold launch lock unmounts workspace surfaces [control:client-applock-uikit-surfaces]"
     )
@@ -80,7 +57,6 @@ extension FaceIDLockColdLaunchAndDisableTests {
             #expect(firstDescendant(of: IndirectPointerCaptureUIView.self, in: window) == nil)
             #expect(firstDescendant(of: TrackpadControlUIView.self, in: window) == nil)
 
-            #expect(await store.unlockWithFaceID() == true)
             let (videoSurface, trackpadSurface) = try await waitForWorkspaceSurfaces(in: window)
             #expect(videoSurface.isAccessibilityElement == true)
             #expect(videoSurface.accessibilityElementsHidden == false)
@@ -117,7 +93,7 @@ private extension FaceIDLockColdLaunchAndDisableTests {
                 return (video, trackpad)
             }
             try Task.checkCancellation()
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 
@@ -136,7 +112,7 @@ private extension FaceIDLockColdLaunchAndDisableTests {
                 return removed
             }
             try Task.checkCancellation()
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 

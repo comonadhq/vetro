@@ -259,6 +259,7 @@ private extension HostAudioAndFileDropTests {
             audioForegroundLeaseDuration: .seconds(4),
             audioLeaseClock: leaseClock,
             downloadsStaging: LocalDownloadsStaging(downloadsDirectory: downloadsDir, availableBytes: { _ in nil }),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
@@ -279,6 +280,7 @@ private extension HostAudioAndFileDropTests {
             }
             return nil
         }
+        try await showFirstPicture(on: controller)
         return HostProductivityFixture(
             hostKey: hostKey,
             clientKey: clientKey,
@@ -397,7 +399,7 @@ private extension HostAudioAndFileDropTests {
             if condition() {
                 return true
             }
-            try? await Task.sleep(for: .milliseconds(10))
+            try? await Task.sleep(for: .milliseconds(2))
         }
         return condition()
     }

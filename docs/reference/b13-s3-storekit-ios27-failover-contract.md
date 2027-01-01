@@ -47,7 +47,7 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 These tests also guard the criteria, with no marker:
 
 - STOREKIT-1: "A GBR test storefront reaches the upgrade sheet as the United Kingdom line" in `apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift`.
-- IOS27-FLUSH-1: "Deactivation installs opaque window cover synchronously and clears displayed video frame" and "Scene background notification alone installs and raises opaque window cover synchronously" in `apps/ClientAppleTests/FaceIDLockTests.swift`.
+- IOS27-FLUSH-1: "Each move to the background covers the window at once, and the picture of the Mac goes away" in `apps/ClientAppleTests/FaceIDLockTests.swift`.
 
 ## Formal model
 

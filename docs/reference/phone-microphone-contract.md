@@ -7,7 +7,9 @@ This document gives the rules for the voice from the phone to the Mac apps (`#24
 - The question, the voice in the Session, the indicators and the ends are in the code and in the tests.
 - No product code has a real device on the Mac or a real capture on the phone. So neither side offers the feature, and no person sees a part of it.
 - Version 1.0 ships in this state. No function and no search result offers the phone microphone, as ADR 0029 D1 decides.
-- In the first update after version 1.0, the Mac gets its device behind `VirtualMicrophoneFeeding` and `MicrophoneDemandObserving`. The phone gets its capture behind `VoiceCapturing`.
+- A release has no part of the code in the Client. The build condition `VETRO_CALL_MICROPHONE` is off there, and `scripts/verify-client-release-archive.sh` checks it.
+- This contract is only about other Mac apps. Ask gets words and no sound (`word-line-contract.md`).
+- After a test on a real Mac, the Mac gets its device behind `VirtualMicrophoneFeeding` and `MicrophoneDemandObserving`. The phone gets its capture behind `VoiceCapturing`.
 
 ## Question
 
@@ -86,8 +88,7 @@ When View-Only ends, the phone gets the question again. The same holds after an 
 
 - The capture on the phone needs the cancellation of the echo of the Mac sound. Only an iPhone shows if it works.
 - The device on the Mac needs a buffer that follows the clock of the phone, because the two clocks are never the same.
-- The text of the iOS question names only dictation now. It must name this use too before the capture ships.
+- The text of the iOS question names typing on the Mac and asking for a step (`voice-phone-contract.md`). It must also name the voice for Mac apps before the capture ships.
 - A person can move the controls of the gamepad on a phone on its side. The red badge then lies over a part of `Original Places` and `Done`.
 - The red badge covers a part of a message at the top. With the largest text, it hides most of the first line.
-- With App Lock on, a Face ID check of Vetro, for example for an approval, ends the voice. The phone then asks again.
 - No person measured the delay of the voice.

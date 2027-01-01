@@ -375,7 +375,7 @@ func sendHelloAndAwaitWelcomeWithSurface(
         HelloPayload(
             deviceName: deviceName,
             supportsHEVC: supportsHEVC,
-            features: .v1Baseline.subtracting(.newAddresses)
+            features: .v1Baseline.subtracting([.newAddresses, .askReadiness])
         )
     ).encode()
     try await client.sendFrame(WireFrame(channel: .control, payload: payload))
@@ -431,9 +431,17 @@ func waitUntilMain(
         if await condition() {
             return
         }
-        try await Task.sleep(for: .milliseconds(5))
+        try await Task.sleep(for: .milliseconds(1))
     }
     Issue.record("Timed out waiting for HostSessionController state")
+}
+
+@MainActor
+func showFirstPicture(on controller: HostSessionController) async throws {
+    try await waitUntilMain {
+        controller.activeSessionWelcomeSent
+            && controller.surfaceState.activeWelcomeGate?.shouldForwardPacket(isKeyframe: true) == true
+    }
 }
 
 func receiveControlMessages(_ count: Int, on client: ClientQuicTransport) async throws -> [ControlMessage] {

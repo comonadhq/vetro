@@ -20,7 +20,7 @@ TypeOK ==
     /\ watching \in BOOLEAN
     /\ pipe \in {"none", "open", "closed"}
     /\ helper \in {"none", "gone"} \cup LiveHelper
-    /\ stuck \in BOOLEAN
+    /\ stuck \in {"no", "main thread", "whole process"}
     /\ hidden \in BOOLEAN
     /\ picture \in {"none"} \cup WithTheHelper \cup WithoutTheHelper
 
@@ -34,7 +34,7 @@ Init ==
     /\ watching = FALSE
     /\ pipe = "none"
     /\ helper = "none"
-    /\ stuck = FALSE
+    /\ stuck = "no"
     /\ hidden = FALSE
     /\ picture = "none"
 
@@ -102,7 +102,7 @@ StartHelper ==
     /\ start' = "starting"
     /\ pipe' = "open"
     /\ helper' = "clear"
-    /\ stuck' = FALSE
+    /\ stuck' = "no"
     /\ picture' = CASE picture = "starting without it" -> "starting with it"
                     [] picture = "without it" -> "with it"
                     [] OTHER -> picture
@@ -160,20 +160,20 @@ PersonTouches ==
 
 TakeTheOrder ==
     /\ helper = "told"
-    /\ ~stuck
+    /\ stuck = "no"
     /\ helper' = "black"
     /\ UNCHANGED <<host, session, control, person, wish, start, watching, pipe, stuck, hidden, picture>>
 
 HelperHangs ==
     /\ helper \in LiveHelper
-    /\ ~stuck
-    /\ stuck' = TRUE
+    /\ stuck = "no"
+    /\ stuck' \in {"main thread", "whole process"}
     /\ UNCHANGED <<host, session, control, person, wish, start, watching, pipe, helper, hidden, picture>>
 
 HelperReadsTheEnd ==
     /\ pipe = "closed"
     /\ helper \in LiveHelper
-    /\ ~stuck
+    /\ stuck # "whole process"
     /\ helper' = "gone"
     /\ UNCHANGED <<host, session, control, person, wish, start, watching, pipe, stuck, hidden, picture>>
 
@@ -290,7 +290,7 @@ Spec ==
 
 StaysBlack == pipe = "open" /\ helper \in {"told", "black"}
 
-IsBack == helper # "black" \/ (host = "dead" /\ stuck)
+IsBack == helper # "black" \/ (host = "dead" /\ stuck = "whole process")
 
 NoBlackPictureReachesThePhone == helper = "black" => picture \notin WithTheHelper
 

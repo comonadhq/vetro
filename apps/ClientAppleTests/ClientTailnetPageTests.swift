@@ -238,13 +238,13 @@ extension ClientTailnetPageTests {
         #expect(signOut.hostNames == ["Office Mac", "Studio Mac"])
         #expect(
             String(localized: signOut.message)
-                == "This device loses remote access to \(names). "
+                == "This device no longer reaches \(names) through Tailscale. "
                 + "Each Mac stays paired and still connects on the same Wi-Fi."
         )
         #expect(useAnotherAccount.hostNames == ["Office Mac", "Studio Mac"])
         #expect(
             String(localized: useAnotherAccount.message)
-                == "This device loses remote access to \(names) until each Mac uses the new Tailscale account. "
+                == "This device doesn’t reach \(names) through Tailscale until each Mac uses the new account. "
                 + "Each Mac stays paired and still connects on the same Wi-Fi."
         )
     }

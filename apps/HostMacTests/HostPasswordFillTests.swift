@@ -290,7 +290,8 @@ extension HostPasswordFillTests {
                 pasteboard: pasteboard,
                 clipboardPollInterval: .seconds(30),
                 clipboardClock: clock
-            )
+            ),
+            waits: .short
         )
         defer { Task { await harness.stop() } }
         _ = try await harness.awaitNextSurfaceOutcome()
@@ -299,10 +300,10 @@ extension HostPasswordFillTests {
         await clock.waitForSleeps(1)
 
         harness.powerPort.setSecureEventInputEnabled(true)
-        try await Task.sleep(for: .milliseconds(650))
+        try await waitUntilMain { harness.controller.surfaceState.lastObservedSecureInput }
         pasteboard.simulateLocalCopy("secret-copied-in-secure-input")
         harness.powerPort.setSecureEventInputEnabled(false)
-        try await Task.sleep(for: .milliseconds(650))
+        try await waitUntilMain { !harness.controller.surfaceState.lastObservedSecureInput }
 
         clock.advance(by: .seconds(30))
         await clock.waitForSleeps(2)

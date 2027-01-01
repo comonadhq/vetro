@@ -51,9 +51,13 @@ struct CloudflareAuthSheetView: View {
                         .disabled(isBusy)
                     }
                 }
-                KitFooter(text: "Vetro is not made by Cloudflare.")
+                KitFooter(text: """
+                Cloudflare gets your sign-in and carries the connection to your Mac. \
+                It cannot read the picture or your keys. Vetro is not made by Cloudflare.
+                """)
             }
         })
+        .onChange(of: clientID) { store.leftPages.cloudflareClientIDs[hostname] = clientID }
         .task(id: hostname) {
             await loadExisting()
         }
@@ -100,15 +104,19 @@ struct CloudflareAuthSheetView: View {
 
     private func loadExisting() async {
         let existing = await store.storedCloudflareCredential(forHostname: hostname)
+        let draft = store.leftPages.cloudflareClientIDs[hostname]
         storedCredential = existing
         switch existing {
         case let .serviceToken(id, secret):
-            clientID = id
-            clientSecret = secret
+            let isEdited = draft.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) != id } ?? false
+            clientID = isEdited ? draft ?? id : id
+            clientSecret = isEdited ? "" : secret
             statusMessage = "The Service Token is saved on this device."
         case .accessJWT:
+            clientID = draft ?? clientID
             statusMessage = "You are signed in to Cloudflare."
         case nil:
+            clientID = draft ?? clientID
             statusMessage = nil
         }
     }

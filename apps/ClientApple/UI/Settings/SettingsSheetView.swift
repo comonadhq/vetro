@@ -5,6 +5,7 @@ private let palette = KitPalette.standard
 struct SettingsSheetView: View {
     let store: WorkspaceStore
     var onOpenPlanPage: () -> Void = {}
+    var onOpenMac: (PairedHostRecord) -> Void = { _ in }
     var aboutContent: AboutSettingsContent = .live()
 
     @Environment(\.dismiss) private var dismiss
@@ -18,17 +19,15 @@ struct SettingsSheetView: View {
         initialDestination: SettingsDestination? = nil,
         initialShowingThirdPartyNotices: Bool = false,
         aboutContent: AboutSettingsContent = .live(),
+        onOpenMac: @escaping (PairedHostRecord) -> Void = { _ in },
         onOpenPlanPage: @escaping () -> Void = {}
     ) {
         self.store = store
         self.aboutContent = aboutContent
         self.onOpenPlanPage = onOpenPlanPage
-        _activeDestination = State(initialValue: initialDestination)
+        self.onOpenMac = onOpenMac
+        _activeDestination = State(initialValue: initialDestination == .appearance ? nil : initialDestination)
         _showingThirdPartyNotices = State(initialValue: initialShowingThirdPartyNotices)
-    }
-
-    private var appearance: ClientAppearancePreference {
-        ClientAppearancePreference(rawValue: appearanceRawValue) ?? .system
     }
 
     private var sheetTitle: LocalizedStringResource {
@@ -45,7 +44,7 @@ struct SettingsSheetView: View {
                 if activeDestination == .about, showingThirdPartyNotices {
                     showingThirdPartyNotices = false
                 } else {
-                    activeDestination = nil
+                    activeDestination = activeDestination?.parent
                 }
             },
             onClose: { dismiss() },
@@ -62,13 +61,14 @@ struct SettingsSheetView: View {
                 }
             }
         )
+        .onChange(of: activeDestination, initial: true) { store.leftPages.settings = activeDestination }
     }
 
     private var settingsList: some View {
         KitScrollPage {
             ForEach(SettingsSectionKind.allCases) { section in
-                KitCard {
-                    ForEach(SettingsIndex.rows.filter { $0.section == section }) { row in
+                KitSection(header: section.title(isPad: UIDevice.current.userInterfaceIdiom == .pad)) {
+                    ForEach(SettingsIndex.rows(in: section, of: store)) { row in
                         settingsRowView(row)
                     }
                 }
@@ -76,47 +76,63 @@ struct SettingsSheetView: View {
         }
     }
 
+    @ViewBuilder
     private func settingsRowView(_ row: SettingsRow) -> some View {
-        KitRow(
-            glyph: KitRowGlyph(systemImage: row.systemImage, tint: row.tint),
-            title: row.destination.pageTitle,
-            action: { activeDestination = row.destination },
-            trailing: {
-                HStack(spacing: 8) {
-                    trailingValue(for: row.destination)
-                    KitChevron()
+        let glyph = KitRowGlyph(systemImage: row.systemImage, tint: row.tint)
+        if row.destination == .appearance {
+            KitRow(glyph: glyph, title: row.destination.pageTitle) {
+                Picker(selection: $appearanceRawValue) {
+                    ForEach(ClientAppearancePreference.allCases) { Text($0.title).tag($0.rawValue) }
+                } label: {
+                    Text(row.destination.pageTitle)
                 }
+                .labelsHidden()
+                .tint(palette.textSecondary.color)
+                .padding(.trailing, -10)
+                .accessibilityIdentifier("settings.appearance")
             }
-        )
+            .home(.appearance)
+        } else {
+            KitRow(
+                glyph: glyph,
+                title: row.destination.pageTitle,
+                action: { activeDestination = row.destination },
+                trailing: {
+                    HStack(spacing: 8) {
+                        trailingValue(for: row.destination)
+                            .foregroundStyle(palette.textSecondary.color)
+                        KitChevron()
+                    }
+                }
+            )
+        }
     }
 
     @ViewBuilder
     private func trailingValue(for destination: SettingsDestination) -> some View {
         switch destination {
+        case .start:
+            switch store.startChoices.open {
+            case .lastUsed: Text("Last Mac")
+            case .list: Text("List")
+            case let .mac(key): Text(verbatim: store.pairedHosts.first { $0.publicKeyHex == key }?.hostName ?? "")
+            }
         case .tailscale:
             Text(store.tailnetPageStatus().word)
-                .foregroundStyle(palette.textSecondary.color)
         case .deviceGroups:
             Text(verbatim: "\(store.deviceGroups.count)")
-                .foregroundStyle(palette.textSecondary.color)
-        case .general:
-            Text(appearance.title)
-                .foregroundStyle(palette.textSecondary.color)
-        case .start, .keyboardTrackpad:
-            EmptyView()
-        case .security:
-            Text(store.faceIDLockController.isLockEnabled ? "On" : "Off")
-                .foregroundStyle(palette.textSecondary.color)
+        case .alerts:
+            Text(store.alerts.isOn ? "On" : "Off")
+        case .privacy:
+            Text(store.privacyChoice.level?.title ?? "Custom")
         case .plan:
             if store.entitlementSnapshot.mode.requiresSubscriptionCheck {
                 Text(store.planDetails.title)
-                    .foregroundStyle(palette.textSecondary.color)
             }
-        case .diagnostics:
-            EmptyView()
         case .about:
             Text(verbatim: aboutContent.version)
-                .foregroundStyle(palette.textSecondary.color)
+        case .startScreen, .keyboardTrackpad, .appearance, .help, .diagnostics:
+            EmptyView()
         }
     }
 
@@ -127,14 +143,20 @@ struct SettingsSheetView: View {
             TailnetPageView(store: store)
         case .deviceGroups:
             DeviceGroupsPageView(store: store)
-        case .general:
-            GeneralSettingsView()
+        case .alerts:
+            AlertsSettingsView(store: store)
+        case .appearance:
+            EmptyView()
+        case .help:
+            HelpSettingsView(store: store, onOpenMac: onOpenMac) { activeDestination = .diagnostics }
         case .start:
-            StartSettingsView(store: store)
+            StartSettingsView(store: store) { activeDestination = .startScreen }
+        case .startScreen:
+            StartScreenSettingsView(store: store)
         case .keyboardTrackpad:
             KeyboardTrackpadSettingsView(store: store)
-        case .security:
-            SecuritySettingsView(store: store)
+        case .privacy:
+            PrivacySettingsView(store: store)
         case .plan:
             PlanSettingsView(store: store, onOpenPlanPage: onOpenPlanPage)
         case .diagnostics:

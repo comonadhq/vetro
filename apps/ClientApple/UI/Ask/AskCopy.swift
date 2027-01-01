@@ -37,7 +37,7 @@ extension AskEnd {
         switch self {
         case .nothingFound: "Vetro found no control for this. Use a name that you see in the picture."
         case .unclear: "Say what to press, for example: press Save."
-        case .turnedOff: "Turn it on in Vetro on the Mac, under Approvals."
+        case .turnedOff: "Turn on Ask in Vetro on the Mac."
         case .protectedApp:
             "Ask never works in System Settings and in the terminals and password apps that Vetro knows."
         case .noWindow: "Open a window on \(macName) first."
@@ -102,6 +102,13 @@ extension ClientAsk {
 }
 
 extension WorkspaceStore {
+    var askOffLine: LocalizedStringResource? {
+        guard screenState.isAskOnMac == false else {
+            return nil
+        }
+        return "Off on \(macDisplayName). Turn it on there in Vetro, Settings, Ask."
+    }
+
     func sentence(of ask: ClientAsk) -> String {
         ask.sentence(touchesPicture: touchesPicture, nextStep: nextStep(for:))
     }

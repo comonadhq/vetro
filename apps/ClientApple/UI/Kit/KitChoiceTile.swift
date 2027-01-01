@@ -7,12 +7,12 @@ extension View {
         padding(.horizontal, 6)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: 76)
-            .background(palette.canvas.color, in: .rect(cornerRadius: 12))
+            .background(palette.canvas.color, in: .rect(cornerRadius: KitRadius.inner))
             .overlay {
-                RoundedRectangle(cornerRadius: 12)
+                RoundedRectangle(cornerRadius: KitRadius.inner)
                     .strokeBorder(isSelected ? palette.textAction.color : .clear, lineWidth: 2)
             }
-            .contentShape(.rect(cornerRadius: 12))
+            .contentShape(.rect(cornerRadius: KitRadius.inner))
     }
 }
 

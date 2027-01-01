@@ -72,6 +72,7 @@ extension DesktopAskTests {
             mouseButton: .left
         ))
         click.setIntegerValueField(.eventSourceUnixProcessID, value: sender)
+        click.timestamp = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         for trusted in [true, false] {
             desktop.talk.isTrusted = trusted
             try window.sendEvent(#require(NSEvent(cgEvent: click)))

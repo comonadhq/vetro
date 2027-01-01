@@ -18,13 +18,25 @@
         case macPanel
         case macPanelViewOnly
         case macPanelBlackScreens
+        case macCare
         case commands
         case commandsStart
+        case commandsAskOff
         case shortcutEditor
         case tabletop
         case surfaceNotice
+        case keyboards
+        case fileDrop
+        case sleep
         case blocked
         case locked
+        case lockedReady
+        case lockedMissed
+        case viewOnly
+        case stopped
+        case noScreen
+        case fanBlocked
+        case password
         case macPrompt
         case practice
         case practiceTouch
@@ -36,12 +48,17 @@
         case simulator
         case pencil
         case gamepad
+        case gamepadFan
         case gamepadPlaces
         case gamepadSettings
         case macPanelSimulator
+        case held
+        case heldLong
+        case heldOffline
+        case heldPlain
 
         var body: some View {
-            WorkspaceFixtureScreen(fixture: self)
+            MadeOnce { WorkspaceFixtureScreen(fixture: self) }
         }
 
         fileprivate var previewTouch: UnitPoint? {
@@ -50,7 +67,7 @@
 
         fileprivate var scene: SampleDesktop.Scene {
             switch self {
-            case .gamepad, .gamepadPlaces, .gamepadSettings: .walk
+            case .gamepad, .gamepadFan, .gamepadPlaces, .gamepadSettings: .walk
             case .pencil: .drawing
             default: .windows
             }
@@ -58,14 +75,16 @@
 
         fileprivate var setup: ScreenSetup {
             switch self {
-            case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .locked, .fan, .macPanel,
-                 .macPanelViewOnly, .commands, .commandsStart, .shortcutEditor, .practice, .macPanelBlackScreens,
-                 .macPanelSimulator, .macPrompt:
+            case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .keyboards, .fileDrop, .sleep,
+                 .blocked, .locked, .fan, .macPanel,
+                 .macPanelViewOnly, .commands, .commandsStart, .commandsAskOff, .shortcutEditor, .practice,
+                 .macPanelBlackScreens, .macPanelSimulator, .macCare, .macPrompt, .held, .heldLong, .heldOffline,
+                 .heldPlain, .lockedReady, .lockedMissed, .viewOnly, .stopped, .noScreen, .fanBlocked, .password:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
             case .splitTouch: ScreenSetup(model: .touch, view: .split, isKeyboardShown: false)
             case .splitTouchKeyboard: ScreenSetup(model: .touch, view: .split, isKeyboardShown: true)
             case .splitTrackpad: ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false)
-            case .gamepad, .gamepadPlaces, .gamepadSettings:
+            case .gamepad, .gamepadFan, .gamepadPlaces, .gamepadSettings:
                 ScreenSetup(model: .touch, view: .full, isKeyboardShown: false, hasGamepad: true)
             case .fullTouch, .practiceTouch, .hold, .holdCorner, .hint, .simulator, .pencil:
                 ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
@@ -82,10 +101,8 @@
     private struct WorkspaceFixtureFlags {
         let isViewOnly: Bool
         let showsFullPicture: Bool
-        let showShortcutBar: Bool
         let showsUnlabeledButtonControl: Bool
         let plantsUnlabeledSheetButton: Bool
-        let showsKeptCommands: Bool
         let isLeftHanded: Bool
         let showsSpeedCard: Bool
         let hasLockedDrag: Bool
@@ -94,10 +111,8 @@
         init(arguments: [String]) {
             isViewOnly = arguments.contains("--vetro-ui-test-view-only")
             showsFullPicture = arguments.contains("--vetro-ui-test-full-picture")
-            showShortcutBar = arguments.contains("--vetro-ui-test-shortcut-bar")
             showsUnlabeledButtonControl = arguments.contains("--vetro-ui-test-unlabeled-button")
             plantsUnlabeledSheetButton = arguments.contains("--vetro-ui-test-unlabeled-sheet-button")
-            showsKeptCommands = arguments.contains("--vetro-ui-test-kept-command")
             isLeftHanded = arguments.contains("--vetro-ui-test-left-handed")
             showsSpeedCard = arguments.contains("--vetro-ui-test-speed-card")
             hasTwoDisplays = arguments.contains("--vetro-ui-test-two-displays")
@@ -143,9 +158,9 @@
                     store: store,
                     foldObservationOverride: foldObservation(in: proxy.size),
                     observesHardwareInput: false,
-                    isToolFanOpen: fixture == .fan,
+                    isToolFanOpen: [.fan, .gamepadFan, .fanBlocked].contains(fixture),
                     isMacPanelPresented: [
-                        .macPanel, .macPanelViewOnly, .macPanelBlackScreens, .macPanelSimulator
+                        .macPanel, .macPanelViewOnly, .macPanelBlackScreens, .macPanelSimulator, .macCare
                     ].contains(fixture)
                 )
             }
@@ -182,7 +197,26 @@
                     try? await Task.sleep(for: .seconds(1))
                     store.showComposition("にほんご")
                 }
+                await loseTheConnection()
             }
+        }
+
+        private func loseTheConnection() async {
+            let isOffline = fixture == .heldOffline
+            guard isOffline || [.held, .heldLong, .heldPlain].contains(fixture) else {
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(700))
+            store.privacy.cover = fixture == .heldPlain ? .plain : .soft
+            store.failoverTargetHost = studioHost
+            store.holdPlace(of: studioHost, reconnects: true)
+            if fixture == .heldLong {
+                store.heldPlace?.startedAt = .now - HeldPlace.patience
+            }
+            store.connectionState = isOffline ? .disconnected : .reconnecting(hostName: studioHost.hostName)
+            store.failoverStatus = isOffline
+                ? .waitingForNetwork(hostName: studioHost.hostName)
+                : .reconnecting(hostName: studioHost.hostName, activeRoute: nil, cycle: 2, maxCycles: 5)
         }
 
         private func foldObservation(in size: CGSize) -> FoldObservation? {
@@ -202,11 +236,9 @@
             case .practice, .practiceTouch:
                 store.startPracticeIfNeeded()
             case .hold:
-                store.touchAndToolbar.practice = FirstPractice().finishing(.click).finishing(.scroll)
-                    .finishing(.type)
                 store.showPictureHold(PictureHold(number: 2, point: CGPoint(x: 130, y: 430), selectsText: false))
             case .holdCorner:
-                store.touchAndToolbar.practice = FirstPractice().finishing(.click)
+                store.touchAndToolbar.practice = FirstPractice().finishing(.click).finishing(.bigger)
                 store.showPictureHold(PictureHold(number: 2, point: CGPoint(x: 14, y: 326), selectsText: true))
             case .hint:
                 store.touchAndToolbar.hasEndedPractice = true
@@ -229,7 +261,7 @@
         }
 
         private static func showDevices(for fixture: WorkspaceFixture, in store: WorkspaceStore) {
-            guard [.simulator, .macPanelSimulator, .pencil, .gamepad, .gamepadPlaces, .gamepadSettings]
+            guard [.simulator, .macPanelSimulator, .pencil, .gamepad, .gamepadFan, .gamepadPlaces, .gamepadSettings]
                 .contains(fixture)
             else {
                 return
@@ -262,6 +294,8 @@
                 entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
                 faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
                 enableBonjour: false,
+                connectionCheckProber: { _, _, _, _ in 8 },
+                dualWSSCheckProber: { _, _, _, _ in 41 },
                 networkPathMonitor: nil,
                 productivityConfig: ClientProductivityConfiguration(menuAnswerLimit: .seconds(3600))
             )
@@ -272,13 +306,10 @@
             store.connectionState = .connected(
                 hostName: "Studio Mac",
                 displays: flags.hasTwoDisplays ? [display, second] : [display],
-                hostInputEnabled: !flags.isViewOnly && fixture != .macPanelViewOnly
+                hostInputEnabled: !flags.isViewOnly && ![.macPanelViewOnly, .viewOnly].contains(fixture)
             )
             store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
-            if flags.showShortcutBar {
-                store.setShortcutBarVisible(true)
-            }
-            if fixture == .phoneKeyboard || fixture == .phoneKeyboardFull {
+            if [.keyboards, .phoneKeyboard, .phoneKeyboardFull].contains(fixture) {
                 store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
             }
             var setup = flags.showsFullPicture ? WorkspaceFixture.fullTouch.setup : fixture.setup
@@ -294,25 +325,23 @@
             FixturePicture.present(
                 on: store.videoRenderer,
                 size: fixture == .fullDisplay ? CGSize(width: 1608, height: 3000) : CGSize(width: 2560, height: 1600),
-                desktop: SampleDesktop(scene: fixture.scene)
+                scene: fixture.scene
             )
-            if fixture == .macPanel || fixture == .macPanelViewOnly {
+            if fixture == .macCare { store.shownFunction = .freeUpSpace }
+            if [.macPanel, .macPanelViewOnly, .macCare].contains(fixture) {
                 if ProcessInfo.processInfo.arguments.contains("--vetro-ui-test-notifications") {
-                    let past = Date.now.addingTimeInterval(-90000)
-                    store.history.record(.alert, at: past)
-                    store.history.record(.requested, at: past.addingTimeInterval(30))
-                    store.history.record(.denied, at: past.addingTimeInterval(40))
-                    store.history.record(.requested)
-                    store.history.record(.approved)
+                    let (past, mac) = (Date.now.addingTimeInterval(-90000), host.publicKeyHex)
+                    let (denied, approved) = (UUID(), UUID())
+                    store.history.record(.alert, of: mac, reference: denied, at: past)
+                    store.history.record(.requested, of: mac, reference: denied, at: past.addingTimeInterval(30))
+                    store.history.record(.denied, of: mac, reference: denied, at: past.addingTimeInterval(40))
+                    store.history.record(.requested, of: mac, reference: approved)
+                    store.history.record(.approved, of: mac, reference: approved)
                 }
                 store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
             }
-            showCommands(for: fixture, flags: flags, in: store)
-            if fixture == .surfaceNotice {
-                store.displayFocusState.surfaceNoticeBanner = """
-                Vetro does not know what the Mac shows. Choose a display in Windows.
-                """
-            }
+            showCommands(for: fixture, in: store)
+            fixture.showNotice(of: host, in: store)
             return store
         }
 
@@ -329,43 +358,66 @@
         }
 
         private static func showBlock(for fixture: WorkspaceFixture, in store: WorkspaceStore) {
-            if fixture == .blocked {
-                store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
-                store.handleIncomingInputBlock(.passwordField)
+            func agree(on features: ProtocolFeatureSet = .v1Baseline) {
+                store.sessionStateMachine = (try? FixtureSession.agreed(features: features))
+                    ?? store.sessionStateMachine
             }
-            if fixture == .locked {
+            func lock(allowsUnlock: Bool) {
+                agree()
                 store.handleIncomingInputBlock(.screenLocked)
-                store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
                 store.macUnlockState.hostLockState = HostLockStatePayload(
                     isScreenLocked: true,
-                    isRemoteUnlockEnabled: false,
-                    isRemoteUnlockConfigured: false
+                    isRemoteUnlockEnabled: allowsUnlock,
+                    isRemoteUnlockConfigured: allowsUnlock
                 )
             }
-            if fixture == .macPrompt {
+            func openPasswordField() {
+                agree()
+                store.handleIncomingTextFocus(TextFocus(field: 1, isOneLine: true, isPassword: true, cursor: nil))
+            }
+            switch fixture {
+            case .blocked:
+                agree(on: .v1Baseline.subtracting([.passwordTextFocus]))
+                store.handleIncomingInputBlock(.passwordField)
+            case .locked:
+                lock(allowsUnlock: false)
+            case .lockedReady, .fanBlocked:
+                lock(allowsUnlock: true)
+            case .lockedMissed:
+                lock(allowsUnlock: true)
+                store.macUnlockState.noticeMessage = WorkspaceStore.macUnlockNotice(for: .refusedBiometryFailed)
+                store.macUnlockState.isFailureNotice = true
+            case .stopped:
+                store.handleIncomingInputBlock(.sharingStopped)
+            case .noScreen:
+                store.handleIncomingInputBlock(.screenRecordingMissing)
+            case .password:
+                openPasswordField()
+            case .macPrompt:
+                openPasswordField()
+                store.passwordFillState.hostState = PasswordFillStatePayload(
+                    isEnabled: true, isConfigured: true, isSecureInputActive: true
+                )
                 store.handleIncomingMacPrompt(.password)
+            default:
+                break
             }
         }
 
-        private static func showCommands(
-            for fixture: WorkspaceFixture,
-            flags: WorkspaceFixtureFlags,
-            in store: WorkspaceStore
-        ) {
+        private static func showCommands(for fixture: WorkspaceFixture, in store: WorkspaceStore) {
             if fixture == .shortcutEditor {
                 store.setShortcutBarVisible(true)
                 store.handleIncomingFrontmostApp(try? FrontmostAppBundleID("com.apple.Safari"))
                 store.openShortcutEditor()
             }
-            guard fixture == .commands || fixture == .commandsStart || flags.showsKeptCommands else {
+            guard [.commands, .commandsStart, .commandsAskOff].contains(fixture) else {
                 return
             }
+            store.screenState.isAskOnMac = fixture != .commandsAskOff
             store.setShortcutBarVisible(true)
-            store.productivity.menus = MenuFixture.state(
-                isSheetPresented: !flags.showsKeptCommands,
-                hasWord: fixture == .commands
-            )
+            store.productivity.menus = MenuFixture.state(hasWord: fixture == .commands)
             MenuFixture.pinned.forEach { store.setKept(true, $0) }
+            if fixture == .commandsStart { MenuFixture.showStart(in: store) }
             store.productivity.frontmostAppBundleID = try? FrontmostAppBundleID(MenuFixture.appID)
             store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
         }
@@ -381,60 +433,6 @@
                 payload: ControlMessage.welcome(welcome).encode()
             ))
             return session
-        }
-    }
-
-    enum MenuFixture {
-        static let appID = "com.apple.TextEdit"
-
-        static var pinned: [MenuCommandName] {
-            guard let app = try? FrontmostAppBundleID(appID) else {
-                return []
-            }
-            return ["Save As…", "Save"].compactMap { try? MenuCommandName(app: app, path: ["File", $0]) }
-        }
-
-        static func state(isSheetPresented: Bool, hasWord: Bool) -> ClientMenuState {
-            guard let bundleID = try? FrontmostAppBundleID(appID),
-                  let app = try? MenuApp(bundleID: bundleID, name: "TextEdit")
-            else {
-                return ClientMenuState()
-            }
-            let rows = [
-                row(app, ["File", "Save"], [.command], "S"),
-                row(app, ["File", "Save As…"], [.option, .shift, .command], "S"),
-                row(app, ["File", "Export as PDF…"], nil, nil),
-                row(app, ["File", "Revert To", "Last Saved"], nil, nil, isAvailable: false),
-                row(app, ["Edit", "Spelling and Grammar", "Check Document Now"], [.command], ";")
-            ].compactMap(\.self)
-            let matches = try? MenuMatches(app: app, rows: rows, hasMore: true)
-            return ClientMenuState(
-                isSheetPresented: isSheetPresented,
-                word: hasWord ? "sa" : "",
-                outcome: hasWord ? matches.map(MenuSearchOutcome.found) : nil,
-                keptRows: Dictionary(uniqueKeysWithValues: rows.prefix(2).map { row in
-                    let isAvailable = row.command.title == "Save"
-                    return (row.command, MenuCommandMatch(
-                        command: row.command,
-                        isAvailable: isAvailable,
-                        shortcut: row.shortcut
-                    ))
-                })
-            )
-        }
-
-        private static func row(
-            _ app: MenuApp,
-            _ path: [String],
-            _ modifiers: KeyModifiers?,
-            _ key: String?,
-            isAvailable: Bool = true
-        ) -> MenuCommandMatch? {
-            guard let command = try? MenuCommandName(app: app.bundleID, path: path) else {
-                return nil
-            }
-            let shortcut = modifiers.flatMap { held in key.flatMap { try? MenuShortcut(modifiers: held, key: $0) } }
-            return MenuCommandMatch(command: command, isAvailable: isAvailable, shortcut: shortcut)
         }
     }
 #endif

@@ -56,6 +56,7 @@ extension WorkspaceStore {
         let wasPassword = textFocus?.isPassword == true
         let isNewField = textFocus?.field != focus?.field || wasPassword != (focus?.isPassword == true)
         textFocus = focus
+        passwordFieldMayHaveChanged()
         if focus?.isPassword == true, inputBlockReason == nil {
             screenState.passwordInputContentKind = .password
             finishPhoneText()

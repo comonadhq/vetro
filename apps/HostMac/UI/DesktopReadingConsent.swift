@@ -24,7 +24,9 @@ struct DesktopReadingConsent: View {
                 title: title,
                 detail: "The result stays on this Mac until you dismiss it or change windows."
             )
-            if request.scanFailed {
+            if let line = mac.askScreenLine {
+                AskScreenNotice(mac: mac, line: line)
+            } else if request.scanFailed {
                 Label(
                     "Vetro couldn’t scan this window. Try Read Visible Text.",
                     systemImage: "exclamationmark.triangle"
@@ -42,7 +44,7 @@ struct DesktopReadingConsent: View {
                     .foregroundStyle(palette.textCaution.color)
             }
             if summary, !choices.contains(.explain(.text)), !choices.contains(.explain(.vision)) {
-                Text("For a summary, choose a local model in Ask settings.")
+                Text("For a summary, choose a local model in Settings, Ask, Advanced.")
                     .foregroundStyle(palette.textSecondary.color)
             }
             if !assistant.vision.available, !mac.ask.services.link.isPending, choices.contains(.scan),
@@ -97,7 +99,7 @@ struct DesktopReadingConsent: View {
         VStack(alignment: .leading, spacing: 3) {
             Label(label, systemImage: icon).font(.headline).padding(.leading, 8).padding(.bottom, 3)
             if options.isEmpty {
-                Text("Allow Screen Recording in Privacy & Security to scan an image.")
+                Text("Allow Vetro for Mac in \(HostFunction.screenRecording.title) to scan an image.")
                     .font(.callout).foregroundStyle(palette.textSecondary.color).padding(.leading, 8)
             }
             ForEach(options, id: \.self) { option in
@@ -111,7 +113,7 @@ struct DesktopReadingConsent: View {
                             .fixedSize(horizontal: true, vertical: false)
                     }
                     .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
-                    .background(KitTint.blue.color.opacity(active ? 0.11 : 0), in: .rect(cornerRadius: 8))
+                    .background(KitTint.blue.color.opacity(active ? 0.11 : 0), in: .rect(cornerRadius: KitRadius.inner))
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)

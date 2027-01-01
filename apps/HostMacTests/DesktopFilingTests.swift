@@ -75,21 +75,6 @@ extension DesktopAskTests {
         #expect(FilingRequest("Move PDFs from Downloads into a folder named Travel on my Desktop") == nil)
     }
 
-    @Test("A named folder is offered before any scan or file change")
-    func suggestLocation() async throws {
-        let mac = try makeMac()
-        mac.turnAsk(true)
-        let desktop = mac.ask.services.desktop
-        defer { desktop.reset() }
-        desktop.words = "Move receipts from Downloads into a folder called Finance"
-        await desktop.find(on: mac)
-        try #require(desktop.filing?.stage == .source)
-        try requestImage(mac, name: "locations", height: 326, expected: [
-            "Search Downloads", "Choose Folder", "Stop"
-        ])
-        #expect(desktop.filing?.stage == .source)
-    }
-
     @Test("File requests keep a single folder name and match whole words")
     func folderNames() throws {
         let request = try #require(FilingRequest("Put the Q3 receipts in a folder named Finance"))
@@ -103,6 +88,27 @@ extension DesktopAskTests {
         for bad in ["", "../Other", "A/B", ".hidden", "Files.app", "A:B", "X then Send", "A;B"] {
             #expect(FilingRequest("Create folder named \(bad)") == nil, "\(bad)")
         }
+    }
+
+    @Test("The preview of files gets its rest, so an early click moves nothing [control:desktop-files-rest]")
+    func filesRest() async throws {
+        let root = try filingSample()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let mac = try makeMac()
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        desktop.words = "Put the Q3 receipts in a folder named Finance"
+        await desktop.find(on: mac)
+        let job = try #require(desktop.filing)
+        desktop.talk.changedAt = .now - DesktopTalk.rest
+        await job.inspect(root, on: mac)
+        let plan = try #require(job.selection)
+        await desktop.approveByHand(DesktopHand(.hardware), on: mac, job.approve)
+        #expect(job.selection == plan && !FileManager.default.fileExists(atPath: plan.destination.path))
+        desktop.talk.changedAt = .now - DesktopTalk.rest
+        await desktop.approveByHand(DesktopHand(.hardware), on: mac, job.approve)
+        #expect(FileManager.default.fileExists(atPath: plan.destination.path))
     }
 
     @Test("Only confirmed matches move, and Undo restores their names without touching other files")

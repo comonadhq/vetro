@@ -1,5 +1,4 @@
 import Foundation
-import LocalAuthentication
 import Synchronization
 import Testing
 @testable import VetroClient
@@ -33,7 +32,7 @@ private final class ClosedKeychainBackend: ClientKeychainBackend {
 private struct PasscodeOnlyPort: BiometricAuthPort {
     func canEvaluateBiometrics() -> Bool { false }
     func authenticate(reason _: String) async -> BiometricAuthOutcome { .unavailable("No Face ID") }
-    func authenticateToUnlock(reason _: String) async -> BiometricAuthOutcome { .authenticated }
+    func authenticateWithPasscode(reason _: String) async -> BiometricAuthOutcome { .passcode }
 }
 
 @MainActor
@@ -52,10 +51,10 @@ struct AppLockReinstallTests {
         let preferencesOfTheNewInstall = InMemoryClientPreferenceBackend()
         let backend = AppLockPreferenceBackend(keychain: keychain, preferences: preferencesOfTheNewInstall)
         let secondInstall = FaceIDLockController(authPort: port, preferences: backend)
-        #expect(secondInstall.isLockEnabled && secondInstall.isLocked && secondInstall.isPrivacyBlanked)
+        #expect(secondInstall.isLockEnabled && secondInstall.isLocked)
 
         #expect(await secondInstall.unlockSession())
-        #expect(await secondInstall.disableLock())
+        #expect(secondInstall.saveLockEnabled(false))
         #expect(!FaceIDLockController(authPort: port, preferences: backend).isLockEnabled)
     }
 
@@ -75,7 +74,7 @@ struct AppLockReinstallTests {
         "App Lock changes only when the Keychain saves the choice [control:client-applock-save]",
         arguments: [true, false]
     )
-    func failedChangeKeepsTheLastSavedChoice(wasEnabled: Bool) async {
+    func failedChangeKeepsTheLastSavedChoice(wasEnabled: Bool) {
         let keychain = ClosedKeychainBackend()
         let local = InMemoryClientPreferenceBackend()
         let backend = AppLockPreferenceBackend(keychain: keychain, preferences: local)
@@ -86,7 +85,7 @@ struct AppLockReinstallTests {
         }
 
         keychain.setClosed(true)
-        let changed = wasEnabled ? await controller.disableLock() : controller.enableLock()
+        let changed = controller.saveLockEnabled(!wasEnabled)
         #expect(!changed)
         #expect(controller.isLockEnabled == wasEnabled)
         #expect(local.bool(forKey: FaceIDLockController.preferenceKey) == wasEnabled)
@@ -98,7 +97,7 @@ struct AppLockReinstallTests {
         keychain.setClosed(false)
         let restored = AppLockPreferenceBackend(keychain: keychain, preferences: InMemoryClientPreferenceBackend())
         #expect(FaceIDLockController(authPort: port, preferences: restored).isLocked == wasEnabled)
-        let retried = wasEnabled ? await controller.disableLock() : controller.enableLock()
+        let retried = controller.saveLockEnabled(!wasEnabled)
         #expect(retried)
         #expect(FaceIDLockController(authPort: port, preferences: restored).isLocked != wasEnabled)
     }
@@ -117,12 +116,12 @@ struct AppLockReinstallTests {
             preferences: backend,
             initialSceneState: .inactive
         )
-        #expect(controller.isLocked && controller.isPrivacyBlanked)
+        #expect(controller.isLocked)
 
         keychain.setClosed(false)
         controller.handleSceneDidBecomeActive()
         #expect(controller.isLockEnabled == isAppLockOn)
-        #expect(controller.isLocked == isAppLockOn && controller.isPrivacyBlanked == isAppLockOn)
+        #expect(controller.isLocked == isAppLockOn)
     }
 
     @Test("A device with no saved face opens Vetro with its passcode [control:client-applock-passcode]")
@@ -131,19 +130,10 @@ struct AppLockReinstallTests {
         preferences.set(true, forKey: FaceIDLockController.preferenceKey)
         let controller = FaceIDLockController(authPort: PasscodeOnlyPort(), preferences: preferences)
 
-        #expect(await controller.unlockSession())
+        #expect(await !controller.unlockSession())
+        #expect(await controller.unlockSession(withPasscode: true))
         #expect(!controller.isLocked && controller.isLockEnabled)
-        #expect(await !controller.disableLock())
+        #expect(await !controller.confirmPerson(reason: "Change the Privacy setting"))
         #expect(controller.isLockEnabled)
-    }
-
-    @Test("Only a device with no saved face or finger asks for the passcode", arguments: [
-        (problem: nil, policy: LAPolicy.deviceOwnerAuthenticationWithBiometrics),
-        (problem: LAError.Code.biometryNotAvailable, policy: .deviceOwnerAuthenticationWithBiometrics),
-        (problem: .biometryLockout, policy: .deviceOwnerAuthenticationWithBiometrics),
-        (problem: .biometryNotEnrolled, policy: .deviceOwnerAuthentication)
-    ])
-    func onlyNoSavedFaceAsksForThePasscode(problem: LAError.Code?, policy: LAPolicy) {
-        #expect(LocalAuthenticationBiometricPort.unlockPolicy(after: problem) == policy)
     }
 }

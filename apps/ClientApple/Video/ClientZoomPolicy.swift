@@ -2,15 +2,18 @@ import CoreGraphics
 import Foundation
 
 enum ClientZoomPolicy {
-    static let tapStops: [CGFloat] = [1.0, 2.0, 4.0, 8.0]
+    static let tapZoom: CGFloat = 2.0
     static let scrubActivationDistancePoints: CGFloat = 8.0
     static let scrubPointsPerDoubling: CGFloat = 42.0
     static let pinchSnapToOneThreshold: CGFloat = 1.03
     private static let tapStopMatchTolerance: CGFloat = 0.05
 
     static func nextTapZoomScale(from current: CGFloat) -> CGFloat {
-        let clamped = PredictedCursorState.clampedZoomScale(current)
-        return tapStops.first { $0 > clamped + tapStopMatchTolerance } ?? PredictedCursorState.minZoomScale
+        isZoomed(current) ? PredictedCursorState.minZoomScale : tapZoom
+    }
+
+    static func isZoomed(_ scale: CGFloat) -> Bool {
+        PredictedCursorState.clampedZoomScale(scale) > PredictedCursorState.minZoomScale + tapStopMatchTolerance
     }
 
     static func shouldActivateScrub(translation: CGSize) -> Bool {

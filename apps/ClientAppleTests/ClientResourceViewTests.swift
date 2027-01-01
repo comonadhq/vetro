@@ -89,8 +89,9 @@ struct ClientResourceViewTests {
 
         await store.openResourceSheet()
         #expect(store.isResourceSheetPresented == true)
-        let sentAfterOpen = await transport.sentControlMessages
-        #expect(sentAfterOpen.contains(.setResourceWatch(enabled: true)))
+        try await waitUntilResourceCondition {
+            await transport.sentControlMessages.contains(.setResourceWatch(enabled: true))
+        }
 
         let snapshot = try HostResourceSnapshot(
             cpuUsagePermille: 410,
@@ -119,13 +120,13 @@ struct ClientResourceViewTests {
 
     private func waitUntilResourceCondition(
         timeout: Duration = .seconds(2),
-        _ predicate: @MainActor () -> Bool
+        _ predicate: @MainActor () async -> Bool
     ) async throws {
         let deadline = ContinuousClock.now + timeout
-        while !predicate(), ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
+        while await !predicate(), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(2))
         }
-        #expect(predicate())
+        #expect(await predicate())
     }
 }
 

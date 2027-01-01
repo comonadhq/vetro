@@ -9,22 +9,15 @@ struct ApprovalPanelView: View {
     let height: CGFloat
     let bottomInset: CGFloat
     let trailingInset: CGFloat
+    var shortResultTime = Duration.seconds(2)
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AccessibilityFocusState private var isTitleFocused: Bool
 
-    private static let shortResultTime = Duration.seconds(2)
     private static let timeForTheTitle = Duration.seconds(1)
 
     private var macName: String {
         store.approvals.macName
-    }
-
-    private var note: LocalizedStringResource {
-        if case .test = card.request.subject, store.alerts.isOn {
-            return "Use the same Apple Account on both devices. Alerts hide the Mac name and request. Answer in Vetro."
-        }
-        return card.request.subject.note
     }
 
     private var isLargeText: Bool {
@@ -89,7 +82,7 @@ struct ApprovalPanelView: View {
             guard card.closesByItself else {
                 return
             }
-            try? await Task.sleep(for: Self.shortResultTime)
+            try? await Task.sleep(for: shortResultTime)
             if !Task.isCancelled {
                 store.closeApproval(card.id)
             }
@@ -116,7 +109,7 @@ struct ApprovalPanelView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(card.request.subject.title)
-                        .font(.title2.weight(.semibold))
+                        .kitType(.question)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityFocused($isTitleFocused)
                     if isLargeText, !pinsAnswers, store.approvals.problem != nil {
@@ -132,7 +125,7 @@ struct ApprovalPanelView: View {
                     if isLargeText, store.approvals.problem == nil {
                         line
                     }
-                    Text(note)
+                    Text(card.request.subject.note)
                         .font(.footnote)
                         .foregroundStyle(palette.textSecondary.color)
                         .overlay(alignment: .bottom) { endOfText }
@@ -212,29 +205,11 @@ struct ApprovalPanelView: View {
             }
             if store.approvals.canApprove {
                 approveButton
-            } else if store.biometricReconfirmState.isWaitingForMac {
-                HStack(spacing: 10) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text("Confirm on your Mac to re-enable Face ID or Touch ID.")
-                        .font(.subheadline)
-                        .foregroundStyle(palette.textPrimary.color)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 8)
-                .accessibilityIdentifier("approval.waitingReconfirm")
-            } else if store.canOfferBiometricReconfirm {
-                KitPrimaryButton(
-                    title: "Confirm on Mac",
-                    systemImage: store.faceIDLockController.lockPresentation.systemImage,
-                    role: .consent
-                ) {
-                    Task { _ = await store.requestBiometricReconfirm() }
-                }
-                .accessibilityIdentifier("approval.confirmOnMac")
+            } else {
+                ConfirmOnMacView(store: store)
             }
             KitCard {
-                KitActionRow(title: denyButtonTitle) {
+                KitActionRow(title: denyButtonTitle, role: .refusal) {
                     Task { await store.deny(card.id) }
                 }
                 .accessibilityInputLabels([Text(denyButtonTitle)])
@@ -254,7 +229,7 @@ struct ApprovalPanelView: View {
     private var approveButton: some View {
         let biometry = store.faceIDLockController.lockPresentation
         let isChecking = card.phase == .checkingPerson
-        let needsCheck = store.needsBiometricCheckForMacAction && !store.isAskCheckFresh(for: card.request)
+        let needsCheck = store.needsBiometricCheckForMacAction
         let readyTitle: LocalizedStringResource = if isAskStep {
             "Do It"
         } else if isMacPrompt {
@@ -290,7 +265,7 @@ struct ApprovalPanelView: View {
                         .foregroundStyle(result.glyph.tint.color)
                         .accessibilityHidden(true)
                     Text(result.title)
-                        .font(.title2.weight(.semibold))
+                        .kitType(.question)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityFocused($isTitleFocused)
                     Text(result.sentence)

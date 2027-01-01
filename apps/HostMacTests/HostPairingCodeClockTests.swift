@@ -27,6 +27,7 @@ struct HostPairingCodeClockTests {
     func clockForwardRenewsTheCode() async throws {
         let wallSeconds = Mutex<Int64>(1_800_000_000)
         let controller = makeRemoteSetupHost(hostTailnet: nil, clock: { wallSeconds.withLock { $0 } })
+        controller.waits = .short
         try await controller.startHosting(port: 0)
         let shown = try await controller.beginPairing(mode: .qrCode)
         let renewal = Task.immediate { @MainActor in try await controller.keepPairingOfferFresh() }
@@ -53,7 +54,6 @@ struct HostPairingCodeClockTests {
         #expect(ticket.secondsLeft(nowUnixSeconds: 4990, monotonicNow: uptime) == 10)
         #expect(ticket.secondsLeft(nowUnixSeconds: 6000, monotonicNow: uptime) == 0)
         #expect(ticket.secondsLeft(nowUnixSeconds: 1000, monotonicNow: uptime + .seconds(30)) == 0)
-        #expect(pairingTicketFractionRemaining(secondsLeft: 30) == 0.25)
     }
 
     private func ended(_ offer: ActivePairingOffer) -> ActivePairingOffer {

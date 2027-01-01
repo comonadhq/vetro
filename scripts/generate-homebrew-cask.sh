@@ -104,7 +104,7 @@ fi
     printf '%s\n' "$CONFLICTS_LINE"
   fi
   printf '  depends_on macos: ">= :golden_gate"\n\n'
-  printf '  app "VetroHost.app"\n\n'
+  printf '  app "Vetro for Mac.app"\n\n'
   printf '  zap trash: [\n'
   printf '    "~/Library/Application Support/uk.co.comonad.vetro.host",\n'
   printf '    "~/Library/Application Support/Vetro",\n'

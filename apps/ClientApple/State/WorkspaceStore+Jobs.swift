@@ -69,7 +69,7 @@ extension WorkspaceStore {
         case let .jobState(state):
             let earlier = jobs.board.dialog
             changeJobBoard { $0.receive(state) }
-            if jobs.board.state == state { history.recordJob(state) }
+            if jobs.board.state == state { history.recordJob(state, of: activeConnectedHostPublicKeyHex) }
             let dialog = jobs.board.dialog
             guard dialog != earlier else {
                 return
@@ -88,6 +88,8 @@ extension WorkspaceStore {
             handleIncomingMacPrompt(prompt)
         case let .leaveField(message):
             handleIncomingLeaveField(message)
+        case let .askReadiness(isOn):
+            applyAskReadiness(isOn)
         default:
             applyAskControl(message)
         }
@@ -216,7 +218,6 @@ struct WindowButtonConfirmation {
     private(set) var isOn: Bool
     var attempt: UUID?
     var task: Task<PairingBiometricCheckOutcome, Never>?
-    var promptToken: UUID?
     var problem: LocalizedStringResource?
 
     init(preferences: any ClientPreferenceBackend = UserDefaultsClientPreferenceBackend()) {
@@ -245,11 +246,9 @@ extension WorkspaceStore {
     }
 
     private func finishWindowCheck(approved: Bool) {
-        let token = jobs.confirmation.promptToken
-        jobs.confirmation.promptToken = nil
         jobs.confirmation.attempt = nil
         jobs.confirmation.task = nil
-        endBiometricPrompt(token, ownerApproved: approved)
+        endBiometricPrompt(ownerApproved: approved)
     }
 
     private func confirmWindowButton(_ dialog: JobDialog, in context: AskContext) async -> Bool {
@@ -259,7 +258,7 @@ extension WorkspaceStore {
         case .proceedWithoutPrompt:
             return true
         case let .refused(state):
-            jobs.confirmation.problem = state.approvalRefusal
+            jobs.confirmation.problem = biometryRefusal(for: state)
             jobPanelAppeared()
             return false
         case .requireFreshPrompt:
@@ -270,7 +269,6 @@ extension WorkspaceStore {
         let binding = activePairingBiometricBinding
         jobs.confirmation.problem = nil
         jobs.confirmation.attempt = attempt
-        jobs.confirmation.promptToken = faceIDLockController.beginExternalBiometricPrompt()
         let reason = String(localized: "Confirm the button you chose on \(jobs.macName)")
         let task = Task { [macUnlockAuthenticator] in
             await macUnlockAuthenticator.checkPerson(
@@ -297,11 +295,8 @@ extension WorkspaceStore {
         guard approved, !Task.isCancelled, isSceneActive, isEffectiveInputEnabled,
               askContext == context, jobs.board.dialog == dialog, !needsActionOnMac,
               inputBlockReason == nil, pairingBiometrics == .same else {
-            if case let .refused(state) = biometricDecisionForMacAction {
-                jobs.confirmation.problem = state.approvalRefusal
-            } else {
-                jobs.confirmation.problem = "Nothing was pressed. Check the question and try again."
-            }
+            jobs.confirmation.problem = biometryRefusal
+                ?? "Nothing was pressed. Check the question and try again."
             jobPanelAppeared()
             return false
         }

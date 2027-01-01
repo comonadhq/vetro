@@ -91,7 +91,7 @@ extension DesktopAskTests {
         if change != .alreadyActive, change != .missing {
             try #require(ask.phase == .bringForward(.running(app)))
             try #require(ask.request?.look == nil)
-            try reviewGoalApp(change, on: mac)
+            reviewGoalApp(change, on: mac)
         }
         await ask.approveAppChange(on: mac)
         #expect(windows.pressed.isEmpty)
@@ -124,13 +124,10 @@ extension DesktopAskTests {
         #expect(route.steps == ["New Tab", "Center window"] && windows.pressed.isEmpty)
     }
 
-    private func reviewGoalApp(_ change: GoalSwitch, on mac: HostSessionController) throws {
+    private func reviewGoalApp(_ change: GoalSwitch, on mac: HostSessionController) {
         let options = mac.ask.services
         switch change {
-        case .accepted:
-            try requestImage(mac, name: "goal-switch", height: 375, expected: [
-                "Switch to Photos", "fit the image to the window", "Stop"
-            ])
+        case .accepted: break
         case .stopped: options.desktop.cancel()
         case .guided: options.preferences.guided["com.example.photos"] = "Photos"
         case .excluded: options.preferences.blocked["com.example.photos"] = "Photos"
@@ -186,9 +183,6 @@ extension DesktopAskTests {
             return
         }
         #expect(route.steps == ["Preview", "Read this window"])
-        try requestImage(mac, name: "goal", height: 392, expected: [
-            "Suggested plan", "Preview", "Read this window", "Review Suggestion", "Edit Steps", "Stop"
-        ])
         await ask.approve(on: mac)
         #expect(windows.pressed.isEmpty)
         await ask.acceptSuggestion(on: mac)
@@ -280,7 +274,7 @@ extension DesktopAskTests {
     }
 }
 
-private struct PlanModel: DesktopPlanner {
+struct PlanModel: DesktopPlanner {
     let state = AskModelState.ready
     let planned: [String]
     let disagree: Bool
@@ -351,11 +345,11 @@ extension DesktopAskTests {
         mac.ask.services.assistant.select(provider ?? .builtIn)
         defer { mac.ask.services.assistant.select(.exact) }
         try #require(mac.ask.services.assistant.provider == (provider ?? .builtIn))
-        try await verifyGoals(change, target: target, photo: photo, mac: mac, screens: provider == nil)
+        try await verifyGoals(change, target: target, photo: photo, mac: mac)
     }
 
     private func verifyGoals(
-        _ change: GoalChange, target: FrontApp, photo: OpenAppProcess, mac: HostSessionController, screens: Bool
+        _ change: GoalChange, target: FrontApp, photo: OpenAppProcess, mac: HostSessionController
     ) async throws {
         let services = mac.ask.services
         let ask = services.desktop
@@ -372,10 +366,6 @@ extension DesktopAskTests {
         #expect(windows.pressed.isEmpty)
         if change == .edit {
             #expect(ask.goals?.index == 0 && ask.goals?.goals.count == 2)
-            try requestImage(mac, name: "goals", height: 495, expected: [
-                "Plan after this window", "Review Suggestion", "Edit Goals", "Photos", "fit the image to the window",
-                "Stop"
-            ])
             await ask.prepareSuggestion(on: mac, edit: true)
             #expect(ask.mode == .plan && ask.words == goal && ask.phase == .idle)
             return
@@ -387,21 +377,13 @@ extension DesktopAskTests {
             return
         }
         try #require(ask.remaining.map(\.value) == [future])
-        if change == .proceed, screens {
-            try requestImage(mac, name: "goals-review", height: 465, expected: [
-                "Approve Step", "Preview", "Up next", "Photos", "Stop"
-            ])
-        }
         await ask.approve(on: mac)
         try #require(windows.pressed == ["Preview"])
-        if change == .proceed, screens {
-            try requestImage(mac, name: "goals-next", height: 372, expected: ["Photos", "Continue", "Stop"])
-        }
         if change == .differentApp { front.front = target }
         if change == .guided { services.preferences.guided[photo.bundleID ?? ""] = "Photos" }
         if change == .model { services.assistant.select(.exact) }
         await ask.next(on: mac)
-        try await finishSeries(change, on: mac, app: photo, screens: screens)
+        try await finishSeries(change, on: mac, app: photo)
     }
 
     @Test("A staged plan preserves app boundaries, rejects unsafe clauses and shares one step limit")
@@ -427,7 +409,7 @@ extension DesktopAskTests {
     }
 
     private func finishSeries(
-        _ change: GoalChange, on mac: HostSessionController, app: OpenAppProcess, screens: Bool
+        _ change: GoalChange, on mac: HostSessionController, app: OpenAppProcess
     ) async throws {
         let ask = mac.ask.services.desktop
         if [.differentApp, .guided, .model].contains(change) {
@@ -437,12 +419,7 @@ extension DesktopAskTests {
         }
         try #require(ask.phase == .bringForward(.running(app)) && ask.request?.look == nil)
         #expect(ask.goals?.index == 1 && ask.goals?.later.isEmpty == true)
-        if change == .proceed, screens {
-            #expect(ask.request?.destinationGoal?.command == "switch to Photos")
-            try requestImage(mac, name: "goals-switch", height: 411, expected: [
-                "Plan in Photos after switching", "fit the image to the window", "Review app switch", "Stop"
-            ])
-        }
+        #expect(ask.request?.destinationGoal?.command == "switch to Photos")
         if change == .stop {
             ask.cancel()
             await ask.approveAppChange(on: mac)
@@ -460,18 +437,8 @@ extension DesktopAskTests {
         }
         #expect(second.steps == ["Zoom to Fit"] && ask.request?.look?.windowTitle == "Gallery")
         #expect(windows.pressed == ["Preview"])
-        if change == .proceed, screens {
-            try requestImage(mac, name: "goals-fit", height: 420, expected: [
-                "Zoom to Fit", "Review Suggestion", "Edit Goals", "Stop"
-            ])
-        }
         await ask.acceptSuggestion(on: mac)
         #expect(windows.pressed == ["Preview"])
-        if change == .proceed, screens {
-            try requestImage(mac, name: "goals-final", height: 381, expected: [
-                "Zoom to Fit", "Approve Step", "Stop"
-            ])
-        }
         await ask.approve(on: mac)
         #expect(windows.pressed == ["Preview", "Zoom to Fit"] && ask.remaining.isEmpty && !ask.isBusy)
     }

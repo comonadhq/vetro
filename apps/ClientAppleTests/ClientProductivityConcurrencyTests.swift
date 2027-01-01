@@ -185,6 +185,7 @@ private extension ClientProductivityConcurrencyTests {
             productivityConfig: ClientProductivityConfiguration(pasteboard: pasteboard)
         )
         store.productivity.isClipboardSyncEnabled = initialClipboardSyncEnabled
+        store.privacy.cover = .strong
         await store.loadPairedHosts()
         return (store, record)
     }
@@ -198,7 +199,7 @@ private extension ClientProductivityConcurrencyTests {
             if await condition() {
                 return true
             }
-            try? await Task.sleep(for: .milliseconds(10))
+            try? await Task.sleep(for: .milliseconds(2))
         }
         return await condition()
     }

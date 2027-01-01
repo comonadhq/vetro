@@ -18,7 +18,7 @@ extension HostSessionController {
         case .protocolViolation, .eventCreationFailed, .surfaceRevisionExhausted:
             lastError = HostErrorNotice(
                 area: .session,
-                message: "This Mac could not follow the phone. Connect again from the phone.",
+                message: "This Mac couldn’t follow the phone. Connect again from the phone.",
                 cause: error
             )
         }

@@ -53,6 +53,54 @@ struct ShortcutBarSessionTests {
         }
     }
 
+    @Test("The bar is on for a person with no choice, and a saved choice stays [control:shortcut-bar-on-at-first]")
+    func barIsOnAtFirst() async throws {
+        let unsaved = ClientProductivityConfiguration(toolbarDefaults: nil)
+        #expect(ClientProductivityState(from: unsaved).isShortcutBarVisible)
+        try await withDefaults { defaults in
+            let configuration = ClientProductivityConfiguration(toolbarDefaults: defaults)
+            #expect(ClientProductivityState(from: configuration).isShortcutBarVisible)
+            for isOn in [false, true] {
+                defaults.set(isOn, forKey: ClientProductivityState.shortcutBarKey)
+                #expect(ClientProductivityState(from: configuration).isShortcutBarVisible == isOn)
+            }
+        }
+        try await withDefaults { defaults in
+            let first = try await KeyboardToolbarTests().makeConnectedToolbarStore(defaults: defaults)
+            #expect(first.store.isShortcutBarVisible)
+            first.store.toggleShortcutBar()
+            #expect(!first.store.isShortcutBarVisible)
+            await first.store.disconnect(reason: "test")
+            let next = try await KeyboardToolbarTests().makeConnectedToolbarStore(defaults: defaults)
+            #expect(!next.store.isShortcutBarVisible)
+            await next.store.disconnect(reason: "test complete")
+        }
+    }
+
+    @Test("Copy is the first key, and Passwords only while a password field asks [control:shortcut-bar-first-key]")
+    func copyIsTheFirstKey() async throws {
+        try await withPhone { phone in
+            #expect(phone.store.canOpenManualPasswordInput)
+            let words = try await words(in: phone.store)
+            let copy = try #require(words.range(of: "Copy"), "\(words)")
+            let passwords = try #require(words.range(of: "Passwords"), "\(words)")
+            #expect(copy.lowerBound < passwords.lowerBound, "\(words)")
+
+            phone.store.handleIncomingTextFocus(TextFocus(field: 7, isOneLine: true, isPassword: true, cursor: nil))
+            #expect(phone.store.isAutoPasswordInputWanted)
+            let asking = try await self.words(in: phone.store)
+            let first = try #require(asking.range(of: "Passwords"), "\(asking)")
+            let next = try #require(asking.range(of: "Copy"), "\(asking)")
+            #expect(first.lowerBound < next.lowerBound, "\(asking)")
+        }
+    }
+
+    private func words(in store: WorkspaceStore) async throws -> String {
+        let bar = ShortcutBarView(store: store, height: 36).frame(width: 1000, height: 48)
+        return try await recognizeRenderedLines(in: bar, size: CGSize(width: 1000, height: 120), style: .light)
+            .sorted { $0.midX < $1.midX }.map(\.text).joined(separator: " ")
+    }
+
     @Test("The editor stays with its app, and the Mac gets no key [control:shortcut-editor-over-session]")
     func editorOverASessionSendsNothing() async throws {
         try await withMountedPhone { phone, root, lock in
@@ -106,19 +154,6 @@ struct ShortcutBarSessionTests {
         }
     }
 
-    @Test("In landscape, the name field and Save Key keep their width [control:shortcut-recorder-landscape]")
-    func recorderKeepsItsFieldsInLandscape() async throws {
-        try await withPhone { phone in
-            let view = ShortcutEditorSheetView(store: phone.store, app: nil, page: .edit(Self.jump))
-                .environment(\.verticalSizeClass, .compact)
-            let lines = try await recognizeRenderedLines(
-                in: view, size: CGSize(width: 667, height: 375), style: .light
-            ).map(\.text)
-            #expect(lines.contains { $0.contains("Save Key") }, "\(lines)")
-            #expect(lines.contains { $0.contains("Jump") }, "\(lines)")
-        }
-    }
-
     @Test("A launch from a widget closes the editor [control:shortcut-editor-surface-launch]")
     func surfaceLaunchClosesTheEditor() async throws {
         try await withMountedPhone { phone, root, _ in
@@ -165,24 +200,10 @@ struct ShortcutBarSessionTests {
         }
     }
 
-    @Test("The editor shows each key with its signs, and the recorder shows the chord [control:shortcut-editor-shown]")
-    func editorShowsTheKeys() async throws {
-        try await withPhone { phone in
-            let safari = try FrontmostAppBundleID("com.apple.Safari")
-            phone.store.saveOwnShortcut(Self.jump, replacing: nil, in: .app(safari))
-            let editor = try await recognizeRenderedLines(
-                in: ShortcutEditorSheetView(store: phone.store, app: safari), style: .light
-            ).map(\.text).joined(separator: " ")
-            #expect(editor.contains("Jump"), "\(editor)")
-            #expect(editor.contains("New Shortcut"), "\(editor)")
-            let recorder = try await recognizeRenderedLines(
-                in: ShortcutEditorSheetView(store: phone.store, app: safari, page: .edit(Self.jump)), style: .dark
-            ).map(\.text).joined(separator: " ")
-            #expect(recorder.contains("Save Key"), "\(recorder)")
-        }
-    }
-
-    @Test("Only the list of one app names the pin of Commands [control:shortcut-editor-pin-sentence]")
+    @Test(
+        "Only the list of one app names the pin of Commands [control:shortcut-editor-pin-sentence]",
+        .enabled(if: FullRun.isOn)
+    )
     func onlyTheListOfOneAppNamesThePin() async throws {
         try await withPhone { phone in
             let safari = try FrontmostAppBundleID("com.apple.Safari")
@@ -214,7 +235,7 @@ struct ShortcutBarSessionTests {
                 productivityConfig: ClientProductivityConfiguration(toolbarDefaults: defaults),
                 lock: lock
             )
-            try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            try await TestWindowLease.withWindow(frame: .phoneWindow, animationSpeed: 10) { window in
                 let root = UIHostingController(
                     rootView: WorkspaceRootView(store: phone.store, observesHardwareInput: false)
                 )

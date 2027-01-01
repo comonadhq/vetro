@@ -1,33 +1,11 @@
 import CoreProtocol
 import Foundation
-import SwiftUI
 import Testing
 @testable import VetroClient
 
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct AskPlanTests {
-    @Test("The editor offers dictation and the strip names the next step [control:ask-plan-screen]")
-    func reviewSteps() async throws {
-        let store = ApprovalFixture.makeConnectedStore()
-        let composer = AskComposer(store: store, onBack: {}, start: { _, _ in })
-        let page = try await recognizeRenderedLines(in: composer, style: .light).map(\.text).joined(separator: " ")
-        #expect(page.contains("Ask Vetro"), "\(page)")
-        #expect(page.contains("Start Dictation"), "\(page)")
-        let steps = try AskPlan("Turn on Bluetooth then Next Month").steps
-        store.ask.id = UUID()
-        store.ask.state = .ended(.alreadySet)
-        store.ask.remaining = steps.dropFirst()
-        let strip = try await recognizeRenderedLines(
-            in: AskStripView(store: store, ask: store.ask),
-            size: CGSize(width: 390, height: 200),
-            style: .light
-        ).map(\.text).joined(separator: " ")
-        #expect(strip.contains("Next Month"), "\(strip)")
-        #expect(strip.contains("Continue"), "\(strip)")
-        #expect(strip.contains("Close"), "\(strip)")
-    }
-
     @Test("A task keeps quoted text together and refuses empty or extra steps [control:ask-plan-words]")
     func split() throws {
         let typed = "type “one then two; three” in Search"
@@ -117,6 +95,7 @@ extension ClientBiometricUnlockTests {
         store.approvalPanelAppeared(at: .now - .seconds(1))
         store.approvalEndWasSeen(request.id)
         store.approve(request.id)
+        try await phone.finishStepCheck(.authenticated)
         try await waitForCondition { await phone.answers().count == 1 }
         store.applyApprovalControl(.approvalEnded(id: request.id, .done))
         store.closeApproval(request.id)
@@ -133,7 +112,7 @@ extension ClientBiometricUnlockTests {
         try await phone.finishCheck(.authenticated)
         let next = try #require(store.ask.id)
         #expect(next != id)
-        #expect(phone.checkCount == 2)
+        #expect(phone.checkCount == 3)
         try await waitForCondition { await phone.requests().contains { $0.id == next } }
         #expect(try await phone.requests().first { $0.id == next }?.request == .start(AskText("Next Month")))
         store.applyAskControl(.askState(id: id, .ended(.stopped)))

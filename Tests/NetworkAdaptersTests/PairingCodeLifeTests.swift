@@ -52,7 +52,11 @@ struct PairingCodeLifeTests {
         }
     }
 
-    @Test("A clock that goes back does not give the owner more time [control:approval-clock-step]", .loopbackNetwork)
+    @Test(
+        "A clock that goes back does not give the owner more time [control:approval-clock-step]",
+        .loopbackNetwork,
+        .timeLimit(.minutes(1))
+    )
     func clockStepDoesNotExtendTheQuestion() async throws {
         let hostKey = NoisePrivateKey()
         let wallSeconds = Mutex<Int64>(10000)
@@ -67,6 +71,8 @@ struct PairingCodeLifeTests {
                 return false
             }
         )
+        let clock = ManualTestClock()
+        await server.arbiter.wait(on: makeWaitClock(clock: clock, origin: .now))
         let port = try await server.listen(port: 0)
         defer { Task { await server.stop() } }
         await server.setSessionEventHandler { event in
@@ -76,8 +82,7 @@ struct PairingCodeLifeTests {
             }
         }
         let ticket = await server.beginPairing(mode: .manualDetails)
-
-        await #expect(throws: NetworkAdapterError.manualVerificationDenied) {
+        let pairing = Task {
             _ = try await ClientQuicTransport().pair(
                 host: "127.0.0.1",
                 port: port,
@@ -87,6 +92,44 @@ struct PairingCodeLifeTests {
                 onProvisionalSAS: { _ in }
             )
         }
+
+        try await clock.waitUntilPendingSleepCount(atLeast: 1)
+        clock.advance(by: .seconds(1))
+        await #expect(throws: NetworkAdapterError.manualVerificationDenied) { try await pairing.value }
+    }
+
+    @Test(
+        "The ticket decides if the Mac asks, also when the phone shows the digits [control:pairing-ticket-asks]",
+        .loopbackNetwork,
+        arguments: [(PairingChannelMode.qrCode, 0), (.manualDetails, 1)]
+    )
+    func ticketDecidesIfTheMacAsks(mode: PairingChannelMode, questions: Int) async throws {
+        let hostKey = NoisePrivateKey()
+        let asked = Mutex<[String]>([])
+        let server = HostQuicServer(
+            hostStaticKey: hostKey,
+            peerStore: InMemoryPeerStore(),
+            manualSASVerifier: { request in
+                asked.withLock { $0.append(request.shortAuthenticationString) }
+                return true
+            }
+        )
+        let port = try await server.listen(port: 0)
+        defer { Task { await server.stop() } }
+        let ticket = await server.beginPairing(mode: mode)
+        let shown = Mutex<[String]>([])
+        let phone = ClientQuicTransport()
+        let digits = try await phone.pair(
+            host: "127.0.0.1",
+            port: port,
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: ticket.preSharedKey,
+            onProvisionalSAS: { code in shown.withLock { $0.append(code) } }
+        )
+
+        #expect(shown.withLock { $0 } == [digits])
+        #expect(asked.withLock { $0 } == Array(repeating: digits, count: questions))
+        await phone.close()
     }
 
     @Test(

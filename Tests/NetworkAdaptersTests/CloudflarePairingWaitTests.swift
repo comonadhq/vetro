@@ -8,25 +8,31 @@ import TransportCore
 
 @Suite("A pairing over Cloudflare waits for the owner of the Mac", .loopbackNetwork, .timeLimit(.minutes(1)))
 struct CloudflarePairingWaitTests {
-    @Test("An approval after the connection limit still pairs [control:cf-late-approval]")
-    func lateApprovalStillPairs() async throws {
-        let mac = try await WaitingMac.start(answer: true, afterSeconds: 2.5)
+    /// Both waits run at the same time, so the test takes the time of one.
+    @Test("An answer of the owner after the connection limit still counts [control:cf-late-approval]")
+    func lateAnswerCounts() async throws {
+        async let approval: Void = lateApprovalStillPairs()
+        async let denial: Void = lateDenialGivesTheDenial()
+        _ = try await (approval, denial)
+    }
+
+    private func lateApprovalStillPairs() async throws {
+        let mac = try await WaitingMac.start(answer: true, afterSeconds: 0.8)
         defer { Task { await mac.server.stop() } }
         let shownCode = Mutex<String?>(nil)
 
-        let result = try await mac.pair(connectionLimitSeconds: 1) { code in shownCode.withLock { $0 = code } }
+        let result = try await mac.pair(connectionLimitSeconds: 0.5) { code in shownCode.withLock { $0 = code } }
 
         #expect(shownCode.withLock { $0 } == result.shortAuthenticationString)
         #expect(try await mac.peerStore.loadPeers().count == 1)
     }
 
-    @Test("An owner who denies after the connection limit gives the denial, and not a lost connection")
-    func lateDenialGivesTheDenial() async throws {
-        let mac = try await WaitingMac.start(answer: false, afterSeconds: 2.5)
+    private func lateDenialGivesTheDenial() async throws {
+        let mac = try await WaitingMac.start(answer: false, afterSeconds: 0.8)
         defer { Task { await mac.server.stop() } }
 
         await #expect(throws: NetworkAdapterError.quickTunnelApprovalDenied) {
-            _ = try await mac.pair(connectionLimitSeconds: 1) { _ in }
+            _ = try await mac.pair(connectionLimitSeconds: 0.5) { _ in }
         }
         #expect(try await mac.peerStore.loadPeers().isEmpty)
     }
@@ -34,21 +40,14 @@ struct CloudflarePairingWaitTests {
     @Test("Both sides keep the quiet connection in use while the phone waits [control:cf-approval-ping]")
     func bothSidesKeepTheConnectionInUse() async throws {
         let relay = try await CountingRelay.start()
-        let sizes = Mutex<[(toTheMac: Int, toThePhone: Int)]>([])
-        let mac = try await WaitingMac.start(answer: true, afterSeconds: 1.2) {
-            sizes.withLock { $0.append((relay.bytesToTheMac, relay.bytesToThePhone)) }
-        }
+        let mac = try await WaitingMac.start { await relay.carriesThreePings() }
         defer { Task { await mac.server.stop() } }
         await relay.connect(to: mac.port)
         defer { relay.stop() }
 
-        _ = try await mac.pair(connectionLimitSeconds: 5, pingSeconds: 0.2, port: relay.port) { _ in }
+        _ = try await mac.pair(connectionLimitSeconds: 5, pingSeconds: 0.05, port: relay.port) { _ in }
 
-        let duringTheWait = sizes.withLock { $0 }
-        let atTheQuestion = try #require(duringTheWait.first)
-        let atTheAnswer = try #require(duringTheWait.last)
-        #expect(atTheAnswer.toTheMac >= atTheQuestion.toTheMac + 3 * CountingRelay.pingFrameBytes)
-        #expect(atTheAnswer.toThePhone >= atTheQuestion.toThePhone + 3 * CountingRelay.pongFrameBytes)
+        #expect(try await mac.peerStore.loadPeers().count == 1)
     }
 
     @Test("A phone that leaves ends the question on the Mac [control:cf-phone-leaves]")
@@ -82,7 +81,7 @@ struct CloudflarePairingWaitTests {
                 hostPublicKey: NoisePrivateKey().publicKey,
                 ticketID: Data(repeating: 1, count: 16),
                 preSharedKey: NoisePreSharedKey.generate(),
-                timeoutSeconds: 1
+                timeoutSeconds: 0.3
             ) { _ in }
         }
 
@@ -102,6 +101,15 @@ private struct WaitingMac {
         afterSeconds: Double,
         onQuestion: @escaping @Sendable () -> Void = {}
     ) async throws -> Self {
+        try await start {
+            onQuestion()
+            try? await Task.sleep(for: .seconds(afterSeconds))
+            onQuestion()
+            return answer && !Task.isCancelled
+        }
+    }
+
+    static func start(answer: @escaping @Sendable () async -> Bool) async throws -> Self {
         let hostKey = NoisePrivateKey()
         let peerStore = InMemoryPeerStore()
         let server = HostDualWebSocketServer(
@@ -111,12 +119,7 @@ private struct WaitingMac {
                 guard: QuickTunnelGuard(isEnabled: true, requiresHostApproval: true, maxIdleSeconds: 120),
                 startedAtUnixSeconds: Int64(Date().timeIntervalSince1970)
             ),
-            quickTunnelApprovalVerifier: { _ in
-                onQuestion()
-                try? await Task.sleep(for: .seconds(afterSeconds))
-                onQuestion()
-                return answer && !Task.isCancelled
-            }
+            quickTunnelApprovalVerifier: { _ in await answer() }
         )
         return try await Self(server: server, peerStore: peerStore, hostKey: hostKey, port: server.listen(port: 0))
     }
@@ -141,22 +144,14 @@ private struct WaitingMac {
 }
 
 private final class CountingRelay: Sendable {
-    static let pingFrameBytes = 6
-    static let pongFrameBytes = 2
+    private static let pingFrameBytes = 6
+    private static let pongFrameBytes = 2
 
     private let listener: NWListener
     private let macPort = Mutex<UInt16?>(nil)
     private let count = Mutex((toTheMac: 0, toThePhone: 0))
     private let connections = Mutex<[NWConnection]>([])
     let port: UInt16
-
-    var bytesToTheMac: Int {
-        count.withLock { $0.toTheMac }
-    }
-
-    var bytesToThePhone: Int {
-        count.withLock { $0.toThePhone }
-    }
 
     private init(listener: NWListener, port: UInt16) {
         self.listener = listener
@@ -183,6 +178,20 @@ private final class CountingRelay: Sendable {
 
     func connect(to port: UInt16) async {
         macPort.withLock { $0 = port }
+    }
+
+    func carriesThreePings() async -> Bool {
+        let atTheQuestion = count.withLock { $0 }
+        let deadline = ContinuousClock.now + .seconds(5)
+        while ContinuousClock.now < deadline, !Task.isCancelled {
+            let now = count.withLock { $0 }
+            if now.toTheMac >= atTheQuestion.toTheMac + 3 * Self.pingFrameBytes,
+               now.toThePhone >= atTheQuestion.toThePhone + 3 * Self.pongFrameBytes {
+                return true
+            }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        return false
     }
 
     func stop() {

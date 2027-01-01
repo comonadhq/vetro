@@ -128,7 +128,7 @@ struct HostDisplaySetTests {
             Issue.record("The welcome is not the first message")
             return
         }
-        #expect(welcome.displays == [builtIn, external])
+        #expect(welcome.displays == [resized])
         #expect(try await harness.awaitNextSurfaceOutcome().surface == Self.surface(of: builtIn))
         #expect(try await harness.awaitNextSurfaceOutcome().surface == Self.surface(of: resized))
         #expect(try await harness.awaitMessage(Self.displayList) == [resized])
@@ -159,6 +159,23 @@ struct HostDisplaySetTests {
         #expect(lists.last == [resized])
     }
 
+    @Test("The first display of a Mac during a Session gives a picture with no tap [control:host-display-set-first]")
+    func firstDisplayGivesAPicture() async throws {
+        let harness = try await start(displays: [])
+        defer { Task { await harness.stop() } }
+        let controller = harness.controller
+        #expect(try await harness.awaitNextSurfaceOutcome().surface == .unavailable(.noDisplays))
+        try await waitUntilMain {
+            controller.activeSessionWelcomeSent && controller.surfaceState.pendingSurfaceActivationTokens.isEmpty
+        }
+
+        await harness.captureSource.setDisplays([external])
+        await controller.handleSystemDisplaysReconfigured()
+        try #require(controller.isCaptureActive)
+        #expect(try await harness.awaitNextSurfaceOutcome().surface == Self.surface(of: external))
+        #expect(try await harness.awaitMessage(Self.displayList) == [external])
+    }
+
     private static func displayList(in message: ControlMessage) -> [DisplayDescriptor]? {
         guard case let .displaysUpdated(displays) = message else { return nil }
         return displays
@@ -175,11 +192,14 @@ struct HostDisplaySetTests {
         ))
     }
 
-    private func start(sendHello: Bool = true) async throws -> BiometricUnlockTestHarness {
+    private func start(
+        displays: [DisplayDescriptor] = [builtIn, external],
+        sendHello: Bool = true
+    ) async throws -> BiometricUnlockTestHarness {
         try await BiometricUnlockTestHarness.start(
             initialScreenLocked: false,
             expectedPasswordToUnlock: nil,
-            displays: [builtIn, external],
+            displays: displays,
             sendHello: sendHello
         )
     }

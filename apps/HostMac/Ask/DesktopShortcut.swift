@@ -1,5 +1,8 @@
+import AppKit
 import Carbon.HIToolbox
+import CoreProtocol
 import Foundation
+import InputEngine
 import Observation
 
 @MainActor
@@ -13,21 +16,30 @@ final class DesktopShortcut {
         var title: String {
             switch self {
             case .off: "Off"
-            case .letter: "⌃ ⇧ V"
-            case .space: "⌃ ⇧ Space"
+            case .letter: "⌃⇧V"
+            case .space: "⌃⇧Space"
             case .enter: "⌃⇧↩"
             case .undo: "⌃⌥Z"
             case .watch: "⌃⌥W"
+            }
+        }
+
+        func scancode(on layout: MacKeyLayout) -> UInt16 {
+            switch self {
+            case .off, .space: UInt16(kVK_Space)
+            case .enter: UInt16(kVK_Return)
+            case .letter: layout.press(ofLabel: UInt16(kVK_ANSI_V), with: [.control, .shift]).scancode
+            case .undo: layout.press(ofLabel: UInt16(kVK_ANSI_Z), with: [.control, .option]).scancode
+            case .watch: layout.press(ofLabel: UInt16(kVK_ANSI_W), with: [.control, .option]).scancode
             }
         }
     }
 
     private static let preference = "uk.co.comonad.vetro.host.askShortcut"
     private let defaults: UserDefaults?
-    typealias Register = @MainActor (Key, @escaping @MainActor () -> Void) -> Bool
+    typealias Register = @MainActor (Key, _ scancode: UInt16, @escaping @MainActor () -> Void) -> Bool
     private let register: Register
     private let registerTyping: Register
-    private(set) var typingEnabled: Bool
     private(set) var typingUnavailable = false
     private var typingKey = Key.off
     private let registerApproval: Register
@@ -39,37 +51,61 @@ final class DesktopShortcut {
     private(set) var selection: Key
     private(set) var unavailable = false
     private var active = Key.off
+    private var isHeld = false
+    private var layout = MacKeyLayout()
 
     init(
         defaults: UserDefaults?,
         register: @escaping Register = SystemAskKey.main.register,
-        registerTyping: @escaping Register = SystemAskKey.typing.register,
+        registerTyping: Register? = nil,
         registerApproval: @escaping Register = SystemAskKey.approval.register,
         registerUndo: Register? = nil,
         registerWatch: Register? = nil
     ) {
         self.defaults = defaults
         self.register = register
-        self.registerTyping = registerTyping
+        let fallbackTyping: Register = defaults == nil ? { @MainActor _, _, _ in true } : SystemAskKey.typing.register
+        self.registerTyping = registerTyping ?? fallbackTyping
         self.registerApproval = registerApproval
-        let fallbackUndo: Register = defaults == nil ? { @MainActor _, _ in true } : SystemAskKey.undo.register
+        let fallbackUndo: Register = defaults == nil ? { @MainActor _, _, _ in true } : SystemAskKey.undo.register
         self.registerUndo = registerUndo ?? fallbackUndo
-        let fallbackWatch: Register = defaults == nil ? { @MainActor _, _ in true } : SystemAskKey.watch.register
+        let fallbackWatch: Register = defaults == nil ? { @MainActor _, _, _ in true } : SystemAskKey.watch.register
         self.registerWatch = registerWatch ?? fallbackWatch
-        typingEnabled = defaults?.bool(forKey: Self.preference + ".typing") ?? false
         let saved = defaults?.string(forKey: Self.preference).flatMap(Key.init) ?? .off
         selection = Key.choices.contains(saved) ? saved : .off
+    }
+
+    var needsChoice: Bool { selection == .off || unavailable }
+    func line(for listening: DesktopPreferences.Listening) -> String {
+        if unavailable { return "Another app uses this key. Choose another." }
+        if selection == .off { return "Choose a key that opens Ask from any app." }
+        let use = switch listening {
+        case .conversation: "Press it in any app to talk, and again to stop."
+        case .hold: "Hold it in any app to talk, and let go to finish."
+        case .tap, .pause, .wake, .continuous: "Opens Ask from any app. Press it again during a request to stop."
+        }
+        return typingUnavailable ? use : use + " Add Option to pause a review and type."
+    }
+
+    var otherKey: Key { selection == .space ? .letter : .space }
+    var offer: String {
+        if unavailable { return "Another app uses \(selection.title). Choose a different key, or none." }
+        let key = selection == .off ? Key.space : selection
+        let use = "Press \(key.title) in any app to talk, and again to stop."
+        return key == .space ? use + " Some code editors use the same key." : use
     }
 
     func awaitApproval(_ isWaiting: Bool, on mac: HostSessionController) {
         let next = isWaiting && mac.ask.isOn && mac.activeSessionID == nil && !mac.ask.services.link.isPending
             ? Key.enter : .off
         guard next != approvalKey else { return }
-        let success = registerApproval(next) { [weak mac] in
-            let hand = DesktopHand(SystemAskKey.isReturnDown ? .hardware : .program)
+        let scancode = next.scancode(on: layout)
+        let success = registerApproval(next, scancode) { [weak mac] in
+            let hand = DesktopHand(SystemAskKey.isDown(scancode) ? .hardware : .program)
             guard let mac, mac.ask.isOn, mac.activeSessionID == nil else { return }
             let desktop = mac.ask.services.desktop
-            Task { await desktop.approveByHand(hand, on: mac, desktop.approveShown) }
+            let card = desktop.talk.changedAt
+            Task { await desktop.approveByHand(hand, shown: card, on: mac, desktop.approveShown) }
         }
         approvalKey = success ? next : .off
     }
@@ -78,8 +114,9 @@ final class DesktopShortcut {
         let next = hasUndo && mac.ask.isOn && mac.activeSessionID == nil && !mac.ask.services.link.isPending
             ? Key.undo : .off
         guard next != undoKey else { return }
-        let success = registerUndo(next) { [weak mac] in
-            let hand = DesktopHand(SystemAskKey.isZDown ? .hardware : .program)
+        let scancode = next.scancode(on: layout)
+        let success = registerUndo(next, scancode) { [weak mac] in
+            let hand = DesktopHand(SystemAskKey.isDown(scancode) ? .hardware : .program)
             guard let mac, mac.ask.isOn, mac.activeSessionID == nil else { return }
             let desktop = mac.ask.services.desktop
             Task { await desktop.undoLastAction(on: mac, hand: hand) }
@@ -93,18 +130,12 @@ final class DesktopShortcut {
         update(on: mac)
     }
 
-    func enableTyping(_ enabled: Bool, on mac: HostSessionController) {
-        typingEnabled = enabled
-        defaults?.set(enabled, forKey: Self.preference + ".typing")
-        updateTyping(on: mac)
-    }
-
     private func updateTyping(on mac: HostSessionController) {
-        let key = typingEnabled && mac.ask.isOn && mac.activeSessionID == nil ? active : .off
+        let key = mac.ask.isOn && mac.activeSessionID == nil ? active : .off
         typingUnavailable = false
         guard key != typingKey else { return }
-        let success = registerTyping(key) { [weak self, weak mac] in
-            guard let self, let mac, self.typingKey == key, key != .off, self.typingEnabled,
+        let success = registerTyping(key, key.scancode(on: layout)) { [weak self, weak mac] in
+            guard let self, let mac, self.typingKey == key, key != .off,
                   mac.ask.isOn, mac.activeSessionID == nil, mac.currentInputBlock == nil,
                   !mac.ask.services.link.isPending else { return }
             let desktop = mac.ask.services.desktop
@@ -141,17 +172,18 @@ final class DesktopShortcut {
         mac.ask.services.panel.show(mac)
         guard canHold else { return }
         switch mac.ask.services.preferences.listening {
-        case .hold: desktop.beginVoice(on: mac)
-        case .conversation: desktop.beginTalk(on: mac)
-        default: break
+        case .hold: desktop.holdMicrophone(on: mac)
+        case .conversation: Task { await desktop.pressMicrophone(on: mac) }
+        case .tap, .pause, .wake, .continuous: break
         }
     }
 
     private func updateWatch(on mac: HostSessionController) {
         let next = mac.ask.isOn && mac.activeSessionID == nil && !mac.ask.services.link.isPending ? Key.watch : .off
         guard next != watchKey else { return }
-        let success = registerWatch(next) { [weak mac] in
-            let hand = DesktopHand(SystemAskKey.isWDown ? .hardware : .program)
+        let scancode = next.scancode(on: layout)
+        let success = registerWatch(next, scancode) { [weak mac] in
+            let hand = DesktopHand(SystemAskKey.isDown(scancode) ? .hardware : .program)
             guard let mac, mac.ask.isOn, mac.activeSessionID == nil else { return }
             mac.ask.services.desktop.toggleWatchAndLearn(on: mac, hand: hand)
         }
@@ -166,22 +198,57 @@ final class DesktopShortcut {
         let next = mac.ask.isOn && mac.activeSessionID == nil ? selection : .off
         unavailable = false
         guard active != next else { return }
-        let success = register(next) { [weak mac] in
+        endHold(on: mac)
+        let success = register(next, next.scancode(on: layout)) { [weak self, weak mac] in
             guard let mac, mac.ask.isOn, mac.activeSessionID == nil else { return }
             let desktop = mac.ask.services.desktop
             if Self.stopWork(of: desktop) { return }
             guard mac.currentInputBlock == nil else { return }
+            self?.isHeld = true
             Self.open(desktop, on: mac, canHold: next != .off)
         }
         if defaults != nil {
-            SystemAskKey.release = { [weak mac] in
-                guard let mac, mac.ask.services.preferences.listening == .hold else { return }
-                let draft = mac.ask.services.desktop.draft
-                if draft.isRecording { Task { await draft.stop() } }
+            SystemAskKey.release = { [weak self, weak mac] in
+                if let mac { self?.endHold(on: mac) }
             }
         }
         active = success ? next : .off
         unavailable = !success
+    }
+
+    private func endHold(on mac: HostSessionController) {
+        guard isHeld else { return }
+        isHeld = false
+        guard mac.ask.services.preferences.listening == .hold else { return }
+        mac.ask.services.desktop.releaseMicrophone()
+    }
+
+    func useLayout(_ next: MacKeyLayout, on mac: HostSessionController) {
+        let moved = Key.allCases.filter { $0.scancode(on: layout) != $0.scancode(on: next) }
+        layout = next
+        guard !moved.isEmpty else { return }
+        let hasUndo = moved.contains(undoKey)
+        if hasUndo { awaitUndo(false, on: mac) }
+        if moved.contains(active) { active = .off }
+        if moved.contains(typingKey) { typingKey = .off }
+        if moved.contains(watchKey) { watchKey = .off }
+        update(on: mac)
+        if hasUndo { awaitUndo(true, on: mac) }
+    }
+
+    static func isAskKey(
+        _ keyCode: UInt16,
+        with flags: NSEvent.ModifierFlags,
+        on layout: @autoclosure () -> MacKeyLayout = .currentSystem()
+    ) -> Bool {
+        let keys: [Key] = switch flags.intersection([.control, .option, .command, .shift]) {
+        case [.control, .option]: [.undo]
+        case [.control, .shift]: [.letter, .enter, .space]
+        default: []
+        }
+        guard !keys.isEmpty else { return false }
+        let layout = layout()
+        return keys.contains { $0.scancode(on: layout) == keyCode }
     }
 }
 
@@ -194,9 +261,7 @@ private final class SystemAskKey {
     static let approval = SystemAskKey(id: 3, modifiers: UInt32(controlKey | shiftKey))
     static let undo = SystemAskKey(id: 4, modifiers: UInt32(controlKey | optionKey))
     static let watch = SystemAskKey(id: 5, modifiers: UInt32(controlKey | optionKey))
-    static var isReturnDown: Bool { CGEventSource.keyState(.hidSystemState, key: CGKeyCode(kVK_Return)) }
-    static var isZDown: Bool { CGEventSource.keyState(.hidSystemState, key: CGKeyCode(kVK_ANSI_Z)) }
-    static var isWDown: Bool { CGEventSource.keyState(.hidSystemState, key: CGKeyCode(kVK_ANSI_W)) }
+    static func isDown(_ scancode: UInt16) -> Bool { CGEventSource.keyState(.hidSystemState, key: scancode) }
     private static var handler: EventHandlerRef?
     static var release: (@MainActor () -> Void)?
 
@@ -211,7 +276,7 @@ private final class SystemAskKey {
         self.modifiers = modifiers
     }
 
-    func register(_ key: DesktopShortcut.Key, action: @escaping @MainActor () -> Void) -> Bool {
+    func register(_ key: DesktopShortcut.Key, scancode: UInt16, action: @escaping @MainActor () -> Void) -> Bool {
         if let shortcut { UnregisterEventHotKey(shortcut) }
         shortcut = nil
         held = false
@@ -225,16 +290,9 @@ private final class SystemAskKey {
             guard InstallEventHandler(target, Self.callback, 2, &events, nil, &Self.handler) == noErr
             else { return false }
         }
-        let code = switch key {
-        case .letter: kVK_ANSI_V
-        case .enter: kVK_Return
-        case .undo: kVK_ANSI_Z
-        case .watch: kVK_ANSI_W
-        case .space, .off: kVK_Space
-        }
         let identifier = EventHotKeyID(signature: askKeySignature, id: id)
         let status = RegisterEventHotKey(
-            UInt32(code), modifiers, identifier, target, UInt32(kEventHotKeyExclusive), &shortcut
+            UInt32(scancode), modifiers, identifier, target, UInt32(kEventHotKeyExclusive), &shortcut
         )
         guard status == noErr else { return false }
         invoke = action

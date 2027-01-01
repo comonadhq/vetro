@@ -32,6 +32,8 @@ struct SessionEndHarness {
     static func make(
         maxCycles: Int = 2,
         closeGate: FailoverStepGate? = nil,
+        failedCloseGate: FailoverStepGate? = nil,
+        failedDialGate: FailoverStepGate? = nil,
         betweenTries: FailoverStepGate? = nil
     ) async throws -> SessionEndHarness {
         let keychain = InMemoryClientKeychainBackend()
@@ -54,11 +56,15 @@ struct SessionEndHarness {
             faceIDLockController: lock,
             enableBonjour: false,
             transportFactory: { _ in
-                let behavior = connectFailure.get().map(ScriptedFailoverTransport.ConnectBehavior.fail)
+                let behavior = connectFailure.get().map { failure in
+                    failedDialGate
+                        .map { ScriptedFailoverTransport.ConnectBehavior.failAfter($0, failure) } ?? .fail(failure)
+                }
+                let gate = transports.get().isEmpty ? closeGate : nil
                 let transport = ScriptedFailoverTransport(
                     behaviorByTarget: ["192.168.1.40:54321": behavior ?? .succeed(welcomeHost: "Studio Mac")],
                     inboundFrames: framesBeforeWelcome.get(),
-                    closeGate: transports.get().isEmpty ? closeGate : nil
+                    closeGate: behavior == nil ? gate : failedCloseGate
                 )
                 transports.modify { $0.append(transport) }
                 return transport
@@ -75,6 +81,7 @@ struct SessionEndHarness {
         )
         store.wakeEntitlementStatusProvider = { .granted }
         store.wakeHasLocalNetworkOverride = { true }
+        store.privacy.cover = .strong
         await store.loadPairedHosts()
         try await store.connect(to: host, preferredRoute: .localNetwork(host: "192.168.1.40", port: 54321))
         try await waitUntilFailoverCondition { store.connectionState.isConnected }

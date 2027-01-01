@@ -100,16 +100,8 @@ extension ShortNoisePowerActionDoSBoundsTests {
 
     func assertDirectDualWSSConfirmationRejects129Bytes() async throws {
         let queue = DispatchQueue(label: "uk.co.comonad.vetro.test.dos.confirm129.wss")
-        let tcpOptions = NWProtocolTCP.Options()
-        tcpOptions.noDelay = true
-        let tcpParams = NWParameters(tls: nil, tcp: tcpOptions)
-        tcpParams.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
-        let tcpListener = try NWListener(using: tcpParams)
         let tcpSlot = BoundedAsyncSlot<NWConnection>()
-        tcpListener.newConnectionHandler = { conn in
-            tcpSlot.deliver(conn)
-        }
-        let tcpPort = try await startListenerAndAwaitPort(tcpListener, queue: queue)
+        let (tcpListener, tcpPort) = try await Self.startTCPListener(deliveringTo: tcpSlot, queue: queue)
         defer { tcpListener.cancel() }
 
         let singleFrame = try WebSocketFrameCodec.encodeFrame(
@@ -134,18 +126,27 @@ extension ShortNoisePowerActionDoSBoundsTests {
         try await assertDualWSSFrameRejected129(part1 + part2, port: tcpPort, slot: tcpSlot, queue: queue)
     }
 
-    func assertQuicRejectionHelperReturnsFalseOnReady() async throws {
+    @Test("A valid Ready is no rejection, over QUIC and in two parts of a WebSocket frame")
+    func validReadyIsNoRejection() async throws {
+        let wait: TimeInterval = 5
+        for isRejection in [takesQuicReadyAsRejection, takesSplitWebSocketReadyAsRejection] {
+            let start = ContinuousClock.now
+            #expect(try await isRejection(wait) == false)
+            #expect(ContinuousClock.now - start < .seconds(wait))
+        }
+    }
+
+    private func takesQuicReadyAsRejection(timeoutSeconds: TimeInterval) async throws -> Bool {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
         let arbiter = makeArbiter(hostKey: hostKey, peers: [clientKey.publicKey], handshakeTimeoutSeconds: 5.0)
-        let quicServer = HostQuicServer(arbiter: arbiter)
-        let quicPort = try await quicServer.listen(port: 0)
-        defer { Task { await quicServer.stop() } }
+        let server = HostQuicServer(arbiter: arbiter)
+        let port = try await server.listen(port: 0)
+        defer { Task { await server.stop() } }
 
         let client = ClientQuicTransport(clientStaticKey: clientKey)
-        let nwPort = try #require(NWEndpoint.Port(rawValue: quicPort))
         let channel = try await client.openReadyStreamChannel(
-            to: .hostPort(host: .ipv4(.loopback), port: nwPort),
+            to: .hostPort(host: .ipv4(.loopback), port: #require(NWEndpoint.Port(rawValue: port))),
             lifetime: CompositeSocketLifetime(),
             connectTimeoutSeconds: 2.0
         )
@@ -155,88 +156,56 @@ extension ShortNoisePowerActionDoSBoundsTests {
             hostPublicKey: hostKey.publicKey,
             preSharedKey: nil
         )
-        let msg1 = try await client.writeInitiatorMessage1(&initiator, payload: Data())
-        let wire = try HandshakeClientMessage.powerAction(noiseMessage1: msg1).encode()
-        try await channel.sendRaw(wire)
-        let response = try await HandshakeServerResponse.read(from: channel)
-        guard case let .accepted(msg2) = response else {
-            Issue.record("Expected accepted message2 for positive control")
-            return
+        let message1 = try await client.writeInitiatorMessage1(&initiator, payload: Data())
+        try await channel.sendRaw(HandshakeClientMessage.powerAction(noiseMessage1: message1).encode())
+        guard case let .accepted(message2) = try await HandshakeServerResponse.read(from: channel) else {
+            throw NetworkAdapterError.connectionClosed
         }
-        var session = try await client.finishInitiatorHandshake(&initiator, message2: msg2)
-        let confirm = try await client.encryptHandshakeMessage(
+        var session = try await client.finishInitiatorHandshake(&initiator, message2: message2)
+        try await channel.sendLengthPrefixedCiphertext(client.encryptHandshakeMessage(
             &session,
             plaintext: HandshakeConfirmation.powerActionClientTag
-        )
-        try await channel.sendLengthPrefixedCiphertext(confirm)
-        let treatedAsRejected = await ShortPowerDoSTestHelpers.waitForQuicCloseOrRejection(
+        ))
+        return await ShortPowerDoSTestHelpers.waitForQuicCloseOrRejection(
             on: channel,
-            timeoutSeconds: 1.5
+            timeoutSeconds: timeoutSeconds
         )
-        #expect(treatedAsRejected == false)
     }
 
-    func assertWebSocketRejectionHelperReturnsFalseOnSplitReady() async throws {
+    private func takesSplitWebSocketReadyAsRejection(timeoutSeconds: TimeInterval) async throws -> Bool {
         let queue = DispatchQueue(label: "uk.co.comonad.vetro.test.dos.splitready")
-        let tcpOptions = NWProtocolTCP.Options()
-        tcpOptions.noDelay = true
-        let tcpParams = NWParameters(tls: nil, tcp: tcpOptions)
-        tcpParams.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
-        let tcpListener = try NWListener(using: tcpParams)
-        let tcpSlot = BoundedAsyncSlot<NWConnection>()
-        tcpListener.newConnectionHandler = { conn in tcpSlot.deliver(conn) }
-        let tcpPort = try await startListenerAndAwaitPort(tcpListener, queue: queue)
-        defer { tcpListener.cancel() }
+        let accepted = BoundedAsyncSlot<NWConnection>()
+        let (listener, port) = try await Self.startTCPListener(deliveringTo: accepted, queue: queue)
+        defer { listener.cancel() }
+        let client = try await ShortPowerDoSTestHelpers.openRawLoopbackTCP(port: port)
+        defer { client.cancel() }
+        let server = try await accepted.nextValue()
+        try await waitUntilConnectionReady(server, queue: queue)
+        defer { server.cancel() }
 
-        let clientTCP = try await ShortPowerDoSTestHelpers.openRawLoopbackTCP(port: tcpPort)
-        defer { clientTCP.cancel() }
-        let serverTCP = try await tcpSlot.nextValue(timeoutSeconds: 2.0)
-        try await waitUntilConnectionReady(serverTCP, queue: queue)
-        defer { serverTCP.cancel() }
-
-        let readyPayload = try HandshakeFinalResponse.ready(encryptedAck: Data(repeating: 0xAB, count: 32)).encode()
-        let fullFrame = try WebSocketFrameCodec.encodeFrame(opcode: .binary, payload: readyPayload)
-        let prefix = Data(fullFrame.prefix(3))
-        let suffix = Data(fullFrame.dropFirst(3))
-        let sendTask = Task {
-            try await ShortPowerDoSTestHelpers.sendRawData(prefix, on: serverTCP)
-            try await Task.sleep(for: .milliseconds(25))
-            try await ShortPowerDoSTestHelpers.sendRawData(suffix, on: serverTCP)
-        }
-        let treatedAsRejected = await ShortPowerDoSTestHelpers.waitForRejectionOrEOF(
-            on: clientTCP,
-            timeoutSeconds: 1.5
+        let ready = try HandshakeFinalResponse.ready(encryptedAck: Data(repeating: 0xAB, count: 32)).encode()
+        let frame = try WebSocketFrameCodec.encodeFrame(opcode: .binary, payload: ready)
+        async let isRejection = ShortPowerDoSTestHelpers.waitForRejectionOrEOF(
+            on: client,
+            timeoutSeconds: timeoutSeconds
         )
-        try await sendTask.value
-        #expect(treatedAsRejected == false)
-
-        try await assertCancelProbeControls(tcpPort: tcpPort, tcpSlot: tcpSlot)
+        try await ShortPowerDoSTestHelpers.sendRawData(frame.prefix(3), on: server)
+        try await Task.sleep(for: .milliseconds(25))
+        try await ShortPowerDoSTestHelpers.sendRawData(frame.dropFirst(3), on: server)
+        return await isRejection
     }
 
-    private func assertCancelProbeControls(
-        tcpPort: UInt16,
-        tcpSlot: BoundedAsyncSlot<NWConnection>
-    ) async throws {
-        let uncancelledClient = try await ShortPowerDoSTestHelpers.openRawLoopbackTCP(port: tcpPort)
-        defer { uncancelledClient.cancel() }
-        let uncancelledServer = try await tcpSlot.nextValue(timeoutSeconds: 2.0)
-        defer { uncancelledServer.forceCancel() }
-        let falselyReportedCancelled = await ShortPowerDoSTestHelpers.verifyRejectedConnectionWasCancelledUnstarted(
-            uncancelledServer
-        )
-        #expect(falselyReportedCancelled == false)
-
-        let remoteClosedClient = try await ShortPowerDoSTestHelpers.openRawLoopbackTCP(port: tcpPort)
-        let remoteClosedServer = try await tcpSlot.nextValue(timeoutSeconds: 2.0)
-        defer { remoteClosedServer.forceCancel() }
-        remoteClosedClient.forceCancel()
-        let clientCancelled = await ShortPowerDoSTestHelpers.waitUntil(timeoutSeconds: 1.0) {
-            if case .cancelled = remoteClosedClient.state { true } else { false }
-        }
-        #expect(clientCancelled)
-        let falselyReportedOnRemoteClose = await ShortPowerDoSTestHelpers
-            .verifyRejectedConnectionWasCancelledUnstarted(remoteClosedServer)
-        #expect(falselyReportedOnRemoteClose == false)
+    private static func startTCPListener(
+        deliveringTo accepted: BoundedAsyncSlot<NWConnection>,
+        queue: DispatchQueue
+    ) async throws -> (NWListener, port: UInt16) {
+        let options = NWProtocolTCP.Options()
+        options.noDelay = true
+        let parameters = NWParameters(tls: nil, tcp: options)
+        parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
+        let listener = try NWListener(using: parameters)
+        listener.newConnectionHandler = { accepted.deliver($0) }
+        return try await (listener, startListenerAndAwaitPort(listener, queue: queue))
     }
 
     func assertQuicOversizedConfirmationRejectedFast(

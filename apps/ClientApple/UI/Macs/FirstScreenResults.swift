@@ -65,8 +65,10 @@ struct FirstScreenResults: View {
                 icon: store.macGlyph(for: host),
                 state: store.macState(of: host),
                 isNetworkCardShown: store.failoverStatus.isWaitingForNetwork,
-                canConnect: !store.isWaitingForNetwork(of: host),
+                activity: store.activity(of: host),
+                canConnect: store.canConnect(to: host),
                 onConnect: { onOpen(host, .desktop) },
+                onSignIn: { store.openCloudflareSignIn(of: host) },
                 onOpenDetails: { store.showMac(host) },
                 guide: store.lobbyGuide(for: host)
             )

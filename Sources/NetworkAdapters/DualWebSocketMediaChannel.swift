@@ -33,10 +33,6 @@ actor DualWebSocketMediaChannel: HostSessionMediaSender {
         mediaQueues.snapshot.droppedVideoFrames
     }
 
-    var pendingFrameIsKeyframeForTesting: Bool {
-        mediaQueues.pendingVideoIsKeyframe
-    }
-
     init(
         sessionID: UUID,
         mediaTransport: TransportSession,

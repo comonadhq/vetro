@@ -92,6 +92,7 @@ struct LiveAccessibilityRig {
             peerStore: InMemoryPeerStore(),
             captureSource: captureDouble,
             downloadsStaging: LocalDownloadsStaging(downloadsDirectory: downloadsDir, availableBytes: { _ in nil }),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: accessChecker,
             accessibilityObserver: accessObserver,
@@ -152,7 +153,7 @@ struct LiveAccessibilityRig {
             supportsHEVC: true
         )
         #expect(welcomeInputEnabled)
-        try await waitUntilMain { controller.activeSessionWelcomeSent }
+        try await showFirstPicture(on: controller)
         return client
     }
 

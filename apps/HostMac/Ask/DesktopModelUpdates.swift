@@ -16,7 +16,7 @@ final class DesktopModelUpdates {
     private(set) var offer: ModelRelease?
     private(set) var paused: ModelRelease?
     private(set) var saved: Int64 = 0
-    private(set) var message = "Check Hugging Face for new versions. Downloads need your approval."
+    private(set) var message = "Downloads need your approval."
     var checking: Bool { check != nil }
     var available: ModelRelease? { paused ?? offer }
 

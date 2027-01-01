@@ -5,7 +5,7 @@ Date: 2026-12-25
 Ticket: #266
 Supersedes: none
 Amends: 0011, 0020
-Amended by: 0033
+Amended by: 0033, 0034
 
 ## Context
 
@@ -34,6 +34,8 @@ The phone runs the check before it sends the request. The check must match the b
 The step comes as a request of ADR 0020 with subject kind 3. This record changes one rule of ADR 0020 for this kind. A check that is not older than 120 seconds also counts for the step, so Do It needs no second Face ID. An older check needs a new one.
 
 > Amended 2026-12-29: on the Mac, the person can choose approvals for destructive steps only (ADR 0033 D9). Each step of a request from a phone keeps the rule above.
+
+> Amended 2027-01-01: ADR 0034 D1 takes the place of the 120 seconds. With one check for each visit, the check that starts the task also counts for its steps until the visit ends. With a check each time, as in Strict, Do It needs its own check.
 
 ### D3. Exact names come first, and the model only selects from a list
 

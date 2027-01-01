@@ -2,9 +2,23 @@ import AppKit
 import Observation
 import SwiftUI
 
+struct OtherAppInput {
+    typealias Handler = (NSEvent) -> Void
+
+    static let real = Self { NSEvent.addGlobalMonitorForEvents(matching: $0, handler: $1) }
+
+    let start: @MainActor (NSEvent.EventTypeMask, @escaping Handler) -> Any?
+
+    @MainActor
+    func watch(_ kinds: NSEvent.EventTypeMask, _ handler: @escaping Handler) -> Any? {
+        start(kinds, handler)
+    }
+}
+
 @MainActor
 final class DesktopAskWindow: NSObject, NSWindowDelegate {
     let bar = DesktopBar()
+    var otherApps = OtherAppInput.real
     private var panel: NSPanel?
     var window: NSWindow? { panel }
     private var marker: NSPanel?
@@ -17,9 +31,12 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
     private weak var preferences: DesktopPreferences?
     private weak var desktop: DesktopAsk?
 
-    func show(_ mac: HostSessionController) {
+    func show(_ mac: HostSessionController, takesKeys: Bool = true) {
+        let talk = mac.ask.services.desktop.talk
+        if !talk.isOn, talk.notice?.isAboutVoice == true { talk.notice = nil }
+        mac.ask.services.assistant.prepare()
         if let panel {
-            expand()
+            if takesKeys { expand() } else { bar.expand() }
             panel.orderFrontRegardless()
             return
         }
@@ -40,6 +57,10 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
             guard let self else { return true }
             return !self.bar.folded && desktop?.talk.recorder.isRecording != true
         }
+        shown.takesReturn = { [weak desktop, weak mac] hand, isHeld in
+            guard let desktop, let mac else { return false }
+            return desktop.takeReturn(hand, isHeld: isHeld, on: mac)
+        }
         shown.isReleasedWhenClosed = false
         shown.hidesOnDeactivate = false
         shown.isMovableByWindowBackground = true
@@ -54,7 +75,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         let view = NSHostingView(rootView: DesktopAskPanel(mac: mac, desktop: mac.ask.services.desktop))
         view.sizingOptions = []
         shown.contentView = view
-        if shouldAutoFocus {
+        if takesKeys, shouldAutoFocus {
             shown.makeKeyAndOrderFront(nil)
         } else {
             shown.orderFrontRegardless()
@@ -124,6 +145,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         desktop.talk.recorder.cancel()
         desktop.reset()
         desktop.talk.clearUndoHistory()
+        desktop.talk.notice = nil
         bar.fold()
         yieldKeyFocus()
     }
@@ -137,7 +159,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         takeoverMonitor = nil
         guard panel != nil, let handler else { return }
         let events: NSEvent.EventTypeMask = [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
-        takeoverMonitor = NSEvent.addGlobalMonitorForEvents(matching: events) { event in
+        takeoverMonitor = otherApps.watch(events) { event in
             if event.type == .scrollWheel, !event.momentumPhase.isEmpty { return }
             guard let source = event.cgEvent?.getIntegerValueField(.eventSourceUnixProcessID) else { return }
             handler(source)
@@ -148,7 +170,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
         escapeMonitor = nil
         guard panel != nil, let handler else { return }
-        escapeMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { event in
+        escapeMonitor = otherApps.watch(.keyDown) { event in
             guard event.keyCode == 53,
                   let source = event.cgEvent?.getIntegerValueField(.eventSourceUnixProcessID) else { return }
             handler(source)
@@ -159,9 +181,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         if let guideClickMonitor { NSEvent.removeMonitor(guideClickMonitor) }
         guideClickMonitor = nil
         guard panel != nil, let handler else { return }
-        guideClickMonitor = NSEvent.addGlobalMonitorForEvents(
-            matching: [.leftMouseDown, .leftMouseUp]
-        ) { event in
+        guideClickMonitor = otherApps.watch([.leftMouseDown, .leftMouseUp]) { event in
             guard let cgEvent = event.cgEvent else { return }
             let source = cgEvent.getIntegerValueField(.eventSourceUnixProcessID)
             handler(source, cgEvent.location, event.type == .leftMouseUp)
@@ -173,7 +193,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         recordingClickMonitor = nil
         guard panel != nil, let handler else { return }
         let mask: NSEvent.EventTypeMask = [.leftMouseDown, .leftMouseUp, .keyDown, .scrollWheel]
-        recordingClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { event in
+        recordingClickMonitor = otherApps.watch(mask) { event in
             guard let cgEvent = event.cgEvent else { return }
             let source = cgEvent.getIntegerValueField(.eventSourceUnixProcessID)
             switch event.type {
@@ -208,8 +228,12 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         bar.isVisible = panel?.occlusionState.contains(.visible) == true
     }
 
+    func windowDidBecomeKey(_: Notification) { bar.isKey = true }
+
+    func windowDidResignKey(_: Notification) { bar.isKey = false }
+
     func windowWillClose(_: Notification) {
-        bar.isVisible = false
+        (bar.isVisible, bar.isKey) = (false, false)
         spaces?.cancel()
         observeTakeover(nil)
         observeEscape(nil)
@@ -220,7 +244,8 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         desktop?.cancel()
         desktop?.reset()
         desktop?.talk.forgetAll()
-        bar.options = false
+        desktop?.talk.notice = nil
+        (bar.options, bar.page) = (false, nil)
         mark(nil)
         panel?.contentView = nil
         panel = nil
@@ -239,7 +264,6 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
             visible: screenArea?.visibleFrame ?? screen.visibleFrame,
             style: preferences?.pointer ?? .outline,
             tint: preferences?.tint ?? .blue,
-            thickness: preferences?.thickness ?? 3,
             label: desktop?.highlightLabel ?? "Here"
         )
         if let marker, preferences?.glide == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
@@ -291,8 +315,9 @@ struct DesktopHighlight: View {
     let visible: CGRect
     let style: DesktopPreferences.Pointer
     let tint: DesktopPreferences.Tint
-    let thickness: CGFloat
     let label: String
+
+    private static let lineWidth: CGFloat = 3
 
     private var tagHeight: CGFloat { style == .tag ? 24 : 0 }
     var below: Bool { target.maxY + 5 + tagHeight > visible.maxY }
@@ -318,7 +343,7 @@ struct DesktopHighlight: View {
     var body: some View {
         VStack(spacing: 0) {
             if style == .tag, !below { tag }
-            RoundedRectangle(cornerRadius: 7).strokeBorder(color, lineWidth: thickness)
+            RoundedRectangle(cornerRadius: KitRadius.inner).strokeBorder(color, lineWidth: Self.lineWidth)
                 .shadow(color: color.opacity(style == .glow ? 1 : 0), radius: 5)
                 .frame(width: target.width + 10, height: target.height + 10)
             if style == .tag, below { tag }

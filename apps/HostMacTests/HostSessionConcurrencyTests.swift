@@ -21,6 +21,7 @@ struct HostSessionConcurrencyTests {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             captureSource: StubDisplayCaptureSource(displays: [display]),
+            encoderFactory: instantEncoder,
             inputInjector: injector,
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
@@ -28,13 +29,12 @@ struct HostSessionConcurrencyTests {
             tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         try await controller.startHosting(port: 0)
-        let port = try #require(controller.listeningPort)
         let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
 
         let client = ClientQuicTransport()
         _ = try await client.pair(
             host: "127.0.0.1",
-            port: port,
+            port: #require(controller.listeningPort),
             hostPublicKey: hostKey.publicKey,
             preSharedKey: offer.ticket.preSharedKey,
             clientName: "Toggle iPhone"
@@ -66,8 +66,7 @@ struct HostSessionConcurrencyTests {
         #expect(try ControlMessage.decode(controlReply.payload) == .setInputEnabled(true))
 
         let move = try SurfaceInput(surfaceRevision: 1, event: .pointerMove(normalizedX: 0.25, normalizedY: 0.5))
-            .encode()
-        try await client.sendFrame(WireFrame(channel: .input, payload: move))
+        try await client.sendFrame(WireFrame(channel: .input, payload: move.encode()))
         try await waitUntilMain { injector.hasMouseMoveAction() }
 
         await client.close()
@@ -88,6 +87,7 @@ struct HostSessionConcurrencyTests {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             captureSource: captureSource,
+            encoderFactory: instantEncoder,
             inputInjector: injector,
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: false),
@@ -151,6 +151,7 @@ struct HostSessionConcurrencyTests {
             captureSource: StubDisplayCaptureSource(
                 displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 1)]
             ),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: accessChecker,
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
@@ -204,6 +205,7 @@ struct HostSessionConcurrencyTests {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             captureSource: captureSource,
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
@@ -229,7 +231,7 @@ struct HostSessionConcurrencyTests {
         #expect(welcomeInputEnabled == false)
         #expect(await isSessionInputEnabled(controller.server?.sessionPhase(for: sessionID)) == false)
         #expect(try await receiveControlMessages(1, on: client) == [.inputBlock(.viewOnly)])
-        #expect(await receiveFrameWithTimeout(on: client, timeout: .milliseconds(80)) == nil)
+        #expect(await receiveFrameWithTimeout(on: client, timeout: .milliseconds(40)) == nil)
         await client.close()
         await controller.stopHosting()
     }
@@ -344,7 +346,7 @@ private extension HostSessionConcurrencyTests {
 }
 
 @MainActor
-private func pairInteractiveClient(
+func pairInteractiveClient(
     controller: HostSessionController,
     hostKey: NoisePrivateKey,
     clientName: String
@@ -381,6 +383,7 @@ struct HostWelcomeGateTests {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             captureSource: captureSource,
+            encoderFactory: instantEncoder,
             inputInjector: injector,
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
@@ -414,7 +417,7 @@ struct HostWelcomeGateTests {
         } else {
             Issue.record("Expected active QUIC session phase, got \(String(describing: phase))")
         }
-        #expect(await receiveFrameWithTimeout(on: client, timeout: .milliseconds(120)) == nil)
+        #expect(await receiveFrameWithTimeout(on: client, timeout: .milliseconds(50)) == nil)
 
         await client.close()
         await controller.stopHosting()

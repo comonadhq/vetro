@@ -33,7 +33,7 @@ const STORY_MOMENTS = [
     step: "02",
     label: "Follow a job",
     title: "Keep an eye on a long export.",
-    caption: "Choose Follow the Front Window and see its progress while you're connected.",
+    caption: "Let Vetro follow the window in front, and see its progress while you're connected.",
     screen: landingScreens.jobRunning,
   },
   {
@@ -128,8 +128,8 @@ export function ApprovalBand() {
               </h2>
               <p className="mt-4 max-w-[50ch] text-base leading-7 text-white sm:text-[17px]">
                 When Claude Code asks to run a Bash command, Vetro shows the complete command and its folder on your
-                iPhone or iPad. Approve unlocks when you reach the end, and takes a fresh Face ID or Touch ID. Deny
-                works at once. Other tools still ask at the Mac.
+                iPhone or iPad. Approve unlocks when you reach the end, and asks for Face ID or Touch ID once per
+                visit. Deny works at once. Other tools still ask at the Mac.
               </p>
 
               <ul className="mt-7 space-y-3 border-t border-white/25 pt-6 text-sm leading-6 text-white">
@@ -338,8 +338,8 @@ export function ApprovalBand() {
           </div>
 
           <p className="mt-5 text-center text-xs leading-5 text-white">
-            Buttons in app questions need a control session, not Face ID. Password and system prompts offer Open
-            instead.
+            Buttons in app questions need a control session. They ask for Face ID only if you turn that on. When Vetro
+            can&apos;t show or press them, it offers Open on the Mac instead.
           </p>
         </div>
       </div>

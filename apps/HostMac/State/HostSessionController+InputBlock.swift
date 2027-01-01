@@ -6,7 +6,7 @@ import NetworkAdapters
 private extension InputEvent {
     var isPress: Bool {
         switch self {
-        case let .pointerButton(_, isDown, _, _), let .key(_, isDown, _): isDown
+        case let .pointerButton(_, isDown, _, _), let .key(_, isDown, _, _): isDown
         case .typedText, .dictatedText, .systemAction: true
         case let .device(input): input.step == .press
         case .pointerMove, .scroll, .contentZoom: false
@@ -15,8 +15,6 @@ private extension InputEvent {
 }
 
 extension HostSessionController {
-    private static let inputBlockLookInterval = Duration.milliseconds(500)
-
     var manualInputBlock: InputBlockReason? {
         if power.powerControlPort.isScreenLockedForInput() {
             return .screenLocked
@@ -27,7 +25,7 @@ extension HostSessionController {
         if isForcedViewOnly {
             return .accessibilityMissing
         }
-        if isScreenRecordingUnavailable {
+        if isScreenRecordingUnavailable || (activeSessionWelcomeSent && waitsForFirstPicture) {
             return .screenRecordingMissing
         }
         if isViewOnly || isRemoteInputPausedForLocalConfirmation {
@@ -77,9 +75,9 @@ extension HostSessionController {
         if surfaceState.lastObservedSecureInput {
             prepareVirtualKeyboardInBackground()
         }
-        Task { [weak self] in
+        Task { [weak self, pause = waits.inputBlockLook] in
             while true {
-                try? await Task.sleep(for: Self.inputBlockLookInterval)
+                try? await Task.sleep(for: pause)
                 guard let self, self.isHosting, self.activeSessionID == sessionID, self.activeSessionWelcomeSent else {
                     return
                 }
@@ -108,6 +106,9 @@ extension HostSessionController {
 
     func publishInputBlockIfChanged(sessionID: UUID, on host: HostSessionArbiter) async {
         updateMicrophoneBlock()
+        if activeSessionID == sessionID, activeSessionWelcomeSent, waitsForFirstPicture {
+            await publishAdvertisedInputPolicyIfChanged(forSession: sessionID, on: host)
+        }
         guard let negotiated = await host.negotiatedFeatures(for: sessionID),
               isHosting,
               activeSessionID == sessionID,

@@ -32,8 +32,7 @@ enum AskIntentDoor {
         guard (try? AskText(request)) != nil else { throw .tooLong }
         desktop.reset()
         mac.ask.services.panel.show(mac)
-        desktop.mode = mac.ask.services.assistant.showOnly ? .show : .review
-        desktop.words = request
+        desktop.replaceWords(request)
     }
 }
 

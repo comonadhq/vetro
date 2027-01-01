@@ -9,13 +9,17 @@ import Testing
 enum PaneFixture: View {
     case general
     case devices
+    case ask
+    case askOff
     case approvals
+    case approvalsAlertsOn
     case approvalsWaiting
     case approvalsAgentOn
     case approvalsAgentPaused
     case approvalsAgentUnreadable
     case permissions
     case permissionsSomeApps
+    case permissionsScreenRefused
     case permissionsShortcutWarning
 
     var body: some View {
@@ -26,9 +30,10 @@ enum PaneFixture: View {
         switch self {
         case .general: .general
         case .devices: .devices
-        case .approvals, .approvalsWaiting, .approvalsAgentOn, .approvalsAgentPaused,
+        case .ask, .askOff: .ask
+        case .approvals, .approvalsAlertsOn, .approvalsWaiting, .approvalsAgentOn, .approvalsAgentPaused,
              .approvalsAgentUnreadable: .approvals
-        case .permissions, .permissionsSomeApps, .permissionsShortcutWarning: .permissions
+        case .permissions, .permissionsSomeApps, .permissionsScreenRefused, .permissionsShortcutWarning: .permissions
         }
     }
 
@@ -42,11 +47,13 @@ enum PaneFixture: View {
     @MainActor
     fileprivate func makeHost() throws -> HostSessionController {
         switch self {
-        case .general, .approvals:
-            return makeRemoteSetupHost(hostTailnet: nil)
+        case .general, .ask, .askOff:
+            return Self.host(withAsk: self == .general ? nil : self == .ask)
+        case .approvals, .approvalsAlertsOn:
+            return Self.hostWithAlerts(isOn: self == .approvalsAlertsOn)
         case .devices:
             let host = try RemoteAccessFixture.signedIn.makeHost()
-            host.pairedPeers.append(makePairedPeer(name: "iPhone 15", tailnetNodeID: nil))
+            host.pairedPeers.append(makePairedPeer(name: "iPhone 15", tailnetNodeID: nil, pairedAt: 1_796_256_000))
             return host
         case .approvalsWaiting:
             let host = makeRemoteSetupHost(hostTailnet: nil)
@@ -64,9 +71,9 @@ enum PaneFixture: View {
             let host = makeRemoteSetupHost(hostTailnet: nil)
             host.agentHook.problem = .settingsNotReadable
             return host
-        case .permissions:
+        case .permissions, .permissionsScreenRefused:
             let host = makeRemoteSetupHost(hostTailnet: nil)
-            host.screenRecordingPermission = .allowed
+            host.sharing.screen = self == .permissionsScreenRefused ? .refused : .works(.sample)
             host.accessibilityPermission = .allowed
             host.gestureShortcutCheckResult = .allMatching
             return host
@@ -75,7 +82,7 @@ enum PaneFixture: View {
                 hostTailnet: nil,
                 accessibilityChecker: MutableAccessibilityChecker(trusted: true, chosenApps: ["com.apple.finder"])
             )
-            host.screenRecordingPermission = .allowed
+            host.sharing.screen = .works(.sample)
             host.accessibilityPermission = .someApps
             host.gestureShortcutCheckResult = .allMatching
             return host
@@ -94,11 +101,31 @@ enum PaneFixture: View {
                     )
                 )
             )
-            host.screenRecordingPermission = .allowed
+            host.sharing.screen = .works(.sample)
             host.accessibilityPermission = .allowed
             host.recheckGestureShortcuts()
             return host
         }
+    }
+
+    @MainActor
+    private static func host(withAsk isOn: Bool?) -> HostSessionController {
+        let host = makeRemoteSetupHost(hostTailnet: nil)
+        guard let isOn else { return host }
+        host.accessibilityPermission = .allowed
+        host.turnAsk(isOn)
+        return host
+    }
+
+    @MainActor
+    private static func hostWithAlerts(isOn: Bool) -> HostSessionController {
+        let host = makeRemoteSetupHost(hostTailnet: nil)
+        host.alerts = HostAlertState(services: HostAlertServices(
+            settings: HostAlertSettings(),
+            sender: AlertRecorder()
+        ))
+        host.turnAlerts(isOn)
+        return host
     }
 
     static var sampleShortcutMismatchEntries: [Int: RawSymbolicHotKeyEntry] {
@@ -170,7 +197,7 @@ struct AgentHookSheetFixture: View {
     init() {
         let settings = Data("{\n  \"model\": \"opus\"\n}\n".utf8)
         let before = try? AgentHookSettings(settings)
-        let after = try? before?.turningOn(helper: "/Applications/VetroHost.app" + AgentHookSettings.helperPath)
+        let after = try? before?.turningOn(helper: "/Applications/Vetro for Mac.app" + AgentHookSettings.helperPath)
         let change = after.map {
             AgentHookChange(file: AgentHookPlace.settings(), before: before, withoutVetro: before, after: $0)
         }
@@ -181,5 +208,41 @@ struct AgentHookSheetFixture: View {
         if let change {
             AgentHookSheet(controller: host, change: change)
         }
+    }
+}
+
+enum AskSheetFixture: View {
+    case microphone, skippedApps, assistants(DesktopClient), advanced(AskAdvancedSheet.Page)
+
+    var body: some View {
+        let host = makeRemoteSetupHost(hostTailnet: nil)
+        let options = host.ask.services.preferences
+        switch self {
+        case .microphone:
+            AskMicrophoneSheet(mac: host.withAsk(), options: options)
+        case .skippedApps:
+            AskSkippedAppsSheet(mac: host.withAsk(), options: options.skippingForScreens())
+        case let .assistants(client):
+            AskAssistantsSheet(
+                mac: host.withAsk(), setup: DesktopToolSetup(bundle: "/Applications/Vetro for Mac.app"), client: client
+            )
+        case let .advanced(page):
+            AskAdvancedSheet(mac: host.withAsk(), options: options, page: page)
+        }
+    }
+}
+
+private extension HostSessionController {
+    func withAsk() -> HostSessionController {
+        turnAsk(true)
+        return self
+    }
+}
+
+private extension DesktopPreferences {
+    func skippingForScreens() -> DesktopPreferences {
+        blocked = ["com.example.bank": "Bank"]
+        guided = ["com.example.letter": "Letter"]
+        return self
     }
 }

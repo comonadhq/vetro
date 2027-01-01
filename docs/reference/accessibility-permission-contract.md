@@ -17,20 +17,23 @@ The facts are these:
 - To add an app, a person chooses `Override System Protections` for all apps, or `Choose Apps` for only some apps.
 - `AXIsProcessTrusted()` is true for all apps and also for only some apps. macOS then drops the keys and taps for each other app and reports no error.
 - An earlier permission stays in effect, says Apple.
+- The texts of System Settings have a page with a strong warning. It lists what the app can do before a person allows all apps. The texts do not prove the order of its lines.
 
 ## What Vetro for Mac does
 
 - `SystemAccessibilityPermissionChecker` asks macOS about all apps or about one app. It finds the two constants of macOS 27.3 at run time, because GitHub builds with Xcode 27.2. An earlier macOS has no such constants, and Vetro for Mac then asks nothing new.
 - The permission has the states `allowed`, `someApps` and `notAllowed`. Only `notAllowed` makes a Session view-only, as before.
-- The status line, Pair Device and the Permissions pane name the page and the choice (`AccessibilityGap`).
-- The text says to remove Vetro for Mac if it is there, and then to add it. This step is correct for a new Mac, for a refused app and for only some apps. Nobody proved yet that the switch for all apps works in the list.
-- Only the button Open System Settings makes a request. No check can open a question.
+- The setup, the status line, Pair Device and the Permissions pane name the page and the choice (`AccessibilityGap`).
+- The setup says before the click that a strong warning comes, and what Vetro does with the access. It does not call the warning normal.
+- A new Mac gets the steps to add Vetro for Mac. Only some apps get the text to remove it and to add it again. Nobody proved yet that the switch for all apps works in the list.
+- Only a button makes a request. For control, it asks and opens the list together. No check can open a question.
+- Only Watch for Now goes on with no permission. The Session is then view-only, and the saved View-Only choice does not change.
 
 ## Unlock With iPhone
 
 - A person cannot choose the Lock Screen as an app. So Vetro for Mac types the password only with a permission for all apps. It asks macOS before it gives the challenge and again directly before the keys (`canControlLockScreen`).
 - With only some apps, the Mac types nothing. The phone gets the present answer `refusedAccessibilityDenied` and says to open Vetro on the Mac and to allow control of all apps.
-- In Permissions, Unlock With iPhone says that it cannot work and points to the steps above it.
+- In Approvals, Unlock With iPhone says that it cannot work and names Permissions, which has the steps.
 - This rule comes from the files of macOS 27.3. Nobody measured if macOS really drops the keys at the Lock Screen.
 
 ## What the phone says
@@ -68,6 +71,7 @@ The facts are these:
 |---|---|---|
 | ACCESS-SETUP-1 | `access-per-app-check` | `Tests/InputEngineTests/AccessibilityPerAppTests.swift` |
 | ACCESS-SETUP-1 | `host-pair-permission-ask` | `apps/HostMacTests/HostPairDeviceSheetTests.swift` |
+| ACCESS-SETUP-1 | `host-setup-ask-order`, `host-setup-warning` | `apps/HostMacTests/HostSetupTests.swift` |
 | ACCESS-SOME-1 | `access-some-apps-words` | `apps/HostMacTests/HostSomeAppsTests.swift` |
 | ACCESS-FRONT-1 | `access-front-app-reason`, `access-next-press`, `access-none-to-some` | `apps/HostMacTests/HostSomeAppsTests.swift` |
 | ACCESS-FRONT-1 | `client-front-app-block`, `client-app-refusal-words` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |

@@ -241,7 +241,7 @@ struct DesktopSkillRecorderTests {
             let recorder = mac.ask.services.desktop.talk.recorder
             #expect(recorder.start(on: mac))
 
-            windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.025) } }
+            windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.005) } }
             let savedFront = front.front
             recorder.enqueueHardwareInput(.mouseDown(source: 0, point: CGPoint(x: 120, y: 110)), on: mac)
             front.front = try FrontApp(
@@ -343,7 +343,7 @@ extension DesktopSkillRecorderTests {
             let recorder = mac.ask.services.desktop.talk.recorder
             #expect(recorder.start(on: mac))
 
-            windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.02) } }
+            windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.005) } }
             recorder.enqueueHardwareInput(.mouseDown(source: 0, point: CGPoint(x: 120, y: 270)), on: mac)
             recorder.enqueueHardwareInput(.mouseUp(source: 0, point: CGPoint(x: 120, y: 270)), on: mac)
             await recorder.drainHardwareInput()
@@ -354,7 +354,7 @@ extension DesktopSkillRecorderTests {
             windows.state.withLock { state in
                 state.beforeScreenPart = { [windows] in
                     windows.edit("AXCheckBox") { $0.number = 1 }
-                    Thread.sleep(forTimeInterval: 0.03)
+                    Thread.sleep(forTimeInterval: 0.005)
                 }
             }
             let upTask = Task {
@@ -453,7 +453,7 @@ extension DesktopSkillRecorderTests {
 
             #expect(recorder.start(on: mac))
             windows.edit("AXCheckBox") { $0.number = 0 }
-            windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.03) } }
+            windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.005) } }
             recorder.enqueueHardwareInput(.mouseDown(source: 0, point: CGPoint(x: 120, y: 110)), on: mac)
             recorder.enqueueHardwareInput(.mouseDown(source: 0, point: CGPoint(x: 120, y: 270)), on: mac)
             windows.edit("AXCheckBox") { $0.number = 1 }

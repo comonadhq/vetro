@@ -52,7 +52,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 
 ## Phone
 
-- Follow the Front Window is in Windows. The search finds it too.
+- Tell Me When It Is Done is in Windows. The search finds it too, also with its old name, Follow the Front Window.
 - The start of Follow runs apart from the input of the phone, so a slow app holds no key and no Stop. Stop, a newer Follow and the end of the Session end a start that still reads. At most one start waits.
 - A strip shows the app, the title and the progress. It has Stop. The end shows its full sentence, also at the largest text. The end rests for 0.7 seconds, so a tap for Stop does not close it.
 - `phone-messages-contract.md` says when a question, the end and the progress show.
@@ -69,10 +69,11 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 ## Limits
 
 - A question that opens on another Space can give no alert, because macOS does not list its window.
-- Follow works only while Vetro is open and connected. `#199` adds the alert for a closed app.
+- Follow works only while Vetro is open and connected, because the Mac ends the watch with the Session. The alerts for a closed app cover approvals and prompts of macOS, and no followed window (`approval-alert-contract.md`).
+- iOS stops Vetro some seconds after it leaves the screen. Until then, a question gives one local notice when alerts are on. The end of a job gives none.
 - A job in a terminal shows its title, and a progress bar only when the app has one for Accessibility.
 - A command of a terminal that asks for text needs the keyboard of the phone.
-- Nobody followed a real export from another room yet.
+- Nobody followed a real export from another room yet. Row R6 of `first-day-device-walk.md` does this.
 
 ## Acceptance criteria
 
@@ -102,7 +103,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 | JOB-3 | `job-answer-sign` | `Tests/CoreProtocolTests/JobBoardTests.swift` |
 | JOB-3 | `host-job-busy` | `apps/HostMacTests/HostJobTests.swift` |
 | JOB-3 | `host-job-old-look` | `apps/HostMacTests/HostJobAnswerTests.swift` |
-| JOB-3 | `client-job-once`, `client-job-late`, `job-panel-buttons` | `apps/ClientAppleTests/ClientJobTests.swift` |
+| JOB-3 | `client-job-once`, `client-job-late` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | JOB-4 | `job-press-changed`, `job-press-below`, `job-press-new-question`, `job-press-limits` | `Tests/AccessibilityReaderTests/JobReaderTests.swift` |
 | JOB-4 | `job-sign-age` | `Tests/CoreProtocolTests/JobBoardTests.swift` |
 | JOB-4 | `host-job-changed`, `host-job-late-press` | `apps/HostMacTests/HostJobTests.swift` |
@@ -110,7 +111,6 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 | JOB-4 | `client-job-sign`, `client-job-changed`, `client-job-buttons-back`, `job-answer-words` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | JOB-5 | `job-open-only`, `job-system-prompt` | `Tests/AccessibilityReaderTests/JobReaderTests.swift` |
 | JOB-5 | `host-job-open` | `apps/HostMacTests/HostJobTests.swift` |
-| JOB-5 | `job-panel-open` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | JOB-6 | `host-job-press` | `apps/HostMacTests/HostJobTests.swift` |
 | JOB-6 | `host-job-log-apart`, `host-job-log-end` | `apps/HostMacTests/HostJobAnswerTests.swift` |
 | JOB-7 | `host-job-blocked` | `apps/HostMacTests/HostJobTests.swift` |

@@ -3,16 +3,16 @@ import Foundation
 extension VetroFunction {
     static let controls = [
         pointer, touch, splitView, keyboard, deviceKeyboard, commands, keepAsKey, editShortcutBar, dictation,
-        unlockMac
+        unlockMac, zoom, endSession
     ]
     static let windows = [
         vetroDisplay, textSize, onlyThisDisplay, blackScreens, displays, arrangeWindows, followWindow
     ]
     static let thisMac = [
         switchMac, macSound, clipboardSync, shortcutBar, gamepad, pencil, simulatorFingers, sendClipboard, sendFile,
-        sendPhotos, zoom, trackingSpeed, macResources, freeUpSpace, removeApp, macAppUpdate, lockMac, sleepMac,
-        endSession
+        sendPhotos, trackingSpeed, macResources, freeUpSpace, removeApp, macAppUpdate, lockMac, sleepMac
     ]
+    static let care = [macResources, freeUpSpace, removeApp, macAppUpdate]
 
     static let pointer = VetroFunction(
         id: "pointer",
@@ -58,7 +58,7 @@ extension VetroFunction {
         place: .controls,
         title: "Commands",
         sentence: "Finds and runs a menu command of the Mac app.",
-        glyph: KitRowGlyph(systemImage: "command", tint: .red),
+        glyph: KitRowGlyph(systemImage: "command", tint: .purple),
         words: ["Search Commands"]
     )
     static let keepAsKey = VetroFunction(
@@ -81,7 +81,7 @@ extension VetroFunction {
         place: .macKeyboard,
         title: "Dictation",
         sentence: "Types what you say on the Mac.",
-        glyph: KitRowGlyph(systemImage: "mic.fill", tint: .red),
+        glyph: KitRowGlyph(systemImage: "mic.fill", tint: .blue),
         words: ["Microphone"],
         need: .typing
     )
@@ -96,10 +96,11 @@ extension VetroFunction {
     static let vetroDisplay = VetroFunction(
         id: "vetroDisplay",
         place: .windows,
-        title: "Vetro Display",
-        sentence: "Gives the Mac a display in the shape of this device.",
-        glyph: KitRowGlyph(systemImage: "rectangle.inset.filled.and.person.filled", tint: .teal),
-        need: .sharing
+        title: "Fit to \(ThisDevice.name)",
+        sentence: "Gives the Mac a screen in the shape of this \(ThisDevice.name), with text you can read.",
+        glyph: KitRowGlyph(systemImage: "rectangle.portrait.arrowtriangle.2.outward", tint: .teal),
+        words: ["Vetro Display"],
+        need: .fittedWindow
     )
     static let textSize = VetroFunction(
         id: "textSize",
@@ -121,7 +122,7 @@ extension VetroFunction {
         id: "blackScreens",
         place: .windows,
         title: "Black Screens",
-        sentence: "Their light stays on.",
+        sentence: "People near the Mac see black. The screens stay lit.",
         glyph: KitRowGlyph(systemImage: "eye.slash.fill", tint: .indigo),
         words: ["Privacy"],
         need: .blackScreens
@@ -145,10 +146,10 @@ extension VetroFunction {
     static let followWindow = VetroFunction(
         id: "followWindow",
         place: .windows,
-        title: "Follow the Front Window",
-        sentence: "Vetro tells you when it ends or asks, while Vetro is open here.",
+        title: "Tell Me When It Is Done",
+        sentence: "Watches the window in front and tells you when it ends or asks. Keep Vetro open.",
         glyph: KitRowGlyph(systemImage: "eye.fill", tint: .blue),
-        words: ["Progress", "Export"],
+        words: ["Follow the Front Window", "Progress", "Export"],
         need: .following
     )
 }
@@ -173,10 +174,10 @@ extension VetroFunction {
     static let clipboardSync = VetroFunction(
         id: "clipboardSync",
         place: .thisMac,
-        title: "Clipboard Sync",
-        sentence: "Text and images that you copy on the Mac are also ready here.",
+        title: "Copy From Mac",
+        sentence: "What you copy on the Mac is ready to paste here.",
         glyph: KitRowGlyph(systemImage: "arrow.triangle.2.circlepath", tint: .blue),
-        words: ["Copy", "Paste"]
+        words: ["Clipboard Sync", "Copy", "Paste"]
     )
     static let shortcutBar = VetroFunction(
         id: "shortcutBar",
@@ -215,10 +216,10 @@ extension VetroFunction {
     static let sendClipboard = VetroFunction(
         id: "sendClipboard",
         place: .thisMac,
-        title: "Send Clipboard",
-        sentence: "Puts your copied text or image on the Mac.",
+        title: "Paste to Mac",
+        sentence: "Puts what you copied here on the Mac.",
         glyph: KitRowGlyph(systemImage: "doc.on.clipboard", tint: .blue),
-        words: ["Copy", "Paste"],
+        words: ["Send Clipboard", "Clipboard", "Copy", "Paste"],
         need: .openMac
     )
     static let sendFile = VetroFunction(
@@ -239,7 +240,7 @@ extension VetroFunction {
     )
     static let zoom = VetroFunction(
         id: "zoom",
-        place: .thisMac,
+        place: .zoomPill,
         title: "Zoom",
         sentence: "Makes the Mac picture bigger on this device.",
         glyph: KitRowGlyph(systemImage: "plus.magnifyingglass", tint: .blue)
@@ -280,9 +281,10 @@ extension VetroFunction {
     static let macAppUpdate = VetroFunction(
         id: "macUpdate",
         place: .thisMac,
-        title: "Mac App Update",
-        sentence: "Updates Vetro on the Mac.",
+        title: "Update Vetro on this Mac",
+        sentence: "Gets the newest Vetro for Mac and starts it again.",
         glyph: KitRowGlyph(systemImage: "arrow.down.circle", tint: .blue),
+        words: ["Mac App Update"],
         need: .macUpdate
     )
     static let lockMac = VetroFunction(
@@ -303,10 +305,10 @@ extension VetroFunction {
     )
     static let endSession = VetroFunction(
         id: "endSession",
-        place: .thisMac,
+        place: .controls,
         title: "End Session",
         sentence: "Disconnects from this Mac.",
-        glyph: KitRowGlyph(systemImage: "xmark.circle", tint: .red),
+        glyph: KitRowGlyph(systemImage: "xmark.circle", tint: .gray),
         words: ["Disconnect"]
     )
 }

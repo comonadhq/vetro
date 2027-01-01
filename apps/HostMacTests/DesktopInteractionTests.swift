@@ -1,5 +1,5 @@
-import AppKit
 import CoreProtocol
+import Foundation
 import Testing
 @testable import AccessibilityReader
 @testable import VetroHost
@@ -122,15 +122,7 @@ extension DesktopAskTests {
         let desktop = mac.ask.services.desktop
         desktop.words = "Preview"
         await desktop.find(on: mac)
-        windows.state.withLock { state in
-            state.afterPress = { [windows] in
-                Task {
-                    try? await Task.sleep(for: .milliseconds(110))
-                    windows.changeFirst([.window("Letter", [.button("Done")])])
-                }
-            }
-        }
-        defer { windows.state.withLock { $0.afterPress = nil } }
+        duringPause(2, of: desktop) { [windows] in windows.changeFirst([.window("Letter", [.button("Done")])]) }
         await desktop.approve(on: mac)
         #expect(desktop.feedback == .changed)
         #expect(windows.pressed == ["Preview"])
@@ -144,7 +136,6 @@ extension DesktopAskTests {
         mac.turnAsk(true)
         let options = mac.ask.services.preferences
         options.continuePlan = true
-        options.recordTimings = true
         let desktop = mac.ask.services.desktop
         defer { desktop.reset() }
         windows.show([.window("Paper", [
@@ -172,21 +163,6 @@ extension DesktopAskTests {
         await desktop.approve(on: mac)
         #expect(windows.pressed == ["Find Next"])
         #expect(desktop.feedback == .unchanged)
-        #expect(options.timings.count == 2)
-    }
-
-    @Test("Request timings forget the oldest sample and erase everything when switched off")
-    func timings() {
-        let preferences = DesktopPreferences(nil)
-        preferences.record(.seconds(1))
-        #expect(preferences.median == nil)
-        preferences.recordTimings = true
-        for number in 0 ... 20 { preferences.record(.milliseconds(number * 10)) }
-        preferences.record(.seconds(123))
-        #expect(preferences.timings.first == 10 && preferences.timings.last == 200)
-        #expect(preferences.median == 105)
-        preferences.recordTimings = false
-        #expect(preferences.timings.isEmpty)
     }
 }
 
@@ -225,6 +201,7 @@ extension DesktopAskTests {
         let desk = mac.ask.services.desktop
         defer { desk.reset() }
         mac.ask.services.preferences.listening = .continuous
+        desk.draft.reopenPause = .milliseconds(120)
         let backend = FakeDictationBackend()
         desk.dictate(on: mac, using: backend)
         try await waitUntil { desk.draft.phase == .listening }
@@ -244,6 +221,8 @@ extension DesktopAskTests {
     @Test("Loss of the target discards dictation even without a window observer", arguments: [false, true])
     func lostDictationTarget(recovering: Bool) async throws {
         let draft = AskDraft()
+        #expect(draft.reopenPause == .milliseconds(300))
+        draft.reopenPause = .milliseconds(120)
         let backend = FakeDictationBackend()
         let mac = try makeMac()
         let app = try #require(front.front)
@@ -338,23 +317,6 @@ extension DesktopAskTests {
             Issue.record("The menu path should remain visible")
             return
         }
-    }
-}
-
-extension DesktopAskTests {
-    @Test("The local model check uses sample data and the suggestion threshold survives a restart")
-    func setupSample() async throws {
-        let name = "Vetro.Model.Sample.\(UUID().uuidString)"
-        let store = try #require(UserDefaults(suiteName: name))
-        defer { store.removePersistentDomain(forName: name) }
-        let assistant = AskAssistant(defaults: store)
-        #expect(assistant.confidence == AskAssistant.standardConfidence)
-        assistant.setConfidence(95)
-        for bad in [0, 49, 100] { assistant.setConfidence(bad) }
-        #expect(AskAssistant(defaults: store).confidence == 95)
-        #expect(await AskAssistant.test(FixedAnswer("Today (button)")) == .ready)
-        #expect(await AskAssistant.test(FixedAnswer("Next Month (button)")) == .uncertain)
-        #expect(windows.pressed.isEmpty)
     }
 }
 

@@ -5,11 +5,8 @@ import Synchronization
 import Testing
 @testable import VetroClient
 
-private let pairAgainToApprove = "Pair this Mac again to approve here. "
-    + "Vetro needs the Face ID or Touch ID of that pairing. You can deny."
-
-private let noBiometricsNow = "Face ID or Touch ID does not work now. "
-    + "Unlock this device with its passcode, or look in the Settings app."
+private let otherSet = BiometryRepair.confirmOnMac.text(after: .changed, macName: "")?.key ?? ""
+private let noSavedSet = BiometryRepair.confirmOnMac.text(after: .neverSaved, macName: "")?.key ?? ""
 
 extension ClientBiometricUnlockTests {
     @Test(
@@ -37,7 +34,7 @@ extension ClientBiometricUnlockTests {
 
     @Test(
         "A check that does not match sends nothing, and the person can try again [control:client-approval-no-match]",
-        arguments: [BiometricUnlockClientOutcome.cancelled, .failed, .unavailable], AppLock.allCases
+        arguments: [(BiometricUnlockClientOutcome.cancelled, AppLock.off), (.failed, .on), (.unavailable, .on)]
     )
     func checkThatDoesNotMatchSendsNothing(outcome: BiometricUnlockClientOutcome, lock: AppLock) async throws {
         let phone = try await approvalPhone(lock)
@@ -126,18 +123,17 @@ extension ClientBiometricUnlockTests {
     }
 
     @Test(
-        "On a locked Mac, a waiting request leaves Unlock in reach [control:client-approval-unlock]",
-        arguments: AppLock.allCases
+        "On a locked Mac, a waiting request leaves Unlock in reach [control:client-approval-unlock]"
     )
-    func requestLeavesUnlockInReach(lock: AppLock) async throws {
-        let phone = try await approvalPhone(lock)
+    func requestLeavesUnlockInReach() async throws {
+        let phone = try await approvalPhone()
         try await phone.transport.enqueueControl(.hostLockState(Self.lockedHostState))
         try await waitForCondition { phone.store.canOfferBiometricMacUnlock }
         try phone.store.applyApprovalControl(.approvalRequest(.sample()))
 
         let text = try await recognizeRenderedLines(
-            in: WorkspaceStatusBannersOverlay(store: phone.store),
-            size: CGSize(width: 402, height: 300),
+            in: WorkspaceRootView(store: phone.store, observesHardwareInput: false),
+            size: CGSize(width: 402, height: 874),
             style: .light
         ).map(\.text)
 
@@ -233,10 +229,10 @@ extension ClientBiometricUnlockTests {
     @Test(
         "Other biometrics than at the Pairing approve nothing, and Deny still works [control:client-approval-pairing]",
         arguments: [
-            OtherBiometrics(paired: nil, current: pairedBiometrics, notice: pairAgainToApprove),
-            OtherBiometrics(paired: Data("one more face".utf8), current: pairedBiometrics, notice: pairAgainToApprove),
-            OtherBiometrics(paired: pairedBiometrics, current: nil, notice: noBiometricsNow),
-            OtherBiometrics(paired: nil, current: nil, notice: noBiometricsNow)
+            OtherBiometrics(paired: nil, current: pairedBiometrics, notice: noSavedSet),
+            OtherBiometrics(paired: Data("one more face".utf8), current: pairedBiometrics, notice: otherSet),
+            OtherBiometrics(paired: pairedBiometrics, current: nil, notice: faceIDNotReady),
+            OtherBiometrics(paired: nil, current: nil, notice: faceIDNotReady)
         ]
     )
     func otherBiometricsApproveNothing(biometrics: OtherBiometrics) async throws {
@@ -260,10 +256,11 @@ extension ClientBiometricUnlockTests {
     func requestWithNoAnswerEnds(lock: AppLock) async throws {
         let phone = try await approvalPhone(lock)
         let request = try ApprovalRequest.sample(seconds: 3)
-        phone.store.applyApprovalControl(.approvalRequest(request))
+        phone.store.applyApprovalControl(.approvalRequest(request), at: .now - .milliseconds(900))
         phone.store.openApproval(request.id)
+        #expect(phone.store.approvalCard?.phase == .asking)
 
-        try await waitForCondition(attempts: 1000) { phone.store.approvalCard?.phase == .ended(.expired) }
+        try await waitForCondition { phone.store.approvalCard?.phase == .ended(.expired) }
 
         await phone.store.disconnect(reason: "test complete")
     }
@@ -397,7 +394,7 @@ extension ClientBiometricUnlockTests {
 
     @Test(
         "A request that a person opened never goes away with no message [control:client-approval-opened]",
-        arguments: LeftRequest.allCases, AppLock.allCases
+        arguments: [(LeftRequest.read, AppLock.off), (.approved, .on), (.lostSession, .on)]
     )
     func openedRequestKeepsItsEnd(left: LeftRequest, lock: AppLock) async throws {
         let phone = try await approvalPhone(lock)
@@ -442,7 +439,7 @@ extension ClientBiometricUnlockTests {
     }
 }
 
-enum LeftRequest: CaseIterable {
+enum LeftRequest {
     case read
     case approved
     case lostSession

@@ -225,6 +225,7 @@ private extension HostWakeOnLANTests {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(initialPeers: peers),
             captureSource: StubDisplayCaptureSource(displays: [display]),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),

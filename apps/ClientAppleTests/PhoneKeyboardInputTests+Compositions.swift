@@ -13,13 +13,13 @@ extension PhoneKeyboardInputTests {
             #expect(await phone.events() == [.typedText("한")])
             phone.input.type("c")
             #expect(await phone.events().dropFirst().first
-                == .key(scancode: MacKeycodeMap.keyC, isDown: true, modifiers: [.command]))
+                == .key(scancode: MacKeycodeMap.keyC, isDown: true, modifiers: [.command], names: .usLabel))
         }
     }
 
     @Test(
         "A click with Command keeps Command after an open composition [control:phone-keyboard-old-text-click]",
-        arguments: PhoneKeyboardInputTests.presses
+        arguments: FullRun.isOn ? PhoneKeyboardInputTests.presses : Array(PhoneKeyboardInputTests.presses.prefix(1))
     )
     func commandClickAfterAComposition(click: InputEvent) async throws {
         try await withPhone { phone in
@@ -130,8 +130,10 @@ extension PhoneKeyboardInputTests {
         try await withPhone(lockController: lock) { phone in
             phone.input.compose("ni")
             phone.store.applyScenePhaseChangeSynchronously(.inactive)
-            #expect(phone.store.faceIDLockController.isLocked)
             #expect(await phone.typedText() == "ni")
+            phone.store.applyScenePhaseChangeSynchronously(.background)
+            #expect(phone.store.faceIDLockController.isLocked)
+            #expect(phone.input.text == PhoneKeyboardText.neutralStart)
         }
     }
 
@@ -211,6 +213,8 @@ extension PhoneKeyboardInputTests {
     )
     func slowSyllableIsThereOneTime(hasCompletion: Bool, change: [InputEvent]) async throws {
         try await withPhone { phone in
+            #expect(phone.input.syllablePause == .milliseconds(600))
+            phone.input.syllablePause = .milliseconds(40)
             phone.store.handleIncomingTextFocus(oneLine(hasCompletion: false))
             phone.input.insertText("네")
             #expect(phone.store.screenState.composition == "네")

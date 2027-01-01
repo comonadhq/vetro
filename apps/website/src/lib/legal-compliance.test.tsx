@@ -16,7 +16,7 @@ import { WaitlistForm } from "@/components/ui/waitlist-form";
 import { companyDetails } from "@/lib/company";
 import { plans } from "@/lib/features";
 import { llmsTxt } from "@/lib/llms";
-import { usdPriceNote } from "@/lib/page-copy";
+import { planDisclosure, usdPriceNote } from "@/lib/page-copy";
 import { privacyPolicy } from "@/lib/privacy-policy";
 import { site } from "@/lib/site";
 import { termsOfUse } from "@/lib/terms-of-use";
@@ -69,7 +69,7 @@ test("every website footer names the statutory company details [control:site-com
 
 test("the privacy policy carries the UK GDPR Article 13 redlines [control:site-privacy-uk-gdpr]", () => {
   const markup = renderToStaticMarkup(<PrivacyPolicyPage />);
-  assert.match(visibleText(markup), /Updated 31 December 2026/);
+  assert.match(visibleText(markup), /Updated 1 January 2027/);
 
   const controller = sectionText(markup, "who-is-responsible");
   assert.ok(
@@ -112,11 +112,17 @@ test("the privacy policy carries the UK GDPR Article 13 redlines [control:site-p
   );
 
   const transfers = sectionText(markup, "international-transfers");
-  assert.ok(
-    transfers.includes(
-      "Some providers may process data outside the UK, including in the United States and the EU: Resend (email and contact list), Vercel (website hosting), Cloudflare (Turnstile and our DNS/CDN), Plausible (analytics) and GitHub (downloads and updates). Where data goes to a country without UK adequacy regulations, we rely on safeguards recognised under UK GDPR, such as the UK International Data Transfer Agreement, the UK Addendum to the EU standard contractual clauses, or the UK–US data bridge where the provider is certified. You can ask us for details.",
-    ),
-  );
+  for (const sentence of [
+    "Resend (email and waiting list): Resend stores this data in the United States. We rely on the EU standard contractual clauses with the UK Addendum, and Resend also participates in the UK Extension to the EU-U.S. Data Privacy Framework.",
+    "Vercel (website hosting and update feed): Vercel primarily processes data in the United States and may also process it in other countries. We rely on the EU standard contractual clauses with the UK Addendum. Vercel also participates in the EU-U.S. Data Privacy Framework, including for data from the UK.",
+    "Cloudflare (Turnstile and DNS): Cloudflare operates a global network and may process data in the United States and other countries. We rely on the UK Extension to the EU-U.S. Data Privacy Framework and on the EU standard contractual clauses with the UK Addendum.",
+    "Plausible (website analytics): Plausible is based in Estonia and processes and stores visitor data in the European Union, on servers in Falkenstein, Germany. Transfers to the EU and the rest of the European Economic Area are covered by the UK's adequacy regulations.",
+    "GitHub (downloads and updates): When you download Vetro or an update, you connect directly to GitHub, which may process your IP address and related request data in the United States and other countries. GitHub relies on the UK Extension to the EU-U.S. Data Privacy Framework and on the EU standard contractual clauses.",
+    "You can ask us for a copy of, or information about, these safeguards by emailing security@comonad.co.uk.",
+  ]) {
+    assert.ok(transfers.includes(sentence), sentence);
+  }
+  assert.ok(!transfers.includes("UK International Data Transfer Agreement"), transfers);
 
   const rights = sectionText(markup, "your-rights");
   assert.ok(
@@ -131,7 +137,7 @@ test("the privacy policy carries the UK GDPR Article 13 redlines [control:site-p
       "If you are unhappy with how we handle your data, please contact us first. You also have the right to complain to the Information Commissioner's Office, the UK regulator: ico.org.uk, or Wycliffe House, Water Lane, Wilmslow, Cheshire SK9 5AF.",
     ),
   );
-  assert.equal(privacyPolicy.updated, "2026-12-31");
+  assert.equal(privacyPolicy.updated, "2027-01-01");
 });
 
 test("the website publishes Vetro Terms of Use at /terms with a cancel anchor [control:site-terms]", () => {
@@ -146,8 +152,8 @@ test("the website publishes Vetro Terms of Use at /terms with a cancel anchor [c
   const markup = renderToStaticMarkup(<TermsOfUsePage />);
   const text = visibleText(markup);
   assert.match(markup, /<h1[^>]*>Vetro Terms of Use<\/h1>/);
-  assert.match(text, /Last updated: 31 December 2026/);
-  assert.equal(termsOfUse.updated, "2026-12-31");
+  assert.match(text, /Last updated: 1 January 2027/);
+  assert.equal(termsOfUse.updated, "2027-01-01");
   assert.match(markup, /id="cancel"/);
 
   const expected = [
@@ -178,9 +184,9 @@ test("the pricing section and waitlist form carry the launch disclosures [contro
   );
   const plansMarkup = visibleText(renderToStaticMarkup(<Plans />));
   assert.ok(plansMarkup.includes(usdPriceNote), plansMarkup);
-  assert.ok(plansMarkup.includes("Vetro plan."), plansMarkup);
-  assert.ok(plansMarkup.includes("[UK price]"), plansMarkup);
-  assert.ok(plansMarkup.includes("[date]"), plansMarkup);
+  assert.ok(plansMarkup.includes(planDisclosure), plansMarkup);
+  assert.ok(!plansMarkup.includes("[UK price]"), plansMarkup);
+  assert.ok(!plansMarkup.includes("[date]"), plansMarkup);
   assert.ok(plansMarkup.includes("https://vetro.comonad.co.uk/terms#cancel"), plansMarkup);
   assert.ok(
     plansMarkup.includes(
@@ -202,7 +208,7 @@ test("the pricing section and waitlist form carry the launch disclosures [contro
 
 test("README and self-build docs match the live Mac release and the privacy policy", () => {
   const readme = readFileSync(join("..", "..", "README.md"), "utf8");
-  assert.match(readme, /v1\.0\.0-rc\.14/);
+  assert.match(readme, /v1\.0\.0-rc\.16/);
   assert.doesNotMatch(readme, /v1\.0\.0-rc\.5/);
   assert.match(readme, /macOS 27/);
   assert.doesNotMatch(readme, /macOS 26/);

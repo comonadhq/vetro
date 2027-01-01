@@ -6,6 +6,8 @@ readonly IPHONE_TYPE_NAME="iPhone 18 Pro"
 readonly IPAD_TYPE_NAME="${VETRO_IPAD_TYPE_NAME:-}"
 readonly READY_BUILD="${VETRO_READY_BUILD:-}"
 readonly DUO_SIMULATOR="${VETRO_DUO_SIMULATOR:-}"
+readonly RELEASE_PARTS_ONLY="${VETRO_RELEASE_PARTS_ONLY:-}"
+readonly TURNED_FOR_PORTRAIT_ON_OPEN_DUO=1
 readonly MIN_PNG_BYTES=1024
 readonly SHOWN_TIME=2027-01-15T09:41:00.000+00:00
 
@@ -20,6 +22,7 @@ usage() {
   echo "usage: $0 <client|host|all> [screen ...]" >&2
   echo "Set TEST_RUNNER_VETRO_SCREENS_LANDSCAPE=1 for landscape pictures of the Client." >&2
   echo "Set VETRO_DUO_SIMULATOR to the id of an open iPhone Duo for its pictures too." >&2
+  echo "Set VETRO_RELEASE_PARTS_ONLY=1 to show only the functions of a release. A ready build needs VETRO_PARTS= then." >&2
   exit 2
 }
 
@@ -96,7 +99,7 @@ run_client_gallery() {
   local device=$1 simulator=$2 output=$3 names=$4 turned=${5:-}
   mkdir -p "$output"
   if ! TEST_RUNNER_VETRO_SCREENS="$names" TEST_RUNNER_VETRO_SCREENS_OUT="$output" \
-    ${turned:+env TEST_RUNNER_VETRO_SCREENS_TURNED=1} xcodebuild test-without-building -project "$PROJECT" -scheme VetroClient \
+    ${turned:+env TEST_RUNNER_VETRO_SCREENS_TURNED=1} xcodebuild test-without-building -project "$PROJECT" -scheme VetroClientScreens \
     -destination "id=$simulator" ${READY_BUILD:+-derivedDataPath "$READY_BUILD"} -parallel-testing-enabled NO \
     -only-testing:VetroClientUITests/ScreenGalleryUITests -quiet; then
     echo "error: the Client gallery failed on the $device simulator" >&2
@@ -123,6 +126,11 @@ case "$TARGET" in
   *) usage ;;
 esac
 command -v jq >/dev/null || fail "jq is not on PATH"
+
+if [ -n "$RELEASE_PARTS_ONLY" ] && [ -n "$READY_BUILD" ] \
+  && [ -n "$(find "$READY_BUILD/Build/Products" -name 'WordLine.strings*' -print -quit)" ]; then
+  fail "$READY_BUILD shows functions that a release leaves out. Build it with VETRO_PARTS="
+fi
 
 CLIENT_NAMES=$(registry_names "$CLIENT_REGISTRY")
 HOST_NAMES=$(registry_names "$HOST_REGISTRY")
@@ -171,7 +179,8 @@ if [ "${#CLIENT_REQUEST[@]}" -gt 0 ]; then
   CLIENT_NAMES_ARGUMENT=$(joined "${CLIENT_REQUEST[@]}")
   create_simulator "$IPHONE_TYPE_NAME" "$IPHONE_TYPE"
   if [ -z "$READY_BUILD" ]; then
-    xcodebuild build-for-testing -project "$PROJECT" -scheme VetroClient -destination "id=$CURRENT_SIMULATOR" -quiet
+    xcodebuild build-for-testing -project "$PROJECT" -scheme VetroClientScreens -destination "id=$CURRENT_SIMULATOR" -quiet \
+      ${RELEASE_PARTS_ONLY:+VETRO_PARTS=}
   fi
   run_client_gallery "$IPHONE_TYPE_NAME" "$CURRENT_SIMULATOR" "$OUT_ROOT/client" "$CLIENT_NAMES_ARGUMENT"
   remove_current_simulator
@@ -180,7 +189,8 @@ if [ "${#CLIENT_REQUEST[@]}" -gt 0 ]; then
   remove_current_simulator
   if [ -n "$DUO_SIMULATOR" ]; then
     set_status_bar "$DUO_SIMULATOR"
-    run_client_gallery "iPhone Duo" "$DUO_SIMULATOR" "$OUT_ROOT/client/duo" "$CLIENT_NAMES_ARGUMENT"
+    run_client_gallery "iPhone Duo" "$DUO_SIMULATOR" "$OUT_ROOT/client/duo" "$CLIENT_NAMES_ARGUMENT" \
+      "$TURNED_FOR_PORTRAIT_ON_OPEN_DUO"
   fi
 fi
 

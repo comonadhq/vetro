@@ -4,6 +4,8 @@ import Foundation
 enum DictationCancellationReason: Equatable, Sendable {
     case userStopped
     case viewOnly
+    case blocked
+    case passwordField
     case backgrounded
     case privacyLocked
     case unfocused
@@ -12,7 +14,61 @@ enum DictationCancellationReason: Equatable, Sendable {
     case assetUnavailable
     case unsupportedLocale
     case audioUnavailable
+    case microphoneChanged
+    case microphoneTaken
+    case quiet
+    case lateWords
+    case heardNothing
+
+    var asksForATap: Bool {
+        switch self {
+        case .microphoneChanged, .microphoneTaken, .audioUnavailable, .heardNothing: true
+        case .userStopped, .viewOnly, .blocked, .passwordField, .backgrounded, .privacyLocked, .unfocused,
+             .permissionLost, .disconnected, .assetUnavailable, .unsupportedLocale, .quiet, .lateWords: false
+        }
+    }
+
+    var isNews: Bool {
+        switch self {
+        case .backgrounded, .unfocused, .quiet, .heardNothing: true
+        case .userStopped, .viewOnly, .blocked, .passwordField, .privacyLocked, .permissionLost, .disconnected,
+             .assetUnavailable, .unsupportedLocale, .audioUnavailable, .microphoneChanged, .microphoneTaken,
+             .lateWords: false
+        }
+    }
+
+    var keepsLastWords: Bool {
+        switch self {
+        case .microphoneChanged, .microphoneTaken, .quiet: true
+        case .userStopped, .viewOnly, .blocked, .passwordField, .backgrounded, .privacyLocked, .unfocused,
+             .permissionLost, .disconnected, .assetUnavailable, .unsupportedLocale, .audioUnavailable,
+             .lateWords, .heardNothing: false
+        }
+    }
 }
+
+#if os(iOS)
+    extension DictationCancellationReason {
+        var sentence: LocalizedStringResource {
+            switch self {
+            case .viewOnly: ControlRefusal.text
+            case .permissionLost: DictationBackendError.permissionDenied.userMessage
+            case .assetUnavailable: DictationBackendError.onDeviceAssetUnavailable.userMessage
+            case .unsupportedLocale: DictationBackendError.unsupportedLocale.userMessage
+            case .audioUnavailable: DictationBackendError.analyzerFailed("").userMessage
+            case .passwordField: "Vetro does not listen in a password field. Type it instead."
+            case .microphoneChanged: "The microphone changed. Tap to go on."
+            case .quiet: "Stopped after 45 quiet seconds."
+            case .heardNothing: "Vetro heard nothing. Tap to try again."
+            case .backgrounded, .privacyLocked: "You left Vetro, so it stopped listening."
+            case .unfocused: "A page covered the Mac, so Vetro stopped listening."
+            case .lateWords: "Vetro missed the last words. Check your text."
+            case .microphoneTaken: "A call or another app took the microphone. Tap to go on."
+            case .userStopped, .blocked, .disconnected: ""
+            }
+        }
+    }
+#endif
 
 enum ClientDictationBanner: Equatable, Sendable {
     case localized(LocalizedStringResource)
@@ -24,7 +80,7 @@ enum ClientDictationState: Equatable, Sendable {
     case preparing
     case listening(volatileText: String)
     case finalizing
-    case failed(LocalizedStringResource)
+    case failed(DictationBackendError)
 
     var isActive: Bool {
         switch self {
@@ -35,22 +91,26 @@ enum ClientDictationState: Equatable, Sendable {
         }
     }
 
+    var isMicrophoneOpen: Bool {
+        if case .listening = self { true } else { false }
+    }
+
     var banner: ClientDictationBanner? {
         switch self {
         case .idle:
             nil
         case .preparing:
-            .localized("Preparing on-device dictation…")
+            .localized("Starting the microphone…")
         case let .listening(volatileText):
             if volatileText.isEmpty {
-                .localized("Listening on device…")
+                .localized("Say what to type.")
             } else {
                 .verbatim(volatileText)
             }
         case .finalizing:
-            .localized("Finishing dictation…")
-        case let .failed(message):
-            .localized(message)
+            .localized("One moment…")
+        case let .failed(error):
+            .localized(error.userMessage)
         }
     }
 
@@ -72,6 +132,8 @@ struct ClientDictationPolicy: Equatable, Sendable {
     let isSceneActive: Bool
     let isPrivacyLocked: Bool
     let isWorkspaceFocused: Bool
+    let block: InputBlockReason?
+    let isPasswordField: Bool
 
     var blockingReason: DictationCancellationReason? {
         if !isConnected {
@@ -85,6 +147,12 @@ struct ClientDictationPolicy: Equatable, Sendable {
         }
         if !isEffectiveInputEnabled {
             return .viewOnly
+        }
+        if block != nil {
+            return .blocked
+        }
+        if isPasswordField {
+            return .passwordField
         }
         if !isWorkspaceFocused {
             return .unfocused

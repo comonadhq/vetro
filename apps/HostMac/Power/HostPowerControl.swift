@@ -1,5 +1,6 @@
 import Carbon.HIToolbox
 import CoreGraphics
+import CoreProtocol
 import Darwin
 import Foundation
 import InputEngine
@@ -158,17 +159,17 @@ struct SystemHostPowerControlPort: HostPowerControlPort {
 
     private static let loginFrameworkPath = "/System/Library/PrivateFrameworks/login.framework/Versions/Current/login"
 
-    private let fallbackLockShortcut: @Sendable () -> Bool
+    private let keys: (any HIDEventInjector)?
 
-    init(fallbackLockShortcut: @escaping @Sendable () -> Bool = Self.postDefaultLockScreenShortcut) {
-        self.fallbackLockShortcut = fallbackLockShortcut
+    init(keys: (any HIDEventInjector)? = nil) {
+        self.keys = keys
     }
 
     func lockScreen() -> Bool {
         if invokeRuntimeLockScreenShim() {
             return true
         }
-        return fallbackLockShortcut()
+        return Self.press(Self.lockScreenKey(on: keys?.keyLayout ?? MacKeyLayout()))
     }
 
     func isScreenLocked() -> Bool {
@@ -268,14 +269,18 @@ struct SystemHostPowerControlPort: HostPowerControlPort {
         return true
     }
 
-    private static func postDefaultLockScreenShortcut() -> Bool {
+    static func lockScreenKey(on layout: MacKeyLayout) -> MacKeyPress {
+        layout.press(ofLabel: 0x0C, with: [.control, .command])
+    }
+
+    private static func press(_ key: MacKeyPress) -> Bool {
         guard let source = CGEventSource(stateID: .hidSystemState),
-              let keyDown = CGEvent(keyboardEventSource: source, virtualKey: 0x0C, keyDown: true),
-              let keyUp = CGEvent(keyboardEventSource: source, virtualKey: 0x0C, keyDown: false)
+              let keyDown = CGEvent(keyboardEventSource: source, virtualKey: key.scancode, keyDown: true),
+              let keyUp = CGEvent(keyboardEventSource: source, virtualKey: key.scancode, keyDown: false)
         else {
             return false
         }
-        let flags: CGEventFlags = [.maskControl, .maskCommand]
+        let flags = CGEventInjector.cgEventFlags(for: key.modifiers)
         keyDown.flags = flags
         keyUp.flags = flags
         keyDown.post(tap: .cghidEventTap)

@@ -104,6 +104,10 @@ final class FakeJobWindows: AccessibilityPort {
         state.withLock { $0.pressed }
     }
 
+    func pause(for duration: Duration) async throws {
+        try await Task.sleep(for: duration / 50)
+    }
+
     func processID(of element: AccessibilityElement) -> Int32? {
         state.withLock { $0.elementPIDs[element] ?? Self.processID }
     }

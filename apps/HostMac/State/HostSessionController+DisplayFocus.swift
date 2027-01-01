@@ -23,6 +23,8 @@ struct HostDisplaySurfaceState {
     var activeWindowEntry: AdvertisedWindowEntry?
     var pendingSurfaceActivationTokens: Set<UUID> = []
     var hasDeferredDisplayCheck = false
+    var owesFirstOutcome = false
+    var owesBlackScreens = false
     var hasDeferredWindowFallback = false
     var hasDeferredUnlockRecovery = false
     var isUnlockCaptureRestartInFlight = false
@@ -68,7 +70,7 @@ extension HostSessionController {
     }
 
     var advertisedInputPolicyEnabled: Bool {
-        !isViewOnly && !isForcedViewOnly && !isScreenRecordingUnavailable
+        !isViewOnly && !isForcedViewOnly && !isScreenRecordingUnavailable && !refusesInputBeforeFirstPicture
     }
 
     var activeSurfaceOutcome: SurfaceOutcome? {
@@ -113,6 +115,8 @@ extension HostSessionController {
         surfaceState.isCaptureSuppressedByUserStop = false
         clearTailnetAdvert(summary: "Stopped")
         activePairingOffer = nil
+        forgetLocalNetwork()
+        followTailscaleWait()
         resolvePendingManualSAS(false)
         resolvePendingQuickTunnelApproval(false)
         pairingRegistry.invalidateActiveTicketsImmediately()
@@ -176,7 +180,7 @@ extension HostSessionController {
         releaseInputReason: InputReleaseReason?,
         revokedGrant: DetachedFileWriteGrant? = nil
     ) async {
-        let deadline = ContinuousClock.now + .milliseconds(750)
+        let deadline = ContinuousClock.now + waits.teardown
         let targetGrant = revokedGrant ?? detachAndBeginRevokingFileWriteGrant(forSession: sessionID)
         if let releaseInputReason {
             let inputTask = Task { @MainActor [weak self] in
@@ -399,10 +403,10 @@ extension HostSessionController {
         }
         let endsUserStop = surfaceState.isCaptureSuppressedByUserStop
         await withPendingSurfaceActivation(sessionID: sessionID, on: host) {
-            let opEpoch = beginSurfaceOperation(clearsWindowStream: false)
+            let lookEpoch = surfaceState.surfaceOperationEpoch
             let liveWindows = await (try? captureCoordinator.listWindows(catalogRevision: identity.catalogRevision)) ??
                 []
-            guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
+            guard isSurfaceOperationCurrent(lookEpoch, sessionID: sessionID) else { return }
             guard let verified = liveWindows.first(where: { $0.descriptor.identity == identity }) else {
                 await handleListWindows(requestID: requestID, sessionID: sessionID, on: host)
                 await rejectPreservingCurrentSurface(
@@ -417,7 +421,7 @@ extension HostSessionController {
                 WindowSurfaceActivation(
                     entry: verified,
                     requestID: requestID,
-                    opEpoch: opEpoch,
+                    opEpoch: beginSurfaceOperation(clearsWindowStream: false),
                     sessionID: sessionID,
                     endsUserStop: endsUserStop
                 ),
@@ -462,10 +466,12 @@ extension HostSessionController {
         guard isHosting, activeSessionID == sessionID else {
             return
         }
+        await sendOwedOutcome(before: outcome, sessionID: sessionID, on: host)
         await sendControl(.surfaceChanged(outcome), sessionID: sessionID, on: host)
         guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
             return
         }
+        startOwedBlackScreens(sessionID: sessionID, on: host)
         await publishAdvertisedInputPolicyIfChanged(forSession: sessionID, on: host)
         await publishInputBlockIfChanged(sessionID: sessionID, on: host)
         if wasStoppedOnTheMac {

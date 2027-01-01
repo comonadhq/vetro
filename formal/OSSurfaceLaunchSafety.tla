@@ -396,30 +396,14 @@ SceneEnterBackground ==
 SceneDeactivateNonPrompt ==
     /\ sceneState = "active"
     /\ ~isAuthenticating
-    /\ (~lockEnabled \/ (lockGeneration < MaxGen /\ cancelEpoch < MaxCancelEpoch))
     /\ sceneState' = "inactive"
     /\ renderedFrames' = 0
-    /\ IF lockEnabled THEN
-        /\ isLocked' = TRUE
-        /\ isPrivacyBlanked' = TRUE
-        /\ lockGeneration' = lockGeneration + 1
-        /\ pendingAuthAction' = "none"
-        /\ pendingTarget' = "none"
-        /\ inFlightTarget' = "none"
-        /\ inFlightSeq' = 0
-        /\ dialPhase' = "idle"
-        /\ activeConnectToken' = 0
-        /\ cancelEpoch' = cancelEpoch + 1
-       ELSE
-        /\ UNCHANGED <<
-            isLocked, isPrivacyBlanked, lockGeneration, pendingAuthAction,
-            pendingTarget, inFlightTarget, inFlightSeq, dialPhase,
-            activeConnectToken, cancelEpoch
-            >>
     /\ UNCHANGED <<
-        hydrated, lockEnabled, isAuthenticating, consumedPromptDeact,
-        pendingAuthGen, pendingSeq, inFlightCancelEpoch, staleToken,
-        bgEpoch, pendingBgEpoch, connectedHost, isPairing,
+        hydrated, lockEnabled, isLocked, isPrivacyBlanked, isAuthenticating,
+        consumedPromptDeact, lockGeneration, pendingAuthAction, pendingAuthGen,
+        pendingTarget, pendingSeq, inFlightTarget, inFlightSeq,
+        inFlightCancelEpoch, dialPhase, activeConnectToken, staleToken,
+        cancelEpoch, bgEpoch, pendingBgEpoch, connectedHost, isPairing,
         activatedWhileBlockedOrInactive, cancelledNewerToken
         >>
 
@@ -443,6 +427,30 @@ SceneBecomeActive ==
         activeConnectToken, staleToken, cancelEpoch, bgEpoch,
         pendingBgEpoch, connectedHost, renderedFrames, isPairing,
         activatedWhileBlockedOrInactive, cancelledNewerToken
+        >>
+
+ReturnAfterALongInterruption ==
+    /\ sceneState = "inactive"
+    /\ lockEnabled
+    /\ ~isLocked
+    /\ ~isAuthenticating
+    /\ lockGeneration < MaxGen
+    /\ cancelEpoch < MaxCancelEpoch
+    /\ sceneState' = "active"
+    /\ isLocked' = TRUE
+    /\ isPrivacyBlanked' = TRUE
+    /\ lockGeneration' = lockGeneration + 1
+    /\ cancelEpoch' = cancelEpoch + 1
+    /\ pendingAuthAction' = "none"
+    /\ inFlightTarget' = "none"
+    /\ inFlightSeq' = 0
+    /\ dialPhase' = "idle"
+    /\ activeConnectToken' = 0
+    /\ UNCHANGED <<
+        hydrated, lockEnabled, isAuthenticating, consumedPromptDeact,
+        pendingAuthGen, pendingTarget, pendingSeq, inFlightCancelEpoch,
+        staleToken, bgEpoch, pendingBgEpoch, connectedHost, renderedFrames,
+        isPairing, activatedWhileBlockedOrInactive, cancelledNewerToken
         >>
 
 BeginPairing ==
@@ -493,6 +501,7 @@ Next ==
     \/ SceneEnterBackground
     \/ SceneDeactivateNonPrompt
     \/ SceneBecomeActive
+    \/ ReturnAfterALongInterruption
     \/ BeginPairing
     \/ EndPairing
     \/ UNCHANGED vars
@@ -509,8 +518,8 @@ NoStaleCancellationOfNewerDial ==
     /\ ~cancelledNewerToken
     /\ (staleToken /= 0 => staleToken /= activeConnectToken)
 
-InactiveSceneBlocksWhenLockEnabled ==
-    (lockEnabled /\ sceneState /= "active") => ShouldBlockVideoFrames
+BackgroundSceneBlocksWhenLockEnabled ==
+    (lockEnabled /\ sceneState = "background") => ShouldBlockVideoFrames
 
 BackgroundClearsPendingAndCancelsDial ==
     /\ (sceneState = "background" => (inFlightTarget = "none" /\ activeConnectToken = 0))

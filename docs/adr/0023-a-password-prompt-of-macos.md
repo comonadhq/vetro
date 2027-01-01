@@ -5,6 +5,7 @@ Date: 2026-12-25
 Ticket: #200
 Supersedes: none
 Amends: 0011, 0013, 0020
+Amended by: 0034
 
 ## Context
 
@@ -41,6 +42,8 @@ The message says what macOS asks and that the answer is on the Mac. Ask and a fo
 
 > Amended 2026-12-30: On `.password` and `.touchID` prompts, the Client banner offers biometric password fill once the Host prompt field is ready. Direct typing, pointer taps, and Client-to-Host text paste stay open. On `.permission` and `.question` dialogs, the Host watches for open dialogs even with no open Session. The Host sends a sealed `CloudAlert` push to opted-in paired devices and sends a `MacPromptApproval` card inside the Session. `Allow` needs fresh `PairingBiometrics` on iPhone or iPad. `SystemMacPromptInspector` checks the live Apple-signed window ID and PID right before clicking through Accessibility or Virtual HID (`HostMousePort` and `HostKeyboardPort`). Ask and followed jobs stay excluded through `ProtectedApps.ownAnswers`.
 
+> Amended 2026-12-31: the Host sends no approval card for a question of macOS that names Vetro for Mac. Ask and a followed job never press its buttons. The words of the Mac thus never ask a person on the phone to give Vetro a permission. A phone with control can still tap on the picture of the Mac.
+
 ### D3. A typed password at a prompt waits for the probe
 
 This version types nothing there. The function starts only when the probe shows that one path works, with `CGEvent` or with the virtual keyboard.
@@ -59,6 +62,8 @@ These rules hold when it starts:
 > Amended 2026-12-31: On iPhone and iPad, `PasswordInputBarView` groups AutoFill, Return, and the Mac Password fill button in one dock above the keyboard. When active, it hides the duplicate top `.macPrompt` banner. `FaceIDLockController` and `WorkspaceStore` keep the live Mac screen unblanked and App Lock unlocked during transient `.inactive` overlays from Face ID or iOS password managers. Backgrounding Vetro still blanks video and locks App Lock at once. `MacActionBiometricPolicy` (`oncePerSession` by default) removes repeated Face ID prompts inside the same foreground Session.
 >
 > Amended 2026-12-31 (delta audit): Queued Client password chunks recheck App Lock, foreground state, focused password responder, and active input block right before sending. Transient privacy-cover suppression applies only to active biometric prompts or a focused phone password responder with no modal sheet or hardware keyboard, and biometric cancel clears authenticating state before ending the prompt. On the Host, password fill and synthesized secure text focus require live Screen Recording availability and matching single-window owner PID, `SystemFocusedPasswordRecipientReader` verifies `AXUIElementGetPid` on both field and window, `watchInputBlock` baselines the clipboard echo guard and cancels clipboard image transfers on Secure Input transitions, and `HostKeyboardPort` guards prepare/close races with `closeEpoch`, closes the virtual keyboard after each fill or unlock, and records secure keystrokes in `VirtualKeyboardTracker`.
+>
+> Amended 2026-12-31 by ADR 0034: the background hides the video and locks App Lock at once, as before. An inactive moment installs the cover and does not lock. A check of one Mac action keeps the picture sharp, as in this record.
 
 ### D4. A password field of a normal app stays closed
 
@@ -87,6 +92,8 @@ rung R4
 
 - A person knows at once why nothing happens and where the answer is.
 - The two parts of `#200` with a password stay open until the probe. The issue stays open for them.
+
+> Amended 2027-01-01: `#200` is closed. Pull request #319 built both parts. Row R1 of `docs/reference/first-day-device-walk.md` replaces the probe, and it stops the release.
 - `com.apple.UserNotificationCenter` shows also other questions of macOS, and `CoreServicesUIAgent` shows the progress of a check. The phone says "macOS shows a message" for this reason, and not "a permission" or "a question".
 - A new version of macOS can move a prompt to another system app. Then the phone gives no message, and nothing else changes.
 

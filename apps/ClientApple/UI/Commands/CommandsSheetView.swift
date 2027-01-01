@@ -12,6 +12,7 @@ struct CommandsSheetView: View {
 
     @FocusState private var isFieldFocused: Bool
     private enum Editor { case ask, companion }
+    private static let companionWords = String(localized: "Dictate to a Mac App") + " Skydive ChatGPT"
     @State private var editor: Editor?
 
     private var word: String {
@@ -46,44 +47,23 @@ struct CommandsSheetView: View {
     private var commands: some View {
         KitSheet(title: "Commands", verbatimSubtitle: appName, onClose: store.closeMenuSearch) {
             KitScrollPage {
-                if word.isEmpty, store.negotiatedProtocolFeatures?.contains(.ask) == true {
-                    KitCard {
-                        KitRow(
-                            glyph: KitRowGlyph(systemImage: "sparkle.magnifyingglass", tint: .purple),
-                            title: "Ask Vetro",
-                            subtitle: store.canAsk ? "Type or dictate a task for this Mac."
-                                : store.inputBlockReason.map(store.nextStep(for:)) ?? "Control is unavailable.",
-                            action: { editor = .ask },
-                            trailing: { KitChevron() }
-                        )
-                        .disabled(!store.canAsk)
-                        .accessibilityIdentifier("commands.composeAsk")
+                if word.isEmpty {
+                    if let notice {
+                        noticeCard(notice)
                     }
-                } else if !word.isEmpty, store.canAsk {
-                    askCard
-                }
-                if store.negotiatedProtocolFeatures?.contains(.companion) == true,
-                   word.isEmpty || "Skydive ChatGPT".localizedCaseInsensitiveContains(word) {
-                    KitCard {
-                        KitRow(
-                            glyph: store.companionGlyph,
-                            title: "Skydive",
-                            subtitle: "Open ChatGPT on your Mac and dictate a command.",
-                            action: { editor = .companion },
-                            trailing: { KitChevron() }
-                        )
-                        .accessibilityIdentifier("commands.companion")
-                    }
-                }
-                if let notice {
-                    noticeCard(notice)
-                    if word.isEmpty {
-                        keptCard
-                    }
-                } else if word.isEmpty {
                     startCards
                 } else {
-                    matchCards
+                    if store.canAsk {
+                        askCard
+                    }
+                    if isCompanionKnown, Self.companionWords.localizedCaseInsensitiveContains(word) {
+                        KitCard { companionRow }
+                    }
+                    if let notice {
+                        noticeCard(notice)
+                    } else {
+                        matchCards
+                    }
                 }
                 if !functionResults.isEmpty {
                     KitCard { ForEach(functionResults) { functionRow($0) } }
@@ -99,7 +79,7 @@ struct CommandsSheetView: View {
                 .submitLabel(.search)
             }
         }
-        .onAppear { isFieldFocused = true }
+        .onAppear { isFieldFocused = !word.isEmpty || store.startCommandsOfFrontApp.isEmpty }
         .onChange(of: store.canUseMenuCommands) { store.searchMenus() }
     }
 
@@ -109,6 +89,7 @@ struct CommandsSheetView: View {
                 glyph: KitRowGlyph(systemImage: "sparkle.magnifyingglass", tint: .purple),
                 title: "Ask Vetro",
                 verbatimSubtitle: word,
+                isBeta: true,
                 action: { editor = .ask },
                 trailing: { KitChevron() }
             )
@@ -118,25 +99,86 @@ struct CommandsSheetView: View {
 
     private var appName: String? {
         guard !store.hidesWindowNames, case let .found(matches) = store.menus.outcome,
-              matches.app.bundleID == store.frontmostAppBundleID else { return nil }
+              matches.app.bundleID == store.frontmostAppBundleID else { return store.nameOfTheFrontApp }
         return matches.app.name
     }
 
     @ViewBuilder
     private var startCards: some View {
-        messageCard("Type a word, such as Save. A tap runs the command on the Mac.")
-        keptCard
-    }
-
-    @ViewBuilder
-    private var keptCard: some View {
-        if !store.keptCommandsOfFrontApp.isEmpty {
+        let kept = store.keptCommandsOfFrontApp
+        let recent = store.recentCommandsOfFrontApp
+        if !kept.isEmpty {
+            KitSection(header: "Pinned") { startRows(kept) }
+        }
+        if !recent.isEmpty {
+            KitSection(header: "Recent") { startRows(recent) }
+        }
+        if kept.isEmpty, recent.isEmpty, notice == nil {
+            messageCard("Type a word from any menu, such as Save or Export.")
+        }
+        if isAskKnown || isCompanionKnown {
             KitCard {
-                ForEach(store.keptCommandsOfFrontApp, id: \.self) { command in
-                    commandRow(store.keptRow(command))
+                if isAskKnown {
+                    askStartRow
+                }
+                if isCompanionKnown {
+                    companionRow
                 }
             }
         }
+    }
+
+    private func startRows(_ commands: [MenuCommandName]) -> some View {
+        ForEach(commands, id: \.self) { commandRow(store.keptRow($0)) }
+    }
+
+    private var isAskKnown: Bool {
+        store.negotiatedProtocolFeatures?.contains(.ask) == true
+    }
+
+    private var isCompanionKnown: Bool {
+        store.negotiatedProtocolFeatures?.contains(.companion) == true
+    }
+
+    @ViewBuilder private var askStartRow: some View {
+        let glyph = KitRowGlyph(systemImage: "sparkle.magnifyingglass", tint: .purple)
+        if let line = store.askOffLine {
+            KitRow(glyph: glyph, title: "Ask Vetro", subtitle: line, isBeta: true)
+                .environment(\.isKitRowDimmed, true)
+                .accessibilityRepresentation {
+                    Button {} label: {
+                        Text(verbatim: [
+                            String(localized: "Ask Vetro"), String(localized: "Beta"), String(localized: line)
+                        ].joined(separator: ", "))
+                    }
+                    .disabled(true)
+                    .accessibilityIdentifier("commands.composeAsk")
+                }
+        } else {
+            KitRow(
+                glyph: glyph,
+                title: "Ask Vetro",
+                subtitle: store.askAccess == .closed
+                    ? store.inputBlockReason.map(store.nextStep(for:)) ?? "Control is unavailable."
+                    : "Say or type what you want on this Mac.",
+                isBeta: true,
+                action: { editor = .ask },
+                trailing: { KitChevron() }
+            )
+            .disabled(store.askAccess == .closed)
+            .accessibilityIdentifier("commands.composeAsk")
+        }
+    }
+
+    private var companionRow: some View {
+        KitRow(
+            glyph: store.companionGlyph,
+            title: "Dictate to a Mac App",
+            subtitle: "Open ChatGPT on your Mac and speak a command.",
+            action: { editor = .companion },
+            trailing: { KitChevron() }
+        )
+        .accessibilityIdentifier("commands.companion")
     }
 
     @ViewBuilder

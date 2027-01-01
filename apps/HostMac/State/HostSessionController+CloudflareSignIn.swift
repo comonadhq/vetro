@@ -42,9 +42,9 @@ extension HostSessionController {
         let attemptID = UUID()
         cloudflareSignInAttemptID = attemptID
         let subdomain = preferredCloudflareSubdomain
-        let task = Task { @MainActor [weak self] in
+        let task = Task { @MainActor [weak self, limit = waits.teardown] in
             if let lastTask {
-                _ = await TeardownDeadline.wait(for: lastTask, until: .now + .milliseconds(750))
+                _ = await TeardownDeadline.wait(for: lastTask, until: .now + limit)
             }
             guard let self, isSignInAttemptCurrent(attemptID) else {
                 return
@@ -449,7 +449,7 @@ extension HostSessionController {
         cloudflareState.ownsNamedTunnel = true
         cloudflareState.namedHostname = request.hostname.rawValue
         cloudflareState.tunnelTokenDraft = ""
-        cloudflareState.activeRoute = route
+        (cloudflareState.activeRoute, cloudflareState.isAccessApplied) = (route, request.accessSnapshot != nil)
         cloudflareState.loopbackPort = boundPort
         cloudflareState.isQuickTunnelEnabled = false
         cloudflareState.quickTunnelExpiresAtUnixSeconds = nil

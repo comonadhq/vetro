@@ -20,6 +20,8 @@ struct FunctionHomesTests {
         let phone = try await makeDisplayFocusClientFixture(lock: lock)
         let host = try #require(phone.store.pairedHosts.first)
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            UIView.setAnimationsEnabled(false)
+            defer { UIView.setAnimationsEnabled(true) }
             let root = UIHostingController(rootView: WorkspaceRootView(
                 store: phone.store,
                 observesHardwareInput: false
@@ -52,44 +54,24 @@ struct FunctionHomesTests {
             try await waitForClientCondition(label: "the page") { root.presentedViewController != nil }
             await phone.store.handleScenePhaseChange(.background)
             try await waitForClientCondition(label: "no page behind the lock") {
-                root.presentedViewController == nil && phone.store.openPage == nil
+                root.presentedViewController == nil
             }
         }
-        await phone.store.disconnect(reason: "test complete")
-    }
-
-    @Test("End Session shows with no scroll on the smallest iPhone [control:mac-panel-end-visible]", arguments: [
-        DynamicTypeSize.large, .accessibility5
-    ])
-    func endSessionShowsWithNoScroll(size: DynamicTypeSize) async throws {
-        let phone = try await makeDisplayFocusClientFixture()
-        let panel = MacPanelView(
-            store: phone.store,
-            hostName: "Studio Mac",
-            actions: MacPanelActions(openFileImporter: {}, openMacDetails: {}, openSettings: {}),
-            closeThen: { $0() }
-        ).environment(\.dynamicTypeSize, size)
-
-        let lines = try await recognizeRenderedLines(in: panel, size: CGSize(width: 375, height: 600), style: .light)
-
-        let end = lines.filter { $0.text.contains("End Session") }
-        #expect(!end.isEmpty, "\(lines.map(\.text))")
-        #expect(end.allSatisfy { $0.midYFromTop > 0.8 }, "\(end)")
         await phone.store.disconnect(reason: "test complete")
     }
 
     @Test("This Mac opens as high as it can, and a message never makes it lower")
     func thisMacUsesTheFullScreenWhenItMust() {
         func height(_ page: CGFloat, message: CGFloat = 0, rows: Set<PageRow> = []) -> Set<PresentationDetent> {
-            MacPanelView.detents(page: page, message: message, endBar: 100, screenHeight: 750, rows: rows)
+            MacPanelView.detents(page: page, message: message, screenHeight: 650, rows: rows)
         }
-        #expect(height(640) == [.height(740), .large])
-        #expect(height(641) == [.height(740), .large])
+        #expect(height(640) == [.height(640), .large])
+        #expect(height(641) == [.height(640), .large])
         let rows: Set = [PageRow(top: 560, bottom: 630), PageRow(top: 640, bottom: 710)]
-        #expect(height(900, rows: rows) == [.height(712.5), .large])
-        #expect(height(600, message: 40) == [.height(740), .large])
-        #expect(height(900, message: 20, rows: rows) == [.height(732.5), .large])
-        #expect(height(630, message: 90, rows: [PageRow(top: 460, bottom: 530)]) == [.height(740), .large])
+        #expect(height(900, rows: rows) == [.height(612.5), .large])
+        #expect(height(600, message: 40) == [.height(640), .large])
+        #expect(height(900, message: 20, rows: rows) == [.height(632.5), .large])
+        #expect(height(630, message: 90, rows: [PageRow(top: 460, bottom: 530)]) == [.height(640), .large])
     }
 
     @Test(
@@ -128,26 +110,15 @@ struct FunctionHomesTests {
             lastConnectedAtUnixSeconds: nil
         )
         try await store.hostStore.saveHost(other)
-        try await store.saveCloudflareServiceToken(
-            clientID: "id",
-            clientSecret: "secret",
-            forHostname: "studio.example.com"
-        )
         await store.loadPairedHosts()
 
-        let signedOut = try await text(of: other, in: store)
-        #expect(signedOut.contains("MacBook Pro"))
-        #expect(signedOut.contains("192.168.1.31"))
-        #expect(!signedOut.contains("Studio Mac"))
-        #expect(signedOut.contains("Signed out"), "\(signedOut)")
-
-        try await store.saveCloudflareServiceToken(
-            clientID: "id",
-            clientSecret: "secret",
-            forHostname: "book.example.com"
-        )
-        let signedIn = try await text(of: other, in: store)
-        #expect(signedIn.contains("Signed in"), "\(signedIn)")
+        let page = try await recognizeRenderedLines(
+            in: MacDetailsSheetView(store: store, host: other),
+            size: CGSize(width: 402, height: 1200),
+            style: .light
+        ).map(\.text).joined(separator: " ")
+        #expect(page.contains("Ways to MacBook Pro"), "\(page)")
+        #expect(!page.contains("Studio Mac"), "\(page)")
 
         await store.removeHost(other)
         #expect(store.connectionState.isConnected)
@@ -166,16 +137,6 @@ struct FunctionHomesTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("Wake Mac is off for the Mac of the Session [control:wake-not-in-session]")
-    func wakeIsOffForTheMacOfTheSession() async throws {
-        let phone = try await makeDisplayFocusClientFixture()
-        phone.store.wakeEntitlementStatusProvider = { .granted }
-        let host = try #require(phone.store.pairedHosts.first)
-        #expect(try await text(of: host, in: phone.store).contains("This Mac is awake"))
-        await phone.store.disconnect(reason: "test complete")
-        #expect(try await text(of: host, in: phone.store).contains("does not know how to wake"))
-    }
-
     @Test("A build with no permission to wake has no row and no search result for it [control:wake-not-in-build]")
     func buildWithNoPermissionSaysNothing() async throws {
         let phone = try await makeDisplayFocusClientFixture()
@@ -187,19 +148,6 @@ struct FunctionHomesTests {
                 let found = FunctionResults(query: query, macs: [host], facts: phone.store.functionFacts)
                 #expect(found.all.contains { $0.function == .wakeMac } == isShown, "\(query) \(status)")
             }
-            let page = try await text(of: host, in: phone.store)
-            #expect(page.contains("Connection Check"), "\(page)")
-            #expect(page.localizedStandardContains("wake") == isShown, "\(status) \(page)")
         }
-    }
-
-    private func text(of host: PairedHostRecord, in store: WorkspaceStore) async throws -> String {
-        let signInIsRead = ContinuousClock.now + .milliseconds(500)
-        return try await recognizeRenderedLines(
-            in: MacDetailsSheetView(store: store, host: host),
-            size: CGSize(width: 402, height: 1200),
-            style: .light,
-            waitUntil: { ContinuousClock.now > signInIsRead }
-        ).map(\.text).joined(separator: " ")
     }
 }

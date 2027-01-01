@@ -51,6 +51,15 @@ enum ClientCareCopy {
         return formatter.string(fromByteCount: Int64(min(bytes, UInt64(Int64.max))))
     }
 
+    static func keptAppLabel(_ reason: CareDenialReason) -> LocalizedStringResource {
+        switch reason {
+        case .permissionDenied:
+            "Move this app to the Trash on the Mac. macOS can ask for an administrator password."
+        default:
+            denialReasonLabel(reason)
+        }
+    }
+
     static func denialReasonLabel(_ reason: CareDenialReason) -> LocalizedStringResource {
         switch reason {
         case .vetroHostProtected: "Vetro for Mac cannot be removed remotely"
@@ -115,7 +124,8 @@ enum ClientCareCopy {
 
     static func refusalMessage(for reason: CareDenialReason?) -> LocalizedStringResource {
         switch reason {
-        case .permissionDenied: "The Mac refused this. Check the permissions in Vetro on the Mac."
+        case .permissionDenied:
+            "The Mac refused this. On the Mac, open Vetro, Settings, Permissions and allow App Management."
         case .walkTimedOut: "The Mac needed too much time. Try again."
         case .disappeared, .notAppBundle, .outsideAllowlist: "This app is not on the Mac now. Refresh the list."
         default: "The Mac cannot remove this app. Remove it on the Mac."

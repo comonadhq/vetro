@@ -3,56 +3,32 @@ import Testing
 import UIKit
 @testable import VetroClient
 
-@Suite("Steering and the lock screen")
+@Suite("Steering with the tilt of the device")
 @MainActor
 struct TiltReaderTests {
-    @Test("Steering preempts reflection, and callbacks from earlier sensor runs cannot reach either view")
+    @Test("A new reader takes the sensor, and samples of the earlier one reach nobody")
     func handoff() throws {
         let sensor = TestTiltSensor()
         let source = TiltSource(sensor: sensor)
-        let mark = TiltReader(.reflection, source: source)
-        let pad = TiltReader(.steering, source: source)
+        let first = TiltReader(source: source)
+        let second = TiltReader(source: source)
         let view = UIView()
-        var reflections: [Double] = []
+        var earlier: [Double] = []
         var turns: [Double] = []
-        mark.start(in: view) { reflections.append($0) }
+        first.start(in: view) { earlier.append($0) }
         let old = try #require(sensor.receive)
-        old(0.6, -1, 1)
-        old(-0.4, -1, 1.02)
-        #expect(reflections == [0.6])
-        pad.start(in: view) { turns.append($0) }
-        let steer = try #require(sensor.receive)
-        old(-0.9, 0, 2)
-        steer(0.4, -0.7, 2)
-        #expect(turns == [TiltSteering.share(gravityX: 0.4, gravityY: -0.7)])
-        pad.stop()
-        old(1, 0, 3)
-        steer(1, 0, 3)
-        sensor.receive?(-2, 0, 3)
-        #expect(turns.count == 1 && reflections == [0.6, -1])
-        let intervals: [Double] = [1.0 / 15, 1.0 / 60, 1.0 / 15]
-        #expect(sensor.intervals == intervals)
-        mark.stop()
+        old(0.4, -0.7, 1)
+        second.start(in: view) { turns.append($0) }
+        old(1, 0, 2)
+        sensor.receive?(0.4, -0.7, 2)
+        sensor.receive?(.nan, 0, 3)
+        let share = TiltSteering.share(gravityX: 0.4, gravityY: -0.7)
+        #expect(earlier == [share] && turns == [share])
+        first.stop()
+        #expect(sensor.receive != nil)
+        second.stop()
         #expect(sensor.receive == nil)
-    }
-
-    @Test("Closing the lock overlay cannot stop a gamepad or restart its motion manager")
-    func independentStop() {
-        let sensor = TestTiltSensor()
-        let source = TiltSource(sensor: sensor)
-        let pad = TiltReader(.steering, source: source)
-        let mark = TiltReader(.reflection, source: source)
-        let view = UIView()
-        var turn = 0.0
-        pad.start(in: view) { turn = $0 }
-        mark.start(in: view) { _ in Issue.record("The reflection took steering samples") }
-        mark.stop()
-        sensor.receive?(1, 0, 4)
-        #expect(turn == 1)
-        let interval = 1.0 / 60
-        #expect(sensor.intervals == [interval])
-        pad.stop()
-        #expect(sensor.receive == nil)
+        #expect(sensor.intervals == [1.0 / 60, 1.0 / 60])
     }
 
     @Test("Only a visible lock with full motion and transparency uses device tilt")

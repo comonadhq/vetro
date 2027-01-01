@@ -39,7 +39,7 @@ extension WorkspaceStore {
         cancelPendingWake()
         let token = connectToken
         forgetOlderLaunch(keeping: token)
-        startAttempt(to: record, token: token)
+        startAttempt(to: record, preferredRoute: preferredRoute, token: token)
         var handedOffToReceiveLoop = false
         defer {
             if !handedOffToReceiveLoop, activeConnectToken == token {
@@ -50,7 +50,10 @@ extension WorkspaceStore {
         }
         let hasPlan = await hasPlanToStart { activeConnectToken == token }
         guard activeConnectToken == token else { return }
-        guard hasPlan else { throw ClientPairingError.needsPlan }
+        guard hasPlan else {
+            rememberMacAfterPlan(record, token: token)
+            throw ClientPairingError.needsPlan
+        }
         pendingConnectAttempt?.hasPlan = true
         noteReturnMac()
         let routeSelection = InitialRouteSelectionSnapshot(
@@ -86,13 +89,15 @@ extension WorkspaceStore {
 
     private func dialAndFinishConnection(_ request: TransportOpenRequest) async throws -> Bool {
         let handshakeResult: (sas: String, route: TransportRoute)
+        let startedWithNetwork = hasNetwork
         do {
             handshakeResult = try await openTransportConnection(request)
         } catch {
             let wasCurrentAttempt = await handleConnectFailure(
                 error,
                 transport: request.transport,
-                token: request.token
+                token: request.token,
+                startedWithNetwork: startedWithNetwork
             )
             guard wasCurrentAttempt else { return false }
             throw error
@@ -220,6 +225,7 @@ extension WorkspaceStore {
         waitForHostPublicKeyHex: String? = nil
     ) async {
         let token = activeSessionToken
+        dropWantedPlace(of: token)
         noteSessionEnd(isActiveMacAsleep ? .macSleeps : .closed)
         cancelPendingMacUnlockFlow(clearNotice: true)
         cancelPendingPasswordFillFlow(clearNotice: true)
@@ -363,6 +369,7 @@ extension WorkspaceStore {
         noteEndByTheMac(endedSession)
         let existing = activeTransport
         activeTransport = nil
+        holdPlace(of: droppedHostRecord, reconnects: effectiveAllowAutoFailover && wasConnected)
         resetDroppedSessionRuntimeState(token: token, endedSession: endedSession)
         let postDropContext = DroppedSessionReconnectContext(
             endedSession: endedSession,
@@ -404,6 +411,7 @@ extension WorkspaceStore {
     private func resetDroppedSessionRuntimeState(token: UUID, endedSession: EndedSession) {
         resetLocalInputStateForSessionEnd()
         activeSessionToken = UUID()
+        moveWantedPlace(from: token, to: activeSessionToken)
         if activeConnectToken == token {
             activeConnectToken = nil
             pendingConnectAttempt = nil
@@ -446,6 +454,10 @@ extension WorkspaceStore {
     }
 
     private func showEndIfNothingFollows(_ context: DroppedSessionReconnectContext) {
+        if failoverStatus == .idle {
+            releasePlace()
+            dropWantedPlace(of: context.postTearDownToken)
+        }
         guard activeSessionToken == context.postTearDownToken,
               activeConnectToken == nil,
               failoverStatus == .idle,

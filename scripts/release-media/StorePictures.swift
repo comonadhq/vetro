@@ -35,13 +35,13 @@ enum StoreSize: String, CaseIterable {
                 StorePicture("game", showing: "workspace-gamepad", .game),
                 StorePicture("space", showing: "free-up-space-home", .space),
                 StorePicture("widget", showing: "mac-status-home", .widget, form: .widgets),
-                StorePicture("privacy", showing: "settings-security", .privacy, form: .closeUp)
+                StorePicture("privacy", showing: "settings-privacy", .privacy, form: .closeUp)
             ]
         case .pad:
             [
                 StorePicture("desk", showing: "workspace-split-touch-keyboard", .desk),
                 StorePicture("touch", showing: "workspace-full-touch", .touch),
-                StorePicture("macs", showing: "lobby-home", .macs),
+                StorePicture("macs", showing: "lobby-home", .macs, form: .corner),
                 StorePicture("windows", showing: "display-focus-two", .sideBySide),
                 StorePicture("asks", showing: "approval-command", .asks),
                 StorePicture("draw", showing: "workspace-pencil", .draw),
@@ -61,6 +61,7 @@ struct StorePicture {
     enum Form {
         case device
         case closeUp
+        case corner
         case widgets
     }
 
@@ -93,6 +94,7 @@ struct StorePictures {
             switch picture.form {
             case .device: draw(still, in: page.whole(size.device, aspect: still.aspect), on: stage)
             case .closeUp: draw(still, in: page.closeUp(size.device, aspect: still.aspect), on: stage)
+            case .corner: draw(still, in: page.corner(size.device, aspect: still.aspect), on: stage)
             case .widgets: try drawWidgets(from: still, on: page, stage: stage)
             }
         }
@@ -147,6 +149,11 @@ private struct StorePage {
         let share = DeviceFrame.edgeShare(device) * 2
         let width = min(highest / ((1 - share) / aspect + share), size.width - edge * 2)
         return DeviceFrame(device, width: width, screenAspect: aspect, middle: size.width / 2, top: top)
+    }
+
+    func corner(_ device: Device, aspect: CGFloat) -> DeviceFrame {
+        let width = size.width * 1.34
+        return DeviceFrame(device, width: width, screenAspect: aspect, middle: edge + width / 2, top: top)
     }
 
     func closeUp(_ device: Device, aspect: CGFloat) -> DeviceFrame {

@@ -9,9 +9,7 @@ import TransportCore
 import UIKit
 @testable import VetroClient
 
-private let unreached = """
-This device did not reach the Mac. Use the same Wi-Fi network, and allow Local Network for Vetro in the Settings app.
-"""
+private let unreached = "This device did not reach the Mac. Join the Wi-Fi network of the Mac, then try again."
 
 private let internalNames = [
     "noise", "base64url", "x25519", "lan", "quic", "handshake", "keychain", "host", "tailnet"
@@ -61,21 +59,15 @@ struct FirstRunPairingTests {
         try Self.expectPlainWords(in: sentence)
     }
 
-    @Test("The other setup texts are plain in each language [control:client-setup-plain-texts]")
-    func setupTextsUsePlainWords() throws {
-        for error in [
-            ClientPairingError.cameraPermissionDenied, .invalidQRCode("no endpoints in payload"), .expiredPayload,
-            .persistenceFailed("errSecInteractionNotAllowed"), .tailnetPeerDenied, .busyWithAnotherConnection
-        ] {
-            #expect(!String(localized: error.userMessage).contains("errSec"))
-            #expect(!String(localized: error.userMessage).contains("endpoints"))
-            try Self.expectPlainWords(in: error.userMessage.key)
-        }
-    }
-
     @Test(
         "Each language names a control of the Mac app as the Mac shows it [control:client-mac-button-name]",
-        arguments: [("Pair Device", 7), ("Unlock With iPhone", 3), ("Mac Key", 2), ("One-Time Key", 4)]
+        arguments: [
+            ("Pair Device", 6), ("Unlock With iPhone", 5), ("Mac Key", 2), ("One-Time Key", 4), (
+                "Copy Pairing Link",
+                2
+            ),
+            ("Open Sign-In Page", 2)
+        ]
     )
     func eachLanguageNamesTheControlOfTheMac(name: String, count: Int) throws {
         let entries = try Self.loadTexts().strings.filter {
@@ -88,18 +80,6 @@ struct FirstRunPairingTests {
                 #expect(text.contains(name), "\(language): \(text)")
             }
         }
-    }
-
-    @Test("The Mac app has one name for the unlock from the iPhone [control:mac-unlock-one-name]")
-    func macHasOneNameForTheUnlock() throws {
-        let folder = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "HostMac")
-        let files = try #require(FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil))
-            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
-        let texts = try files.map { try String(contentsOf: $0, encoding: .utf8) }.joined()
-        #expect(texts.contains("title: \"Unlock With iPhone\""))
-        #expect(!texts.contains("Remote unlock"))
-        #expect(!texts.contains("Remote Lock Screen"))
     }
 
     @Test("The phone shows a code only on a route that asks [control:client-code-only-when-asked]", arguments: [
@@ -206,26 +186,17 @@ struct FirstRunPairingTests {
         try await waitForClientCondition { !attempt.isRunning }
         #expect(attempt.errorMessage == ClientPairingError.invalidQRCode("").userMessage)
 
+        attempt.scanned("https://vetro.comonad.co.uk", in: store) { _ in }
+        try await waitForClientCondition { !attempt.isRunning }
+        #expect(attempt.errorMessage?.key == "This code opens the page of Vetro. On your Mac, click Back to the Code.")
+        #expect(attempt.scan == .looking)
+
         attempt.scanned("https://example.com", in: store) { _ in }
         #expect(!attempt.isRunning)
         try attempt.scanned(Self.code(endpoints: ["lan://127.0.0.1:50000"]).encodeURI(), in: store) { _ in }
         try await waitForClientCondition { !attempt.isRunning }
         #expect(attempt.errorMessage == nil)
         #expect(store.pairedHosts.count == 1)
-    }
-
-    @Test("The first page names the address for the Mac and has a button to send it [control:client-mac-address]")
-    func firstPageNamesTheAddressForTheMac() async throws {
-        let lines = try await recognizeRenderedLines(in: MacSetupCard(), style: .light).map(\.text)
-
-        #expect(lines.contains { $0.wholeMatch(of: /vetro\.comonad\.co\.uk.mac/) != nil }, "\(lines)")
-        #expect(lines.contains { $0.contains("Send to Mac") }, "\(lines)")
-    }
-
-    @Test("The steps for the first Mac fit an iPhone at each text size", arguments: DynamicTypeSize.allCases)
-    func stepsForTheFirstMacFitTheScreen(_ size: DynamicTypeSize) {
-        let steps = UIHostingController(rootView: MacSetupCard().dynamicTypeSize(size))
-        #expect(steps.sizeThatFits(in: CGSize(width: 361, height: 4000)).width <= 361)
     }
 
     @Test("A found Mac shows until it is paired [control:client-nearby-macs]")
@@ -263,6 +234,8 @@ struct FirstRunPairingTests {
         let store = Self.makeStore(transport: CodeWatchingTransport())
         let address = try #require(URL(string: Self.code(endpoints: ["lan://127.0.0.1:50000"]).encodeURI()))
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            UIView.setAnimationsEnabled(false)
+            defer { UIView.setAnimationsEnabled(true) }
             let root = UIHostingController(rootView: WorkspaceRootView(store: store))
             window.rootViewController = root
             window.makeKeyAndVisible()
@@ -408,4 +381,18 @@ actor CodeWatchingTransport: ClientTransportSession {
     }
 
     func close() async {}
+}
+
+extension FirstRunPairingTests {
+    @Test("The Mac app has one name for the unlock from the iPhone [control:mac-unlock-one-name]")
+    func macHasOneNameForTheUnlock() throws {
+        let folder = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "HostMac")
+        let files = try #require(FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        let texts = try files.map { try String(contentsOf: $0, encoding: .utf8) }.joined()
+        #expect(texts.contains("title: \"Unlock With iPhone\""))
+        #expect(!texts.contains("Remote unlock"))
+        #expect(!texts.contains("Remote Lock Screen"))
+    }
 }

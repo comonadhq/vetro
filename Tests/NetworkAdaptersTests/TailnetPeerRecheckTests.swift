@@ -106,6 +106,47 @@ struct TailnetPeerRecheckTests {
         #expect(endedDuringTheCheck)
         await host.tearDown()
     }
+
+    enum LineCloser: Sendable, CaseIterable {
+        case deniedPeer, unprovenPeer, newRule, newSigner
+    }
+
+    @Test(
+        "A Tailscale change ends the line of a lent phone too [control:word-tailscale]",
+        arguments: LineCloser.allCases
+    )
+    func tailscaleChangeEndsTheLine(closer: LineCloser) async throws {
+        let host = try await ConnectedHost.start()
+        await host.arbiter.setWordLineHandler { open in
+            while await open.line.next() != nil {}
+        }
+        let phone = await ClientQuicTransport(clientStaticKey: host.client.clientStaticKey)
+        let line = try await phone.openWordLine(
+            endpoint: phone.quicEndpoint(host: "127.0.0.1", port: host.policyHost.relayPort),
+            hostPublicKey: host.policyHost.hostKey.publicKey,
+            timeoutSeconds: 5
+        )
+        try await host.readStatusAndCheckPeers()
+        #expect(await host.arbiter.wordLines.open != nil)
+        switch closer {
+        case .deniedPeer:
+            await host.driver.scriptWhois(peer(tags: ["tag:guest"]), for: peerAddress)
+            try await host.readStatusAndCheckPeers()
+        case .unprovenPeer:
+            await host.makePeer(.failedLookup)
+            for _ in 1 ... 15 {
+                #expect(await host.arbiter.wordLines.open != nil)
+                try await host.readStatusAndCheckPeers()
+            }
+        case .newRule:
+            await host.arbiter.setTailscalePeerPolicy(nil)
+        case .newSigner:
+            await host.arbiter.setTailnetPeerVerifier(nil)
+        }
+        #expect(await line.next() == nil)
+        #expect(await host.arbiter.wordLines.open == nil)
+        await host.tearDown()
+    }
 }
 
 private struct ConnectedHost {

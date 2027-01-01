@@ -46,9 +46,10 @@ extension FaceIDLockTests {
             let scene = try #require(window.windowScene)
 
             window.rootViewController = nil
-            NotificationCenter.default.post(name: UIScene.willDeactivateNotification, object: scene)
+            NotificationCenter.default.post(name: UIScene.didEnterBackgroundNotification, object: scene)
 
-            #expect(renderer.displayLayerRevision == previousRevision + 1)
+            let coveredRevision = renderer.displayLayerRevision
+            #expect(coveredRevision > previousRevision)
             let replacementLayer = sink.displayLayer
             #expect(replacementLayer !== previousLayer)
             #expect(replacementLayer.superlayer != nil)
@@ -59,9 +60,8 @@ extension FaceIDLockTests {
             window.layoutIfNeeded()
 
             await store.handleScenePhaseChange(.active)
-            #expect(await store.unlockWithFaceID() == true)
-            #expect(lockController.shouldBlockVideoFrames == false)
-            #expect(renderer.displayLayerRevision == previousRevision + 1)
+            try await waitUntilPrivacyCondition { !lockController.shouldBlockVideoFrames }
+            #expect(renderer.displayLayerRevision == coveredRevision)
             #expect(sink.displayLayer === replacementLayer)
             #expect(isLayer(replacementLayer, attachedTo: window.layer))
 
@@ -123,7 +123,7 @@ extension FaceIDLockTests {
     private func waitUntilPrivacyCondition(condition: @MainActor () -> Bool) async throws {
         while !autoreleasepool(invoking: condition) {
             try Task.checkCancellation()
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 }

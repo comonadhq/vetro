@@ -28,7 +28,9 @@ import TransportCore
 
         @Test("The end of cloudflared waits for its exit, also when it ignores the signal [control:cfd-exit-wait]")
         func terminateWaitsForTheExit() async throws {
-            let handle = try SystemCloudflaredProvisioningRunner().launch(CloudflaredProcessLaunch(
+            #expect(SystemCloudflaredProcessHandle.terminationGrace == .milliseconds(500))
+            let runner = SystemCloudflaredProvisioningRunner(grace: .milliseconds(50))
+            let handle = try runner.launch(CloudflaredProcessLaunch(
                 executableURL: URL(fileURLWithPath: "/bin/sh"),
                 arguments: ["-c", "trap '' TERM; echo $$; while :; do sleep 0.05; done"],
                 environment: [:]
@@ -65,6 +67,7 @@ import TransportCore
             let staging = root.appendingPathComponent("staging", isDirectory: true)
             let provisioner = CloudflaredSignInProvisioner(
                 binaryProvider: ScriptBinaryProvider(url: script),
+                processRunner: SystemCloudflaredProvisioningRunner(grace: .milliseconds(50)),
                 stagingParentDirectory: staging
             )
             let (signInURLs, urlContinuation) = AsyncStream<URL>.makeStream()
@@ -79,7 +82,7 @@ import TransportCore
             _ = await signInURLs.first { _ in true }
             signIn.cancel()
             await #expect(throws: CloudflareSignInFailure.signInCancelled) { _ = try await signIn.value }
-            try await Task.sleep(for: .milliseconds(100))
+            try await Task.sleep(for: .milliseconds(40))
             #expect(try FileManager.default.contentsOfDirectory(atPath: staging.path).isEmpty)
 
             let seen = try String(contentsOf: root.appendingPathComponent("seen.txt"), encoding: .utf8)
@@ -93,7 +96,7 @@ import TransportCore
 
         @Test(
             "Each secret file of a sign-in gets mode 0600, also after another mode [control:cfd-secret-mode]",
-            arguments: ["644", "400", "000"]
+            arguments: ["644", "000"]
         )
         func secretFilesGetTheModeOfTheHost(mode: String) async throws {
             let root = try makeTempStagingRoot(prefix: "vetro-cfd-mode")

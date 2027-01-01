@@ -379,8 +379,7 @@ private func phone(
         features: hostFeatures,
         productivityConfig: ClientProductivityConfiguration(
             dictationBackend: FakeDictationBackend(),
-            voiceCapture: voice,
-            microphoneBadge: voice
+            callMicrophone: CallMicrophone(capture: voice, badge: voice)
         )
     )
 }

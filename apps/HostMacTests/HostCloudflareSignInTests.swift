@@ -5,7 +5,6 @@ import CryptoNoise
 import Foundation
 import InputEngine
 import NetworkAdapters
-import SwiftUI
 import Synchronization
 import Testing
 import TransportCore
@@ -236,22 +235,6 @@ struct HostCloudflareSignInTests {
             Issue.record("expected restored running signInState on relaunch")
         }
     }
-
-    @Test("A signed-out Cloudflare card shows Sign in to Cloudflare")
-    func signedOutCardShowsSignInToCloudflare() throws {
-        let controller = try makeSignInController(
-            runner: StubHostCloudflaredRunner(stderrLines: []),
-            configStore: HostCloudflareConfigStore(backend: RecordingCFKeychainBackend()),
-            provisioner: StubCloudflaredSignInProvisioner(signInURL: nil, result: .failure(.signInCancelled))
-        )
-
-        let signedOutText = try visibleText(
-            of: VStack(spacing: 8) { HostCloudflareSectionView(controller: controller) }.frame(width: 640),
-            expecting: ["Sign in to Cloudflare"]
-        )
-
-        #expect(signedOutText.contains("Sign in to Cloudflare"))
-    }
 }
 
 extension HostCloudflareSignInTests {
@@ -364,6 +347,7 @@ extension HostCloudflareSignInTests {
             captureSource: StubDisplayCaptureSource(
                 displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)]
             ),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
@@ -418,13 +402,7 @@ extension HostCloudflareSignInTests {
         #expect(provisioner.callCount == 1)
 
         await controller.stopCloudflareTunnel()
-        let stoppedText = try visibleText(
-            of: VStack(spacing: 8) { HostCloudflareSectionView(controller: controller) }.frame(width: 640),
-            expecting: ["Start Tunnel", "Sign Out"]
-        )
-        #expect(stoppedText.contains("Start Tunnel"))
-        #expect(stoppedText.contains("Sign Out"))
-        #expect(stoppedText.lacks("Sign in to Cloudflare"))
+        #expect(controller.hasSavedLocalCloudflareTunnel)
 
         await controller.startSavedCloudflareTunnel(loopbackPort: 0)
         #expect(provisioner.callCount == 1)

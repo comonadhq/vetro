@@ -50,6 +50,17 @@ enum FailoverStatus: Equatable, Sendable {
     case waitingForNetwork(hostName: String)
     case exhausted
 
+    static let stillLooking: LocalizedStringResource = "Still looking. Your windows on the Mac stay open."
+
+    var tries: (cycle: Int, maxCycles: Int)? {
+        switch self {
+        case let .reconnecting(_, _, cycle, maxCycles), let .reconnectingAfterHostUpdate(_, _, cycle, maxCycles):
+            (cycle, maxCycles)
+        case .idle, .waitingForNetwork, .exhausted:
+            nil
+        }
+    }
+
     var isReconnecting: Bool {
         switch self {
         case .reconnecting, .reconnectingAfterHostUpdate:
@@ -92,10 +103,10 @@ enum FailoverStatus: Equatable, Sendable {
         switch self {
         case .idle, .exhausted:
             ""
-        case let .reconnecting(_, _, cycle, maxCycles):
-            "Attempt \(cycle) of \(maxCycles)"
-        case let .reconnectingAfterHostUpdate(_, _, cycle, maxCycles):
-            "Waiting for Mac to restart (attempt \(cycle) of \(maxCycles))"
+        case .reconnecting:
+            Self.stillLooking
+        case .reconnectingAfterHostUpdate:
+            "Vetro restarts on the Mac. This can take a minute."
         case let .waitingForNetwork(hostName):
             "Vetro connects to \(hostName) again when the network returns."
         }

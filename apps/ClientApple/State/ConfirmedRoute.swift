@@ -6,11 +6,24 @@ struct MacProbe {
     var answer = MacAnswer.missed(.noAnswer)
     var isLocal = false
     var reachable: TransportRoute?
+    var latencyMs: Int?
+    var results: [RouteDiagnosticResult] = []
 
     mutating func record(_ result: RouteDiagnosticResult) {
+        results.append(result)
         answer = .best(answer, MacAnswer(result.status))
         isLocal = answer == .awake && result.route.isLocalNetwork
         reachable = result.status.isReachable ? result.route : nil
+        latencyMs = if case let .reachable(latency) = result.status { latency } else { nil }
+    }
+}
+
+extension MacProbe {
+    init(_ results: [RouteDiagnosticResult]) {
+        self.init()
+        for result in results where answer != .awake {
+            record(result)
+        }
     }
 }
 

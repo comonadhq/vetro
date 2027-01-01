@@ -55,7 +55,7 @@ struct HostSharingStopTests {
         observer.activate(bundleID: Self.laterFront)
         try await harness.send(.setAudioEnabled(false))
         try await harness.send(.setAudioEnabled(true))
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(40))
         try await harness.send(.ping(timestampMs: 1))
         try await harness.awaitPong(timestampMs: 1)
 

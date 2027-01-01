@@ -47,8 +47,8 @@ struct HostPairingApprovalTests {
             shortAuthenticationString: "731905"
         )
         host.activePairingOffer = try PairDeviceFixture.approval.makeOffer(mode: .manualDetails)
-        let approvals = ["Pair Field Tablet through Quick Tunnel?", "Match code 482913?", "Deny"]
-        let ofTheSheet = ["Approve only if your device shows 731905.", "A device waits for your answer."]
+        let approvals = ["Pair Field Tablet through Quick Tunnel?", "Does your phone show 482913?", "Yes, Pair It"]
+        let ofTheSheet = ["Approve only if your device shows 731905.", "Your phone waits for your answer."]
 
         let text = try surface.text(of: host, expecting: surface == .menuBar ? approvals : approvals + ofTheSheet)
 
@@ -58,21 +58,22 @@ struct HostPairingApprovalTests {
         if surface == .pairDeviceSheet {
             #expect(ofTheSheet.allSatisfy { text.contains($0) }, "\(text)")
             #expect(!text.description.contains(/\bSAS\b/))
-            #expect(text.lacks("Mac Key"))
-            #expect(text.lacks("One-Time Key"))
+            #expect(text.lacks("Pairing Link"))
+            #expect(text.lacks("Type It Instead"))
+            #expect(text.lacks("Back to the Code"))
         }
     }
 
-    @Test("Before a device uses the code, the sheet shows both keys")
-    func unusedCodeShowsBothKeys() throws {
+    @Test("Before a device uses the code, the sheet offers the link and each value")
+    func unusedCodeOffersTheLink() throws {
         let host = makeRemoteSetupHost(hostTailnet: nil)
         host.isHosting = true
         host.listeningPort = 47800
         host.sharing.devices = .loaded(count: 0)
         host.activePairingOffer = try PairDeviceFixture.manualDetails.makeOffer(mode: .manualDetails)
-        let text = try visibleText(of: PairDeviceSheet(controller: host), expecting: ["Mac Key", "One-Time Key"])
-        #expect(text.contains("Mac Key"))
-        #expect(text.contains("One-Time Key"))
+        let words = ["Copy Pairing Link", "Type It Instead"]
+        let text = try visibleText(of: PairDeviceSheet(controller: host), expecting: words)
+        #expect(words.allSatisfy { text.contains($0) }, "\(text)")
     }
 
     @Test("A click on an old manual code row leaves the newer code pending")
@@ -108,10 +109,10 @@ struct HostPairingApprovalTests {
         try await waitUntilMain { controller.pendingPairingApprovals.contains { $0 != oldRow } }
         let newRow = try #require(controller.pendingPairingApprovals.first)
 
-        controller.resolve(oldRow, approved: true)
+        #expect(controller.approvePairing(oldRow, by: DesktopHand(.hardware)))
 
         #expect(controller.pendingPairingApprovals == [newRow])
-        controller.resolve(newRow, approved: false)
+        controller.denyPairing(newRow)
         _ = await newAttempt.result
         await oldClient.close()
         await newClient.close()
@@ -155,7 +156,7 @@ struct HostPairingApprovalTests {
 
         #expect(await controller.cloudflaredSupervisor?.quickTunnelExpiresAtUnixSeconds == 1_800_000_150)
         #expect(controller.pendingPairingApprovals == [question])
-        controller.resolve(question, approved: false)
+        controller.denyPairing(question)
         _ = await attempt.result
         await client.close()
         await controller.stopHosting()
@@ -197,10 +198,10 @@ struct HostPairingApprovalTests {
         try await waitUntilMain { controller.pendingPairingApprovals.contains { $0 != oldRow } }
         let newRow = try #require(controller.pendingPairingApprovals.first)
 
-        controller.resolve(oldRow, approved: true)
+        #expect(controller.approvePairing(oldRow, by: DesktopHand(.hardware)))
 
         #expect(controller.pendingPairingApprovals == [newRow])
-        controller.resolve(newRow, approved: false)
+        controller.denyPairing(newRow)
         _ = await newAttempt.result
         await oldClient.close()
         await newClient.close()

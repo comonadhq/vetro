@@ -195,7 +195,7 @@ func tailscalePolicyStatusSummary(
 ) -> String {
     guard let policy = state.activePolicy else {
         if isSyncPending {
-            return "Active: Your account only. Updating policy..."
+            return "Active: Your account only. Updating policy…"
         }
         switch state.mode {
         case .allowedLogins:
@@ -215,7 +215,7 @@ func tailscalePolicyStatusSummary(
     case let .allowedLogins(logins):
         let list = logins.sorted().joined(separator: ", ")
         if isSyncPending {
-            return "Active: Allowed logins (\(list)). Updating policy..."
+            return "Active: Allowed logins (\(list)). Updating policy…"
         }
         if state.mode == .allowedLogins, draftEntries == logins {
             return "Active: Allowed logins (\(list))."
@@ -224,7 +224,7 @@ func tailscalePolicyStatusSummary(
     case let .allowedTags(tags):
         let list = tags.sorted().joined(separator: ", ")
         if isSyncPending {
-            return "Active: Allowed tags (\(list)). Updating policy..."
+            return "Active: Allowed tags (\(list)). Updating policy…"
         }
         if state.mode == .allowedTags, draftEntries == tags {
             return "Active: Allowed tags (\(list))."

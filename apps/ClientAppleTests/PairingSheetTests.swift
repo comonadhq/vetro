@@ -47,7 +47,7 @@ struct PairingSheetTests {
         _ = try? await store.pairWithQRURI(ClientTailnetJoinTests.pairingURI(version: PairingPayload.currentVersion))
         #expect(store.pendingTailnetPairing != nil)
 
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+        try await TestWindowLease.withWindow(frame: .phoneWindow, animationSpeed: 10) { window in
             window.rootViewController = UIHostingController(rootView: WorkspaceRootView(store: store))
             window.makeKeyAndVisible()
             store.pairingEntry = PairingEntry()
@@ -63,7 +63,7 @@ struct PairingSheetTests {
         await store.disconnect(reason: "test complete")
     }
 
-    @Test("The reason of a failure shows above the Tailscale sign-in [control:client-pair-reason-shows]")
+    @Test("The scanner adds no problem to a code that waits for Tailscale [control:client-pair-reason-shows]")
     func reasonShowsAboveTheSignIn() async throws {
         let store = try join.makeJoinStore(
             driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
@@ -80,17 +80,112 @@ struct PairingSheetTests {
         attempt.start(.manual(ManualPairingInput()), in: store) { _ in }
         try await waitForClientCondition { !attempt.isRunning }
         let typed = try #require(attempt.errorMessage)
-        let unreached = ClientPairingError.unreached.userMessage
 
-        let sheet = PairingSheetView(store: store, startPage: .manual, attempt: attempt) { _ in }
-        let text = try await recognizeRenderedLines(in: sheet).map(\.text).joined(separator: " ")
-        #expect(text.contains(String(localized: typed)))
-        #expect(text.localizedCaseInsensitiveContains("Sign in to your tailnet"))
-        #expect(attempt.notice(on: .scanner, waiting: store.pendingTailnetPairing) == unreached)
+        #expect(attempt.notice(on: .scanner, isWaitingForTailscale: true) == nil)
+        #expect(attempt.notice(on: .manual, isWaitingForTailscale: true) == .failure(typed))
 
         attempt.changePage()
-        #expect(attempt.notice(on: .manual, waiting: store.pendingTailnetPairing) == unreached)
-        #expect(attempt.notice(on: .manual, waiting: nil) == nil)
+        #expect(attempt.notice(on: .manual, isWaitingForTailscale: true) == nil)
+    }
+
+    @Test("A sign-in that took longer than the code ends with good news [control:client-pair-signed-in]")
+    func lateSignInIsNoFailure() throws {
+        let store = try join.makeJoinStore(
+            driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
+            billing: nil,
+            tailnetSettings: makeIsolatedTailnetSettings()
+        )
+        var pending = try PendingTailnetPairing(
+            uri: "vetro://pair?old",
+            hostPublicKeyHex: "aa",
+            hostName: "Studio Mac",
+            route: TailnetRoute(magicDNSName: "studio.tail1a2b3.ts.net"),
+            signerLoginName: nil,
+            expiresAtUnixSeconds: 0,
+            deniedNodeLoginName: nil
+        )
+        let news = pending.newCodeNotice
+        #expect(news == .progress("Signed in. Now scan the new code on your Mac."))
+        pending.isPasted = true
+        #expect(pending.newCodeNotice == .progress("Signed in. Now copy the new pairing link on your Mac."))
+        let attempt = PairingAttempt()
+        attempt.askForNewCode(after: "vetro://pair?old", because: news)
+        #expect(attempt.notice == news)
+        #expect(attempt.errorMessage == nil)
+        #expect(attempt.scan == .looking)
+        attempt.scanned("vetro://pair?old", in: store) { _ in }
+        #expect(!attempt.isRunning)
+    }
+
+    @Test("A pasted link that waits for Tailscale shows the digits [control:client-pair-paste-waits]", arguments: [
+        true, false
+    ])
+    func waitingLinkShowsTheDigits(isPasted: Bool) async throws {
+        let (away, answering) = (
+            CodeWatchingTransport(failure: .connectionFailed("timed out")), CodeWatchingTransport()
+        )
+        let isSignedIn = AtomicBox(false)
+        let store = try join.makeJoinStore(
+            driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
+            billing: nil,
+            tailnetSettings: makeIsolatedTailnetSettings(),
+            transportFactory: { _ in isSignedIn.get() ? answering : away }
+        )
+        await store.startDiscoveryAndLoad()
+        await store.handleScenePhaseChange(.active)
+        let link = try ClientTailnetJoinTests.pairingURI(version: PairingPayload.currentVersion)
+        _ = try? await store.pairWithQRURI(link, isPasted: isPasted)
+        #expect(store.pendingTailnetPairing?.isPasted == isPasted)
+
+        isSignedIn.set(true)
+        try await TestWindowLease.withWindow(frame: .phoneWindow, animationSpeed: 10) { window in
+            window.rootViewController = UIHostingController(rootView: WorkspaceRootView(store: store))
+            window.makeKeyAndVisible()
+            store.pairingEntry = PairingEntry()
+            try await waitForClientCondition { window.rootViewController?.presentedViewController != nil }
+            await store.signInToTailnet(deviceName: "iPhone 18 Pro")
+            try await waitForClientCondition(timeout: .seconds(8), label: "the second try") {
+                await !answering.gaveCode.isEmpty
+            }
+        }
+        #expect(await answering.gaveCode == [isPasted])
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("With no local network, a code still offers Tailscale [control:client-pair-network-tailscale]")
+    func refusedNetworkStillOffersTailscale() async throws {
+        let script = NearbyScript()
+        let store = try join.makeJoinStore(
+            driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
+            billing: nil,
+            tailnetSettings: makeIsolatedTailnetSettings(),
+            transport: RecordingRouteTransport(failHosts: ["192.168.1.20": .connectionFailed("NWError 65")])
+        )
+        store.nearby.events = script.events
+        store.nearby.beat = .milliseconds(10)
+        store.askForLocalNetwork()
+        try await waitForClientCondition(label: "the search") { script.count == 1 }
+        script.send(.access(isAllowed: false))
+        try await waitForClientCondition(label: "the refusal") { store.nearby.access == .refused }
+
+        let code = try ClientTailnetJoinTests.pairingURI(version: PairingPayload.currentVersion)
+        await #expect(throws: ClientPairingError.localNetworkOff) { try await store.pairWithQRURI(code) }
+        #expect(store.pendingTailnetPairing != nil)
+        let attempt = PairingAttempt()
+        attempt.askForNewCode(after: "vetro://pair?old", because: .localNetworkOff)
+        #expect(attempt.notice(on: .scanner, isWaitingForTailscale: true) == .localNetworkOff)
+
+        let payload = try QRScannerAdapter.parseQRURI(code, nowUnixSeconds: 1500)
+        let tailscaleOnly = try PairingPayload(
+            hostPublicKey: payload.hostPublicKey,
+            preSharedKey: payload.preSharedKey,
+            expiresAtUnixSeconds: 2000,
+            endpoints: [studioTailnetEndpoint],
+            hostName: "Studio Mac"
+        )
+        let named = ClientPairingError.unreached.named(for: .qr(tailscaleOnly), with: .refused)
+        #expect(named == .unreached)
+        #expect(ClientPairingError.unreached.named(for: .qr(payload), with: .refused) == .localNetworkOff)
     }
 
     @Test("The camera sends nothing while a code waits for Tailscale [control:client-pair-waiting-camera]")
@@ -136,7 +231,7 @@ struct PairingSheetTests {
         _ = try? await store.pairWithQRURI(ClientTailnetJoinTests.pairingURI(version: PairingPayload.currentVersion))
         #expect(store.pendingTailnetPairing != nil)
 
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+        try await TestWindowLease.withWindow(frame: .phoneWindow, animationSpeed: 10) { window in
             window.rootViewController = UIHostingController(rootView: WorkspaceRootView(store: store))
             window.makeKeyAndVisible()
             store.pairingEntry = PairingEntry()
@@ -165,7 +260,7 @@ struct PairingSheetTests {
             payload: QRScannerAdapter.parseQRURI(uri, nowUnixSeconds: 1500)
         )
 
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+        try await TestWindowLease.withWindow(frame: .phoneWindow, animationSpeed: 10) { window in
             let root = UIHostingController(rootView: WorkspaceRootView(store: store))
             window.rootViewController = root
             window.makeKeyAndVisible()
@@ -179,7 +274,7 @@ struct PairingSheetTests {
             try await waitForClientCondition(label: "no scanner") { root.presentedViewController == nil }
             await transport.release()
             #expect(await store.faceIDLockController.unlockSession())
-            try await Task.sleep(for: .milliseconds(500))
+            try await Task.sleep(for: .milliseconds(150))
             #expect(root.presentedViewController == nil)
             #expect(store.pairingEntry == nil)
             #expect(await transport.connectCount == 0)

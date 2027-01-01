@@ -177,7 +177,8 @@ struct HostBiometricUnlockKeychainEraseTests {
         #expect(clearedPresentation.isWarning == false)
         #expect(clearedPresentation.showsRetryEraseAction == false)
         #expect(clearedPresentation.noticeMessage == nil)
-        #expect(clearedPresentation.subtitle == "Off. This Mac stores no login password.")
+        #expect(clearedPresentation.subtitle.hasPrefix("Off. "))
+        #expect(clearedPresentation.subtitle.hasSuffix("This Mac stores no login password."))
     }
 
     @Test("refreshConfiguredState and enableRemoteUnlock enforce pending-erase cleanup before re-enabling")

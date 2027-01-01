@@ -4,6 +4,7 @@ import Foundation
 struct ClientDevices {
     var simulator = SimulatorState.notInFront
     var pictureTool: PictureTool?
+    var offersPencil = false
     var gamepad = ClientGamepad()
     var microphone = ClientMicrophone()
 }
@@ -16,6 +17,7 @@ struct DeviceTouches {
     var pencil = PencilTouches()
     var gamepad = GamepadTouches()
     var hasOfferedController = false
+    var hasOfferedPencil = false
     var holdSign = HoldSign()
 
     var holdsTheButton: Bool {

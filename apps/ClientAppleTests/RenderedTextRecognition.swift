@@ -5,6 +5,7 @@ import Vision
 
 struct RecognizedLine: Equatable {
     let text: String
+    let midX: CGFloat
     let midYFromTop: CGFloat
     let height: CGFloat
 }
@@ -37,7 +38,7 @@ func recognizeRenderedLines(
             while !ready(), clock.now < deadline {
                 try Task.checkCancellation()
                 await Task.yield()
-                try await Task.sleep(for: .milliseconds(10))
+                try await Task.sleep(for: .milliseconds(2))
             }
             window.layoutIfNeeded()
             CATransaction.flush()
@@ -75,7 +76,8 @@ private func recognizedLines(in image: UIImage) throws -> [RecognizedLine] {
             return nil
         }
         return RecognizedLine(
-            text: text,
+            text: text.replacing("'", with: "’"),
+            midX: observation.boundingBox.midX,
             midYFromTop: 1 - observation.boundingBox.midY,
             height: observation.boundingBox.height
         )

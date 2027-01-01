@@ -10,6 +10,10 @@ import TransportCore
 import UIKit
 @testable import VetroClient
 
+extension CGRect {
+    static let phoneWindow = CGRect(x: 0, y: 0, width: 402, height: 874)
+}
+
 @MainActor
 enum TestWindowLease {
     private static var locked = false
@@ -17,6 +21,7 @@ enum TestWindowLease {
 
     static func withWindow<T>(
         frame: CGRect,
+        animationSpeed: Float = 1,
         _ body: @MainActor (UIWindow) async throws -> T
     ) async throws -> T {
         if locked {
@@ -37,6 +42,7 @@ enum TestWindowLease {
         )
         let window = UIWindow(windowScene: scene)
         window.frame = frame
+        window.layer.speed = animationSpeed
         defer {
             window.rootViewController = nil
             window.isHidden = true

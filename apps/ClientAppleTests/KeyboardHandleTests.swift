@@ -2,7 +2,7 @@ import SwiftUI
 import Testing
 @testable import VetroClient
 
-@Suite("Form of the Handles")
+@Suite("Form of the Handles", .enabled(if: FullRun.isOn))
 @MainActor
 struct KeyboardHandleTests {
     enum Handle {

@@ -9,24 +9,6 @@ import Synchronization
 @MainActor
 @Observable
 final class DesktopTalk {
-    enum Notice: Equatable {
-        case approveByHand
-        case question(FollowUp.Question)
-        case missed(String)
-        case unavailable
-        case notByHand
-
-        var text: String {
-            switch self {
-            case .approveByHand: "A voice cannot approve. Click the copper button or press ⌃⇧↩."
-            case let .question(question): question.text
-            case let .missed(reason): reason
-            case .unavailable: "Bring a window to the front that Vetro can use."
-            case .notByHand: "Another program sent that click. Use the mouse, the trackpad or the keyboard of this Mac."
-            }
-        }
-    }
-
     struct Planned: Equatable {
         let words: String
         var capability: Capability?
@@ -52,18 +34,6 @@ final class DesktopTalk {
     struct Probe: Equatable {
         let words: String
         let isExact: Bool
-    }
-
-    enum WatchLearnOrigin: Equatable {
-        case typed
-        case voice(verified: Bool, trusted: Bool)
-
-        func permits(voiceprintEnabled: Bool) -> Bool {
-            switch self {
-            case .typed: true
-            case let .voice(verified, trusted): trusted && (!voiceprintEnabled || verified)
-            }
-        }
     }
 
     struct SuppressedEcho: Equatable {
@@ -112,7 +82,9 @@ final class DesktopTalk {
         var isResolved = false
     }
 
-    static let longestQuiet = Duration.seconds(45)
+    static let longestQuiet = VoiceTiming.longestQuiet
+    static let longestSilence = Duration.seconds(15)
+    static let longestFinish = VoiceTiming.longestFinish
     static let rest = Duration.milliseconds(700)
     static let speechUntrustedTail = Duration.milliseconds(3100)
 
@@ -120,9 +92,12 @@ final class DesktopTalk {
     let recorder = DesktopSkillRecorder()
     var conversation = Conversation() { didSet { forgetLater() } }
     var undo = UndoLedger()
-    private(set) var undoTargets: [UndoTarget] = []
+    private var undoSteps: [UndoStep] = []
+    private var step = 0
+    var undoTargets: [UndoTarget] { undoSteps.map(\.target) }
     @ObservationIgnored let textEditCounter = TextEditEpoch()
     @ObservationIgnored var textEditMonitor: Any?
+    @ObservationIgnored var otherApps = OtherAppInput.real
     var recentSpeech: SpeechEchoFilter.RecentSpeech?
     var lastSpeechEndedAt: ContinuousClock.Instant?
     var heardDuringSpeech = false
@@ -137,10 +112,24 @@ final class DesktopTalk {
     var doubleEscape = DoubleEscapeGuard()
     var quietLimit = Conversation.longestPause
     var isOn = false
+    @ObservationIgnored private var wish = UUID()
+    @ObservationIgnored var earFront: FrontApp?
+    var prompt = MicrophonePrompt.none
+    var hasListened = false
+    var closingSince: ContinuousClock.Instant?
+    var longestDictation = Duration.seconds(120)
     var isSpoken = false
     var isFromVoice = false
     var isSpeakerVerified = false
     var isTrusted = false
+    private(set) var phone: String?
+    var hasPhoneMicrophone = false
+    @ObservationIgnored private var tellPhone: (@MainActor (MacEar.End) -> Void)?
+    var isHeardByPhone = false
+    var isPhoneRequest = false
+    var phoneDraft = PhoneDraft.none
+    var phoneMemory = PhoneMemory()
+    var handWords: Set<String> = []
     var isUndoing = false
     var pendingUndoCommit = false
     var halts = 0
@@ -161,7 +150,7 @@ final class DesktopTalk {
     var lastHeard = ContinuousClock.now
     var changedAt = ContinuousClock.now
     private(set) var apps = AppNames.none
-    private var namesReadAt: ContinuousClock.Instant?
+    @ObservationIgnored var namesReadAt: ContinuousClock.Instant?
     @ObservationIgnored var loop: Task<Void, Never>?
     @ObservationIgnored private var idle: Task<Void, Never>?
     @ObservationIgnored private var securityWatch: Task<Void, Never>?
@@ -174,6 +163,29 @@ final class DesktopTalk {
     @ObservationIgnored var fileSearch: HostFileSearchPort = .live
     @ObservationIgnored var finderSelection: HostFinderSelectionPort = .live
 
+    func makeWish() -> @MainActor () -> Bool {
+        let mine = UUID()
+        wish = mine
+        return { [weak self] in self?.wish == mine }
+    }
+
+    func dropWish() { wish = UUID() }
+
+    func hearPhone(_ name: String, telling end: @escaping @MainActor (MacEar.End) -> Void = { _ in }) {
+        (phone, tellPhone, isHeardByPhone, hasPhoneMicrophone) = (name, end, true, true)
+    }
+
+    func noteSpeech(isTrusted: Bool, isByPhone: Bool) {
+        if !isTrusted { self.isTrusted = false }
+        if isByPhone { isHeardByPhone = true }
+    }
+
+    func leavePhone(telling end: MacEar.End = .stopped) {
+        let tell = tellPhone
+        (phone, tellPhone, hasPhoneMicrophone) = (nil, nil, false)
+        tell?(end)
+    }
+
     func clearGrounding() {
         groundingTask?.cancel()
         groundingTask = nil
@@ -182,9 +194,9 @@ final class DesktopTalk {
 
     func watchSecurityBoundaries(on mac: HostSessionController) {
         guard securityWatch == nil, !undo.isEmpty || !conversation.turns.isEmpty else { return }
-        securityWatch = Task { [weak self, weak mac] in
+        securityWatch = Task { [weak self, weak mac, waits = mac.ask.services.desktop.waits] in
             defer { self?.securityWatch = nil }
-            while await (try? Task.sleep(for: .milliseconds(150))) != nil {
+            while await (try? waits.watch(.milliseconds(150))) != nil {
                 guard !Task.isCancelled, let self, let mac else { return }
                 if self.undo.isEmpty, self.conversation.turns.isEmpty { return }
                 if !mac.ask.isOn || mac.activeSessionID != nil || mac.currentInputBlock != nil {
@@ -197,9 +209,9 @@ final class DesktopTalk {
 
     func recordUndoEntry(_ entry: UndoLedger.Entry, target: UndoTarget, on mac: HostSessionController) {
         undo.record(entry)
-        undoTargets.append(target)
-        if undoTargets.count > UndoLedger.maximum {
-            undoTargets.removeFirst(undoTargets.count - UndoLedger.maximum)
+        undoSteps.append(UndoStep(target: target, turn: openTurn, step: step))
+        if undoSteps.count > UndoLedger.maximum {
+            undoSteps.removeFirst(undoSteps.count - UndoLedger.maximum)
         }
         syncTextEditMonitor()
         watchSecurityBoundaries(on: mac)
@@ -220,19 +232,22 @@ final class DesktopTalk {
     func commitUndoEntry() {
         pendingUndoCommit = false
         _ = undo.commitUndo()
-        if !undoTargets.isEmpty { undoTargets.removeLast() }
+        if let taken = undoSteps.popLast(), taken.turn != nil, taken.step == step { step -= 1 }
         syncTextEditMonitor()
     }
 
     func discardUndoEntry() {
-        commitUndoEntry()
+        pendingUndoCommit = false
+        _ = undo.commitUndo()
+        _ = undoSteps.popLast()
+        syncTextEditMonitor()
     }
 
     func clearUndoHistory() {
         pendingUndoCommit = false
         isUndoing = false
         undo.clear()
-        undoTargets.removeAll()
+        undoSteps.removeAll()
         syncTextEditMonitor()
         if conversation.turns.isEmpty {
             securityWatch?.cancel()
@@ -244,8 +259,19 @@ final class DesktopTalk {
         changedAt.duration(to: now) >= Self.rest
     }
 
+    func hear(_ spoken: String) {
+        heard = spoken
+        lastHeard = .now
+        if notice == .sayAgain { notice = nil }
+    }
+
+    func forgetPicture() {
+        if notice == .noPicture { notice = nil }
+    }
+
     var hasNews: Bool {
-        isOn || notice != nil || conversation.turns.count > 1 || conversation.turns.last?.understood != nil
+        isOn || notice != nil || undoableTurn != nil || conversation.turns.count > 1
+            || conversation.turns.last?.understood != nil
     }
 
     func refreshNames(from running: [OpenAppProcess]) async {
@@ -296,7 +322,7 @@ final class DesktopTalk {
         pendingFileChoices = []
         pendingFileChoicesComplete = true
         guideRequested = false
-        notice = nil
+        if notice?.isAboutVoice != true { notice = nil }
         clearUndoHistory()
         recentSpeech = nil
         lastSpeechEndedAt = nil
@@ -309,6 +335,49 @@ final class DesktopTalk {
         guard let page = URL(string: "https://example.org"),
               let app = NSWorkspace.shared.urlForApplication(toOpen: page) else { return nil }
         return app.deletingPathExtension().lastPathComponent
+    }
+}
+
+extension DesktopTalk {
+    enum WatchLearnOrigin: Equatable {
+        case typed(trusted: Bool)
+        case phone
+        case voice(verified: Bool, trusted: Bool)
+
+        func permits(voiceprintEnabled: Bool) -> Bool {
+            switch self {
+            case let .typed(trusted): trusted
+            case .phone: false
+            case let .voice(verified, trusted): trusted && (!voiceprintEnabled || verified)
+            }
+        }
+    }
+}
+
+extension DesktopTalk {
+    private struct UndoStep {
+        let target: UndoTarget
+        let turn: Conversation.Turn.ID?
+        let step: Int
+    }
+
+    var undoableTurn: Conversation.Turn.ID? {
+        guard !undo.isEmpty, let last = conversation.turns.last, last.result == .done,
+              let latest = undoSteps.last, latest.turn == last.id, latest.step == step else { return nil }
+        return last.id
+    }
+
+    private var openTurn: Conversation.Turn.ID? {
+        conversation.turns.last.flatMap { $0.result == nil ? $0.id : nil }
+    }
+
+    func beginStep() {
+        forgetPicture()
+        if openTurn != nil { step += 1 }
+    }
+
+    func repeatStep() {
+        if openTurn != nil { step -= 1 }
     }
 }
 
@@ -334,16 +403,9 @@ extension DesktopTalk {
         }
         guard textEditMonitor == nil else { return }
         let counter = textEditCounter
-        textEditMonitor = NSEvent.addGlobalMonitorForEvents(
-            matching: [.keyDown, .leftMouseDown, .rightMouseDown]
-        ) { event in
-            if event.type == .keyDown {
-                let mods = event.modifierFlags.intersection([.control, .option, .command, .shift])
-                let isVetroKey = event.keyCode == 53
-                    || (mods == [.control, .option] && event.keyCode == 6)
-                    || (mods == [.control, .shift] && [9, 36, 49].contains(event.keyCode))
-                if isVetroKey { return }
-            }
+        textEditMonitor = otherApps.watch([.keyDown, .leftMouseDown, .rightMouseDown]) { event in
+            if event.type == .keyDown,
+               event.keyCode == 53 || DesktopShortcut.isAskKey(event.keyCode, with: event.modifierFlags) { return }
             counter.bump()
         }
     }
@@ -370,6 +432,9 @@ struct DesktopHand {
         case hardware, assistive, program
     }
 
+    static let refusal = "Vetro refused a click that a program sent."
+    static let eventLife: TimeInterval = 2
+
     let source: Source
 
     init(_ source: Source) {
@@ -377,13 +442,17 @@ struct DesktopHand {
     }
 
     @MainActor
-    init(event: NSEvent? = NSApp.currentEvent) {
-        let pointer: Set<NSEvent.EventType> = [.leftMouseDown, .leftMouseUp, .keyDown, .keyUp]
-        guard let event, pointer.contains(event.type), let raw = event.cgEvent else {
-            let space = NSWorkspace.shared
-            source = space.isVoiceOverEnabled || space.isSwitchControlEnabled ? .assistive : .program
-            return
-        }
-        source = raw.getIntegerValueField(.eventSourceUnixProcessID) == 0 ? .hardware : .program
+    init(event: NSEvent? = NSApp.currentEvent, now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        let space = NSWorkspace.shared
+        source = Self.sender(
+            of: event, now: now, hasAssistant: space.isVoiceOverEnabled || space.isSwitchControlEnabled
+        )
+    }
+
+    static func sender(of event: NSEvent?, now: TimeInterval, hasAssistant: Bool) -> Source {
+        let pressed: Set<NSEvent.EventType> = [.leftMouseDown, .leftMouseUp, .keyDown, .keyUp]
+        guard let event, pressed.contains(event.type), now - event.timestamp < eventLife, let sent = event.cgEvent
+        else { return hasAssistant ? .assistive : .program }
+        return sent.getIntegerValueField(.eventSourceUnixProcessID) == 0 ? .hardware : .program
     }
 }

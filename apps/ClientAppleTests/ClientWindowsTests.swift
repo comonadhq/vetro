@@ -69,9 +69,9 @@ struct ClientWindowsTests {
     }
 
     @Test("A window that the Mac cannot move shows alone with the reason [control:client-windows-refused]", arguments: [
-        (WindowRefusal.cannotMove, "macOS does not let Vetro move Mail. Move the window on the Mac." as String?),
-        (.notAllowed, "Vetro cannot control Mail. Open Vetro on the Mac and allow control of all apps."),
-        (.notResponding, "Mail does not respond. Look at the Mac."),
+        (WindowRefusal.cannotMove, "macOS doesn’t let Vetro move Mail. Move the window on the Mac." as String?),
+        (.notAllowed, "Vetro can’t control Mail. Open Vetro on the Mac and allow control of all apps."),
+        (.notResponding, "Mail doesn’t respond. Look at the Mac."),
         (.tooLarge, nil)
     ])
     func refusedWindowShowsAlone(refusal: WindowRefusal, text: String?) async throws {
@@ -221,14 +221,6 @@ struct ClientWindowsTests {
         #expect(phone.store.shownWindows.count == 3)
     }
 
-    @Test("Each half has the name of its side")
-    func halvesHaveNames() {
-        let names = [(TwoWindowSplit.sideBySide, 0), (.sideBySide, 1), (.stacked, 0), (.stacked, 1)].map {
-            String(localized: WindowHalfRow.sideName(split: $0.0, half: $0.1))
-        }
-        #expect(names == ["Left half", "Right half", "Top half", "Bottom half"])
-    }
-
     @Test("No answer in time gives a clear message, and Try Again asks again [control:client-windows-no-answer]")
     func noAnswerCanTryAgain() async throws {
         let phone = try await WindowPhone.start(limit: .milliseconds(30))
@@ -278,11 +270,19 @@ struct ClientWindowsTests {
         #expect(WindowNames.text(for: [mail, second], locale: english) == "Inbox and Drafts")
     }
 
-    @Test("The picture has the shape of the display and stays in its box")
-    func pictureHasTheDisplayShape() {
-        #expect(WindowPicture.size(of: CGSize(width: 2560, height: 1440)) == CGSize(width: 110, height: 61.875))
-        #expect(WindowPicture.size(of: CGSize(width: 960, height: 1920)) == CGSize(width: 36, height: 72))
-        #expect(WindowPicture.size(of: .zero) == CGSize(width: 110, height: 72))
+    @Test("Each display has one line that tells it apart [control:windows-display-line]")
+    func displaysHaveOneLine() async throws {
+        let phone = try await WindowPhone.start()
+        defer { Task { await phone.store.disconnect(reason: "test end") } }
+        let displays = [(UInt32(1), UInt16(1440)), (2, 2560), (77, 514)].map { id, width in
+            DisplayDescriptor(id: id, name: "Display \(id)", width: width, height: 960, scaleFactor: 2)
+        }
+        phone.store.applyDisplaysUpdated(displays)
+        phone.store.deviceDisplay.vetroDisplayID = 77
+        #expect(displays.map(phone.store.line) == [
+            "Shown now", "2560 x 960", "In the shape of this \(ThisDevice.name)"
+        ])
+        #expect(displays.map(phone.store.listedName) == ["Display 1", "Display 2", "Vetro Display"])
     }
 }
 

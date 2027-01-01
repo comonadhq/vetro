@@ -73,7 +73,7 @@ struct ClientTailnetSettings {
         return identifier.flatMap { iPhoneModelNames[$0] } ?? UIDevice.current.model
     }
 
-    private static func hardwareModelIdentifier() -> String? {
+    static func hardwareModelIdentifier() -> String? {
         var system = utsname()
         uname(&system)
         return withUnsafeBytes(of: system.machine) { bytes in

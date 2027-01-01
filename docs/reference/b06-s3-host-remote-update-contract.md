@@ -36,10 +36,10 @@ The ADR in `docs/adr/0011-protocol-versions-for-v1-features.md` records the wire
 
 ## Client UI, auto-reconnect, and localization
 
-- This Mac always shows `Mac App Update`. It works only when the Session negotiates bit 9 and has full control. At other times it is dim and gives the reason.
-- `HostUpdateSheetView` displays current version, check status, available version, sanitized release notes, download and extraction progress, actions, and typed errors.
+- The page Care in This Mac always shows `Update Vetro on this Mac`. It works only when the Session negotiates bit 9 and has full control. At other times it is dim and gives the reason.
+- `HostUpdateSheetView` has one card with the current version and the state, and one button that follows the state. It also shows sanitized release notes, progress and typed errors.
 - `Install & Restart` stays disabled in view-only Sessions and when the plan ended.
-- When the Host relaunches, `WorkspaceStore` enters bounded updating-and-reconnecting retries and tolerates transient `.hostUpdating` revocations.
+- When the Host relaunches, `WorkspaceStore` enters bounded updating-and-reconnecting retries and tolerates transient `.hostUpdating` revocations. The last screen stays as a blur during this time.
 - User Disconnect, app backgrounding, and Privacy Lock cancel post-update auto-reconnect immediately.
 - `apps/ClientApple/Localizable.xcstrings` provides all new strings in 9 languages with zero self-build words or web URLs.
 
@@ -54,7 +54,7 @@ The ADR in `docs/adr/0011-protocol-versions-for-v1-features.md` records the wire
 
 | Criterion | Control | Test file | Test |
 |---|---|---|---|
-| HOST-UPDATE-WIRE-1 | `proto-host-update-bit9` | `Tests/CoreProtocolTests/HostRemoteUpdateProtocolTests.swift` | "ProtocolFeatureSet allocates bit 9 for hostRemoteUpdate inside v1Baseline" |
+| HOST-UPDATE-WIRE-1 | `biometric-unlock-protocol` | `Tests/CoreProtocolTests/BiometricUnlockProtocolTests.swift` | "A feature keeps its bit for older phones and Macs" |
 | HOST-UPDATE-WIRE-1 | `wire-host-update-tags` | `Tests/CoreProtocolTests/HostRemoteUpdateProtocolTests.swift` | "ControlMessage tags 41 to 44 round-trip across every state and reason" |
 | HOST-UPDATE-WIRE-1 | `session-host-update-gate` | `Tests/CoreProtocolTests/HostRemoteUpdateProtocolTests.swift` | "SessionStateMachine gates tags 41 to 44 on direction, hello/welcome, and negotiated bit 9" |
 | HOST-UPDATE-WIRE-1 | `arbiter-host-update-gate` | `Tests/NetworkAdaptersTests/HostRemoteUpdateArbiterTests.swift` | "Arbiter authorizes host update only when active, negotiated bit 9, and input enabled" |
@@ -62,6 +62,7 @@ The ADR in `docs/adr/0011-protocol-versions-for-v1-features.md` records the wire
 | HOST-UPDATE-DRIVER-1 | `host-remote-update-guards` | `apps/HostMacTests/HostRemoteUpdateTests.swift` | "Install rejects version mismatch, view-only, live Accessibility loss, admin auth, and self-built Host" |
 | HOST-UPDATE-CLIENT-1 | `client-host-update-sheet` | `apps/ClientAppleTests/ClientHostUpdateTests.swift` | "Update sheet drives check, install, progress, cancel, view-only guards, and typed copy" |
 | HOST-UPDATE-CLIENT-1 | `client-host-update-reconnect` | `apps/ClientAppleTests/ClientHostUpdateTests.swift` | "Host relaunch enters post-update auto-reconnect, survives transient hostUpdating revoke, and reconnects" |
+| HOST-UPDATE-CLIENT-1 | `mac-update-version` | `apps/ClientAppleTests/ClientHostUpdateTests.swift` | "A build number shows only between two builds of one version" |
 | HOST-UPDATE-PORT-1 | `host-port-free` | `Tests/NetworkAdaptersTests/HostListenerLifecycleTests.swift` | "Each stop returns only when its port is free" |
 | HOST-UPDATE-PORT-1 | `host-port-start` | `Tests/NetworkAdaptersTests/HostListenerLifecycleTests.swift` | "A stop during a start frees the port" |
 | HOST-UPDATE-PORT-1 | `host-port-limit` | `Tests/NetworkAdaptersTests/HostListenerLifecycleTests.swift` | "A listener that never reports its end holds a stop only for the limit" |

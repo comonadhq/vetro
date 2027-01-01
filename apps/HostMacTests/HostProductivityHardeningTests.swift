@@ -410,6 +410,7 @@ extension HostProductivityHardeningTests {
             audioSource: audioSource,
             audioForegroundLeaseDuration: .seconds(4),
             downloadsStaging: staging,
+            encoderFactory: instantEncoder,
             inputInjector: injector,
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
@@ -422,6 +423,7 @@ extension HostProductivityHardeningTests {
         _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
         if negotiateHello {
             try await negotiateV7Hello(on: client)
+            try await showFirstPicture(on: controller)
         }
         return HardeningSessionRig(
             controller: controller,
@@ -456,7 +458,7 @@ extension HostProductivityHardeningTests {
             if condition() {
                 return true
             }
-            try? await Task.sleep(for: .milliseconds(10))
+            try? await Task.sleep(for: .milliseconds(2))
         }
         return condition()
     }

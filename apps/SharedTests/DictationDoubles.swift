@@ -65,6 +65,7 @@ final class FakeDictationSession: DictationTranscribingSession, @unchecked Senda
 
     func cancelImmediately() async {
         state.withLock { $0.cancelledCount += 1 }
+        releaseFinish()
         continuation.finish()
     }
 }
@@ -121,6 +122,8 @@ final class FakeDictationAssets: Sendable {
 final class FakeDictationBackend: OnDeviceDictationBackend, @unchecked Sendable {
     private let lock = Mutex(())
     private var permission: DictationPermissionStatus = .granted
+    private var isQuestionHeld = false
+    private var questions: [CheckedContinuation<Void, Never>] = []
     private var startFailure: (error: DictationBackendError, once: Bool)?
     private var sessions: [FakeDictationSession] = []
     private var startCallCount = 0
@@ -134,6 +137,28 @@ final class FakeDictationBackend: OnDeviceDictationBackend, @unchecked Sendable 
 
     func setPermission(_ status: DictationPermissionStatus) {
         lock.withLock { _ in permission = status }
+    }
+
+    func holdMicrophoneQuestion() {
+        lock.withLock { _ in isQuestionHeld = true }
+    }
+
+    var isMicrophoneUndecided: Bool {
+        lock.withLock { _ in isQuestionHeld }
+    }
+
+    var isMicrophoneQuestionShown: Bool {
+        lock.withLock { _ in !questions.isEmpty }
+    }
+
+    func answerMicrophoneQuestion(_ status: DictationPermissionStatus) {
+        let waiting = lock.withLock { _ -> [CheckedContinuation<Void, Never>] in
+            permission = status
+            isQuestionHeld = false
+            defer { questions = [] }
+            return questions
+        }
+        waiting.forEach { $0.resume() }
     }
 
     func setStartError(_ error: DictationBackendError?, once: Bool = false) {
@@ -205,7 +230,14 @@ final class FakeDictationBackend: OnDeviceDictationBackend, @unchecked Sendable 
     }
 
     func requestMicrophonePermission() async -> DictationPermissionStatus {
-        lock.withLock { _ in permission }
+        await withCheckedContinuation { continuation in
+            let isHeld = lock.withLock { _ -> Bool in
+                if isQuestionHeld { questions.append(continuation) }
+                return isQuestionHeld
+            }
+            if !isHeld { continuation.resume() }
+        }
+        return lock.withLock { _ in permission }
     }
 
     func startSession(

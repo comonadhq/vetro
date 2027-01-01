@@ -38,7 +38,7 @@ extension OSSurfaceLaunchCoordinatorTests {
         let transportA = try #require(harness.lastTransport)
         await transportA.waitUntilReceiving()
 
-        await harness.store.handleScenePhaseChange(.inactive)
+        await harness.store.handleScenePhaseChange(.background)
         var releaseBlocker: CheckedContinuation<Void, Never>?
         let blocker = Task { @MainActor in
             await harness.store.enqueueHostKeychainOperation { () async in

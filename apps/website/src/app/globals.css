@@ -15,6 +15,7 @@
   --color-badge-foreground: var(--badge-foreground);
   --color-action: var(--action);
   --color-caution: var(--caution);
+  --color-consent: var(--consent);
   --color-destructive: var(--destructive);
   --color-cobalt: var(--cobalt);
   --color-cobalt-pressed: var(--cobalt-pressed);
@@ -46,7 +47,8 @@
   --badge-foreground: #3f4147;
   --bar-button: #ffffff;
   --action: #1b46c8;
-  --caution: #994309;
+  --caution: #835200;
+  --consent: #994309;
   --destructive: #b8261c;
   --cobalt: #2f6fe4;
   --cobalt-pressed: #1b46c8;
@@ -77,7 +79,8 @@
   --badge-foreground: #d2d3d6;
   --bar-button: #282a31;
   --action: #8aaeff;
-  --caution: #ffa95e;
+  --caution: #fec85a;
+  --consent: #ffa95e;
   --destructive: #ff7f75;
 }
 
@@ -95,7 +98,8 @@
     --badge-foreground: #d2d3d6;
     --bar-button: #282a31;
     --action: #8aaeff;
-    --caution: #ffa95e;
+    --caution: #fec85a;
+    --consent: #ffa95e;
     --destructive: #ff7f75;
   }
 }
@@ -112,7 +116,8 @@
   --muted-foreground: var(--obsidian-muted);
   --border: var(--obsidian-border);
   --action: var(--obsidian-cobalt);
-  --caution: var(--obsidian-copper);
+  --caution: #fec85a;
+  --consent: var(--obsidian-copper);
 }
 
 .vetro-copper {
@@ -271,7 +276,8 @@
     --badge: #ecebe6 !important;
     --badge-foreground: #16171a !important;
     --action: #1b46c8 !important;
-    --caution: #994309 !important;
+    --caution: #835200 !important;
+    --consent: #994309 !important;
     --copper: #994309 !important;
     --obsidian-0: #f4f3ef !important;
     --obsidian-foreground: #16171a !important;

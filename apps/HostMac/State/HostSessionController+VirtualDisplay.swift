@@ -53,7 +53,7 @@ extension HostSessionController {
         on host: HostSessionArbiter
     ) async -> Bool {
         let rejection: SurfaceRejectionReason
-        switch await evaluateInteractiveAccess(forSession: sessionID, requireWelcomeSent: false) {
+        switch await evaluateInteractiveAccess(forSession: sessionID, requireWelcomeSent: false, needsPicture: false) {
         case .sessionUnavailable:
             return false
         case .refusedViewOnly:
@@ -308,7 +308,7 @@ extension HostSessionController {
         on host: HostSessionArbiter
     ) async {
         guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
-        guard plan.invalidatedSurface else {
+        guard plan.invalidatedSurface || surfaceState.activeOutcome == nil else {
             await rejectPreservingCurrentSurface(
                 requestID: requestID,
                 rejection: plan.rejection,

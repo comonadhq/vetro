@@ -1,5 +1,7 @@
 # Vetro interface review, 28 December 2026
 
+This review describes the build of 28 December 2026. Some names changed after it. `ask-contract.md` and `b20-s14-mac-homes-contract.md` hold the present names and places.
+
 ## What to ship first
 
 A person who opens Vetro needs to know which Mac and display they control, what a request will change and how to stop it. Keep those answers visible during a session. The first successful use of Ask should be to find a control in a familiar app. A person can then try an action with a separate approval.
@@ -105,9 +107,9 @@ With **Read Button Labels** on and Screen Recording allowed, Vetro can also chec
 
 ## Prepare Ask on this Mac
 
-Choose **Show Guide** in Ask settings. The Access page shows the Mac permissions. Allow Accessibility for the apps you want to use. Screen Recording enables picture search and window previews. Start dictation from the microphone when you want to use speech. You can leave the microphone off and type every request.
+Choose **Show Guide** in Ask settings. The page has three rows: Accessibility, the speech file and a key to talk. Allow Accessibility for the apps you want to use. The key stays off until you click it. You can leave the microphone off and type every request.
 
-On **Local model**, keep exact names, choose Apple Intelligence or download the optional model. The Mac checks the file before loading it. **Try Sample** uses a made-up calendar and looks for Today. It reads no real window.
+In Ask settings, keep exact names, choose Apple Intelligence or download the optional model. The Mac checks the file before loading it. **Try Sample** uses a made-up calendar and looks for Today. It reads no real window.
 
 For pictures, choose **Qwen Vision** in Ask settings or download it when you ask for an object in a picture. The two files need 2.28 GB. You can pause, resume or remove the download. You can use it with any choice of text model. Downloading the files takes no picture.
 
@@ -117,7 +119,7 @@ Choose **Check Now** for a model update. You can turn on a daily check in Ask se
 
 Review the date and size before you download. Vetro keeps the current model available until the new one passes the file check and the Calendar exercise. You can pause, resume or discard an update.
 
-In **Try it**, open the bar and bring a familiar app to the front. Choose **Try Explore**. Select a name to highlight it. Then ask for a step in Review & Act. Click Stop to end it.
+Open the bar and bring a familiar app to the front. Open **Examples & Modes** and choose **Try Explore**. Select a name to highlight it. Then ask for a step in Review & Act. Click Stop to end it.
 
 ## Work through a request
 
@@ -237,17 +239,15 @@ If the app supplies help for that control, Vetro shows it and offers **Read Alou
 
 Action history starts off. Choose one, seven or 30 days to keep up to 100 entries on this Mac. Each entry holds an identifier, time, kind of action and result. Requests, control names, pictures and field text stay out of this history. Clear it or turn it off to remove the entries. The optional timing display uses the last 20 lookups in memory.
 
-## Use a local tool
+## Connect an assistant
 
-In the bar menu choose **Connect Local Tool**, then **Manage MCP Apps**. Select your client. Review the settings path and the Vetro entry. **Add Vetro** saves the entry for your Mac user.
+Open **Settings** → **Ask** → **Connect an Assistant** and choose the assistant. For Codex, OpenCode and Claude Code, copy the command and run it in Terminal. For Cursor and Visual Studio Code, choose **Add or Remove for Me**, and review the settings path and the Vetro entry. A different entry with the same name needs your attention. A file that changed since the preview needs a new review.
 
-Start a new client session. Bring the app you want to share to the front and connect from the bar. The same menu lets you remove the entry. You can also manage clients under **Customize** in **App Access**.
+Start a new session of the assistant and ask for something in one app. Then click a window of that app, open Ask Vetro and choose **Connect an Assistant…** in its menu. For more than a look, turn on **Allow proposals for actions** before you click **Connect**. The first request waits 2 minutes for this click. Stay in that app, because another app in front ends the connection. `ask-contract.md` has the rules.
 
-If Vetro cannot safely edit the file, use **Copy Command** or **Copy JSON** for manual setup. A different entry with the same name needs your attention. A file that changed since the preview needs a new review.
+The helper uses a local socket. Access starts read-only and ends after one, five or ten minutes. Choose **Assistant** to limit requests to one name. The assistant supplies that name.
 
-The helper uses a local socket. Access starts read-only and ends after one, five or ten minutes. Choose **Reported app** to limit requests to one name. The app supplies that name.
-
-Vetro checks the signed helper and accepts only one helper process. It cannot verify the service behind that process. A client can send what you share to another service. The menu bar and **App Access** show the current connection and offer **Disconnect**.
+Vetro checks the signed helper and accepts only one helper process. It cannot verify the service behind that process. A client can send what you share to another service. The menu bar and **Connect an Assistant** show the current connection and offer **Disconnect**.
 
 | Tool | What the person reviews |
 |---|---|

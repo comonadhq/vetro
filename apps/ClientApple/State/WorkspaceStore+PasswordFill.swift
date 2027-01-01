@@ -4,7 +4,6 @@ import Foundation
 struct ClientPasswordFillRuntime {
     var promptTask: Task<Void, Never>?
     var timeoutTask: Task<Void, Never>?
-    var externalPromptToken: UUID?
 }
 
 struct ClientPasswordFillState: Equatable, Sendable {
@@ -80,7 +79,7 @@ extension WorkspaceStore {
         else {
             return nil
         }
-        if let refusal = passwordFillBiometricRefusal {
+        if let refusal = biometryRefusal {
             passwordFillState.noticeMessage = refusal
             passwordFillState.isFailureNotice = true
             return nil
@@ -102,24 +101,6 @@ extension WorkspaceStore {
         return requestID
     }
 
-    private var passwordFillBiometricRefusal: LocalizedStringResource? {
-        guard case let .refused(state) = biometricDecisionForMacAction else {
-            return nil
-        }
-        return Self.passwordFillRefusalNotice(for: state, unavailable: faceIDLockController.biometryProblem)
-    }
-
-    private static func passwordFillRefusalNotice(
-        for state: PairingBiometrics,
-        unavailable: LocalizedStringResource
-    ) -> LocalizedStringResource? {
-        switch state {
-        case .same, .needsTokenVerification: nil
-        case .unavailable: unavailable
-        case .changed, .neverSaved: pairMacAgainForPasswordFillNotice
-        }
-    }
-
     func handleIncomingPasswordFill(_ message: PasswordFillMessage, token: UUID) async {
         guard activeSessionToken == token else {
             return
@@ -127,6 +108,7 @@ extension WorkspaceStore {
         switch message {
         case let .state(state):
             passwordFillState.hostState = state
+            passwordFieldMayHaveChanged()
             if !state.isReady || !state.isSecureInputActive {
                 cancelPendingPasswordFillFlow(clearNotice: false)
             }
@@ -164,10 +146,7 @@ extension WorkspaceStore {
             return
         case let .refused(state):
             cancelPendingPasswordFillFlow(clearNotice: false)
-            passwordFillState.noticeMessage = Self.passwordFillRefusalNotice(
-                for: state,
-                unavailable: faceIDLockController.biometryProblem
-            )
+            passwordFillState.noticeMessage = biometryRefusal(for: state)
             passwordFillState.isFailureNotice = true
             if let cancelled = Self.passwordFillRefusal(of: challenge, outcome: .cancelled) {
                 await sendControlMessage(.passwordFill(.submitApproval(cancelled)))
@@ -185,17 +164,14 @@ extension WorkspaceStore {
         passwordFillRuntime.timeoutTask = nil
         passwordFillState.isAwaitingChallenge = false
         passwordFillState.isAuthenticating = true
-        let promptToken = faceIDLockController.beginExternalBiometricPrompt()
         passwordFillRuntime.promptTask?.cancel()
-        passwordFillRuntime.externalPromptToken = promptToken
         let request = PasswordFillPromptRequest(
             challenge: challenge,
             hostName: hostName,
             hostPublicKeyHex: hostPublicKeyHex,
             binding: binding,
             token: token,
-            startLockGeneration: startLockGeneration,
-            promptToken: promptToken
+            startLockGeneration: startLockGeneration
         )
         passwordFillRuntime.promptTask = Task<Void, Never> { @MainActor [weak self] in
             await self?.runBiometricPasswordFillPrompt(request)
@@ -231,7 +207,6 @@ extension WorkspaceStore {
         let binding: PairingBiometricBinding
         let token: UUID
         let startLockGeneration: UInt64
-        let promptToken: UUID?
     }
 
     private func runBiometricPasswordFillPrompt(_ request: PasswordFillPromptRequest) async {
@@ -256,13 +231,10 @@ extension WorkspaceStore {
             token: request.token,
             startLockGeneration: request.startLockGeneration
         )
-        endBiometricPrompt(request.promptToken, ownerApproved: answer?.biometricOutcome == .authenticated)
-        if passwordFillRuntime.externalPromptToken == request.promptToken {
-            passwordFillRuntime.externalPromptToken = nil
-        }
+        endBiometricPrompt(ownerApproved: answer?.biometricOutcome == .authenticated)
         if checkOutcome == .biometricsChanged, activeSessionToken == request.token {
             cancelPendingPasswordFillFlow(clearNotice: false)
-            passwordFillState.noticeMessage = Self.pairMacAgainForPasswordFillNotice
+            passwordFillState.noticeMessage = biometryRefusal(for: .changed)
             passwordFillState.isFailureNotice = true
         }
         if let answer {
@@ -338,10 +310,6 @@ extension WorkspaceStore {
         passwordFillRuntime.timeoutTask?.cancel()
         passwordFillRuntime.timeoutTask = nil
         let wasAuthenticating = passwordFillState.isAuthenticating
-        let promptToken = passwordFillRuntime.externalPromptToken
-        if wasAuthenticating {
-            passwordFillRuntime.externalPromptToken = nil
-        }
         passwordFillState.activeRequestID = nil
         passwordFillState.activeRequestSessionToken = nil
         passwordFillState.activeTarget = nil
@@ -349,7 +317,7 @@ extension WorkspaceStore {
         passwordFillState.isAuthenticating = false
         passwordFillState.isAwaitingHostResult = false
         if wasAuthenticating {
-            endBiometricPrompt(promptToken, ownerApproved: false)
+            endBiometricPrompt(ownerApproved: false)
         }
         if clearNotice {
             passwordFillState.noticeMessage = nil
@@ -384,11 +352,6 @@ extension WorkspaceStore {
         cancelPendingPasswordFillFlow(clearNotice: true)
         passwordFillState.hostState = nil
     }
-
-    static let pairMacAgainForPasswordFillNotice: LocalizedStringResource = """
-    Pair this Mac again to fill Mac passwords from this device. \
-    This is necessary after a change to Face ID or Touch ID.
-    """
 
     static func passwordFillNotice(for status: PasswordFillStatus) -> LocalizedStringResource {
         switch status {

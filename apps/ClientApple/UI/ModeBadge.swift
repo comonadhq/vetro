@@ -72,13 +72,33 @@ struct ModeBadge: View {
             }
             let rest = choice == nil ? Self.openTime - start.duration(to: .now) : Self.openTime
             if await (try? Task.sleep(for: rest)) != nil {
-                withAnimation(reduceMotion ? nil : .snappy) { choice = false }
+                withAnimation(KitMotion.quick.animation(reduceMotion: reduceMotion)) { choice = false }
             }
         }
     }
 
     private func open() {
-        withAnimation(reduceMotion ? nil : .snappy) { choice = true }
+        withAnimation(KitMotion.quick.animation(reduceMotion: reduceMotion)) { choice = true }
+    }
+}
+
+struct PencilOffer: View {
+    static let question: LocalizedStringResource = "Draw with pressure and tilt?"
+
+    let store: WorkspaceStore
+
+    var body: some View {
+        KitBanner {
+            KitBannerSymbol(systemImage: "applepencil.tip")
+        } message: {
+            Text(Self.question)
+        } actions: {
+            KitBannerButton(
+                title: "Draw",
+                tint: KitPalette.standard.textAction.color,
+                action: store.acceptPencilOffer
+            )
+        }
     }
 }
 

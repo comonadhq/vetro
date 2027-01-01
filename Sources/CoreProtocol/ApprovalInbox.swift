@@ -52,6 +52,10 @@ public struct ApprovalInbox: Equatable, Sendable {
         hasNext || shown?.phase == .asking
     }
 
+    public var openIDs: Set<UUID> {
+        Set([shown, next].compactMap(\.self).filter { !$0.phase.isOver }.map(\.id))
+    }
+
     public mutating func receive(_ request: ApprovalRequest, at now: ContinuousClock.Instant) {
         let seconds = max(1, Int(request.secondsLeft) - Self.secondsOnTheWay)
         let card = ApprovalCard(request, endsAt: now + .seconds(seconds))

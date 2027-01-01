@@ -52,13 +52,13 @@ struct ActivePairingOffer: Equatable, Sendable {
         return advertisedRoutes.map { route in
             let title = switch route {
             case .localNetwork:
-                "LAN Address"
+                "Address on This Network"
             case .tailnet:
                 "Tailscale Address"
             case .cloudflareNamedTunnel:
-                "Cloudflare Tunnel"
+                "Cloudflare Address"
             case .cloudflareQuickTunnel:
-                "Quick Tunnel"
+                "Quick Tunnel Address"
             }
             return ManualOfferEndpoint(title: title, value: route.canonicalString)
         }

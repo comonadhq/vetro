@@ -89,7 +89,7 @@ struct ClientDeltaSecurityAuditTests {
                 title: "Camera Access",
                 message: "Allow camera?",
                 allowLabel: "Allow",
-                denyLabel: "Don't Allow"
+                denyLabel: "Don’t Allow"
             ))
         )
         offFixture.store.applyApprovalControl(.approvalRequest(promptRequest))
@@ -209,8 +209,6 @@ struct ClientDeltaSecurityAuditTests {
         #expect(!store.keepsLiveScreenDuringTransientInactive)
 
         store.passwordFillState.isAuthenticating = true
-        let promptToken = store.faceIDLockController.beginExternalBiometricPrompt()
-        store.passwordFillRuntime.externalPromptToken = promptToken
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
             window.rootViewController = UIViewController()
             window.makeKeyAndVisible()
@@ -265,6 +263,7 @@ struct ClientDeltaSecurityAuditTests {
             widgetSnapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend())
         )
         await store.refreshEntitlement()
+        store.privacy.cover = .strong
         await store.loadPairedHosts()
         try await store.connect(to: record)
         try await waitForCondition { store.connectionState.isConnected }
@@ -314,12 +313,13 @@ struct ClientDeltaSecurityAuditTests {
     }
 
     private func waitForCondition(
-        attempts: Int = 500,
+        timeout: Duration = .seconds(5),
         condition: @MainActor () async -> Bool
     ) async throws {
-        for _ in 0 ..< attempts {
+        let deadline = ContinuousClock.now + timeout
+        while ContinuousClock.now < deadline {
             if await condition() { return }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
         Issue.record("Timed out waiting for ClientDeltaSecurityAuditTests condition")
     }
@@ -349,7 +349,7 @@ extension ClientDeltaSecurityAuditTests {
         let largeText = try await renderStripText(
             ApprovalStripView(store: store, card: shortCard).environment(\.dynamicTypeSize, .accessibility1)
         )
-        #expect(largeText.contains("Review") && !largeText.contains("Don't Allow"), "\(largeText)")
+        #expect(largeText.contains("Review") && !largeText.contains("Don’t Allow"), "\(largeText)")
 
         store.approvalStripAppeared(at: .now - .seconds(1))
         store.approveInline(shortRequest.id)
@@ -371,7 +371,7 @@ extension ClientDeltaSecurityAuditTests {
         store.applyApprovalControl(.approvalRequest(longRequest))
         let longCard = try #require(store.approvalCard)
         let longText = try await renderStripText(ApprovalStripView(store: store, card: longCard))
-        #expect(longText.contains("Review") && !longText.contains("Don't Allow"), "\(longText)")
+        #expect(longText.contains("Review") && !longText.contains("Don’t Allow"), "\(longText)")
     }
 
     private func makePromptRequest(title: String, message: String, nonceByte: UInt8) throws -> ApprovalRequest {
@@ -380,7 +380,7 @@ extension ClientDeltaSecurityAuditTests {
             title: title,
             message: message,
             allowLabel: "Allow",
-            denyLabel: "Don't Allow"
+            denyLabel: "Don’t Allow"
         )
         return try ApprovalRequest(
             id: UUID(),

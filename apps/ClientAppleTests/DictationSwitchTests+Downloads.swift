@@ -1,6 +1,5 @@
 import CoreProtocol
 import Foundation
-import SwiftUI
 import Testing
 @testable import VetroClient
 
@@ -14,7 +13,7 @@ extension DictationSwitchTests {
             await phone.store.startDictation()
             #expect(phone.store.productivity.dictationDownload == .running("de-DE", percent: 0))
             phone.store.downloadDictationLanguage("de-DE")
-            try await Task.sleep(for: .milliseconds(50))
+            try await Task.sleep(for: .milliseconds(30))
             #expect(phone.backend.assets.state.withLock(\.downloads) == ["de-DE"])
             phone.backend.assets.finish()
         }
@@ -99,7 +98,7 @@ extension DictationSwitchTests {
             await phone.store.productivity.dictationDownloadTask?.value
             let sentence = try #require(phone.store.spokenDownloadEnd)
             #expect(sentence.key == (failure == nil
-                    ? "%@ is ready. Tap the microphone to dictate."
+                    ? "%@ is ready. Tap to speak."
                     : "%@ did not download. Check the network and try again."))
             #expect(phone.store.dictationBanner == .localized(sentence))
 
@@ -148,7 +147,7 @@ extension DictationSwitchTests {
             _ = try await phone.progress()
             phone.store.stopDictationDownload()
             phone.store.downloadDictationLanguage("de-DE")
-            try await Task.sleep(for: .milliseconds(50))
+            try await Task.sleep(for: .milliseconds(30))
             #expect(phone.backend.assets.state.withLock(\.downloads) == ["de-DE"])
             phone.backend.assets.state.withLock { $0.failure = .cancelled }
             phone.backend.assets.finish()
@@ -198,19 +197,6 @@ extension DictationSwitchTests {
             #expect(phone.store.productivity.dictationDownload == .running("de-DE", percent: 0))
             #expect(phone.store.isDictationBannerRunning)
             phone.backend.assets.finish()
-        }
-    }
-
-    @Test("The banner shows the full next step on a small phone [control:dictation-banner-full-text]")
-    func bannerShowsTheFullText() async throws {
-        try await withDictation { phone in
-            phone.store.productivity.dictationDownload = .failed("en-GB")
-            let text = try await recognizeRenderedLines(
-                in: WorkspaceStatusBannersOverlay(store: phone.store),
-                size: CGSize(width: 375, height: 300),
-                style: .light
-            ).map(\.text).joined(separator: " ")
-            #expect(text.contains("network and try again"), "\(text)")
         }
     }
 }

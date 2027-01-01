@@ -252,12 +252,13 @@ final class OSSurfaceLaunchCoordinator {
         let wasBlocked = state.isBlockedForPrivacy
         let lockGenerationChanged = lockGeneration != state.observedLockGeneration
         let newlyBlockedForPrivacy = !wasBlocked && isBlockedForPrivacy
+        let isReturn = !state.isSceneActive && isSceneActive && !didEnterBackground
         state.isBlockedForPrivacy = isBlockedForPrivacy
         state.isSceneActive = isSceneActive
         state.observedLockGeneration = lockGeneration
 
         if didEnterBackground || lockGenerationChanged || newlyBlockedForPrivacy {
-            let hadWork = cancelAllActiveRequests()
+            let hadWork = cancelActiveRequests(keepsPending: isReturn)
             return OSSurfaceLifecycleTransition(
                 shouldCancelActiveDial: hadWork || didEnterBackground || isBlockedForPrivacy,
                 shouldDrainPending: false
@@ -275,22 +276,21 @@ final class OSSurfaceLaunchCoordinator {
 
     @discardableResult
     func handleBiometricAuthCancelled() -> Bool {
-        cancelAllActiveRequests()
+        cancelActiveRequests(keepsPending: false)
     }
 
-    private func cancelAllActiveRequests() -> Bool {
-        let hadWork = state.pendingRequest != nil
-            || state.inFlightRequest != nil
-            || state.awaitingWelcomeRequest != nil
-        if let pending = state.pendingRequest {
-            recordOutcome(.cancelled, for: pending.sequence)
+    private func cancelActiveRequests(keepsPending: Bool) -> Bool {
+        let dropped = keepsPending ? nil : state.pendingRequest
+        let hadWork = dropped != nil || state.inFlightRequest != nil || state.awaitingWelcomeRequest != nil
+        if let dropped {
+            recordOutcome(.cancelled, for: dropped.sequence)
+            state.pendingRequest = nil
         }
         if let inFlight = state.inFlightRequest {
             recordOutcome(.cancelled, for: inFlight.sequence)
         }
         clearAwaitingWelcomeState()
         state.cancelEpoch &+= 1
-        state.pendingRequest = nil
         state.inFlightRequest = nil
         if hadWork {
             state.lastOutcome = .cancelled

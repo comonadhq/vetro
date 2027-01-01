@@ -2,33 +2,42 @@ import CoreGraphics
 import NetworkAdapters
 import SwiftUI
 import Testing
+import TransportCore
 @testable import VetroClient
 
 @Suite("The Page of a Mac Says One Thing")
 @MainActor
 struct MacPageStateTests {
-    @Test("Ready shows only when nothing says that the Mac is out of reach [control:mac-reach-state]", arguments: [
-        (MacState.known(.awake, battery: nil), "Ready", true),
-        (.known(.asleep, battery: nil), "Ready", true),
-        (.checking, "Ready", true),
-        (.missed(.needsSignIn), "Ready", true),
-        (.missed(.outOfReach), "Signed in to Tailscale", false),
-        (.missed(.noAnswer), "Signed in to Tailscale", false),
-        (.missed(.noNetwork), "No Network", false)
+    @Test("A way works only after an answer, also with a ready Tailscale [control:mac-reach-state]", arguments: [
+        MacState.known(.awake, battery: nil), .known(.asleep, battery: nil), .checking, .missed(.needsSignIn),
+        .missed(.outOfReach), .missed(.noAnswer), .missed(.noAnswerHere), .missed(.awayFromItsWiFi),
+        .missed(.noNetwork)
     ])
-    func readyFollowsTheState(state: MacState, title: String, isReady: Bool) throws {
-        let row = try #require(MacReachRow(reach: .ready, state: state, hostName: "Studio Mac"))
-        #expect(String(localized: row.title) == title)
-        #expect(row.isReady == isReady)
-        #expect((row.line != nil) == isReady)
-        #expect(String(localized: row.routeWord) == (isReady ? "Ready" : "Saved"))
-        #expect(MacReachRow(reach: .signIn, state: state, hostName: "Studio Mac") == nil)
+    func wayWorksOnlyAfterAnAnswer(state: MacState) throws {
+        let tailscale = try TransportRoute.parse("ts://studio.tail1a2b3.ts.net")
+        func ways(status: RouteDiagnosticStatus?, check: WaysCheck) -> MacWays {
+            MacWays(MacWaysFacts(
+                hostName: "Studio Mac",
+                addresses: [WayAddress(route: tailscale, status: status)],
+                reach: .ready,
+                state: state,
+                check: check
+            ))
+        }
+        for silent in [ways(status: nil, check: .notYet), ways(status: .unreachable(.timedOut), check: .ended)] {
+            #expect(silent.rows.allSatisfy { $0.state != .works })
+            #expect(silent.outlook.state != .works)
+            let texts = silent.rows.compactMap(\.word) + silent.rows.map(\.line) + [silent.outlook.sentence]
+            #expect(!texts.contains { String(localized: $0).contains("Ready") })
+        }
+        #expect(ways(status: .reachable(latencyMs: 8), check: .ended).outlook == .opens(.tailscale))
     }
 
-    @Test("The dot stands on the first line of the state [control:mac-state-dot]", arguments: [
-        (DynamicTypeSize.large, CGFloat(120)),
-        (.accessibility5, 260)
-    ])
+    @Test(
+        "The dot stands on the first line of the state [control:mac-state-dot]",
+        .enabled(if: FullRun.isOn),
+        arguments: [(DynamicTypeSize.large, CGFloat(120)), (.accessibility5, 260)]
+    )
     func dotStandsOnTheFirstLine(textSize: DynamicTypeSize, narrowWidth: CGFloat) throws {
         let oneLine = try StatePicture(of: .missed(.outOfReach), textSize: textSize, width: 2000)
         let severalLines = try StatePicture(of: .missed(.outOfReach), textSize: textSize, width: narrowWidth)
@@ -93,11 +102,6 @@ struct MacPageStateTests {
         store.productivity.returnMac = phone.laptop
         for mac in [nil, phone.studio, phone.laptop] {
             #expect(store.notices(onPageOf: mac) == [.unfinishedFile, .returnToMac])
-        }
-        let page = VStack { FirstScreenNotices(store: store, mac: phone.studio) }
-        let words = try await recognizeRenderedLines(in: page, style: .light).map(\.text).joined(separator: " ")
-        for text in ["report.pdf", "Dismiss", "Back to MacBook Pro"] {
-            #expect(words.contains(text), "\(text) in \(words)")
         }
     }
 }

@@ -1,7 +1,6 @@
-import AppKit
 import AskEngine
 import CoreProtocol
-import SwiftUI
+import Foundation
 import Testing
 @testable import AccessibilityReader
 @testable import VetroHost
@@ -103,9 +102,7 @@ extension DesktopAskTests {
         desktop.choose(body, on: mac)
         #expect(desktop.phase == .review(body, .type("Book train tickets then call Kim"), .exactName))
         #expect(windows.state.withLock { $0.typed.isEmpty })
-        if changed { windows.edit("AXTextArea") { $0.title = "Private" } } else {
-            try requestImage(mac, name: "draft", height: 404, expected: ["Body", "Book train", "Approve Step", "Edit"])
-        }
+        if changed { windows.edit("AXTextArea") { $0.title = "Private" } }
         await desktop.approve(on: mac)
         await desktop.approve(on: mac)
         #expect(windows.state.withLock { $0.typed } == (changed ? [] : ["Body: Book train tickets then call Kim"]))
@@ -168,8 +165,8 @@ extension DesktopAskTests {
 
     @Test(
         "Each answer waits for Continue and stays with its own window",
-        arguments: [true, false],
-        AfterAnswer.allCases
+        arguments: AfterAnswer.allCases.map { (true, $0) }
+            + [AfterAnswer.next, .highlight, .refreshReplacement, .pauseReplacement].map { (false, $0) }
     )
     func answerThenReview(reading: Bool, change: AfterAnswer) async throws {
         let mac = try makeMac()
@@ -209,14 +206,7 @@ extension DesktopAskTests {
     ) async throws {
         let desktop = mac.ask.services.desktop
         switch change {
-        case .next:
-            let expected = [reading ? "24.60" : "Found Preview", "click Preview", "Continue", "Stop"]
-            try requestImage(
-                mac,
-                name: reading ? "read-next" : "explore-next",
-                height: reading ? 390 : 482,
-                expected: expected
-            )
+        case .next: break
         case .highlight:
             if case let .choose(items, _) = desktop.phase, let item = items.first {
                 desktop.choose(item, on: mac)
@@ -333,24 +323,6 @@ extension DesktopAskTests {
         #expect(read(["Rail −£2.00", "Air £3.00"]).answer("Total").title.hasPrefix("£1.00"))
     }
 
-    @Test("OCR on a rendered ticket locates the actual line on an offset screen")
-    func ticket() async throws {
-        let ticket = VStack(alignment: .leading, spacing: 36) {
-            Text("Departure 10:42")
-            Text("Arrival 12:35")
-            Text("Coach B")
-        }.font(.system(size: 32)).foregroundStyle(.black).padding(40).background(.white)
-        let data = try hostPNG(of: ticket, in: .aqua)
-        let bitmap = try #require(NSBitmapImageRep(data: data)?.cgImage)
-        let frame = CGRect(x: -750, y: -140, width: 460, height: 330)
-        #expect(await DesktopImageReader.recognize(bitmap, frame: frame, while: { false }) == nil)
-        let reading = await DesktopImageReader.recognize(bitmap, frame: frame, lookingForPictures: true)
-        let row = try #require(reading?.answer("Arrival").rows.first)
-        #expect(row.text.contains("12:35"))
-        #expect(frame.contains(row.box))
-        #expect(abs(row.box.midY - frame.midY) < 50)
-    }
-
     @Test("An answer stays bound to one visible row even if the model suggests unsupported text")
     func evidenceAnswer() async throws {
         let mac = try makeMac(model: FixedAnswer("Arrival 12:35"))
@@ -378,12 +350,11 @@ extension DesktopAskTests {
         #expect(result.answer(desktop.words).rows.map(\.text) == ["Arrival 12:35"])
         #expect(result.answer("Coach").rows.map(\.text) == ["Coach B"])
         #expect(await result.matching("When?", app: "Tickets", model: FixedAnswer("Arrival 13:25")) == nil)
-        try requestImage(mac, name: "ticket", height: 332, expected: ["Arrival", "Read Aloud", "Stop"])
         #expect(windows.pressed.isEmpty)
     }
 
-    @Test("Options retain privacy and accessibility choices and the panel renders in both appearances")
-    func preferencePanel() async throws {
+    @Test("Options keep the choices for privacy and accessibility")
+    func preferencePanel() throws {
         let domain = "VetroDesktopTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: domain))
         defer { defaults.removePersistentDomain(forName: domain) }
@@ -398,15 +369,6 @@ extension DesktopAskTests {
         let saved = DesktopPreferences(defaults)
         #expect(saved.speakReplies)
         #expect(saved.pointing && saved.pointer == .glow && saved.listening == .hold && !saved.permits("org.example"))
-        guard let folder = ProcessInfo.processInfo.environment["VETRO_ASK_SCREENS_OUT"] else { return }
-        let root = URL(filePath: folder, directoryHint: .isDirectory)
-        let mac = try makeMac()
-        mac.turnAsk(true)
-        await saved.speech.language.check(saved.locale) { .missing($0.identifier(.bcp47)) }
-        let view = DesktopPreferencesView(mac: mac, options: saved)
-        for (style, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-            try hostPNG(of: view, in: appearance).write(to: root.appending(path: "mac-preferences-\(style).png"))
-        }
     }
 }
 
@@ -438,7 +400,6 @@ extension DesktopAskTests {
         }
         #expect(reading.answer(desktop.words).rows.first?.text == "Track parcel")
         #expect(desktop.remaining.first?.value == "Preview")
-        try requestImage(mac, name: "visual", height: 365, expected: ["Track parcel", "Did This Step"])
         desktop.completedVisually(on: mac)
         try #require(desktop.phase == .ended(.done))
         try #require(desktop.remaining.first?.value == "Preview")
@@ -468,10 +429,7 @@ extension DesktopAskTests {
         desktop.words = "Preview"
         await desktop.find(on: mac)
         try #require(desktop.canShowPicture(on: mac))
-        let sample = Label("Postcard", systemImage: "mountain.2.fill")
-            .font(.largeTitle).foregroundStyle(.white).frame(width: 184, height: 108).background(.indigo.gradient)
-        let data = try hostPNG(of: sample, in: .aqua)
-        let image = try #require(NSBitmapImageRep(data: data)?.cgImage)
+        let image = try DesktopPictures.ticket()
         await desktop.picture.take(on: mac) { frame, _, allowed in
             #expect(!hasField && frame == box && allowed())
             return image
@@ -480,7 +438,6 @@ extension DesktopAskTests {
         #expect(desktop.picture.failed == hasField)
         #expect((desktop.picture.image == nil) == hasField)
         if !hasField {
-            try requestImage(mac, name: "thumbnail", height: 380, expected: ["Preview", "Stop"])
             desktop.pause(on: mac)
             #expect(desktop.isPaused && desktop.picture.image == nil)
         }

@@ -7,9 +7,6 @@ struct MacChoiceList: View {
     let onChoose: (PairedHostRecord) -> Void
 
     @State private var isOpen: Bool
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    private static let mostOpenRows = 3
 
     init(store: WorkspaceStore, isOpen: Bool = false, onChoose: @escaping (PairedHostRecord) -> Void) {
         self.store = store
@@ -19,10 +16,10 @@ struct MacChoiceList: View {
 
     var body: some View {
         let groups = store.macChoiceGroups
-        let count = groups.reduce(0) { $0 + $1.choices.count }
-        if count > 1 {
+        let choices = groups.flatMap(\.choices)
+        if choices.count > 1 {
             VStack(spacing: 10) {
-                if isOpen || (count <= Self.mostOpenRows && !dynamicTypeSize.isAccessibilitySize) {
+                if isOpen {
                     KitSectionHeader(title: "Switch Mac")
                         .pageRow()
                     ForEach(groups) { group in
@@ -42,9 +39,14 @@ struct MacChoiceList: View {
                 } else {
                     KitCard {
                         KitRow(title: "Switch Mac", action: { isOpen = true }, trailing: {
-                            Image(systemName: "chevron.down")
-                                .foregroundStyle(palette.textSecondary.color)
-                                .accessibilityHidden(true)
+                            HStack(spacing: 8) {
+                                Text(verbatim: names(of: choices.filter { !$0.isPresent }))
+                                    .font(.subheadline)
+                                    .lineLimit(1)
+                                Image(systemName: "chevron.down")
+                                    .accessibilityHidden(true)
+                            }
+                            .foregroundStyle(palette.textSecondary.color)
                         })
                         .accessibilityIdentifier("macChoice.open")
                         .pageRow()
@@ -53,6 +55,10 @@ struct MacChoiceList: View {
             }
             .task(id: isOpen) { await store.keepMacChoicesFresh() }
         }
+    }
+
+    private func names(of choices: [MacChoice]) -> String {
+        choices.map(\.name).formatted(.list(type: .and))
     }
 
     private func groupName(_ group: MacChoiceGroup) -> some View {
@@ -71,7 +77,7 @@ struct MacChoiceList: View {
                 tint: choice.isPresent || choice.canSwitch ? .blue : .gray
             ),
             verbatimTitle: choice.name,
-            subtitle: choice.detail,
+            verbatimSubtitle: String(localized: choice.detail),
             action: choice.canSwitch ? { onChoose(choice.host) } : nil,
             trailing: {
                 HStack(spacing: 6) {

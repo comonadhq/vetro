@@ -20,9 +20,6 @@ enum AskProvider: String, CaseIterable {
 @MainActor
 @Observable
 final class AskAssistant {
-    static let standardConfidence = Int(LocalControlModel.defaultThreshold * 100)
-    private static let prepareKey = "uk.co.comonad.vetro.host.prepareModel"
-    private static let confidenceKey = "uk.co.comonad.vetro.host.askConfidence"
     static let downloadSize = ByteCountFormatter.string(fromByteCount: ModelDownload.bytes, countStyle: .file)
     private static let providerKey = "uk.co.comonad.vetro.host.askProvider"
     private static let readKey = "uk.co.comonad.vetro.host.askReadButtons"
@@ -33,7 +30,6 @@ final class AskAssistant {
     let updates: DesktopModelUpdates
     let vision: DesktopVision
     private var askEnabled = false
-    private(set) var preparesOnStart: Bool
     private var transfer: Task<Void, Never>?
     private var transferID: UUID?
     private(set) var provider: AskProvider
@@ -44,17 +40,8 @@ final class AskAssistant {
     private(set) var savedBytes: Int64
     private(set) var progress: Int?
     private(set) var failure: String?
-    private(set) var confidence: Int
-    private(set) var sample = Sample.idle
-    private var checking: Task<Void, Never>?
-
-    enum Sample: String {
-        case idle = "Try a sample request without reading a window."
-        case running = "Preparing the model on this Mac…"
-        case ready = "The model chose Today in a sample calendar."
-        case uncertain = "No clear match. Try a different threshold."
-        case failed = "Couldn’t run the sample. Check the model and try again."
-    }
+    private var preparing: Task<Void, Never>?
+    private var isPrepared = false
 
     init(defaults: UserDefaults?, vision: DesktopVision? = nil) {
         self.defaults = defaults
@@ -62,9 +49,6 @@ final class AskAssistant {
         let local = LocalControlModel()
         self.local = local
         updates = DesktopModelUpdates(defaults: defaults) { try await local.checkForUpdate() }
-        preparesOnStart = defaults?.bool(forKey: Self.prepareKey) ?? false
-        let previous = defaults?.integer(forKey: Self.confidenceKey) ?? 0
-        confidence = (50 ... 99).contains(previous) ? previous : Self.standardConfidence
         let found = defaults != nil && ModelDownload().installed
         hasDownload = found
         hasFile = defaults != nil && ModelDownload().exists
@@ -93,66 +77,48 @@ final class AskAssistant {
         switch provider {
         case .exact: nil
         case .builtIn: BuiltInAskModel()
-        case .downloaded: hasDownload ? DownloadedAskModel(local: local, threshold: Double(confidence) / 100) : nil
+        case .downloaded: hasDownload ? DownloadedAskModel(local: local) : nil
         }
     }
 
     func select(_ next: AskProvider) {
         guard next != .downloaded || hasDownload else { return }
-        stopSample()
         provider = next
         defaults?.set(next.rawValue, forKey: Self.providerKey)
-        if next != .downloaded {
-            Task { await local.unload() }
-        } else if preparesOnStart, askEnabled {
-            runSample()
-        }
+        if next != .downloaded { unload() }
     }
 
-    func setPreparingOnStart(_ enabled: Bool) {
-        preparesOnStart = enabled
-        defaults?.set(enabled, forKey: Self.prepareKey)
-        if enabled, askEnabled {
-            runSample()
-        } else {
-            stopSample()
-            Task { await local.unload() }
-        }
-    }
-
-    func setConfidence(_ percent: Int) {
-        guard (50 ... 99).contains(percent), percent != confidence else { return }
-        stopSample()
-        confidence = percent
-        defaults?.set(percent, forKey: Self.confidenceKey)
-    }
-
-    func stopSample() {
-        checking?.cancel()
-        checking = nil
-        sample = .idle
-    }
-
-    func runSample() {
-        guard checking == nil, provider == .downloaded, let model else { return }
-        sample = .running
-        checking = Task { [weak self] in
-            let result = await Self.test(model)
+    func prepare(hasRoom: Bool = ModelRoom.isFree) {
+        guard preparing == nil, let model, Self.preparesEarly(
+            provider, isOn: askEnabled, hasRoom: hasRoom, isPrepared: isPrepared
+        ) else { return }
+        preparing = Task { [weak self] in
+            let isReady = await Self.warmUp(model)
             guard !Task.isCancelled, let self else { return }
-            self.sample = result
-            self.checking = nil
+            self.isPrepared = isReady
+            self.preparing = nil
         }
     }
 
-    static func test(_ model: any AskModel) async -> Sample {
-        do {
-            let answer = try await model.pick(
-                from: ["Delete (button)", "Search (field)", "Today (button)", "Next Month (button)"],
-                for: "Go back to today's date",
-                in: "Calendar"
-            )
-            return answer == "Today (button)" ? .ready : .uncertain
-        } catch { return .failed }
+    static func preparesEarly(_ provider: AskProvider, isOn: Bool, hasRoom: Bool, isPrepared: Bool) -> Bool {
+        provider == .downloaded && isOn && hasRoom && !isPrepared
+    }
+
+    static func warmUp(_ model: any AskModel) async -> Bool {
+        let names = ["Delete (button)", "Search (field)", "Today (button)", "Next Month (button)"]
+        do throws(AskModelFailure) {
+            _ = try await model.pick(from: names, for: "Go back to today's date", in: "Calendar")
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func unload() {
+        preparing?.cancel()
+        preparing = nil
+        isPrepared = false
+        Task { await local.unload() }
     }
 
     func setReadsButtons(_ value: Bool) {
@@ -169,11 +135,8 @@ final class AskAssistant {
         askEnabled = enabled
         updates.monitor(enabled && hasDownload)
         if !enabled {
-            stopSample()
             vision.unload()
-            Task { await local.unload() }
-        } else if preparesOnStart {
-            runSample()
+            unload()
         }
     }
 
@@ -203,8 +166,7 @@ final class AskAssistant {
                 }
                 if let update {
                     try await local.update(to: update, progress: report)
-                    stopSample()
-                    if preparesOnStart, askEnabled { runSample() }
+                    isPrepared = false
                 } else {
                     try await local.install(progress: report)
                 }
@@ -222,7 +184,7 @@ final class AskAssistant {
                 if !Task.isCancelled {
                     failure = ModelDownload().savedBytes > 0 || ModelDownload.updateBytes > 0
                         ? "The transfer stopped. Resume when the Mac is online."
-                        : "The download did not finish. Check the connection and try again."
+                        : "The download didn’t finish. Check the connection and try again."
                 }
             }
         }
@@ -235,7 +197,7 @@ final class AskAssistant {
     func shutdown() async {
         askEnabled = false
         updates.monitor(false)
-        stopSample()
+        preparing?.cancel()
         cancel()
         await vision.shutdown()
         await local.shutdown()
@@ -279,7 +241,7 @@ final class AskAssistant {
             do {
                 try await local.remove()
             } catch {
-                failure = "The Mac could not remove the model."
+                failure = "The Mac couldn’t remove the model."
             }
             refreshFiles()
             transfer = nil
@@ -304,7 +266,6 @@ extension AskAssistant {
 
 private struct DownloadedAskModel: DesktopPlanner {
     let local: LocalControlModel
-    let threshold: Double
     let state = AskModelState.ready
 
     func steps(for goal: String, options: [String]) async throws -> [String] {
@@ -327,7 +288,7 @@ private struct DownloadedAskModel: DesktopPlanner {
         case .evidence: .evidence
         }
         do {
-            return try await local.pick(from: names, for: request, in: app, task: task, threshold: threshold)
+            return try await local.pick(from: names, for: request, in: app, task: task)
         } catch ModelError.tooLong {
             throw .tooLong
         } catch {

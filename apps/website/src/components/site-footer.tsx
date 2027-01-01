@@ -79,6 +79,11 @@ export function SiteFooter() {
               </a>
             </li>
             <li>
+              <Link className="transition-colors hover:text-foreground hover:underline" href="/support">
+                Help
+              </Link>
+            </li>
+            <li>
               <Link
                 className="transition-colors hover:text-foreground hover:underline"
                 href="/privacy"

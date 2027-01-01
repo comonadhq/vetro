@@ -39,7 +39,9 @@ final class SharingBadgeWindowController {
     }
 }
 
-private struct SharingBadgePillView: View {
+struct SharingBadgePillView: View {
+    static let mark = KitRGB(hex: 0x8AAEFF)
+
     let isViewOnly: Bool
     let hasPhoneMicrophone: Bool
 
@@ -48,10 +50,10 @@ private struct SharingBadgePillView: View {
             if isViewOnly {
                 Image(systemName: "eye.fill")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(KitRGB(hex: 0x8AAEFF).color)
+                    .foregroundStyle(Self.mark.color)
                     .accessibilityHidden(true)
             } else {
-                Circle().fill(.red).frame(width: 8, height: 8)
+                Circle().fill(Self.mark.color).frame(width: 8, height: 8)
             }
             Text(isViewOnly ? "Vetro Sharing (View-Only)" : "Vetro Sharing Active")
                 .font(.caption.weight(.semibold))

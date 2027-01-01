@@ -1,11 +1,11 @@
 ---------------------------- MODULE MacAppPlaces ----------------------------
-Panes == {"remoteAccess", "devices", "permissions"}
+Panes == {"remoteAccess", "devices", "approvals"}
 Functions == {"macName", "pairDevice", "unlock"}
 
 PaneOf(function) ==
     CASE function = "macName" -> "remoteAccess"
       [] function = "pairDevice" -> "devices"
-      [] function = "unlock" -> "permissions"
+      [] function = "unlock" -> "approvals"
 
 VARIABLES
     pane,

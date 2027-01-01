@@ -15,7 +15,7 @@
         case lost
 
         var body: some View {
-            AskFixtureScreen(fixture: self)
+            MadeOnce { AskFixtureScreen(fixture: self) }
         }
 
         fileprivate var state: AskState? {
@@ -38,7 +38,7 @@
             case .step, .stepByAI:
                 .proposed
             case .finger:
-                Self.target("Share", kind: .button, around: SampleDesktop.shareButton)
+                Self.target("Share", kind: .button, around: SampleDesktop().shareButton)
                     .map { .ended(.forYourFinger($0, isFoundByAI: false)) }
             case .ended:
                 .ended(.nothingFound)
@@ -115,7 +115,6 @@
             store.ask.id = id
             store.ask.macName = "Studio Mac"
             store.ask.request = fixture.request
-            store.ask.checkedAt = .now
             store.ask.isStepApproved = fixture == .lost
             if fixture == .textTooLong {
                 store.ask.typed = String(repeating: "Water the plants. ", count: 60)
@@ -134,6 +133,9 @@
                     store.openApproval(request.id)
                     store.approvals.problem = nil
                     store.approvals.canApprove = true
+                    if store.needsBiometricCheckForMacAction {
+                        store.grantForegroundBiometricTrust()
+                    }
                 }
             }
             return store

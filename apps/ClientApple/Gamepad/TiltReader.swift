@@ -35,19 +35,9 @@ private final class DeviceTiltSensor: TiltSensor {
 @MainActor
 final class TiltSource {
     static let shared = TiltSource(sensor: DeviceTiltSensor())
+    private static let interval: TimeInterval = 1.0 / 60
     private let sensor: any TiltSensor
-    private var steering: Listener?
-    private var reflection: Listener?
     private var active: UUID?
-    private var run = 0
-    private var lastReflection: TimeInterval?
-
-    struct Listener {
-        let id: UUID
-        weak var view: UIView?
-        let purpose: TiltReader.Purpose
-        let change: @MainActor (Double) -> Void
-    }
 
     init(sensor: any TiltSensor) {
         self.sensor = sensor
@@ -55,69 +45,41 @@ final class TiltSource {
 
     var isAvailable: Bool { sensor.isAvailable }
 
-    func add(_ listener: Listener) {
+    func start(_ id: UUID, in view: UIView, change: @escaping @MainActor (Double) -> Void) {
         guard isAvailable else { return }
-        switch listener.purpose {
-        case .steering: steering = listener
-        case .reflection: reflection = listener
+        stopSensor()
+        active = id
+        sensor.start(in: view, interval: Self.interval) { [weak self] x, y, _ in
+            guard let self, active == id, x.isFinite, y.isFinite else { return }
+            change(TiltSteering.share(gravityX: x, gravityY: y))
         }
-        reconcile()
     }
 
-    func remove(_ id: UUID) {
-        if steering?.id == id { steering = nil }
-        if reflection?.id == id { reflection = nil }
-        reconcile()
+    func stop(_ id: UUID) {
+        if active == id { stopSensor() }
     }
 
-    private func reconcile() {
-        if steering?.view == nil { steering = nil }
-        if reflection?.view == nil { reflection = nil }
-        let next = steering ?? reflection
-        guard active != next?.id else { return }
-        run &+= 1
+    private func stopSensor() {
         if active != nil { sensor.stop() }
-        lastReflection = nil
-        active = next?.id
-        guard let next, let view = next.view else { return }
-        let interval = next.purpose.interval
-        sensor.start(in: view, interval: interval) { [weak self, run] x, y, time in
-            guard let self, self.run == run, x.isFinite, y.isFinite, time.isFinite else { return }
-            switch next.purpose {
-            case .steering:
-                next.change(TiltSteering.share(gravityX: x, gravityY: y))
-            case .reflection:
-                if let lastReflection, time - lastReflection < interval { return }
-                lastReflection = time
-                next.change(min(1, max(-1, x)))
-            }
-        }
+        active = nil
     }
 }
 
 @MainActor
 final class TiltReader {
-    enum Purpose {
-        case steering, reflection
-
-        var interval: TimeInterval { self == .steering ? 1.0 / 60 : 1.0 / 15 }
-    }
-
     static var isAvailable: Bool { TiltSource.shared.isAvailable }
-    private let purpose: Purpose
     private let source: TiltSource
     private let id = UUID()
 
-    init(_ purpose: Purpose, source: TiltSource = .shared) {
-        self.purpose = purpose
+    init(source: TiltSource = .shared) {
         self.source = source
     }
 
-    isolated deinit { source.remove(id) }
+    isolated deinit { source.stop(id) }
 
     func start(in view: UIView, onChange: @escaping @MainActor (Double) -> Void) {
-        source.add(.init(id: id, view: view, purpose: purpose, change: onChange))
+        source.start(id, in: view, change: onChange)
     }
 
-    func stop() { source.remove(id) }
+    func stop() { source.stop(id) }
 }

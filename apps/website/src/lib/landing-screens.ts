@@ -19,7 +19,7 @@ export const landingScreens = {
     darkSrc: "/screens/client-workspace-fan-dark.webp",
     width: 750,
     height: 1631,
-    alt: "Vetro Controls on iPhone with two displays, Pointer, Touch, Split View, Keyboard, Commands, Windows and This Mac",
+    alt: "The menu of the Vetro button on iPhone with Pointer, Touch, Split View, Full Picture, Keyboard, Commands, Windows, This Mac and End Session",
   },
   trackpad: {
     lightSrc: "/screens/client-workspace-trackpad-light.webp",
@@ -82,7 +82,7 @@ export const landingScreens = {
     darkSrc: "/screens/client-approval-command-dark.webp",
     width: 750,
     height: 1631,
-    alt: "Vetro on iPhone asking to approve an exact coding-agent command with folder, countdown timer, and Approve with Face ID",
+    alt: "Vetro on iPhone asking to approve an exact coding-agent command with its folder, the time left and the buttons Approve and Deny",
   },
   commands: {
     lightSrc: "/screens/client-workspace-commands-light.webp",
@@ -96,7 +96,7 @@ export const landingScreens = {
     darkSrc: "/screens/client-ask-step-dark.webp",
     width: 750,
     height: 1631,
-    alt: "Vetro Ask highlighting the Pack the camera checkbox in an orange frame with Do It and Not This buttons",
+    alt: "Vetro Ask highlighting the Pack the camera checkbox in a copper frame with the buttons Do It and Not This",
   },
   askFinger: {
     lightSrc: "/screens/client-ask-finger-light.webp",
@@ -110,14 +110,14 @@ export const landingScreens = {
     darkSrc: "/screens/client-display-focus-dark.webp",
     width: 750,
     height: 1631,
-    alt: "Windows sheet showing One, Two, All Windows with Bring Here, Follow the Front Window, and Displays",
+    alt: "Windows page with Fit to iPhone, One Window, Side by Side, and All Windows with Bring Here",
   },
   displayFocusTwo: {
     lightSrc: "/screens/client-display-focus-two-light.webp",
     darkSrc: "/screens/client-display-focus-two-dark.webp",
     width: 750,
     height: 1631,
-    alt: "Windows sheet showing Two windows arranged together with Shopping List and Inbox",
+    alt: "Windows page with two windows arranged side by side, Shopping List and Inbox",
   },
   macResources: {
     lightSrc: "/screens/client-mac-resources-light.webp",
@@ -145,7 +145,7 @@ export const landingScreens = {
     darkSrc: "/screens/client-workspace-mac-panel-dark.webp",
     width: 750,
     height: 1631,
-    alt: "Vetro This Mac control panel with Mac Sound, Clipboard Sync, Send Clipboard, Send Photos, Lock, Sleep, and Mac Care",
+    alt: "This Mac in Vetro with Mac Sound, Copy From Mac, Paste to Mac, Send Photos, Lock Mac, Sleep Mac and Care",
   },
   sendPhotos: {
     lightSrc: "/screens/client-send-photos-light.webp",
@@ -166,14 +166,14 @@ export const landingScreens = {
     darkSrc: "/screens/client-privacy-lock-dark.webp",
     width: 750,
     height: 1631,
-    alt: "Vetro App Lock screen hiding the Mac preview behind Face ID",
+    alt: "Vetro Locked on a blurred iPhone screen, with the buttons Unlock with Face ID and Use Passcode",
   },
   connectionCheck: {
     lightSrc: "/screens/client-connection-check-light.webp",
     darkSrc: "/screens/client-connection-check-dark.webp",
     width: 750,
     height: 1631,
-    alt: "Vetro Connection Check listing Local Network, Tailscale, and Cloudflare Tunnel",
+    alt: "The details of a Mac in Vetro with the ways to it: Wi-Fi, Tailscale and Cloudflare",
   },
   tailscaleSettings: {
     lightSrc: "/screens/client-tailscale-page-light.webp",
@@ -208,7 +208,7 @@ export const landingScreens = {
     darkSrc: "/screens/host-ask-review-dark.webp",
     width: 872,
     height: 864,
-    alt: "Ask Vetro on Mac review sheet showing Step 1 of 2 with explicit Approve Step and Edit buttons",
+    alt: "Ask Vetro on Mac review card showing Step 1 of 2 with the buttons Do It and Change",
   },
   hostAskPause: {
     lightSrc: "/screens/host-ask-pause-light.webp",

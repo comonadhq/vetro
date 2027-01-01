@@ -5,6 +5,7 @@ Date: 2026-12-25
 Ticket: #248
 Supersedes: none
 Amends: none
+Amended by: 0037
 
 ## Context
 
@@ -32,6 +33,8 @@ The shared device is the only way with no installed part that looks possible. On
 The owner selected this way on 25 December 2026, because the plug-in is a part that runs outside the Host.
 
 Version 1.0 has no plug-in and no certificate for it. Its Host does not offer the feature bit. No page, function, search result or store text of version 1.0 offers the phone microphone.
+
+> Amended 2026-12-31: D1 is only about other Mac apps. Ask Vetro gets the words of a phone and not its sound (ADR 0037). The plug-in ships when it passes its own test on a real Mac, and no build before that has a part of it. The unused code of the voice in the Client is behind the build condition `VETRO_CALL_MICROPHONE`, which is off in Release.
 
 ### D2. The voice goes only after a tap on the phone
 

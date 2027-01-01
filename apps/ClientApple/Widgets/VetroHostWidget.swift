@@ -133,10 +133,14 @@ private struct VetroHostWidgetEntryView: View {
         entry.primaryHost.map { WidgetLaunchRoute.url(for: .host($0.id)) }
     }
 
+    private func symbol(of host: WidgetHostSnapshot?) -> Image {
+        Image(systemName: (host?.kind ?? .desktop).systemImage)
+    }
+
     private var accessoryCircularView: some View {
         ZStack {
             AccessoryWidgetBackground()
-            Image(systemName: "desktopcomputer")
+            symbol(of: entry.primaryHost)
                 .font(.title3.weight(.semibold))
         }
         .accessibilityElement(children: .ignore)
@@ -147,7 +151,7 @@ private struct VetroHostWidgetEntryView: View {
 
     private var accessoryRectangularView: some View {
         HStack(spacing: 8) {
-            Image(systemName: "desktopcomputer")
+            symbol(of: entry.primaryHost)
                 .font(.title3.weight(.semibold))
             Text(verbatim: WidgetPrivacyCopy.lockScreenText(for: entry.primaryHost))
                 .font(.headline)
@@ -164,7 +168,7 @@ private struct VetroHostWidgetEntryView: View {
         Label {
             Text(verbatim: WidgetPrivacyCopy.lockScreenText(for: entry.primaryHost))
         } icon: {
-            Image(systemName: "desktopcomputer")
+            symbol(of: entry.primaryHost)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: WidgetPrivacyCopy.lockScreenAccessibilityLabel(for: entry.primaryHost)))
@@ -175,7 +179,7 @@ private struct VetroHostWidgetEntryView: View {
     private var systemSmallView: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Image(systemName: "desktopcomputer")
+                symbol(of: entry.primaryHost)
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(.tint)
                 Spacer()
@@ -190,18 +194,16 @@ private struct VetroHostWidgetEntryView: View {
                     .lineLimit(1)
                     .privacySensitive()
                 if let powerBadge = WidgetPowerStatusCopy.homeScreenBadge(for: host, at: entry.date) {
-                    Text(powerBadge)
+                    Text(verbatim: powerBadge)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .privacySensitive()
                 } else {
                     Text("Connect")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                }
-                if let powerTarget = entry.powerTargetHost, powerTarget.id == host.id {
-                    powerActionButtons(for: powerTarget)
                 }
             } else if entry.isConfiguredHostMissing {
                 Text("Mac unavailable")
@@ -228,7 +230,7 @@ private struct VetroHostWidgetEntryView: View {
                 Label {
                     Text(verbatim: "Vetro")
                 } icon: {
-                    Image(systemName: "desktopcomputer")
+                    symbol(of: entry.primaryHost)
                 }
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
@@ -263,7 +265,7 @@ private struct VetroHostWidgetEntryView: View {
                     ForEach(entry.hosts) { host in
                         Link(destination: WidgetLaunchRoute.url(for: .host(host.id))) {
                             HStack(spacing: 6) {
-                                Image(systemName: "desktopcomputer")
+                                symbol(of: host)
                                     .font(.caption.weight(.semibold))
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(host.displayName)
@@ -271,10 +273,11 @@ private struct VetroHostWidgetEntryView: View {
                                         .lineLimit(1)
                                         .privacySensitive()
                                     if let badge = WidgetPowerStatusCopy.homeScreenBadge(for: host, at: entry.date) {
-                                        Text(badge)
+                                        Text(verbatim: badge)
                                             .font(.caption2)
                                             .foregroundStyle(.secondary)
                                             .lineLimit(1)
+                                            .minimumScaleFactor(0.7)
                                             .privacySensitive()
                                     }
                                 }

@@ -8,7 +8,7 @@
         case largeImage
 
         var body: some View {
-            PhotosFixtureScreen(fixture: self)
+            MadeOnce { PhotosFixtureScreen(fixture: self) }
         }
     }
 

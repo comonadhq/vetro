@@ -196,7 +196,7 @@ struct WorkspaceStoreTests {
             let trackpadView = try #require(Self.firstSubview(ofType: TrackpadControlUIView.self, in: window))
             #expect(trackpadView.canBecomeFirstResponder == false)
 
-            store.applyScreenSetup(ScreenSetup(model: .pointer, view: .full, isKeyboardShown: true))
+            store.applyScreenSetup(ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false))
             try await waitUntilMainActor {
                 window.layoutIfNeeded()
                 return Self.firstSubview(ofType: TrackpadControlUIView.self, in: window) == nil
@@ -474,7 +474,7 @@ private extension WorkspaceStoreTests {
                 Issue.record("Timed out waiting for WorkspaceStore condition")
                 throw ProtocolError.invalidState(expected: "condition true", actual: "timeout")
             }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 }

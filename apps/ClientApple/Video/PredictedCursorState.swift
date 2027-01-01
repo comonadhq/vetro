@@ -21,6 +21,8 @@ struct PredictedCursorState: Equatable, Sendable {
     private(set) var zoomScale: CGFloat
     private(set) var viewportOffset: CGPoint
     private(set) var pictureLift: CGFloat = 0
+    private(set) var room = CGSize(width: 1, height: 1)
+    private(set) var settledZoom: CGFloat = 1
     var pointerMover = PointerMover.picture
     private(set) var settledZoomCount = 0
     var isHoldCueActive: Bool
@@ -35,6 +37,7 @@ struct PredictedCursorState: Equatable, Sendable {
     ) {
         self.normalizedPosition = Self.clampedUnitPoint(normalizedPosition)
         self.zoomScale = Self.clampedZoomScale(zoomScale)
+        settledZoom = self.zoomScale
         viewportOffset = .zero
         self.isHoldCueActive = isHoldCueActive
         self.isDragging = isDragging
@@ -96,11 +99,14 @@ struct PredictedCursorState: Equatable, Sendable {
         guard zoomScale > Self.minZoomScale else {
             return normalizedPosition
         }
-        let visibleSpan = 1.0 / zoomScale
         return CGPoint(
-            x: viewportOffset.x + visibleSpan * 0.5,
-            y: viewportOffset.y + visibleSpan * 0.5
+            x: viewportOffset.x + visibleSpan.width * 0.5,
+            y: viewportOffset.y + visibleSpan.height * 0.5
         )
+    }
+
+    private var visibleSpan: CGSize {
+        CGSize(width: min(1, room.width / zoomScale), height: min(1, room.height / zoomScale))
     }
 
     mutating func setZoomScale(_ scale: CGFloat) {
@@ -133,12 +139,10 @@ struct PredictedCursorState: Equatable, Sendable {
         let localX = Self.clamp((containerPoint.x - fitted.origin.x) / fitted.width, min: 0, max: 1)
         let localY = Self.clamp((containerPoint.y - fitted.origin.y) / fitted.height, min: 0, max: 1)
         let clampedAnchor = Self.clampedUnitPoint(hostPoint)
-        let visibleSpan = 1.0 / zoomScale
-        let maxOffset = 1.0 - visibleSpan
-        viewportOffset = CGPoint(
-            x: Self.clamp(clampedAnchor.x - localX * visibleSpan, min: 0, max: maxOffset),
-            y: Self.clamp(clampedAnchor.y - localY * visibleSpan, min: 0, max: maxOffset)
-        )
+        viewportOffset = clampedOffset(CGPoint(
+            x: clampedAnchor.x - localX * visibleSpan.width,
+            y: clampedAnchor.y - localY * visibleSpan.height
+        ))
     }
 
     mutating func restoreZoomViewport(scale: CGFloat, viewportOffset offset: CGPoint) {
@@ -147,15 +151,12 @@ struct PredictedCursorState: Equatable, Sendable {
             viewportOffset = .zero
             return
         }
-        let maxOffset = 1.0 - (1.0 / zoomScale)
-        viewportOffset = CGPoint(
-            x: Self.clamp(offset.x, min: 0, max: maxOffset),
-            y: Self.clamp(offset.y, min: 0, max: maxOffset)
-        )
+        viewportOffset = clampedOffset(offset)
     }
 
     mutating func settleZoom() {
         settledZoomCount += 1
+        settledZoom = zoomScale
     }
 
     mutating func resetCueAndDrag() {
@@ -182,10 +183,6 @@ struct PredictedCursorState: Equatable, Sendable {
         let originX = (containerSize.width - fittedWidth) * 0.5
         let originY = (containerSize.height - fittedHeight) * 0.5
         return CGRect(x: originX, y: originY, width: fittedWidth, height: fittedHeight)
-    }
-
-    func shownPictureRect(videoSize: CGSize, in containerSize: CGSize) -> CGRect {
-        Self.fittedVideoRect(videoSize: videoSize, in: containerSize).offsetBy(dx: 0, dy: -pictureLift)
     }
 
     mutating func keepPointer(in band: ClosedRange<CGFloat>?, videoSize: CGSize, containerSize: CGSize) {
@@ -232,18 +229,16 @@ struct PredictedCursorState: Equatable, Sendable {
         guard zoomScale > Self.minZoomScale else {
             return true
         }
-        let visibleSpan = 1.0 / zoomScale
         let tolerance: CGFloat = 1e-4
         return normalizedPosition.x >= viewportOffset.x - tolerance
-            && normalizedPosition.x <= viewportOffset.x + visibleSpan + tolerance
+            && normalizedPosition.x <= viewportOffset.x + visibleSpan.width + tolerance
             && normalizedPosition.y >= viewportOffset.y - tolerance
-            && normalizedPosition.y <= viewportOffset.y + visibleSpan + tolerance
+            && normalizedPosition.y <= viewportOffset.y + visibleSpan.height + tolerance
     }
 
     func cursorPoint(in viewportSize: CGSize) -> CGPoint {
-        let visibleSpan = 1.0 / zoomScale
-        let localX = (normalizedPosition.x - viewportOffset.x) / visibleSpan
-        let localY = (normalizedPosition.y - viewportOffset.y) / visibleSpan
+        let localX = (normalizedPosition.x - viewportOffset.x) / visibleSpan.width
+        let localY = (normalizedPosition.y - viewportOffset.y) / visibleSpan.height
         return CGPoint(
             x: Self.clamp(localX, min: 0, max: 1) * viewportSize.width,
             y: Self.clamp(localY, min: 0, max: 1) * viewportSize.height
@@ -263,11 +258,10 @@ struct PredictedCursorState: Equatable, Sendable {
         }
         let localX = Self.clamp((containerPoint.x - fitted.origin.x) / fitted.width, min: 0, max: 1)
         let localY = Self.clamp((containerPoint.y - fitted.origin.y) / fitted.height, min: 0, max: 1)
-        let visibleSpan = 1.0 / zoomScale
         return Self.clampedUnitPoint(
             CGPoint(
-                x: viewportOffset.x + localX * visibleSpan,
-                y: viewportOffset.y + localY * visibleSpan
+                x: viewportOffset.x + localX * visibleSpan.width,
+                y: viewportOffset.y + localY * visibleSpan.height
             )
         )
     }
@@ -282,11 +276,16 @@ struct PredictedCursorState: Equatable, Sendable {
             return
         }
         let clampedCenter = Self.clampedUnitPoint(center)
-        let visibleSpan = 1.0 / zoomScale
-        let maxOffset = 1.0 - visibleSpan
-        viewportOffset = CGPoint(
-            x: Self.clamp(clampedCenter.x - visibleSpan * 0.5, min: 0, max: maxOffset),
-            y: Self.clamp(clampedCenter.y - visibleSpan * 0.5, min: 0, max: maxOffset)
+        viewportOffset = clampedOffset(CGPoint(
+            x: clampedCenter.x - visibleSpan.width * 0.5,
+            y: clampedCenter.y - visibleSpan.height * 0.5
+        ))
+    }
+
+    private func clampedOffset(_ offset: CGPoint) -> CGPoint {
+        CGPoint(
+            x: Self.clamp(offset.x, min: 0, max: 1 - visibleSpan.width),
+            y: Self.clamp(offset.y, min: 0, max: 1 - visibleSpan.height)
         )
     }
 
@@ -295,29 +294,18 @@ struct PredictedCursorState: Equatable, Sendable {
             viewportOffset = .zero
             return
         }
-        let visibleSpan = 1.0 / zoomScale
-        let maxOffset = 1.0 - visibleSpan
-        let margin = visibleSpan * 0.15
+        viewportOffset = clampedOffset(CGPoint(
+            x: Self.start(viewportOffset.x, showing: normalizedPosition.x, span: visibleSpan.width),
+            y: Self.start(viewportOffset.y, showing: normalizedPosition.y, span: visibleSpan.height)
+        ))
+    }
 
-        var nextX = viewportOffset.x
-        var nextY = viewportOffset.y
-
-        if normalizedPosition.x < nextX + margin {
-            nextX = normalizedPosition.x - margin
-        } else if normalizedPosition.x > nextX + visibleSpan - margin {
-            nextX = normalizedPosition.x - (visibleSpan - margin)
+    private static func start(_ start: CGFloat, showing place: CGFloat, span: CGFloat) -> CGFloat {
+        let margin = span * 0.15
+        if place < start + margin {
+            return place - margin
         }
-
-        if normalizedPosition.y < nextY + margin {
-            nextY = normalizedPosition.y - margin
-        } else if normalizedPosition.y > nextY + visibleSpan - margin {
-            nextY = normalizedPosition.y - (visibleSpan - margin)
-        }
-
-        viewportOffset = CGPoint(
-            x: Self.clamp(nextX, min: 0, max: maxOffset),
-            y: Self.clamp(nextY, min: 0, max: maxOffset)
-        )
+        return place > start + span - margin ? place - (span - margin) : start
     }
 
     private static func clampedUnitPoint(_ point: CGPoint) -> CGPoint {
@@ -333,5 +321,49 @@ struct PredictedCursorState: Equatable, Sendable {
 
     private static func clamp(_ value: CGFloat, min lower: CGFloat, max upper: CGFloat) -> CGFloat {
         Swift.max(lower, Swift.min(upper, value))
+    }
+}
+
+extension PredictedCursorState {
+    var startedOver: Self {
+        var next = Self()
+        next.room = room
+        return next
+    }
+
+    mutating func fillRegion(_ region: CGSize, videoSize: CGSize) {
+        let fitted = Self.fittedVideoRect(videoSize: videoSize, in: region)
+        guard fitted.width > 0, fitted.height > 0 else {
+            return
+        }
+        let next = CGSize(width: region.width / fitted.width, height: region.height / fitted.height)
+        guard next != room else {
+            return
+        }
+        let showedThePointer = isCursorVisibleInViewport
+        room = next
+        viewportOffset = clampedOffset(viewportOffset)
+        if showedThePointer, !isCursorVisibleInViewport {
+            followPointerWithinViewport()
+        }
+    }
+
+    func pictureSize(videoSize: CGSize, in containerSize: CGSize) -> CGSize {
+        let fitted = Self.fittedVideoRect(videoSize: videoSize, in: containerSize)
+        return CGSize(width: fitted.width * zoomScale, height: fitted.height * zoomScale)
+    }
+
+    func shownPictureRect(videoSize: CGSize, in containerSize: CGSize) -> CGRect {
+        let fitted = Self.fittedVideoRect(videoSize: videoSize, in: containerSize)
+        let size = CGSize(
+            width: min(containerSize.width, fitted.width * min(room.width, zoomScale)),
+            height: min(containerSize.height, fitted.height * min(room.height, zoomScale))
+        )
+        return CGRect(
+            x: (containerSize.width - size.width) * 0.5,
+            y: (containerSize.height - size.height) * 0.5 - pictureLift,
+            width: size.width,
+            height: size.height
+        )
     }
 }

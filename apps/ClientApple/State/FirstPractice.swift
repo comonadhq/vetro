@@ -4,16 +4,16 @@ import Foundation
 enum PracticeStep: String, CaseIterable, Sendable {
     case move
     case click
+    case bigger
     case scroll
     case type
-    case drag
 }
 
 extension ScreenModel {
     var practiceSteps: [PracticeStep] {
         switch self {
-        case .pointer: [.move, .click, .scroll, .type, .drag]
-        case .touch: [.click, .scroll, .type, .drag]
+        case .pointer: [.move, .click, .bigger, .scroll, .type]
+        case .touch: [.click, .bigger, .scroll, .type]
         }
     }
 }
@@ -45,6 +45,7 @@ struct PracticeReader: Sendable {
     static let moveShare: Float = 0.15
     static let clickShare: Float = 0.005
     static let scrollPoints: Float = 40
+    static let biggerScale: CGFloat = 1.2
 
     private struct Point {
         let x: Float
@@ -69,7 +70,7 @@ struct PracticeReader: Sendable {
         case let .scroll(deltaX, deltaY, _, _):
             scrolled += abs(deltaX) + abs(deltaY)
             return scrolled >= Self.scrollPoints ? .scroll : nil
-        case let .key(scancode, isDown: true, modifiers):
+        case let .key(scancode, isDown: true, modifiers, _):
             return typesCharacter(scancode, modifiers) ? .type : nil
         case .dictatedText:
             return .type
@@ -104,7 +105,7 @@ struct PracticeReader: Sendable {
         }
         pressPoint = nil
         let travel = max(pressTravel, start.distance(to: point))
-        return travel < Self.clickShare ? .click : .drag
+        return travel < Self.clickShare ? .click : nil
     }
 
     private func typesCharacter(_ scancode: UInt16, _ modifiers: KeyModifiers) -> Bool {

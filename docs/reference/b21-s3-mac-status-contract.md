@@ -12,7 +12,7 @@ The widget that opens a Mac and has Lock and Sleep stays beside it, with its own
 - Each size has one form of words. Medium has Free Disk Space and Free Memory. Small and the Lock Screen have Disk free and Memory free.
 - VoiceOver says the free part and the total of the disk, so nobody takes the line for the used part.
 - Each reading shows its time. The time is from the clock of the phone when the answer arrives.
-- After 30 minutes, the digits get thin and gray, the line gets hollow, and the words Old Numbers show. A reading from the future is old too.
+- After 30 minutes, the digits get thin and gray, and the line gets hollow. The time of the reading stays and says how old it is. A reading from the future is old too.
 - A reading from another day has its date, in the format and the language of the person.
 - No Answer shows for 30 minutes after a failed refresh. The last numbers stay, but they are not bold, and the line is hollow.
 - A Mac with no battery shows no battery. The widget has no color or word that judges a number, because nobody measured a limit.
@@ -116,7 +116,7 @@ The widget that opens a Mac and has Lock and Sleep stays beside it, with its own
 | 2 | Turn the Mac off. Tap Refresh two times. | No Answer shows in 10 seconds or less, and the second tap works. |
 | 3 | Lock the phone. Look at the Lock Screen widget, StandBy and Today View, with `Allow Access When Locked` on and off, also with VoiceOver. | No Mac name shows. When iOS hides the numbers, VoiceOver does not read them. |
 | 4 | Lock the phone and tap Refresh in StandBy. | iOS asks for Face ID or the passcode first. |
-| 5 | Wait 30 minutes. | The digits are thin, and Old Numbers shows. |
+| 5 | Wait 30 minutes. | The digits are thin, and the time of the reading shows. |
 | 6 | Tap Clean. | Free Up Space opens on that Mac, and nothing goes before Delete. |
 
 ## Formal model

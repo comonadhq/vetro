@@ -3,7 +3,6 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import InputEngine
-import SwiftUI
 import Synchronization
 import Testing
 import TransportCore
@@ -157,12 +156,7 @@ struct HostCloudflareSignInEdgeTests {
         #expect(controller.cloudflareState.signInState == .running(expectedSummary))
         #expect(controller.cloudflareState.activeRoute == .cloudflareNamedTunnel(hostname: provisioned.hostname))
         #expect(controller.errorMessage(in: .tunnel) == nil)
-        let rendered = try visibleText(
-            of: VStack(spacing: 8) { HostCloudflareSectionView(controller: controller) }.frame(width: 640),
-            expecting: ["Sign Out", "Protect With Cloudflare Access"]
-        )
-        #expect(rendered.contains("Sign Out"))
-        #expect(rendered.contains("Protect With Cloudflare Access"))
+        #expect(controller.cloudflareState.ownsNamedTunnel)
     }
 
     @Test("Failing older sign-in cleanup never overwrites a newer browser sign-in attempt")
@@ -194,6 +188,7 @@ struct HostCloudflareSignInEdgeTests {
             provisioner: provisioner,
             supervisor: supervisor
         )
+        controller.waits.teardown = .milliseconds(100)
         try await controller.startHosting()
         defer { Task { await controller.stopHosting() } }
 
@@ -256,6 +251,7 @@ struct HostCloudflareSignInEdgeTests {
             captureSource: StubDisplayCaptureSource(
                 displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)]
             ),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
@@ -270,11 +266,6 @@ struct HostCloudflareSignInEdgeTests {
         await controller.startSavedCloudflareTunnel(loopbackPort: 0)
 
         #expect(controller.cloudflareState.signInState == .failed(.tunnelStartFailed))
-        let rendered = try visibleText(
-            of: VStack(spacing: 8) { HostCloudflareSectionView(controller: controller) }.frame(width: 640),
-            expecting: ["Retry"]
-        )
-        #expect(rendered.contains("Retry"))
     }
 
     @Test("Stopping hosting while Cloudflare sign-in is in progress resets sign-in state to signedOut")

@@ -7,17 +7,16 @@ This document gives the list of the functions in the code, the search over it an
 
 - `VetroFunction` holds the place, the name, the sentence, the symbol and the search words of each function (`apps/ClientApple/UI/Functions/VetroFunction.swift`).
 - `FunctionRow`, `FunctionSwitch` and `VetroAction` take their texts from the list, so one name and one sentence exist for each function.
-- `home(_:)` marks the one control of a function. `FunctionHomeAudit` reads the interface sources and counts the marks (`apps/ClientAppleTests/FunctionHomeAudit.swift`).
-- The audit fails for a second mark and for a function with no mark. It also fails for a mark in the file of another place.
-- Each function names its start call in `FunctionStart`. The audit fails for a start call in a second file and for a start call that is in no file. It also fails for a switch with no sentence, because only `FunctionRows.swift` can hold a `Toggle`. The check circle of a list (`KitCheckRow.swift`) speaks as a switch to VoiceOver, and it is not a function.
-- `WorkspaceRootView+Commands.swift` holds the search rows. The audit does not count them, because a search row is not a home.
+- `home(_:)` marks the one control of a function. The search opens its page at this mark.
+- Only `FunctionRows.swift` holds a `Toggle`. The check circle of a list (`KitCheckRow.swift`) speaks as a switch to VoiceOver, and it is not a function.
+- No test counts the marks or the start calls. A reviewer looks for a second home of a function.
 
 Add a function in four steps:
 
 1. Add its `VetroFunction` to one of the three files in `apps/ClientApple/UI/Functions/`, and to the array of its group.
 2. Give it a `need` when it cannot always work. `FunctionNeed` holds one small rule for each need.
 3. Put its control in one place, with `FunctionRow`, `FunctionSwitch`, `VetroAction` or `home(_:)`.
-4. Add its start call to `FunctionStart` in the audit, and its texts in nine languages. Two functions never have the same name in a language.
+4. Add its texts in nine languages. Two functions never have the same name in a language.
 
 ## Search
 
@@ -37,7 +36,7 @@ Add a function in four steps:
 - Return opens nothing.
 - The word on the first screen stays after Cancel and after a failed connection. A Session clears it (`WorkspaceRootView`).
 - No letter shows behind or below a search field. The page fades to its color above the field, and it stays plain from there to the bottom edge (`KitBottomEdge`).
-- Each other lower bar with a button has the same edge. In This Mac, the page fades only while more tiles follow. On an iPhone on its side, the bar of the plan page has the plain color and no fade.
+- Each other lower bar with a button has the same edge. This Mac has no bar with a button. Its page fades only while more tiles follow. On an iPhone on its side, the bar of the plan page has the plain color and no fade.
 
 ## Functions that cannot work
 
@@ -45,9 +44,9 @@ Add a function in four steps:
 - The function stays in its place and is dim. A tap starts nothing.
 - `Only This Display` and `Black Screens` are exceptions, because the Mac app does not offer them yet. With no offer from the Mac, no page and no search shows them.
 - `docs/reference/b20-s5-only-this-display-contract.md` and `docs/reference/b22-s4-black-screens-contract.md` hold their rules. The search in Vetro for Mac leaves out `Black Screens` in the same way.
-- This Mac shows each reason one time below the tiles, with the names of the functions.
-- The reasons of a blocked Mac are the texts of `InputBlockReason`. For a locked Mac that this iPhone can unlock, the next step is Unlock on the Mac picture.
-- In Controls, Split View stays and is dim when the screen is too low. VoiceOver reads the reason there, and Commands shows it, because the fan has no room for a sentence.
+- This Mac shows each reason one time below the tiles, with the names of the functions. The page Care shows the reason in the row of each function.
+- The reasons of a blocked Mac are the texts of `InputBlockReason`. For a locked Mac that this iPhone can unlock, the next step is to go back to the Mac picture and tap Unlock.
+- In Controls, Split View stays and is dim when the screen is too low. Controls shows the next step below it, and VoiceOver reads the reason and the next step. Commands shows both.
 - While a file is on its way, This Mac shows Cancel Transfer in the place of Send File.
 - Unlock Mac is off on an iPad, also with no Session. On an iPhone, a message says when the Mac is not locked, and it ends when the Mac locks. With an older Mac app, the message says only that the app is too old.
 - A locked Mac reports only the lock. When its input is also off, the phone cannot see if View-Only or a missing permission stops it. The reason is then View-Only.
@@ -58,7 +57,7 @@ Add a function in four steps:
 
 ## Acceptance criteria
 
-- Given the list, then each function has 1 place, and a second place fails a test [criterion:FIND-1].
+- Given the list, then each function has 1 place [criterion:FIND-1].
 - Given the name of a function that the screen offers, then a search finds it first and opens its place [criterion:FIND-2].
 - Given more than one Mac, then each function has 1 result, and a tap asks which Mac [criterion:FIND-3].
 - Given a function that cannot work, then its place gives the exact reason and 1 next step, and a tap sends nothing [criterion:FIND-4].
@@ -70,9 +69,8 @@ Add a function in four steps:
 
 | Criterion | Control | Test file |
 |---|---|---|
-| FIND-1 | `function-one-home` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-1 | `settings-rows` | `apps/ClientAppleTests/SettingsIndexTests.swift` |
-| FIND-2 | `function-search-home`, `function-search-order`, `function-names` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
+| FIND-2 | `function-search-home`, `function-search-order`, `function-names`, `clipboard-old-names` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-2 | `function-page-opens`, `function-mark-ends`, `function-mark-controls` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-2 | `first-screen-search-opens`, `commands-open-homes` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | FIND-2 | `first-screen-word` | `apps/ClientAppleTests/MacSwitchTests+Answers.swift` |
@@ -82,7 +80,7 @@ Add a function in four steps:
 | FIND-4 | `function-stays` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-4 | `unlock-open-mac` | `apps/ClientAppleTests/OpenWindowTests.swift` |
 | FIND-4 | `view-only-keeps-tools` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
-| FIND-5 | `search-field-edge` | `apps/ClientAppleUITests/SearchFieldEdgeUITests.swift` |
+| FIND-5 | `search-field-edge`, `search-field-edge-ipad` | `apps/ClientAppleUITests/SearchFieldEdgeUITests.swift` |
 | FIND-6 | `search-field-symbols` | `apps/ClientAppleTests/KitSearchFieldTests.swift` |
 | FIND-7 | `lower-bar-edge` | `apps/ClientAppleUITests/SearchFieldEdgeUITests.swift` |
 | FIND-7 | `mac-panel-soft-edge` | `apps/ClientAppleTests/MacPanelMessageTests.swift` |

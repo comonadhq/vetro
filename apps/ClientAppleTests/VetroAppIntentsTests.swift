@@ -217,14 +217,12 @@ struct VetroAppIntentsTests {
         "Power Action",
         "Sleep",
         "Sleep Computer",
-        "Wake Computer",
         "Opens Vetro with the screen of a computer.",
         "Locks a computer and does not open Vetro.",
         "Opens Vetro, then locks a computer or puts it to sleep.",
         "Opens Vetro with the screen of a computer.",
         "Opens the computers of a group in Vetro.",
-        "Puts a computer to sleep and does not open Vetro.",
-        "Wakes a computer on your network."
+        "Puts a computer to sleep and does not open Vetro."
     ]
 
     private static let widgetIntentKeys = [
@@ -295,7 +293,7 @@ struct VetroAppIntentsTests {
         let shortcutsURL = repoRoot.appendingPathComponent("apps/ClientApple/AppShortcuts.xcstrings")
         let doc = try JSONSerialization.jsonObject(with: Data(contentsOf: shortcutsURL)) as? [String: Any]
         let strings = try #require(doc?["strings"] as? [String: Any])
-        #expect(strings.count == 7)
+        #expect(strings.count == 6)
         for (phraseKey, rawEntry) in strings {
             #expect(!containsForbiddenSiriTerm(phraseKey, regex: regex))
             let entry = try #require(rawEntry as? [String: Any])

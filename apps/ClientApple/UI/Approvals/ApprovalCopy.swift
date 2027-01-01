@@ -41,7 +41,7 @@ extension ApprovalSubject {
 
     var note: LocalizedStringResource {
         switch self {
-        case .test: "Requests reach this device only while Vetro is open and connected to the Mac."
+        case .test: "This is how a request from your Mac looks."
         case .agentCommand: "Vetro does not check what the command does."
         case let .askStep(step): step.note
         case .macPrompt: "Vetro checks that the dialog is still open before acting."
@@ -224,7 +224,7 @@ extension ApprovalCard {
 }
 
 extension KitRowGlyph {
-    static let approval = Self(systemImage: "questionmark.bubble.fill", tint: .blue)
+    static let approval = Self(systemImage: "checkmark.shield.fill", tint: .copper)
     fileprivate static let warning = Self(systemImage: "exclamationmark.triangle.fill", tint: .caution)
 }
 

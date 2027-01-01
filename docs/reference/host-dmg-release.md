@@ -16,11 +16,15 @@ The Host includes Apple Speech support and the Whisper runtime. The person can d
 
 Run `scripts/verify-host-profile.sh` to check the signature with and without a profile. The package needs a nonempty `NSMicrophoneUsageDescription`, the executable inside `whisper.framework` and microphone access in the signed app. Test dictation and a numbered choice without a phone. Check that a spoken approval leaves the step on screen.
 
+## Window of the disk image
+
+`scripts/dmg/verify-layout.sh` checks the window of the disk image (`host-dmg-layout`). `scripts/dmg/check_layout.py` reads the layout file from its start, through its index, to each record. A record with no way to it does not count, and the place of an icon is a `blob` of 16 bytes. The script also breaks each pointer in a copy and stores the places as text in one more copy, and each broken copy must fail.
+
 ## Local Signed Build
 
 1. Generate a Sparkle Ed25519 key pair once on a maintainer Mac with Sparkle `generate_keys` and export the private key with `generate_keys -x <keyfile>`.
 2. Run `./scripts/package-host-dmg.sh --version 0.2.0-beta.1 --build-number 200201 --sparkle-public-key <base64> --output-dir dist` on a Mac holding `Developer ID Application: Comonad Limited (2NXKTJVY86)`.
-3. Copy `dist/VetroHost.app` into `/Applications` and launch `VetroHost`.
+3. Copy `dist/Vetro for Mac.app` into `/Applications` and open it.
 4. Grant Screen Recording, Accessibility, and Local Network access in macOS System Settings.
 
 ## Owner Setup Checklist for Automated GitHub Releases

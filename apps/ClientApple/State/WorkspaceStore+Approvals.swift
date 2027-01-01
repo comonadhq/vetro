@@ -27,34 +27,15 @@ struct ClientApprovals {
     var finish: Finish?
     var impact: @MainActor () -> Void = { UIImpactFeedbackGenerator(style: .rigid).impactOccurred() }
     var checkTask: Task<Void, Never>?
-    var promptToken: UUID?
     var timeTask: Task<Void, Never>?
-}
-
-enum PairingBiometrics {
-    case same
-    case needsTokenVerification
-    case changed
-    case unavailable
-    case neverSaved
-
-    var approvalRefusal: LocalizedStringResource? {
-        switch self {
-        case .same, .needsTokenVerification:
-            nil
-        case .changed:
-            "Pair this Mac again to approve here. Vetro needs the Face ID or Touch ID of that pairing. You can deny."
-        case .unavailable, .neverSaved:
-            "Face ID or Touch ID does not work now. Unlock this device with its passcode, or look in the Settings app."
-        }
-    }
 }
 
 extension WorkspaceStore {
     var pairingBiometrics: PairingBiometrics {
-        guard let record = activeConnectedHostRecord else {
-            return .neverSaved
-        }
+        activeConnectedHostRecord.map { pairingBiometrics(of: $0) } ?? .neverSaved
+    }
+
+    func pairingBiometrics(of record: PairedHostRecord) -> PairingBiometrics {
         switch record.biometricBinding {
         case let .currentSetToken(savedHash):
             guard let current = macUnlockAuthenticator.biometricState() else {
@@ -70,7 +51,7 @@ extension WorkspaceStore {
             }
             return paired == current ? .same : .changed
         case .none:
-            return macUnlockAuthenticator.isBiometryAvailable ? .changed : .neverSaved
+            return .neverSaved
         }
     }
 
@@ -86,15 +67,15 @@ extension WorkspaceStore {
         approvals.inbox.shown?.phase == .checkingPerson
     }
 
-    func applyApprovalControl(_ message: ControlMessage) {
-        history.recordApproval(message)
+    func applyApprovalControl(_ message: ControlMessage, at now: ContinuousClock.Instant = .now) {
+        history.recordApproval(message, of: activeConnectedHostPublicKeyHex)
         switch message {
         case let .approvalRequest(request):
             if let earlier = approvals.inbox.shown, earlier.phase.isOver, approvals.openID != earlier.id {
                 closeApproval(earlier.id)
             }
             let previousID = approvals.inbox.shown?.id
-            changeInbox { $0.receive(request, at: .now) }
+            changeInbox { $0.receive(request, at: now) }
             if approvals.inbox.shown?.id != previousID {
                 approvals.problem = nil
                 approvals.canApprove = true
@@ -153,11 +134,7 @@ extension WorkspaceStore {
         guard isApprovalPanelOpen, approvalCard?.phase == .asking else {
             return
         }
-        let refusal: LocalizedStringResource? = if case let .refused(state) = biometricDecisionForMacAction {
-            state.approvalRefusal
-        } else {
-            nil
-        }
+        let refusal = biometryRefusal
         if refusal != nil || !approvals.canApprove {
             approvals.problem = refusal
         }
@@ -210,22 +187,18 @@ extension WorkspaceStore {
         switch biometricDecisionForMacAction {
         case let .refused(state):
             approvals.inbox.returnToAsking(id)
-            approvals.problem = state.approvalRefusal
+            approvals.problem = biometryRefusal(for: state)
             approvals.canApprove = false
             return
         case .proceedWithoutPrompt:
             sendTrustedApprovalAnswer(id)
             return
         case .requireFreshPrompt:
-            if isAskCheckFresh(for: request), pairingBiometrics == .same {
-                sendTrustedApprovalAnswer(id)
-                return
-            }
+            break
         }
         let lockGeneration = faceIDLockController.lockGeneration
         let hostPublicKeyHex = activeConnectedHostPublicKeyHex
         let binding = activePairingBiometricBinding
-        approvals.promptToken = faceIDLockController.beginExternalBiometricPrompt()
         let reason = String(localized: "Approve the request from \(approvals.macName)")
         approvals.checkTask = Task { @MainActor [weak self] in
             guard let outcome = await self?.macUnlockAuthenticator.checkPerson(
@@ -352,6 +325,9 @@ extension WorkspaceStore {
         change(&approvals.inbox)
         updateSessionNotice(after: question)
         let now = approvals.inbox.shown
+        if now?.phase.isOver != false {
+            voiceRemote.approvalEnded()
+        }
         if earlier?.id != now?.id {
             approvals.finish = nil
             approvals.stripAnswersFrom = now?.phase == .asking ? .now + ClientApprovals.settlingTime : nil
@@ -410,8 +386,8 @@ extension WorkspaceStore {
     }
 
     private func explainFailedCheck() {
-        if case let .refused(state) = biometricDecisionForMacAction {
-            approvals.problem = state.approvalRefusal
+        if let refusal = biometryRefusal {
+            approvals.problem = refusal
             approvals.canApprove = false
             return
         }
@@ -428,9 +404,7 @@ extension WorkspaceStore {
     }
 
     private func finishApprovalPrompt(ownerApproved: Bool) {
-        let token = approvals.promptToken
-        approvals.promptToken = nil
-        endBiometricPrompt(token, ownerApproved: ownerApproved)
+        endBiometricPrompt(ownerApproved: ownerApproved)
     }
 
     private func sendApprovalAnswer(to id: UUID, _ decision: ApprovalDecision) async {

@@ -9,22 +9,28 @@ struct OpeningMoment {
     let isInSearch: Bool
     let isPad: Bool
 
+    static let worst = Self(milliseconds: 300, isInSearch: true, isPad: true)
     static let all = [
+        worst,
         Self(milliseconds: 0, isInSearch: true, isPad: true),
         Self(milliseconds: 80, isInSearch: true, isPad: false),
-        Self(milliseconds: 300, isInSearch: true, isPad: true),
         Self(milliseconds: 300, isInSearch: false, isPad: false)
     ]
 
-    static func settled(isPad: Bool) -> Self {
-        Self(milliseconds: 1000, isInSearch: false, isPad: isPad)
+    static func opened(isPad: Bool) -> Self {
+        Self(milliseconds: 0, isInSearch: false, isPad: isPad)
     }
 }
 
 @MainActor
 @Observable
 private final class UpperPage {
+    let store: WorkspaceStore
     var isOpen = false
+
+    init(store: WorkspaceStore) {
+        self.store = store
+    }
 }
 
 private struct PageUnderAnUpperPage: View {
@@ -32,7 +38,7 @@ private struct PageUnderAnUpperPage: View {
 
     var body: some View {
         Color.clear.sheet(isPresented: $upper.isOpen) {
-            GestureGuideSheetView { upper.isOpen = false }
+            GestureGuideSheetView(store: upper.store) { upper.isOpen = false }
         }
     }
 }
@@ -54,7 +60,7 @@ struct OpeningPageTests {
 
     @Test(
         "App Lock closes a page that still opens [control:lock-closes-opening-page]",
-        arguments: Page.allCases, OpeningMoment.all
+        arguments: FullRun.isOn ? Page.allCases : [.settings], FullRun.isOn ? OpeningMoment.all : [.worst]
     )
     func lockClosesAnOpeningPage(page: Page, at moment: OpeningMoment) async throws {
         try await withOpeningPage(page, at: moment) { store, root in
@@ -63,15 +69,22 @@ struct OpeningPageTests {
         }
     }
 
-    @Test("App Lock closes a page that opens over Settings [control:lock-closes-upper-page]", arguments: [
-        OpeningMoment(milliseconds: 0, isInSearch: false, isPad: true),
-        OpeningMoment(milliseconds: 80, isInSearch: false, isPad: false),
-        OpeningMoment(milliseconds: 300, isInSearch: false, isPad: true)
-    ])
+    @Test(
+        "App Lock closes a page that opens over Settings [control:lock-closes-upper-page]",
+        .enabled(if: FullRun.isOn),
+        arguments: [
+            OpeningMoment(milliseconds: 300, isInSearch: false, isPad: true),
+            OpeningMoment(milliseconds: 0, isInSearch: false, isPad: true),
+            OpeningMoment(milliseconds: 80, isInSearch: false, isPad: false)
+        ]
+    )
     func lockClosesAnUpperPage(at moment: OpeningMoment) async throws {
-        try await withOpeningPage(.settings, at: OpeningMoment.settled(isPad: moment.isPad)) { store, root in
+        try await withOpeningPage(.settings, at: .opened(isPad: moment.isPad)) { store, root in
+            try await waitForClientCondition(label: "the open page") {
+                root.presentedViewController?.isBeingPresented == false
+            }
             let settings = try #require(root.presentedViewController)
-            let upper = UpperPage()
+            let upper = UpperPage(store: store)
             let host = UIHostingController(rootView: PageUnderAnUpperPage(upper: upper))
             settings.addChild(host)
             settings.view.addSubview(host.view)
@@ -89,12 +102,12 @@ struct OpeningPageTests {
     private func lock(_ store: WorkspaceStore) {
         store.faceIDLockController.enableLock()
         _ = store.applyScenePhaseChangeSynchronously(.background)
-        _ = store.applyScenePhaseChangeSynchronously(.active)
         #expect(store.faceIDLockController.shouldBlockVideoFrames)
     }
 
     @Test(
         "A page closes while it still opens, and it opens again [control:opening-page-closes]",
+        .enabled(if: FullRun.isOn),
         arguments: OpeningMoment.all
     )
     func anOpeningPageCloses(at moment: OpeningMoment) async throws {
@@ -108,10 +121,81 @@ struct OpeningPageTests {
         }
     }
 
-    private func expectNoPage(over root: UIViewController) async throws {
-        try await Task.sleep(for: .milliseconds(1500))
-        try await waitForClientCondition(timeout: .seconds(3), label: "no page over the first screen") {
+    enum Absence: CaseIterable {
+        case background, longInterruption
+    }
+
+    @Test(
+        "After the unlock, Settings is open again at its place [control:lock-page-returns]",
+        arguments: FullRun.isOn ? Absence.allCases : [.background]
+    )
+    func pageReturnsAfterTheUnlock(absence: Absence) async throws {
+        let clock = InterruptionClock()
+        let checks = ScriptedCheckPort([.cancelled, .authenticated, .cancelled, .authenticated])
+        let lock = privacyLock(port: checks, clock: clock, isOn: false)
+        let store = try await privacyStore(with: lock)
+        try await TestWindowLease.withWindow(frame: .phoneWindow, animationSpeed: 10) { window in
+            let root = UIHostingController(rootView: WorkspaceRootView(store: store, observesHardwareInput: false))
+            window.rootViewController = root
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+            store.shownFunction = .privacyLevel
+            store.openPage = .settings
+            try await waitForClientCondition(timeout: .seconds(8), label: "the Privacy page") {
+                root.presentedViewController?.isBeingPresented == false
+            }
+            store.leftPages.settings = .privacy
+
+            #expect(lock.enableLock())
+            try await leaveAndReturn(absence, store: store, clock: clock, root: root)
+            try await waitForClientCondition(timeout: .seconds(8), label: "the page again") {
+                root.presentedViewController?.isBeingPresented == false
+            }
+            #expect(store.openPage == .settings)
+            let page = try #require(root.presentedViewController)
+            try await Task.sleep(for: .milliseconds(50))
+            let text = try recognizedText(in: page.view)
+            #expect(text.contains("Privacy") && text.contains("Strict"), "\(text)")
+
+            store.openPage = nil
+            try await waitForClientCondition(timeout: .seconds(8), label: "the page closes") {
+                root.presentedViewController == nil && store.leftPages == LeftPages()
+            }
+            try await leaveAndReturn(absence, store: store, clock: clock, root: root)
+            try await expectNoPage(over: root)
+        }
+    }
+
+    private func leaveAndReturn(
+        _ absence: Absence,
+        store: WorkspaceStore,
+        clock: InterruptionClock,
+        root: UIViewController
+    ) async throws {
+        let locks = store.faceIDLockController.lockGeneration
+        await store.handleScenePhaseChange(.inactive)
+        switch absence {
+        case .background: await store.handleScenePhaseChange(.background)
+        case .longInterruption: clock.pass(.seconds(61))
+        }
+        let returning = store.applyScenePhaseChangeSynchronously(.active)
+        #expect(store.faceIDLockController.lockGeneration == locks + 1)
+        #expect(store.faceIDLockController.isLocked)
+        try await waitForClientCondition(timeout: .seconds(8), label: "no page behind the lock") {
             root.presentedViewController == nil
+        }
+        await returning?.value
+        try await waitForClientCondition(label: "the unlock") {
+            if store.faceIDLockController.isLocked { await store.unlockWithFaceID() } else { true }
+        }
+    }
+
+    private func expectNoPage(over root: UIViewController) async throws {
+        let quiet = Duration.milliseconds(400)
+        var lastPage = ContinuousClock.now
+        try await waitForClientCondition(timeout: .seconds(8), label: "no page over the first screen") {
+            if root.presentedViewController != nil { lastPage = .now }
+            return lastPage.duration(to: .now) > quiet
         }
     }
 

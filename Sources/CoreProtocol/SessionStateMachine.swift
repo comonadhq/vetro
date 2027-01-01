@@ -163,7 +163,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens, .touch,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt, .leaveField, .passwordFill, .biometricReconfirm, .device:
+             .askRequest, .askState, .askReadiness, .macPrompt, .leaveField,
+             .passwordFill, .biometricReconfirm, .device:
             return .acceptControl(message)
         }
     }
@@ -220,8 +221,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .careAppList, .carePreview, .careActionResult,
              .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult,
              .inputBlock, .menuSearchAnswer, .menuRunResult, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .hostStatus, .approvalRequest, .approvalEnded, .jobState, .jobAnswerResult, .askState, .macPrompt,
-             .jobSign:
+             .hostStatus, .approvalRequest, .approvalEnded, .jobState, .jobAnswerResult, .askState, .askReadiness,
+             .macPrompt, .jobSign:
             false
         case let .cleanup(message):
             message.isFromClient
@@ -251,7 +252,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .careAppList, .carePreview, .careActionResult,
              .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult,
              .inputBlock, .menuSearchAnswer, .menuRunResult, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalEnded, .jobState, .jobAnswerResult, .askState, .macPrompt, .jobSign:
+             .approvalRequest, .approvalEnded, .jobState, .jobAnswerResult, .askState, .askReadiness, .macPrompt,
+             .jobSign:
             true
         case let .touch(message):
             message.isSentByHost
@@ -304,7 +306,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens, .touch,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt, .leaveField, .passwordFill, .biometricReconfirm, .device:
+             .askRequest, .askState, .askReadiness, .macPrompt, .leaveField,
+             .passwordFill, .biometricReconfirm, .device:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -368,7 +371,8 @@ extension SessionStateMachine {
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult, .hostStatus,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt, .leaveField, .passwordFill, .biometricReconfirm, .device:
+             .askRequest, .askState, .askReadiness, .macPrompt, .leaveField,
+             .passwordFill, .biometricReconfirm, .device:
             nil
         }
     }

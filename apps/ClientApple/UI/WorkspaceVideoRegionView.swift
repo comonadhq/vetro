@@ -46,6 +46,7 @@ struct WorkspaceVideoRegionView: View {
         GeometryReader { proxy in
             picture
                 .onChange(of: pictureView(in: proxy.size), initial: true) { previous, next in
+                    fillRegion(for: next)
                     guard !next.isHeld else {
                         return
                     }
@@ -64,6 +65,19 @@ struct WorkspaceVideoRegionView: View {
                         isAnimated: isAnimated && !reduceMotion
                     )
                 }
+        }
+        .onChange(of: store.cursorState.settledZoom, initial: true) { _, zoom in
+            if store.screenState.settledZoom != zoom {
+                store.screenState.settledZoom = zoom
+            }
+        }
+    }
+
+    private func fillRegion(for view: PictureView) {
+        var cursor = store.cursorState
+        cursor.fillRegion(view.size, videoSize: view.videoSize)
+        if cursor != store.cursorState {
+            store.cursorState = cursor
         }
     }
 
@@ -89,6 +103,14 @@ struct WorkspaceVideoRegionView: View {
             showsPointer: showsPointer && (store.pictureMode == nil || store.cursorState.pointerMover != .picture)
                 && store.screenSetup.showsPointer(movedBy: store.cursorState.pointerMover)
         )
+        .overlay {
+            if store.practicesThePicture {
+                RoundedRectangle(cornerRadius: KitRadius.inner, style: .continuous)
+                    .strokeBorder(KitTone.action.color, lineWidth: 3)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
         .overlay { dropLabel }
         .modifier(DragLockAnnouncer(cue: store.dragLock))
         .overlay {

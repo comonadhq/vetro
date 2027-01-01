@@ -111,6 +111,7 @@ extension WorkspaceStore {
     }
 
     func setGamepadMoving(_ isMoving: Bool) {
+        let isMoving = isMoving && blockedPanel == nil
         setGamepadTouchesPicture(!isMoving && gamepad.hasController)
         productivity.devices.gamepad.isMoving = isMoving
     }
@@ -131,6 +132,17 @@ extension WorkspaceStore {
 
     func endGamepad() {
         setGamepad(isOn: false)
+    }
+
+    func useGamepadTool(_ tool: GamepadTool) {
+        switch tool {
+        case .leave:
+            if !asksForTheDropFirst() {
+                endGamepad()
+            }
+        case .touches: switchGamepadTouches()
+        case .settings: setGamepadSheet(isPresented: true)
+        }
     }
 
     func startGamepad() {
@@ -356,7 +368,7 @@ extension WorkspaceStore {
 private extension InputEvent {
     var isGameLift: Bool {
         switch self {
-        case .key(_, isDown: false, _), .device(.gameMouse(.button(_, isDown: false))): true
+        case .key(_, isDown: false, _, _), .device(.gameMouse(.button(_, isDown: false))): true
         case .key, .pointerMove, .pointerButton, .scroll, .dictatedText, .typedText, .systemAction, .contentZoom,
              .device:
             false

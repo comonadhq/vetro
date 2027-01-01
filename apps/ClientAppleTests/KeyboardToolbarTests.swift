@@ -74,12 +74,12 @@ struct KeyboardToolbarTests {
         let sentInteractive = await transport.sentInputEvents
         #expect(sentInteractive == [
             .key(scancode: MacKeycodeMap.command, isDown: true, modifiers: [.command]),
-            .key(scancode: MacKeycodeMap.keyC, isDown: true, modifiers: [.command]),
-            .key(scancode: MacKeycodeMap.keyC, isDown: false, modifiers: [.command]),
+            .key(scancode: MacKeycodeMap.keyC, isDown: true, modifiers: [.command], names: .usLabel),
+            .key(scancode: MacKeycodeMap.keyC, isDown: false, modifiers: [.command], names: .usLabel),
             .key(scancode: MacKeycodeMap.command, isDown: false, modifiers: []),
             .systemAction(.appExpose),
-            .key(scancode: MacKeycodeMap.keyV, isDown: true, modifiers: [.command]),
-            .key(scancode: MacKeycodeMap.keyV, isDown: false, modifiers: [])
+            .key(scancode: MacKeycodeMap.keyV, isDown: true, modifiers: [.command], names: .usLabel),
+            .key(scancode: MacKeycodeMap.keyV, isDown: false, modifiers: [], names: .usLabel)
         ])
 
         await store.beginHeldOnScreenModifier(.option)?.value
@@ -125,7 +125,9 @@ struct KeyboardToolbarTests {
         pauseFirstInput: Bool = false,
         lockController: FaceIDLockController? = nil,
         publicKeyHex: String = NoisePrivateKey().publicKey.hexString,
-        dictationBackend: (any OnDeviceDictationBackend)? = nil
+        dictationBackend: (any OnDeviceDictationBackend)? = nil,
+        menuAnswerLimit: Duration = .seconds(3),
+        voiceClock: any Clock<Duration> = ContinuousClock()
     ) async throws -> ConnectedToolbarFixture {
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
@@ -140,7 +142,9 @@ struct KeyboardToolbarTests {
             transportFactory: { _ in transport },
             productivityConfig: ClientProductivityConfiguration(
                 toolbarDefaults: defaults,
-                dictationBackend: dictationBackend
+                dictationBackend: dictationBackend,
+                menuAnswerLimit: menuAnswerLimit,
+                voiceClock: voiceClock
             )
         )
         let host = PairedHostRecord(

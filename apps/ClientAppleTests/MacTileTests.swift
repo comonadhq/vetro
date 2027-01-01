@@ -6,28 +6,15 @@ import Testing
 @Suite("The tiles of This Mac", .serialized, .timeLimit(.minutes(1)))
 @MainActor
 struct MacTileTests {
-    @Test("Groups preserve the reading order and distribute a short row across the width")
-    func groupLayout() {
-        let groups = MacTile.Group.allCases.map { group in MacTile.allCases.filter { $0.group == group } }
-        #expect(groups.flatMap { $0 } == MacTile.allCases)
-        #expect(groups[1] == [.lockMac, .sleepMac])
-        let grid = MacTileGrid(minWidth: 92)
-        #expect(grid.columns(in: 400, items: 3) == 3)
-        #expect(grid.columns(in: 400, items: 6) == 3)
-        #expect(grid.columns(in: 400, items: 2) == 2)
-        #expect(grid.columns(in: 45, items: 5) == 1)
-    }
-
     @Test("Each tile has its place in the one list, and each function of This Mac has a home [control:mac-tiles-order]")
     func eachTileHasItsPlace() {
         #expect(MacTile.allCases == [
             .sendClipboard, .sendPhotos, .sendFile,
             .lockMac, .sleepMac,
-            .zoom, .trackingSpeed, .gamepad, .pencil, .simulatorFingers,
-            .macResources, .freeUpSpace, .removeApp,
-            .macAppUpdate, .macDetails, .settings
+            .trackingSpeed, .gestures, .gamepad, .pencil, .simulatorFingers,
+            .care, .macDetails, .settings
         ])
-        let elsewhere: [VetroFunction] = [.switchMac, .macSound, .clipboardSync, .shortcutBar, .endSession]
+        let elsewhere = [.switchMac, .macSound, .clipboardSync, .shortcutBar] + VetroFunction.care
         let functions = MacTile.allCases.compactMap(\.function)
         #expect(Set(functions.map(\.id)).count == functions.count)
         #expect(Set((functions + elsewhere).map(\.id)) == Set(VetroFunction.thisMac.map(\.id)))
@@ -46,7 +33,7 @@ struct MacTileTests {
         #expect(!store.macTiles(hasMacDetails: false).contains(.macDetails))
         store.shownFunction = .simulatorFingers
         #expect(store.macTiles(hasMacDetails: true).contains(.simulatorFingers))
-        for tile in store.macTiles(hasMacDetails: true) where ![.sendPhotos, .sendFile, .zoom].contains(tile) {
+        for tile in store.macTiles(hasMacDetails: true) where ![.sendPhotos, .sendFile].contains(tile) {
             #expect(store.macAction(of: tile)?.function == tile.function, "\(tile)")
         }
         await store.disconnect(reason: "test complete")

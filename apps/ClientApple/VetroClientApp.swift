@@ -7,13 +7,16 @@ import TransportCore
 import UIKit
 
 #if DEBUG
-    private struct UITestBiometricAuthPort: BiometricAuthPort {
-        func canEvaluateBiometrics() -> Bool {
+    private actor UITestBiometricAuthPort: BiometricAuthPort {
+        private var isFirstPrompt = true
+
+        nonisolated func canEvaluateBiometrics() -> Bool {
             true
         }
 
         func authenticate(reason _: String) async -> BiometricAuthOutcome {
-            .authenticated
+            defer { isFirstPrompt = false }
+            return isFirstPrompt ? .cancelled : .authenticated
         }
     }
 #endif
@@ -21,8 +24,6 @@ import UIKit
 enum ClientAppBootstrap {
     #if DEBUG
         static let privacySnapshotUITestArgument = "--vetro-ui-test-privacy-snapshot"
-        static let privacySnapshotLockDisabledArgument = "--vetro-ui-test-lock-disabled"
-        static let pairedMacUITestArgument = "--vetro-ui-test-paired-mac"
         static let coldLaunchLockedUITestArgument = "--vetro-ui-test-cold-launch-locked"
 
         static func isRunningUnderTests(environment: [String: String]) -> Bool {
@@ -69,12 +70,7 @@ enum ClientAppBootstrap {
                     authPort: UITestBiometricAuthPort(),
                     preferences: InMemoryClientPreferenceBackend()
                 )
-                if !arguments.contains(privacySnapshotLockDisabledArgument) {
-                    lockController.enableLock()
-                }
-                if arguments.contains(pairedMacUITestArgument) {
-                    savePairedMac(named: "Snapshot Mac", in: memoryBackend)
-                }
+                lockController.saveLockEnabled(true)
                 let store = WorkspaceStore(
                     hostStore: PairedHostStore(backend: memoryBackend),
                     identityStore: ClientIdentityStore(backend: memoryBackend),
@@ -90,6 +86,11 @@ enum ClientAppBootstrap {
                     displays: [display],
                     hostInputEnabled: true
                 )
+                onTestNotice("lock-off") { lockController.saveLockEnabled(false) }
+                onTestNotice("paired-mac") {
+                    savePairedMac(named: "Snapshot Mac", in: memoryBackend)
+                    await store.loadPairedHosts()
+                }
                 return store
             }
             if isRunningUnderTests(environment: environment) {

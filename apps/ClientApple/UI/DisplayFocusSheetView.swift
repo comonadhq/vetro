@@ -9,13 +9,8 @@ struct DisplayFocusSheetView: View {
     let onOpenMacUpdate: () -> Void
     @Environment(\.dismiss) private var dismiss
 
-    private var vetroDisplayBinding: Binding<Bool> {
-        Binding(
-            get: { store.isVetroDisplayOn },
-            set: { isOn in
-                Task { await store.setVetroDisplay(isOn: isOn) }
-            }
-        )
+    private var fitBinding: Binding<Bool> {
+        Binding(get: { store.isVetroDisplayOn }, set: { store.setFit(isOn: $0) })
     }
 
     private var onlyThisDisplayBinding: Binding<Bool> {
@@ -41,12 +36,13 @@ struct DisplayFocusSheetView: View {
             ScrollViewReader { page in
                 KitScrollPage {
                     ToolHintCard(store: store, tool: .windows)
+                    fitCard
                     WindowPicturesCard(store: store, displays: displays, onOpenMacUpdate: onOpenMacUpdate)
                         .home(.arrangeWindows)
                     WindowListSection(store: store)
-                    followSection
                     displaysSection
-                    virtualDisplaySection
+                    followSection
+                    macScreensCard
                 }
                 .onChange(of: store.windows.problem) { _, problem in
                     if problem != nil {
@@ -71,29 +67,36 @@ struct DisplayFocusSheetView: View {
     }
 
     private var isRequestPending: Bool {
-        store.displayFocusState.pendingRequestID != nil || store.windows.arranging != nil
+        store.displayFocusState.pendingRequestID != nil || store.windows.arranging != nil || store.isFitRunning
     }
 
-    private var virtualDisplaySection: some View {
+    private var fitCard: some View {
         let sizeBlock = store.block(of: .textSize)
         return KitCard {
-            FunctionSwitch(.vetroDisplay, block: store.block(of: .vetroDisplay), isOn: vetroDisplayBinding)
+            FunctionSwitch(.vetroDisplay, block: store.block(of: .vetroDisplay), isOn: fitBinding)
                 .disabled(isRequestPending)
-            MacTextSizePicker(selection: store.deviceDisplay.choice.textSize, block: sizeBlock) { size in
+            MacTextSizePicker(selection: store.deviceDisplay.textSize, block: sizeBlock) { size in
                 Task { await store.chooseMacTextSize(size) }
             }
             .disabled(sizeBlock != nil || isRequestPending)
-            if store.offersOnlyThisDisplay {
-                FunctionSwitch(
-                    .onlyThisDisplay,
-                    block: store.block(of: .onlyThisDisplay),
-                    isOn: onlyThisDisplayBinding
-                )
-                .disabled(isRequestPending)
-            }
-            if store.offersBlackScreens {
-                FunctionSwitch(.blackScreens, block: store.block(of: .blackScreens), isOn: blackScreensBinding)
-                    .disabled(store.deviceDisplay.blackScreens.request != nil)
+        }
+    }
+
+    @ViewBuilder private var macScreensCard: some View {
+        if store.offersOnlyThisDisplay || store.offersBlackScreens {
+            KitCard {
+                if store.offersOnlyThisDisplay {
+                    FunctionSwitch(
+                        .onlyThisDisplay,
+                        block: store.block(of: .onlyThisDisplay),
+                        isOn: onlyThisDisplayBinding
+                    )
+                    .disabled(isRequestPending)
+                }
+                if store.offersBlackScreens {
+                    FunctionSwitch(.blackScreens, block: store.block(of: .blackScreens), isOn: blackScreensBinding)
+                        .disabled(store.deviceDisplay.blackScreens.request != nil)
+                }
             }
         }
     }
@@ -106,8 +109,8 @@ struct DisplayFocusSheetView: View {
                 ForEach(displays, id: \.id) { display in
                     KitRow(
                         glyph: KitRowGlyph(systemImage: "display", tint: .blue),
-                        verbatimTitle: store.shownName(of: display),
-                        verbatimSubtitle: "\(display.width)x\(display.height) @\(display.scaleFactor)x",
+                        verbatimTitle: store.listedName(of: display),
+                        verbatimSubtitle: store.line(of: display),
                         action: { Task { await store.selectDisplay(display.id) } },
                         trailing: {
                             if store.activeDisplayID == display.id, store.focusedWindowInfo == nil {
@@ -115,7 +118,7 @@ struct DisplayFocusSheetView: View {
                             }
                         }
                     )
-                    .disabled(isRequestPending)
+                    .disabled(!store.isDisplayTapPossible)
                 }
             }
         }

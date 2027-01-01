@@ -10,6 +10,8 @@ extension FoldGeometryAdapter {
     private static let smallestPictureWidth: CGFloat = 280
     private static let smallestPanelHeight: CGFloat = 300
     private static let smallestPanelHeightWithKeyboard: CGFloat = 520
+    private static let panelHeightForShortText: CGFloat = 520
+    private static let smallestGivingPictureHeight: CGFloat = 300
 
     static func approvalPlacement(
         for layout: WorkspaceLayoutRects,
@@ -37,7 +39,7 @@ extension FoldGeometryAdapter {
 
     private static func isWide(_ snapshot: FoldGeometrySnapshot) -> Bool {
         snapshot.containerSize.width > snapshot.containerSize.height
-            && snapshot.observation.divisionRegion?.isActive != true
+            && !isHalfOpen(snapshot)
     }
 
     private static func panelInColumn(_ snapshot: FoldGeometrySnapshot) -> ApprovalPlacement {
@@ -61,16 +63,18 @@ extension FoldGeometryAdapter {
         return panel.divided(atDistance: badge.maxY - panel.minY, from: .minYEdge).remainder
     }
 
+    static let badgeSize = CGSize(width: 400, height: 50)
+
     static func microphoneBadge(in snapshot: FoldGeometrySnapshot) -> CGRect? {
         guard snapshot.badgeRow > 0 else {
             return nil
         }
-        let width = min(MicrophoneBadge.widest, snapshot.containerSize.width)
+        let width = min(badgeSize.width, snapshot.containerSize.width)
         return CGRect(
             x: (snapshot.containerSize.width - width) / 2,
-            y: snapshot.safeArea.top + snapshot.badgeRow - MicrophoneBadge.height,
+            y: snapshot.safeArea.top + snapshot.badgeRow - badgeSize.height,
             width: width,
-            height: MicrophoneBadge.height
+            height: badgeSize.height
         )
     }
 
@@ -79,19 +83,32 @@ extension FoldGeometryAdapter {
         snapshot: FoldGeometrySnapshot
     ) -> ApprovalPlacement? {
         var split = layout
-        if layout.pose == .full || snapshot.phoneKeyboardHeight != nil {
+        if layout.pose == .full || snapshot.phoneKeyboardHeight != nil || snapshot.zoom > 1 {
             var other = snapshot
             other.view = .split
             other.phoneKeyboardHeight = nil
+            other.zoom = 1
             split = computeLayout(for: other)
         }
         let controls = split.controlFrames + [split.shortcutBarFrame].compactMap(\.self)
         guard split.pose != .full, let first = controls.first else {
             return nil
         }
+        let panel = controls.dropFirst().reduce(first) { $0.union($1) }
+        let given = isHalfOpen(snapshot) ? 0 : heightToGive(to: panel, from: split.videoFrame)
+        let picture = split.videoFrame.divided(atDistance: given, from: .maxYEdge)
         return ApprovalPlacement(
-            picture: split.videoFrame,
-            panel: belowTheBadge(controls.dropFirst().reduce(first) { $0.union($1) }, snapshot: snapshot)
+            picture: picture.remainder,
+            panel: belowTheBadge(given > 0 ? panel.union(picture.slice) : panel, snapshot: snapshot)
         )
+    }
+
+    private static func isHalfOpen(_ snapshot: FoldGeometrySnapshot) -> Bool {
+        snapshot.observation.divisionRegion?.isActive == true
+    }
+
+    private static func heightToGive(to panel: CGRect, from picture: CGRect) -> CGFloat {
+        let missing = max(0, panelHeightForShortText - panel.height)
+        return picture.height - missing >= smallestGivingPictureHeight ? missing : 0
     }
 }

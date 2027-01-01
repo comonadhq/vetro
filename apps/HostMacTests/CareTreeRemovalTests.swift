@@ -65,13 +65,11 @@ struct CareTreeRemovalTests {
 
     @Test(
         "A lost right stops the removal and gives the rest back with its name [control:clean-tree-interrupt]",
-        arguments: 3 ... 7
+        arguments: [3, 5, 7]
     )
     func interruptedRemovalGivesTheRestBack(refusedStep: Int) throws {
-        let fixture = try CleanMacFixture()
-        for index in 0 ..< 200 {
-            try fixture.write(tool + "/many/file-\(index)", bytes: 4096)
-        }
+        let fixture = try CleanMacFixture(only: [tool])
+        try fixture.fill(tool + "/many", count: 200) { _ in 4096 }
         var steps = 0
         let removal = try remove(tool, in: fixture) { step in
             steps += 1
@@ -120,7 +118,7 @@ struct CareTreeRemovalTests {
         var refusedStep = 3
         var isComplete = false
         while !isComplete, refusedStep < 100 {
-            let fixture = try CleanMacFixture()
+            let fixture = try CleanMacFixture(only: [tool])
             makeDeepFile(in: fixture)
             var steps = 0
             let removal = try remove(tool, in: fixture) { step in

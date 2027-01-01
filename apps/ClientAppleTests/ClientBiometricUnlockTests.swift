@@ -199,8 +199,8 @@ struct ClientBiometricUnlockTests {
         #expect(privacyAuth.callCount() == 0)
     }
 
-    @Test("Failed unlock notice displays before locked-Mac banner and dismiss restores retry")
-    func failedUnlockNoticeTakesPriorityOverLockedBanner() async throws {
+    @Test("The panel of a locked Mac says why the last unlock failed [control:lock-panel-result]")
+    func lockedPanelNamesTheResultOfTheUnlock() async throws {
         let authenticator = MacUnlockBiometricAuthenticator(
             isPhoneIdiom: { true },
             evaluateBiometrics: { _ in .authenticated },
@@ -211,7 +211,9 @@ struct ClientBiometricUnlockTests {
 
         try await transport.enqueueControl(.hostLockState(Self.lockedHostState))
         try await waitForCondition { store.canOfferBiometricMacUnlock }
-        #expect(store.shownKinds == [.unlock])
+        #expect(store.shownKinds.isEmpty)
+        #expect(store.blockedPanel?.words == "Studio Mac is locked.")
+        #expect(store.blockedPanel?.step == .unlock)
 
         for status in [
             UnlockActionStatus.failedUnlockDidNotClear,
@@ -220,14 +222,17 @@ struct ClientBiometricUnlockTests {
             .refusedExpiredOrReplay
         ] {
             let requestID = try #require(await store.requestBiometricMacUnlock())
+            #expect(store.blockedPanel?.step == .unlocking && store.blockedPanel?.sentence == nil)
             try await transport.enqueueControl(.unlockResult(UnlockResultPayload(requestID: requestID, status: status)))
             try await waitForCondition { store.macUnlockState.noticeMessage != nil }
             #expect(store.canOfferBiometricMacUnlock)
             #expect(store.macUnlockState.noticeMessage?.key == WorkspaceStore.macUnlockNotice(for: status).key)
             #expect(store.macUnlockState.isFailureNotice)
-            #expect(store.shownKinds == [.unlockNotice, .unlock])
-            store.dismissMacUnlockNotice()
-            #expect(store.shownKinds == [.unlock])
+            #expect(store.shownKinds.isEmpty)
+            let panel = try #require(store.blockedPanel)
+            #expect(String(localized: panel.title) == "Studio Mac is still locked.")
+            #expect(panel.sentence?.key == WorkspaceStore.macUnlockNotice(for: status).key)
+            #expect(panel.step == .unlock)
         }
     }
 
@@ -266,7 +271,7 @@ struct ClientBiometricUnlockTests {
 
         try await transport.enqueueControl(.hostLockState(Self.lockedHostState))
         try await waitForCondition { store.macUnlockState.hostLockState?.isScreenLocked == true }
-        #expect(store.shownKinds == [.unlock])
+        #expect(store.shownKinds.isEmpty && store.blockedPanel?.step == .unlock)
     }
 }
 

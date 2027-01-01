@@ -33,7 +33,7 @@ struct DictationSwitchTests {
             phone.store.switchDictationLanguage()
             phone.store.switchDictationLanguage()
             try await phone.waitForStarts(2)
-            try await Task.sleep(for: .milliseconds(50))
+            try await Task.sleep(for: .milliseconds(30))
             #expect(phone.backend.startedLanguages == ["en-US", "en-US"])
         }
     }
@@ -47,7 +47,7 @@ struct DictationSwitchTests {
 
     @Test(
         "A stop during one or two changes gives no new start [control:dictation-switch-stop]",
-        arguments: End.allCases, [1, 2]
+        arguments: zip(End.allCases, [1, 2, 1, 2])
     )
     func stopDuringAChange(end: End, taps: Int) async throws {
         try await withDictation { phone in
@@ -61,7 +61,7 @@ struct DictationSwitchTests {
             case .sheet: phone.store.cancelDictationForFocusLoss(.modalPresented)
             case .background: phone.store.cancelDictationForFocusLoss(.sceneInactive)
             }
-            try await Task.sleep(for: .milliseconds(50))
+            try await Task.sleep(for: .milliseconds(30))
             #expect(phone.backend.totalStarts == 1)
             #expect(!phone.store.isDictationActive)
         }
@@ -200,7 +200,7 @@ struct DictationSwitchTests {
             let deadline = ContinuousClock.now + .seconds(2)
             var texts: [String] = []
             while texts.count < count, ContinuousClock.now < deadline {
-                try? await Task.sleep(for: .milliseconds(5))
+                try? await Task.sleep(for: .milliseconds(2))
                 texts = await transport.sentInputEvents.compactMap {
                     if case let .dictatedText(text) = $0 { text } else { nil }
                 }
@@ -212,6 +212,7 @@ struct DictationSwitchTests {
     func withDictation(
         languages: [String] = ["en-US", "de-DE"],
         lockController: FaceIDLockController? = nil,
+        voiceClock: any Clock<Duration> = ContinuousClock(),
         _ body: @MainActor (Phone) async throws -> Void
     ) async throws {
         let suite = "vetro.test.dictation-switch.\(UUID().uuidString)"
@@ -221,8 +222,10 @@ struct DictationSwitchTests {
         let fixture = try await KeyboardToolbarTests().makeConnectedToolbarStore(
             defaults: defaults,
             lockController: lockController,
-            dictationBackend: backend
+            dictationBackend: backend,
+            voiceClock: voiceClock
         )
+        fixture.store.privacy.cover = .strong
         fixture.store.setDictationLanguages(DictationLanguages(languages))
         try await body(Phone(store: fixture.store, transport: fixture.transport, backend: backend))
         await fixture.store.disconnect(reason: "test complete")

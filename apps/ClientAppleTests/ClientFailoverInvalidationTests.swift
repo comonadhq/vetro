@@ -89,7 +89,7 @@ struct ClientFailoverInvalidationTests {
 
         await pauseGate.waitUntilEntered()
         #expect(store.failoverStatus.isReconnecting)
-        #expect(String(localized: store.failoverStatus.titleText) == "Reconnecting to Banner Mac via Local Network")
+        #expect(String(localized: store.failoverStatus.titleText) == "Reconnecting to Banner Mac via Wi-Fi")
         #expect(store.connectionState == .reconnecting(hostName: "Banner Mac"))
 
         monitor.emit(NetworkPathSnapshot(isSatisfied: false, kind: .unsatisfied))

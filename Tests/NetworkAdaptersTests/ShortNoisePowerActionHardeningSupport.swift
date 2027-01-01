@@ -7,16 +7,22 @@ import TransportCore
 
 let isolatedSlowRefreshPolling = TailnetStatusPolling(interval: .seconds(3600), maxBackoff: .seconds(3600))
 
-func makeTailnetWaitClock(
+func makeWaitClock(
     clock: ManualTestClock,
     origin: ContinuousClock.Instant
-) -> TailnetWaitClock {
-    TailnetWaitClock(
+) -> WaitClock {
+    WaitClock(
         now: { origin + clock.now.offset },
         sleepUntil: { deadline in
             try await clock.sleep(until: ManualTestClock.Instant(offset: deadline - origin), tolerance: nil)
         }
     )
+}
+
+extension HostSessionArbiter {
+    func wait(on clock: WaitClock) {
+        waitClock = clock
+    }
 }
 
 func makeSlowRefreshTailnet(
@@ -35,7 +41,7 @@ func makeSlowRefreshTailnet(
             stateKey: SymmetricKey(size: .bits256)
         ),
         polling: isolatedSlowRefreshPolling,
-        waitClock: makeTailnetWaitClock(clock: clock, origin: origin)
+        waitClock: makeWaitClock(clock: clock, origin: origin)
     )
     return (driver, tailnet)
 }

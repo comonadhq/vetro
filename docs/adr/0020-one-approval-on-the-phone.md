@@ -133,6 +133,8 @@ rung R4
 
 - Each later function adds one subject, one text on the phone and one action on the Mac. It adds no new rules for replay, time or Face ID.
 - Until `#199` has its sender, a request reaches a phone only in an open Session with Vetro on the screen. The Mac and the phone say so.
+
+> Amended 2027-01-01: `#199` is closed. The Mac app sends the alert now. `docs/reference/approval-alert-contract.md` has the rules, and rows E2, E3, R3 and R4 of `docs/reference/first-day-device-walk.md` hold the look on real devices.
 - An iPad from an earlier Pairing needs one new Pairing before its first approval. It can deny before that.
 - A person who adds a face or a finger pairs each Mac again before the next approval.
 

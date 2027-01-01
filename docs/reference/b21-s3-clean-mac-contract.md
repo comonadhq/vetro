@@ -79,7 +79,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 
 - macOS has no function that tells an app if it has Full Disk Access. The database that other apps read does not open from macOS 27 on.
 - `SystemCleanupPort` opens the Trash first. Only when that works, it opens one more protected folder. So a Mac with no access gets one attempt and no question on its screen.
-- With no access, five groups work. The phone names the other five and tells how to give access. Other Caches needs the access too, because the Mac examines the Trash before each move.
+- With no access, five groups work. The phone says so below the number, names the other five and tells how to give access. Other Caches needs the access too, because the Mac examines the Trash before each move.
 - Permissions in Vetro for Mac names the number of these groups. The number comes from `CleanupAccess`, as in the scan, so a new group changes both (`apps/HostMac/UI/Settings/PermissionsPane.swift`).
 
 ## Removal
@@ -93,7 +93,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - After a crash, the rest stays in the private folder. The next scan offers it as an item, because a scan never moves a file.
 - A stop in the middle of a package cache can leave one incomplete package. The command of the tool, for example `go clean -modcache`, repairs it.
 - Apple keeps a list of the simulators, and a removed folder leaves a dead entry in it. So the signed program `simctl` of Apple removes a simulator. Vetro examines the signature before each start, and it reads the state of the simulator directly before the removal.
-- Files that move to the Trash free no space. The result says so.
+- Files that move to the Trash free no space. The page says so before the start, and the result says it again.
 - An item that is already gone before its removal does not stay on the Mac, so the result does not count it. The audit log names it.
 - An item moves to the Trash with the function of macOS, directly from its old place. So macOS knows this place.
 - `CareFiles+SystemTrash` examines the folder, the item and the Trash directly before this move (`apps/HostMac/Care/CareFiles+SystemTrash.swift`). After the move, it compares the device and the file number. A different item goes back to its place, and the result names the failure.
@@ -221,7 +221,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-SIM-1 | `clean-simulators` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-SIM-1 | `clean-simulator-program` | `apps/HostMacTests/SimulatorControlTests.swift` |
 | CLEAN-LOG-1 | `clean-audit`, `clean-audit-first` | `apps/HostMacTests/HostCleanMacTests.swift` |
-| CLEAN-PHONE-1 | `client-clean-choice`, `client-clean-texts`, `client-clean-loss`, `client-clean-result`, `client-clean-sizes`, `client-clean-tool-names`, `client-clean-present-group` | `apps/ClientAppleTests/CleanupModelTests.swift` |
+| CLEAN-PHONE-1 | `client-clean-choice`, `client-clean-texts`, `client-clean-result`, `client-clean-sizes`, `client-clean-tool-names`, `client-clean-present-group` | `apps/ClientAppleTests/CleanupModelTests.swift` |
 | CLEAN-PHONE-1 | `client-clean-flow`, `client-clean-early`, `client-clean-close`, `client-clean-lock`, `client-clean-time`, `client-clean-older-mac` | `apps/ClientAppleTests/ClientCleanupTests.swift` |
 | CLEAN-PHONE-1 | `cleanup-bar-edge` | `apps/ClientAppleUITests/SearchFieldEdgeUITests.swift` |
 | CLEAN-PHONE-1 | `client-voiceover-audit` | `apps/ClientAppleUITests/VoiceOverUITests.swift` |

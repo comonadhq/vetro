@@ -1,13 +1,17 @@
 import CryptoNoise
 import Foundation
-import NetworkAdapters
 @_spi(Testing) import TailnetLive
 import Testing
 import TransportCore
+@testable import NetworkAdapters
 
 @Suite("Live tailnet Host rename", .serialized, .timeLimit(.minutes(3)))
 struct LiveTailnetRenameTests {
     private static let maxReconnects = 10
+
+    /// The long form pairs over the node and polls as the app does. WireGuard then
+    /// needs 5 seconds before it greets the restarted Host again.
+    private let isLongForm = FullRun.isOn
 
     @Test("After a pair, a Host rename and a restart, the Client reaches the same stable node ID with 0 new Pairings")
     func renamedHostKeepsItsNodeIDAndPairings() async throws {
@@ -16,7 +20,8 @@ struct LiveTailnetRenameTests {
             let hostID = pair.hostSelf.stableNodeID
             let hostKey = NoisePrivateKey()
             let clientKey = NoisePrivateKey()
-            let peerStore = InMemoryPeerStore()
+            let saved = PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+            let peerStore = InMemoryPeerStore(initialPeers: isLongForm ? [] : [saved])
             let arbiter = HostSessionArbiter(
                 hostStaticKey: hostKey,
                 peerStore: peerStore,
@@ -25,6 +30,9 @@ struct LiveTailnetRenameTests {
             let tailnet = HostTailnet(
                 driver: pair.host,
                 configuration: pair.hostConfiguration,
+                polling: isLongForm
+                    ? .standard
+                    : TailnetStatusPolling(interval: .milliseconds(50), maxBackoff: .seconds(1)),
                 renewStateKey: freshStateKey
             )
             let relayServer = HostQuicServer(arbiter: arbiter, tailnetRelay: tailnet)
@@ -32,7 +40,9 @@ struct LiveTailnetRenameTests {
             do {
                 let relayPort = try await relayServer.listen()
                 try await tailnet.serve(quicLoopbackPort: relayPort, arbiter: arbiter)
-                try await pairClient(clientKey, with: arbiter, hostKey: hostKey, pair: pair)
+                if isLongForm {
+                    try await pairClient(clientKey, with: arbiter, hostKey: hostKey, pair: pair)
+                }
 
                 try await tailnet.rename(to: renamed)
                 let afterRename = try await awaitStatus(of: pair.host) { $0.selfNode?.nodeName == renamed }

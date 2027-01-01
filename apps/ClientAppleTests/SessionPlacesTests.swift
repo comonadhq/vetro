@@ -25,6 +25,7 @@ struct SessionPlacesTests {
         "shortcutBar": Row(rule: .leavesTheButtonsFree),
         "splitDivider": Row(rule: .leavesTheButtonsFree),
         "answerPanel": Row(rule: .takesTheirPlace),
+        "blockedPanel": Row(rule: .holdsTheButtons),
         "guideCard": Row(rule: .leavesTheButtonsFree),
         "message": Row(rule: .leavesTheButtonsFree),
         "speedCard": Row(rule: .leavesTheButtonsFree),
@@ -34,6 +35,8 @@ struct SessionPlacesTests {
         "secondHandle": Row(rule: .leavesTheButtonsFree),
         "keyboardSwap": Row(rule: .isAButton),
         "toolButton": Row(rule: .isAButton),
+        "zoomPill": Row(rule: .leavesTheButtonsFree),
+        "fitPill": Row(rule: .leavesTheButtonsFree),
         "openTools": Row(rule: .opensFromTheButton),
         "gamepad": Row(rule: .leavesTheButtonsFree),
         "microphoneBadge": Row(rule: .leavesTheButtonsFree)
@@ -208,10 +211,13 @@ struct SessionPlacesTests {
             let message = try #require(frames(in: places).first { $0.part == "message" }).frames
             let badge = places.frame(of: .microphoneBadge) ?? .null
             #expect(!message.contains(where: badge.intersects), "\(name): \(message) and \(badge)")
-            for (part, frames) in frames(in: places) where ["keys", "shortcutBar", "trackpad"].contains(part) {
-                let covered = frames.filter { message.contains(where: $0.intersects) }
+            let spot = places.messageSpot
+            let shown = message.map { $0.divided(atDistance: spot.start, from: .minYEdge).remainder }
+            let kept = ["keys", "shortcutBar", "splitDivider"] + (spot.isOnTrackpad ? [] : ["trackpad"])
+            for (part, frames) in frames(in: places) where kept.contains(part) {
+                let covered = frames.filter { shown.contains(where: $0.intersects) }
                 let hasRoomAbove = covered.allSatisfy { $0.minY - message[0].minY >= 78 }
-                #expect(covered.isEmpty || !hasRoomAbove, "\(name): \(message) and \(part) \(covered)")
+                #expect(covered.isEmpty || !spot.isOnTrackpad && !hasRoomAbove, "\(name): \(shown) and \(part)")
             }
         }
     }
@@ -254,56 +260,24 @@ struct SessionPlacesTests {
         }
     }
 
-    @Test("The label of a locked drag stays clear of the V button [control:session-places-drop-label]")
-    func dropLabelLeavesTheButtons() throws {
-        for screen in Self.screens {
-            for (places, name) in setups(of: screen) {
-                let picture = try #require(places.frame(of: .picture))
-                let buttons = places.buttons.offsetBy(dx: -picture.minX, dy: -picture.minY)
-                for x in stride(from: CGFloat(0), through: picture.width, by: 24) {
-                    for y in stride(from: CGFloat(0), through: picture.height, by: 24) {
-                        let center = DropLabelPlace.center(
-                            for: CGPoint(x: x, y: y),
-                            width: 160,
-                            in: picture.size,
-                            clearOf: buttons
-                        )
-                        let label = CGRect(
-                            x: center.x - 80,
-                            y: center.y - DropLabelPlace.height / 2,
-                            width: 160,
-                            height: DropLabelPlace.height
-                        )
-                        #expect(!label.intersects(buttons), "\(name): \(x), \(y)")
-                    }
-                }
-            }
-        }
+    struct SetupName {
+        let view: ScreenView
+        let keys: Keys
+        let setup: Setup
     }
 
-    func setups(of screen: Screen) -> [(places: SessionPlaces, name: String)] {
+    func setups(of screen: Screen) -> [(places: SessionPlaces, name: SetupName)] {
         ScreenView.allCases.flatMap { view in
             Keys.allCases.flatMap { keys in
-                (Setup.all + Setup.devices).map { (screen.places(view, keys, $0), "\(view), keys \(keys), \($0)") }
+                (Setup.all + Setup.devices).map { setup in
+                    (screen.places(view, keys, setup), SetupName(view: view, keys: keys, setup: setup))
+                }
             }
         }
     }
 
     private func frames(of gamepad: GamepadLayout) -> [CGRect] {
         gamepad.frames.values + [gamepad.topBarFrame, gamepad.movingBarFrame]
-    }
-
-    private func safeFrame(of screen: Screen) -> CGRect {
-        CGRect(
-            x: screen.safeArea.leading,
-            y: screen.safeArea.top,
-            width: screen.size.width - screen.safeArea.leading - screen.safeArea.trailing,
-            height: screen.size.height - screen.safeArea.top - screen.safeArea.bottom
-        )
-    }
-
-    func touchesTheFold(_ frame: CGRect, of screen: Screen) -> Bool {
-        screen.crease?.intersects(frame) == true
     }
 
     private func frames(in places: SessionPlaces) -> [(part: String, frames: [CGRect])] {
@@ -326,6 +300,59 @@ struct SessionPlacesTests {
 }
 
 extension SessionPlacesTests {
+    func safeFrame(of screen: Screen) -> CGRect {
+        CGRect(
+            x: screen.safeArea.leading,
+            y: screen.safeArea.top,
+            width: screen.size.width - screen.safeArea.leading - screen.safeArea.trailing,
+            height: screen.size.height - screen.safeArea.top - screen.safeArea.bottom
+        )
+    }
+
+    func touchesTheFold(_ frame: CGRect, of screen: Screen) -> Bool {
+        screen.crease?.intersects(frame) == true
+    }
+
+    @Test("The label of a locked drag stays clear of the V button [control:session-places-drop-label]")
+    func dropLabelLeavesTheButtons() throws {
+        struct Picture: Hashable {
+            let size: CGSize
+            let buttons: CGRect
+        }
+        let pictures = try Set(Self.screens.flatMap { screen in
+            try setups(of: screen).map { places, _ in
+                let picture = try #require(places.frame(of: .picture))
+                return Picture(
+                    size: picture.size,
+                    buttons: places.buttons.offsetBy(dx: -picture.minX, dy: -picture.minY)
+                )
+            }
+        })
+        for picture in pictures {
+            let covering = points(in: picture.size, every: 48).first { point in
+                let center = DropLabelPlace.center(
+                    for: point,
+                    width: 160,
+                    in: picture.size,
+                    clearOf: picture.buttons
+                )
+                return CGRect(
+                    x: center.x - 80,
+                    y: center.y - DropLabelPlace.height / 2,
+                    width: 160,
+                    height: DropLabelPlace.height
+                ).intersects(picture.buttons)
+            }
+            #expect(covering == nil, "\(picture)")
+        }
+    }
+
+    private func points(in size: CGSize, every step: CGFloat) -> [CGPoint] {
+        stride(from: 0, through: size.width, by: step).flatMap { x in
+            stride(from: 0, through: size.height, by: step).map { CGPoint(x: x, y: $0) }
+        }
+    }
+
     @Test("The password bar stays visible, clear of the buttons and fold across screens", arguments: screens)
     func passwordBarStaysClearOfButtonsAndFold(screen: Screen) throws {
         for (basePlaces, name) in setups(of: screen) {

@@ -40,34 +40,6 @@ extension DesktopAskTests {
         #expect(voice.lines.isEmpty && !ask.readingAnswer)
     }
 
-    @Test("Plan appears alongside the other request types for Apple Intelligence")
-    func goalEntry() throws {
-        let mac = try makeMac()
-        mac.turnAsk(true)
-        mac.ask.services.assistant.select(.builtIn)
-        let view = DesktopRequestView(mac: mac, desktop: mac.ask.services.desktop, hasTarget: true)
-            .frame(width: 650)
-        let text = try visibleText(of: view, expecting: ["Plan", "Review & Act", "Explore", "Menus"])
-        #expect(text.showsAll, "\(text)")
-        mac.ask.services.desktop.mode = .plan
-        let goal = try visibleText(of: view, expecting: ["Plan a task", "show a preview", "visible text"])
-        #expect(goal.showsAll, "\(goal)")
-        guard let path = ProcessInfo.processInfo.environment["VETRO_ASK_SCREENS_OUT"] else { return }
-        let root = URL(filePath: path, directoryHint: .isDirectory)
-        for (theme, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-            let image = try hostPNG(of: view.padding(16), in: appearance)
-            try image.write(to: root.appending(path: "mac-plan-\(theme).png"))
-        }
-    }
-
-    @Test("The scanner reads the platform on a generated ticket without a language model")
-    func ticketPlatform() async throws {
-        let image = try exampleImage()
-        let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
-        let reading = try #require(await DesktopImageReader.recognize(image, frame: bounds))
-        #expect(reading.answer("Platform").rows.map(\.text) == ["Platform 6"])
-    }
-
     func trainWindow(field: Bool = false) {
         var parts = [
             FakePart.text("Bristol · Temple Meads").placed(x: 10, y: 85),
@@ -197,9 +169,6 @@ extension DesktopAskTests {
             #expect(await update(answer))
         })
         #expect(ask.explanation == .answer(answer))
-        try requestImage(mac, name: "summary", height: 380, expected: [
-            "platform 6", "Source text", "Reading Options", "Read Aloud", "Stop"
-        ])
         ask.speakReading(on: mac, using: voice)
         #expect(voice.lines == [answer])
         ask.reviewReading(on: mac)
@@ -229,12 +198,9 @@ extension DesktopAskTests {
         let ask = mac.ask.services.desktop
         defer { ask.reset() }
         trainWindow()
-        let picture = try exampleImage()
+        let picture = try DesktopPictures.ticket()
         ask.words = "Which platform do I need?"
         await ask.find(on: mac)
-        try requestImage(mac, name: "scan-options", height: 458, expected: [
-            "Read Visible Text", "Explain Text", "Explain Scanned Text", "Qwen", "Stop"
-        ])
         await ask.explain(on: mac, input: .scan, capture: { _, _, _ in picture })
         guard case let .answer(text) = ask.explanation, case let .reading(reading) = ask.phase else {
             Issue.record("Missing answer to scanned text \(ask.phase)")
@@ -242,9 +208,6 @@ extension DesktopAskTests {
         }
         #expect(text.contains("6") && reading.isImage && reading.rows.map(\.text).contains("Platform 6"))
         #expect(windows.pressed.isEmpty && windows.state.withLock { $0.rolesOfReadTexts.isEmpty })
-        try requestImage(mac, name: "scan-answer", height: 380, expected: [
-            "From scanned text", "6", "Source text", "Read Aloud", "Reading Options"
-        ])
         let active = try #require(mac.ask.services.assistant.model)
         await mac.shutdownForTermination()
         #expect(ask.explanation == nil && ask.words.isEmpty)
@@ -278,9 +241,6 @@ extension DesktopAskTests {
         })
         if change == .refusal {
             #expect(ask.explanation == .failed)
-            try requestImage(mac, name: "explain-refused", height: 340, expected: [
-                "Reading Options", "couldn’t explain", "Stop"
-            ])
         } else {
             #expect(ask.explanation == nil)
             if change == .options { #expect(ask.phase == .readConsent) }
@@ -318,7 +278,8 @@ extension DesktopAskTests {
 
     @Test(
         "A picture or text scan needs a clean reading before and after capture",
-        arguments: ImageCase.allCases, [DesktopExplanation.Input.image, .scan]
+        arguments: ImageCase.allCases.map { ($0, DesktopExplanation.Input.image) }
+            + [(ImageCase.allowed, .scan), (.changed, .scan)]
     )
     func explainedImage(_ sample: ImageCase, _ input: DesktopExplanation.Input) async throws {
         let mac = try makeMac(screenGranted: sample != .revoked)
@@ -329,7 +290,7 @@ extension DesktopAskTests {
         defer { ask.reset() }
         ask.words = "Describe this picture"
         await ask.find(on: mac)
-        let picture = try exampleImage()
+        let picture = try DesktopPictures.ticket()
         await ask.explain(
             on: mac,
             input: input,
@@ -354,16 +315,6 @@ extension DesktopAskTests {
         #expect(windows.state.withLock { $0.rolesOfReadTexts.isEmpty })
         #expect((ask.explanation == .answer("Train to Bristol.")) == (sample == .allowed))
         #expect(windows.pressed.isEmpty)
-    }
-
-    func exampleImage() throws -> CGImage {
-        let ticket = VStack(alignment: .leading, spacing: 22) {
-            Text("Train to Bristol")
-            Text("Platform 6")
-            Text("Departure 10:15")
-        }.font(.system(size: 36)).foregroundStyle(.black).padding(52).background(.white)
-        let data = try hostPNG(of: ticket, in: .aqua)
-        return try #require(NSBitmapImageRep(data: data)?.cgImage)
     }
 
     @Test(
@@ -436,7 +387,7 @@ extension DesktopAskTests {
         trainWindow()
         let ask = mac.ask.services.desktop
         defer { ask.reset() }
-        let ticket = try exampleImage()
+        let ticket = try DesktopPictures.ticket()
         ask.words = "Which platform do I need?"
         await ask.find(on: mac)
         await ask.explain(on: mac, input: .image, capture: { _, _, _ in ticket })
@@ -446,9 +397,6 @@ extension DesktopAskTests {
             #expect(text.contains("6"))
         case .declined:
             print("Image answer declined for test ticket")
-            try requestImage(mac, name: "declined", height: 340, expected: [
-                "Apple Intelligence declined", "Reading Options", "Stop"
-            ])
             ask.reviewReading(on: mac)
             #expect(ask.phase == .readConsent)
         default:

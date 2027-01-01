@@ -37,12 +37,15 @@ struct PendingAlertTap: Equatable, Sendable {
 @MainActor
 struct ClientAlerts {
     private static let key = "uk.co.comonad.vetro.client.approvalAlerts"
+    private static let offerKey = "uk.co.comonad.vetro.client.alertOfferClosed"
+    private static let arrivalKey = "uk.co.comonad.vetro.client.alertArrived"
     static let pendingActionTTL = Duration.seconds(15)
 
     private let preferences: any ClientPreferenceBackend
     var receiver: any ApprovalAlertReceiving
     var isDenied = false
     var isUnavailable = false
+    var isAsking = false
     var timeToArrive = Duration.seconds(3)
     var awaited: (mac: PairedHostRecord, alert: ApprovalAlert)?
     var pendingAlertAction: PendingAlertAction?
@@ -53,6 +56,8 @@ struct ClientAlerts {
     var generation = 0
     var isWanted = false
     private(set) var isOn: Bool
+    private(set) var isOfferClosed: Bool
+    private(set) var hasArrived: Bool
 
     init(
         receiver: any ApprovalAlertReceiving = NoAlertReceiver(),
@@ -61,6 +66,18 @@ struct ClientAlerts {
         self.receiver = receiver
         self.preferences = preferences
         isOn = preferences.bool(forKey: Self.key)
+        isOfferClosed = preferences.bool(forKey: Self.offerKey)
+        hasArrived = preferences.bool(forKey: Self.arrivalKey)
+    }
+
+    mutating func noteArrival() {
+        hasArrived = true
+        preferences.set(true, forKey: Self.arrivalKey)
+    }
+
+    mutating func closeOffer() {
+        isOfferClosed = true
+        preferences.set(true, forKey: Self.offerKey)
     }
 
     mutating func turn(_ isOn: Bool) {
@@ -167,7 +184,14 @@ extension WorkspaceStore {
         }).first else {
             return false
         }
-        let inserted = history.record(.alert, reference: alert.id, at: date)
+        alerts.noteArrival()
+        let inserted = history.record(
+            .alert,
+            of: mac.publicKeyHex,
+            reference: alert.id,
+            at: date,
+            until: Date(timeIntervalSince1970: TimeInterval(alert.endsAtUnixSeconds))
+        )
         let now = UInt64(Date.now.timeIntervalSince1970)
         if tapped { await openAlert(alert, mac: mac, atUnixSeconds: now, action: action) }
         return inserted && !alert.isLongOver(atUnixSeconds: now)
@@ -194,7 +218,7 @@ extension WorkspaceStore {
         await openAlert(alert, mac: mac, atUnixSeconds: now, action: action)
     }
 
-    private func openAlert(
+    func openAlert(
         _ alert: ApprovalAlert,
         mac: PairedHostRecord,
         atUnixSeconds now: UInt64,

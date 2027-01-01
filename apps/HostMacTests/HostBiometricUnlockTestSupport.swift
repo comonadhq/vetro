@@ -190,7 +190,8 @@ final class BiometricUnlockTestHarness {
         updateDriver: (any HostRemoteUpdateDriving)? = nil,
         onlyThisDisplay: OnlyThisDisplayDriver? = nil,
         blackScreens: HostBlackScreensServices? = nil,
-        chosenApps: Set<String>? = nil
+        chosenApps: Set<String>? = nil,
+        waits: HostWaits = HostWaits()
     ) async throws -> BiometricUnlockTestHarness {
         let (hostKey, clientKey) = (NoisePrivateKey(), NoisePrivateKey())
         let (clockBox, powerPort) = (MutableTestClockBox(), UnlockTestPowerPort(initialLocked: initialScreenLocked))
@@ -227,6 +228,7 @@ final class BiometricUnlockTestHarness {
                 blackScreens: blackScreens
             )
         )
+        controller.waits = waits
         try await controller.startHosting(port: 0)
         let port = try #require(controller.listeningPort)
         let client = ClientQuicTransport(clientStaticKey: clientKey)
@@ -299,6 +301,7 @@ final class BiometricUnlockTestHarness {
             peerStore: InMemoryPeerStore(initialPeers: peers),
             captureSource: parts.captureSource,
             audioSource: parts.audioSource,
+            encoderFactory: instantEncoder,
             inputInjector: parts.injector,
             accessibilityChecker: parts.accessibilityChecker,
             screenRecordingChecker: parts.screenRecordingChecker,

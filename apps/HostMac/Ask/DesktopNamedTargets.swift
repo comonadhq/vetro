@@ -165,7 +165,7 @@ extension DesktopAsk {
         case let .incomplete(matches) where matches.isEmpty:
             clearPendingFileChoices()
             finish(.unclear)
-            talk.notice = .missed("Search reached its limit and could not confirm whether “\(query)” exists.")
+            talk.notice = .missed("Search reached its limit and couldn’t confirm whether “\(query)” exists.")
         case let .incomplete(matches):
             presentFileChoices(matches, prefix: "Search reached its limit for “\(query)”", isComplete: false)
         }

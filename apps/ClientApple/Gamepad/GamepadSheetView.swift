@@ -70,6 +70,8 @@ struct GamepadSheetView: View {
         } trailing: {
             KitChevron()
         }
+        .disabled(store.blockedPanel != nil)
+        .environment(\.isKitRowDimmed, store.blockedPanel != nil)
     }
 
     private var tiltRow: some View {

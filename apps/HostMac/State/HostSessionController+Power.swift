@@ -1,5 +1,6 @@
 import CoreProtocol
 import Foundation
+import InputEngine
 import NetworkAdapters
 import VirtualDisplayRuntime
 
@@ -24,6 +25,8 @@ struct HostPowerState {
     let services: HostPowerServices
     let sessionHold: HostSessionHold
     let sessionEndHold: HostSessionHold
+    let awakeHold: HostAwakeHold
+    let source: any HostPowerSourceObserving
     let powerControlPort: any HostPowerControlPort
     let resourceSampler: any HostResourceSampling
     let sleepObserver: any HostSystemSleepObserving
@@ -51,14 +54,21 @@ struct HostPowerState {
     var resourceWatchEpoch: UInt64 = 0
     var resourceWatchTask: Task<Void, Never>?
 
-    init(services: HostPowerServices = HostPowerServices(), enableBonjour: Bool = false) {
+    init(
+        services: HostPowerServices = HostPowerServices(),
+        enableBonjour: Bool = false,
+        keys: (any HIDEventInjector)? = nil
+    ) {
         self.services = services
         let assertionPort: any PowerAssertionPort = services.assertionPort
             ?? (enableBonjour ? IOKitPowerAssertionPort() : NoOpPowerAssertionPort())
         sessionHold = HostSessionHold(port: assertionPort)
         sessionEndHold = HostSessionHold(port: assertionPort, assertionName: "Vetro waits to lock this Mac")
+        awakeHold = HostAwakeHold(port: assertionPort)
+        source = services.powerSource
+            ?? (enableBonjour ? SystemPowerSourceObserver() : InertPowerSourceObserver())
         powerControlPort = services.powerControlPort
-            ?? (enableBonjour ? SystemHostPowerControlPort() : NoOpHostPowerControlPort())
+            ?? (enableBonjour ? SystemHostPowerControlPort(keys: keys) : NoOpHostPowerControlPort())
         resourceSampler = services.resourceSampler
             ?? (enableBonjour ? SystemHostResourceSampler() : StaticHostResourceSampler(snapshot: nil))
         sleepObserver = services.sleepObserver
@@ -146,6 +156,12 @@ extension HostSessionController {
 
     @discardableResult
     func endActiveSessionForSleep(until messageLimit: ContinuousClock.Instant) async -> Task<Void, Never>? {
+        #if VETRO_WORD_LINE
+            if ask.services.desktop.talk.phone != nil {
+                ask.services.desktop.endTalk(because: .closed(.screenLocked))
+            }
+            ask.services.phones.ear?.end(.locked)
+        #endif
         guard let arbiter = sessionArbiter else {
             return nil
         }

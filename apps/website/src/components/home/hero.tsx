@@ -69,7 +69,7 @@ export function Hero({ release }: { readonly release: MacRelease }) {
           <HeroPaneStage
             finePrint={
               <>
-                {releaseText(heroFinePrint, release)} {heroBeta}
+                {releaseText(heroFinePrint, release)} {releaseText(heroBeta, release)}
               </>
             }
           />

@@ -40,8 +40,9 @@ extension WorkspaceStore {
     }
 
     func takeWords(in place: MessagePlace) -> String? {
-        let (visible, open) = (messages(in: place), openMessages)
-        let words = screenState.voice.take(visible, of: open)
+        let block = [blockedMessage].compactMap(\.self)
+        let visible = (place.showsBlockedPanel ? block : []) + messages(in: place)
+        let words = screenState.voice.take(visible, of: openMessages + block)
         return words.isEmpty ? nil : words.joined(separator: " ")
     }
 
@@ -53,14 +54,26 @@ extension WorkspaceStore {
         for id in ids where openMessages.contains(where: { $0.id == id }) {
             switch id.kind {
             case .inputBlock, .passwordField: dismissInputBlockNotice()
+            case .surfaceNotice: dismissSurfaceNotice()
             case .unlockNotice: dismissMacUnlockNotice()
             case .passwordFillNotice: dismissPasswordFillNotice()
             case .biometricReconfirm: dismissBiometricReconfirmNotice()
             case .clipboard: dismissClipboardPushStatus()
             case .power: clearPowerActionNotice()
-            case .controllerOffer: endControllerOffer()
+            case .menuNotice: dismissMenuNotice()
+            case .controllerOffer, .pencilOffer, .displayFitted: endOffer(id.kind)
+            case .dictation: dismissDictationBanner()
             default: break
             }
+        }
+    }
+
+    private func endOffer(_ kind: MessageKind) {
+        switch kind {
+        case .controllerOffer: endControllerOffer()
+        case .pencilOffer: endPencilOffer()
+        case .displayFitted: advanceFit(.messageEnded)
+        default: break
         }
     }
 
@@ -148,14 +161,16 @@ extension WorkspaceStore {
 
     private var menuMessage: OpenMessage? {
         menus.notice.map { Self.notice(.menuNotice, $0, number: menus.noticeCount) }
+            ?? menus.sentText.map { Self.notice(.menuNotice, $0, number: menus.pressCount, endsByItself: true) }
     }
 
     private var macMessages: [OpenMessage?] {
         [
             displayFocusState.surfaceNoticeBanner.map {
-                Self.notice(.surfaceNotice, $0, number: displayFocusState.noticeCount)
+                Self.notice(.surfaceNotice, $0, number: displayFocusState.noticeCount, endsByItself: isSample)
             },
-            macUnlockState.noticeMessage.map {
+            fitMessage,
+            blockedPanel?.reason == .screenLocked ? nil : macUnlockState.noticeMessage.map {
                 Self.notice(
                     .unlockNotice,
                     $0,
@@ -172,8 +187,6 @@ extension WorkspaceStore {
                 )
             },
             biometricReconfirmMessage,
-            canOfferBiometricMacUnlock
-                ? OpenMessage(.unlock, words: String(localized: "Mac is locked")) : nil,
             blockMessage,
             visibleMacPrompt.flatMap { prompt -> OpenMessage? in
                 guard !isMacPromptHandledInPasswordBar(prompt) else {
@@ -197,11 +210,10 @@ extension WorkspaceStore {
 
     private var biometricReconfirmMessage: OpenMessage? {
         if biometricReconfirmState.isWaitingForMac {
-            let text: LocalizedStringResource = "Confirm on your Mac to re-enable Face ID or Touch ID."
             return OpenMessage(
                 .biometricReconfirm,
                 key: "waiting-\(biometricReconfirmState.activeRequestID?.uuidString ?? "")",
-                words: String(localized: text),
+                words: String(localized: biometryQuestionOnMac),
                 endsByItself: false
             )
         }
@@ -225,6 +237,8 @@ extension WorkspaceStore {
                 words: Self.sentences(fieldNotice.title, fieldNotice.nextStep),
                 endsByItself: !isLeavingField
             )
+        case _? where blockOfTheWholeMac != nil:
+            return nil
         case let reason?:
             return OpenMessage(
                 .inputBlock,
@@ -246,9 +260,10 @@ extension WorkspaceStore {
             },
             dictationBanner.map { banner in
                 OpenMessage(
-                    .dictation,
+                    dictationState.isActive ? .openMicrophone : .dictation,
                     key: "\(isDictationBannerRunning)",
-                    words: isDictationBannerRunning || spokenDownloadEnd != nil ? nil : banner.words
+                    words: isDictationBannerRunning || spokenDownloadEnd != nil ? nil : banner.words,
+                    endsByItself: isDictationNews
                 )
             },
             clipboardPushStatus.noticeText.map {
@@ -274,8 +289,8 @@ extension WorkspaceStore {
         ]
     }
 
-    private var deviceMessages: [OpenMessage?] {
-        [
+    private var microphoneMessage: OpenMessage? {
+        #if VETRO_CALL_MICROPHONE
             microphoneQuestion.map { question in
                 OpenMessage(
                     .microphoneAsks,
@@ -285,10 +300,23 @@ extension WorkspaceStore {
                         hasProblem: productivity.devices.microphone.hasProblem
                     )
                 )
-            },
+            }
+        #else
+            nil
+        #endif
+    }
+
+    private var deviceMessages: [OpenMessage?] {
+        [
+            microphoneMessage,
             gamepad.offersController && canOfferController
                 ? OpenMessage(.controllerOffer, words: String(localized: GamepadOffer.question), endsByItself: true)
                 : nil,
+            productivity.devices.offersPencil && canOfferPencil
+                ? OpenMessage(.pencilOffer, words: String(localized: PencilOffer.question), endsByItself: true) : nil,
+            macToFinishInSession.map { mac in
+                OpenMessage(.awayAccess, key: mac.publicKeyHex, words: String(localized: AwayMessage.text))
+            },
             pictureTool.map { OpenMessage(.pictureMode, key: $0.rawValue, words: nil) }
         ]
     }

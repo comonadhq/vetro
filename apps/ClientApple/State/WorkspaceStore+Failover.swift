@@ -54,10 +54,15 @@ extension WorkspaceStore {
         failoverTask = nil
         failoverTargetHost = nil
         pendingHostUpdateReconnect = nil
+        productivity.droppedVisit = nil
+        if !connectionState.isConnected {
+            dropWantedPlace(of: activeSessionToken)
+        }
         failoverStatus = .idle
         if case .reconnecting = connectionState {
             connectionState = .disconnected
         }
+        releasePlace()
     }
 
     func handleNetworkPathChange(_ next: NetworkPathSnapshot) async {
@@ -83,8 +88,9 @@ extension WorkspaceStore {
             cancelFailover()
             return
         }
-        if !next.isSatisfied {
-            guard failoverStatus != .exhausted else {
+        let waitsForThePerson = !isSceneActive && !returnsToAVisit
+        if !next.isSatisfied || waitsForThePerson {
+            guard next.isSatisfied || failoverStatus != .exhausted else {
                 return
             }
             failoverGeneration &+= 1
@@ -100,7 +106,14 @@ extension WorkspaceStore {
         launchFailoverTask(for: target)
     }
 
-    func beginAutomaticFailover(for record: PairedHostRecord) {
+    func startWaitingFirstDial() {
+        guard let target = failoverTargetHost, !returnsToAVisit, failoverStatus.isWaitingForNetwork, hasNetwork else {
+            return
+        }
+        beginAutomaticFailover(for: target)
+    }
+
+    func beginAutomaticFailover(for record: PairedHostRecord, waitsForThePerson: Bool = false) {
         guard pairedHosts.contains(where: { $0.publicKeyHex == record.publicKeyHex }) else {
             cancelFailover()
             return
@@ -111,7 +124,7 @@ extension WorkspaceStore {
             return
         }
         failoverTargetHost = record
-        if let snapshot = lastNetworkPathSnapshot, !snapshot.isSatisfied {
+        if waitsForThePerson || !hasNetwork {
             failoverGeneration &+= 1
             failoverTask?.cancel()
             failoverTask = nil
@@ -140,7 +153,7 @@ extension WorkspaceStore {
         let generation = failoverGeneration
         failoverTask?.cancel()
         failoverTargetHost = record
-        if !isSceneActive {
+        if !isSceneActive, returnsToAVisit {
             start.openMac = record.publicKeyHex
         }
         let maxCycles = activeFailoverMaxCycles
@@ -367,6 +380,7 @@ extension WorkspaceStore {
         failoverStatus = .idle
 
         sessionStateMachine = nextMachine
+        moveWantedPlace(from: activeSessionToken, to: token)
         activeSessionToken = token
         activeTransport = session.transport
         activeConnectedHostPublicKeyHex = record.publicKeyHex
@@ -389,6 +403,9 @@ extension WorkspaceStore {
             displays: session.welcome.displays,
             hostInputEnabled: session.welcome.inputEnabled
         )
+        leaveEarlierMac()
+        let isSameVisit = returnToDroppedVisit()
+        settlePlace()
         recordWidgetHostPowerState(forHostPublicKeyHex: record.publicKeyHex, powerState: .awake)
         lastErrorMessage = nil
         supportDetail = nil
@@ -401,11 +418,17 @@ extension WorkspaceStore {
                 framesBeforeWelcome: session.framesBeforeWelcome
             )
         }
-        loadDeviceDisplayChoice()
-        Task { @MainActor [weak self] in
-            await self?.sendInitialProductivityStateOnWelcome()
-            await self?.askForOneResourceSample()
+        loadSetupOfTheMac(keepsView: isSameVisit)
+        Task { @MainActor [weak self] in await self?.sendFirstMessages(token: token) }
+    }
+
+    private func sendFirstMessages(token: UUID) async {
+        await sendInitialProductivityStateOnWelcome()
+        guard activeSessionToken == token else {
+            return
         }
+        await openWantedPlace(token: token)
+        await askForOneResourceSample()
     }
 
     func makeNegotiatedFailoverStateMachine(
@@ -444,6 +467,7 @@ extension WorkspaceStore {
         if !isSceneActive {
             forgetLeftOpenMac(record.publicKeyHex)
         }
+        releasePlace()
         connectionState = .failed(end.message(macName: record.hostName))
         showSessionEnd(end, of: record)
     }
@@ -457,6 +481,7 @@ extension WorkspaceStore {
         if !isSceneActive {
             forgetLeftOpenMac(record.publicKeyHex)
         }
+        releasePlace()
         connectionState = .failed(end.message(macName: record.hostName))
         showSessionEnd(end, of: record)
     }

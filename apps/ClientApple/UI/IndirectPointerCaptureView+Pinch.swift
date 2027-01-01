@@ -74,6 +74,7 @@ extension IndirectPointerCaptureUIView {
                     )
                 }
                 store.cursorState.settleZoom()
+                store.notePictureZoom()
             }
             pinchPhase = .idle
             clearPinchPromotionState()

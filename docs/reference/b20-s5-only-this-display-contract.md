@@ -35,7 +35,7 @@ This document gives the rules of `Only This Display` (`#242`). It moves all Mac 
 
 ## Client
 
-- The switch is in Windows below Text Size (`docs/reference/b20-s8-function-homes-contract.md`). With no feature bit 32, Windows and the search do not show it.
+- The switch is in the last card of Windows (`docs/reference/b20-s8-function-homes-contract.md`). With no feature bit 32, Windows and the search do not show it.
 - With no Vetro Display, the switch is dim and gives the reason. View-Only and a stop at the Mac do the same, but `Off` always works.
 - A refusal says: "Your Mac kept its own screens. Try again."
 - Each Session starts with the function off, so a fault cannot repeat itself.
@@ -59,7 +59,6 @@ This document gives the rules of `Only This Display` (`#242`). It moves all Mac 
 | ONLY-RETURN-1 | `only-display-pipe`, `only-display-no-start`, `only-display-self-end`, `only-display-slow` | `Tests/VirtualDisplayRuntimeTests/MacScreensHoldTests.swift` |
 | ONLY-RETURN-1 | `only-display-kill` | `Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayRuleTests.swift` |
 | ONLY-RETURN-1 | `only-display-order`, `only-display-off`, `only-display-live`, `only-display-race`, `only-display-hold-end`, `only-display-release-waits` | `Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayDriverTests.swift` |
-| ONLY-RETURN-1 | `only-probe-verdict`, `only-probe-layout`, `only-probe-permission` | `Tests/VirtualDisplayRuntimeTests/ProbeVerdictTests.swift` |
 | ONLY-RETURN-1 | `host-only-display-ends` | `apps/HostMacTests/HostOnlyThisDisplayTests.swift` |
 | ONLY-OFFER-1 | `only-display-bytes`, `only-display-direction` | `Tests/CoreProtocolTests/OnlyThisDisplayProtocolTests.swift` |
 | ONLY-OFFER-1 | `host-only-off`, `host-only-display-gate` | `apps/HostMacTests/HostOnlyThisDisplayTests.swift` |

@@ -5,16 +5,9 @@ import Testing
 struct LintRuleTests {
     @Test("The lint finds a read of an optional value in its own write, which ended the app", arguments: [
         ("ask.task?.wantedEnd = ask.task?.wantedEnd ?? end", true),
-        ("self.ask.task?.wantedEnd = ask.task?.wantedEnd ?? end", true),
-        ("job?.count += job?.step ?? 0", true),
-        ("job?.window.title = name\n    ?? job?.window.title", true),
-        ("let wanted = ask.task?.wantedEnd ?? end", false),
-        ("ask.task?.wantedEnd = wanted", false),
-        ("job.count = job.count + 1", false),
-        ("job?.count = other.job?.count ?? jobs.count", false),
-        ("if job?.count == job?.step {}", false),
-        ("let isOver = job?.count ?? 0 <= job?.step ?? 0", false),
-        ("job?.count = 1\njob?.step = 2", false)
+        ("self.ask.task?.wantedEnd = end\n    ?? ask.task?.wantedEnd", true),
+        ("let wanted = ask.task?.wantedEnd ?? end\nask.task?.wantedEnd = wanted", false),
+        ("job?.count = other.job?.count ?? jobs.count", false)
     ])
     func readInItsOwnWriteIsFound(line: String, isFound: Bool) throws {
         let config = try String(

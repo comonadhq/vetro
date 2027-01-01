@@ -1,5 +1,7 @@
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct DesktopToolReview: View {
     let mac: HostSessionController
     let preview: DesktopToolPreview
@@ -7,12 +9,12 @@ struct DesktopToolReview: View {
     var body: some View {
         switch preview {
         case let .windowConsent(filter):
-            Label("Read text and controls together?", systemImage: "macwindow").font(.title3.bold())
+            Label("Read text and controls together?", systemImage: "macwindow").kitType(.question)
             if !filter.isEmpty { Text(verbatim: "Filter · " + filter) }
             Text("Review up to 40 visible rows in reading order. Vetro skips the contents of editable fields.")
             proceed("Preview Rows")
         case let .window(items):
-            Label("Text and controls", systemImage: "list.bullet.rectangle").font(.title3.bold())
+            Label("Text and controls", systemImage: "list.bullet.rectangle").kitType(.question)
             if items.isEmpty { Text("No matching rows.") }
             ForEach(items.indices, id: \.self) { index in
                 let item = items[index]
@@ -20,16 +22,16 @@ struct DesktopToolReview: View {
                     Image(systemName: item.control?.symbol ?? "text.alignleft")
                 }
             }
-            Text("Control references expire in 30 seconds.").foregroundStyle(.secondary)
+            Text("Control references expire in 30 seconds.").foregroundStyle(palette.textSecondary.color)
             warning
             proceed(items.count == 1 ? "Share 1 Row" : "Share \(items.count) Rows")
         case let .textConsent(filter):
-            Label("Read visible text?", systemImage: "text.viewfinder").font(.title3.bold())
+            Label("Read visible text?", systemImage: "text.viewfinder").kitType(.question)
             if !filter.isEmpty { Text(verbatim: "Filter · " + filter) }
             Text("Vetro skips editable fields. You can check the matching rows before sharing them.")
             proceed("Preview Text")
         case .imageConsent:
-            Label("Capture this window?", systemImage: "macwindow").font(.title3.bold())
+            Label("Capture this window?", systemImage: "macwindow").kitType(.question)
             Text("A window image may contain private information. Only you see it until you choose Share Image.")
             proceed("Preview Window Image")
         case let .image(data):
@@ -42,7 +44,7 @@ struct DesktopToolReview: View {
                 Text("Couldn’t preview this image. Stop and try again.")
             }
         case let .lines(title, lines):
-            Label(title, systemImage: "text.alignleft").font(.title3.bold())
+            Label(title, systemImage: "text.alignleft").kitType(.question)
             if lines.isEmpty { Text("No matching rows.") }
             ForEach(lines.indices, id: \.self) { i in
                 Text(verbatim: lines[i]).textSelection(.enabled)
@@ -59,7 +61,7 @@ struct DesktopToolReview: View {
             Text("Share a reference for 30 seconds. You review the stroke separately.")
             proceed("Share Drawing Area")
         case let .stroke(frame, points):
-            Label("Draw one stroke?", systemImage: "pencil.tip").font(.title3.bold())
+            Label("Draw one stroke?", systemImage: "pencil.tip").kitType(.question)
             GeometryReader { box in
                 Path { path in
                     for (index, point) in points.enumerated() {
@@ -72,8 +74,8 @@ struct DesktopToolReview: View {
                         }
                     }
                 }
-                .stroke(.tint, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-                .background(.quaternary, in: .rect(cornerRadius: 10))
+                .stroke(palette.textAction.color, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                .background(palette.badge.color, in: .rect(cornerRadius: KitRadius.inner))
             }
             .aspectRatio(frame.width / frame.height, contentMode: .fit)
             .frame(maxWidth: 420, maxHeight: 180)
@@ -84,7 +86,7 @@ struct DesktopToolReview: View {
     }
 
     private var warning: some View {
-        Label("The connected tool can send this information to another service.", systemImage: "hand.raised")
+        Label("The assistant can send this information to another service.", systemImage: "hand.raised")
             .font(.callout.weight(.medium))
     }
 

@@ -172,6 +172,24 @@ struct ApprovalInboxTests {
         #expect(inbox.shown == nil)
     }
 
+    @Test("The shown and the next request are open until each one ends [control:approval-open-ids]")
+    func openIDsHoldEachRequestThatStillWaits() throws {
+        var inbox = ApprovalInbox()
+        #expect(inbox.openIDs.isEmpty)
+        let (first, second) = try (request(), request())
+        inbox.receive(first, at: start)
+        inbox.receive(second, at: start)
+        #expect(inbox.openIDs == [first.id, second.id])
+
+        inbox.receiveEnd(of: first.id, .denied)
+        #expect(inbox.shown?.id == first.id)
+        #expect(inbox.openIDs == [second.id])
+
+        inbox.receiveEnd(of: second.id, .withdrawn)
+        #expect(inbox.openIDs.isEmpty)
+        #expect(sentInbox(first, .approved).openIDs == [first.id])
+    }
+
     private func sentInbox(_ request: ApprovalRequest, _ decision: ApprovalDecision) -> ApprovalInbox {
         var inbox = ApprovalInbox()
         inbox.receive(request, at: start)

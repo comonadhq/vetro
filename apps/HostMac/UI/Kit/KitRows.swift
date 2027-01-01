@@ -12,7 +12,7 @@ struct KitGlyphTile: View {
             .font(.system(size: size * 0.55, weight: .semibold))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
-            .background(tint.color.gradient, in: .rect(cornerRadius: size * 0.26, style: .continuous))
+            .background(tint.color.gradient, in: .rect(cornerRadius: size * 0.28, style: .continuous))
             .accessibilityHidden(true)
     }
 }
@@ -29,6 +29,7 @@ struct KitRow<Trailing: View>: View {
 
     private let glyph: KitRowGlyph?
     private let title: String
+    private let isBeta: Bool
     private let subtitle: String?
     private let isSubtitleMonospaced: Bool
     private let trailing: Trailing
@@ -36,12 +37,14 @@ struct KitRow<Trailing: View>: View {
     init(
         glyph: KitRowGlyph? = nil,
         title: String,
+        isBeta: Bool = false,
         subtitle: String? = nil,
         isSubtitleMonospaced: Bool = false,
         @ViewBuilder trailing: () -> Trailing
     ) {
         self.glyph = glyph
         self.title = title
+        self.isBeta = isBeta
         self.subtitle = subtitle
         self.isSubtitleMonospaced = isSubtitleMonospaced
         self.trailing = trailing()
@@ -53,12 +56,15 @@ struct KitRow<Trailing: View>: View {
                 KitGlyphTile(systemImage: glyph.systemImage, tint: glyph.tint, size: Self.tileSize)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .foregroundStyle(palette.textPrimary.color)
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 6) {
+                    Text(title)
+                        .foregroundStyle(palette.textPrimary.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if isBeta { KitBetaMark() }
+                }
                 if let subtitle {
                     Text(subtitle)
-                        .font(isSubtitleMonospaced ? .subheadline.monospaced() : .subheadline)
+                        .kitType(isSubtitleMonospaced ? .data : .detail)
                         .foregroundStyle(palette.textSecondary.color)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
@@ -82,6 +88,14 @@ extension KitRow where Trailing == EmptyView {
         self.init(glyph: glyph, title: title, subtitle: subtitle, isSubtitleMonospaced: isSubtitleMonospaced) {
             EmptyView()
         }
+    }
+}
+
+extension View {
+    func kitRowInset() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, KitMetrics.rowInset)
+            .padding(.vertical, 10)
     }
 }
 
@@ -121,6 +135,6 @@ struct KitSearchField: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .background(palette.card.color, in: .rect(cornerRadius: 8, style: .continuous))
+        .background(palette.card.color, in: .rect(cornerRadius: KitRadius.inner, style: .continuous))
     }
 }

@@ -3,23 +3,38 @@ import SwiftUI
 private let palette = KitPalette.standard
 
 struct WorkspaceGuideCard: View {
+    private static let praiseTime = Duration.milliseconds(600)
+
     let store: WorkspaceStore
     let card: GuideCard
 
+    @State private var praised: GuideCard?
+
     var body: some View {
         GuideCardView(
-            card: card,
+            card: praised ?? card,
             model: store.screenSetup.model,
             needsKeyboard: store.needsKeyboardForPractice,
             rules: store.pictureTouchRules,
+            isDone: praised != nil,
             onClose: store.closeGuideCard
         )
         .transition(.opacity)
-        .onChange(of: card, initial: true) {
+        .onChange(of: card, initial: true) { previous, _ in
+            if case let .practice(.step(step, _, _)) = previous,
+               store.touchAndToolbar.practice?.done.contains(step) == true {
+                praised = previous
+            }
             if store.guideCardDidShow(card) {
                 announce()
             }
         }
+        .task(id: praised) {
+            if praised != nil, await (try? Task.sleep(for: Self.praiseTime)) != nil {
+                praised = nil
+            }
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: praised) { $1 != nil }
     }
 
     private func announce() {
@@ -44,11 +59,26 @@ struct GuideCardObserverModifier: ViewModifier {
     }
 }
 
+struct PracticeEndPulse: ViewModifier {
+    let isOn: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.phaseAnimator([1, 1.14, 1], trigger: isOn) { view, scale in
+            view.scaleEffect(isOn && !reduceMotion ? scale : 1)
+        } animation: { _ in
+            KitMotion.follow.animation(reduceMotion: reduceMotion)
+        }
+    }
+}
+
 struct GuideCardView: View {
     let card: GuideCard
     let model: ScreenModel
     let needsKeyboard: Bool
     let rules: PictureTouchRules
+    var isDone = false
     let onClose: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -58,7 +88,11 @@ struct GuideCardView: View {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
-                        progressLabel
+                        if isDone {
+                            glyphTile
+                        } else {
+                            progressLabel
+                        }
                         Spacer(minLength: 0)
                         closeButton
                     }
@@ -67,8 +101,7 @@ struct GuideCardView: View {
                 }
             } else {
                 HStack(spacing: 12) {
-                    KitGlyphTile(systemImage: card.systemImage, tint: .blue, size: 32)
-                        .allowsHitTesting(false)
+                    glyphTile
                     VStack(alignment: .leading, spacing: 2) {
                         progressLabel
                         sentenceLabel
@@ -85,7 +118,7 @@ struct GuideCardView: View {
             Color.clear
                 .glassEffect(
                     .regular.tint(palette.barButton.color),
-                    in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous)
+                    in: .rect(cornerRadius: KitRadius.outer, style: .continuous)
                 )
                 .allowsHitTesting(false)
         }
@@ -95,11 +128,16 @@ struct GuideCardView: View {
         .padding(.top, 6)
     }
 
+    private var glyphTile: some View {
+        KitGlyphTile(systemImage: isDone ? "checkmark" : card.systemImage, tint: isDone ? .green : .blue, size: 32)
+            .allowsHitTesting(false)
+    }
+
     @ViewBuilder private var progressLabel: some View {
-        if let progress = card.progress {
-            Text(progress)
-                .font(.caption)
-                .foregroundStyle(palette.textSecondary.color)
+        if let place = card.place {
+            Text(verbatim: place.short)
+                .font(.caption.monospaced().weight(.semibold))
+                .foregroundStyle(palette.textAction.color)
                 .minimumScaleFactor(0.5)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -138,10 +176,8 @@ extension GuideCard {
         rules: PictureTouchRules
     ) -> LocalizedStringResource {
         switch self {
-        case .practice(.finished): "That is all. Open Vetro Controls for more tools."
+        case .practice(.finished): "You are ready. Open Vetro Controls for everything else."
         case .practice(.step(.type, _, _)) where needsKeyboard: "Open Vetro Controls, then Keyboard. Type a letter."
-        case .practice(.step(.drag, _, _)) where model == .touch && rules == .content:
-            "Hold the Mac picture until you hear Held, then slide to drag."
         case .practice, .hint: shownSentence(for: model, needsKeyboard: needsKeyboard, rules: rules)
         }
     }
@@ -153,7 +189,7 @@ extension GuideCard {
     ) -> LocalizedStringResource {
         switch self {
         case let .hint(topic): topic.sentence
-        case .practice(.finished): "That is all. Tap the V button for more tools."
+        case .practice(.finished): "You are ready. Everything else is behind the V."
         case let .practice(.step(step, _, _)): step.sentence(for: model, needsKeyboard: needsKeyboard, rules: rules)
         }
     }
@@ -166,16 +202,14 @@ extension PracticeStep {
         rules: PictureTouchRules
     ) -> LocalizedStringResource {
         switch (self, model) {
-        case (.move, _): "Slide one finger to move the pointer on your Mac."
+        case (.move, _): "Slide one finger to move the pointer."
         case (.click, .pointer): "Tap with one finger to click."
         case (.click, .touch): "Tap the Mac picture to click there."
+        case (.bigger, _): "Pinch the Mac picture to make it bigger."
         case (.scroll, .touch) where rules == .content: "Slide one finger up or down on the Mac picture to scroll."
         case (.scroll, _): "Slide two fingers up or down to scroll."
         case (.type, _) where needsKeyboard: "Pull the V button up. Type a letter."
-        case (.type, _): "Type a letter. It goes to your Mac."
-        case (.drag, .pointer): "Hold one finger still, then slide a second finger to drag."
-        case (.drag, .touch) where rules == .content: "Hold the Mac picture until a ring shows, then slide to drag."
-        case (.drag, .touch): "Slide one finger on the Mac picture to drag."
+        case (.type, _): "Type a letter."
         }
     }
 
@@ -183,19 +217,23 @@ extension PracticeStep {
         switch self {
         case .move: "cursorarrow.motionlines"
         case .click: "cursorarrow.click"
+        case .bigger: "arrow.up.left.and.arrow.down.right"
         case .scroll: "arrow.up.and.down"
         case .type: "keyboard"
-        case .drag: "hand.draw"
         }
     }
 }
 
 private extension GuideCard {
-    var progress: LocalizedStringResource? {
+    var place: KitStepPlace? {
         guard case let .practice(.step(_, number, count)) = self else {
             return nil
         }
-        return "\(number) of \(count)"
+        return KitStepPlace(number: number, count: count)
+    }
+
+    var progress: LocalizedStringResource? {
+        place.map { "\($0.number) of \($0.count)" }
     }
 
     var systemImage: String {

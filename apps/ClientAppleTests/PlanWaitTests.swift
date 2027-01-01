@@ -68,17 +68,6 @@ struct PlanWaitTests {
         }
         try await phone.wait("the long check") { store.planWait.isLong }
         #expect(store.isWaitingForPlan == (waiter != .nobody))
-        if waiter == .start {
-            let page = VStack { FirstScreenNotices(store: store) }
-            let shown = try await recognizeRenderedLines(in: page, style: .light).map(\.text).joined(separator: " ")
-            #expect(shown.contains("The App Store checks your plan."), "\(shown)")
-        }
-
-        if waiter == .tap {
-            let sheet = ConnectionCheckSheetView(store: store, host: phone.studio)
-            let shown = try await recognizeRenderedLines(in: sheet, style: .light).map(\.text).joined(separator: " ")
-            #expect(shown.contains("The App Store checks your plan."), "\(shown)")
-        }
 
         await launch.answer()
         _ = await wake?.value

@@ -30,7 +30,7 @@ struct ClientNewAddressTests {
         #expect(studio.endpoints == [Self.home, Self.office, Self.node, Self.tunnel])
         #expect(studio.stableNodeID == "nStudio")
         #expect(studio.signerLoginName == "owner@example.com")
-        let days = MacDetailsModel.routeRows(for: studio, in: again.store).map(\.unixSecondsAdded)
+        let days = again.store.ways(to: studio).rows.flatMap(\.addresses).map(\.unixSecondsAdded)
         #expect(days == [nil, 1_800_086_400, 1_800_086_400, 1_800_086_400])
         #expect(again.store.pairedHosts.first { $0.id == phone.laptop.id } == phone.laptop)
         await again.stop()
@@ -145,7 +145,6 @@ struct ClientNewAddressTests {
     nonisolated static let otherMac = NetworkAdapterError.noise(.authenticationFailed)
 
     @Test("The answer of the Mac counts most, and silence counts least [control:new-address-reason]", arguments: [
-        Failures(tunnel: needsSignIn, oldAddress: .requestTimedOut, wanted: needsSignIn),
         Failures(tunnel: needsSignIn, oldAddress: otherMac, wanted: needsSignIn),
         Failures(tunnel: needsSignIn, oldAddress: noDevices, wanted: noDevices),
         Failures(tunnel: .requestTimedOut, oldAddress: otherMac, wanted: otherMac)

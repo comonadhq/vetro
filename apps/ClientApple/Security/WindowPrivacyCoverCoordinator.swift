@@ -1,3 +1,4 @@
+import AVFoundation
 import UIKit
 
 private final class LifecycleObserverToken: @unchecked Sendable {
@@ -16,8 +17,43 @@ private final class LifecycleObserverToken: @unchecked Sendable {
 final class WindowPrivacyCoverCoordinator {
     static let coverAccessibilityIdentifier = "vetro.windowPrivacyCover"
 
-    private var coversByWindowID: [ObjectIdentifier: UIView] = [:]
+    private var coversByWindowID: [ObjectIdentifier: PrivacyCoverView] = [:]
+    private(set) var frost: PrivacyFrost?
     private var observers: [LifecycleObserverToken] = []
+    private var settingObservers: [LifecycleObserverToken] = []
+    private let hidesShapes: @MainActor () -> Bool
+
+    init(
+        hidesShapes: @escaping @MainActor () -> Bool = {
+            UIAccessibility.isReduceTransparencyEnabled || UIAccessibility.isDarkerSystemColorsEnabled
+        }
+    ) {
+        self.hidesShapes = hidesShapes
+        settingObservers = [
+            UIAccessibility.reduceTransparencyStatusDidChangeNotification,
+            UIAccessibility.darkerSystemColorsStatusDidChangeNotification
+        ].map { name in
+            LifecycleObserverToken(NotificationCenter.default.addObserver(
+                forName: name,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.followAccessibility()
+                }
+            })
+        }
+    }
+
+    private func followAccessibility() {
+        guard hidesShapes() else {
+            return
+        }
+        frost = nil
+        for cover in coversByWindowID.values {
+            cover.showPlainPage()
+        }
+    }
 
     func observeSceneDeactivation(
         onDeactivate: @escaping @MainActor (UIWindowScene?) -> Void,
@@ -50,18 +86,30 @@ final class WindowPrivacyCoverCoordinator {
         ]
     }
 
-    func installCoversSynchronously(in windows: [UIWindow]? = nil) {
+    func installCoversSynchronously(
+        in windows: [UIWindow]? = nil,
+        cells: Int? = nil,
+        picture: AVSampleBufferDisplayLayer? = nil,
+        keepsFrost: Bool = false
+    ) {
         let targets = windows ?? activeApplicationWindows()
+        let hidesShapes = hidesShapes()
         for window in targets where !window.isHidden && !(window is BadgeWindow) {
             let key = ObjectIdentifier(window)
-            let cover: UIView
+            let cover: PrivacyCoverView
             if let existing = coversByWindowID[key], existing.superview === window {
                 cover = existing
             } else {
-                let view = Self.makeCover(frame: window.bounds)
-                window.addSubview(view)
-                coversByWindowID[key] = view
-                cover = view
+                let sample = hidesShapes ? nil : cells.flatMap {
+                    keepsFrost ? frost : PrivacyFrostSampler.frost(of: window, cells: $0, picture: picture)
+                }
+                cover = PrivacyCoverView(frame: window.bounds, frost: sample)
+                cover.accessibilityIdentifier = Self.coverAccessibilityIdentifier
+                window.addSubview(cover)
+                coversByWindowID[key] = cover
+            }
+            if window.isKeyWindow || frost == nil {
+                frost = cover.frost
             }
             cover.frame = window.bounds
             window.bringSubviewToFront(cover)
@@ -70,30 +118,57 @@ final class WindowPrivacyCoverCoordinator {
         pruneOrphanedCovers()
     }
 
-    private static func makeCover(frame: CGRect) -> UIView {
-        let mark = UIImageView(image: UIImage(named: "VetroMarkLight")?.withRenderingMode(.alwaysTemplate))
-        mark.tintColor = .secondaryLabel
-        mark.contentMode = .scaleAspectFit
-        mark.frame.size = CGSize(width: 72, height: 72)
-        mark.center = CGPoint(x: frame.midX, y: frame.midY)
-        mark.autoresizingMask = [
-            .flexibleTopMargin, .flexibleBottomMargin, .flexibleLeftMargin, .flexibleRightMargin
-        ]
-        let cover = UIView(frame: frame)
-        cover.backgroundColor = .systemBackground
-        cover.isOpaque = true
-        cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        cover.accessibilityIdentifier = coverAccessibilityIdentifier
-        cover.addSubview(mark)
-        return cover
+    func frostOfTheScreen(
+        cells: Int?,
+        picture: AVSampleBufferDisplayLayer?,
+        in windows: [UIWindow]? = nil
+    ) -> PrivacyFrost? {
+        guard !hidesShapes() else {
+            return nil
+        }
+        guard !hasInstalledCover else {
+            return frost
+        }
+        guard let cells,
+              let window = (windows ?? activeApplicationWindows()).first(where: \.isKeyWindow)
+        else {
+            return nil
+        }
+        return PrivacyFrostSampler.frost(of: window.rootViewController?.view ?? window, cells: cells, picture: picture)
     }
 
     func removeCovers() {
-        for cover in coversByWindowID.values {
-            cover.removeFromSuperview()
-        }
+        let covers = coversByWindowID.values
         coversByWindowID.removeAll()
+        for cover in covers {
+            guard !UIAccessibility.isReduceMotionEnabled else {
+                cover.removeFromSuperview()
+                continue
+            }
+            cover.isUserInteractionEnabled = false
+            UIView.animate(withDuration: 0.18, delay: 0, options: [.allowUserInteraction, .curveEaseOut]) {
+                cover.alpha = 0
+            } completion: { _ in
+                cover.removeFromSuperview()
+            }
+        }
     }
+
+    func forgetFrost() {
+        frost = nil
+    }
+
+    func closePagesAtOnce() {
+        for window in activeApplicationWindows() where !(window is BadgeWindow) {
+            window.rootViewController?.dismiss(animated: false)
+        }
+    }
+
+    #if DEBUG
+        func show(_ sample: PrivacyFrost?) {
+            frost = sample
+        }
+    #endif
 
     var hasInstalledCover: Bool {
         coversByWindowID.values.contains { $0.superview != nil }

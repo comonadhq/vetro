@@ -302,9 +302,13 @@ nonisolated extension MacKeyboardView {
     }
 
     static func label(ofScancode scancode: UInt16) -> String? {
-        let typed = digitRow + topLetters + middleLetters + bottomLetters + marks
         let others = [escape, tab, deleteBackward, deleteForward, returnKey, space] + arrowKeys + pageKeys
-        return (typed + others + functionKeys).first { $0.scancode == scancode }?.label
+        return writingLabel(ofScancode: scancode)
+            ?? (others + functionKeys).first { $0.scancode == scancode }?.label
+    }
+
+    static func writingLabel(ofScancode scancode: UInt16) -> String? {
+        (digitRow + topLetters + middleLetters + bottomLetters + marks).first { $0.scancode == scancode }?.label
     }
 
     private static let marks = [

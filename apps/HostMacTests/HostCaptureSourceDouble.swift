@@ -24,6 +24,7 @@ final class DisplayBoundsBox: Sendable {
 actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, DisplayListDouble {
     nonisolated let displayBounds = DisplayBoundsBox()
     private let heldStartGate = UnlockAsyncTestGate()
+    private var heldStartError: CaptureError?
     private let heldListGate = UnlockAsyncTestGate()
     private let heldWindowListGate = UnlockAsyncTestGate()
     private(set) var displays: [DisplayDescriptor]
@@ -38,7 +39,6 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
     private var starts = 0
     private var failingStarts = 0
     private var windowStarts = 0
-    private var stopCalls = 0
     private var activeDisplayInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
     private var activeWindowInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
     private var shouldUserStopNextWindowStart = false
@@ -68,7 +68,11 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
     func startCallCount() -> Int { starts }
     func failNextStarts(_ count: Int) { failingStarts = count }
 
-    func holdNextStart() async { await heldStartGate.arm() }
+    func holdNextStart(throwing error: CaptureError? = nil) async {
+        heldStartError = error
+        await heldStartGate.arm()
+    }
+
     func awaitHeldStart() async { await heldStartGate.awaitEntered() }
     func releaseHeldStart() async { await heldStartGate.release() }
     func holdNextWindowList() async { await heldWindowListGate.arm() }
@@ -83,7 +87,6 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
     func awaitHeldList() async { await heldListGate.awaitEntered() }
     func releaseHeldList() async { await heldListGate.release() }
     func windowStartCallCount() -> Int { windowStarts }
-    func stopCallCount() -> Int { stopCalls }
     func setDisplays(_ next: [DisplayDescriptor]) { displays = next }
     func setWindows(_ next: [AdvertisedWindowEntry]) { windows = next }
     func fireUserStopDuringNextWindowStart() { shouldUserStopNextWindowStart = true }
@@ -163,6 +166,10 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
             throw .hiddenProcessNotListed(processID)
         }
         await heldStartGate.pauseIfArmed()
+        if let error = heldStartError {
+            heldStartError = nil
+            throw error
+        }
         sendDisplayFrame = onFrame
         activeDisplayInactive = onInactive
         hiddenAtStarts.append(configuration.hiddenProcessID)
@@ -250,7 +257,6 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
     }
 
     func stopCapture(streamID _: UUID?) async {
-        stopCalls += 1
         await stopGate.pauseIfArmed()
     }
 }

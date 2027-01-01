@@ -24,7 +24,9 @@ The plan in `docs/plans/vetro-v1/B05.md` records the decisions of this change.
 
 ## Client foreground playback and file drop sender
 
-- `ClientAudioPolicy` allows playback only while requested, foreground, and unlocked (`apps/ClientApple/Audio/ClientAudioPolicy.swift`).
+- `ClientAudioPolicy` allows playback only while requested, on the screen, and unlocked (`apps/ClientApple/Audio/ClientAudioPolicy.swift`).
+- An interruption, for example Control Center for the volume, keeps the sound. The Host then still gets the foreground activity and the lease. The Client turns the clipboard of the Mac off for this time, with its own message (`WorkspaceStore.syncAudioLifecycleSynchronously`).
+- With no Mac sound, an interruption sends the background activity, as before.
 - `ClientAudioPlaybackEngine` decodes Opus packets through `AudioToolboxOpusDecoder` and mutes synchronously on background or Privacy Lock (`apps/ClientApple/Audio/ClientAudioPlaybackEngine.swift`).
 - `ClientFileDropSender` streams 16 KiB chunks inside Host credit limits and cancels transfers on credit timeout (`apps/ClientApple/FileDrop/ClientFileDropSender.swift`).
 - Each file message names its Mac, with the name that Switch Mac shows (`apps/ClientApple/State/WorkspaceStore+FileDrop.swift`).
@@ -36,7 +38,7 @@ The plan in `docs/plans/vetro-v1/B05.md` records the decisions of this change.
 
 ## Acceptance criteria
 
-- When audio is on, the Host sends 48 kHz stereo 20 ms Opus over encrypted `.audio` for foreground playback only. Background or Privacy Lock mutes output locally, stops Host capture after a bounded lease, and discards queued audio. The Client ships zero `UIBackgroundModes: audio` [criterion:PROD-AUDIO-1].
+- When audio is on, the Host sends 48 kHz stereo 20 ms Opus over encrypted `.audio` for foreground playback only. An interruption of iOS keeps the sound and stops the clipboard. Background or Privacy Lock mutes output locally, stops Host capture after a bounded lease, and discards queued audio. The Client ships zero `UIBackgroundModes: audio` [criterion:PROD-AUDIO-1].
 - For a Client file drop up to 2 GB, the Host binds staging to the active Session and streams credit-gated `.bulk` chunks. Incremental SHA-256 and byte counts gate exclusive `~/Downloads` commit. Revocation or failure halts credit and deletes partials. Each message of the Client names the Mac, and a stopped file keeps its message until Dismiss [criterion:PROD-FILE-1].
 - Simultaneous video, audio, and bulk transfer on Dual-WSS and QUIC keep `1:2:1` weighted service and bounded control latency. Keyframes stay intact, credit timeouts abort bulk transfers, and `/v1/ws/control` never stalls [criterion:PROD-BULK-1].
 
@@ -47,6 +49,10 @@ The plan in `docs/plans/vetro-v1/B05.md` records the decisions of this change.
 | PROD-AUDIO-1 | `wire-b05-s2-v7` | `Tests/CoreProtocolTests/ProductivityProtocolTests.swift` | "Protocol v7 round-trips tags 18 to 21" |
 | PROD-AUDIO-1 | `host-audio-foreground-lease` | `apps/HostMacTests/HostAudioAndFileDropTests.swift` | "Host streams Opus in foreground and stops on lease expiry" |
 | PROD-AUDIO-1 | `client-audio-foreground-only` | `apps/ClientAppleTests/ClientAudioAndFileDropTests.swift` | "Client plays audio only in foreground and mutes on background" |
+| PROD-AUDIO-1 | `client-audio-interruption` | `apps/ClientAppleTests/ClientAudioInterruptionTests.swift` | "An inactive moment keeps the sound, and the background mutes it at once" |
+| PROD-AUDIO-1 | `client-audio-interruption-lock` | `apps/ClientAppleTests/ClientAudioInterruptionTests.swift` | "A lock mutes the sound until the unlock" |
+| PROD-AUDIO-1 | `client-audio-interruption-clipboard` | `apps/ClientAppleTests/ClientAudioInterruptionTests.swift` | "An inactive phone takes no copy of the Mac" |
+| PROD-AUDIO-1 | `client-activity-no-audio` | `apps/ClientAppleTests/ClientAudioInterruptionTests.swift` | "With no sound, the Mac still hears that the phone is inactive" |
 | PROD-AUDIO-1 | `client-no-background-audio-mode` | `apps/ClientAppleTests/ClientAudioAndFileDropTests.swift` | "Client bundle declares zero UIBackgroundModes audio" |
 | PROD-FILE-1 | `wire-b05-s2-v7` | `Tests/CoreProtocolTests/ProductivityProtocolTests.swift` | "Protocol v7 round-trips tags 18 to 21" |
 | PROD-FILE-1 | `host-file-drop-verified-commit` | `apps/HostMacTests/HostAudioAndFileDropTests.swift` | "Host verifies SHA-256 and commits exclusively without overwrite" |

@@ -15,7 +15,7 @@ struct HostPermissionsPaneTests: CleanupScanReading {
     func uncheckedPermissionIsNotAllowed() throws {
         let controller = try makeDeniedHost()
 
-        #expect(HostPermission.allCases.map(controller.permissionStateWord) == ["Not Checked", "Not Checked"])
+        #expect(HostPermission.allCases.allSatisfy { controller.permissionStateWord($0) == "Not Checked" })
     }
 
     @Test("Opening the Permissions pane reads each permission from macOS")
@@ -33,43 +33,13 @@ struct HostPermissionsPaneTests: CleanupScanReading {
         defer { window.orderOut(nil) }
 
         try await waitUntilMain {
-            HostPermission.allCases.map(controller.permissionStateWord) == ["Not Allowed", "Not Allowed"]
+            HostPermission.allCases.map(controller.permissionStateWord)
+                == ["Not Allowed", "Not Allowed", "Not Checked"]
         }
 
-        #expect(HostPermission.allCases.map(controller.permissionStateWord) == ["Not Allowed", "Not Allowed"])
-    }
-
-    @Test("Permissions pane shows App Management row with Privacy and Security button")
-    func permissionsPaneShowsAppManagementRowAndPrivacyButton() throws {
-        let controller = try makeDeniedHost()
-        let text = try visibleText(
-            of: PermissionsPane(controller: controller).frame(width: 640, height: 560),
-            size: CGSize(width: 640, height: 560),
-            expecting: ["App Management", "Open Privacy & Security"]
-        )
-        #expect(text.contains("App Management"))
-        #expect(text.contains("Open Privacy & Security"))
-        #expect(
-            PermissionsPane.appManagementSettingsURL?.absoluteString
-                == "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles"
-        )
-    }
-
-    @Test("The Permissions pane names Full Disk Access as optional and opens its page")
-    func permissionsPaneNamesFullDiskAccess() throws {
-        let text = try visibleText(
-            of: PermissionsPane(controller: makeDeniedHost()).frame(width: 640, height: 640),
-            size: CGSize(width: 640, height: 640),
-            expecting: ["Full Disk Access", "Open Full Disk Access"]
-        )
-        #expect(text.contains("Full Disk Access"))
-        #expect(text.contains("Open Full Disk Access"))
-        #expect(HostFunction.fullDiskAccess.sentence
-            == "Optional. Free Up Space then also finds the Trash, old installers and large files.")
-        #expect(
-            PermissionsPane.fullDiskAccessSettingsURL?.absoluteString
-                == "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles"
-        )
+        #expect(controller.permissionLine(.screenRecording).hasPrefix("A phone sees no screen."))
+        #expect(controller.permissionLine(.accessibility).hasPrefix("A phone can only watch."))
+        #expect(controller.permissionLine(.localNetwork) == HostFunction.localNetwork.sentence)
     }
 
     @Test("The Permissions pane counts the groups that a scan skips [control:permissions-skipped-groups]")
@@ -81,8 +51,8 @@ struct HostPermissionsPaneTests: CleanupScanReading {
 
         #expect(!skipped.isEmpty)
         #expect(skipped.map(\.kind) == CleanupAccess.ownFolders.skippedKinds)
-        #expect(PermissionsPane.limitsWithNoPermission.hasSuffix(
-            "Without Full Disk Access, Free Up Space skips \(skipped.count) of \(groups.count) groups."
+        #expect(PermissionsPane.diskAccessLine.hasSuffix(
+            "Without it, Free Up Space skips \(skipped.count) of \(groups.count) groups."
         ))
     }
 

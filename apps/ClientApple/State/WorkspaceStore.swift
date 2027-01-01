@@ -48,7 +48,9 @@ enum StoreOperationState: Equatable, Sendable {
 @Observable
 final class WorkspaceStore {
     var pairedHosts: [PairedHostRecord] = []
-    private(set) var discoveredHosts: [DiscoveredLocalHost] = []
+    var discoveredHosts: [DiscoveredLocalHost] = []
+    var nearby = NearbySearch()
+    var away = AwayRuntime()
     var deviceGroups: [DeviceGroup] = []
     var selectedGroupID: String?
     var entitlementSnapshot = ClientEntitlementSnapshot.initial()
@@ -75,9 +77,10 @@ final class WorkspaceStore {
         didSet { refreshConnectionActivity() }
     }
 
-    private(set) var isModalPresented = false
+    var isModalPresented = false
     var isResponderFocused = true
     var endedSession: EndedSession?
+    var heldPlace: HeldPlace?
     var lastErrorMessage: LocalizedStringResource? {
         didSet { endedSession = nil }
     }
@@ -133,6 +136,7 @@ final class WorkspaceStore {
     @ObservationIgnored var setScreenStaysOn: (Bool) -> Void = { UIApplication.shared.isIdleTimerDisabled = $0 }
     @ObservationIgnored var sessionStateMachine = SessionStateMachine(role: .client, requiresNegotiation: true)
     var activeTransport: (any ClientTransportSession)?
+    @ObservationIgnored var sampleReceiver: SampleReceiver?
     var receiveLoopTask: Task<Void, Never>?
     @ObservationIgnored var sendQueueTail: Task<Void, Never>?
     @ObservationIgnored var sendQueueGeneration: UInt64 = 0
@@ -142,7 +146,7 @@ final class WorkspaceStore {
     @ObservationIgnored var scrollBlockedInputGeneration: UInt64 = 0
     @ObservationIgnored var activeScrollMomentumBeganDispatched = false
     @ObservationIgnored var activeScrollBeganSources: Set<ScrollInputSource> = []
-    @ObservationIgnored var dispatchedHeldScancodes: Set<UInt16> = []
+    @ObservationIgnored var dispatchedHeldKeys: Set<DispatchedKey> = []
     @ObservationIgnored var dispatchedHeldButtons: Set<MouseButton> = []
     @ObservationIgnored var lastDispatchedPointerPosition: (x: Float, y: Float)?
     @ObservationIgnored var lastDispatchedSurfaceRevision: UInt64?
@@ -159,6 +163,7 @@ final class WorkspaceStore {
     var biometricReconfirmState = ClientBiometricReconfirmState()
     var approvals = ClientApprovals()
     var sessionBiometricTrust = SessionBiometricTrust()
+    var privacy = PrivacyRuntime()
     var jobs = ClientJobs()
     var ask = ClientAsk()
     let voiceRemote = ClientVoiceRemote()
@@ -175,8 +180,7 @@ final class WorkspaceStore {
     @ObservationIgnored var wakeRuntime = WakeOnLANRuntimeState()
     @ObservationIgnored var pendingTransportTeardownsByHost: [String: PendingTransportTeardown] = [:]
     @ObservationIgnored var pendingTransportTeardownGeneration: UInt64 = 0
-    @ObservationIgnored var connectionCheckGeneration: UInt64 = 0
-    @ObservationIgnored var connectionCheckTask: Task<Void, Never>?
+    @ObservationIgnored var connectionCheck = ConnectionCheckRuntime()
     @ObservationIgnored var failoverGeneration: UInt64 = 0
     @ObservationIgnored var failoverTask: Task<Void, Never>?
     var failoverTargetHost: PairedHostRecord?
@@ -195,6 +199,7 @@ final class WorkspaceStore {
     var pendingTailnetPairing: PendingTailnetPairing?
     var pairingEntry: PairingEntry?
     var openPage: WorkspacePage?
+    @ObservationIgnored var leftPages = LeftPages()
     var shownFunction: VetroFunction? {
         didSet {
             if shownFunction != nil {
@@ -255,8 +260,6 @@ final class WorkspaceStore {
     let failoverConfig: FailoverConfiguration
     let surfaceRequestTimeout: Duration
     let clock: @Sendable () -> Int64
-    private let enableBonjour: Bool
-    private var bonjourBrowser: BonjourDiscoveryBrowser?
     var operationState: StoreOperationState = .idle
 
     init(
@@ -318,7 +321,6 @@ final class WorkspaceStore {
         self.videoRenderer = videoRenderer
         self.faceIDLockController = resolvedLockController
         self.macUnlockAuthenticator = macUnlockAuthenticator
-        self.enableBonjour = enableBonjour
         hostStatusOverride = enableBonjour ? nil : { @Sendable _ in .noAnswer }
         searchNearbyMacs = enableBonjour ? BonjourDiscoveryBrowser.updates : nil
         self.clock = clock
@@ -352,7 +354,9 @@ final class WorkspaceStore {
         sessionBiometricTrust = SessionBiometricTrust.load(from: resolvedProductivity.toolbarDefaults)
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
         start.choices = StartPreference.load(from: resolvedProductivity.toolbarDefaults)
-        localProtocolFeatures.formUnion(resolvedProductivity.voiceCapture == nil ? [] : .microphone)
+        localProtocolFeatures.formUnion(resolvedProductivity.callMicrophone.features)
+        loadPrivacyChoice()
+        nearby.events = enableBonjour ? BonjourDiscoveryBrowser.events : nil
         installInitialObservers()
     }
 }
@@ -393,10 +397,11 @@ extension WorkspaceStore {
     func startDiscoveryAndLoad() async {
         await loadPairedHosts()
         restoreMacFacts()
+        restoreAwayWishes()
         await restoreMacIcons()
         await loadDeviceGroups()
         startNetworkPathMonitoring()
-        startNearbySearch()
+        startNearbySearchIfAnswered()
         let tailnetPolicy = enqueueTailnetPolicy()
         await reconcileWidgetSnapshotsOnStartup()
         markSurfaceLaunchHydratedAndDrainIfReady()
@@ -417,22 +422,8 @@ extension WorkspaceStore {
         }
     }
 
-    private func startNearbySearch() {
-        guard enableBonjour, bonjourBrowser == nil else {
-            return
-        }
-        let browser = BonjourDiscoveryBrowser()
-        bonjourBrowser = browser
-        browser.start { [weak self] hosts in
-            Task { @MainActor in
-                self?.discoveredHosts = hosts
-            }
-        }
-    }
-
     func stopDiscovery() {
-        bonjourBrowser?.stop()
-        bonjourBrowser = nil
+        stopNearbySearch()
         stopNetworkPathMonitoring()
     }
 
@@ -451,14 +442,26 @@ extension WorkspaceStore {
         }
     }
 
-    func pairWithQRURI(_ uri: String) async throws(ClientPairingError) -> PairedHostRecord {
+    func pairWithQRURI(
+        _ uri: String,
+        isPasted: Bool = false
+    ) async throws(ClientPairingError) -> PairedHostRecord {
         let payload = try QRScannerAdapter.parseQRURI(uri, nowUnixSeconds: clock())
         pendingTailnetPairing = nil
+        await waitForLocalNetworkAnswer()
+        guard nearby.access != .refused || !payload.endpoints.allSatisfy({ $0.hasPrefix("lan://") }) else {
+            throw .localNetworkOff
+        }
         do {
-            return try await performPairing(request: .qr(payload))
+            return try await performPairing(request: .qr(payload), isPasted: isPasted)
         } catch {
             if !Task.isCancelled {
-                pendingTailnetPairing = pendingTailnetPairing(after: error, uri: uri, payload: payload)
+                pendingTailnetPairing = pendingTailnetPairing(
+                    after: error,
+                    uri: uri,
+                    payload: payload,
+                    isPasted: isPasted
+                )
             }
             throw error
         }

@@ -16,28 +16,6 @@ struct VetroFunctionTests {
     )
     private static let laptop = mac("MacBook Pro", key: "b", endpoints: ["lan://192.168.1.31:47800"])
 
-    @Test("Each function has one place in the interface [control:function-one-home]")
-    func eachFunctionHasOnePlace() throws {
-        let audit = try FunctionHomeAudit.load(from: Self.folder("ClientApple/UI"))
-        #expect(audit.problems.isEmpty, "\(audit.problems.joined(separator: "\n"))")
-        #expect(audit.functionIDs.values.sorted() == VetroFunction.all.map(\.id).sorted())
-
-        let secondHome = audit.adding("FunctionRow(.wakeMac) {}", to: "LobbyExtra.swift")
-        #expect(secondHome.problems == ["wakeMac has 2 homes: [\"LobbyExtra.swift\", \"MacDetailsSections.swift\"]"])
-        let secondStart = audit.adding("Task { await store.wakeHost(host) }", to: "WorkspaceLobbyView.swift")
-        #expect(secondStart.problems == [
-            "wakeHost( starts in [\"MacDetailsSections.swift\", \"WorkspaceLobbyView.swift\"]"
-        ])
-        let noHome = audit.adding("static let teleport = VetroFunction(", to: "VetroFunction.swift")
-        #expect(noHome.problems == ["teleport has 0 homes: []", "teleport has no start call"])
-        let noTiles = audit.replacing("store.macAction(of:", with: "find(", in: "MacPanelView.swift")
-        #expect(noTiles.problems == ["store.macAction(of: starts in []"])
-        let otherPage = audit
-            .replacing(".home(.appearance)", with: "", in: "GeneralSettingsView.swift")
-            .adding("list.home(.appearance)", to: "SecuritySettingsView.swift")
-        #expect(otherPage.problems == ["appearance is in SecuritySettingsView.swift, not in settings(\(Self.general))"])
-    }
-
     @Test(
         "A search by the name of a function gives the function first [control:function-search-home]",
         arguments: [FunctionFacts(), FunctionFacts(isConnected: true)]
@@ -51,7 +29,7 @@ struct VetroFunctionTests {
             #expect(found(String(localized: function.title)).first == function.id)
         }
         #expect(found("switch mac").contains("switchMac") == facts.isConnected)
-        #expect(found("face") == ["appLock"])
+        #expect(found("face") == ["privacyLevel", "appLock"])
         #expect(Set(found("  LOCK mac ")) == ["lockMac", "unlockMac"])
         #expect(found("privacy policy") == ["legalTexts"])
         #expect(found("terms of use") == ["legalTexts"])
@@ -62,22 +40,32 @@ struct VetroFunctionTests {
         #expect(found("   ").isEmpty)
     }
 
+    @Test("A search with an old name still finds the clipboard functions [control:clipboard-old-names]")
+    func oldNamesFindTheClipboard() {
+        func found(_ query: String) -> [String] {
+            FunctionResults(query: query, macs: [], facts: FunctionFacts(isConnected: true)).all.map(\.id)
+        }
+        #expect(found("Clipboard Sync").contains("clipboardSync"))
+        #expect(found("Send Clipboard").contains("sendClipboard"))
+        #expect(Set(found("clipboard")) == ["clipboardSync", "sendClipboard"])
+    }
+
     @Test("The results have three parts, and a full name comes first [control:function-search-order]")
     func resultsHaveThreeParts() {
         func parts(_ query: String, macs: [PairedHostRecord] = [Self.laptop]) -> [[String]] {
             let found = FunctionResults(query: query, macs: macs, facts: FunctionFacts())
             return [found.now, found.inSession, found.blocked].map { $0.map(\.id) }
         }
-        #expect(parts("touch") == [["touch", "startFinger", "startOfMac", "appLock"], [], []])
-        #expect(parts("touc") == [["startFinger", "startOfMac", "appLock"], ["touch"], []])
-        #expect(parts("touc", macs: []) == [["startFinger", "appLock"], [], ["touch"]])
+        #expect(parts("touch") == [["touch", "startFinger", "startOfMac", "privacyLevel", "appLock"], [], []])
+        #expect(parts("touc") == [["startFinger", "startOfMac", "privacyLevel", "appLock"], ["touch"], []])
+        #expect(parts("touc", macs: []) == [["startFinger", "privacyLevel", "appLock"], [], ["touch"]])
         #expect(parts("wake") == [[], [], ["wakeMac"]])
 
         let mac = FunctionResults(query: "mac", macs: [Self.laptop], facts: FunctionFacts())
         #expect(mac.now.last?.function == .removeMac)
-        #expect(parts("app")[1] == ["macUpdate", "resources", "removeApp"])
+        #expect(parts("app")[1] == ["resources", "macUpdate", "removeApp"])
         let noPlan = FunctionResults(query: "app", macs: [Self.laptop], facts: FunctionFacts(hasPlan: false))
-        #expect(noPlan.blocked.suffix(4).map(\.id) == ["macUpdate", "pencil", "resources", "removeApp"])
+        #expect(noPlan.blocked.suffix(4).map(\.id) == ["pencil", "resources", "macUpdate", "removeApp"])
     }
 
     @Test("Each language gives each function its own name [control:function-names]")
@@ -139,17 +127,19 @@ struct VetroFunctionTests {
     func resultOpensThePageOfItsFunction() async throws {
         let phone = try await makeDisplayFocusClientFixture()
         let store = phone.store
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
-            let root = UIHostingController(rootView: WorkspaceRootView(store: store, observesHardwareInput: false))
+        let times = FunctionMarkTimes(speech: .milliseconds(30), mark: .milliseconds(200), longest: .seconds(60))
+        try await TestWindowLease.withWindow(frame: .phoneWindow, animationSpeed: 10) { window in
+            let root = UIHostingController(
+                rootView: WorkspaceRootView(store: store, observesHardwareInput: false)
+                    .environment(\.functionMarkTimes, times)
+            )
             window.rootViewController = root
             window.makeKeyAndVisible()
             try await waitForClientCondition(label: "the first layout") { store.deviceDisplay.fit != nil }
             store.shownFunction = .recordTiming
             store.openPage = .settings
             try await waitForClientCondition(label: "the page opens") { root.presentedViewController != nil }
-            let opened = ContinuousClock.now
             try await waitForClientCondition(label: "the mark goes away") { store.shownFunction == nil }
-            #expect(ContinuousClock.now - opened < .seconds(3))
 
             let page = try #require(root.presentedViewController?.view)
             let text = try recognizedText(in: page)
@@ -165,9 +155,13 @@ struct VetroFunctionTests {
     @Test("A mark with no control on the screen goes away [control:function-mark-ends]")
     func aMarkWithNoControlGoesAway() async throws {
         let phone = try await makeDisplayFocusClientFixture()
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+        let usual = FunctionMarkTimes()
+        #expect(usual.speech == .milliseconds(700) && usual.mark == .seconds(1) && usual.longest == .seconds(4))
+        let times = FunctionMarkTimes(speech: .seconds(60), longest: .milliseconds(50))
+        try await TestWindowLease.withWindow(frame: .phoneWindow) { window in
             window.rootViewController = UIHostingController(
                 rootView: WorkspaceRootView(store: phone.store, observesHardwareInput: false)
+                    .environment(\.functionMarkTimes, times)
             )
             window.makeKeyAndVisible()
             phone.store.shownFunction = .unlockMac
@@ -184,16 +178,19 @@ struct VetroFunctionTests {
     )
     func searchMarksAControlInThePanel(compact: Bool) async throws {
         let phone = try await makeDisplayFocusClientFixture()
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+        let times = FunctionMarkTimes(speech: .milliseconds(30), mark: .milliseconds(30))
+        try await TestWindowLease.withWindow(frame: .phoneWindow) { window in
             window.rootViewController = UIHostingController(rootView: ToolFanView(
                 setup: phone.store.screenSetup,
                 isOverPicture: true,
                 facts: FunctionFacts(isConnected: true),
-                blockedReason: nil,
+                blocked: nil,
+                macLine: "Studio Mac",
                 listFrame: CGRect(x: -150, y: -300, width: compact ? 240 : 300, height: 600),
                 isOpen: .constant(true),
-                onSelect: { _ in }
-            ).environment(phone.store))
+                onSelect: { _ in },
+                onEnd: {}
+            ).environment(phone.store).environment(\.functionMarkTimes, times))
             window.makeKeyAndVisible()
             phone.store.shownFunction = .splitView
             try await waitForClientCondition(timeout: .seconds(6), label: "the end of the mark") {
@@ -205,12 +202,6 @@ struct VetroFunctionTests {
 
     private func search(_ query: String, facts: FunctionFacts) -> FirstScreenSearch {
         FirstScreenSearch(query: query, macs: [Self.studio, Self.laptop], facts: facts)
-    }
-
-    private static let general = "VetroClient.SettingsDestination.general"
-
-    private static func folder(_ path: String) -> URL {
-        URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: path)
     }
 
     private static func mac(

@@ -9,6 +9,8 @@ export const changelogLead = "What each public version changed, in plain words. 
 
 export const betaLead = "The betas had an older plan, so some of these functions needed it at that time.";
 
+export const lastVersionWithoutAssistants = "1.0.0-rc.15";
+
 export const nextNotes = {
   name: "1.0",
   advice: "Update both apps together when you use a tunnel.",
@@ -58,7 +60,8 @@ export const nextNotes = {
     {
       title: "Voice and approvals",
       items: [
-        "Open Ask Vetro on This Mac from the menu bar. Speak the name of a control, check the highlight and click Approve Step. You can do this without a phone.",
+        "Open Ask Vetro on This Mac from the menu bar. Speak the name of a control, check the highlight and click Do It. You can do this without a phone.",
+        "Ask Vetro is in beta. It's off until you turn it on in Vetro for Mac, under Settings, Ask.",
         "With the same Apple Account on both devices, turn on Alert My Phone on your Mac and Alerts From Your Macs on your iPhone or iPad. Tap an alert to reconnect and review a request.",
       ],
     },

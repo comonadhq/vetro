@@ -33,25 +33,6 @@ struct TailnetExpiryFailoverTests {
                 outcome: .lanSession
             ),
             NodeLossRow(
-                testDescription: "awaiting a sign-in",
-                state: .awaitingLogin(signInURL(), reason: .notSignedIn),
-                hasLANRoute: true,
-                outcome: .lanSession
-            ),
-            NodeLossRow(
-                testDescription: "waiting for device approval",
-                state: .awaitingApproval,
-                hasLANRoute: true,
-                outcome: .lanSession
-            ),
-            NodeLossRow(testDescription: "stopped", state: .stopped, hasLANRoute: true, outcome: .lanSession),
-            NodeLossRow(
-                testDescription: "two failed status reads",
-                state: .failed(.library(code: 7)),
-                hasLANRoute: true,
-                outcome: .lanSession
-            ),
-            NodeLossRow(
                 testDescription: "expired key with no LAN route",
                 state: .signedOut(.keyExpired),
                 hasLANRoute: false,
@@ -69,8 +50,27 @@ struct TailnetExpiryFailoverTests {
                 hasLANRoute: true,
                 startsOnLAN: true,
                 outcome: .keptLANSession
+            ),
+            NodeLossRow(
+                testDescription: "awaiting a sign-in",
+                state: .awaitingLogin(signInURL(), reason: .notSignedIn),
+                hasLANRoute: true,
+                outcome: .lanSession
+            ),
+            NodeLossRow(
+                testDescription: "waiting for device approval",
+                state: .awaitingApproval,
+                hasLANRoute: true,
+                outcome: .lanSession
+            ),
+            NodeLossRow(testDescription: "stopped", state: .stopped, hasLANRoute: true, outcome: .lanSession),
+            NodeLossRow(
+                testDescription: "two failed status reads",
+                state: .failed(.library(code: 7)),
+                hasLANRoute: true,
+                outcome: .lanSession
             )
-        ]
+        ].prefix(FullRun.isOn ? 8 : 4)
     )
     func lostNodeStartsFailoverAtOnce(row: NodeLossRow) async throws {
         let keychain = InMemoryClientKeychainBackend()
@@ -100,7 +100,7 @@ struct TailnetExpiryFailoverTests {
         case .exhausted:
             #expect(failoverStartedInThatUpdate)
             #expect(store.failoverStatus == .exhausted)
-            #expect(store.endedSession?.end.nextStep(wake: .atTheMac) == ConnectionProblem.tailscaleOutOfReach)
+            #expect(store.endedSession?.end == SessionEnd(.unreachable(.timedOut)))
             #expect(store.endedSession?.macName == "Studio Mac")
         case .keptTailnetSession, .keptLANSession:
             #expect(!failoverStartedInThatUpdate)

@@ -1,5 +1,7 @@
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct DesktopApprovalRow: View {
     let mac: HostSessionController
     @Bindable var options: DesktopPreferences
@@ -9,8 +11,7 @@ struct DesktopApprovalRow: View {
         KitRow(
             glyph: KitRowGlyph(systemImage: "hand.raised", tint: .blue),
             title: "Ask for Approval",
-            subtitle: options.approval == .every ? "Nothing runs on this Mac before you approve it."
-                : "Known steps that you can take back run at once. Files, web pages and other controls still ask."
+            subtitle: options.approval.promise
         ) {
             Picker("Ask for Approval", selection: Binding(
                 get: { options.approval },
@@ -55,10 +56,10 @@ struct DesktopApprovalConsent: View {
         ),
         (
             "hand.raised",
-            "Vetro still asks before a step that can lose work or that it does not know, before a web search and "
+            "Vetro still asks before a step that can lose work or that it doesn’t know, before a web search and "
                 + "before it moves files. Delete, Send and Pay stay with you."
         ),
-        ("iphone", "A phone or a connected tool needs your approval for each step."),
+        ("iphone", "A phone or a connected assistant needs your approval for each step."),
         ("waveform", "With the microphone on, a voice nearby can start the steps that run at once.")
     ]
 
@@ -67,7 +68,8 @@ struct DesktopApprovalConsent: View {
             Text("Ask Only Before Destructive Steps?").font(.headline)
             ForEach(Self.facts, id: \.0) { symbol, text in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Image(systemName: symbol).foregroundStyle(.tint).frame(width: 20).accessibilityHidden(true)
+                    Image(systemName: symbol).foregroundStyle(palette.textAction.color).frame(width: 20)
+                        .accessibilityHidden(true)
                     Text(verbatim: text).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -83,7 +85,6 @@ struct DesktopApprovalConsent: View {
                     .accessibilityIdentifier("ask.approval.confirm")
             }
         }
-        .padding(22)
-        .frame(width: 450)
+        .kitWindow(width: 450)
     }
 }

@@ -16,12 +16,12 @@ struct MacStatusWidgetTests {
 
     @Test("Numbers and No Answer get old after 30 minutes [control:widget-status-state]", arguments: [
         AgeCase(age: 1799, isOld: false, note: .none),
-        AgeCase(age: 1800, isOld: true, note: .oldNumbers),
+        AgeCase(age: 1800, isOld: true, note: .none),
         AgeCase(age: -60, isOld: false, note: .none),
-        AgeCase(age: -61, isOld: true, note: .oldNumbers),
+        AgeCase(age: -61, isOld: true, note: .none),
         AgeCase(age: 100, failureAge: 50, isOld: false, note: .noAnswer),
         AgeCase(age: 2000, failureAge: 1900, isOld: true, note: .noAnswer),
-        AgeCase(age: 4000, failureAge: 1900, isOld: true, note: .oldNumbers)
+        AgeCase(age: 4000, failureAge: 1900, isOld: true, note: .none)
     ])
     func states(sample: AgeCase) {
         var record = WidgetMacStatusRecord()
@@ -83,15 +83,6 @@ struct MacStatusWidgetTests {
         let bundle = try String(contentsOf: widgets.appending(path: "VetroWidgetsBundle.swift"), encoding: .utf8)
         #expect(source.contains("static let kind = \"\(kind)\""))
         #expect(bundle.contains("\(name)()"))
-    }
-
-    @Test("The battery symbol shows the level", arguments: [
-        (UInt8(4), "battery.0percent"), (30, "battery.25percent"), (50, "battery.50percent"),
-        (80, "battery.75percent"), (100, "battery.100percent")
-    ])
-    func batterySymbol(percent: UInt8, symbol: String) {
-        #expect(WidgetMacNumbers.batterySymbol(percent, isCharging: false) == symbol)
-        #expect(WidgetMacNumbers.batterySymbol(percent, isCharging: true) == "battery.100percent.bolt")
     }
 
     @Test("One Mac needs no choice, and the widget never guesses between two [control:widget-status-choice]")
@@ -188,14 +179,14 @@ struct MacStatusWidgetTests {
             kind: .laptop,
             reading: Self.reading(),
             isOld: true,
-            note: .oldNumbers
+            note: .none
         )
         let time = WidgetMacNumbers.time(of: Self.reading(), at: date)
         let spoken = MacStatusSpeech.reading(of: status, at: date, hasDetails: true)
-        #expect(spoken.hasPrefix("MacBook. Old Numbers. Disk, 212 gigabytes free of 848 gigabytes. Memory Available, "))
+        #expect(spoken.hasPrefix("MacBook. Disk, 212 gigabytes free of 848 gigabytes. Memory Available, "))
         #expect(spoken.contains("CPU Load, 12%. Battery, 80%. Charging. "))
         #expect(spoken.hasSuffix("Updated \(time)"))
-        #expect(MacStatusSpeech.note(of: status, at: date) == "Old Numbers. Updated \(time)")
+        #expect(MacStatusSpeech.note(of: status, at: date) == "Updated \(time)")
         #expect(!MacStatusSpeech.reading(of: status, at: date, hasDetails: false).contains("CPU"))
         let failed = WidgetMacStatus(
             hostID: Self.hostID,

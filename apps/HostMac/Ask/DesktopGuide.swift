@@ -95,7 +95,7 @@ extension DesktopAsk {
         on mac: HostSessionController
     ) async {
         await mac.accessibilityReader.invalidateScreenCache()
-        try? await Task.sleep(for: .milliseconds(120))
+        try? await waits.app(.milliseconds(120))
         guard talk.halts == halts,
               currentMode == .show,
               mac.ask.isOn,

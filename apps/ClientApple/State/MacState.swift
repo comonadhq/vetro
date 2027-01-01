@@ -51,6 +51,8 @@ struct MacFact: Equatable, Sendable {
 
 enum MissedMac: Int, Comparable, Sendable {
     case noAnswer
+    case noAnswerHere
+    case awayFromItsWiFi
     case outOfReach
     case noNetwork
     case refused
@@ -58,6 +60,13 @@ enum MissedMac: Int, Comparable, Sendable {
 
     static func < (first: Self, second: Self) -> Bool {
         first.rawValue < second.rawValue
+    }
+
+    func named(isOnlyLocal: Bool, network: NetworkPathKind?) -> Self {
+        guard self == .noAnswer, isOnlyLocal else {
+            return self
+        }
+        return network == .cellular ? .awayFromItsWiFi : .noAnswerHere
     }
 }
 
@@ -115,6 +124,17 @@ enum MacState: Equatable, Sendable {
             return .checking
         }
         return .missed(missed.reason)
+    }
+
+    var isOutOfTouch: Bool {
+        switch self {
+        case .missed(.noAnswer), .missed(.noAnswerHere), .missed(.awayFromItsWiFi), .missed(.outOfReach): true
+        case .known, .checking, .missed(.noNetwork), .missed(.refused), .missed(.needsSignIn): false
+        }
+    }
+
+    var isUnlikelyToAnswer: Bool {
+        if case .known(.asleep, _) = self { true } else { isOutOfTouch }
     }
 
     static func needsCheck(fact: MacFact?, missed: MissedMacChecks?, now: Int64) -> Bool {

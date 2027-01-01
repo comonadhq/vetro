@@ -145,39 +145,6 @@ struct DualWebSocketTeardownAndHeartbeatTests {
         #expect(areLanesClosed)
     }
 
-    @Test("DualWebSocketMediaChannel preserves queued keyframe over deltas and latches recovery across gaps")
-    func mediaChannelPreservesKeyframeAndLatchesGap() async throws {
-        let channel = try makeLooseMediaChannel()
-        let kfPacket = try VideoFramePacket(
-            sequence: 1,
-            timestampUs: 100,
-            codec: .hevc,
-            isKeyframe: true,
-            width: 64,
-            height: 64,
-            payload: Data([1, 2, 3, 4])
-        )
-        let deltaPacket = try VideoFramePacket(
-            sequence: 2,
-            timestampUs: 200,
-            codec: .hevc,
-            isKeyframe: false,
-            width: 64,
-            height: 64,
-            payload: Data([5, 6, 7, 8])
-        )
-        let kfFrame = try WireFrame(channel: .video, payload: kfPacket.encode())
-        let deltaFrame = try WireFrame(channel: .video, payload: deltaPacket.encode())
-        await channel.enqueueMediaFrame(kfFrame)
-        await channel.enqueueMediaFrame(deltaFrame)
-
-        let sample = await channel.congestionSample()
-        #expect(sample.pendingMediaFrames == 1)
-        #expect(sample.droppedMediaFrames == 1)
-        #expect(sample.videoRecovery == .needsKeyframe)
-        #expect(await channel.pendingFrameIsKeyframeForTesting == true)
-    }
-
     @Test("Media-lane drop symmetrically closes Host control lane and tears down Client session")
     func mediaLaneDropSymmetricallyClosesControlAndSession() async throws {
         let hostKey = NoisePrivateKey()

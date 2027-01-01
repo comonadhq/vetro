@@ -39,6 +39,7 @@ struct HostTailscaleTests {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             captureSource: StubDisplayCaptureSource(displays: [display]),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
@@ -60,7 +61,7 @@ struct HostTailscaleTests {
         let manualOffer = try await controller.beginPairing(mode: .manualDetails)
         #expect(
             manualOffer.manualCopyableEndpoints == [
-                ManualOfferEndpoint(title: "LAN Address", value: "lan://192.168.1.42:\(port)"),
+                ManualOfferEndpoint(title: "Address on This Network", value: "lan://192.168.1.42:\(port)"),
                 ManualOfferEndpoint(title: "Tailscale Address", value: "ts://studio-vetro.tail1a2b3.ts.net")
             ]
         )
@@ -77,6 +78,7 @@ struct HostTailscaleTests {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             captureSource: StubDisplayCaptureSource(displays: [display]),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
@@ -101,6 +103,7 @@ struct HostTailscaleTests {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             captureSource: StubDisplayCaptureSource(displays: [display]),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),

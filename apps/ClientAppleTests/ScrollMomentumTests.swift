@@ -150,7 +150,7 @@ struct ScrollMomentumTests {
         setConnected(store, hostInputEnabled: true)
         store.scrollMomentumCoast = coast
         #expect(store.faceIDLockController.enableLock())
-        await store.handleScenePhaseChange(.inactive)
+        await store.handleScenePhaseChange(.background)
         #expect(store.scrollMomentumCoast == nil)
         #expect(store.stepActiveScrollMomentum(dt: 1.0 / 60.0) == nil)
     }

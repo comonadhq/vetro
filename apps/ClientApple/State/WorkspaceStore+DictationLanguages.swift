@@ -10,8 +10,8 @@ extension WorkspaceStore {
     }
 
     var dictationBanner: ClientDictationBanner? {
-        if let download = productivity.dictationDownload?.banner, !dictationState.isActive, !hasDictationFailed {
-            return download
+        guard dictationState.isActive || hasDictationFailed else {
+            return productivity.dictationDownload?.banner
         }
         if dictationState == .listening(volatileText: ""), dictationLanguages.next != nil,
            let active = dictationLanguages.active {
@@ -21,7 +21,29 @@ extension WorkspaceStore {
     }
 
     var hasDictationFailed: Bool {
-        if case .failed = dictationState { true } else { false }
+        guard case let .failed(error) = dictationState else {
+            return false
+        }
+        return error != .ended(.passwordField) || isPasswordFieldOnMac
+    }
+
+    private var dictationEnd: DictationCancellationReason? {
+        if case let .failed(.ended(reason)) = dictationState { reason } else { nil }
+    }
+
+    var isDictationNews: Bool {
+        dictationEnd?.isNews == true
+    }
+
+    var canGoOnDictating: Bool {
+        if case .ready = productivity.dictationDownload, !dictationState.isActive, !hasDictationFailed {
+            return true
+        }
+        return dictationEnd?.asksForATap == true
+    }
+
+    var isMicrophoneRefused: Bool {
+        dictationState == .failed(.permissionDenied)
     }
 
     var isDictationBannerRunning: Bool {
@@ -184,7 +206,9 @@ extension WorkspaceStore {
         guard !faceIDLockController.shouldBlockVideoFrames, !isDictationInUse, !hasDictationFailed else {
             return nil
         }
-        return productivity.dictationDownload?.endSentence
+        let download = productivity.dictationDownload
+        return productivity.isDictationSheetOpen ? download?.readySentence ?? download?.endSentence : download?
+            .endSentence
     }
 
     private func addLoadedLanguage(_ name: String, to chosen: DictationLanguages) {

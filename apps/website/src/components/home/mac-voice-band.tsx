@@ -6,6 +6,8 @@ import { useState } from "react";
 import { MacWindowFrame, ThemeScreen } from "@/components/theme-screen";
 import { Reveal } from "@/components/ui/reveal";
 import { landingScreens } from "@/lib/landing-screens";
+import type { MacRelease } from "@/lib/mac-release";
+import { releaseText } from "@/lib/release-copy";
 import { cn } from "@/lib/utils";
 
 type VoiceStageId = "listening" | "choice" | "review" | "pause";
@@ -54,7 +56,7 @@ const VOICE_STAGE_BY_ID: Readonly<Record<VoiceStageId, VoiceStage>> = {
     id: "review",
     step: "03",
     label: "Click to approve",
-    detail: "Check the control, then click Approve Step or Edit. Your voice can't approve it.",
+    detail: "Check the control, then click Do It or Change. Your voice can't approve it.",
     aspectClass: "aspect-[872/765]",
     maxWidthClass: "max-w-[440px]",
     bars: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
@@ -81,7 +83,7 @@ const VOICE_STAGES: readonly VoiceStage[] = [
   VOICE_STAGE_BY_ID.pause,
 ];
 
-export function MacVoiceBand() {
+export function MacVoiceBand({ release }: { readonly release: MacRelease }) {
   const [voiceStageId, setVoiceStageId] = useState<VoiceStageId>("choice");
   const activeVoice = VOICE_STAGE_BY_ID[voiceStageId];
 
@@ -105,14 +107,15 @@ export function MacVoiceBand() {
         <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
           <Reveal>
             <div>
-              <p className="font-mono text-xs font-medium text-action">Voice on your Mac · Vetro 1.0</p>
+              <p className="font-mono text-xs font-medium text-action">Voice on your Mac · Beta</p>
               <h2 className="mt-2.5 font-display text-[clamp(2.2rem,4.75vw,4rem)] leading-[0.96] font-semibold tracking-[-0.04em] text-balance">
                 Say the step. Approve it with a click.
               </h2>
               <p className="mt-4 max-w-[52ch] text-base leading-7 text-muted-foreground sm:text-[17px]">
                 Open <strong className="font-medium text-foreground">Ask Vetro on This Mac</strong> from the menu bar
                 and name a button, tab or switch in the front window. Vetro shows you what it found. By default,
-                nothing is pressed until you click Approve Step. Works on your Mac with no phone or paid plan.
+                nothing is pressed until you click Do It. Works on
+                your Mac with no phone or paid plan.
               </p>
 
               {/* 4-step interactive switcher */}
@@ -151,14 +154,14 @@ export function MacVoiceBand() {
                           <span
                             className={cn(
                               "mr-1.5 font-mono text-xs",
-                              isConsentStage ? "text-caution" : "text-action",
+                              isConsentStage ? "text-consent" : "text-action",
                             )}
                           >
                             {stage.step}
                           </span>
                           {stage.label}
                         </p>
-                        <p className="mt-1 text-xs leading-5 text-muted-foreground">{stage.detail}</p>
+                        <p className="mt-1 text-xs leading-5 text-muted-foreground">{releaseText(stage.detail, release)}</p>
                       </div>
                     </button>
                   );
@@ -176,7 +179,9 @@ export function MacVoiceBand() {
               </div>
 
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-xs leading-5 text-muted-foreground">
-                <span>Turn it on in Mac Settings → Approvals → Find a Step on the Screen.</span>
+                <span>
+                  First, turn on Ask Vetro in Vetro for Mac, under Settings → Ask.
+                </span>
                 <a
                   className="inline-flex items-center gap-1.5 text-sm font-semibold text-action underline underline-offset-4 hover:text-foreground"
                   href="#blueprint"
@@ -241,8 +246,9 @@ export function MacVoiceBand() {
                   </MacWindowFrame>
                 </div>
 
-                <p className="mt-4 text-center text-xs leading-5 text-muted-foreground">
-                  In Settings → Approvals, turn on Find a Step on the Screen. End any remote session before you start.
+                <p className="mt-4 max-w-[60ch] text-center text-xs leading-5 text-balance text-muted-foreground">
+                  <strong className="font-semibold text-foreground">Ask Vetro is in beta.</strong> It can choose the
+                  wrong control, so look at each step before you approve it. End any remote session before you start.
                 </p>
               </div>
             </div>

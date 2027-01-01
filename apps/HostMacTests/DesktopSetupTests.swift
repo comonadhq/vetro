@@ -1,8 +1,6 @@
 import AgentHook
-import AppKit
 import CoreAudio
 import Foundation
-import SwiftUI
 import Synchronization
 import Testing
 @testable import VetroHost
@@ -49,15 +47,6 @@ extension DesktopAskTests {
         #expect(desktop.phase == .bringForward(.installed(calculator)))
         #expect(desktop.remaining.count == 5 && windows.pressed.isEmpty)
         #expect(desktop.remaining.first?.value == "Press All Clear in Calculator")
-        let view = DesktopAppList(
-            apps: [.running(process)] + targets,
-            loading: false,
-            error: nil,
-            current: "Notes",
-            windows: {},
-            select: { _ in }
-        )
-        try setupScreen(view, "apps", ["Choose an app", "Calendar", "Calculator", "Switch", "Open"])
     }
 
     @Test("Client setup previews one entry, checks for changes and removes only that entry")
@@ -66,18 +55,16 @@ extension DesktopAskTests {
         let files = FileManager.default
         try files.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? files.removeItem(at: home) }
-        let setup = DesktopToolSetup(bundle: "/Applications/VetroHost.app")
+        let setup = DesktopToolSetup(bundle: "/Applications/Vetro for Mac.app")
+        for client in [DesktopClient.codex, .openCode, .claude] {
+            #expect(DesktopClientFile(client: client, home: home, helper: setup.path) == nil, "\(client)")
+        }
         for client in DesktopClient.allCases {
-            let destination = home.appending(path: client.location)
-            let file = DesktopClientFile(client: client, home: home, helper: setup.path)
+            guard let file = DesktopClientFile(client: client, home: home, helper: setup.path) else { continue }
+            let destination = home.appending(path: file.location)
             let add = try await file.preview()
             #expect(add.adding)
             #expect(!files.fileExists(atPath: destination.path))
-            if client == .codex {
-                let view = DesktopClientView(link: DesktopLink(), setup: setup, home: home, plan: add)
-                    .padding(20).frame(width: 410)
-                try setupScreen(view, "client", ["Codex", "Add Vetro", "Cancel"])
-            }
             try await add.apply()
             let mode = try files.attributesOfItem(atPath: destination.path)[.posixPermissions] as? Int
             #expect(mode == 0o600)
@@ -99,14 +86,14 @@ extension DesktopAskTests {
     func clientLinks() async throws {
         let home = URL.temporaryDirectory.appending(path: UUID().uuidString)
         let files = FileManager.default
-        let destination = home.appending(path: DesktopClient.cursor.location)
+        let file = try #require(DesktopClientFile(
+            client: .cursor, home: home, helper: DesktopToolSetup(bundle: "/Applications/Vetro for Mac.app").path
+        ))
+        let destination = home.appending(path: file.location)
         let parent = destination.deletingLastPathComponent()
         let other = home.appending(path: "another")
         try files.createDirectory(at: other, withIntermediateDirectories: true)
         defer { try? files.removeItem(at: home) }
-        let file = DesktopClientFile(
-            client: .cursor, home: home, helper: DesktopToolSetup(bundle: "/Applications/VetroHost.app").path
-        )
         let add = try await file.preview()
         try files.createSymbolicLink(at: parent, withDestinationURL: other)
         await #expect(throws: DesktopClient.Problem.unsupported) { try await add.apply() }
@@ -121,23 +108,6 @@ extension DesktopAskTests {
         try files.linkItem(at: source, to: destination)
         await #expect(throws: DesktopClient.Problem.unsupported) { try await file.preview() }
         #expect(try Data(contentsOf: source) == Data("{}".utf8))
-    }
-
-    @Test("Early preparation persists but never starts a sample when Ask is off or set to exact names")
-    func prepareAtStartup() throws {
-        let name = "Vetro.EarlyPrepare.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
-        let assistant = AskAssistant(defaults: defaults)
-        #expect(!assistant.preparesOnStart)
-        assistant.setPreparingOnStart(true)
-        #expect(assistant.sample == .idle)
-        let next = AskAssistant(defaults: defaults)
-        #expect(next.preparesOnStart)
-        next.setActive(true)
-        #expect(next.sample == .idle)
-        next.setActive(false)
-        #expect(next.sample == .idle)
     }
 
     @Test("Automatic checks respect opt-in and stop when Ask is off")
@@ -162,34 +132,16 @@ extension DesktopAskTests {
         #expect(calls.withLock { $0 } == 1)
     }
 
-    @Test("Speech is optional, listening stays off in settings and an unavailable engine cannot be selected")
+    @Test("An unavailable speech engine cannot be selected")
     func speechPreferences() throws {
         let mac = try makeMac()
         mac.turnAsk(true)
         let options = mac.ask.services.preferences
         options.speech.select(.whisper)
         #expect(options.speech.selected == .apple)
-        try setupScreen(
-            DesktopPreferencesView(mac: mac, options: options),
-            "speech",
-            ["Listen", "Microphone", "Dictation language"]
-        )
-        let view = KitCard { DesktopModelRows(assistant: mac.ask.services.assistant) }.padding(18).frame(width: 520)
-        try setupScreen(view, "updates", ["Check Now", "Model Updates"])
         #expect(!mac.ask.services.desktop.draft.isRecording)
         #expect(!mac.ask.services.desktop.commands.isRecording)
         #expect(!mac.ask.services.link.connected)
-    }
-
-    private func setupScreen(_ view: some View, _ name: String, _ expected: [String]) throws {
-        let text = try visibleText(of: view, expecting: expected)
-        #expect(text.showsAll, "\(text)")
-        guard let path = ProcessInfo.processInfo.environment["VETRO_ASK_SCREENS_OUT"] else { return }
-        let root = URL(filePath: path, directoryHint: .isDirectory)
-        for (theme, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-            let data = try hostPNG(of: view, in: appearance)
-            try data.write(to: root.appending(path: "mac-\(name)-\(theme).png"))
-        }
     }
 }
 
@@ -221,8 +173,6 @@ extension DesktopAskTests {
         #expect(DictationMicrophone.isPhone(kAudioDeviceTransportTypeContinuityCaptureWireless))
         #expect(DictationMicrophone.isPhone(kAudioDeviceTransportTypeContinuityCaptureWired))
         #expect(!DictationMicrophone.isPhone(kAudioDeviceTransportTypeBuiltIn) && !DictationMicrophone.isPhone(nil))
-        let phone = DictationMicrophone(id: "a", name: "Pocket", device: 0, isPhone: true)
-        #expect(phone.title == "Pocket · iPhone microphone")
     }
 
     @Test("Offline speech reads the words early in a pause, one time")

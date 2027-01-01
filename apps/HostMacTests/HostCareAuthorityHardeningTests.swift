@@ -14,8 +14,6 @@ private final class GatedCareAuditLog: CareAuditLogging {
 
     private struct GateState {
         var gateAction: CareActionKind?
-        var gateReserve = false
-        var failCompleteConfirm = false
         var failRecord = false
         var didEnter = false
     }
@@ -40,14 +38,6 @@ private final class GatedCareAuditLog: CareAuditLogging {
         inner.snapshot()
     }
 
-    func armReserveGate(failCompleteConfirm: Bool) {
-        state.withLock {
-            $0.gateReserve = true
-            $0.failCompleteConfirm = failCompleteConfirm
-            $0.didEnter = false
-        }
-    }
-
     func waitUntilEntered() async -> Bool {
         let deadline = ContinuousClock.now + .seconds(3)
         while ContinuousClock.now < deadline {
@@ -59,7 +49,7 @@ private final class GatedCareAuditLog: CareAuditLogging {
             if entered {
                 return true
             }
-            try? await Task.sleep(for: .milliseconds(5))
+            try? await Task.sleep(for: .milliseconds(2))
         }
         return false
     }
@@ -75,11 +65,6 @@ private final class GatedCareAuditLog: CareAuditLogging {
 
     func reserveForConfirm(_ attempt: CareAuditAttempt) -> CareAuditReservationToken? {
         let (shouldGate, shouldFail) = state.withLock { current -> (Bool, Bool) in
-            if current.gateReserve,
-               attempt.action == .care(.cleanupConfirm) || attempt.action == .care(.uninstallConfirm) {
-                current.gateReserve = false
-                return (true, current.failRecord)
-            }
             if let expectedAction = current.gateAction, attempt.action == .care(expectedAction) {
                 current.gateAction = nil
                 return (true, current.failRecord)
@@ -97,11 +82,7 @@ private final class GatedCareAuditLog: CareAuditLogging {
 
     @discardableResult
     func completeConfirm(_ attempt: CareAuditAttempt, reservation: CareAuditReservationToken) -> Bool {
-        let shouldFail = state.withLock { $0.failCompleteConfirm }
-        if shouldFail {
-            return false
-        }
-        return inner.completeConfirm(attempt, reservation: reservation)
+        inner.completeConfirm(attempt, reservation: reservation)
     }
 
     @discardableResult
@@ -312,7 +293,7 @@ struct HostCareAuthorityHardeningTests {
 
         let deadline = ContinuousClock.now + .seconds(3)
         while controller.lastError == nil, ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(10))
+            try? await Task.sleep(for: .milliseconds(2))
         }
         #expect(controller.lastError != nil)
         let entries = auditLog.readEntries().filter { $0.requestID == listReq.uuidString }

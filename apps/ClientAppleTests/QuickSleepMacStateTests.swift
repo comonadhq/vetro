@@ -29,7 +29,7 @@ struct QuickSleepMacStateTests {
         await sleepGate.release()
         #expect(await sleeping.value == .failed(.replyUncertain))
         #expect(store.lastErrorMessage.map { String(localized: $0) }
-            == "MacBook Pro did not confirm the sleep. Look at the Mac before you try again.")
+            == "MacBook Pro didn’t confirm the sleep. Look at the Mac before you try again.")
         await store.checkMacs()
 
         #expect(store.firstScreen.facts[harness.book.publicKeyHex]?.condition == .asleep)

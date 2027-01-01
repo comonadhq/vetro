@@ -35,6 +35,7 @@ struct ClipboardMac {
             )
         )
         _ = try await harness.awaitNextSurfaceOutcome()
+        try await showFirstPicture(on: harness.controller)
         let mac = Self(harness: harness, pasteboard: pasteboard, clock: clock)
         if syncs {
             try await harness.send(.clientActivity(.foreground))

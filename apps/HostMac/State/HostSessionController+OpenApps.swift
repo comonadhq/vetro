@@ -135,7 +135,7 @@ extension HostSessionController {
         }
         let deadline = ContinuousClock.now + care.openApps.quitTimeLimit
         while ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(100))
+            try? await Task.sleep(for: waits.quitLook)
             if !care.openApps.port.isRunning(app) {
                 return .quit
             }

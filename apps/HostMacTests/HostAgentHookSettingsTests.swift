@@ -22,7 +22,7 @@ final class AgentAnswers: Sendable {
 @MainActor
 struct HostAgentHookSettingsTests {
     private let made = MadeFolders()
-    private let files = HostAgentHookFiles(helper: "/Applications/VetroHost.app/Contents/Helpers/VetroAsk")
+    private let files = HostAgentHookFiles(helper: "/Applications/Vetro for Mac.app/Contents/Helpers/VetroAsk")
 
     @Test("The Mac shows exactly the text that it adds [control:host-agent-change]")
     func macShowsWhatItAdds() throws {
@@ -35,7 +35,7 @@ struct HostAgentHookSettingsTests {
           "hooks": {
             "PermissionRequest": [
               { "matcher": "Bash|Monitor", "hooks": [{ "type": "command", \
-        "command": "/Applications/VetroHost.app/Contents/Helpers/VetroAsk", "args": [], "timeout": 150 }] }
+        "command": "/Applications/Vetro for Mac.app/Contents/Helpers/VetroAsk", "args": [], "timeout": 150 }] }
             ]
           }
         """)
@@ -46,7 +46,7 @@ struct HostAgentHookSettingsTests {
 
     @Test("The Mac shows the complete old entry and the complete new entry [control:host-agent-replace]")
     func macShowsBothEntries() throws {
-        let old = HostAgentHookFiles(helper: "/Users/a/Applications/VetroHost.app/Contents/Helpers/VetroAsk")
+        let old = HostAgentHookFiles(helper: "/Users/a/Applications/Vetro for Mac.app/Contents/Helpers/VetroAsk")
         let file = try makeFile("{}")
         try old.write(old.turningOn(in: file))
 
@@ -82,6 +82,37 @@ struct HostAgentHookSettingsTests {
 
         #expect(host.agentHook.problem == nil)
         #expect(host.agentHook.status == .answers(file))
+    }
+
+    @Test("Only Turn On keeps the choice about alerts, and a refused file changes nothing [control:host-agent-alerts]")
+    func onlyTurnOnKeepsTheAlertChoice() throws {
+        let services = HostAgentHookServices.temporary()
+        let host = makeHost(services)
+        defer { host.turnOffAgentHook() }
+        host.alerts = HostAlertState(services: HostAlertServices(
+            settings: HostAlertSettings(),
+            sender: AlertRecorder()
+        ))
+
+        host.previewAgentHook()
+        host.leaveAgentHookSetup()
+        #expect(!host.alerts.isOn)
+
+        host.previewAgentHook()
+        let change = try #require(host.agentHook.change)
+        try FileManager.default.createDirectory(
+            at: change.file.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Data("{\"changed\": true}".utf8).write(to: change.file)
+        host.turnOnAgentHook(change, alertsPhone: true)
+        #expect(host.agentHook.problem != nil)
+        #expect(!host.alerts.isOn)
+
+        host.previewAgentHook()
+        try host.turnOnAgentHook(#require(host.agentHook.change), alertsPhone: true)
+        #expect(host.agentHook.problem == nil)
+        #expect(host.alerts.isOn)
     }
 
     @Test("When the usual file is not readable, the person can choose another folder [control:host-agent-other-folder]")

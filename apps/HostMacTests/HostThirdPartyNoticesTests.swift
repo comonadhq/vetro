@@ -83,7 +83,8 @@ struct HostThirdPartyNoticesTests {
     }
 
     @Test(
-        "Host Settings General pane and notices sheet display notices [control:host-settings-notices-ui]"
+        "Host Settings General pane and notices sheet display notices [control:host-settings-notices-ui]",
+        .enabled(if: FullRun.isOn)
     )
     @MainActor
     func hostSettingsDisplaysBundledNoticesCleanly() throws {

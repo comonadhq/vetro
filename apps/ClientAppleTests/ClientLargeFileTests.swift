@@ -8,15 +8,16 @@ import Testing
 
 @Suite("Client Large Files", .serialized, .timeLimit(.minutes(1)))
 struct ClientLargeFileTests {
-    @Test("A file of 2 GB goes in parts, and the memory stays flat [control:client-large-file-memory]")
+    @Test("A large file goes in parts, and the memory stays flat [control:client-large-file-memory]")
     func memoryStaysFlat() async throws {
-        let file = try SparseFile(bytes: FileByteCount.maximum)
+        let bytes = FullRun.isOn ? FileByteCount.maximum : 256_000_000
+        let file = try SparseFile(bytes: bytes)
         defer { file.remove() }
-        let mac = SampleMac()
+        let mac = FileMac()
         let before = ProcessMemory.footprintBytes
         let last = await mac.receive(file.url)
         #expect(last == .saved(fileName: "holiday.mov"))
-        #expect(mac.receivedBytes == FileByteCount.maximum)
+        #expect(mac.receivedBytes == bytes)
         #expect(mac.largestPart == FileChunk.maxBytes)
         #expect(mac.largestFootprint < before + 64_000_000)
     }
@@ -25,7 +26,7 @@ struct ClientLargeFileTests {
     func cancelDuringTheChecksum() async throws {
         let file = try SparseFile(bytes: FileByteCount.maximum)
         defer { file.remove() }
-        let mac = SampleMac()
+        let mac = FileMac()
         let connection = Self.connection(roundTrip: .milliseconds(50))
         let last = await mac.receive(file.url, over: connection) { progress, sender in
             if case .sending = progress {
@@ -44,18 +45,35 @@ struct ClientLargeFileTests {
     func limits(bytes: UInt64, maximumBytes: UInt64, text: String) async throws {
         let file = try SparseFile(bytes: bytes)
         defer { file.remove() }
-        let mac = SampleMac()
+        let mac = FileMac()
         let last = await mac.receive(file.url, over: Self.connection(maximumBytes: maximumBytes))
         let shown = last.summaryText(macName: "Studio Mac").map { String(localized: $0) } ?? ""
         #expect(shown.contains(text), "\(shown)")
         #expect(mac.frameCount == 0)
     }
 
+    @Test("A file of exactly the limit starts [control:client-file-exact-limit]", arguments: [
+        FileByteCount.maximum, FileByteCount.maximumWithoutLargeFiles
+    ])
+    func exactLimitStarts(bytes: UInt64) async throws {
+        let file = try SparseFile(bytes: bytes)
+        defer { file.remove() }
+        let startedBytes = Mutex<UInt64?>(nil)
+        let connection = Self.connection(maximumBytes: bytes, roundTrip: .milliseconds(50))
+        let last = await FileMac().receive(file.url, over: connection) { progress, sender in
+            if case let .sending(sending) = progress {
+                startedBytes.withLock { $0 = sending.totalBytes }
+                await sender.cancel(failure: .cancelledByClient, sendBulk: nil)
+            }
+        }
+        #expect(startedBytes.withLock(\.self) == bytes, "\(last)")
+    }
+
     @Test("With too little space on the Mac, no part goes and the phone names the size [control:client-file-space]")
     func missingSpaceHasASize() async throws {
         let file = try SparseFile(bytes: 400_000)
         defer { file.remove() }
-        let mac = SampleMac(missingBytes: 3_200_000_000)
+        let mac = FileMac(missingBytes: 3_200_000_000)
         let last = await mac.receive(file.url)
         #expect(last == .unsent(fileName: "holiday.mov", reason: .macNeedsSpace(missingBytes: 3_200_000_000)))
         let shown = last.summaryText(macName: "Studio Mac").map { String(localized: $0) } ?? ""
@@ -67,7 +85,7 @@ struct ClientLargeFileTests {
     func timeBeforeTheStart() async throws {
         let file = try SparseFile(bytes: 1_310_720_000)
         defer { file.remove() }
-        let mac = SampleMac()
+        let mac = FileMac()
         let first = Mutex<String?>(nil)
         _ = await mac.receive(file.url, over: Self.connection(roundTrip: .milliseconds(40))) { progress, sender in
             guard case let .sending(sending) = progress, sending.sentBytes == 0 else {
@@ -91,7 +109,7 @@ struct ClientLargeFileTests {
         }
         let clock = ClientManualClock()
         let sender = ClientFileDropSender(clock: clock)
-        let mac = SampleMac()
+        let mac = FileMac()
         let home = Self.connection(roundTrip: .milliseconds(10))
         let saved = await mac.receive(first.url, over: home, from: sender, onFrame: { frame in
             if case .chunk = frame {
@@ -166,7 +184,7 @@ struct ClientLargeFileTests {
     func smallFileShowsNoTime() async throws {
         let file = try SparseFile(bytes: 9_999_999)
         defer { file.remove() }
-        let mac = SampleMac()
+        let mac = FileMac()
         let asked = Mutex(0)
         let connection = FileConnection(name: "home", maximumBytes: FileByteCount.maximum) {
             asked.withLock { $0 += 1 }
@@ -215,7 +233,7 @@ struct ClientLargeFileTests {
         let file = try SparseFile(bytes: 1_000_000)
         defer { file.remove() }
         let clock = ClientManualClock()
-        let mac = SampleMac()
+        let mac = FileMac()
         let speeds = Mutex<[TransferSpeed?]>([])
         let last = await mac.receive(
             file.url,
@@ -259,7 +277,7 @@ struct ClientLargeFileTests {
     }
 }
 
-final class SampleMac: Sendable {
+final class FileMac: Sendable {
     private struct State {
         var ledger = FileReceiveLedger()
         var frameCount = 0

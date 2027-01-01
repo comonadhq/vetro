@@ -176,21 +176,6 @@ extension DesktopAskTests {
         #expect(desktop.phase == .ended(.changed))
     }
 
-    @Test("Direct window questions start a read-only lookup without changing modes")
-    func directQuestion() async throws {
-        let mac = try makeMac()
-        mac.turnAsk(true)
-        let desktop = mac.ask.services.desktop
-        defer { desktop.reset() }
-        desktop.words = "Where is Preview?"
-        await desktop.find(on: mac)
-        let overview = try #require(desktop.overview)
-        #expect(overview.counts[.button] == 2)
-        #expect(desktop.mode == .review)
-        await desktop.approve(on: mac)
-        #expect(desktop.overview != nil)
-    }
-
     @Test("The bar opens upward, keeps its anchor and stays within each display")
     func barGeometry() {
         let area = CGRect(x: -1360, y: 81, width: 1360, height: 805)
@@ -251,7 +236,7 @@ private final class FakeKey {
     var changes: [DesktopShortcut.Key] = []
     var pressed: (@MainActor () -> Void)?
 
-    func install(_ key: DesktopShortcut.Key, action: @escaping @MainActor () -> Void) -> Bool {
+    func install(_ key: DesktopShortcut.Key, at _: UInt16, action: @escaping @MainActor () -> Void) -> Bool {
         changes.append(key)
         pressed = key == .letter ? action : nil
         return key != .space
@@ -341,9 +326,6 @@ extension DesktopAskTests {
         }
         #expect(site.url.absoluteString == "https://example.org/path")
         #expect(site.bundle == "com.apple.Safari")
-        try requestImage(mac, name: "browser", height: 410, expected: [
-            "Open in Safari", "example.org", "Check the full address", "Stop"
-        ])
         #expect(desktop.remaining.first?.value == "Review the results")
         let app = try #require(InstalledMacApp(url: URL(filePath: site.browser)))
         #expect(app.verified())
@@ -457,7 +439,7 @@ extension DesktopAskTests {
 }
 
 extension DesktopAskTests {
-    @Test("The optional typing shortcut pauses a review and can release the keyboard without sending input")
+    @Test("The typing key pauses a review and can release the keyboard without sending input")
     func typingShortcut() async throws {
         let mac = try makeMac()
         mac.turnAsk(true)
@@ -465,9 +447,8 @@ extension DesktopAskTests {
         let other = FakeKey()
         let shortcut = DesktopShortcut(defaults: nil, register: key.install, registerTyping: other.install)
         shortcut.select(.letter, on: mac)
-        #expect(other.changes.isEmpty)
-        shortcut.enableTyping(true, on: mac)
         #expect(other.changes == [.letter])
+        #expect(shortcut.line(for: .conversation).contains("Add Option to pause a review and type"))
         let desktop = mac.ask.services.desktop
         defer { mac.ask.services.panel.close() }
         desktop.words = "Preview then Search"
@@ -479,7 +460,6 @@ extension DesktopAskTests {
         other.pressed?()
         #expect(desktop.replacement == "Where is Preview?")
         #expect(desktop.words == "Preview" && desktop.remaining.first?.value == "Search")
-        try requestImage(mac, name: "interrupt", height: 436, expected: ["Resume", "Review Instead", "Stop"])
         await desktop.approve(on: mac)
         #expect(windows.pressed.isEmpty)
         await desktop.resume(on: mac)

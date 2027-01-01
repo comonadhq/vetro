@@ -53,14 +53,12 @@ client_intent_keys = {
     "Power Action",
     "Sleep",
     "Sleep Computer",
-    "Wake Computer",
     "Opens Vetro with the screen of a computer.",
     "Locks a computer and does not open Vetro.",
     "Opens Vetro, then locks a computer or puts it to sleep.",
     "Opens Vetro with the screen of a computer.",
     "Opens the computers of a group in Vetro.",
     "Puts a computer to sleep and does not open Vetro.",
-    "Wakes a computer on your network.",
 }
 widget_intent_keys = {
     "Connect to a Computer",
@@ -353,7 +351,6 @@ required_shortcut_phrases = {
     "Open ${group} with ${applicationName}",
     "Lock ${host} in ${applicationName}",
     "Sleep ${host} in ${applicationName}",
-    "Wake ${host} in ${applicationName}",
 }
 missing_declared_phrases = sorted(required_shortcut_phrases - expected_shortcut_keys)
 if missing_declared_phrases:
@@ -819,7 +816,7 @@ PY
 }
 
 checkLocalizations() {
-  xcodegen generate --project apps --quiet
+  [ -n "${VETRO_HAS_PROJECT:-}" ] || xcodegen generate --project apps --quiet
 
   local archive_path="$TMP_ROOT/VetroClient.xcarchive"
   xcodebuild archive \

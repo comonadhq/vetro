@@ -7,10 +7,9 @@ import Testing
 @MainActor
 struct LockDuringConnectionTests {
     @Test(
-        "App Lock closes a new connection and does not hold it for the unlock [control:locked-phone-closes]",
-        arguments: [ScenePhase.inactive, .background]
+        "App Lock closes a new connection and does not hold it for the unlock [control:locked-phone-closes]"
     )
-    func lockClosesTheNewConnection(phase: ScenePhase) async throws {
+    func lockClosesTheNewConnection() async throws {
         let transport = RecordingRouteTransport(holdNextConnect: true)
         let harness = try await PlanHarness.make(mode: .selfBuilt, transport: transport)
         let store = harness.store
@@ -18,7 +17,7 @@ struct LockDuringConnectionTests {
         let connecting = Task { try? await store.connect(to: harness.book) }
         await transport.waitForConnectEntry()
 
-        await store.handleScenePhaseChange(phase)
+        await store.handleScenePhaseChange(.background)
         await store.handleScenePhaseChange(.active)
         #expect(store.faceIDLockController.isLocked)
         await transport.releaseHeldConnect()

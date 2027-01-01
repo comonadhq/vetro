@@ -140,6 +140,7 @@ enum HostCleanupTestSupport {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             captureSource: StubDisplayCaptureSource(displays: [display]),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: accessibilityTrusted),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),

@@ -149,7 +149,7 @@ extension ClientPlanAccessTests {
             harness.billing.setVerifiedProductIDs([])
             await store.handleScenePhaseChange(.active)
         } else {
-            harness.billing.setYearlyPlan(endsAt: Date().addingTimeInterval(0.5))
+            harness.billing.setYearlyPlan(endsAt: Date().addingTimeInterval(0.1))
             await store.refreshEntitlement()
         }
         try await waitForClientCondition { store.connectionState == .disconnected }
@@ -195,6 +195,8 @@ extension ClientPlanAccessTests {
     func paymentPageReplacesAnOpenSheet() async throws {
         let store = try await PlanHarness.make().store
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            UIView.setAnimationsEnabled(false)
+            defer { UIView.setAnimationsEnabled(true) }
             let root = UIHostingController(rootView: WorkspaceRootView(store: store))
             window.rootViewController = root
             window.makeKeyAndVisible()

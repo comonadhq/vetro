@@ -137,7 +137,7 @@ struct HostPowerAuthorityTests {
                 ended.signal()
             }
             revoke.withLock { $0 = task }
-            endedDuringTheLock.withLock { $0 = ended.wait(timeout: .now() + 0.2) == .success }
+            endedDuringTheLock.withLock { $0 = ended.wait(timeout: .now() + 0.05) == .success }
         }
 
         #expect(try await harness.sendQuick(.lock, from: phone, to: listeningPort) == .done)

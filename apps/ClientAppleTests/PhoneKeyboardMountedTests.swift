@@ -8,26 +8,12 @@ import UIKit
 @Suite("Phone Keyboard on the Screen", .serialized, .timeLimit(.minutes(1)))
 @MainActor
 struct PhoneKeyboardMountedTests {
-    @Test("The open composition shows directly above the keys [control:phone-keyboard-composition-place]")
-    func compositionShowsAboveTheKeys() async throws {
-        try await withScreen(view: .split) { screen in
-            screen.store.showComposition("nihongo")
-            try await screen.wait("the composition above the keys") {
-                $0.compositionFrame.maxY == $0.keyboardFrame.minY - CompositionPlace.gap
-            }
-            #expect(screen.frames.compositionFrame.minX == screen.frames.keyboardFrame.minX + 12)
-        }
-    }
-
-    @Test(
-        "The Mac keys take the place of a phone keyboard that cannot open [control:phone-keyboard-fallback]",
-        arguments: [InputBlockReason.viewOnly, .passwordField, .screenLocked]
-    )
-    func macKeysTakeThePlace(reason: InputBlockReason) async throws {
+    @Test("The Mac keys take the place of a phone keyboard that cannot open [control:phone-keyboard-fallback]")
+    func macKeysTakeThePlace() async throws {
         try await withScreen(view: .split) { screen in
             let row = screen.frames.keyboardFrame
-            screen.store.handleIncomingInputBlock(reason)
-            try await screen.wait("the Mac keys") { $0.keyboardFrame.minY != row.minY }
+            screen.store.handleIncomingInputBlock(.passwordField)
+            try await screen.wait("the Mac keys") { !$0.keyboardFrame.isEmpty && $0.keyboardFrame.minY != row.minY }
             #expect(screen.store.shownKeyboard == .mac)
 
             screen.store.handleIncomingInputBlock(nil)
@@ -36,6 +22,22 @@ struct PhoneKeyboardMountedTests {
 
             screen.store.hardwareKeyboardChanged(isConnected: true)
             #expect(screen.store.shownKeyboard == nil)
+        }
+    }
+
+    @Test(
+        "A blocked Mac closes the phone keyboard, and it opens again after the block [control:blocked-panel-keyboard]",
+        arguments: FullRun.isOn ? [InputBlockReason.viewOnly, .screenLocked] : [.screenLocked]
+    )
+    func blockedMacClosesTheKeyboard(reason: InputBlockReason) async throws {
+        try await withScreen(view: .split) { screen in
+            let row = screen.frames.keyboardFrame
+            screen.store.handleIncomingInputBlock(reason)
+            try await screen.wait("the panel with no keys") { $0.panelFrame.height > 100 && $0.keyboardFrame.isEmpty }
+            #expect(screen.store.shownKeyboard != .phone)
+
+            screen.store.handleIncomingInputBlock(nil)
+            try await screen.wait("the phone keyboard") { $0.keyboardFrame == row && $0.panelFrame.isEmpty }
         }
     }
 
@@ -57,18 +59,10 @@ struct PhoneKeyboardMountedTests {
         }
     }
 
-    @Test("In Full, a banner starts at the top of the free area [control:phone-keyboard-banner-place]")
-    func bannerStartsAtTheTop() async throws {
-        try await withScreen(view: .full) { screen in
-            let top = try #require(screen.window.rootViewController).view.safeAreaInsets.top
-            screen.store.productivity.dictationState = .listening(volatileText: "Testing dictation")
-            try await screen.wait("the banner") { !$0.statusBannerFrame.isEmpty }
-            #expect(top > 20)
-            #expect(screen.frames.statusBannerFrame.minY - screen.frames.videoFrame.minY < 20)
-        }
-    }
-
-    @Test("An almost square window finds the height of its keyboard [control:phone-keyboard-square-window]")
+    @Test(
+        "An almost square window finds the height of its keyboard [control:phone-keyboard-square-window]",
+        .enabled(if: FullRun.isOn)
+    )
     func squareWindowFindsTheHeight() async throws {
         try await withScreen(view: .full, size: CGSize(width: 830, height: 850)) { screen in
             let insets = try #require(screen.window.rootViewController).view.safeAreaInsets

@@ -5,6 +5,11 @@ import CoreProtocol
 import Foundation
 
 extension DesktopAsk {
+    private func noteUndoByHand() {
+        clearSpokenOrigin()
+        talk.isPhoneRequest = false
+    }
+
     func isSingleSessionUndo(_ said: String) -> Bool {
         let plain = FollowUp.withoutOpening(said)
         guard SpokenEntry(plain)?.isDefinite != true else { return false }
@@ -76,10 +81,14 @@ extension DesktopAsk {
             talk.notice = .notByHand
             return
         }
+        guard !mac.ask.services.assistant.showOnly else {
+            talk.notice = .missed(DesktopPreferences.noWayBack)
+            return
+        }
         if spoken != nil { words = "" }
         let isTrusted = trusted ?? (hand?.source != .program)
         if case let .window(move, true) = phase, remaining.isEmpty {
-            if hand != nil { clearSpokenOrigin() }
+            if hand != nil { noteUndoByHand() }
             await undoActiveWindowMove(move, on: mac, trusted: isTrusted, byHand: hand?.source == .hardware)
             return
         }
@@ -88,7 +97,7 @@ extension DesktopAsk {
             talk.notice = .missed("There is nothing left to undo in this session.")
             return
         }
-        if hand != nil { clearSpokenOrigin() }
+        if hand != nil { noteUndoByHand() }
         if let spoken {
             talk.conversation.hear(spoken, as: "Undo last step", in: front.app.name, at: .now)
             talk.watchSecurityBoundaries(on: mac)
@@ -97,6 +106,7 @@ extension DesktopAsk {
             entry: latest.entry, target: latest.target, front: front, halts: talk.halts, trusted: isTrusted
         )
         await dispatchUndo(context, on: mac)
+        if phase == .idle { talk.conversation.end(.missed) }
     }
 
     private func dispatchUndo(_ context: UndoStepContext, on mac: HostSessionController) async {
@@ -149,7 +159,7 @@ extension DesktopAsk {
             && move.isCurrent(restoring: true)
         guard valid else {
             talk.discardUndoEntry()
-            talk.notice = .missed("That window moved or closed, so Vetro cannot undo it.")
+            talk.notice = .missed("That window moved or closed, so Vetro can’t undo it.")
             return
         }
         beginLinked(Request(front, words: "Put it back"), on: mac, preservingVoiceOrigin: true)
@@ -166,20 +176,21 @@ extension DesktopAsk {
         guard case let .appSwitch(from, to) = entry,
               front.app.bundleID.value == to.bundleID else {
             talk.discardUndoEntry()
-            talk.notice = .missed("The front app changed, so Vetro cannot undo that app switch.")
+            talk.notice = .missed("The front app changed, so Vetro can’t undo that app switch.")
             return
         }
+        mode = .review
         words = "Launch “\(from.app)”"
         talk.isUndoing = true
         talk.pendingUndoCommit = true
-        await find(on: mac, trusted: trusted)
+        await find(on: mac, trusted: trusted, isTyped: false)
     }
 
     private func startUndoScroll(_ context: UndoStepContext, on mac: HostSessionController) async {
         guard case let .scroll(window, start, expectedTarget) = context.target,
               context.front.app.bundleID.value == context.entry.bundleID else {
             talk.discardUndoEntry()
-            talk.notice = .missed("The front app changed, so Vetro cannot undo that scroll.")
+            talk.notice = .missed("The front app changed, so Vetro can’t undo that scroll.")
             return
         }
         let next = Request(context.front, words: "Undo scroll")
@@ -191,7 +202,7 @@ extension DesktopAsk {
         guard canContinueUndo(next, halts: context.halts, entry: context.entry, on: mac) else { return }
         guard let scan, window == nil || scan.windowElement == window,
               let scroll = scan.scroll(to: start, from: expectedTarget) else {
-            abandonUndo("That window or scroll position changed, so Vetro cannot undo it.", discard: true)
+            abandonUndo("That window or scroll position changed, so Vetro can’t undo it.", discard: true)
             return
         }
         next.scroll = scroll
@@ -206,7 +217,7 @@ extension DesktopAsk {
         guard case let .toggle(window, element, controlName, expectedOn) = context.target,
               context.front.app.bundleID.value == context.entry.bundleID else {
             talk.discardUndoEntry()
-            talk.notice = .missed("The front app changed, so Vetro cannot undo that switch.")
+            talk.notice = .missed("The front app changed, so Vetro can’t undo that switch.")
             return
         }
         let next = Request(context.front, words: "Turn \(expectedOn ? "off" : "on") \(controlName)")
@@ -215,12 +226,12 @@ extension DesktopAsk {
         let answer = await mac.accessibilityReader.readScreen(context.front, includeWindowTitle: true)
         guard canContinueUndo(next, halts: context.halts, entry: context.entry, on: mac) else { return }
         guard case let .read(look) = answer, look.window == window else {
-            abandonUndo("That window changed, so Vetro cannot undo that switch.", discard: true)
+            abandonUndo("That window changed, so Vetro can’t undo that switch.", discard: true)
             return
         }
         guard let control = look.control(withElement: element),
               control.kind == .onOffSwitch, control.name == controlName, control.isOn == expectedOn else {
-            abandonUndo("That switch changed, so Vetro cannot undo it.", discard: true)
+            abandonUndo("That switch changed, so Vetro can’t undo it.", discard: true)
             return
         }
         next.look = look
@@ -235,12 +246,12 @@ extension DesktopAsk {
         guard case let .textAppend(saved) = context.target,
               context.front.app.bundleID.value == context.entry.bundleID else {
             talk.discardUndoEntry()
-            talk.notice = .missed("The front app changed, so Vetro cannot undo the typed text.")
+            talk.notice = .missed("The front app changed, so Vetro can’t undo the typed text.")
             return
         }
         guard talk.currentTextEditEpoch == saved.editEpoch else {
             talk.discardUndoEntry()
-            talk.notice = .missed("That field was edited afterward, so Vetro cannot undo the typed text.")
+            talk.notice = .missed("That field was edited afterward, so Vetro can’t undo the typed text.")
             return
         }
         let next = Request(context.front, words: "Menu Undo")
@@ -251,13 +262,13 @@ extension DesktopAsk {
         guard case let .read(look) = answer, look.window == saved.window,
               let field = look.control(withElement: saved.element),
               field.kind == .field, field.name == saved.fieldName else {
-            abandonUndo("That window or field changed, so Vetro cannot undo the typed text.", discard: true)
+            abandonUndo("That window or field changed, so Vetro can’t undo the typed text.", discard: true)
             return
         }
         let currentState = await mac.accessibilityReader.fieldEditState(of: saved.element, in: context.front)
         guard canContinueUndo(next, halts: context.halts, entry: context.entry, on: mac) else { return }
         guard talk.currentTextEditEpoch == saved.editEpoch, currentState == saved.expectedState else {
-            abandonUndo("That field changed, so Vetro cannot confirm that Undo still matches its edit.", discard: true)
+            abandonUndo("That field changed, so Vetro can’t confirm that Undo still matches its edit.", discard: true)
             return
         }
         next.look = look

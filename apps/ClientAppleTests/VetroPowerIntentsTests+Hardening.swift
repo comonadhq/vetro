@@ -49,8 +49,8 @@ extension VetroPowerIntentsTests {
         #expect(powerSection.contains(".disabled(value.host == nil)"))
     }
 
-    @Test("Small and medium Home Screen widgets expose Lock and Sleep buttons that run without a Session")
-    func smallAndMediumWidgetsExposeAuthenticatedPowerButtons() async throws {
+    @Test("Only the medium Home Screen widget has Lock and Sleep, and they run without a Session")
+    func mediumWidgetExposesAuthenticatedPowerButtons() async throws {
         let repoRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -64,7 +64,7 @@ extension VetroPowerIntentsTests {
         let smallSection = String(widgetSource[smallRange.lowerBound ..< mediumRange.lowerBound])
         let mediumSection = String(widgetSource[mediumRange.lowerBound...])
 
-        #expect(smallSection.contains("powerActionButtons(for: powerTarget)"))
+        #expect(!smallSection.contains("powerActionButtons"))
         #expect(smallSection.contains(".widgetURL(primaryLaunchURL)"))
         #expect(mediumSection.contains("powerActionButtons(for: powerTarget)"))
         #expect(mediumSection.contains("Link(destination: WidgetLaunchRoute.url(for: .host(host.id)))"))
@@ -334,7 +334,7 @@ private extension VetroPowerIntentsTests {
         for await _ in enteredSend {
             break
         }
-        _ = fixture.store.applyScenePhaseChangeSynchronously(.inactive)
+        _ = fixture.store.applyScenePhaseChangeSynchronously(.background)
         #expect(fixture.store.faceIDLockController.isLocked)
         resumeSendCont.yield()
         let outcome = await sendTask.value

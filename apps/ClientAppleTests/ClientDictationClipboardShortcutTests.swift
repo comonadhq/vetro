@@ -202,9 +202,9 @@ struct ClientDictationClipboardShortcutTests {
         #expect(await waitUntilCondition { await transport.sentInputs.count == 2 })
         let sent = await transport.sentInputs
         let expectedShortcut = try [
-            SurfaceInput(surfaceRevision: 7, event: .key(scancode: 0x1F, isDown: true, modifiers: [.command, .shift])),
-            SurfaceInput(surfaceRevision: 7, event: .key(scancode: 0x1F, isDown: false, modifiers: []))
-        ]
+            InputEvent.key(scancode: 0x1F, isDown: true, modifiers: [.command, .shift], names: .usLabel),
+            .key(scancode: 0x1F, isDown: false, modifiers: [], names: .usLabel)
+        ].map { try SurfaceInput(surfaceRevision: 7, event: $0) }
         #expect(sent == expectedShortcut)
         #expect(store.keyboardForwarder.onScreenModifiers.isEmpty)
 
@@ -414,6 +414,7 @@ private extension ClientDictationClipboardShortcutTests {
                 pasteboard: pasteboard
             )
         )
+        store.privacy.cover = .strong
         await store.loadPairedHosts()
         try await store.connect(to: record)
         #expect(await waitUntilCondition { store.connectionState.isConnected })
@@ -470,7 +471,7 @@ private extension ClientDictationClipboardShortcutTests {
             if await condition() {
                 return true
             }
-            try? await Task.sleep(for: .milliseconds(10))
+            try? await Task.sleep(for: .milliseconds(2))
         }
         return await condition()
     }

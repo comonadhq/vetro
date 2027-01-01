@@ -6,7 +6,7 @@ final class ConnectionEcho {
 
     private var lastTag: UInt64 = 0
     private var isStopped = false
-    private let answerLimit: Duration
+    let answerLimit: Duration
     private var open: (tag: UInt64, answer: CheckedContinuation<Bool, Never>)?
 
     init(answerLimit: Duration = .seconds(1)) {

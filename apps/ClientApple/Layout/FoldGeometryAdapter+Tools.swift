@@ -5,13 +5,14 @@ extension FoldGeometryAdapter {
     static let widestBanner: CGFloat = 560
     static let handleSize = CGSize(width: 120, height: 30)
     private static let shortestToolList: CGFloat = 160
-    private static let toolsWithDisplays = CGSize(width: 240, height: 404)
-    private static let lowestBannerArea: CGFloat = 70
+    private static let toolsWithDisplays = CGSize(width: 240, height: 565)
+    static let lowestBannerArea: CGFloat = 70
 
     static func bannerArea(
         in layout: WorkspaceLayoutRects,
         snapshot: FoldGeometrySnapshot,
-        hasSwapButton: Bool
+        hasSwapButton: Bool,
+        hasFitPill: Bool = false
     ) -> CGRect {
         let picture = layout.videoFrame
         let sides = snapshot.coveredSides(of: picture)
@@ -25,8 +26,12 @@ extension FoldGeometryAdapter {
             height: max(0, picture.height - top)
         )
         let area = aboveControls(whole, in: layout, snapshot: snapshot)
-        let kept = buttonsFrame(in: layout, snapshot: snapshot, hasSwapButton: hasSwapButton)
-            .insetBy(dx: -toolListGap, dy: -toolListGap)
+        let kept = buttonsOnThePicture(
+            in: layout,
+            snapshot: snapshot,
+            hasSwapButton: hasSwapButton,
+            hasFitPill: hasFitPill
+        ).insetBy(dx: -toolListGap, dy: -toolListGap)
         guard area.insetBy(dx: max(0, (area.width - widestBanner) / 2), dy: 0).intersects(kept) else {
             return area
         }
@@ -38,6 +43,18 @@ extension FoldGeometryAdapter {
             ? area.divided(atDistance: kept.maxX - area.minX, from: .minXEdge).remainder
             : area.divided(atDistance: area.maxX - kept.minX, from: .maxXEdge).remainder
         return beside.width * beside.height > above.width * above.height ? beside : above
+    }
+
+    private static func buttonsOnThePicture(
+        in layout: WorkspaceLayoutRects,
+        snapshot: FoldGeometrySnapshot,
+        hasSwapButton: Bool,
+        hasFitPill: Bool
+    ) -> CGRect {
+        let buttons = buttonsFrame(in: layout, snapshot: snapshot, hasSwapButton: hasSwapButton)
+        let pills = pillRow(in: layout, snapshot: snapshot, hasSwapButton: hasSwapButton, hasFitPill: hasFitPill)
+            .map { hasFitPill ? $0 : zoomPill(in: $0, snapshot: snapshot) }
+        return pills.map { $0.intersects(layout.videoFrame) ? buttons.union($0) : buttons } ?? buttons
     }
 
     private static func aboveControls(

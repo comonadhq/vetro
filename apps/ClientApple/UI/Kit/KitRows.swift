@@ -4,6 +4,7 @@ private let palette = KitPalette.standard
 
 extension EnvironmentValues {
     @Entry var isKitRowDimmed = false
+    @Entry var kitTileColumn: CGFloat?
 }
 
 struct KitRowGlyph: Sendable {
@@ -25,6 +26,7 @@ struct KitRow<Trailing: View>: View {
     private let glyph: KitRowGlyph?
     private let titleText: Text
     private let subtitleText: Text?
+    private var isBeta = false
     private let action: (() -> Void)?
     private let trailing: Trailing
 
@@ -32,17 +34,20 @@ struct KitRow<Trailing: View>: View {
     @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 52
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.isKitRowDimmed) private var isDimmed
+    @Environment(\.kitTileColumn) private var tileColumn
 
     init(
         glyph: KitRowGlyph? = nil,
         title: LocalizedStringResource,
         subtitle: LocalizedStringResource? = nil,
+        isBeta: Bool = false,
         action: (() -> Void)? = nil,
         @ViewBuilder trailing: () -> Trailing
     ) {
         self.glyph = glyph
         titleText = Text(title)
         subtitleText = subtitle.map { Text($0) }
+        self.isBeta = isBeta
         self.action = action
         self.trailing = trailing()
     }
@@ -65,12 +70,14 @@ struct KitRow<Trailing: View>: View {
         glyph: KitRowGlyph? = nil,
         title: LocalizedStringResource,
         verbatimSubtitle: String?,
+        isBeta: Bool = false,
         action: (() -> Void)? = nil,
         @ViewBuilder trailing: () -> Trailing
     ) {
         self.glyph = glyph
         titleText = Text(title)
         subtitleText = verbatimSubtitle.map { Text(verbatim: $0) }
+        self.isBeta = isBeta
         self.action = action
         self.trailing = trailing()
     }
@@ -103,7 +110,7 @@ struct KitRow<Trailing: View>: View {
         .containerValue(
             \.kitDividerLeading,
             glyph == nil || dynamicTypeSize.isAccessibilitySize
-                ? KitMetrics.rowInset : KitMetrics.rowInset + tileSize + KitMetrics.tileGap
+                ? KitMetrics.rowInset : KitMetrics.rowInset + (tileColumn ?? tileSize) + KitMetrics.tileGap
         )
     }
 
@@ -122,7 +129,7 @@ struct KitRow<Trailing: View>: View {
                 }
             } else {
                 HStack(spacing: KitMetrics.tileGap) {
-                    tile(size: tileSize)
+                    tile(size: tileSize).frame(width: tileColumn)
                     texts
                     trailing
                 }
@@ -145,15 +152,32 @@ struct KitRow<Trailing: View>: View {
 
     private var texts: some View {
         VStack(alignment: .leading, spacing: 2) {
-            titleText
-                .foregroundStyle(isDimmed ? palette.textSecondary.color : palette.textPrimary.color)
+            if isBeta {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        title
+                        KitBetaMark()
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        title
+                        KitBetaMark()
+                    }
+                }
+            } else {
+                title
+            }
             if let subtitleText {
                 subtitleText
-                    .font(.subheadline)
+                    .kitType(.detail)
                     .foregroundStyle(palette.textSecondary.color)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var title: some View {
+        titleText
+            .foregroundStyle(isDimmed ? palette.textSecondary.color : palette.textPrimary.color)
     }
 }
 
@@ -162,9 +186,10 @@ extension KitRow where Trailing == EmptyView {
         glyph: KitRowGlyph? = nil,
         title: LocalizedStringResource,
         subtitle: LocalizedStringResource? = nil,
+        isBeta: Bool = false,
         action: (() -> Void)? = nil
     ) {
-        self.init(glyph: glyph, title: title, subtitle: subtitle, action: action) {
+        self.init(glyph: glyph, title: title, subtitle: subtitle, isBeta: isBeta, action: action) {
             EmptyView()
         }
     }

@@ -5,6 +5,7 @@ Date: 2026-12-28
 Ticket: none
 Supersedes: none
 Amends: 0022
+Amended by: 0037
 
 ## Context
 
@@ -31,6 +32,8 @@ After the start, Vetro listens again after each step. "Stop", the shortcut, Esca
 ### D4. An approval comes from a hand
 
 A voice, a model, a screen and a skill never approve. At first, each step needs its own approval, also in a plan with app and window steps only. An approval needs a click or a key of this Mac, 0.7 seconds after the card changed. The Host refuses an event that another program sent. With VoiceOver or Switch Control on, the press of that service counts.
+
+> Amended 2027-01-01: A click or a key counts for 2 seconds (`DesktopHand.eventLife`). Before, a program could press a button after the last real click of a person, and the Host took that click for its own. In these 2 seconds, a program that macOS permits to control the Mac can still do it. Vetro accepts this, because that program can also click in each other app. With VoiceOver or Switch Control on, Vetro does not look at the sender of an event that is older than 2 seconds, because a permitted program can press a button with no event at all.
 
 ### D5. A halt comes first
 
@@ -79,6 +82,8 @@ A plan of a model waits for one choice of the person. A control that a model sug
 
 The setting does not reach a request from a phone or from a connected tool. Those keep one approval for each step. Each request keeps its origin. When a different program or an unknown source started it, each step waits, also after a later click of the person.
 
+> Amended 2026-12-31: Words of a phone always wait for a hand on the Mac, also with this choice (ADR 0037 D5). Vetro reads no answer aloud while a phone is the microphone.
+
 ### D10. The names in the front window can help speech recognition
 
 A switch lets Vetro give the names of native controls to the speech engine while the microphone is on. It starts off. Vetro never uses names from a web page, because a page can then change what Vetro hears.
@@ -86,6 +91,10 @@ A switch lets Vetro give the names of native controls to the speech engine while
 > Amended 2026-12-29: The Host keeps the microphone live during spoken replies and drops echoed text. Stop words or a fresh request stop speech at once and give no approval. Under D9, reversible tab, history, zoom, scroll-magnitude and Finder directory commands run without a click. Close Tab, Close Window, Cut, Paste, Delete and Quit always wait for a hand. Hardware input, focused-window drift or double Escape within one second stops active multi-step voice work. Reversible Host steps stay in a session undo ledger in memory and clear on lock, Secure Input, Session start or a closed bar.
 
 > Amended 2026-12-30: The Host freezes pointer or Finder selection targets when a request starts and caches Accessibility scans off the main thread for up to 1.5 seconds. Input or window drift clears the cache at once. Demonstration recording builds code-free Skills with named slots and digest checks while skipping protected apps and password fields. Optional on-device speaker checks save compact voice features in the Data Protection Keychain, discard raw audio and gate D9 unasked steps only. Three-line phrase calibration saves safe command aliases without saving audio. Encrypted Client voice requests travel over `Noise_IKpsk2`, keep per-step Approvals and never approve a step by voice. Optional speech and command model backends select only from the D8 allowlist and require two passes in reversed order to match.
+
+> Amended 2026-12-31: Return also approves, but only while the Ask bar is the key window and no text field has the focus. One press approves one card, the 0.7 seconds of D4 stay, and a held key approves nothing. ⌃⇧↩ stays the key from each other app. The button shows the 0.7 seconds and the key that works. The last finished row offers Undo, and a click on it counts as a hand and opens a review.
+
+> Amended 2026-12-31: The end of a talk after D3 says why. A microphone with no signal ends after 15 seconds. After a download or an interruption, Vetro never opens the microphone by itself. A protected app in front closes it at once. The calibration line of 30 December ends at a lock and after 10 seconds.
 
 ## Domain and effects
 

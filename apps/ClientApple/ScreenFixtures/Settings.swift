@@ -1,22 +1,27 @@
 #if DEBUG
     import CoreProtocol
+    import NetworkAdapters
     import SwiftUI
     import TransportCore
 
     enum SettingsFixture: View {
         case root
         case deviceGroups
-        case general
+        case alerts
+        case alertsOn
+        case help
         case start
+        case startScreen
         case keyboardTrackpad
-        case security
+        case privacy
+        case privacyCustom
         case plan
         case diagnostics
         case about
         case notices
 
         var body: some View {
-            SettingsFixtureScreen(fixture: self)
+            MadeOnce { SettingsFixtureScreen(fixture: self) }
         }
     }
 
@@ -37,7 +42,7 @@
                 store: store,
                 initialDestination: destination,
                 initialShowingThirdPartyNotices: fixture == .notices,
-                aboutContent: AboutSettingsContent(version: "1.0", build: "28", buildMode: "Ready")
+                aboutContent: AboutSettingsContent(version: "1.0", build: "28")
             )
             .defaultAppStorage(appearanceDefaults)
             .task {
@@ -55,10 +60,12 @@
             switch fixture {
             case .root: nil
             case .deviceGroups: .deviceGroups
-            case .general: .general
+            case .alerts, .alertsOn: .alerts
+            case .help: .help
             case .start: .start
+            case .startScreen: .startScreen
             case .keyboardTrackpad: .keyboardTrackpad
-            case .security: .security
+            case .privacy, .privacyCustom: .privacy
             case .plan: .plan
             case .diagnostics: .diagnostics
             case .about, .notices: .about
@@ -103,8 +110,8 @@
                 authPort: FixedBiometryFixturePort(biometry: .faceID),
                 preferences: preferences
             )
-            if fixture == .security || fixture == .root {
-                lockController.enableLock()
+            if fixture == .privacyCustom {
+                lockController.saveLockEnabled(true)
             }
             let mode: EntitlementMode = fixture == .plan || fixture == .root ? .storeKitManaged : .selfBuilt
             let store = WorkspaceStore(
@@ -126,6 +133,13 @@
             store.deviceGroups = [("home", "Home"), ("work", "Work"), ("servers", "Servers")].map {
                 DeviceGroup(id: $0.0, name: $0.1, createdAtUnixSeconds: 1_796_558_400)
             }
+            store.alerts = ClientAlerts(receiver: FixtureAlertReceiver(), preferences: preferences)
+            if fixture == .alertsOn {
+                store.alerts.turn(true)
+            }
+            if fixture == .privacyCustom {
+                store.privacy.cover = .plain
+            }
             if fixture == .diagnostics {
                 let display = DisplayDescriptor(
                     id: 1,
@@ -141,8 +155,19 @@
         }
     }
 
+    struct FixtureAlertReceiver: ApprovalAlertReceiving {
+        let route = AlertRoute.ready
+
+        func turnOn(addresses _: [Data]) async -> AlertPermission {
+            .allowed
+        }
+
+        func turnOff() async {}
+    }
+
     struct FixedBiometryFixturePort: BiometricAuthPort {
         let biometry: LAContextBiometryType
+        var outcome = BiometricAuthOutcome.authenticated
 
         func biometryType() -> LAContextBiometryType {
             biometry
@@ -153,7 +178,7 @@
         }
 
         func authenticate(reason _: String) async -> BiometricAuthOutcome {
-            .authenticated
+            outcome
         }
     }
 #endif

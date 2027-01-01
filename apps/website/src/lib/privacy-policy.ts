@@ -15,7 +15,7 @@ export const privacyPolicy = {
   documentTitle: "Privacy policy | Vetro for Mac",
   description:
     "How Vetro handles remote sessions, voice, model downloads, iCloud alerts, purchases and release emails. Learn what stays on your devices and how to remove it.",
-  updated: "2026-12-31",
+  updated: "2027-01-01",
   lead:
     "Comonad Limited makes Vetro (for iPhone and iPad) and Vetro for Mac. Vetro uses no Vetro account, runs no Comonad relay servers, and includes no analytics, ads, or tracking code of our own.",
   sections: [
@@ -43,7 +43,7 @@ export const privacyPolicy = {
         ],
         [
           text(
-            "Pairing keys, paired Mac records, and app preferences stay on your iPhone, iPad, and Mac. When you use the microphone key of Vetro, voice dictation transcription runs on your device.",
+            "Pairing keys, paired Mac records, and app preferences stay on your iPhone, iPad, and Mac. When you use the microphone of Vetro, to dictate or to ask your Mac for a step, your iPhone or iPad turns your speech into text. Only the text goes to your Mac.",
           ),
         ],
         [
@@ -127,7 +127,7 @@ export const privacyPolicy = {
         ],
         [
           text(
-            "On-device dictation language models: with the microphone key of Vetro, dictation transcription stays on your iPhone or iPad. If the speech model for a language is not yet installed, iOS downloads it from Apple after you agree. The microphone on the iPhone or iPad keyboard is Apple dictation. It follows your Apple settings and the Apple privacy policy.",
+            "On-device dictation language models: with the microphone of Vetro, for dictation and for Ask, your speech stays on your iPhone or iPad. If the speech model for a language is not yet installed, iOS downloads it from Apple after you agree. The microphone on the iPhone or iPad keyboard is Apple dictation. It follows your Apple settings and the Apple privacy policy.",
           ),
         ],
         [
@@ -191,7 +191,32 @@ export const privacyPolicy = {
       paragraphs: [
         [
           text(
-            "Some providers may process data outside the UK, including in the United States and the EU: Resend (email and contact list), Vercel (website hosting), Cloudflare (Turnstile and our DNS/CDN), Plausible (analytics) and GitHub (downloads and updates). Where data goes to a country without UK adequacy regulations, we rely on safeguards recognised under UK GDPR, such as the UK International Data Transfer Agreement, the UK Addendum to the EU standard contractual clauses, or the UK–US data bridge where the provider is certified. You can ask us for details.",
+            "Resend (email and waiting list): Resend stores this data in the United States. We rely on the EU standard contractual clauses with the UK Addendum, and Resend also participates in the UK Extension to the EU-U.S. Data Privacy Framework.",
+          ),
+        ],
+        [
+          text(
+            "Vercel (website hosting and update feed): Vercel primarily processes data in the United States and may also process it in other countries. We rely on the EU standard contractual clauses with the UK Addendum. Vercel also participates in the EU-U.S. Data Privacy Framework, including for data from the UK.",
+          ),
+        ],
+        [
+          text(
+            "Cloudflare (Turnstile and DNS): Cloudflare operates a global network and may process data in the United States and other countries. We rely on the UK Extension to the EU-U.S. Data Privacy Framework and on the EU standard contractual clauses with the UK Addendum.",
+          ),
+        ],
+        [
+          text(
+            "Plausible (website analytics): Plausible is based in Estonia and processes and stores visitor data in the European Union, on servers in Falkenstein, Germany. Transfers to the EU and the rest of the European Economic Area are covered by the UK's adequacy regulations.",
+          ),
+        ],
+        [
+          text(
+            "GitHub (downloads and updates): When you download Vetro or an update, you connect directly to GitHub, which may process your IP address and related request data in the United States and other countries. GitHub relies on the UK Extension to the EU-U.S. Data Privacy Framework and on the EU standard contractual clauses.",
+          ),
+        ],
+        [
+          text(
+            "You can ask us for a copy of, or information about, these safeguards by emailing security@comonad.co.uk.",
           ),
         ],
       ],
@@ -240,7 +265,7 @@ export const privacyPolicy = {
       bullets: [
         [
           text(
-            "Before deleting Vetro, turn off Alerts From Your Macs in Settings → Security on your iPhone or iPad. On your Mac, turn off Alert My Phone in Settings → Approvals. Leave both apps open with iCloud available so they can finish cleanup.",
+            "Before deleting Vetro, turn off Alerts From Your Macs in Settings → Privacy on your iPhone or iPad. On your Mac, turn off Alert My Phone in Settings → Approvals. Leave both apps open with iCloud available so they can finish cleanup.",
           ),
         ],
         [

@@ -147,7 +147,7 @@ struct HostThirdPartyNoticesSheet: View {
             .padding(.vertical, 6)
             .background(
                 isSelected ? palette.card.color : .clear,
-                in: .rect(cornerRadius: 8, style: .continuous)
+                in: .rect(cornerRadius: KitRadius.inner, style: .continuous)
             )
             .contentShape(.rect)
         }

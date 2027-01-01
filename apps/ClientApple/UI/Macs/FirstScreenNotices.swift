@@ -3,10 +3,11 @@ import SwiftUI
 struct FirstScreenNotices: View {
     let store: WorkspaceStore
     var mac: PairedHostRecord?
+    var macsInList: [PairedHostRecord]?
     var showsReconnection = true
 
     var body: some View {
-        let notices = store.notices(onPageOf: mac)
+        let notices = macsInList.map { store.noticesAboveTheList(of: $0) } ?? store.notices(onPageOf: mac)
         ForEach(notices, id: \.self) { notice in
             if notice != .reconnection || showsReconnection { card(of: notice) }
         }
@@ -32,8 +33,18 @@ struct FirstScreenNotices: View {
                 let isBesideConnect = mac != nil && mac?.publicKeyHex == ended.hostPublicKeyHex
                 SessionEndCardView(store: store, ended: ended, isBesideConnect: isBesideConnect)
             }
+        case .planWait, .localNetworkOff, .problem, .unfinishedFile, .returnToMac:
+            deviceCard(of: notice)
+        }
+    }
+
+    @ViewBuilder
+    private func deviceCard(of notice: FirstScreenNotice) -> some View {
+        switch notice {
         case .planWait:
             PlanWaitCard(store: store)
+        case .localNetworkOff:
+            LocalNetworkOffCard()
         case .problem:
             problemCard
         case .unfinishedFile:
@@ -46,6 +57,8 @@ struct FirstScreenNotices: View {
                     }
                 }
             }
+        case .waking, .connecting, .reconnection, .ended:
+            EmptyView()
         }
     }
 
@@ -56,7 +69,13 @@ struct FirstScreenNotices: View {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
                     title: errorMessage
-                )
+                ) {
+                    CardCloseButton.space
+                }
+                .overlay(alignment: .topTrailing) {
+                    CardCloseButton(action: store.dismissProblem)
+                        .accessibilityIdentifier("lobby.problem.close")
+                }
             }
         }
     }
@@ -79,7 +98,7 @@ struct FirstScreenNotices: View {
             KitRow(title: title) {
                 ProgressView()
             }
-            KitActionRow(title: "Cancel", role: .destructive, action: onCancel)
+            KitActionRow(title: "Cancel", role: .refusal, action: onCancel)
         }
     }
 }

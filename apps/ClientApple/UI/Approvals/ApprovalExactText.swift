@@ -26,7 +26,7 @@ struct ApprovalExactText: View {
                 ForEach(command) { ApprovalExactLine(line: $0) }
             }
             .padding(12)
-            .background(palette.card.color, in: .rect(cornerRadius: 12, style: .continuous))
+            .background(palette.card.color, in: .rect(cornerRadius: KitRadius.inner, style: .continuous))
             .accessibilityElement(children: .contain)
             .accessibilityLabel(folder == nil ? Text("Text to type") : Text("Command to run"))
             .accessibilityIdentifier("approval.command")

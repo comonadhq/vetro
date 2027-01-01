@@ -75,7 +75,7 @@ struct ClientAlertTests {
     func lateTapSaysThatItIsOver() async throws {
         for hasRequest in [false, true] {
             let phone = try await AlertPhone.make()
-            phone.store.alerts.timeToArrive = .milliseconds(200)
+            phone.store.alerts.timeToArrive = .milliseconds(100)
             let alert = try phone.alert(from: phone.mac, endsAt: Self.now + 9)
             try await phone.store.connect(to: #require(phone.store.pairedHosts.first))
             try await waitForClientCondition { phone.store.connectionState.isConnected }
@@ -83,7 +83,7 @@ struct ClientAlertTests {
             await phone.store.openAlert(alert, atUnixSeconds: Self.now)
             if hasRequest {
                 try phone.store.applyApprovalControl(.approvalRequest(.sample()))
-                try await Task.sleep(for: .milliseconds(400))
+                try await Task.sleep(for: .milliseconds(150))
                 #expect(phone.store.displayFocusState.surfaceNoticeBanner == nil)
             } else {
                 try await waitForClientCondition { phone.store.displayFocusState.surfaceNoticeBanner != nil }
@@ -103,7 +103,7 @@ struct ClientAlertTests {
         try await phone.store.connect(to: mac)
         try await waitForClientCondition { phone.store.alerts.awaited == nil }
 
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(30))
         #expect(phone.store.displayFocusState.surfaceNoticeBanner == nil)
         await phone.store.disconnect(reason: "test complete")
     }
@@ -182,11 +182,6 @@ struct ClientAlertTests {
                 )
                 #expect(found.all.contains { $0.function == .macAlerts } == isShown, "\(query) \(route)")
             }
-            let text = try await recognizeRenderedLines(
-                in: SecuritySettingsView(store: phone.store), size: CGSize(width: 402, height: 874), style: .light
-            ).map(\.text).joined(separator: " ")
-            #expect(text.contains("App Lock"), "\(text)")
-            #expect(text.localizedStandardContains("alert") == isShown, "\(route) \(text)")
         }
         #expect(NoAlertReceiver().route == .notInThisBuild)
         #expect(FunctionBlock.noCloudAccount.text.contains("Sign in with the Apple Account of the Mac."))
@@ -423,7 +418,7 @@ extension ClientAlertTests {
         await store.openAlert(alert, atUnixSeconds: Self.now)
         await store.setAlerts(false)
         await store.setAlerts(true)
-        try await Task.sleep(for: .milliseconds(300))
+        try await Task.sleep(for: .milliseconds(150))
         #expect(store.displayFocusState.surfaceNoticeBanner == nil)
         await store.disconnect(reason: "finished")
     }

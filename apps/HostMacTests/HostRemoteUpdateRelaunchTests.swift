@@ -437,6 +437,7 @@ private extension HostRemoteUpdateRelaunchTests {
             enableBonjour: false,
             peerStore: ids.peerStore,
             captureSource: StubDisplayCaptureSource(displays: [display]),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),

@@ -131,7 +131,13 @@ struct ShortRequestDialer<Reply: Sendable>: Sendable {
         case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
             return await sendOnCloudflareRoute(route, attempt: attempt)
         case let .tailnet(tailnetRoute):
-            guard let endpoint = await tailnetDialEndpoint(tailnetRoute) else {
+            let path: QuicDialEndpoint?
+            do {
+                path = try await runWithDeadline(deadline) { await tailnetDialEndpoint(tailnetRoute) }
+            } catch {
+                return .failure(error == .requestTimedOut ? .timedOut : .cancelled)
+            }
+            guard let endpoint = path else {
                 return .failure(.noTailnetEndpoint)
             }
             return await sendOnQUICRoute(route, endpoint: endpoint, attempt: attempt, deadline: deadline)

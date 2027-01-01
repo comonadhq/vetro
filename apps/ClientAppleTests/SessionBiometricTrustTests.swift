@@ -79,14 +79,14 @@ struct SessionBiometricTrustTests {
         try await enableSystemPasswordFill(on: fixture)
         try await completePasswordFill(on: fixture, nonceByte: 0x41)
         #expect(tokenStore.verifyCount == 0)
-        #expect(!store.faceIDLockController.isLocked && !store.faceIDLockController.isPrivacyBlanked)
+        #expect(!store.faceIDLockController.isLocked)
 
         let promptApproval = try MacPromptApproval(
             prompt: .permission,
             title: "Camera Access",
             message: "Allow camera?",
             allowLabel: "Allow",
-            denyLabel: "Don't Allow"
+            denyLabel: "Don’t Allow"
         )
         let request = try ApprovalRequest(
             id: UUID(),
@@ -162,7 +162,7 @@ struct SessionBiometricTrustTests {
 
             _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [window])
             responder.syncFirstResponder(shouldCaptureFocus: false, mode: store.keyboardResponderMode)
-            #expect(!store.faceIDLockController.isLocked && !store.faceIDLockController.isPrivacyBlanked)
+            #expect(!store.faceIDLockController.isLocked)
             #expect(!store.privacyCoverCoordinator.hasInstalledCover && field.isFirstResponder)
 
             field.text = "AutoFilled-1Pass!"
@@ -209,7 +209,7 @@ struct SessionBiometricTrustTests {
                 title: "Screen Recording",
                 message: "Allow app?",
                 allowLabel: "Allow",
-                denyLabel: "Don't Allow"
+                denyLabel: "Don’t Allow"
             ))
         )
         store.applyApprovalControl(.approvalRequest(promptRequest))
@@ -272,28 +272,12 @@ extension SessionBiometricTrustTests {
         #expect(tokenStore.verifyCount == 0)
     }
 
-    @Test("Ask biometric check keeps screen clear while inactive and background clears Ask freshness")
-    func askBiometricOverlayAndFreshnessBoundary() async throws {
+    @Test("Ask biometric check keeps screen clear while inactive")
+    func askBiometricOverlay() async throws {
         let tokenStore = InMemoryPairingBiometricTokenStore()
         let fixture = try await makeConnectedStore(tokenStore: tokenStore)
         let store = fixture.store
         defer { Task { await store.disconnect(reason: "test complete") } }
-
-        store.grantForegroundBiometricTrust()
-        store.startAsk("press Save")
-        try await waitForCondition { store.ask.id != nil && store.ask.checkTask == nil }
-        #expect(store.ask.checkedAt == nil)
-
-        let step = try AskStep(app: "Notes", target: .sample("Save"), action: .press, isFoundByAI: false)
-        let stepRequest = try ApprovalRequest.sample(subject: .askStep(step))
-        #expect(!store.isAskCheckFresh(for: stepRequest))
-
-        store.ask.checkedAt = .now
-        #expect(store.isAskCheckFresh(for: stepRequest))
-        await store.handleScenePhaseChange(.background)
-        #expect(store.ask.checkedAt == nil)
-        #expect(!store.isAskCheckFresh(for: stepRequest))
-        await store.handleScenePhaseChange(.active)
 
         store.ask.isCheckingPerson = true
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
@@ -321,7 +305,7 @@ extension SessionBiometricTrustTests {
                 title: "Screen Recording",
                 message: "Terminal wants to record your screen.",
                 allowLabel: "Allow",
-                denyLabel: "Don't Allow"
+                denyLabel: "Don’t Allow"
             ))
         )
         store.applyApprovalControl(.approvalRequest(request))
@@ -336,7 +320,7 @@ extension SessionBiometricTrustTests {
         #expect(text.contains("Screen Recording"), "\(text)")
         #expect(text.contains("Details"), "\(text)")
         #expect(text.contains("Allow"), "\(text)")
-        #expect(text.contains("Don't Allow"), "\(text)")
+        #expect(text.contains("Don’t Allow"), "\(text)")
     }
 }
 

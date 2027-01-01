@@ -97,7 +97,8 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 | HEARTBEAT-1 | `heartbeat-times` | `Tests/NetworkAdaptersTests/DualWebSocketTeardownAndHeartbeatTests.swift` | "Peer pings before the interval or with the outstanding tag move no ping or expiry" |
 | RELAY-PERF-1 | `relay-perf-budget` | `.github/workflows/relay-perf.yml` | "Run the relay p50 and loss budget test" |
 | HOST-DEFAULTS-1 | `host-test-defaults` | `apps/HostMacTests/VetroHostSmokeTests.swift` | "Test-host bootstrap uses no Keychain, no Tailnet Node and no stored sign-in" |
-| HOST-KEYCHAIN-1 | `host-tests-no-system-keychain` | `apps/HostMacTests/HostDefaultsCleanupTests.swift` | "Zero HostMacTests source files touch system Keychain by default" |
+| HOST-KEYCHAIN-1 | `host-tests-no-system-keychain` | `apps/HostMacTests/HostKeychainUnderTestsTests.swift` | "No store of the Host reaches the system Keychain under tests" |
+| HOST-KEYCHAIN-1 | `host-keychain-adapter` | `apps/HostMacTests/HostKeychainUnderTestsTests.swift` | "Only the guarded adapter calls the Keychain of macOS, one time for each call" |
 
 The FAILOVER-WAIT-1 controls run the wait helper in the failover flows. No control fails when the helper gets a fixed deadline back, because such a control must wait past that deadline.
 

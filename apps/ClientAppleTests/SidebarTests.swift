@@ -36,6 +36,29 @@ struct SidebarTests {
         #expect(store.firstScreen.chosenMac == nil)
     }
 
+    @Test("A Mac in Help shows on the page behind, and opens no second page [control:ipad-help-mac]")
+    func helpShowsTheMacOnItsPage() async throws {
+        let phone = try await SessionPhone.start(reconnects: true)
+        let store = phone.store
+        store.open(.macDetails(phone.laptop))
+        #expect(store.openPage == .macDetails(phone.laptop))
+        store.openPage = nil
+
+        store.firstScreen.hasSidebar = true
+        store.open(.macDetails(phone.studio))
+        #expect(store.openPage == nil)
+        #expect(store.shownMac?.hostName == "Studio Mac")
+
+        try await store.connect(to: phone.studio)
+        try await phone.wait("the Session") { store.connectionState.isConnected }
+        phone.shelf.holdNext()
+        await phone.shelf.last?.simulateDrop()
+        try await phone.wait("the held page") { store.sessionPage == .held }
+        store.open(.macDetails(phone.studio))
+        #expect(store.openPage == .macDetails(phone.studio))
+        await phone.stop()
+    }
+
     @Test("A connection selects its Mac, and its problem stays with it [control:ipad-problem-place]")
     func problemStaysWithItsMac() async throws {
         let phone = try await SessionPhone.start()
@@ -104,7 +127,7 @@ struct SidebarTests {
         #expect(!store.hasNoticeOnAnotherPage(phone.laptop))
         store.cancelFailover()
 
-        store.lastErrorMessage = "This device could not remove the Mac. Unlock this device, then try again."
+        store.lastErrorMessage = "This device couldn’t remove the Mac. Unlock this device, then try again."
         #expect(store.notices(onPageOf: phone.studio) == [.problem])
         #expect(store.notices(onPageOf: phone.laptop) == [.problem])
     }
@@ -261,82 +284,36 @@ struct SidebarTests {
         #expect(phone.store.firstScreen.icons.isEmpty)
         #expect(MacDeviceKind.resolve(for: phone.laptop) == .laptop)
     }
-
-    @Test("The page of a Mac keeps its words whole in a narrow column [control:ipad-page-words]", arguments: [
-        (DynamicTypeSize.large, CGSize(width: 424, height: 1100), false),
-        (.large, CGSize(width: 424, height: 1100), true),
-        (.large, CGSize(width: 1000, height: 1000), false),
-        (.accessibility5, CGSize(width: 364, height: 1700), false),
-        (.accessibility5, CGSize(width: 303, height: 1700), false)
-    ])
-    func pageKeepsItsWords(textSize: DynamicTypeSize, size: CGSize, needsCloudflare: Bool) async throws {
-        let phone = try await SessionPhone.start()
-        let mac = SessionPhone.mac("MacBook Pro", key: "c", endpoint: "cf://studio.example.com")
-        let sheet = try phone.window(501, "Trip Plan", app: "Google Chrome", revision: 1)
-        phone.store.firstScreen.windows[mac.publicKeyHex] = RecentWindows(
-            all: [RecentWindow(sheet)],
-            frontApp: nil,
-            atUnixSeconds: phone.clock.now
-        )
-        phone.store.restoreMacFacts()
-        if needsCloudflare {
-            phone.store.firstScreen.missedChecks[mac.publicKeyHex] = MissedMacChecks(
-                count: 1,
-                reason: .needsSignIn,
-                atUnixSeconds: phone.clock.now
-            )
-        }
-        phone.store.wakeEntitlementStatusProvider = { .missing }
-        let page = MacPageView(
-            store: phone.store,
-            host: mac,
-            isTyping: false,
-            onOpen: { _ in },
-            onOpenTailnetSignIn: { _ in }
-        ).environment(\.dynamicTypeSize, textSize)
-
-        let words = try await recognizeRenderedLines(in: page, size: size, style: .light)
-            .flatMap { $0.text.split(separator: " ").map(String.init) }
-
-        for word in ["MacBook", "Trip", "Plan", "Google", "Chrome"] + (size.width > 424 ? ["time."] : []) {
-            #expect(words.contains(word), "\(word) in \(words)")
-        }
-        #expect(words.contains("Connect") == !needsCloudflare, "\(words)")
-    }
 }
 
 @MainActor
 @Suite("Mac navigation on both phone screens", .serialized)
 struct MacNavigationTests {
-    @Test("Navigation stays clear of the fold and follows the chosen hand")
+    @Test("The list has the left half beside a fold, and the lower part of a flat one [control:ipad-list-fold]")
     func navigationClearsTheFold() throws {
-        func layout(_ size: CGSize, crease: CGRect? = nil, left: Bool = false) -> MacNavigation? {
+        func layout(_ size: CGSize, crease: CGRect? = nil) -> MacNavigation? {
             MacNavigation(
                 size: size,
                 bottomInset: 0,
                 division: crease.map { FoldDivisionRegion(frame: $0, isActive: true) },
                 isPad: false,
                 isRegular: true,
-                largeText: false,
-                leftHanded: left
+                largeText: false
             )
         }
         #expect(layout(CGSize(width: 678, height: 466)) == nil)
         #expect(layout(CGSize(width: 874, height: 402)) == nil)
         let open = CGSize(width: 951, height: 669)
         let fold = CGRect(x: 450, y: 0, width: 21, height: 669)
-        let right = try #require(layout(open, crease: fold))
-        let left = try #require(layout(open, crease: fold, left: true))
-        #expect(!right.isLeading)
-        #expect(left.isLeading)
-        #expect(right.width == 474)
-        #expect(left.width == 444)
-        #expect(right.gap == 33)
+        let beside = try #require(layout(open, crease: fold))
+        #expect(beside.width == 444)
+        #expect(beside.height == nil)
+        #expect(beside.gap == 33)
         let across = CGRect(x: 0, y: 465, width: 669, height: 21)
         let lower = try #require(layout(CGSize(width: 669, height: 951), crease: across))
         #expect(lower.height == 459)
+        #expect(lower.width == nil)
         #expect(lower.gap == 33)
-        #expect(!lower.isLeading)
     }
 
     @Test("An open phone shows the selected Mac beside navigation and the cover keeps the selection")

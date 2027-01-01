@@ -38,7 +38,7 @@ struct JobStripView: View {
         .frame(maxWidth: 560)
         .glassEffect(
             .regular.tint(palette.barButton.color),
-            in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous)
+            in: .rect(cornerRadius: KitRadius.outer, style: .continuous)
         )
         .contentShape(.rect)
         .onTapGesture {}
@@ -100,7 +100,7 @@ private struct ProgressRing: View {
                 .stroke(KitTint.blue.color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: share)
+        .animation(KitMotion.settle.animation(reduceMotion: reduceMotion), value: share)
         .accessibilityHidden(true)
     }
 }

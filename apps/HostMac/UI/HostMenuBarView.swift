@@ -18,16 +18,26 @@ struct HostMenuBarView: View {
                 gestureShortcutWarningBanner
             }
             PairingApprovalCard(approvals: controller.pendingPairingApprovals, controller: controller)
-            sessionCard
-            Button {
-                controller.ask.services.panel.show(controller)
-            } label: {
-                Label("Ask Vetro on This Mac", systemImage: "sparkle.magnifyingglass")
+            if controller.ask.services.isListening {
+                listeningCard
             }
-            .buttonStyle(.kit())
-            .accessibilityIdentifier("host.desktopAsk")
+            if showsControls {
+                sessionCard
+            }
+            if showsControls || controller.ask.isOn {
+                Button {
+                    controller.ask.services.panel.show(controller)
+                } label: {
+                    HStack(spacing: 6) {
+                        Label("Ask Vetro on This Mac", systemImage: "sparkle.magnifyingglass")
+                        KitBetaMark()
+                    }
+                }
+                .buttonStyle(.kit())
+                .accessibilityIdentifier("host.desktopAsk")
+            }
             if controller.ask.isOn, controller.ask.services.assistant.updates.available != nil {
-                Button { openSettings(HostSettingsRoute(.screenSteps)) } label: {
+                Button { openSettings(HostSettingsRoute(.askAdvanced)) } label: {
                     Label("Model Update Available", systemImage: "arrow.down.circle.fill")
                 }.buttonStyle(.kit())
             }
@@ -39,6 +49,18 @@ struct HostMenuBarView: View {
         .background(palette.canvas.color)
         .tint(KitTint.blue.color)
         .modifier(VetroOptics())
+        .task { await controller.checkScreenFromTheMenu() }
+    }
+
+    private var showsControls: Bool {
+        guard case .loaded(count: 0) = controller.shownDevices else {
+            return true
+        }
+        return controller.activeSessionID != nil
+    }
+
+    private var setupStep: HostSetupStep? {
+        controller.setupPage?.step
     }
 
     private var statusHeader: some View {
@@ -46,10 +68,13 @@ struct HostMenuBarView: View {
             HostConnectStatusView(
                 controller: controller,
                 lifecycleStore: lifecycleStore,
-                stepsOnThisScreen: [.pairDevice],
-                showsStatusEdge: true,
                 openRoute: openSettings
             )
+            if let setupStep, controller.connectStatus(needsLoginItemApproval: false).step == .continueSetup {
+                Text("Step \(setupStep.rawValue) of \(HostSetupStep.allCases.count). \(setupStep.title)")
+                    .font(.subheadline)
+                    .foregroundStyle(palette.textSecondary.color)
+            }
             if let errorMessage = controller.lastErrorMessage {
                 Text(errorMessage)
                     .font(.caption)
@@ -82,8 +107,24 @@ struct HostMenuBarView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 KitTint.caution.color.opacity(0.14),
-                in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous)
+                in: .rect(cornerRadius: KitRadius.outer, style: .continuous)
             )
+        }
+    }
+
+    private var listeningCard: some View {
+        let isOpen = controller.ask.services.hasOpenMicrophone
+        return KitCard {
+            KitRow(
+                glyph: KitRowGlyph(systemImage: "mic.fill", tint: isOpen ? .red : .blue),
+                title: isOpen ? "Vetro is listening" : "Vetro is about to listen",
+                subtitle: controller.ask.services.desktop.audioInput?.name
+            ) {
+                Button("Stop") { controller.ask.services.stopListening() }
+                    .buttonStyle(.kit())
+                    .accessibilityLabel("Stop listening")
+                    .accessibilityIdentifier("host.stopListening")
+            }
         }
     }
 
@@ -98,7 +139,7 @@ struct HostMenuBarView: View {
                 KitValueRow(title: "Connection", value: routeName)
             }
             if let app = controller.ask.services.link.front {
-                KitRow(title: "Local Tool · \(app.app.name)", subtitle: controller.ask.services.link.accessSummary) {
+                KitRow(title: "Assistant · \(app.app.name)", subtitle: controller.ask.services.link.accessSummary) {
                     Button("Disconnect") { controller.ask.services.link.disconnect() }
                         .buttonStyle(.kit())
                         .accessibilityIdentifier("desktopAsk.disconnect")
@@ -119,13 +160,20 @@ struct HostMenuBarView: View {
 
     private var actions: some View {
         HStack(spacing: 8) {
-            if controller.sharing.wish != .notSet {
+            if controller.sharing.setup.isOpen {
+                if controller.connectStatus(needsLoginItemApproval: false).step != .continueSetup {
+                    Button(HostConnectStep.continueSetup.title) {
+                        controller.sharing.setup.services.showWindow()
+                    }
+                    .buttonStyle(.kit())
+                }
+            } else if controller.shownDevices != .loaded(count: 0) {
                 Button {
                     openSettings(.pairDevice)
                 } label: {
                     Label("Pair Device", systemImage: "qrcode")
                 }
-                .buttonStyle(.kit(.prominent))
+                .buttonStyle(.kit())
             }
             Button {
                 openSettings(.remoteAccess)
@@ -145,6 +193,7 @@ struct HostMenuBarView: View {
             Button { showsNotifications.toggle() } label: {
                 NotificationsLabel(history: controller.history).labelStyle(.iconOnly)
             }
+            .buttonStyle(.kit())
             .accessibilityIdentifier("notifications.open")
             .popover(isPresented: $showsNotifications) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -154,7 +203,7 @@ struct HostMenuBarView: View {
                         ClearHistoryButton(history: controller.history)
                     }
                     .padding(.horizontal)
-                    NotificationList(history: controller.history)
+                    NotificationList(history: controller.history, names: deviceNames)
                 }
                 .padding(.vertical)
                 .frame(width: 320, height: 380)
@@ -164,6 +213,10 @@ struct HostMenuBarView: View {
             }
             .buttonStyle(.kit())
         }
+    }
+
+    private var deviceNames: [String: String] {
+        Dictionary(controller.pairedPeers.map { ($0.publicKeyHex, $0.name) }, uniquingKeysWith: { first, _ in first })
     }
 
     private func openSettings(_ route: HostSettingsRoute) {
@@ -177,9 +230,8 @@ private extension HostMenuBarView {
     var routeName: String {
         switch controller.activeTransportKind {
         case .localNetwork: "This network"
-        case .tailscaleDirect: "Tailscale"
-        case .cloudflareNamedTunnel: "Cloudflare"
-        case .cloudflareQuickTunnel: "Quick Tunnel"
+        case .tailscaleDirect: String(localized: MacWay.tailscale.name)
+        case .cloudflareNamedTunnel, .cloudflareQuickTunnel: String(localized: MacWay.cloudflare.name)
         }
     }
 }

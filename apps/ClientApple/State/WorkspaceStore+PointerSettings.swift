@@ -50,6 +50,9 @@ extension WorkspaceStore {
     }
 
     func openSpeedCard() {
+        if screenSetup.hasGamepad {
+            endGamepad()
+        }
         screenState.isSpeedCardOpen = true
     }
 

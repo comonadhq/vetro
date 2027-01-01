@@ -3,11 +3,12 @@ EXTENDS Naturals
 
 CONSTANT MaxNetworks
 
-VARIABLES phone, card, target, app, networks, startedBy, mac, notice, session, silentEnd
+VARIABLES phone, card, target, app, networks, startedBy, place, picture, mac, notice, session, silentEnd
 
-phoneVars == <<phone, card, target, app, networks, startedBy>>
+heldVars == <<place, picture>>
+phoneVars == <<phone, card, target, app, networks, startedBy, place, picture>>
 macVars == <<mac, notice, session, silentEnd>>
-vars == <<phone, card, target, app, networks, startedBy, mac, notice, session, silentEnd>>
+vars == <<phone, card, target, app, networks, startedBy, place, picture, mac, notice, session, silentEnd>>
 
 TypeOK ==
     /\ phone \in {"trying", "rest", "session"}
@@ -16,6 +17,8 @@ TypeOK ==
     /\ app \in {"front", "back"}
     /\ networks \in 0..MaxNetworks
     /\ startedBy \in {"loss", "card", "nothing"}
+    /\ place \in BOOLEAN
+    /\ picture \in BOOLEAN
     /\ mac \in {"awake", "asleep"}
     /\ notice \in BOOLEAN
     /\ session \in {"none", "open", "refused"}
@@ -28,6 +31,8 @@ Init ==
     /\ app = "front"
     /\ networks = 0
     /\ startedBy = "loss"
+    /\ place = TRUE
+    /\ picture = TRUE
     /\ mac = "awake"
     /\ notice = FALSE
     /\ session = "none"
@@ -38,42 +43,45 @@ GiveUp ==
     /\ phone' = "rest"
     /\ card' = TRUE
     /\ target' = (app = "front")
+    /\ place' = FALSE
+    /\ picture' = FALSE
     /\ UNCHANGED <<app, networks, startedBy, macVars>>
 
 Reconnect ==
     /\ phone = "trying"
     /\ phone' = "session"
     /\ target' = FALSE
-    /\ UNCHANGED <<card, app, networks, startedBy, macVars>>
+    /\ UNCHANGED <<card, app, networks, startedBy, heldVars, macVars>>
 
 CloseTheCard ==
     /\ card
     /\ app = "front"
     /\ card' = FALSE
     /\ target' = FALSE
-    /\ UNCHANGED <<phone, app, networks, startedBy, macVars>>
+    /\ UNCHANGED <<phone, app, networks, startedBy, heldVars, macVars>>
 
 ShowAnotherMessage ==
     /\ card
     /\ card' = FALSE
-    /\ UNCHANGED <<phone, target, app, networks, startedBy, macVars>>
+    /\ UNCHANGED <<phone, target, app, networks, startedBy, heldVars, macVars>>
 
 HearTheMacAnswer ==
     /\ card
     /\ card' = FALSE
     /\ target' = FALSE
-    /\ UNCHANGED <<phone, app, networks, startedBy, macVars>>
+    /\ UNCHANGED <<phone, app, networks, startedBy, heldVars, macVars>>
 
 LeaveTheApp ==
     /\ app = "front"
     /\ app' = "back"
     /\ target' = (target /\ phone = "trying")
-    /\ UNCHANGED <<phone, card, networks, startedBy, macVars>>
+    /\ picture' = FALSE
+    /\ UNCHANGED <<phone, card, networks, startedBy, place, macVars>>
 
 ReturnToTheApp ==
     /\ app = "back"
     /\ app' = "front"
-    /\ UNCHANGED <<phone, card, target, networks, startedBy, macVars>>
+    /\ UNCHANGED <<phone, card, target, networks, startedBy, heldVars, macVars>>
 
 ChangeTheNetwork ==
     /\ networks < MaxNetworks
@@ -87,7 +95,22 @@ ChangeTheNetwork ==
                /\ UNCHANGED target
           ELSE /\ target' = FALSE
                /\ UNCHANGED <<phone, startedBy, card>>
-    /\ UNCHANGED <<app, macVars>>
+    /\ UNCHANGED <<app, heldVars, macVars>>
+
+ShowMyMacs ==
+    /\ phone = "trying"
+    /\ place
+    /\ app = "front"
+    /\ place' = FALSE
+    /\ picture' = FALSE
+    /\ UNCHANGED <<phone, card, target, app, networks, startedBy, macVars>>
+
+ShowTheFirstPicture ==
+    /\ phone = "session"
+    /\ place
+    /\ place' = FALSE
+    /\ picture' = FALSE
+    /\ UNCHANGED <<phone, card, target, app, networks, startedBy, macVars>>
 
 HearTheSleepNotice ==
     /\ mac = "awake"
@@ -131,6 +154,8 @@ Next ==
     \/ LeaveTheApp
     \/ ReturnToTheApp
     \/ ChangeTheNetwork
+    \/ ShowMyMacs
+    \/ ShowTheFirstPicture
     \/ HearTheSleepNotice
     \/ TakeANewSession
     \/ FallAsleep
@@ -150,6 +175,14 @@ NothingWaitsInTheBackground == app = "back" /\ phone = "rest" => ~target
 ACardIsForAFailedTry == card => phone = "rest"
 
 NoSessionEndsWithNoReason == ~silentEnd
+
+APlaceIsForAReconnect == place => phone \in {"trying", "session"}
+
+APictureHasAPlace == picture => place
+
+NoHeldPictureInTheBackground == app = "back" => ~picture
+
+ACardEndsThePlace == card => ~place
 
 NewSessionsReturn == notice ~> ~notice
 

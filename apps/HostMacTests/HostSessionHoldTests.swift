@@ -132,7 +132,7 @@ struct HostSessionHoldTests {
                     return hold.releaseAllSessions()
                 }
             }
-            _ = finished.wait(timeout: .now() + 0.2)
+            _ = finished.wait(timeout: .now() + 0.05)
         }
 
         hold.acquire(for: sessionID)
@@ -167,6 +167,7 @@ struct HostSessionHoldTests {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             captureSource: StubDisplayCaptureSource(displays: [display]),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: accessibilityTrusted),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),

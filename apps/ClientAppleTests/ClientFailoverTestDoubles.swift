@@ -62,6 +62,7 @@ actor ScriptedFailoverTransport: ClientTransportSession {
         case succeed(welcomeHost: String, pauseWelcomeGate: FailoverStepGate? = nil)
         case succeedNoWelcome
         case fail(NetworkAdapterError)
+        case failAfter(FailoverStepGate, NetworkAdapterError)
         case hangConnect
         case pauseConnect(gate: FailoverStepGate, welcomeHost: String)
     }
@@ -201,6 +202,9 @@ actor ScriptedFailoverTransport: ClientTransportSession {
             return "123-456"
         case let .fail(error):
             throw error
+        case let .failAfter(gate, error):
+            await gate.enterAndWait()
+            throw error
         case .hangConnect:
             _ = try await waitUntilClosedOrFrame()
             throw .connectionClosed
@@ -254,7 +258,7 @@ func makeFailoverWelcomeFrame(hostName: String) throws(NetworkAdapterError) -> W
 func waitUntilFailoverCondition(condition: @MainActor () async -> Bool) async throws {
     while await !condition() {
         do {
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         } catch {
             Issue.record("The failover condition did not hold before the suite time limit cancelled the test")
             throw error

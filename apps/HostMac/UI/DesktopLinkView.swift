@@ -3,53 +3,62 @@ import AgentHook
 import AskEngine
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct DesktopLinkView: View {
     let mac: HostSessionController
     let close: () -> Void
     @State private var target: FrontApp?
     @State private var readOnly = true
-    @State private var copied: String?
     @State private var options = DesktopLink.Options()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Local Tool Access", systemImage: "link").font(.title3.bold())
+            Label(HostFunction.askAssistants.title, systemImage: "link").kitType(.question)
             if let target {
                 Text(
-                    "Connect one local MCP tool to \(target.app.name) for this session. "
-                        + "Switch apps or click the link icon to disconnect."
+                    "Connect one assistant to \(target.app.name). "
+                        + "Go to another app or click the link icon to disconnect."
                 )
-                Picker("Reported app", selection: $options.client) {
-                    Text("Any app").tag(DesktopClient?.none)
+                Picker("Assistant", selection: $options.client) {
+                    Text("Any assistant").tag(DesktopClient?.none)
                     ForEach(DesktopClient.allCases, id: \.self) { item in
                         Text(verbatim: item.rawValue).tag(Optional(item))
                     }
                 }
-                Text("Apps supply their own names and can share data with other services. Review each request.")
-                    .font(.callout).foregroundStyle(.secondary)
+                Text("An assistant supplies its own name and can share data with other services. Review each request.")
+                    .font(.callout).foregroundStyle(palette.textSecondary.color)
                 Picker("Disconnect after", selection: $options.minutes) {
                     Text("1 minute").tag(1)
                     Text("5 minutes").tag(5)
                     Text("10 minutes").tag(10)
                 }
-                Toggle("Allow window image requests", isOn: $options.images)
-                    .disabled(!mac.screenRecordingChecker.isScreenRecordingGranted())
-                if options.images {
-                    Text("Preview the image before you decide whether to share it.")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-                Toggle("Allow proposals for actions", isOn: Binding(
-                    get: { !readOnly }, set: { readOnly = !$0 }
-                ))
+                AskCheckbox(
+                    title: DesktopLink.Permission.images.rawValue,
+                    line: "The assistant can ask for a picture of this window, and you see it first.",
+                    isOn: $options.images
+                )
+                .disabled(!mac.screenRecordingChecker.isScreenRecordingGranted())
+                AskCheckbox(
+                    title: DesktopLink.Permission.actions.rawValue,
+                    line: "The assistant can propose steps in this app, and you click each one.",
+                    isOn: Binding(get: { !readOnly }, set: { readOnly = !$0 })
+                )
                 .disabled(
                     mac.ask.services.assistant.showOnly || mac.ask.services.preferences
                         .guideOnly(target.app.bundleID.value)
                 )
                 if !readOnly {
-                    Toggle("Open apps and HTTPS links", isOn: $options.destinations)
-                    Toggle("Draw inside a canvas", isOn: $options.drawing)
-                    Text("Every action needs your click. Changing apps ends the connection.")
-                        .font(.callout).foregroundStyle(.secondary)
+                    AskCheckbox(
+                        title: DesktopLink.Permission.destinations.rawValue,
+                        line: "A proposed step can open an app or a web page.",
+                        isOn: $options.destinations
+                    )
+                    AskCheckbox(
+                        title: DesktopLink.Permission.drawing.rawValue,
+                        line: "A proposed step can draw in a drawing area of this app.",
+                        isOn: $options.drawing
+                    )
                 }
                 Button("Connect to \(target.app.name)") {
                     mac.ask.services.link.connect(on: mac, to: target, readOnly: readOnly, options: options)
@@ -60,49 +69,15 @@ struct DesktopLinkView: View {
                 Text("Bring the app you want to share to the front.")
             }
             Divider()
-            configuration
+            Button("Set Up an Assistant…") {
+                close()
+                HostSettingsDoor.main.route = HostSettingsRoute(.askAssistants)
+                HostSettingsDoor.main.open()
+            }
+            .buttonStyle(.kit())
         }
         .frame(width: 348, alignment: .leading).padding(18)
         .onAppear { target = mac.ask.services.desktop.availableTarget(on: mac) }
-    }
-
-    private var configuration: some View {
-        let setup = DesktopToolSetup(bundle: Bundle.main.bundlePath)
-        return VStack(alignment: .leading, spacing: 6) {
-            Text("Set up an MCP app").font(.headline)
-            DesktopClientView(link: mac.ask.services.link, setup: setup)
-            HStack {
-                Button("Copy JSON") { copy(setup.configuration, confirmation: "Copied JSON") }
-                Button("Copy Command") { copy(setup.command, confirmation: "Copied command") }
-                if let copied { Text(verbatim: copied).font(.caption).foregroundStyle(.secondary) }
-            }
-        }
-    }
-
-    private func copy(_ value: String?, confirmation: String) {
-        guard let value else {
-            copied = "Unavailable"
-            return
-        }
-        let board = NSPasteboard.general
-        board.clearContents()
-        copied = board.setString(value, forType: .string) ? confirmation : "Copy failed"
-    }
-}
-
-struct DesktopToolSetup {
-    let bundle: String
-    var path: String { bundle + AgentHookSettings.helperPath }
-    var command: String { "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "' --mcp" }
-
-    var configuration: String? {
-        let server: [String: Any] = ["command": path, "args": ["--mcp"]]
-        let config = ["mcpServers": ["vetro": server]]
-        guard let data = try? JSONSerialization.data(
-            withJSONObject: config,
-            options: [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
-        ) else { return nil }
-        return String(data: data, encoding: .utf8)
     }
 }
 
@@ -111,9 +86,9 @@ struct DesktopShareView: View {
     let controls: [ScreenControl]
 
     var body: some View {
-        Text("Share these control names?").font(.title3.bold())
-        Text("A connected tool can send these names to another service. Each reference expires in 30 seconds.")
-            .foregroundStyle(.secondary)
+        Text("Share these control names?").kitType(.question)
+        Text("A connected assistant can send these names to another service. Each reference expires in 30 seconds.")
+            .foregroundStyle(palette.textSecondary.color)
         ForEach(controls) { control in
             Label { Text(verbatim: control.name) } icon: { Image(systemName: control.symbol) }
         }

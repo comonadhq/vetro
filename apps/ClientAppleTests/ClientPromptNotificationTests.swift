@@ -348,6 +348,7 @@ private extension ClientPromptNotificationTests {
         try await store.hostStore.saveHost(record)
         store.alerts = ClientAlerts(preferences: InMemoryClientPreferenceBackend())
         store.alerts.timeToArrive = .milliseconds(250)
+        store.privacy.cover = .strong
         await store.loadPairedHosts()
         store.markSurfaceLaunchHydratedAndDrainIfReady()
         return NotificationStoreEnv(
@@ -384,7 +385,7 @@ private extension ClientPromptNotificationTests {
         await transport.sentFrames.compactMap { frame -> InputEvent? in
             guard frame.channel == .input,
                   let input = try? SurfaceInput.decode(frame.payload),
-                  case .key(scancode: MacKeycodeMap.escape, isDown: _, modifiers: []) = input.event
+                  case .key(scancode: MacKeycodeMap.escape, isDown: _, modifiers: [], _) = input.event
             else {
                 return nil
             }

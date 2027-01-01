@@ -115,7 +115,7 @@ struct HostMacCursorTests {
 
         #expect(harness.controller.lastError?.area == .session)
         #expect(harness.controller.lastErrorMessage
-            == "This Mac could not change the pointer in the picture. Choose a display on the phone.")
+            == "This Mac couldn’t change the pointer in the picture. Choose a display on the phone.")
         #expect(harness.controller.isCaptureActive)
     }
 

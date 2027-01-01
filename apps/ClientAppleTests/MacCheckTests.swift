@@ -21,7 +21,7 @@ struct MacCheckTests {
         await store.checkMacs()
         #expect(await checks.all.sorted() == [Self.address("b"), Self.address("c")])
         #expect(store.macState(of: fresh) == .known(.locked, battery: nil))
-        #expect(store.macState(of: silent) == .missed(.noAnswer))
+        #expect(store.macState(of: silent) == .missed(.noAnswerHere))
         #expect(store.macState(of: answering) == .known(.awake, battery: nil))
 
         for wait in [30, 60, 120, 300, 300] as [Int64] {
@@ -77,7 +77,7 @@ struct MacCheckTests {
         #expect(await checks.all.count == 3)
         #expect(store.macState(of: locked) == .known(.locked, battery: battery))
         #expect(store.macState(of: asleep) == .known(.asleep, battery: nil))
-        #expect(store.macState(of: silent) == .missed(.noAnswer))
+        #expect(store.macState(of: silent) == .missed(.noAnswerHere))
     }
 
     @Test("A Mac nearby answers at its new address, and a phone with no network asks nobody [control:mac-check-route]")
@@ -114,7 +114,7 @@ struct MacCheckTests {
         await store.checkMacsAgain()
 
         #expect(await checks.all.first == "nearby A")
-        #expect(store.macState(of: mac) == .missed(.noAnswer))
+        #expect(store.macState(of: mac) == .missed(.noAnswerHere))
     }
 
     @Test("A reconnection stops the checks, and its end starts them again [control:mac-check-reconnect]")
@@ -202,7 +202,7 @@ struct MacCheckTests {
         )
     }
 
-    private static func nearby(_ mac: PairedHostRecord) -> DiscoveredLocalHost {
+    static func nearby(_ mac: PairedHostRecord) -> DiscoveredLocalHost {
         DiscoveredLocalHost(
             serviceName: "A",
             domain: "local.",
@@ -248,21 +248,29 @@ actor CheckedAddresses {
     private let answering: Set<String>
     private let nearbyAnswer: NetworkAdapterError?
     private var isSlow: Bool
+    private var held: Set<String>
     private(set) var all: [String] = []
 
-    init(answering: Set<String> = [], isSlow: Bool = false, nearbyAnswer: NetworkAdapterError? = nil) {
+    init(
+        answering: Set<String> = [],
+        isSlow: Bool = false,
+        held: Set<String> = [],
+        nearbyAnswer: NetworkAdapterError? = nil
+    ) {
         self.nearbyAnswer = nearbyAnswer
         self.answering = answering.union(["nearby A"])
         self.isSlow = isSlow
+        self.held = held
     }
 
     func finish() {
         isSlow = false
+        held = []
     }
 
     func check(_ address: String) async throws(NetworkAdapterError) -> Int {
         all.append(address)
-        while isSlow {
+        while isSlow || held.contains(address) {
             await Task.yield()
         }
         if let nearbyAnswer, address == "nearby A" {

@@ -67,7 +67,7 @@ extension PlanDetails {
     }
 
     func pageLine(_ style: PlanDateStyle) -> LocalizedStringResource {
-        [.none, .unanswered].contains(self) ? PersonalUpgradeCopy.headline : line(style)
+        [.none, .unanswered].contains(self) ? PersonalUpgradeCopy.pageTitle : line(style)
     }
 }
 
@@ -134,6 +134,7 @@ extension RestoreOutcome {
 enum PersonalUpgradeCopy {
     static let title: LocalizedStringResource = "Vetro"
     static let headline: LocalizedStringResource = "You need the Vetro plan to control your Mac."
+    static let pageTitle: LocalizedStringResource = "Your Mac, wherever you are."
     static let actionNeedsPlan: LocalizedStringResource =
         "You need the Vetro plan for this action. Open Vetro to see the price."
     static let readOnlyNote: LocalizedStringResource =

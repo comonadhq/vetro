@@ -10,6 +10,7 @@ final class CloudAlertReceiver: ApprovalAlertReceiving {
     private static let cleanupKey = "uk.co.comonad.vetro.removeSubscriptions"
 
     let account = CloudAlertAccount()
+    var isAsking: @MainActor (Bool) -> Void = { _ in }
     private let owner: UUID
     private var previous: Task<AlertPermission, Never>?
     private let defaults: UserDefaults
@@ -71,7 +72,7 @@ final class CloudAlertReceiver: ApprovalAlertReceiving {
         do {
             if let addresses {
                 let center = UNUserNotificationCenter.current()
-                let granted = try await center.requestAuthorization(options: [.alert, .sound])
+                let granted = try await ask(center)
                 guard generation == revision, route == .ready else { return .unavailable }
                 guard granted else {
                     lastSync = nil
@@ -99,6 +100,12 @@ final class CloudAlertReceiver: ApprovalAlertReceiving {
             lastSync = nil
             return .unavailable
         }
+    }
+
+    private func ask(_ center: UNUserNotificationCenter) async throws -> Bool {
+        await isAsking(center.notificationSettings().authorizationStatus == .notDetermined)
+        defer { isAsking(false) }
+        return try await center.requestAuthorization(options: [.alert, .sound])
     }
 
     private func updateDatabase(_ addresses: [Data], generation: Int) async throws -> Bool {

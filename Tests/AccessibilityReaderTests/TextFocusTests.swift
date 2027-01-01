@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Synchronization
 import Testing
 @testable import AccessibilityReader
 
@@ -163,7 +164,10 @@ struct TextFocusTests {
     @Test("A new app that is not ready is asked again, and not for ever [control:text-focus-watch-limit]")
     func watchTriesAgainWithALimit() async {
         let focus = FakeFocus()
-        let reader = AccessibilityReader(port: FakeMenus([]), focusPort: focus)
+        let pauses = Mutex(0)
+        let reader = AccessibilityReader(port: FakeMenus([]), focusPort: focus, pause: { _ in
+            pauses.withLock { $0 += 1 }
+        })
         focus.state.withLock { $0.watchFailures = [.noAnswer] }
         #expect(await reader.watchFocus(of: 42) {} != nil)
         #expect(focus.state.withLock(\.watchedProcesses) == [42, 42])
@@ -171,6 +175,11 @@ struct TextFocusTests {
         focus.state.withLock { $0.watchFailures = [.gone, .noAnswer] }
         #expect(await reader.watchFocus(of: 43) {} == nil)
         #expect(focus.state.withLock(\.watchedProcesses) == [42, 42, 43])
+
+        pauses.withLock { $0 = 0 }
+        focus.state.withLock { $0.watchFailures = Array(repeating: .noAnswer, count: 9) }
+        #expect(await reader.watchFocus(of: 44) {} == nil)
+        #expect(pauses.withLock { $0 } == 4)
     }
 }
 

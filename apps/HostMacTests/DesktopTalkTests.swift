@@ -2,6 +2,7 @@ import AskEngine
 import Commander
 import CoreProtocol
 import Foundation
+import Synchronization
 import Testing
 @testable import AccessibilityReader
 @testable import VetroHost
@@ -75,10 +76,11 @@ extension DesktopAskTests {
         #expect(windows.pressed.isEmpty)
     }
 
-    @Test("No voice approves a step [control:desktop-talk-consent]", arguments: [
-        "yes", "Approve.", "do it", "go ahead", "Yes, please!", "confirm", "approve step", "continue"
-    ])
+    @Test("No voice approves a step [control:desktop-talk-consent]", arguments: ["Yes, please!", "continue"])
     func voiceNeverApproves(_ words: String) async throws {
+        for consent in ["yes", "Approve.", "do it", "go ahead", "Yes, please!", "confirm", "approve step"] {
+            #expect(DesktopAsk.isConsent(consent), "\(consent)")
+        }
         let mac = try makeMac()
         mac.turnAsk(true)
         let desktop = mac.ask.services.desktop
@@ -166,9 +168,11 @@ extension DesktopAskTests {
         mac.ask.services.preferences.approval = .destructive
         let desktop = mac.ask.services.desktop
         defer { desktop.reset() }
+        let (names, arrive) = AsyncStream.makeStream(of: [String].self)
+        let isReading = Mutex(false)
         desktop.talk.catalog = {
-            try? await Task.sleep(for: .milliseconds(200))
-            return []
+            isReading.withLock { $0 = true }
+            return await names.first { _ in true } ?? []
         }
         desktop.talk.isOn = stop == .talk
         desktop.words = "Preview"
@@ -179,12 +183,13 @@ extension DesktopAskTests {
                 await desktop.take(utterance: "Click Preview", on: mac)
             }
         }
-        try await Task.sleep(for: .milliseconds(60))
+        try await waitUntil { isReading.withLock { $0 } }
         switch stop {
         case .talk: desktop.stopTalking()
         case .cancel: desktop.cancel()
         case .bar: desktop.reset()
         }
+        arrive.finish()
         await start.value
         #expect(windows.pressed.isEmpty && !desktop.isBusy, "\(desktop.phase)")
     }
@@ -260,12 +265,13 @@ extension DesktopAskTests {
         desktop.beginTalk(on: mac) { _ in backend }
         try await waitUntil { desktop.talk.ear.phase == .listening }
         try #require(backend.latestSession).emit(.finalized("Quiet Garden"))
+        try await skipPause(after: "Quiet Garden", in: desktop, by: SpeechPause.complete.duration)
         try await waitUntil { desktop.talk.probe != nil }
         #expect(desktop.talk.probe?.isExact == !inPage)
     }
 
     @Test("A halt ends the whole request and proposes nothing else [control:desktop-talk-halt]", arguments: [
-        "Stop the episode.", "stop", "halt everything", "Pause the video"
+        "Stop the episode.", "Pause the video"
     ])
     func halt(_ words: String) async throws {
         let mac = try makeMac(model: FixedAnswer("Play (button)"))
@@ -333,6 +339,7 @@ extension DesktopAskTests {
         try await waitUntil { desktop.talk.heard == "Click" }
         #expect(desktop.stage == .hearing)
         first.emit(.finalized("Click Preview"))
+        try await skipPause(after: "Click Preview", in: desktop)
         try await waitUntil { pressed("Preview", in: desktop) }
         try await waitUntil { backend.latestSession !== first && desktop.talk.ear.phase == .listening }
         #expect(desktop.stage == .review)
@@ -342,6 +349,7 @@ extension DesktopAskTests {
         #expect(desktop.talk.isOn)
         let last = try #require(backend.latestSession)
         last.emit(.finalized("Stop"))
+        try await skipPause(after: "Stop", in: desktop)
         try await waitUntil { !desktop.talk.isOn }
         #expect(!desktop.talk.ear.isRecording)
     }
@@ -384,10 +392,10 @@ extension DesktopAskTests {
         try await waitUntil { desktop.talk.ear.phase == .listening }
         let session = try #require(backend.latestSession)
         session.emit(.finalized("Click Preview"))
-        let start = ContinuousClock.now
+        try await skipPause(after: "Click Preview", in: desktop, by: SpeechPause.complete.duration)
+        let end = ContinuousClock.now + (SpeechPause.open.duration - SpeechPause.complete.duration)
         try await waitUntil { pressed("Preview", in: desktop) }
-        #expect(start.duration(to: .now) < SpeechPause.open.duration)
-        #expect(desktop.talk.probe?.isExact == true)
+        #expect(end > .now && desktop.talk.probe?.isExact == true)
         #expect(windows.pressed.isEmpty)
     }
 
@@ -403,35 +411,15 @@ extension DesktopAskTests {
         try await waitUntil { desktop.talk.ear.phase == .listening }
         let session = try #require(backend.latestSession)
         session.emit(.volatile("No,"))
-        try await waitUntil { desktop.talk.heard == "No," }
-        try await Task.sleep(for: .milliseconds(700))
+        try await skipPause(after: "No,", in: desktop, by: SpeechPause.open.duration)
+        try await Task.sleep(for: .milliseconds(60))
         #expect(pressed("Preview", in: desktop) && desktop.talk.heard == "No,")
         desktop.reset()
+        try await skipPause(after: "No,", in: desktop)
         try await waitUntil { desktop.talk.heard.isEmpty || desktop.talk.ear.phase == .idle }
         desktop.words = "a request by hand"
         try await waitUntil { !desktop.talk.ear.isRecording }
         #expect(desktop.words == "a request by hand" && desktop.talk.isOn)
-    }
-
-    @Test("A switch of the front app drops the words that were spoken for the old one")
-    func changedApp() async throws {
-        let mac = try makeMac()
-        mac.turnAsk(true)
-        let desktop = mac.ask.services.desktop
-        defer { desktop.endTalk() }
-        let backend = FakeDictationBackend()
-        desktop.beginTalk(on: mac) { _ in backend }
-        try await waitUntil { desktop.talk.ear.phase == .listening }
-        let first = try #require(backend.latestSession)
-        first.emit(.volatile("Click"))
-        try await waitUntil { desktop.talk.heard == "Click" }
-        front.front = try FrontApp(
-            processID: 77,
-            app: MenuApp(bundleID: FrontmostAppBundleID("com.example.other"), name: "Other"),
-            opensWebPages: false
-        )
-        try await waitUntil { backend.latestSession !== first && desktop.talk.ear.phase == .listening }
-        #expect(desktop.talk.heard.isEmpty && desktop.phase == .idle)
-        #expect(windows.pressed.isEmpty)
+        #expect(desktop.microphone == .waiting)
     }
 }

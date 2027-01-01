@@ -8,8 +8,8 @@ The B10/S2 contract in `docs/reference/b10-s2-remote-setup-contract.md` gives th
 
 ## Client Tailnet Node
 
-- `clientNodeCommand` reads only the app presence and the Remote access switch (`Sources/TransportCore/TailnetNodeState.swift`). The plan is not an input.
-- The command is `run` in the foreground with Remote access on. It is `stop` in the background and with Remote access off.
+- `clientNodeCommand` reads only the app presence and the Use Tailscale switch (`Sources/TransportCore/TailnetNodeState.swift`). The plan is not an input.
+- The command is `run` in the foreground with Use Tailscale on. It is `stop` in the background and with Use Tailscale off.
 - `ClientTailnet.apply` takes the same 2 inputs and the stored sign-in state (`Sources/NetworkAdapters/ClientTailnet.swift`).
 - The Client store applies that command after each change of presence or switch (`enqueueTailnetPolicy` in `apps/ClientApple/State/WorkspaceStore+Tailnet.swift`).
 
@@ -34,7 +34,7 @@ The B10/S2 contract in `docs/reference/b10-s2-remote-setup-contract.md` gives th
 - `reachHost` gives `renew` for `signedOut(.keyExpired)` and for `awaitingLogin` with the `keyExpired` reason (`Sources/TransportCore/TailnetReach.swift`).
 - `reachHost` gives `signIn` for `stopped` and for `signedOut(.notSignedIn)`. It gives `finishSignIn` for `awaitingLogin` with the `notSignedIn` reason.
 - The lobby card and the Tailscale page read the same renew words from `TailnetReachSummary.renew` (`apps/ClientApple/State/TailnetReachSummary.swift`).
-- For an expired key, the Host row shows "Expired". The card line says "Renew sign-in to keep remote access. This device keeps its name and its pairings."
+- For an expired key, the Host row shows "Expired". The card line says "Renew sign-in to keep Tailscale. This device keeps its name and its pairings."
 - The card button is Renew Sign-In. It runs `renewTailnetSignIn` on the same node state (`apps/ClientApple/UI/TailnetJoinCardView.swift`).
 
 ## Website and docs

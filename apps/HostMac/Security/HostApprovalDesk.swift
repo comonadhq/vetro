@@ -13,6 +13,8 @@ struct ApprovingPhone {
 
 enum ApprovalNotAsked: Equatable, Sendable {
     case noDevice
+    case alertNotSent
+    case nobodyConnected
     case olderDevice
     case viewOnly
     case refused(ApprovalRefusal)
@@ -59,12 +61,11 @@ final class HostApprovalDesk {
     typealias Act = @MainActor (@escaping IsInTime) async -> ApprovalEnd
     typealias DenyAct = @MainActor (@escaping IsInTime) async -> ApprovalEnd
 
-    private static let longestLogWait = Duration.seconds(2)
-
     private let nonceGenerator: @Sendable () -> Data
     private let clock: any Clock<Duration>
     let monotonicNow: @Sendable () -> ContinuousClock.Instant
     let limit: WorkLimit
+    var longestLogWait = Duration.seconds(2)
 
     private var ledger = ApprovalLedger()
     private var events: AsyncStream<ApprovalEvent>.Continuation?
@@ -244,7 +245,7 @@ final class HostApprovalDesk {
     }
 
     func waitForLog(_ write: @escaping @MainActor () async -> Bool) async {
-        _ = await limit.value(until: monotonicNow() + Self.longestLogWait, of: write)
+        _ = await limit.value(until: monotonicNow() + longestLogWait, of: write)
     }
 
     private func isStillAllowed(on phone: ApprovingPhone) -> Bool {

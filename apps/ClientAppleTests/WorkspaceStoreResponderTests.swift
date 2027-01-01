@@ -135,7 +135,7 @@ struct WorkspaceStoreResponderTests {
                 Issue.record("Timed out waiting for gated transport welcome")
                 return
             }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
 
         let pressTask = Task { @MainActor in
@@ -199,7 +199,7 @@ struct WorkspaceStoreResponderTests {
                 Issue.record("Timed out waiting for transport welcome")
                 return
             }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
 
         let surface = PointerSurface(width: 400, height: 200)
@@ -268,7 +268,7 @@ struct WorkspaceStoreConcurrencyTests {
                 Issue.record("Timed out waiting for gated transport welcome")
                 return
             }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
 
         let keyDownTask = Task { @MainActor in
@@ -290,7 +290,7 @@ struct WorkspaceStoreConcurrencyTests {
         await disconnectTask.value
 
         let sentKeyStates = await gatedTransport.sentInputEvents.compactMap { event -> Bool? in
-            if case let .key(scancode, isDown, _) = event, scancode == MacKeycodeMap.keyA {
+            if case let .key(scancode, isDown, _, _) = event, scancode == MacKeycodeMap.keyA {
                 return isDown
             }
             return nil
@@ -460,7 +460,7 @@ struct WorkspaceStoreConcurrencyTests {
                 Issue.record("Timed out waiting for welcome")
                 return
             }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
         #expect(store.operationState == .idle)
         await store.disconnect(reason: "test complete")

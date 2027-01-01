@@ -40,8 +40,13 @@ struct ShortcutRecorderView: View {
         .padding(.horizontal, verticalSizeClass == .compact ? 16 : 0)
         .ignoresSafeArea(verticalSizeClass == .compact ? [] : .keyboard, edges: .bottom)
         .background {
-            HardwareChordReader(isActive: !isNameFocused) { usage, modifiers in
-                recording.pressHardware(hidUsage: usage, modifiers: modifiers)
+            HardwareChordReader(isActive: !isNameFocused) { key in
+                recording.pressHardware(
+                    hidUsage: UInt16(truncatingIfNeeded: key.keyCode.rawValue),
+                    characters: key.charactersIgnoringModifiers,
+                    shiftedCharacters: key.characters,
+                    modifiers: PhysicalKeyboardResponderView.mapModifiers(key.modifierFlags)
+                )
             }
             .frame(width: 0, height: 0)
         }
@@ -56,7 +61,7 @@ struct ShortcutRecorderView: View {
                     .submitLabel(.done)
                     .padding(.horizontal, 16)
                     .frame(minHeight: 52)
-                    .background(palette.card.color, in: .rect(cornerRadius: 18, style: .continuous))
+                    .background(palette.card.color, in: .rect(cornerRadius: KitRadius.tile, style: .continuous))
                     .accessibilityIdentifier("shortcutRecorder.name")
             }
             Button {
@@ -68,7 +73,7 @@ struct ShortcutRecorderView: View {
                     .font(.headline)
                     .foregroundStyle(palette.textAction.color)
                     .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(palette.card.color, in: .rect(cornerRadius: 18, style: .continuous))
+                    .background(palette.card.color, in: .rect(cornerRadius: KitRadius.tile, style: .continuous))
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -94,7 +99,7 @@ struct ShortcutRecorderView: View {
         }
         .foregroundStyle(palette.textPrimary.color)
         .frame(maxWidth: .infinity, minHeight: 76)
-        .background(palette.card.color, in: .rect(cornerRadius: 18, style: .continuous))
+        .background(palette.card.color, in: .rect(cornerRadius: KitRadius.tile, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Shortcut")
         .accessibilityValue(shown.map { Text(verbatim: $0.spokenName) } ?? Text("Press the keys of the shortcut."))
@@ -167,10 +172,10 @@ struct ShortcutRecorderView: View {
 
 private struct HardwareChordReader: UIViewRepresentable {
     let isActive: Bool
-    let onPress: (UInt16, KeyModifiers) -> Void
+    let onPress: (UIKey) -> Void
 
     final class Reader: UIView {
-        var onPress: ((UInt16, KeyModifiers) -> Void)?
+        var onPress: ((UIKey) -> Void)?
 
         override var canBecomeFirstResponder: Bool {
             true
@@ -183,10 +188,7 @@ private struct HardwareChordReader: UIViewRepresentable {
                 return
             }
             for key in keys {
-                onPress?(
-                    UInt16(truncatingIfNeeded: key.keyCode.rawValue),
-                    PhysicalKeyboardResponderView.mapModifiers(key.modifierFlags)
-                )
+                onPress?(key)
             }
         }
     }

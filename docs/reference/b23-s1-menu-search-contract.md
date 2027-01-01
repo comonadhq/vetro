@@ -34,16 +34,20 @@ The plan in `docs/plans/vetro-v1/B23.md` holds the decisions. `docs/adr/0011-pro
 
 ## Phone
 
-- Commands is a row in Controls (`apps/ClientApple/UI/Deck/ToolFanView.swift`). It opens one sheet with the field above the keyboard.
+- Commands is a row in Controls (`apps/ClientApple/UI/Deck/ToolFanView.swift`). It opens one sheet with the field at its lower edge. The keyboard opens at once only when the page has no command to tap.
 - A search starts 150 ms after the last letter. Only the answer to the newest search shows. The rows before it stay until it comes, and a tap on one runs the command of that row. After 3 seconds with no answer, the sheet says so and gives Try Again.
 - A tap on a row is the only way to run a command. Return runs nothing.
 - While a drag holds an item, the phone sends no run. It says to drop the item first (`docs/reference/b20-s4-hand-contract.md`).
 - The phone sends one run at a time. A run that waits behind another message goes away when the Mac was blocked in that time or the Session ends.
 - After a password field, the phone still asks the Mac, because the Mac tells the end of that block only after the next request.
 - The list also finds each function of Vetro (`docs/reference/b20-s9-function-search-contract.md`). `VetroAction` runs a function in This Mac and in the list.
-- The sheet shows the kept commands before the first letter, because the Full view shows the bar only with the keyboard.
+- Before the first letter, the sheet shows the kept commands below Pinned, because the Full view shows the bar only with the keyboard. Below them, Recent has the last 5 commands that ran in the front app. A kept command shows only below Pinned. Ask Vetro and Dictate to a Mac App are the last card.
+- With no kept and no recent command, one sentence says what to type.
+- Recent stays in memory. App Lock and the end of the Session delete it, and no line of Diagnostics has it.
+- The title of the sheet has the name of the front app, also before a search. With a hidden window list, it has no name.
+- After the Mac pressed a command, one message has its name and ends by itself. It says "Sent" and not "Done", because the Mac does not see what the app did.
 - A text with ` ▸ ` is a full menu path. The Host answers it with that one command and its state, and with nothing when the command is not there.
-- The sheet asks for the state of each kept command one time after it opens. It asks again when the front app changes or the word becomes empty. It asks for the next one after each answer, also when a menu does not respond. It does not ask for a path of more than 128 bytes. A command that is off shows as off and cannot run. A command with no answer stays on. While the Mac blocks input, each kept command shows as off.
+- The sheet asks for the state of each kept and each recent command one time after it opens. It asks again when the front app changes or the word becomes empty. It asks for the next one after each answer, also when a menu does not respond. It does not ask for a path of more than 128 bytes. A command that is off shows as off and cannot run. A command with no answer stays on. While the Mac blocks input, each kept command shows as off.
 - A pin keeps a command as a key in the bar, and a second tap removes the key. This also works while the Mac blocks input. The key is in the list of its app (`docs/reference/b20-s4-own-keys-contract.md`).
 
 ## Measurements
@@ -71,6 +75,7 @@ Nobody measured an older Mac, or a browser with a history.
 - Given a view-only Session, a locked Mac, Secure Input or an earlier picture, then 0 commands run. A blocked Mac sends 0 names [criterion:MENU-GATE-1].
 - Given a slow app or a lost answer, then input continues and the phone says so in 3 seconds [criterion:MENU-SLOW-1].
 - Given a kept command, then its key shows only while its app is in front, and it goes away with the Pairing [criterion:MENU-KEEP-1].
+- Given a command that ran, then a message names it. Recent holds the last 5 of the app in front, and the lock and the end of the Session delete them [criterion:MENU-RECENT-1].
 - Given the messages, then each one keeps its bytes, its limits, its direction and bit 14 [criterion:MENU-WIRE-1].
 
 ## Controls
@@ -90,8 +95,9 @@ Nobody measured an older Mac, or a browser with a history.
 | MENU-SLOW-1 | `menu-search-limits`, `menu-search-refusals` | `Tests/AccessibilityReaderTests/AccessibilityReaderTests.swift` |
 | MENU-SLOW-1 | `host-menu-newest`, `host-menu-password` | `apps/HostMacTests/HostMenuCommandTests.swift` |
 | MENU-SLOW-1 | `client-menu-newest`, `client-menu-no-answer`, `client-menu-password` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
-| MENU-KEEP-1 | `client-menu-kept`, `client-menu-kept-blocked`, `client-menu-kept-off`, `client-menu-kept-silent`, `client-menu-kept-typing` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
+| MENU-KEEP-1 | `client-menu-kept`, `client-menu-kept-off`, `client-menu-kept-silent`, `client-menu-kept-typing` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
 | MENU-KEEP-1 | `menu-exact-path` | `Tests/AccessibilityReaderTests/AccessibilityReaderTests.swift` |
+| MENU-RECENT-1 | `client-menu-recent`, `client-menu-recent-lock`, `client-menu-start-page`, `client-menu-sent` | `apps/ClientAppleTests/ClientMenuCommandTests+Start.swift` |
 | MENU-WIRE-1 | `menu-command-wire`, `menu-command-limits`, `menu-command-direction` | `Tests/CoreProtocolTests/MenuCommandProtocolTests.swift` |
 
 ## Walk on a real Mac
@@ -107,6 +113,6 @@ Nobody measured an older Mac, or a browser with a history.
 
 ## Formal model
 
-- `formal/KeptCommandCheck.tla` has the questions for the kept commands. The phone asks one question at a time, and a question never stops a typed search.
+- `formal/KeptCommandCheck.tla` has the questions for the kept and the recent commands. The phone asks one question at a time, and a question never stops a typed search.
 
 `formal/HostInputSafety.tla` has a prepared press. TLC finds 624 states and no error. A press with no gate breaks `NoInjectionWhenBlocked`.

@@ -1,11 +1,13 @@
 import CoreProtocol
 import Foundation
+import TransportCore
 
 enum MacTarget: Equatable, Sendable {
     case desktop
     case window(RecentWindow)
     case function(VetroFunction)
     case menus(word: String)
+    case thisDeviceSignIn
 }
 
 struct WantedPlace: Equatable, Sendable {
@@ -27,11 +29,22 @@ extension WorkspaceStore {
         firstScreen.windows[host.publicKeyHex].flatMap { $0.isFresh(at: firstScreen.now) ? $0 : nil }
     }
 
-    func openMac(_ host: PairedHostRecord, at target: MacTarget = .desktop) {
+    func windowsInReach(of host: PairedHostRecord) -> [RecentWindow] {
+        guard !macState(of: host).isUnlikelyToAnswer, !firstScreen.refusals.contains(host.publicKeyHex) else {
+            return []
+        }
+        return recentWindows(of: host)?.shown ?? []
+    }
+
+    func openMac(
+        _ host: PairedHostRecord,
+        at target: MacTarget = .desktop,
+        over route: TransportRoute? = nil
+    ) {
         let token = UUID()
         firstScreen.wanted = target == .desktop ? nil : WantedPlace(connectToken: token, target: target)
         Task {
-            try? await connect(to: host, replacePendingConnect: true, connectToken: token)
+            try? await connect(to: host, preferredRoute: route, replacePendingConnect: true, connectToken: token)
             if activeConnectToken != token, activeSessionToken != token {
                 dropWantedPlace(of: token)
             }
@@ -41,6 +54,12 @@ extension WorkspaceStore {
     func dropWantedPlace(of token: UUID) {
         if firstScreen.wanted?.connectToken == token {
             firstScreen.wanted = nil
+        }
+    }
+
+    func moveWantedPlace(from earlier: UUID, to token: UUID) {
+        if let wanted = firstScreen.wanted, wanted.connectToken == earlier {
+            firstScreen.wanted = WantedPlace(connectToken: token, target: wanted.target)
         }
     }
 
@@ -68,10 +87,15 @@ extension WorkspaceStore {
                 openMenuSearch()
                 setMenuSearchWord(word)
             }
+        case .thisDeviceSignIn:
+            firstScreen.wanted = nil
+            if !hasOpenPage {
+                openSignInOfThisDevice()
+            }
         }
     }
 
-    private var hasOpenPage: Bool {
+    var hasOpenPage: Bool {
         openPage != nil || pairingEntry != nil || tailnetSignInSheet != nil || isPlanPagePresented
     }
 
@@ -82,7 +106,9 @@ extension WorkspaceStore {
             return
         }
         guard !Self.blocksWithNoList.contains(inputBlockReason) else {
-            wantedWindowDidNotOpen()
+            if displayFocusState.activeOutcome != nil {
+                wantedWindowDidNotOpen()
+            }
             return
         }
         await askForWindows()
@@ -118,6 +144,10 @@ extension WorkspaceStore {
     }
 
     func surfaceRequestStarts(_ kind: PendingSurfaceRequestKind) {
+        switch kind {
+        case .selectDisplay, .focusWindow: leaveFit()
+        case .configureVirtualDisplay, .onlyThisDisplay, .surfaceSync: break
+        }
         guard let wanted = firstScreen.wanted, kind != wanted.identity.map(PendingSurfaceRequestKind.focusWindow) else {
             return
         }
@@ -128,7 +158,8 @@ extension WorkspaceStore {
 
     func askForRecentWindows() async {
         guard !displayFocusState.isDisplayFocusSheetPresented, displayFocusState.pendingRequestID == nil,
-              firstScreen.wanted == nil, !Self.blocksWithNoList.contains(inputBlockReason)
+              firstScreen.wanted == nil, !Self.blocksWithNoList.contains(inputBlockReason),
+              !deviceDisplay.fitting.isWorking, windows.arranging == nil
         else {
             return
         }

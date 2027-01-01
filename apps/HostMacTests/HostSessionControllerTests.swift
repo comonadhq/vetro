@@ -94,6 +94,7 @@ struct HostSessionControllerTests {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             captureSource: StubDisplayCaptureSource(displays: [display]),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
@@ -154,6 +155,7 @@ struct HostSessionControllerTests {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             captureSource: captureSource,
+            encoderFactory: instantEncoder,
             inputInjector: injector,
             accessibilityChecker: accessChecker,
             screenRecordingChecker: screenChecker,
@@ -213,6 +215,7 @@ struct HostSessionControllerTests {
 
         await controller.recheckPermissions()
 
-        #expect(HostPermission.allCases.map(controller.permissionStateWord) == ["Allowed", "Not Allowed"])
+        let words = HostPermission.allCases.map(controller.permissionStateWord)
+        #expect(words == ["Allowed", "Not Allowed", "Not Checked"])
     }
 }

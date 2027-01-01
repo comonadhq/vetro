@@ -106,7 +106,8 @@ struct ClientPasswordFillTests {
 
         #expect(await store.requestBiometricPasswordFill(target: .systemPrompt) == nil)
         #expect(store.passwordFillState.isFailureNotice)
-        #expect(store.passwordFillState.noticeMessage == WorkspaceStore.pairMacAgainForPasswordFillNotice)
+        #expect(store.passwordFillState.noticeMessage != nil)
+        #expect(store.passwordFillState.noticeMessage == store.biometryRefusal)
         let sent = await transport.sentControlMessages
         #expect(!sent.contains {
             if case .passwordFill(.requestChallenge) = $0 { true } else { false }
@@ -123,6 +124,8 @@ struct ClientPasswordFillTests {
             )
         )
         defer { Task { await store.disconnect(reason: "test complete") } }
+        try await transport.enqueueControl(.askReadiness(isOn: true))
+        try await waitForCondition { store.canAsk }
 
         store.handleIncomingTextFocus(TextFocus(field: 4, isOneLine: true, isPassword: true, cursor: nil))
         #expect(!store.blocksManualInputOnMac)
@@ -248,6 +251,7 @@ struct ClientPasswordFillTests {
             widgetSnapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend())
         )
         await store.refreshEntitlement()
+        store.privacy.cover = .strong
         await store.loadPairedHosts()
         try await store.connect(to: record)
         try await waitForCondition { store.connectionState.isConnected }
@@ -255,14 +259,15 @@ struct ClientPasswordFillTests {
     }
 
     private func waitForCondition(
-        attempts: Int = 500,
+        timeout: Duration = .seconds(5),
         condition: @MainActor () async -> Bool
     ) async throws {
-        for _ in 0 ..< attempts {
+        let deadline = ContinuousClock.now + timeout
+        while ContinuousClock.now < deadline {
             if await condition() {
                 return
             }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
         Issue.record("Timed out waiting for ClientPasswordFillTests condition")
     }

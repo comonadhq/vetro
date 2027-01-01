@@ -144,10 +144,10 @@ extension HostSessionController {
     private func giveWindowsBack(of sessionID: UUID) -> Task<Void, Never> {
         let arranger = windows.arranger
         let windowIDs = arranger.claimedWindows(of: sessionID)
-        return Task { @MainActor [weak self] in
+        return Task { @MainActor [weak self, pause = waits.windowReturnPause] in
             for attempt in 0 ..< Self.windowReturnAttempts {
                 if attempt > 0 {
-                    try? await Task.sleep(for: Self.windowReturnPause)
+                    try? await Task.sleep(for: pause)
                 }
                 guard self?.startsReturn(of: sessionID) == true else {
                     return
@@ -186,7 +186,6 @@ extension HostSessionController {
     }
 
     private static let windowReturnTime = Duration.milliseconds(300)
-    private static let windowReturnPause = Duration.seconds(1)
     private static let windowReturnAttempts = 5
 
     var windowListBlock: InputBlockReason? {
@@ -349,7 +348,7 @@ extension HostSessionController {
                area.frame.height * CGFloat(info.scaleFactor) == CGFloat(info.height) {
                 return area
             }
-            try? await Task.sleep(for: .milliseconds(100))
+            try? await Task.sleep(for: waits.displayLook)
         }
         return area
     }

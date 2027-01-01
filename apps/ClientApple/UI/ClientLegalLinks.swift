@@ -4,6 +4,7 @@ import SwiftUI
 enum ClientLegalLinkKind: String, CaseIterable, Equatable, Identifiable, Sendable {
     case termsOfUse
     case privacyPolicy
+    case help
 
     var id: String {
         rawValue
@@ -15,6 +16,8 @@ enum ClientLegalLinkKind: String, CaseIterable, Equatable, Identifiable, Sendabl
             "Terms of Use"
         case .privacyPolicy:
             "Privacy Policy"
+        case .help:
+            "Get Help"
         }
     }
 
@@ -24,6 +27,8 @@ enum ClientLegalLinkKind: String, CaseIterable, Equatable, Identifiable, Sendabl
             "https://vetro.comonad.co.uk/terms"
         case .privacyPolicy:
             "https://vetro.comonad.co.uk/privacy"
+        case .help:
+            "https://vetro.comonad.co.uk/support"
         }
     }
 
@@ -33,6 +38,8 @@ enum ClientLegalLinkKind: String, CaseIterable, Equatable, Identifiable, Sendabl
             "legal.termsOfUse"
         case .privacyPolicy:
             "legal.privacyPolicy"
+        case .help:
+            "settings.help"
         }
     }
 }
@@ -61,6 +68,7 @@ enum ClientLegalLinks {
     static let upgradeSheetLinks: [ClientLegalLink] = links(for: [.termsOfUse, .privacyPolicy])
     static let securitySettingsLinks: [ClientLegalLink] = links(for: [.privacyPolicy])
     static let planSettingsLinks: [ClientLegalLink] = links(for: [.termsOfUse, .privacyPolicy])
+    static let settingsHelpLinks: [ClientLegalLink] = links(for: [.help])
 
     static func links(for kinds: [ClientLegalLinkKind]) -> [ClientLegalLink] {
         kinds.compactMap { kind in

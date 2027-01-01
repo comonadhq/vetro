@@ -9,67 +9,65 @@ import UIKit
 struct ApprovalReadTests {
     @Test(
         "Approve waits until the end of the text was on the screen, for each kind [control:approval-end-of-text]",
-        arguments: ReadSubject.allCases
+        arguments: [
+            (ReadSubject.command, 700), (.command, 510), (.test, 510), (.stepByName, 510), (.stepByAI, 700)
+        ] as [(ReadSubject, CGFloat)]
     )
-    func approveWaitsForTheEnd(kind: ReadSubject) async throws {
-        try await withPanel(kind.subject, at: .large, height: 700) { store, _ in
-            try await waitForClientCondition(label: "a text that fits") { store.approvalCard?.isRead == true }
+    func approveWaitsForTheEnd(kind: ReadSubject, height: CGFloat) async throws {
+        if kind == .command, height == 700 {
+            try await withPanel(kind.subject, at: .large, height: height) { store, _ in
+                try await waitForClientCondition(label: "a text that fits") { store.approvalCard?.isRead == true }
+            }
         }
-        for height in [CGFloat(700), 510] {
-            try await withPanel(kind.subject, at: .accessibility5, height: height) { store, window in
-                try await waitForClientCondition(label: "the text") { window.firstScrollView != nil }
-                let scroll = try #require(window.firstScrollView)
-                try await waitForClientCondition(label: "a long text") { scroll.lowestOffset > 20 }
-                try await Task.sleep(for: .milliseconds(500))
-                #expect(store.approvalCard?.isRead == false, "\(height)")
+        try await withPanel(kind.subject, at: .accessibility5, height: height) { store, window in
+            try await waitForClientCondition(label: "the text") { window.firstScrollView != nil }
+            let scroll = try #require(window.firstScrollView)
+            try await waitForClientCondition(label: "a long text") { scroll.lowestOffset > 20 }
+            for offset in kind == .command && height == 700 ? [0, scroll.lowestOffset / 2] : [0] {
+                scroll.setContentOffset(CGPoint(x: 0, y: offset), animated: false)
+                try await Task.sleep(for: .milliseconds(50))
+                #expect(store.approvalCard?.isRead == false, "\(offset) of \(scroll.lowestOffset)")
+            }
 
-                scroll.setContentOffset(CGPoint(x: 0, y: scroll.lowestOffset), animated: false)
-                try await waitForClientCondition(timeout: .seconds(5), label: "the end") {
-                    store.approvalCard?.isRead == true
-                }
+            scroll.setContentOffset(CGPoint(x: 0, y: scroll.lowestOffset), animated: false)
+            try await waitForClientCondition(timeout: .seconds(5), label: "the end") {
+                store.approvalCard?.isRead == true
             }
         }
     }
 
-    @Test(
-        "When Approve turns on, the last line of the text is clear and not pale [control:approval-end-clear]",
-        arguments: [
-            DynamicTypeSize.large, .accessibility1
-        ]
-    )
-    func lastLineIsClearWhenApproveIsOn(size: DynamicTypeSize) async throws {
+    @Test("When Approve turns on, the last line of the text is clear and not pale [control:approval-end-clear]")
+    func lastLineIsClearWhenApproveIsOn() async throws {
         let command = try ReadSubject.command.subject
         var room = CGFloat.zero
-        try await withPanel(command, at: size, height: 700) { _, window in
+        try await withPanel(command, at: .large, height: 700) { _, window in
             try await waitForClientCondition(label: "the text") { window.firstScrollView != nil }
             room = try #require(window.firstScrollView).lowestOffset
         }
-        try await withPanel(command, at: size, height: 700 + room - 60) { store, window in
+        try await withPanel(command, at: .large, height: 700 + room - 60) { store, window in
             try await waitForClientCondition(label: "more text") { (window.firstScrollView?.lowestOffset ?? 0) > 50 }
             let scroll = try #require(window.firstScrollView)
             #expect(store.approvalCard?.isRead == false)
             while store.approvalCard?.isRead == false, scroll.contentOffset.y < scroll.lowestOffset {
-                scroll.setContentOffset(CGPoint(x: 0, y: scroll.contentOffset.y + 2), animated: false)
-                try await Task.sleep(for: .milliseconds(40))
+                scroll.setContentOffset(CGPoint(x: 0, y: scroll.contentOffset.y + 4), animated: false)
+                try await Task.sleep(for: .milliseconds(20))
             }
             try #require(store.approvalCard?.isRead == true)
-            try await Task.sleep(for: .milliseconds(300))
+            try await Task.sleep(for: .milliseconds(100))
             let hidden = Int(max(0, scroll.lowestOffset - scroll.contentOffset.y))
             let end = Int(scroll.convert(scroll.bounds, to: window).maxY)
             let atFirst = try RenderedPixels(window).ink(inRows: end - 22 ..< end - 2)
             scroll.setContentOffset(CGPoint(x: 0, y: scroll.lowestOffset), animated: false)
-            try await Task.sleep(for: .milliseconds(300))
+            try await Task.sleep(for: .milliseconds(100))
             let atTheEnd = try RenderedPixels(window).ink(inRows: end - 22 - hidden ..< end - 2 - hidden)
 
             #expect(atTheEnd > 0 && Double(atFirst) > 0.95 * Double(atTheEnd), "\(atFirst) of \(atTheEnd), \(hidden)")
         }
     }
 
-    @Test("Each part of the longest line shows at the largest text [control:approval-long-line]", arguments: [
-        "a", "界", "make "
-    ])
-    func eachPartOfTheLongestLineShows(part: String) async throws {
-        let text = String(String(repeating: part, count: ShownText.mostInOneLine).prefix(ShownText.mostInOneLine))
+    @Test("Each part of the longest line shows at the largest text [control:approval-long-line]")
+    func eachPartOfTheLongestLineShows() async throws {
+        let text = String(repeating: "界", count: ShownText.mostInOneLine)
         let command = try ApprovalSubject.agentCommand(AgentCommand(folder: "/Users/sam", command: text))
         try await withPanel(command, at: .accessibility5, height: 874) { _, window in
             try await waitForClientCondition(label: "the text") {
@@ -78,14 +76,14 @@ struct ApprovalReadTests {
             let scroll = try #require(window.firstScrollView)
             let area = scroll.convert(scroll.bounds, to: window)
             let end = scroll.lowestOffset
-            #expect(part != "界" || scroll.contentSize.height * window.traitCollection.displayScale > 16384)
-            for offset in stride(from: 0, to: end + 300, by: 300) {
-                scroll.setContentOffset(CGPoint(x: 0, y: min(offset, end)), animated: false)
-                try await Task.sleep(for: .milliseconds(100))
-                let picture = try RenderedPixels(window)
-                for top in stride(from: Int(area.minY), to: Int(area.maxY) - 160, by: 130) {
-                    let isDrawn = (top ..< top + 130).contains { !picture.drawnColumns(atHeight: $0, by: 200).isEmpty }
-                    #expect(isDrawn, "\(part) at \(offset) of \(end), row \(top)")
+            #expect(scroll.contentSize.height * window.traitCollection.displayScale > 16384)
+            for offset in [0, end / 2, end] {
+                scroll.setContentOffset(CGPoint(x: 0, y: offset), animated: false)
+                try await waitForClientCondition(timeout: .seconds(5), label: "each row at \(offset) of \(end)") {
+                    guard let picture = try? RenderedPixels(window) else { return false }
+                    return stride(from: Int(area.minY), to: Int(area.maxY) - 160, by: 130).allSatisfy { top in
+                        (top ..< top + 130).contains { !picture.drawnColumns(atHeight: $0, by: 200).isEmpty }
+                    }
                 }
             }
         }

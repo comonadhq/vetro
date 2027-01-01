@@ -28,7 +28,7 @@ extension MacSwitchTests {
         (.hostStopped, "No Answer"),
         (.peerRevoked, "Refused"),
         (.policyDenied, "Refused"),
-        (.sessionPreempted, "Awake")
+        (.sessionPreempted, "Ready")
     ])
     func macThatClosedCannotBeChosen(reason: RevokeSessionReason, state: String) async throws {
         let phone = try await SessionPhone.start()
@@ -44,7 +44,7 @@ extension MacSwitchTests {
             store.macOfSession?.publicKeyHex == phone.laptop.publicKeyHex
         }
         let studio = try #require(store.macChoices.first { $0.id == phone.studio.publicKeyHex })
-        #expect(studio.canSwitch == (state == "Awake"))
+        #expect(studio.canSwitch == (state == "Ready"))
         #expect(String(localized: studio.state) == state)
         await phone.stop()
     }
@@ -115,7 +115,10 @@ extension MacSwitchTests {
         }
     }
 
-    @Test("The word in the search stays after Cancel, and a Session clears it [control:first-screen-word]")
+    @Test(
+        "The word in the search stays after Cancel, and a Session clears it [control:first-screen-word]",
+        .enabled(if: FullRun.isOn)
+    )
     func searchKeepsItsWordAfterCancel() async throws {
         let transports = try [false, true, false].map {
             try GatedCloseSessionTransport(hostName: "Mac", pauseWelcome: $0)

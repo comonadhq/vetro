@@ -15,8 +15,8 @@ extension SpaceMouseButtonTests {
         rig.store.toolFanChanged(isOpen: true)
         rig.keyboard.touchesEnded([letter], with: nil)
         #expect(await rig.sent() == [
-            .key(scancode: MacKeycodeMap.keyA, isDown: true, modifiers: []),
-            .key(scancode: MacKeycodeMap.keyA, isDown: false, modifiers: [])
+            .key(scancode: MacKeycodeMap.keyA, isDown: true, modifiers: [], names: .usLabel),
+            .key(scancode: MacKeycodeMap.keyA, isDown: false, modifiers: [], names: .usLabel)
         ])
     }
 

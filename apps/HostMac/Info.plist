@@ -33,9 +33,11 @@
 	<key>NSDownloadsFolderUsageDescription</key>
 	<string>Vetro for Mac saves files and photos from your iPhone or iPad in Downloads.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Vetro for Mac advertises local network pairing and encrypted remote control sessions.</string>
+	<string>Vetro for Mac uses your Wi-Fi so that your iPhone or iPad can find this Mac and connect to it.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Vetro uses the microphone to turn your spoken request into editable text on this Mac.</string>
+	<string>Vetro uses the microphone to hear what you want on this Mac, for example “open Notes”. Your speech stays here.</string>
+	<key>NSScreenCaptureUsageDescription</key>
+	<string>Vetro for Mac shows this screen on the iPhone or iPad that you pair.</string>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUFeedURL</key>

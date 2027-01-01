@@ -9,6 +9,7 @@
             .maskNumericPad,
             .maskNonCoalesced
         ]
+        private static let space = ASCIICapableKeystroke(hidUsage: 0x2C)
 
         func injectKeyboardAction(
             _ action: InjectedHIDAction,
@@ -133,7 +134,7 @@
             for scalar in text.unicodeScalars {
                 if let virtualKeyboard,
                    let keystroke = layoutMap?.keystroke(for: scalar),
-                   sendVirtualKeystroke(keystroke, through: virtualKeyboard) {
+                   sendVirtualSign(keystroke, through: virtualKeyboard) {
                     continue
                 }
                 for pair in try Self.makeIsolatedSingleScalarUnicodeEvents(for: String(scalar)) {
@@ -141,6 +142,14 @@
                     postKeyboardCGEvent(pair.keyUp)
                 }
             }
+        }
+
+        private func sendVirtualSign(
+            _ keystroke: ASCIICapableKeystroke,
+            through virtualKeyboard: any VirtualKeyboardPort
+        ) -> Bool {
+            sendVirtualKeystroke(keystroke, through: virtualKeyboard)
+                && (!keystroke.isDeadKey || sendVirtualKeystroke(Self.space, through: virtualKeyboard))
         }
 
         private func sendVirtualKeystroke(
@@ -156,15 +165,19 @@
             virtualKeyboardTracker.withLock { $0.beginKeystroke(pressState) }
             do {
                 try virtualKeyboard.send(press)
-                keystrokePacing()
-                try virtualKeyboard.send(release)
-                virtualKeyboardTracker.withLock { $0.endKeystroke() }
-                keystrokePacing()
-                return true
             } catch {
                 releaseAndCloseVirtualKeyboard()
                 return false
             }
+            keystrokePacing()
+            do {
+                try virtualKeyboard.send(release)
+                virtualKeyboardTracker.withLock { $0.endKeystroke() }
+                keystrokePacing()
+            } catch {
+                releaseAndCloseVirtualKeyboard()
+            }
+            return true
         }
 
         public static func cgEventFlags(for modifiers: KeyModifiers) -> CGEventFlags {

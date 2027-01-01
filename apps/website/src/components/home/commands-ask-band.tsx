@@ -156,7 +156,7 @@ export function CommandsAskBand() {
             <article className="flex h-full flex-col justify-between overflow-hidden rounded-[20px] border border-border bg-background p-6 sm:p-7">
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-mono text-xs font-medium text-caution">Exact-name Ask</p>
+                  <p className="font-mono text-xs font-medium text-action">Exact-name Ask · Beta</p>
                   <span className="rounded-md bg-badge px-2 py-0.5 font-mono text-[11px] text-badge-foreground">
                     Off by default · Face ID
                   </span>
@@ -221,8 +221,8 @@ export function CommandsAskBand() {
               <div className="mt-5 flex items-start gap-2.5 border-t border-border pt-4 text-xs leading-5 text-muted-foreground">
                 <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-foreground" />
                 <span>
-                  Ask is off until you turn it on at the Mac. Each request starts with Face ID or Touch ID. No answer
-                  in two minutes means no.
+                  Ask is off until you turn it on at the Mac. Vetro asks for Face ID or Touch ID once per visit. No
+                  answer in two minutes means no.
                 </span>
               </div>
             </article>

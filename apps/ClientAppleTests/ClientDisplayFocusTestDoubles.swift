@@ -15,11 +15,13 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
     private(set) var closed = false
 
     private var answersPings = true
+    private var windows = ScriptedWindows()
     private var inboundQueue: [WireFrame]
     private var failControlWritesRemaining = 0
     private var stallNextControlWrite = false
     private var stallNextBulkWrite = false
     private var stallNextWrite = false
+    private var stalledMessage: (@Sendable (ControlMessage) -> Bool)?
     private var stalledWriteContinuation: CheckedContinuation<Void, any Error>?
     private var receiveContinuation: CheckedContinuation<WireFrame, any Error>?
     private var isDropped = false
@@ -64,12 +66,39 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
         answersPings = false
     }
 
+    func answerWindows(
+        moves: WindowArrangeOutcome? = .done,
+        with answer: @escaping @Sendable (UInt64) -> WindowBoardAnswer?
+    ) {
+        (windows.answer, windows.moves) = (answer, moves)
+        send(windows.answerOpenList())
+    }
+
+    private func send(_ message: WindowsMessage?) {
+        if let message, let frame = try? WireFrame.control(.windows(message)) {
+            enqueueInbound(frame)
+        }
+    }
+
     func setFailNextControlWrites(_ count: Int) {
         failControlWritesRemaining = count
     }
 
     func armStallNextControlWrite() {
         stallNextControlWrite = true
+    }
+
+    func armStall(of message: @escaping @Sendable (ControlMessage) -> Bool) {
+        stalledMessage = message
+    }
+
+    private func stalls(_ frame: WireFrame) -> Bool {
+        guard let stalledMessage, frame.channel == .control,
+              let message = try? ControlMessage.decode(frame.payload), stalledMessage(message) else {
+            return false
+        }
+        self.stalledMessage = nil
+        return true
     }
 
     func armStallNextWrite() {
@@ -136,7 +165,7 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
             throw .connectionClosed
         }
         if stallNextWrite || (frame.channel == .control && stallNextControlWrite)
-            || (frame.channel == .bulk && stallNextBulkWrite) {
+            || (frame.channel == .bulk && stallNextBulkWrite) || stalls(frame) {
             stallNextWrite = false
             if frame.channel == .bulk {
                 stallNextBulkWrite = false
@@ -162,6 +191,9 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
             if answersPings, case let .ping(time) = message,
                let answer = try? WireFrame.control(.pong(timestampMs: time)) {
                 enqueueInbound(answer)
+            }
+            if case let .windows(message) = message {
+                send(windows.answer(to: message))
             }
         } else if frame.channel == .input, let surfaceInput = try? SurfaceInput.decode(frame.payload) {
             sentSurfaceInputs.append(surfaceInput)
@@ -289,14 +321,14 @@ func makeDisplayFocusClientFixture(
         macUnlockAuthenticator: MacUnlockBiometricAuthenticator(isPhoneIdiom: { isPhone }),
         enableBonjour: false,
         transportFactory: { _ in transport },
-        connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in
-            throw .connectionClosed
-        },
+        connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in throw .connectionClosed },
+        dualWSSCheckProber: { _, _, _, _ throws(NetworkAdapterError) in throw .connectionClosed },
         tailnetSettings: makeIsolatedTailnetSettings(),
         networkPathMonitor: nil,
         surfaceRequestTimeout: surfaceRequestTimeout,
         productivityConfig: productivityConfig
     )
+    store.privacy.cover = .strong
     await store.loadPairedHosts()
     try await store.connect(to: record)
     try await waitForClientCondition {
@@ -324,7 +356,7 @@ func waitForClientCondition(
         if await condition() {
             return
         }
-        try await Task.sleep(for: .milliseconds(10))
+        try await Task.sleep(for: .milliseconds(2))
     }
     Issue.record("Timed out waiting for \(label)")
 }

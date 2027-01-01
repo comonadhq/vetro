@@ -74,7 +74,15 @@ struct MacPageView: View {
                     }
                 }
             }
+            #if VETRO_WORD_LINE
+                if store.canLendMicrophone(to: host) {
+                    KitCard { LendMicrophoneRow(store: store, host: host) }
+                }
+            #endif
             FirstScreenNotices(store: store, mac: host, showsReconnection: !showsStatus)
+            AwayCardView(store: store, host: host, showsHelp: false, onOpenSignIn: onOpenTailnetSignIn)
+            DeviceReachCard(store: store, page: host, onOpenSignIn: onOpenTailnetSignIn)
+            AlertOfferCard(store: store)
         }
     }
 
@@ -87,7 +95,7 @@ struct MacPageView: View {
         let activity = store.activity(of: host)
         return VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: host.hostName)
-                .font(.title.weight(.bold))
+                .kitType(.question)
                 .foregroundStyle(palette.textPrimary.color)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("lobby.shownMac")
@@ -117,10 +125,7 @@ struct MacPageView: View {
             store.takesReturn(isTyping: isTyping, isAsking: removal.pendingHost != nil || isAskingForAccount)
                 ? .defaultAction : nil
         )
-        .disabled(
-            store.pendingConnectAttempt?.hostPublicKeyHex == host.publicKeyHex
-                || store.isWaitingForNetwork(of: host)
-        )
+        .disabled(!store.canConnect(to: host))
         .accessibilityHint(Text(function.sentence))
         .accessibilityIdentifier("lobby.connect")
     }
@@ -131,7 +136,7 @@ struct MacPageView: View {
 
     @ViewBuilder
     private var windows: some View {
-        let shown = store.recentWindows(of: host)?.shown ?? []
+        let shown = store.windowsInReach(of: host)
         if !shown.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 KitSectionHeader(title: "Windows")
@@ -181,7 +186,7 @@ private struct MacWindowCard: View {
             .multilineTextAlignment(.leading)
             .padding(KitMetrics.rowInset)
             .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
-            .background(palette.card.color, in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
+            .background(palette.card.color, in: .rect(cornerRadius: KitRadius.outer, style: .continuous))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

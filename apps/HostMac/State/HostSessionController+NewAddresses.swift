@@ -61,6 +61,6 @@ private extension TransportRoute {
         guard case let .localNetwork(host, _) = self else {
             return true
         }
-        return HostNetworkAddressResolver.isPrivateLANAddress(host)
+        return HostNetworkAddressResolver.isForAPhone(host)
     }
 }

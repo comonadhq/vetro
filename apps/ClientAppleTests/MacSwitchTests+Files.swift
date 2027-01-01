@@ -37,7 +37,7 @@ extension MacSwitchTests {
             if stop != .anotherMac {
                 await send.value
                 #expect(store.unfinishedFileText.map { String(localized: $0) } == message)
-                #expect(try await firstScreenText(of: store).contains("Dismiss"))
+                #expect(store.notices(onPageOf: nil).contains(.unfinishedFile))
             }
 
             await store.switchMac(to: rig.work)
@@ -49,7 +49,7 @@ extension MacSwitchTests {
             await store.disconnect(reason: "user disconnected")
             store.dismissFileTransferProgress()
             #expect(store.fileTransferText == nil)
-            #expect(try await !firstScreenText(of: store).contains("Dismiss"))
+            #expect(!store.notices(onPageOf: nil).contains(.unfinishedFile))
         }
     }
 
@@ -113,11 +113,11 @@ extension MacSwitchTests {
             (.unconfirmed(fileName: "a.pdf"), "a.pdf sent to Work Mac. Check Downloads on that Mac."),
             (
                 .failed(fileName: "a.pdf", failure: .storage),
-                "a.pdf for Work Mac: The Mac could not save the file. Check its free space."
+                "a.pdf for Work Mac: The Mac couldn’t save the file. Check its free space."
             ),
             (
                 .unsent(fileName: "a.pdf", reason: .unreadable),
-                "a.pdf for Work Mac: Vetro cannot read this file, or the file is empty. Choose another file."
+                "a.pdf for Work Mac: Vetro can’t read this file, or the file is empty. Choose another file."
             )
         ]
         for message in messages {
@@ -193,13 +193,6 @@ extension MacSwitchTests {
             #expect(!store.offersSpaceForFile && !store.offersSpaceForPhotos)
             #expect(store.fileTransferText != nil)
         }
-    }
-
-    private func firstScreenText(of store: WorkspaceStore) async throws -> String {
-        try await recognizeRenderedLines(
-            in: WorkspaceRootView(store: store, observesHardwareInput: false),
-            style: .light
-        ).map(\.text).joined(separator: " ")
     }
 
     private func uploadFile(byteCount: Int) throws -> URL {

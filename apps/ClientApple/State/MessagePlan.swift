@@ -10,23 +10,26 @@ enum MessageKind: Int, CaseIterable, Comparable, Sendable {
     case unlockNotice
     case passwordFillNotice
     case biometricReconfirm
-    case unlock
     case inputBlock
     case macPrompt
     case passwordField
     case surfaceNotice
+    case displayFitted
     case approvalResult
     case askEnded
     case jobEnded
     case menuNotice
     case fileTransfer
+    case openMicrophone
     case dictation
     case clipboard
     case hostClipboard
     case power
     case hostUpdate
     case controllerOffer
+    case pencilOffer
     case jobRuns
+    case awayAccess
     case guide
     case pictureMode
 
@@ -41,9 +44,17 @@ enum MessageKind: Int, CaseIterable, Comparable, Sendable {
         }
     }
 
+    var isShort: Bool {
+        switch self {
+        case .approvalWaits, .askRuns, .jobRuns, .fileTransfer, .openMicrophone, .pictureMode, .guide: true
+        default: false
+        }
+    }
+
     func staysInReach(below top: Self) -> Bool {
         switch self {
-        case .unlock, .unlockNotice, .passwordFillNotice, .biometricReconfirm, .askRuns, .askEnded, .pictureMode: true
+        case .unlockNotice, .passwordFillNotice, .biometricReconfirm, .askRuns, .askEnded, .openMicrophone,
+             .pictureMode: true
         case .approvalResult, .jobEnded: !top.needsAnswer
         default: false
         }
@@ -101,6 +112,13 @@ enum MessagePlace: Equatable, Sendable {
     case workspace(isCovered: Bool, showsGuide: Bool)
     case page
     case panel
+
+    var showsBlockedPanel: Bool {
+        switch self {
+        case let .workspace(isCovered, _): !isCovered
+        case .page, .panel: false
+        }
+    }
 
     func takes(_ kind: MessageKind) -> Bool {
         switch self {

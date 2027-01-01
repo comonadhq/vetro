@@ -67,7 +67,7 @@ extension WorkspaceStore {
         lastDispatchedSurfaceRevision ?? displayFocusState.lastNonZeroRevision ?? 1
     }
 
-    func selectDisplay(_ displayID: UInt32) async {
+    func selectDisplay(_ displayID: UInt32, keepsNotice: Bool = false) async {
         guard connectionState.isConnected else {
             return
         }
@@ -76,7 +76,8 @@ extension WorkspaceStore {
             .selectDisplay(requestID: requestID, displayID: displayID),
             requestID: requestID,
             kind: .selectDisplay(displayID),
-            releaseHeldInputs: true
+            releaseHeldInputs: true,
+            keepsNotice: keepsNotice
         )
     }
 
@@ -167,12 +168,13 @@ extension WorkspaceStore {
         var answersDisplayRequest = false
         var refusesWantedWindow = false
         var wasOnlyThisDisplayRefused = false
-        if let requestID = outcome.requestID {
-            guard !retiredSurfaceRequestIDs.contains(requestID),
-                  displayFocusState.pendingRequestID == requestID
+        if let requestID = outcome.requestID, !answersPendingRequest(requestID) {
+            guard displayFocusState.pendingRequestID == nil,
+                  outcome.surfaceRevision > displayFocusState.lastNonZeroRevision ?? 0
             else {
                 return
             }
+        } else if outcome.requestID != nil {
             if case .configureVirtualDisplay(.some) = displayFocusState.pendingRequestKind {
                 answersDisplayRequest = true
             }
@@ -215,6 +217,10 @@ extension WorkspaceStore {
         }
         settleDeviceDisplay()
         performPendingAlertActionIfReady()
+    }
+
+    private func answersPendingRequest(_ requestID: UUID) -> Bool {
+        !retiredSurfaceRequestIDs.contains(requestID) && displayFocusState.pendingRequestID == requestID
     }
 
     func handleUnreadableAnswer(_ error: ProtocolError, token: UUID) async {
@@ -372,6 +378,9 @@ extension WorkspaceStore {
         case let .unavailable(reason):
             displayFocusState.surfaceNoticeBanner = unavailableMessage(for: reason)
         case .display:
+            if previousSurface == .unavailable(.noDisplays) {
+                displayFocusState.surfaceNoticeBanner = nil
+            }
             if case .window = previousSurface, outcome.requestID == nil {
                 displayFocusState.surfaceNoticeBanner = """
                 The Mac does not show this window now, so you see the desktop. Choose a window in Windows.
@@ -404,7 +413,9 @@ extension WorkspaceStore {
     func unavailableMessage(for reason: SurfaceUnavailableReason) -> LocalizedStringResource {
         switch reason {
         case .noDisplays:
-            "The Mac has no display now. Open its lid or connect a display."
+            block(of: .vetroDisplay) == nil
+                ? "The Mac has no display now. Let Vetro make one for this device, or connect a display."
+                : "The Mac has no display now. Open its lid or connect a display."
         case .screenRecordingDenied:
             "The Mac does not let Vetro see the screen. Open Vetro on the Mac and allow Screen Recording."
         case .windowClosed:

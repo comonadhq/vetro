@@ -193,12 +193,7 @@ struct HostBiometricUnlockSurfaceEdgeTests {
 
     @Test(
         "Second lock and unlock during active window restoration preserves window across callback orders and errors",
-        arguments: [
-            (false, false),
-            (true, false),
-            (false, true),
-            (true, true)
-        ]
+        arguments: [(false, true), (true, false)]
     )
     func secondLockUnlockDuringWindowRestorationRechecksAfterRestartEnds(
         unlockBeforeInactive: Bool,

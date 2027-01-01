@@ -195,7 +195,7 @@ struct DirectPictureTouchTests {
             hostInputEnabled: true
         )
         #expect(store.faceIDLockController.enableLock())
-        await store.handleScenePhaseChange(.inactive)
+        await store.handleScenePhaseChange(.background)
         #expect(store.faceIDLockController.shouldBlockVideoFrames)
 
         let lockedTap = SyntheticDirectTouch(location: CGPoint(x: 160, y: 90))
@@ -341,6 +341,7 @@ extension DirectPictureTouchTests {
             biometricState: windowCheck == nil ? nil : pairedBiometrics
         )
         try await store.hostStore.saveHost(record)
+        store.privacy.cover = .strong
         await store.loadPairedHosts()
         try await store.connect(to: record)
         let deadline = ContinuousClock.now + .seconds(2)

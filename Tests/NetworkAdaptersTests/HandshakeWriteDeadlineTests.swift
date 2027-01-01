@@ -7,14 +7,14 @@ import TransportCore
 
 @Suite("Handshake write deadlines of the Host")
 struct HandshakeWriteDeadlineTests {
-    struct StalledWrite: Sendable, CustomTestStringConvertible {
-        let testDescription: String
+    struct StalledWrite: Sendable {
+        let name: String
         let mode: HandshakeWireMode
         let isPaired: Bool
         let stalledSend: Int
 
         init(_ name: String, _ mode: HandshakeWireMode, isPaired: Bool = true, stalledSend: Int) {
-            testDescription = name
+            self.name = name
             self.mode = mode
             self.isPaired = isPaired
             self.stalledSend = stalledSend
@@ -32,17 +32,26 @@ struct HandshakeWriteDeadlineTests {
         StalledWrite("rejection", .powerAction, isPaired: false, stalledSend: 2),
         StalledWrite("status message 2", .status, stalledSend: 1),
         StalledWrite("status ready", .status, stalledSend: 2),
+        StalledWrite("word line message 2", .wordLine, stalledSend: 1),
+        StalledWrite("word line ready", .wordLine, stalledSend: 2),
         StalledWrite("reconnect message 2", .reconnect, stalledSend: 1),
         StalledWrite("reconnect ready", .reconnect, stalledSend: 2),
         StalledWrite("probe message 2", .probe, stalledSend: 1),
         StalledWrite("probe ready", .probe, stalledSend: 2)
     ]
 
-    @Test(
-        "A Client that stops to read ends each handshake write at the limit [control:handshake-write-limit]",
-        arguments: stalledWrites
-    )
-    func stalledHandshakeWriteEnds(_ write: StalledWrite) async throws {
+    /// The writes stall at the same time, so the test waits for one limit and not for twelve.
+    @Test("A Client that stops to read ends each handshake write at the limit [control:handshake-write-limit]")
+    func stalledHandshakeWritesEnd() async throws {
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for write in Self.stalledWrites {
+                group.addTask { try await checkStalledWrite(write) }
+            }
+            try await group.waitForAll()
+        }
+    }
+
+    private func checkStalledWrite(_ write: StalledWrite) async throws {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
         let arbiter = HostSessionArbiter(
@@ -53,6 +62,7 @@ struct HandshakeWriteDeadlineTests {
             handshakeTimeoutSeconds: 0.5,
             controlHeartbeatPolicy: .disabled
         )
+        await arbiter.setWordLineHandler { _ in }
         let route = await registerSyntheticRoute(on: arbiter)
         let channel = try StalledHandshakeChannel(
             clientKey: clientKey,
@@ -74,9 +84,9 @@ struct HandshakeWriteDeadlineTests {
         let endedAlone = await ShortPowerDoSTestHelpers.waitUntil(timeoutSeconds: 5.0) { await channel.isClosed }
         await channel.close()
 
-        #expect(endedAlone)
-        #expect(await handshake.value == write.failure)
-        #expect(await channel.sendCount == write.stalledSend)
+        #expect(endedAlone, "\(write.name)")
+        #expect(await handshake.value == write.failure, "\(write.name)")
+        #expect(await channel.sendCount == write.stalledSend, "\(write.name)")
     }
 
     @Test("A Client that stops to read ends a rejection before the encryption at the limit")
@@ -84,7 +94,7 @@ struct HandshakeWriteDeadlineTests {
         let arbiter = HostSessionArbiter(
             hostStaticKey: NoisePrivateKey(),
             peerStore: InMemoryPeerStore(),
-            handshakeTimeoutSeconds: 0.5
+            handshakeTimeoutSeconds: 0.1
         )
         let channel = try StalledHandshakeChannel(
             clientKey: NoisePrivateKey(),
@@ -120,6 +130,7 @@ struct HandshakeWriteDeadlineTests {
         switch mode {
         case .powerAction: HandshakeConfirmation.powerActionClientTag
         case .status: HandshakeConfirmation.statusClientTag
+        case .wordLine: HandshakeConfirmation.wordLineClientTag
         case .pairing, .reconnect, .probe: HandshakeConfirmation.clientTag
         }
     }
@@ -136,6 +147,8 @@ struct HandshakeWriteDeadlineTests {
             .powerAction(noiseMessage1: noiseMessage1)
         case .status:
             .status(noiseMessage1: noiseMessage1)
+        case .wordLine:
+            .wordLine(noiseMessage1: noiseMessage1)
         }
     }
 }

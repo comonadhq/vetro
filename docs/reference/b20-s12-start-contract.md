@@ -4,12 +4,13 @@ This document gives what Vetro opens first and how a Mac opens (`#265`).
 
 ## Choices
 
-- Settings, When Vetro Opens holds three choices: what opens first, how the finger works and which screen shows (`StartChoices` in `apps/ClientApple/State/StartChoice.swift`).
+- Settings, When Vetro Opens has one question: the last Mac, the list, or always the same Mac. The third row shows with 2 Macs, or when the person chose a Mac (`StartChoices` in `apps/ClientApple/State/StartChoice.swift`).
+- Start the Same Way is off at first. Its page sets how the finger works and which screen shows.
 - Each choice starts with Last Used. The first Session with a Mac uses the default of the device. An iPhone opens in Split View. An iPad opens with the full picture and Touch.
 - When This Mac Opens in Mac Details gives one Mac its own finger and its own screen. As in Settings gives the general choice back.
-- One sentence at the top of the page says what happens at the next start (`StartSentence`). When the first Mac has its own start, the sentence uses it. Mac Details shows the sentence of its Mac.
+- One sentence below the choices says what the person changed (`StartSentence`). With no change, no sentence shows. When the first Mac has its own start, the sentence uses it. Mac Details shows the sentence of its Mac.
 - The phone reads the saved choices before the first screen shows, so an early change deletes nothing.
-- With a hardware keyboard, or on an iPhone in landscape, Split View opens with the full picture. The sentence says so, also for Last Used.
+- With a hardware keyboard, or on an iPhone in landscape, Split View opens with the full picture. The page Start the Same Way says so.
 
 ## Each new Session
 
@@ -20,7 +21,7 @@ This document gives what Vetro opens first and how a Mac opens (`#265`).
 
 ## The Mac that opens first
 
-- When the app goes to the background, the phone keeps the Mac of the open Session. A Session that reconnects counts as open, also with App Lock on. A connection that never became a Session does not count. When all tries failed or the Mac refused, that Mac does not count. A Mac that the person put to sleep does not count, also with a quick Sleep from Siri. End Session keeps no Mac.
+- When the app goes to the background, the phone keeps the Mac of the open Session. A Session that reconnects counts as open, also with App Lock on. A connection that never became a Session does not count, also while it waits for the network. When all tries failed or the Mac refused, that Mac does not count. A Mac that the person put to sleep does not count, also with a quick Sleep from Siri. End Session keeps no Mac.
 - The return to the app removes this mark, and the next launch reads it one time. A crash thus never repeats a connection. Before the launch reads the mark, a short visit to another app does not remove it.
 - A launch opens at most one Mac by itself (`WorkspaceStore.openAtStart()`). It uses the launch slot of the widgets, and only when the slot is empty.
 - A widget, Siri, a tap, a wake or an open page wins over the start. This holds also while the start waits for its route. A Lock or Sleep control in Control Center uses up the start of this launch, also when the start already waits or connects.
@@ -52,7 +53,7 @@ The phone deletes the screen, the own start and the Mac Icon of this Mac. When t
 
 - Given each choice and each last screen, then a Mac opens with 1 exact screen [criterion:START-1].
 - Given a set start, then it applies to each new Session, and one Mac can have its own [criterion:START-2].
-- Given any set of choices, then 1 sentence says what happens at the next start [criterion:START-3].
+- Given a set of choices that differs from the default, then 1 sentence says what happens at the next start. The default shows 0 sentences [criterion:START-3].
 - Given a Mac that the person left open, then the next launch opens it 1 time [criterion:START-4].
 - Given a widget, an open page, App Lock or no plan, then the start never wins [criterion:START-5].
 - Given a removed Pairing, then 0 stored values of this Mac stay [criterion:START-6].
@@ -65,10 +66,9 @@ The phone deletes the screen, the own start and the Mac Icon of this Mac. When t
 | START-1 | `start-setup-table`, `start-hardware-full` | `apps/ClientAppleTests/StartTests.swift` |
 | START-2 | `start-every-session`, `start-reconnect-keeps`, `start-early-change` | `apps/ClientAppleTests/StartTests.swift` |
 | START-3 | `start-sentence-table` | `apps/ClientAppleTests/StartTests.swift` |
-| START-3 | `start-page-says` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | START-4 | `start-never-opened`, `start-after-sleep` | `apps/ClientAppleTests/StartTests+Launch.swift` |
 | START-4 | `start-open-left-mac`, `start-reconnect-counts`, `start-ended-tries`, `start-waits-for-route`, `start-launch-waits` | `apps/ClientAppleTests/StartTests.swift` |
-| START-4 | `start-returns-while-away` | `apps/ClientAppleTests/ClientSessionEndCardTests.swift` |
+| START-4 | `start-returns-while-away`, `start-first-dial-waits`, `start-first-dial-ends`, `start-first-dial-opens` | `apps/ClientAppleTests/ClientSessionEndCardTests.swift` |
 | START-5 | `start-late-quick-action` | `apps/ClientAppleTests/StartTests+Launch.swift` |
 | START-4 | `fallback-sleep-forgets` | `apps/ClientAppleTests/PhonePowerRequestTests.swift` |
 | START-5 | `start-widget-wins` | `apps/ClientAppleTests/StartTests.swift` |

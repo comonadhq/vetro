@@ -38,7 +38,7 @@ B12/S1, B12/S2 and B12/S3 are the sessions of the B12 brief. "None" means that B
 | C12 | Input Check sheet, `InputCheckSheetView.swift` | P3 | Plain sections. | Grouped value rows in B12/S1. In B12/S2 it becomes the Keyboard and Trackpad page of Settings. | B12/S1, B12/S2 |
 | C13 | Device Groups sheet, `DeviceGroupManagerSheetView.swift` | P2 | A form with a text field section. | A card of groups with a host count, an Add row and swipe to delete. In B12/S2 it opens from Settings, Macs. | B12/S1 |
 | C14 | Cloudflare Access sheet, `CloudflareAuthSheetView.swift` | P3 | Plain sections with long headers. | Grouped cards with short titles and footnotes. | B12/S1 |
-| C15 | Connection Check sheet, `ConnectionCheckSheetView.swift` | P5 | Plain route sections. | A reach card on top. A routes card with a route glyph, a state word and one action for each route. | B12/S2 |
+| C15 | Connection Check sheet | P5 | Plain route sections. | A reach card on top. A routes card with a route glyph, a state word and one action for each route. Later removed: Mac Details shows the ways in one section (`WaysSection.swift`). | B12/S2 |
 | C16 | Upgrade sheet, `PersonalUpgradeSheetView.swift` | P1 | A plain plans section. | Grouped plan rows with the StoreKit prices of B11. | B12/S2 |
 | C17 | Privacy lock overlay, `PrivacyLockOverlayView.swift` | P1 style | A plain stack. | The Vetro mark, one title and one glass Unlock button. | B12/S1 |
 | C18 | Failover and surface banners | W1 style | A material rectangle. | A glass capsule with a glyph, one line and one action. | B12/S1 |
@@ -51,7 +51,7 @@ B12/S1, B12/S2 and B12/S3 are the sessions of the B12 brief. "None" means that B
 |---|---|---|---|---|
 | N1 | Settings sheet with grouped rows and a search field | Yes | It gives each setting one home and empties the lobby of settings. | B12/S2 |
 | N2 | Settings, Macs page with a count | Yes | It lists each paired Mac with Add Mac and Device Groups. | B12/S2 |
-| N3 | Mac details sheet from the info button | Yes | It shows the name, the Mac kind, each route with its state, the reach card, the group, Connection Check and Remove. | B12/S2 |
+| N3 | Mac details sheet from the info button | Yes | It shows the name, the Mac kind, each way with its state, the group, Check Again and Remove. | B12/S2 |
 | N4 | Settings, General page with Appearance | Yes | It offers System, Light and Dark. | B12/S2 |
 | N5 | Settings, Keyboard and Trackpad page | Yes | It holds the Input Check rows. | B12/S2 |
 | N6 | Settings, Security page | Yes | It holds Face ID Lock. | B12/S2 |
@@ -65,7 +65,7 @@ B12/S1, B12/S2 and B12/S3 are the sessions of the B12 brief. "None" means that B
 | N14 | Address field in the Mac details sheet | No | The Pairing QR holds the routes and the keys. A typed address cannot carry them. | None |
 | N15 | Control plane, UDP, device count and VPN rows on the Tailscale page | No | B10 D26 removed them. | None |
 | N16 | Interface page with a layout mode | No | The deck follows the pose and the width. | None |
-| N17 | Keyboard layout chip | No | The Client sends Mac keycodes, and the Mac applies its own input source. | None |
+| N17 | Keyboard layout chip | No | A drawn key gives its label on each layout of the Mac, so a person has nothing to choose. | None |
 | N18 | Dictation button and app shortcut glyphs in the bar | Yes | B05/S3 builds them. B12 keeps the center and leading slots free. | B05/S3 |
 | N19 | Media, brightness and volume keys | Yes | They use `SystemAction` 9 to 16 at protocol version 6. B12 D22 and D23 keep them in scope. | B12/S3 |
 | N20 | Full view (`workspace-full-touch`) | Yes | The Mac picture fills the screen, and one floating button opens the tools (`B20/S1`). | B20/S1 |
@@ -80,7 +80,7 @@ B12/S1, B12/S2 and B12/S3 are the sessions of the B12 brief. "None" means that B
 | H4 | Cloudflare section, `HostCloudflareSectionView.swift` | M2 | It sits in the menu bar panel. | A Cloudflare group in the Remote Access pane. B10/S3 adds the sign-in later. | B12/S1 |
 | H5 | App settings section, `HostAppSettingsSectionView.swift` | M3 | Small controls at the bottom of the menu bar panel. | The General pane. An update card with the version and Check Now, a Stable or Beta channel picker and the Launch at Startup toggle. | B12/S1 |
 | H6 | Pairing section of the menu bar panel | M1 | QR and manual buttons and the SAS prompt in the panel. | The Pair Device sheet holds the QR, the manual details and the SAS prompt. | B12/S1 |
-| H7 | Paired peers section of the menu bar panel | P2, M2 | A plain list with Revoke. | The Devices pane. Each paired Client shows a glyph, its name, its node name, its path word and Revoke. | B12/S1 |
+| H7 | Paired peers section of the menu bar panel | P2, M2 | A plain list with Revoke. | The Devices pane. Each paired Client shows a glyph, its name, one state line and Remove. | B12/S1 |
 | H8 | Permission banners of the menu bar panel | M2 | Only banners. | The Permissions pane with Screen Recording and Accessibility rows, a state word, Open System Settings and Recheck. The banners stay in the panel while a permission is off. | B12/S1 |
 | H9 | Sign-in approval panel, `SignInApprovalPanel.swift` | M1 | A plain stack. | A header glyph, a title, one line that names the node, and 2 buttons. | B12/S1 |
 | H10 | Sharing badge, `SharingBadgeWindowController.swift` | None | None. | No change. | None |
@@ -90,7 +90,7 @@ B12/S1, B12/S2 and B12/S3 are the sessions of the B12 brief. "None" means that B
 | # | Screen | Needed | Reason | Session |
 |---|---|---|---|---|
 | HN1 | Settings window with a sidebar, a search field and a status row | Yes | It gives each Host setting one home and shortens the menu bar panel. | B12/S1 |
-| HN2 | Devices pane | Yes | It lists each paired Client with Revoke. | B12/S1 |
+| HN2 | Devices pane | Yes | It lists each paired Client with Remove. | B12/S1 |
 | HN3 | Permissions pane | Yes | Vetro needs Screen Recording and Accessibility, and the owner must see their state in one place. | B12/S1 |
 | HN4 | Interface, Themes, Terminal, Shortcuts, Integrations and Notifications panes | No | The Host has none of these features. | None |
 | HN5 | App icon picker and app icon place picker | No | The Host is a menu bar app with one icon. B12 copies no icon art. | None |

@@ -1,6 +1,8 @@
 import AppKit
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 @MainActor
 @Observable
 final class DesktopBar {
@@ -13,7 +15,7 @@ final class DesktopBar {
             switch self {
             case .folded: return CGSize(width: 52, height: 52)
             case .entry: return CGSize(width: width, height: 64)
-            case .card: return CGSize(width: width, height: min(height, 546, maxHeight))
+            case .card: return CGSize(width: width, height: min(height, 620, maxHeight))
             }
         }
 
@@ -30,8 +32,17 @@ final class DesktopBar {
         }
     }
 
+    enum Page: Identifiable {
+        case microphone, skippedApps
+
+        var id: Self { self }
+    }
+
+    var page: Page?
+    var isInUse: Bool { presentingOptions || page != nil }
     var folded = false
     var isVisible = false
+    var isKey = false
     var options = false
     var presentingOptions = false
     var focus = 0
@@ -50,14 +61,24 @@ final class DesktopBar {
 final class DesktopRequestPanel: NSPanel {
     var check: (@MainActor (DesktopHand) -> Void)?
     var allowsKeyFocus: (@MainActor () -> Bool)?
+    var takesReturn: (@MainActor (DesktopHand, _ isHeld: Bool) -> Bool)?
 
     override func sendEvent(_ event: NSEvent) {
         if event.type == .leftMouseDown || event.type == .keyDown { check?(DesktopHand(event: event)) }
+        if event.isPlainReturn, isKeyWindow, !(firstResponder is NSText),
+           takesReturn?(DesktopHand(event: event), event.isARepeat) == true { return }
         super.sendEvent(event)
     }
 
     override var canBecomeKey: Bool { allowsKeyFocus?() ?? true }
     override var canBecomeMain: Bool { false }
+}
+
+private extension NSEvent {
+    var isPlainReturn: Bool {
+        type == .keyDown && [36, 76].contains(keyCode)
+            && modifierFlags.isDisjoint(with: [.command, .control, .option, .shift])
+    }
 }
 
 struct DesktopMark: View {
@@ -67,7 +88,7 @@ struct DesktopMark: View {
 
     var body: some View {
         VetroMark(open: open, onDark: true)
-            .animation(optics.motion == .full ? .easeInOut(duration: 0.32) : nil, value: open)
+            .kitAnimation(.settle, value: open)
             .padding(side * 0.2)
             .frame(width: side, height: side)
             .background(KitRGB(hex: 0x0A0A0A).color, in: .circle)
@@ -109,12 +130,12 @@ struct DesktopCommandBar: View {
                     .accessibilityLabel("Fold Ask Vetro")
             }
             if canType {
-                if !desktop.draft.isRecording {
+                if !desktop.isListening {
                     Button { bar.options.toggle() } label: {
-                        Image(systemName: "slider.horizontal.3").frame(width: 24, height: 30)
+                        Image(systemName: "lightbulb").frame(width: 24, height: 30)
                     }
-                    .buttonStyle(.plain).help("Examples & Modes")
-                    .accessibilityLabel("Examples & Modes")
+                    .buttonStyle(.plain).help("Examples")
+                    .accessibilityLabel("Examples")
                     .accessibilityIdentifier("desktopAsk.options")
                 }
                 editor
@@ -122,19 +143,23 @@ struct DesktopCommandBar: View {
                 status
             }
             if !canType || desktop.draft.isRecording { Spacer(minLength: 0) }
+            if desktop.microphone == .open, let input = desktop.audioInput {
+                DesktopVoiceMeter(input: input).id(ObjectIdentifier(input))
+            }
             if desktop.picture.loading {
                 ProgressView().controlSize(.small)
             } else if let preview = desktop.picture.image {
                 Button { desktop.picture.clear() } label: {
                     Image(decorative: preview, scale: 2).resizable().scaledToFit()
                         .frame(maxWidth: 70, maxHeight: 38)
-                        .clipShape(.rect(cornerRadius: 5))
-                        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.primary.opacity(0.1)))
+                        .clipShape(.rect(cornerRadius: KitRadius.small))
+                        .overlay(RoundedRectangle(cornerRadius: KitRadius.small).strokeBorder(.primary.opacity(0.1)))
                 }
                 .buttonStyle(.plain).help("Dismiss this snapshot")
                 .accessibilityLabel("Dismiss window snapshot")
             } else if desktop.picture.failed {
-                Label("No preview", systemImage: "eye.slash").font(.caption).foregroundStyle(.secondary)
+                Label("No preview", systemImage: "eye.slash").font(.caption)
+                    .foregroundStyle(palette.textSecondary.color)
                     .help("Vetro needs an unchanged window with no editable fields or dialogs.")
             }
             if let target = desktop.appName ?? target {
@@ -157,17 +182,18 @@ struct DesktopCommandBar: View {
                     targetChip(target)
                 }
             }
-            if canType {
-                controls
-            } else if !desktop.isBusy, desktop.remaining.isEmpty {
+            if canType, !desktop.isListening || !desktop.words.isEmpty {
+                start
+            } else if !canType, mac.ask.isOn, !desktop.isBusy, desktop.remaining.isEmpty {
                 Button("New Request", systemImage: "square.and.pencil") { desktop.reset() }
-                    .labelStyle(.iconOnly).help("New request").disabled(!mac.ask.isOn || mac.activeSessionID != nil)
+                    .labelStyle(.iconOnly).help("New request").disabled(mac.activeSessionID != nil)
             }
             if mac.ask.services.link.connected {
                 Button { mac.ask.services.link.disconnect() } label: {
-                    Image(systemName: "link.circle.fill").font(.title2).foregroundStyle(.tint)
-                }.buttonStyle(.plain).help("Disconnect local tool").accessibilityLabel("Disconnect local tool")
+                    Image(systemName: "link.circle.fill").font(.title2).foregroundStyle(palette.textAction.color)
+                }.buttonStyle(.plain).help("Disconnect assistant").accessibilityLabel("Disconnect assistant")
             }
+            if mac.ask.isOn, mac.activeSessionID == nil { DesktopMicButton(mac: mac, desktop: desktop) }
             options
         }
         .onChange(of: choosing || connecting) { bar.presentingOptions = choosing || connecting }
@@ -175,7 +201,7 @@ struct DesktopCommandBar: View {
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, minHeight: 60)
         .background {
-            let shape = RoundedRectangle(cornerRadius: 25)
+            let shape = RoundedRectangle(cornerRadius: KitRadius.panel)
             let light = desktop.voiceEdge(hoveringApproval: hoveringApproval)
             if optics.glass {
                 shape.fill(KitPalette.standard.card.color.opacity(0.42))
@@ -186,30 +212,31 @@ struct DesktopCommandBar: View {
                     .overlay(shape.strokeBorder(light == .unlit ? .primary.opacity(0.25) : light.color, lineWidth: 1))
             }
         }
-        .pillHighlight(in: RoundedRectangle(cornerRadius: 25))
+        .pillHighlight(in: RoundedRectangle(cornerRadius: KitRadius.panel))
     }
 
     private func targetChip(_ name: String, canChoose: Bool = false) -> some View {
         HStack(spacing: 5) {
             if desktop.filing != nil {
-                Image(systemName: "folder.fill").foregroundStyle(.tint)
+                Image(systemName: "folder.fill").foregroundStyle(palette.textAction.color)
                 Text("Files")
             } else {
                 if let icon = desktop.appIcon ?? icon {
                     Image(decorative: icon, scale: 2).resizable().frame(width: 21, height: 21)
                 } else {
-                    Image(systemName: "macwindow").foregroundStyle(.secondary)
+                    Image(systemName: "macwindow").foregroundStyle(palette.textSecondary.color)
                 }
                 Text(verbatim: name).lineLimit(1).truncationMode(.tail)
                 if canChoose {
-                    Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.down").font(.caption2.weight(.bold))
+                        .foregroundStyle(palette.textSecondary.color)
                 }
             }
         }
         .font(.callout.weight(.medium))
         .padding(.horizontal, 9)
         .frame(height: 32)
-        .background(.quaternary.opacity(0.65), in: .capsule)
+        .background(palette.badge.color.opacity(0.65), in: .capsule)
         .frame(maxWidth: 146, alignment: .trailing)
         .fixedSize(horizontal: true, vertical: false)
         .layoutPriority(1)
@@ -218,63 +245,47 @@ struct DesktopCommandBar: View {
 
     @ViewBuilder private var editor: some View {
         if desktop.draft.isRecording {
-            Image(systemName: "mic.fill").foregroundStyle(.red)
-            Text(verbatim: desktop.audioInput?.name ?? "Microphone").lineLimit(1)
-            if let input = desktop.audioInput, desktop.draft.phase == .listening {
-                DesktopVoiceMeter(input: input).id(ObjectIdentifier(input))
-            }
+            DesktopLiveLine(mac: mac, desktop: desktop)
         } else {
-            TextField(prompt, text: $desktop.words)
-                .textFieldStyle(.plain).font(.system(size: 15))
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .contentShape(.rect)
-                .onTapGesture { editing.wrappedValue = true }
-                .focused(editing)
-                .onSubmit { if canRun { run() } }
-                .accessibilityIdentifier("desktopAsk.request")
+            ZStack(alignment: .leading) {
+                if showsLiveLine { DesktopLiveLine(mac: mac, desktop: desktop).allowsHitTesting(false) }
+                TextField(showsLiveLine ? "" : "Ask Vetro to do something…", text: $desktop.words)
+                    .textFieldStyle(.plain).font(.system(size: 15))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(.rect)
+                    .onTapGesture { editing.wrappedValue = true }
+                    .focused(editing)
+                    .onSubmit { if canRun { run() } }
+                    .accessibilityLabel("Request")
+                    .accessibilityIdentifier("desktopAsk.request")
+            }
         }
     }
 
-    private var canRun: Bool { desktop.canStart && target != nil }
+    private var showsLiveLine: Bool { desktop.talk.isOn && desktop.words.isEmpty }
 
-    private var prompt: String {
-        switch desktop.mode {
-        case .plan: "Describe a goal or name an app…"
-        case .review: "Ask Vetro to do something…"
-        case .show: "Show me a control…"
-        case .menus: "Find a menu command…"
-        case .explore: "Ask about this window…"
-        case .read: "Search visible text or ask for a total…"
-        }
-    }
+    private var canRun: Bool { desktop.canStart }
 
-    private var controls: some View {
-        HStack(spacing: 6) {
-            if !desktop.draft.isRecording || mac.ask.services.preferences.listening == .hold {
-                DesktopMicButton(mac: mac, desktop: desktop).disabled(target == nil)
-            }
-            if !desktop.draft.isRecording {
-                Button(action: run) {
-                    Image(systemName: "arrow.up").font(.headline)
-                        .foregroundStyle(canRun ? .white : .secondary)
-                        .frame(width: 32, height: 32)
-                        .background(canRun ? KitTint.blue.color : Color.secondary.opacity(0.14), in: .circle)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Start request")
-                .accessibilityIdentifier("desktopAsk.find")
-                .help("Start request (Return)")
-                .disabled(!canRun)
-            }
+    private var start: some View {
+        Button(action: run) {
+            Image(systemName: "arrow.up").font(.headline)
+                .foregroundStyle(canRun ? .white : palette.textSecondary.color)
+                .frame(width: 32, height: 32)
+                .background(canRun ? KitTint.blue.color : palette.textSecondary.color.opacity(0.14), in: .circle)
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Start request")
+        .accessibilityIdentifier("desktopAsk.find")
+        .help("Start request (Return)")
+        .disabled(!canRun)
     }
 
     private var options: some View {
         Menu {
             if mac.ask.services.link.connected {
-                Button("Disconnect Local Tool") { mac.ask.services.link.disconnect() }
+                Button("Disconnect Assistant") { mac.ask.services.link.disconnect() }
             } else if canType, target != nil, !desktop.draft.isRecording {
-                Button("Connect Local Tool…") { connecting = true }
+                Button("Connect an Assistant…") { connecting = true }
             }
             if desktop.canShowPicture(on: mac) {
                 Button("Capture Window Preview for 10 Seconds") {
@@ -295,28 +306,15 @@ struct DesktopCommandBar: View {
         .accessibilityLabel("Ask Vetro options")
     }
 
-    private var status: some View {
-        HStack(spacing: 8) {
-            if desktop.phase == .looking || desktop.phase == .acting {
-                ProgressView().controlSize(.small)
-            }
-            VStack(alignment: .leading, spacing: 3) {
+    @ViewBuilder private var status: some View {
+        if desktop.isListening {
+            DesktopLiveLine(mac: mac, desktop: desktop)
+        } else {
+            HStack(spacing: 8) {
+                if desktop.phase == .looking || desktop.phase == .acting { ProgressView().controlSize(.small) }
                 Text(verbatim: desktop.statusLine).font(.body.weight(.medium)).lineLimit(1)
-                if desktop.total > 1 {
-                    ProgressView(value: Double(desktop.number), total: Double(desktop.total))
-                        .frame(maxWidth: 155)
-                        .accessibilityLabel("Step \(desktop.number) of \(desktop.total)")
-                }
             }
-            if let request = desktop.request, !desktop.hasResult {
-                TimelineView(.periodic(from: .now, by: 1)) { _ in
-                    let seconds = max(0, Int(request.started.duration(to: .now).components.seconds))
-                    Text(verbatim: String(format: "%d:%02d", seconds / 60, seconds % 60))
-                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                        .accessibilityLabel("\(seconds) seconds elapsed")
-                }
-            }
+            .accessibilityIdentifier("desktopAsk.status")
         }
-        .accessibilityIdentifier("desktopAsk.status")
     }
 }

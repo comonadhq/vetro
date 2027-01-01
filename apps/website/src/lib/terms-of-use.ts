@@ -13,8 +13,8 @@ export const termsOfUse = {
   documentTitle: "Vetro Terms of Use",
   description:
     "Terms for the Vetro apps that Comonad Limited distributes, including the App Store plan, cancellation, refunds and consumer rights.",
-  updated: "2026-12-31",
-  updatedLabel: "Last updated: 31 December 2026",
+  updated: "2027-01-01",
+  updatedLabel: "Last updated: 1 January 2027",
   sections: [
     {
       id: "who-we-are",

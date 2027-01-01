@@ -2,7 +2,6 @@ import CryptoNoise
 import Foundation
 import NetworkAdapters
 import Security
-import SwiftUI
 import Testing
 @testable import VetroHost
 
@@ -164,19 +163,10 @@ struct HostKeychainPartitionTests {
         #expect(!controller.isHosting)
         #expect(controller.emptyDevicesLine == message)
         #expect(controller.connectStatus(needsLoginItemApproval: false).line.contains("Update Vetro for Mac."))
-        let devices = try visibleText(
-            of: DevicesPane(controller: controller) {},
-            size: CGSize(width: 700, height: 420),
-            expecting: [message]
-        )
-        let sheet = try visibleText(of: PairDeviceSheet(controller: controller), expecting: [message])
         #expect(controller.remoteSetupNextStep == message)
-        for text in [devices, sheet] {
-            #expect(text.contains(message))
-            #expect(text.lacks("Scan this code"))
-            #expect(text.lacks("No paired devices yet"))
-            #expect(text.lacks("Start sharing to show"))
-        }
+        controller.isHosting = true
+        controller.activePairingOffer = try PairDeviceFixture.qrCode.makeOffer(mode: .qrCode)
+        #expect(controller.shownPairingOffer == nil)
         #expect(keychain.data(for: .identity, in: .login) == SimulatedDualKeychain.markerByte)
     }
 
@@ -199,21 +189,9 @@ struct HostKeychainPartitionTests {
     func unreadDevicesAreNotMissingDevices() throws {
         let controller = try SimulatedDualKeychain().makeController(wish: .on)
         controller.isHosting = true
-        let words = "Vetro reads its devices"
-
-        let devices = try visibleText(
-            of: DevicesPane(controller: controller) {},
-            size: CGSize(width: 700, height: 420),
-            expecting: [words]
-        )
-        let sheet = try visibleText(of: PairDeviceSheet(controller: controller), expecting: [words])
 
         #expect(controller.sharing.devices == .unread)
-        for text in [devices, sheet] {
-            #expect(text.contains(words))
-            #expect(text.lacks("No paired devices yet"))
-            #expect(text.lacks("Scan this code"))
-        }
+        #expect(controller.emptyDevicesLine.hasPrefix("Vetro reads its devices."))
     }
 
     @Test("A failed read of the devices keeps the known devices [control:host-unreadable-devices-stay]")
@@ -236,20 +214,17 @@ struct HostKeychainPartitionTests {
 
         try await controller.startHosting(port: 0)
         _ = try await controller.beginPairing(mode: .qrCode)
-        try #require(controller.activePairingOffer != nil)
+        let offer = try #require(controller.activePairingOffer)
+        #expect(controller.shownPairingOffer == nil)
+        controller.sharing.devices = .loaded(count: 1)
+        #expect(controller.shownPairingOffer == offer)
         await controller.requestTailnetSignOut()
-        let sheet = try visibleText(
-            of: PairDeviceSheet(controller: controller),
-            expecting: [HostKeychainProblem.devices.message]
-        )
         await controller.stopHosting()
 
         #expect(controller.pairedPeers.map(\.name) == ["Alex iPhone"])
         #expect(controller.sharing.devices == .unreadable)
-        #expect(sheet.contains(HostKeychainProblem.devices.message))
-        #expect(sheet.lacks("Scan this code"))
-        #expect(sheet.lacks("Show Manual Details"))
+        #expect(controller.emptyDevicesLine == HostKeychainProblem.devices.message)
         #expect(controller.remoteSetup.signOutConfirmation?.message
-            == "Vetro cannot read its devices. Each device can lose remote access to this Mac.")
+            == "Vetro can’t read its devices. Each device can lose remote access to this Mac.")
     }
 }

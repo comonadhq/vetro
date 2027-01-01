@@ -26,6 +26,8 @@ extension ClientBiometricUnlockTests {
     )
     func askStartsAfterAMatch(lock: AppLock) async throws {
         let phone = try await askPhone(lock)
+        #expect(phone.store.ask.signInterval == .milliseconds(500))
+        phone.store.ask.signInterval = .milliseconds(20)
         phone.store.startAsk("press Save")
         phone.store.startAsk("press Save")
         #expect(await phone.requests().isEmpty)
@@ -70,40 +72,34 @@ extension ClientBiometricUnlockTests {
     }
 
     @Test(
-        "The step opens by itself, and Do It needs no second check for 2 minutes [control:client-ask-do-it]",
-        arguments: AppLock.allCases
+        "The step opens by itself, and only Every Time checks the person again for Do It [control:client-ask-do-it]",
+        arguments: AppLock.allCases, MacActionBiometricPolicy.allCases
     )
-    func doItNeedsNoSecondCheck(lock: AppLock) async throws {
+    func doItChecksAgainOnlyWithEveryTime(lock: AppLock, policy: MacActionBiometricPolicy) async throws {
         let phone = try await askPhone(lock)
-        phone.store.setMacActionBiometricPolicy(.everyAction)
+        phone.store.setMacActionBiometricPolicy(policy)
         let id = try await phone.start("press Save")
+        let checksBeforeTheStep = phone.checkCount
         try await phone.receive(id, .proposed)
         let step = try AskStep(app: "Letter", target: .sample("Save"), action: .press, isFoundByAI: false)
-        let first = try ApprovalRequest.sample(subject: .askStep(step))
-        phone.store.applyApprovalControl(.approvalRequest(first))
+        let request = try ApprovalRequest.sample(subject: .askStep(step))
+        phone.store.applyApprovalControl(.approvalRequest(request))
         #expect(phone.store.isApprovalPanelOpen)
         #expect(phone.store.askTargets.map(\.name) == ["Save"])
-        phone.store.approvalEndWasSeen(first.id)
-        phone.store.approve(first.id)
+        phone.store.approvalEndWasSeen(request.id)
+        phone.store.approve(request.id)
         #expect(await phone.answers().isEmpty)
 
         phone.store.approvalPanelAppeared(at: .now - .seconds(1))
-        phone.store.approve(first.id)
+        phone.store.approve(request.id)
+        if policy == .everyAction {
+            try await waitForCondition { phone.checkCount == checksBeforeTheStep + 1 }
+            #expect(await phone.answers().isEmpty)
+            try await phone.finishStepCheck(.authenticated)
+        }
         try await waitForCondition { await phone.answers().count == 1 }
         #expect(await phone.answers().first?.decision == .approved)
-        #expect(phone.checkCount == 1)
-
-        try await phone.transport.enqueueControl(.approvalEnded(id: first.id, .expired))
-        try await waitForCondition { phone.store.approvalCard?.phase == .ended(.expired) }
-        phone.store.closeApproval(first.id)
-        phone.store.ask.checkedAt = .now - .seconds(120)
-        let second = try await phone.receiveStep(id)
-        try await waitForCondition { phone.store.isApprovalPanelOpen }
-        phone.store.approvalPanelAppeared(at: .now - .seconds(1))
-        phone.store.approvalEndWasSeen(second.id)
-        phone.store.approve(second.id)
-        try await waitForCondition { phone.checkCount == 2 }
-        #expect(await phone.answers().count == 1)
+        #expect(phone.checkCount == checksBeforeTheStep + (policy == .everyAction ? 1 : 0))
         await phone.store.disconnect(reason: "test complete")
     }
 
@@ -143,10 +139,10 @@ extension ClientBiometricUnlockTests {
 
     @Test(
         "A step for the finger leaves the picture free and goes away after the click [control:client-ask-finger]",
-        arguments: AppLock.allCases, StepClick.allCases
+        arguments: StepClick.allCases
     )
-    func fingerStepLeavesThePictureFree(lock: AppLock, click: StepClick) async throws {
-        let phone = try await askPhone(lock)
+    func fingerStepLeavesThePictureFree(click: StepClick) async throws {
+        let phone = try await askPhone()
         let id = try await phone.start("press Delete")
         let target = try AskTarget.sample("Delete")
         try await phone.receive(id, .ended(.forYourFinger(target, isFoundByAI: true)))
@@ -172,11 +168,10 @@ extension ClientBiometricUnlockTests {
     }
 
     @Test(
-        "A new picture takes the frames away, and a closed step keeps its frame [control:client-ask-old-picture]",
-        arguments: AppLock.allCases
+        "A new picture takes the frames away, and a closed step keeps its frame [control:client-ask-old-picture]"
     )
-    func newPictureTakesTheFramesAway(lock: AppLock) async throws {
-        let phone = try await askPhone(lock)
+    func newPictureTakesTheFramesAway() async throws {
+        let phone = try await askPhone()
         let id = try await phone.start("press Save")
         let request = try await phone.receiveStep(id)
         try await waitForCondition { phone.store.isApprovalPanelOpen }
@@ -238,7 +233,7 @@ extension ClientBiometricUnlockTests {
             #expect(phone.store.shownKinds == (kind == .fingerStep ? [kind] : [kind, .jobEnded]), "\(state)")
         }
         phone.store.ask = ClientAsk()
-        phone.store.ask.problem = "Ask did not start, because the check did not finish."
+        phone.store.ask.problem = "Ask didn’t start, because the check didn’t finish."
         #expect(phone.store.shownKinds == [.askEnded, .jobEnded])
         await phone.store.disconnect(reason: "test complete")
     }
@@ -304,15 +299,11 @@ struct AskPanelTests {
     private static let size = CGSize(width: 402, height: 560)
     private static let keyboardHeight: CGFloat = 320
 
-    @Test("Each choice says its place, and one choice is a question [control:ask-panel-choices]")
-    func choicesSayTheirPlace() async throws {
-        let targets = try [AskTarget.sample("Next"), .sample("Next", x: 60000)]
-        let two = try await panelText(.choose(targets))
-        #expect(two.contains("Which One?"), "\(two)")
-        #expect(two.contains("Top left") && two.contains("Top right"), "\(two)")
-
-        let one = try await panelText(.choose([targets[0]]))
-        #expect(one.contains("Is It This One?") && !one.contains("number"), "\(one)")
+    @Test("Two controls with one name say different places [control:ask-panel-choices]")
+    func choicesSayTheirPlace() throws {
+        let places = try [(6000, 6000), (60000, 6000), (30000, 30000), (6000, 60000)]
+            .map { try AskTarget.sample("Delete", x: $0.0, y: $0.1).line }
+        #expect(places == ["Button · Top left", "Button · Top right", "Button · Middle", "Button · Bottom left"])
     }
 
     @Test("A step with text says that the text goes after the old text [control:ask-type-note]")
@@ -321,7 +312,7 @@ struct AskPanelTests {
             (AskAction.type("Ana"), false, "after the text that is in the field"),
             (.type("Ana"), true, "field of a web page"),
             (.press, true, "The page chose its name"),
-            (.press, false, "one time")
+            (.press, false, "once")
         ] {
             let target = try AskTarget(
                 name: "Notes",
@@ -462,15 +453,17 @@ extension MacSwitchTests {
             evaluateBiometrics: { _ in await gate.wait() },
             readBiometricState: { pairedBiometrics }
         )
-        let work = ScriptedHostUpdateTransport()
-        let transports = [ScriptedHostUpdateTransport(), work]
-        try await withTwoMacs(transports, lock: lock.controller, authenticator: authenticator) { rig in
+        let (home, work) = (ScriptedHostUpdateTransport(), ScriptedHostUpdateTransport())
+        try await withTwoMacs([home, work], lock: lock.controller, authenticator: authenticator) { rig in
             let store = rig.store
+            try await home.enqueueControl(.askReadiness(isOn: true))
+            try await waitForClientCondition(label: "Ask on the first Mac") { store.canAsk }
             store.startAsk("press Delete")
             let late = try #require(store.ask.checkTask)
             await store.switchMac(to: rig.work)
             try await rig.waitUntilConnected(to: rig.work)
-            #expect(store.canAsk)
+            try await work.enqueueControl(.askReadiness(isOn: true))
+            try await waitForClientCondition(label: "Ask on the next Mac") { store.canAsk }
             #expect(store.ask.checkTask == nil)
             #expect(store.ask.problem?.key == "Ask did not start, because the Mac was not ready. Try again.")
 

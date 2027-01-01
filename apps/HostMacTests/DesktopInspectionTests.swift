@@ -1,6 +1,6 @@
-import AppKit
 import AskEngine
 import CoreProtocol
+import Foundation
 import Testing
 @testable import AccessibilityReader
 @testable import VetroHost
@@ -59,12 +59,10 @@ extension DesktopAskTests {
         #expect(reading.answer("total").title.hasPrefix("£129.05"))
         #expect(windows.state.withLock { $0.rolesOfReadTexts }.allSatisfy { $0 == "AXStaticText" })
         #expect(desktop.request?.inspection?.imageArea == nil)
-        try requestImage(mac, name: "reading", height: 388, expected: ["Rail ticket", "Rail pass", "Read Aloud"])
         await desktop.approve(on: mac)
         #expect(windows.pressed.isEmpty)
         windows.open(.window("Another document"))
-        try await Task.sleep(for: .milliseconds(550))
-        #expect(desktop.phase == .ended(.changed))
+        try await waitUntil { desktop.phase == .ended(.changed) }
         #expect(desktop.words.isEmpty)
     }
 
@@ -364,12 +362,6 @@ extension DesktopAskTests {
         await ask.find(on: mac)
         #expect(ask.revealTitle == "Load More" && ask.canLookFurther)
         if changed {
-            try requestImage(
-                mac,
-                name: "recovery",
-                height: 334,
-                expected: ["Load More", "Find in Window", "Edit Request"]
-            )
             windows.state.withLock { state in
                 state.afterPress = { [windows] in
                     windows.changeFirst([.window("List", [.button("Preview").placed(x: 100, y: 80)])])
@@ -457,7 +449,6 @@ extension DesktopAskTests {
         #expect(reading.answer("Which is due first?").rows.map(\.id) == [1, 2])
         #expect(!DesktopReading.permitsSuggestion("What is the earliest deadline?"))
         #expect(windows.pressed.isEmpty)
-        try requestImage(mac, name: "deadlines", height: 405, expected: ["Book studio", "Confirm audio", "Read Aloud"])
     }
 
     @Test("Time comparisons handle noon, midnight and leap years and refuse incomplete evidence")

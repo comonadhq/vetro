@@ -2,45 +2,98 @@ import SwiftUI
 
 struct StartSettingsView: View {
     let store: WorkspaceStore
+    let onOpenScreen: () -> Void
 
     private var choices: StartChoices {
         store.startChoices
     }
 
-    private var isPad: Bool {
-        UIDevice.current.userInterfaceIdiom == .pad
+    private var chosenMac: PairedHostRecord? {
+        store.pairedHosts.first { choices.open == .mac(publicKeyHex: $0.publicKeyHex) }
     }
 
-    private var ownStarts: Int {
-        store.pairedHosts.count { choices.macs[$0.publicKeyHex]?.isOwn == true }
+    private var sentence: LocalizedStringResource? {
+        StartSentence(setup: choices.firstSetup).opening(choices.open, macName: chosenMac?.hostName)
     }
 
     var body: some View {
         KitScrollPage {
-            KitCard {
-                KitRow(glyph: KitRowGlyph(systemImage: "play.fill", tint: .green), title: sentence)
-            }
-            .accessibilityIdentifier("start.sentence")
-            KitSection(header: VetroFunction.startOpen.title) {
-                openRow(
-                    .lastUsed,
-                    title: String(localized: "The Mac That You Left Open"),
-                    glyph: KitRowGlyph(systemImage: "clock.arrow.circlepath", tint: .green)
-                )
-                openRow(
-                    .list,
-                    title: String(localized: "The List of Your Macs"),
-                    glyph: KitRowGlyph(systemImage: "list.bullet", tint: .green)
-                )
-                ForEach(store.pairedHosts) { host in
-                    openRow(
-                        .mac(publicKeyHex: host.publicKeyHex),
-                        title: host.hostName,
-                        glyph: store.macGlyph(for: host, tint: .green)
-                    )
+            KitSection(header: VetroFunction.startOpen.title, footer: sentence) {
+                openRow(.lastUsed, title: String(localized: "The Last Mac"), systemImage: "clock.arrow.circlepath")
+                openRow(.list, title: String(localized: "The List of Macs"), systemImage: "list.bullet")
+                if store.pairedHosts.count > 1 || chosenMac != nil {
+                    macRow
                 }
             }
             .home(.startOpen)
+            KitCard {
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "rectangle.split.1x2.fill", tint: .blue),
+                    title: SettingsDestination.startScreen.pageTitle,
+                    action: onOpenScreen,
+                    trailing: {
+                        HStack(spacing: 8) {
+                            Text(choices.setup == StartSetup() ? "Off" : "On")
+                                .foregroundStyle(KitPalette.standard.textSecondary.color)
+                            KitChevron()
+                        }
+                    }
+                )
+                .accessibilityIdentifier("start.screen")
+            }
+        }
+    }
+
+    private var macRow: some View {
+        Menu {
+            Picker("Always the Same Mac", selection: Binding(
+                get: { choices.open },
+                set: { open in store.changeStart { $0.open = open } }
+            )) {
+                ForEach(store.pairedHosts) { host in
+                    Text(verbatim: host.hostName).tag(StartOpen.mac(publicKeyHex: host.publicKeyHex))
+                }
+            }
+        } label: {
+            KitRow(
+                glyph: KitRowGlyph(systemImage: "desktopcomputer", tint: .green),
+                title: "Always the Same Mac",
+                trailing: {
+                    HStack(spacing: 8) {
+                        if let chosenMac {
+                            Text(verbatim: chosenMac.hostName)
+                                .foregroundStyle(KitPalette.standard.textSecondary.color)
+                        }
+                        KitMenuChevron()
+                    }
+                }
+            )
+        }
+        .accessibilityIdentifier("start.mac")
+    }
+
+    private func openRow(_ open: StartOpen, title: String, systemImage: String) -> some View {
+        KitChoiceRow(
+            glyph: KitRowGlyph(systemImage: systemImage, tint: .green),
+            title: title,
+            isSelected: choices.open == open
+        ) { store.changeStart { $0.open = open } }
+    }
+}
+
+struct StartScreenSettingsView: View {
+    let store: WorkspaceStore
+
+    private var choices: StartChoices {
+        store.startChoices
+    }
+
+    private var hasOwnStart: Bool {
+        store.pairedHosts.contains { choices.macs[$0.publicKeyHex]?.isOwn == true }
+    }
+
+    var body: some View {
+        KitScrollPage {
             KitSection(header: VetroFunction.startFinger.title) {
                 ForEach(StartFinger.allCases) { finger in
                     KitChoiceRow(
@@ -51,7 +104,7 @@ struct StartSettingsView: View {
                 }
             }
             .home(.startFinger)
-            KitSection(header: VetroFunction.startView.title, footer: footer) {
+            KitSection(header: VetroFunction.startView.title, footer: hardwareNote) {
                 ForEach(StartView.allCases) { view in
                     KitChoiceRow(
                         glyph: KitRowGlyph(systemImage: view.systemImage, tint: .blue),
@@ -61,24 +114,16 @@ struct StartSettingsView: View {
                 }
             }
             .home(.startView)
+            if hasOwnStart {
+                KitFooter(text: "A Mac with its own choice keeps it. Change it in Mac Details.")
+            }
         }
     }
 
-    private var sentence: LocalizedStringResource {
-        let name = store.pairedHosts.first { choices.open == .mac(publicKeyHex: $0.publicKeyHex) }?.hostName
-        return StartSentence(setup: choices.firstSetup, isPad: isPad).opening(choices.open, macName: name)
-    }
-
-    private var footer: LocalizedStringResource? {
-        ownStarts > 0 ? "A Mac with its own choice keeps it. Change it in Mac Details." : nil
-    }
-
-    private func openRow(_ open: StartOpen, title: String, glyph: KitRowGlyph) -> some View {
-        KitChoiceRow(
-            glyph: glyph,
-            title: title,
-            isSelected: choices.open == open
-        ) { store.changeStart { $0.open = open } }
+    private var hardwareNote: LocalizedStringResource {
+        UIDevice.current.userInterfaceIdiom == .pad
+            ? "With a hardware keyboard or a mouse, Vetro shows the full picture."
+            : "With a hardware keyboard or in landscape, Vetro shows the full picture."
     }
 }
 

@@ -60,6 +60,8 @@ struct SessionPhoneDoubles {
     var billing: any StoreKitBillingClient = CountingStoreKitClient()
     var network: (any NetworkPathMonitoring)?
     var clientTailnet: ClientTailnet?
+    var dictation: (any OnDeviceDictationBackend)?
+    var voiceClock: any Clock<Duration> = ContinuousClock()
     var faceID: any BiometricAuthPort = FixedBiometryFixturePort(biometry: .faceID)
 }
 
@@ -174,7 +176,9 @@ struct SessionPhone {
             networkPathMonitor: doubles.network,
             productivityConfig: ClientProductivityConfiguration(
                 toolbarDefaults: defaults,
-                displaySettleTime: .milliseconds(10)
+                dictationBackend: doubles.dictation,
+                displaySettleTime: .milliseconds(10),
+                voiceClock: doubles.voiceClock
             )
         )
         store.firstScreen.windowsPause = .milliseconds(10)

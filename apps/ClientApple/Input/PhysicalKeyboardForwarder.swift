@@ -285,10 +285,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         counters.keysPressedCount += 1
         counters.keysReleasedCount += 1
         counters.lastEventSummary = "Mac key 0x\(String(scancode, radix: 16))"
-        return [
-            .key(scancode: scancode, isDown: true, modifiers: modifiers),
-            .key(scancode: scancode, isDown: false, modifiers: persistentMods)
-        ]
+        return Self.drawnKeyTap(scancode, with: modifiers, after: persistentMods)
     }
 
     mutating func triggerShortcut(scancode: UInt16, modifiers: KeyModifiers) -> [InputEvent] {
@@ -297,9 +294,18 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         counters.keysPressedCount += 1
         counters.keysReleasedCount += 1
         counters.lastEventSummary = "Shortcut 0x\(String(scancode, radix: 16))"
+        return Self.drawnKeyTap(scancode, with: modifiers, after: persistentMods)
+    }
+
+    private static func drawnKeyTap(
+        _ scancode: UInt16,
+        with modifiers: KeyModifiers,
+        after heldModifiers: KeyModifiers
+    ) -> [InputEvent] {
+        let names = KeyName(drawnKey: scancode)
         return [
-            .key(scancode: scancode, isDown: true, modifiers: modifiers),
-            .key(scancode: scancode, isDown: false, modifiers: persistentMods)
+            .key(scancode: scancode, isDown: true, modifiers: modifiers, names: names),
+            .key(scancode: scancode, isDown: false, modifiers: heldModifiers, names: names)
         ]
     }
 
@@ -329,7 +335,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
             isDown ? "\(String(describing: button)) down" : "\(String(describing: button)) up"
         case let .scroll(dx, dy, _, _):
             "Scroll (\(String(format: "%.1f", dx)), \(String(format: "%.1f", dy)))"
-        case let .key(scancode, isDown, _):
+        case let .key(scancode, isDown, _, _):
             isDown ? "Key down 0x\(String(scancode, radix: 16))" : "Key up 0x\(String(scancode, radix: 16))"
         case .dictatedText:
             "Dictated text"

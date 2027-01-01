@@ -98,6 +98,9 @@ public extension InputEngine {
         sessionPhase: SessionPhase
     ) throws(InputEngineError) {
         let secureInputActive = try validateManualInputGate(sessionID: sessionID, sessionPhase: sessionPhase)
+        if secureInputActive, case .dictatedText = input.event {
+            throw .secureEventInputActive
+        }
         let geometry = try readySurface(revision: input.surfaceRevision, sessionID: sessionID)
         if case let .device(device) = input.event {
             try injectDevice(device, geometry: geometry)
@@ -152,7 +155,7 @@ public extension InputEngine {
     ) throws(InputEngineError) -> [InjectedHIDAction] {
         switch geometry {
         case let .display(_, _, bounds):
-            tracker.translate(event, bounds: bounds)
+            tracker.translate(event, bounds: bounds, layout: injector.keyLayout)
         case let .window(windowGeometry):
             try translateForWindow(event, geometry: windowGeometry)
         }
@@ -201,7 +204,7 @@ public extension InputEngine {
         if let checker = liveWindowChecker {
             try validateLiveWindow(checker.validateWindow(geometry, target: validationTarget))
         }
-        return tracker.translate(event, mappedPoint: mappedPoint)
+        return tracker.translate(event, mappedPoint: mappedPoint, layout: injector.keyLayout)
     }
 
     func validateLiveWindow(_ status: WindowInputValidation) throws(InputEngineError) {

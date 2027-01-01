@@ -75,7 +75,11 @@ final class AskMac {
         self.revision = revision
     }
 
-    static func start(isOn: Bool = true, model: (any AskModel)? = nil) async throws -> AskMac {
+    static func start(
+        isOn: Bool = true,
+        model: (any AskModel)? = nil,
+        waits: HostWaits = HostWaits()
+    ) async throws -> AskMac {
         let windows = FakeJobWindows([.window("Letter", [
             .button("Preview").placed(x: 100, y: 100),
             .button("Archive").placed(x: 200, y: 100),
@@ -93,7 +97,8 @@ final class AskMac {
         let harness = try await BiometricUnlockTestHarness.start(
             initialScreenLocked: false,
             expectedPasswordToUnlock: nil,
-            productivityServices: HostProductivityServices(frontmostAppObserver: observer, accessibilityPort: windows)
+            productivityServices: HostProductivityServices(frontmostAppObserver: observer, accessibilityPort: windows),
+            waits: waits
         )
         let revision = try await harness.awaitNextSurfaceOutcome().surfaceRevision
         harness.controller.ask = HostAskState(services: HostAskServices(settings: HostAskSettings(), model: model))

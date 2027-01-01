@@ -5,6 +5,7 @@ private let palette = KitPalette.standard
 struct KitSheet<Content: View>: View {
     private let titleText: Text
     private let subtitleText: Text?
+    private var isBeta = false
     private let onBack: (() -> Void)?
     private let onClose: () -> Void
     private let content: Content
@@ -12,12 +13,14 @@ struct KitSheet<Content: View>: View {
     init(
         title: LocalizedStringResource,
         subtitle: LocalizedStringResource? = nil,
+        isBeta: Bool = false,
         onBack: (() -> Void)? = nil,
         onClose: @escaping () -> Void,
         @ViewBuilder content: () -> Content
     ) {
         titleText = Text(title)
         subtitleText = subtitle.map { Text($0) }
+        self.isBeta = isBeta
         self.onBack = onBack
         self.onClose = onClose
         self.content = content()
@@ -85,7 +88,7 @@ struct KitSheet<Content: View>: View {
                     KitBarButton(kind: .back) {}
                         .hidden()
                 }
-                titleText.kitBarTitle()
+                title.kitBarTitle()
                 KitBarButton(kind: .close, action: onClose)
             }
             if let subtitleText {
@@ -100,6 +103,25 @@ struct KitSheet<Content: View>: View {
         .padding(.horizontal, KitMetrics.rowInset)
         .padding(.top, KitMetrics.rowInset)
         .padding(.bottom, 12)
+    }
+
+    @ViewBuilder private var title: some View {
+        if isBeta {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    KitBetaMark().hidden()
+                    titleText
+                    KitBetaMark()
+                }
+                VStack(spacing: 4) {
+                    titleText
+                    KitBetaMark()
+                }
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            titleText
+        }
     }
 }
 
@@ -201,6 +223,7 @@ struct KitFieldRow<Field: View>: View {
 
 enum KitActionRole: Sendable {
     case standard
+    case refusal
     case destructive
 }
 
@@ -244,6 +267,7 @@ struct KitActionRow: View {
         }
         return switch role {
         case .standard: palette.textAction.color
+        case .refusal: palette.textPrimary.color
         case .destructive: palette.textDestructive.color
         }
     }
