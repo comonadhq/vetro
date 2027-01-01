@@ -21,6 +21,7 @@ extension ClientTierAndGroupsTests {
 
             #expect(offers.map(\.productID) == [.personalYearly, .personalLifetime])
             #expect(offers.map(\.price) == ["$24.99", "$49.99"])
+            #expect(offers.map(\.monthlyPrice) == ["$2.08", nil])
             #expect(offers.map(\.trial?.days) == [3, nil])
         }
     }
