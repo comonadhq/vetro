@@ -102,7 +102,7 @@ final class SessionPlacesUITests: XCTestCase {
         XCTAssertTrue(swap.hasLabel("iPhone Keyboard"))
     }
 
-    // [control:session-message-hit]
+    // [control:session-message-hit] [control:mac-panel-form]
     func testAMessageAndTheToolsStayFreeAtTheLargestText() throws {
         try requireFullRun()
         try requirePhone()
@@ -125,6 +125,13 @@ final class SessionPlacesUITests: XCTestCase {
         touch.tapCenter()
         XCTAssertTrue(touch.disappears(), "the message took the tap for the tool")
         XCTAssertTrue(controls.hasValue("Touch"))
+
+        try app.go(to: "workspace-mac-panel")
+        let close = app.buttons["Close"].firstMatch
+        let name = app.staticTexts["Studio Mac"].firstMatch
+        XCTAssertTrue(close.appears())
+        XCTAssertTrue(name.appears())
+        XCTAssertTrue(holds { abs(close.frame.minY - name.frame.minY) <= 1 }, "Close left the corner of This Mac")
     }
 
     // [control:mac-panel-over-full]

@@ -104,6 +104,7 @@ final class VoiceOverUITests: XCTestCase {
             try audit("free-up-space-\(name)", in: app)
         }
         for (screen, name) in [
+            ("lend-microphone", "Stop"), ("lend-microphone-ask-off", "Cancel"), ("lend-microphone-hand", "Stop"),
             ("lend-microphone-words", "Stop"), ("lend-microphone-locked", "Talk Again"),
             ("lend-microphone-refused", "Talk Again")
         ] {

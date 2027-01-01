@@ -21,7 +21,7 @@ final class FirstRunUITests: XCTestCase {
         try requirePhone()
         let app = XCUIApplication.showing("lobby-empty")
         let question = app.staticTexts["localNetwork.question"]
-        XCTAssertFalse(question.exists, "iOS asked before the first tap")
+        XCTAssertFalse(question.appears(within: 0.5), "iOS asked before the first tap")
         app.tap("lobby.scanButton")
         XCTAssertTrue(app.staticTexts["Pair Mac"].appears())
         XCTAssertTrue(question.appears())

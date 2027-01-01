@@ -6,7 +6,7 @@ final class FunctionHomesUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    // [control:mac-panel-opens-homes] [control:mac-care-page] [control:mac-panel-form]
+    // [control:mac-panel-opens-homes] [control:mac-care-page]
     func testThisMacOpensItsPagesAndComesBack() throws {
         try requireFullRun()
         try requirePhone()

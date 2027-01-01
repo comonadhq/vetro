@@ -26,6 +26,14 @@ final class SearchFieldEdgeUITests: XCTestCase {
         try checkTheBar(below: large.buttons["upgrade.buy"], in: large)
     }
 
+    // [control:search-field-edge-ipad]
+    func testNoNameShowsThroughTheSearchFieldOfAnIPad() throws {
+        try requireFullRun()
+        try requirePad()
+        let app = XCUIApplication.showing("lobby-search")
+        try checkTheSearchField(app.searchFields.firstMatch, in: app)
+    }
+
     private func checkTheSearchField(_ field: XCUIElement, in app: XCUIApplication) throws {
         XCTAssertTrue(field.appears())
         for step in 0 ... Self.steps {
