@@ -201,6 +201,31 @@ extension DesktopAskTests {
         #expect(windows.pressed.isEmpty && desktop.awaitsApproval && !desktop.runsUnasked(on: mac))
     }
 
+    @Test("A stop of the phone ends its talk and no request of the hand [control:phone-hand-stop]", arguments: [
+        "stop", "cancel it all"
+    ])
+    func stopOfThePhoneKeepsTheTypedRequest(stop: String) async throws {
+        let mac = try makeFreeMac()
+        mac.ask.services.preferences.approval = .every
+        let desktop = mac.ask.services.desktop
+        defer { endRequest(of: desktop) }
+        turnsPages()
+        desktop.talk.hearPhone("Sam’s iPhone")
+        desktop.words = "Next Page then Next Page"
+        await desktop.find(on: mac, trusted: true)
+        #expect(desktop.awaitsApproval && desktop.remaining.count == 1, "\(desktop.phase)")
+        await desktop.take(utterance: stop, on: mac)
+        #expect(desktop.awaitsApproval && desktop.remaining.count == 1, "\(desktop.phase)")
+        #expect(desktop.talk.phone == nil)
+
+        desktop.talk.hearPhone("Sam’s iPhone")
+        await desktop.take(utterance: "Click Next Page", on: mac)
+        #expect(desktop.awaitsApproval && desktop.remaining.isEmpty, "\(desktop.phase)")
+        await desktop.take(utterance: stop, on: mac)
+        #expect(!desktop.isBusy && desktop.talk.phone != nil, "\(desktop.phase)")
+        #expect(windows.pressed.isEmpty)
+    }
+
     private func changedPhoneRequest(_ words: String) async throws -> (HostSessionController, DesktopAsk) {
         let mac = try makeFreeMac()
         turnsPages(withSearch: true)

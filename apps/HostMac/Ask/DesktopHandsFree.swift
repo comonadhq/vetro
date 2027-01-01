@@ -238,6 +238,10 @@ extension DesktopAsk {
         let nearSpeech = capturedNearSpeech ?? (talk.heardDuringSpeech || isWithinUntrustedSpeechWindow)
         talk.heardDuringSpeech = false
         if handleUtteranceEcho(phrase, on: mac) { return }
+        if byPhone, isStopBesideTheHand(phrase, on: mac) {
+            if talk.phone != nil { endTalk(halts: false) }
+            return
+        }
         let speechTrusted = !byPhone
             && (!nearSpeech || (mac.ask.services.voiceprint.isEnabled && boundVerified))
         talk.lastHeard = .now
@@ -261,6 +265,7 @@ extension DesktopAsk {
         let keptVerified = isNew || rest.isEmpty || !talk.isFromVoice || talk.isSpeakerVerified
         let preserved = takePreservedGrounding(for: phrase)
         reset()
+        talk.isPhoneRequest = byPhone
         if byPhone { talk.isHeardByPhone = true }
         restorePreservedGrounding(preserved)
         mode = mac.ask.services.assistant.showOnly ? .show : .review
@@ -271,6 +276,12 @@ extension DesktopAsk {
         speakQuestion(on: mac)
     }
 
+    private func isStopBesideTheHand(_ phrase: String, on mac: HostSessionController) -> Bool {
+        guard !talk.isPhoneRequest, isBusy || !remaining.isEmpty || canEdit || holdsEar else { return false }
+        let action = DesktopVoiceCommands(mac.ask.services.preferences.locale).action(phrase)
+        return action == .stop || action == nil && AskFinder.isHalting(phrase)
+    }
+
     private func handleImmediateUtterance(
         _ phrase: String, on mac: HostSessionController, speakerVerified: Bool, isTrusted: Bool, byPhone: Bool
     ) async -> Bool {
@@ -278,7 +289,7 @@ extension DesktopAsk {
             phrase, on: mac, origin: .voice(verified: speakerVerified, trusted: isTrusted)
         ) { return true }
         if resolvePendingFileChoice(phrase, on: mac) {
-            if byPhone { talk.isHeardByPhone = true }
+            if byPhone { (talk.isHeardByPhone, talk.isPhoneRequest) = (true, true) }
             return true
         }
         if let action = DesktopVoiceCommands(mac.ask.services.preferences.locale).action(phrase) {

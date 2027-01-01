@@ -34,7 +34,7 @@ extension DesktopAsk {
         let holdsPhoneWords = talk.phoneDraft.isPart(of: words) || goals != nil && talk.phoneDraft != .none
         talk.isTrusted = isHand && !holdsPhoneWords
         if talk.isTrusted {
-            talk.isHeardByPhone = false
+            (talk.isHeardByPhone, talk.isPhoneRequest) = (false, false)
             talk.phoneDraft = .none
         }
         return talk.isTrusted

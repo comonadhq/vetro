@@ -62,7 +62,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 - The bar opens with no keyboard focus. So the next key still goes to the app in front.
 - The bar says “Listening through” with the name of the phone from the list of paired devices.
 - Each step waits for a hand on the Mac, also with **Destructive steps only**. The lock holds for the full request, also after the phone went away. Words that the phone said stay its words when it leaves before Vetro reads them. They also stay locked when the person puts them back into the field with Change, Edit Request or Edit Steps. The lock holds while one word of the phone is in the field, also after cut and paste (`PhoneDraft`). A request that shares no word with them is a request of the hand. A spoken correction on the Mac keeps the lock on the later steps. Words of a phone that are no request change nothing.
-- The phone can end a talk, but it ends no open step of the person. It also ends no dictation and no sentence that the person says to the Mac. The Undo of the last step stays.
+- The phone can end a talk, but it ends no open step of the person. When the person made the open request, a stop of the phone ends only the talk of the phone. It also ends no dictation and no sentence that the person says to the Mac. The Undo of the last step stays.
 - The bar that a phone opened with Ask off closes when the phone goes away.
 - Switch to English ends the talk of a phone. It does not open the microphone of the Mac.
 - Each block and a control Session end the line, also while the phone waits. The Host looks 10 times a second and again before each word. The sleep of the Mac ends the talk in the same turn.
@@ -99,6 +99,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 | WORD-HAND-1 | `phone-hand`, `phone-hand-rest`, `phone-hand-new`, `phone-hand-mix`, `phone-hand-edit`, `phone-hand-promise`, `phone-hand-front`, `phone-hand-correct`, `phone-hand-cut`, `phone-hand-twice`, `phone-hand-over`, `phone-hand-dropped`, `phone-hand-noise`, `phone-no-keys` | `apps/HostMacTests/PhoneHandTests.swift` |
 | WORD-HAND-1 | `phone-hand-late` | `apps/HostMacTests/PhoneEarTests.swift` |
 | WORD-MAC-1 | `phone-keeps-ask`, `phone-consent`, `phone-open-work`, `phone-keeps-undo`, `phone-bar`, `phone-english`, `phone-language`, `phone-admission` | `apps/HostMacTests/PhoneEarTests.swift` |
+| WORD-MAC-1 | `phone-hand-stop` | `apps/HostMacTests/PhoneHandTests.swift` |
 | WORD-PART-1 | `parts-in-debug`, `parts-left-out`, `lend-languages` | `apps/ClientAppleTests/BuildPartTests.swift` |
 | WORD-PART-1 | `client-release-archive` | `scripts/verify-client-release-archive.sh` |
 

@@ -135,6 +135,7 @@ final class DesktopTalk {
     private(set) var phone: String?
     @ObservationIgnored private var tellPhone: (@MainActor (MacEar.End) -> Void)?
     var isHeardByPhone = false
+    var isPhoneRequest = false
     var phoneDraft = PhoneDraft.none
     var isUndoing = false
     var pendingUndoCommit = false
