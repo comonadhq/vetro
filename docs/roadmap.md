@@ -40,6 +40,7 @@ When a row of the walk passes before the release, version 1.0 gets the function,
 | Function | Issue | State in version 1.0 |
 |---|---|---|
 | Each Mac app hears the iPhone as a microphone | #248 | It needs an audio plug-in on the Mac. [ADR 0029](adr/0029-phone-microphone.md) has the decision |
+| An alert when a followed job ends or asks while Vetro is closed, and the end of a job that shows no progress | #245 | Follow works while Vetro is open on the phone. The Mac must read a window with no Session first, and that needs a decision |
 | A Session goes on with a closed lid | #249 | Only [a probe](reference/b22-s3-dark-screen-and-lid-probe.md) exists |
 | A figure and a limit for the battery use of a long Session | #62 | Only [the method of the measurement](reference/b16-s1-energy-method.md) exists |
 | The secrets of the Mac app move to the Data Protection Keychain | #142 | No record moves. [ADR 0018](adr/0018-host-secrets-move-to-the-data-protection-keychain.md) has the plan |
