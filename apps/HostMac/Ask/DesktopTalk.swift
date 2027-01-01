@@ -445,12 +445,12 @@ struct DesktopHand {
     @MainActor
     init(event: NSEvent? = NSApp.currentEvent, now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         let space = NSWorkspace.shared
-        source = Self.source(
+        source = Self.sender(
             of: event, now: now, hasAssistant: space.isVoiceOverEnabled || space.isSwitchControlEnabled
         )
     }
 
-    static func source(of event: NSEvent?, now: TimeInterval, hasAssistant: Bool) -> Source {
+    static func sender(of event: NSEvent?, now: TimeInterval, hasAssistant: Bool) -> Source {
         let pressed: Set<NSEvent.EventType> = [.leftMouseDown, .leftMouseUp, .keyDown, .keyUp]
         let last = event.flatMap { pressed.contains($0.type) ? $0.cgEvent : nil }
         if let last, last.getIntegerValueField(.eventSourceUnixProcessID) != 0 {

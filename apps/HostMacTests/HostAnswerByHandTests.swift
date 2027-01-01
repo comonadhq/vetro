@@ -44,7 +44,7 @@ struct HostAnswerByHandTests {
         let click = try #require(NSEvent(cgEvent: raw))
 
         func source(_ event: NSEvent?, after age: TimeInterval, hasAssistant: Bool = false) -> DesktopHand.Source {
-            DesktopHand.source(of: event, now: (event?.timestamp ?? 0) + age, hasAssistant: hasAssistant)
+            DesktopHand.sender(of: event, now: (event?.timestamp ?? 0) + age, hasAssistant: hasAssistant)
         }
         #expect(source(click, after: 0.5) == .hardware)
         #expect(source(click, after: 3) == .program)
