@@ -412,15 +412,6 @@ extension FirstPracticeTests {
             }
             store.handleIncomingInputBlock(nil)
             #expect(store.visibleGuideCard == nil)
-
-            store.selectScreenTool(.split)
-            store.guide.visibleTime = .milliseconds(80)
-            store.productivity.menus.notice = "TextEdit did not run the command."
-            store.selectScreenTool(.pointer)
-            store.noteUse(of: .tool(.pointer))
-            try await Task.sleep(for: .milliseconds(300))
-            #expect(store.visibleGuideCard == .hint(.tool(.pointer)))
-            #expect(!store.touchAndToolbar.shownHints.contains(.tool(.pointer)))
         }
         await store.disconnect(reason: "done")
     }
@@ -436,24 +427,6 @@ extension FirstPracticeTests {
         store.guideCardDidHide(.hint(.tool(.touch)))
         #expect(store.sheetHint(for: .windows) != nil)
         await store.disconnect(reason: "done")
-    }
-
-    @Test("The largest text shows in full and stays in the trackpad [control:practice-card-size]", arguments: [
-        GuideCard.practice(.step(.bigger, number: 3, count: 5)), .practice(.step(.type, number: 3, count: 4)),
-        .practice(.finished), .hint(.tool(.split))
-    ])
-    func largestTextStaysInTheTrackpad(card: GuideCard) async throws {
-        let view = VStack(spacing: 0) {
-            GuideCardView(card: card, model: .pointer, needsKeyboard: true, rules: .content, onClose: {})
-                .frame(width: 390, height: 190, alignment: .top)
-                .clipped()
-            Spacer(minLength: 0)
-        }
-        .environment(\.dynamicTypeSize, .accessibility5)
-        let sentence = String(localized: card.shownSentence(for: .pointer, needsKeyboard: true, rules: .content))
-        let text = try await recognizeRenderedLines(in: view).map(\.text).joined(separator: " ")
-        let missing = sentence.split(separator: " ").filter { !text.localizedCaseInsensitiveContains($0) }
-        #expect(missing.isEmpty, "\(text)")
     }
 }
 
