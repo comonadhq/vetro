@@ -4,6 +4,12 @@
     "Switch displays from the Vetro button on iPhone or iPad. For alerts outside a session, use the same Apple Account and turn on alerts in Approvals on the Mac and Security on your mobile device. Open Vetro to review and answer.",
     "This update needs Apple silicon and macOS 27 or later. Installation restarts Vetro and ends the session. If you use Cloudflare Tunnel, update both apps to 1.0 together and keep another way to reach your Mac. Confirm setup on the Mac if prompted."
   ],
+  "1.0.0-rc.16": [
+    "Ask Vetro is now marked as beta. It can choose the wrong control, so look at each step before you approve it.",
+    "Connects coding assistants to Ask. In Settings, Ask, open Connect an Assistant for the steps for Codex, OpenCode, Claude Code, Cursor and Visual Studio Code. An assistant sees only what you share, and you review each request on your Mac.",
+    "After you ask in Terminal, the first request of an assistant now waits up to 2 minutes, so you have time to click your app and connect it.",
+    "Requires Apple silicon and macOS 27 or later. Updating restarts Vetro and ends the current session."
+  ],
   "1.0.0-rc.15": [
     "Sets up your Mac one step at a time, from the two macOS permissions to the code for your iPhone or iPad, and explains how to connect at home on Wi-Fi and away from home with Tailscale. The app in your Applications folder is now called Vetro for Mac.",
     "Mac keys, shortcuts and zoom from your iPhone or iPad follow the keyboard layout of your Mac, for example French or German. A Mac with no monitor can show its picture on your device. Ask Vetro starts with one click, and each microphone problem names the next step.",

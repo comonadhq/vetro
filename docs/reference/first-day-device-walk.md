@@ -29,7 +29,7 @@ The GitHub issues in the last column close into this page. So each row here is t
 | Three Mac games of different types, and a game controller | Visit 3 |
 | A password manager, a small app that you dragged into Applications, and an app from the App Store | Visit 5 |
 | A live session of Claude Code, and one Apple Account on the Mac and the iPhone | Visit 9 |
-| Codex and OpenCode 2, each signed in, and a document for Preview. The menus of Preview are in English | Row R10 |
+| Vetro for Mac 1.0.0-rc.16 or later, Codex and OpenCode 2, each signed in, and a document for Preview. The menus of Preview are in English | Row R10 |
 | A Tailscale account with administrator rights, and a Cloudflare tunnel | Visit 8 |
 | A TestFlight build and two sandbox accounts for purchases | Visit 12 |
 | A second person who counts, three people who speak, and a person who does not know Vetro | Visits 1, 7 and 13 |
