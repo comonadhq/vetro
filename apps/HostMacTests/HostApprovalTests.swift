@@ -295,8 +295,7 @@ struct HostApprovalTests {
         let harness = try await BiometricUnlockTestHarness.start(
             initialScreenLocked: isLocked,
             expectedPasswordToUnlock: nil,
-            sendHello: false,
-            waits: .short
+            sendHello: false
         )
         try await harness.send(.hello(
             HelloPayload(deviceName: "Owner iPhone", supportsHEVC: true, features: features)
