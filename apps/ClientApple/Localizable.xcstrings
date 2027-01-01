@@ -82839,65 +82839,6 @@
         }
       }
     },
-    "macOS wants an administrator password for this app, so move it to the Trash on the Mac." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS verlangt für diese App ein Administratorpasswort, also bewege sie auf dem Mac in den Papierkorb."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS wants an administrator password for this app, so move it to the Trash on the Mac."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS pide una contraseña de administrador para esta app, así que muévela a la Papelera en el Mac."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS demande un mot de passe administrateur pour cette app : placez-la donc dans la corbeille sur le Mac."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS richiede una password di amministratore per questa app, quindi spostala nel Cestino sul Mac."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このアプリの削除にはmacOSの管理者パスワードが必要なので、Macでゴミ箱に移動してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS가 이 앱에 관리자 암호를 요구하므로 Mac에서 휴지통으로 옮기세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O macOS pede uma senha de administrador para este app, então mova-o para o Lixo no Mac."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS 需要管理员密码才能移除此 App，请在 Mac 上将它移到废纸篓。"
-          }
-        }
-      }
-    },
     "Macs" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -115698,6 +115639,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请先在 %@ 上的一项操作中使用面容 ID 或触控 ID，然后更改此设置。"
+          }
+        }
+      }
+    },
+    "Move this app to the Trash on the Mac. macOS can ask for an administrator password." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewege diese App auf dem Mac in den Papierkorb. macOS kann nach einem Administratorpasswort fragen."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move this app to the Trash on the Mac. macOS can ask for an administrator password."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mueve esta app a la papelera en el Mac. macOS puede pedir una contraseña de administrador."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Placez cette app dans la corbeille sur le Mac. macOS peut demander un mot de passe d’administrateur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta questa app nel Cestino sul Mac. macOS può chiedere una password di amministratore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macでこのアプリをゴミ箱に入れてください。macOSが管理者パスワードを求めることがあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac에서 이 앱을 휴지통으로 옮기세요. macOS가 관리자 암호를 요청할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mova este app para o Lixo no Mac. O macOS pode pedir uma senha de administrador."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在 Mac 上将此 App 移到废纸篓。macOS 可能会要求输入管理员密码。"
           }
         }
       }

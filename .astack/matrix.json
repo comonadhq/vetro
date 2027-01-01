@@ -3749,7 +3749,8 @@
         "client-end-card-stops",
         "client-end-background-tries",
         "client-end-card-tries",
-        "client-end-offline-tap"
+        "client-end-offline-tap",
+        "client-end-network-at-close"
       ]
     },
     {
@@ -8223,7 +8224,8 @@
         "windows-fit-first",
         "client-fit-no-display",
         "client-fit-no-display-older",
-        "fit-steps-no-display"
+        "fit-steps-no-display",
+        "client-fit-window-lookup"
       ]
     },
     {
@@ -8240,7 +8242,9 @@
         "fit-leave-view",
         "client-fit-window-new-name",
         "client-fit-window-no-list",
-        "fit-keeps-only-display"
+        "fit-keeps-only-display",
+        "fit-monitor-gone",
+        "client-fit-monitor-gone"
       ]
     },
     {
