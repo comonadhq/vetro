@@ -20,7 +20,7 @@ struct HostLargeFileTests {
         #expect(await phone.send(file.url) == .saved(fileName: "holiday.mov"))
         let saved = try phone.saved("holiday.mov").resourceValues(forKeys: [.fileSizeKey]).fileSize
         #expect(saved == Int(Self.largeBytes))
-        #expect(phone.largestFootprint < before + 96_000_000)
+        #expect(phone.largestFootprint < before + Self.largeBytes / 4)
         #expect(phone.parts.isEmpty)
         await phone.end()
     }

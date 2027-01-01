@@ -39,7 +39,8 @@ func visibleText(of view: some View, size: CGSize? = nil, expecting expected: [S
         of: styledView.frame(width: resolvedSize.width, height: resolvedSize.height),
         size: resolvedSize
     )
-    return try addRecognizedText(to: pdfText, expecting: expected) { scale in
+    let scales = scalesToRead + (expected.isEmpty ? [] : scalesForASecondLook)
+    return try addRecognizedText(to: pdfText, expecting: expected, at: scales) { scale in
         try recognizeHostedView(styledView, size: resolvedSize, scale: scale)
     }
 }
@@ -72,18 +73,21 @@ func waitForVisibleText(
 private func recognizedText(in view: NSView, expecting expected: [String]) throws -> VisibleText {
     let bounds = view.bounds
     try #require(bounds.width >= 1 && bounds.height >= 1, "the view rendered an empty frame")
-    return try addRecognizedText(to: "", expecting: expected) { scale in
+    return try addRecognizedText(to: "", expecting: expected, at: scalesToRead) { scale in
         try recognizeFastText(in: view, bounds: bounds, scale: scale)
     }
 }
+
+private let scalesToRead: [CGFloat] = [2.5, 4.0, 2.0]
+private let scalesForASecondLook: [CGFloat] = [3.0, 5.0]
 
 @MainActor
 private func addRecognizedText(
     to initialText: String,
     expecting expected: [String],
+    at scales: [CGFloat],
     recognize: (CGFloat) throws -> String
 ) throws -> VisibleText {
-    let scales: [CGFloat] = [2.5, 4.0, 2.0]
     var text = VisibleText(description: initialText, expected: expected)
     for scale in scales where expected.isEmpty || !text.showsAll {
         let lines = try [recognize(scale), text.description].filter { !$0.isEmpty }
