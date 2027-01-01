@@ -45,6 +45,7 @@ import {
   whereItems,
 } from "@/lib/page-copy";
 import { fact, releaseGuide, releaseRuns, releaseText } from "@/lib/release-copy";
+import { phoneRelease, type PhoneRelease } from "@/lib/phone-release";
 import { plainText } from "@/lib/rich-text";
 import { privacyPolicy } from "@/lib/privacy-policy";
 import { support } from "@/lib/support";
@@ -55,11 +56,13 @@ import sitemap from "@/app/sitemap";
 import nextConfig from "../../next.config";
 
 const release = publicRelease();
+const macBeta: MacRelease = { version: "1.0.0-rc.14", isBeta: true, publishedOn: "2026-12-30", minimumMacOS: 27 };
+const macFinal: MacRelease = { version: "1.0.0", isBeta: false, publishedOn: "2027-01-04", minimumMacOS: 27 };
 
-function guideMarkup(slug: string, shown = release): string {
+function guideMarkup(slug: string, shown = release, phone = phoneRelease): string {
   const guide = guideBySlug(slug);
   assert.ok(guide, slug);
-  return renderToStaticMarkup(<GuideArticle guide={releaseGuide(guide, shown)} />);
+  return renderToStaticMarkup(<GuideArticle guide={releaseGuide(guide, shown, phone)} />);
 }
 
 test("the guides show the controls on each screen and the route to both keyboards", () => {
@@ -84,7 +87,7 @@ test("the guides show the controls on each screen and the route to both keyboard
 });
 
 test("the pairing walkthrough shows the guide-link QR and hides manual pairing details", () => {
-  const markup = guideMarkup("pair-iphone-and-mac");
+  const markup = guideMarkup("pair-iphone-and-mac", macFinal);
   const step = [...markup.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)]
     .map((match) => match[1] ?? "")
     .find((item) => item.includes("<figure") && item.includes("host-pair-device-guide-qr-light.webp"));
@@ -101,17 +104,17 @@ test("the pairing walkthrough shows the guide-link QR and hides manual pairing d
   const captions = [...step.matchAll(/<figcaption\b[^>]*>(.*?)<\/figcaption>/g)];
   const firstCaption = captions[0]?.[1];
   assert.ok(firstCaption !== undefined);
-  assert.ok(llmsFullTxt(release).includes(visibleText(firstCaption)));
+  assert.ok(llmsFullTxt(macFinal).includes(visibleText(firstCaption)));
 });
 
 test("the Tailscale setup step on the mounted home page shows the sign-in action", () => {
-  const markup = renderToStaticMarkup(<HomeSections release={{ ...release, isBeta: false }} />);
+  const markup = renderToStaticMarkup(<HomeSections release={macFinal} />);
   const step = [...markup.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)]
     .map((match) => match[1] ?? "")
     .find((item) => item.includes("Sign in to Tailscale on both devices"));
   assert.ok(step, "the mounted home page needs a Tailscale setup step");
   assert.match(step, /click Sign In to Tailscale/);
-  assert.match(step, /tap Sign In to Tailscale/);
+  assert.match(step, phoneRelease === "beta" ? /tap Sign in to your tailnet/ : /tap Sign In to Tailscale/);
   assert.match(step, /Sign In Here when a connected local Mac offers sign-in approval/);
   assert.doesNotMatch(step, /Optional/);
 });
@@ -180,13 +183,13 @@ test("home title, description, and h1", () => {
   assert.equal(site.h1, "Your Mac asks. You decide from your iPhone.");
   const hero = renderToStaticMarkup(<Hero release={release} />);
   assert.match(hero, /<h1[^>]*>Your Mac asks\. You decide from your iPhone\.<\/h1>/);
-  for (const version of [release, { ...release, version: "1.0.0", isBeta: false }]) {
+  for (const version of [release, macFinal]) {
     const home = visibleText(renderToStaticMarkup(<HomeSections release={version} />));
     assert.doesNotMatch(home, /Mac voice arrives|doesn't include Mac voice|Vetro must be open on your phone/i);
     assert.match(home, /Ask Vetro on This Mac/);
     assert.match(home, /same Apple Account/);
     assert.match(home, /reconnect and review/i);
-    assert.match(home, /isn't on the App Store yet/);
+    assert.match(home, phoneRelease === "beta" ? /isn't on the App Store yet/ : /is on the App Store as/);
   }
   const preloads = [...hero.matchAll(/<link\b[^>]*>/g)]
     .map((match) => match[0])
@@ -262,7 +265,7 @@ test("no page and no text file has a typed version or a text that waits for its 
     for (const waiting of Object.values(fact)) {
       assert.ok(!markup.includes(waiting), waiting);
     }
-    assert.doesNotMatch(markup, /\{whileBeta\|/);
+    assert.doesNotMatch(markup, /\{while(Mac|Phone)Beta\|/);
   }
   assert.ok(releaseTexts(release)[0]?.includes(release.version));
   assert.doesNotMatch(heroFinePrint, /VetroHost/);
@@ -270,10 +273,10 @@ test("no page and no text file has a typed version or a text that waits for its 
 });
 
 test("the texts about the Mac app change with its release, and the phone app keeps its own need [control:site-release-words]", () => {
-  const before = releaseTexts({ version: "1.0.0-rc.14", isBeta: true, publishedOn: "2026-12-30", minimumMacOS: 27 }).join("\n");
-  const after = releaseTexts({ version: "1.0.0", isBeta: false, publishedOn: "2027-01-04", minimumMacOS: 27 }).join("\n");
+  const before = releaseTexts(macBeta).join("\n");
+  const after = releaseTexts(macFinal).join("\n");
   assert.match(before, /This is a public beta/);
-  const old = [/confirm the short setup/i, /Share by Itself/, /Show Manual Details/, /Sign in to your tailnet/];
+  const old = [/confirm the short setup/i, /Share by Itself/, /Show Manual Details/, /Click Sign in to your tailnet/i];
   const now = [/follow (its|the) setup/i, /No camera\?/, /Copy Pairing Link/, /Click Sign In to Tailscale and finish/];
   for (const words of old) {
     assert.match(before, words);
@@ -289,6 +292,51 @@ test("the texts about the Mac app change with its release, and the phone app kee
   for (const text of [before, after]) {
     assert.ok(text.includes(`iOS ${phone} or iPadOS ${phone} or later`));
   }
+});
+
+test("a Mac release changes no text about the phone app, and the App Store release changes them all [control:site-phone-release]", () => {
+  const texts = (shown: MacRelease, phone: PhoneRelease) =>
+    visibleText([...guides.map(({ slug }) => guideMarkup(slug, shown, phone)), llmsFullTxt(shown, phone)].join("\n"));
+  const old = [
+    /open Vetro → Settings → Security/i,
+    /Connection Check/,
+    /turn on Vetro Display/i,
+    /Clipboard Sync/,
+    /tap Sign in to your tailnet/,
+    /isn't on the App Store yet/,
+  ];
+  const now = [
+    /open Vetro → Settings → Privacy/i,
+    /Check Again/,
+    /turn on Fit to iPhone/,
+    /Copy From Mac/,
+    /tap Use It Anywhere/,
+    /is on the App Store/,
+  ];
+  const [macOnly, both] = [texts(macFinal, "beta"), texts(macFinal, "app-store")];
+  for (const words of old) {
+    assert.match(macOnly, words);
+    assert.doesNotMatch(both, words);
+  }
+  for (const words of now) {
+    assert.match(both, words);
+    assert.doesNotMatch(macOnly, words);
+  }
+  for (const words of [/click Sign In to Tailscale/i, /No camera\?/, /Click Remove beside the device/]) {
+    assert.match(macOnly, words);
+  }
+});
+
+test("a guide shows a picture only when the offered app has that page [control:site-guide-pictures]", () => {
+  const pictures = (shown: MacRelease, phone: PhoneRelease) =>
+    ["client-settings-privacy", "client-privacy-lock", "host-devices"].filter((name) =>
+      guideMarkup("protect-vetro-with-privacy-lock", shown, phone).includes(`${name}-light.webp`),
+    );
+  assert.deepEqual(pictures(macBeta, "beta"), []);
+  assert.deepEqual(pictures(macFinal, "beta"), ["host-devices"]);
+  assert.deepEqual(pictures(macFinal, "app-store"), ["client-settings-privacy", "client-privacy-lock", "host-devices"]);
+  assert.doesNotMatch(llmsFullTxt(macFinal, "beta"), /Choose when Vetro asks for Face ID or Touch ID\./);
+  assert.match(llmsFullTxt(macFinal, "app-store"), /Choose when Vetro asks for Face ID or Touch ID\./);
 });
 
 test("software application offers match the on-page prices", () => {

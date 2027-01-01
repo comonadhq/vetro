@@ -1,5 +1,5 @@
 import type { MacRelease } from "@/lib/mac-release";
-import { fact, releaseText, whileBeta } from "@/lib/release-copy";
+import { fact, releaseText, whileMacBeta, whilePhoneBeta } from "@/lib/release-copy";
 import type {
   ClientDevice,
   MacHardware,
@@ -165,7 +165,7 @@ function buildPermissions(choices: PlateChoices): readonly PermissionRow[] {
 function buildSteps(choices: PlateChoices, release: MacRelease): readonly PlateStep[] {
   const brewCommand = releaseText(fact.brewCommand, release);
   const setupMac = releaseText(
-    whileBeta(
+    whileMacBeta(
       "Confirm the short setup in Vetro for Mac, then allow Screen Recording, Local Network, and Accessibility for the apps you want to control.",
       "Follow the setup in Vetro for Mac. It explains Screen Recording, Accessibility, and Local Network, and it ends with a code for your phone.",
     ),
@@ -197,7 +197,7 @@ function buildSteps(choices: PlateChoices, release: MacRelease): readonly PlateS
     rawSteps.push({
       title: "Use Vetro Display with no monitor",
       detail:
-        `No display dongle needed. ${releaseText(whileBeta("Turn on Vetro Display in Windows", "Turn on Fit to iPhone or Fit to iPad in Windows"), release)} for a Retina virtual screen shaped to your ` +
+        `No display dongle needed. ${releaseText(whilePhoneBeta("Turn on Vetro Display in Windows", "Turn on Fit to iPhone or Fit to iPad in Windows"), release)} for a Retina virtual screen shaped to your ` +
         `${deviceTitles[choices.device]}. Show one window or two (stacked on tall screens), or pick from All Windows. Vetro restores moved windows when the session ends while keeping manual changes on remaining displays.`,
     });
   }
@@ -206,8 +206,8 @@ function buildSteps(choices: PlateChoices, release: MacRelease): readonly PlateS
     rawSteps.push({
       title: "Sign in to Tailscale on both devices",
       detail:
-        `Open Settings → Remote Access in Vetro for Mac and click ${releaseText(whileBeta("Sign in to your tailnet", "Sign In to Tailscale"), release)}. On your ` +
-        `${deviceTitles[choices.device]}, open Tailscale in Vetro and tap ${releaseText(whileBeta("Sign in to your tailnet", "Sign In to Tailscale"), release)} (or Sign In Here when a connected local Mac offers sign-in approval). Neither device needs the Tailscale app.`,
+        `Open Settings → Remote Access in Vetro for Mac and click ${releaseText(whileMacBeta("Sign in to your tailnet", "Sign In to Tailscale"), release)}. On your ` +
+        `${deviceTitles[choices.device]}, open Tailscale in Vetro and tap ${releaseText(whilePhoneBeta("Sign in to your tailnet", "Sign In to Tailscale"), release)} (or Sign In Here when a connected local Mac offers sign-in approval). Neither device needs the Tailscale app.`,
     });
   } else if (choices.route === "cloudflare") {
     rawSteps.push({
@@ -233,20 +233,20 @@ function buildSteps(choices: PlateChoices, release: MacRelease): readonly PlateS
       {
         title: "Turn on Mac voice (Vetro 1.0)",
         detail:
-          `${releaseText(whileBeta("Turn on Find a Step on the Screen in Settings → Approvals", "Turn on Ask Vetro in Settings → Ask"), release)}, then open Ask Vetro on This Mac in the menu bar. Dictate locally with Apple Speech or optional Whisper Base (148 MB) and confirm each step with a click.`,
+          `${releaseText(whileMacBeta("Turn on Find a Step on the Screen in Settings → Approvals", "Turn on Ask Vetro in Settings → Ask"), release)}, then open Ask Vetro on This Mac in the menu bar. Dictate locally with Apple Speech or optional Whisper Base (148 MB) and confirm each step with a click.`,
       },
     );
   } else if (choices.workflow === "care") {
     rawSteps.push({
       title: "Add Widgets, Lock, Sleep, and Unlock With iPhone",
       detail:
-        `Add the dedicated Mac health widget plus Lock and Sleep controls (Lock and Sleep work without opening a session). To unlock the Lock Screen from a paired iPhone in session, turn on Settings → ${releaseText(whileBeta("Permissions", "Approvals"), release)} → Unlock With iPhone at the Mac with all-app Accessibility; your password stays in the local Mac Keychain.`,
+        `Add the dedicated Mac health widget plus Lock and Sleep controls (Lock and Sleep work without opening a session). To unlock the Lock Screen from a paired iPhone in session, turn on Settings → ${releaseText(whileMacBeta("Permissions", "Approvals"), release)} → Unlock With iPhone at the Mac with all-app Accessibility; your password stays in the local Mac Keychain.`,
     });
   } else {
     rawSteps.push({
       title: "Switch between Pointer and Touch edge to edge",
       detail:
-        `Use Pointer for the reactive dot-matrix trackpad (Space turns copper as the mouse button while your other thumb moves) or Touch for direct one-finger scrolling and window dragging. Turn on ${releaseText(whileBeta("Clipboard Sync", "Copy From Mac"), release)} in This Mac for Mac-to-phone updates while active, and use ${releaseText(whileBeta("Send Clipboard", "Paste to Mac"), release)} for the other direction.`,
+        `Use Pointer for the reactive dot-matrix trackpad (Space turns copper as the mouse button while your other thumb moves) or Touch for direct one-finger scrolling and window dragging. Turn on ${releaseText(whilePhoneBeta("Clipboard Sync", "Copy From Mac"), release)} in This Mac for Mac-to-phone updates while active, and use ${releaseText(whilePhoneBeta("Send Clipboard", "Paste to Mac"), release)} for the other direction.`,
     });
   }
 

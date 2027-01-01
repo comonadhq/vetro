@@ -1,6 +1,6 @@
 import { guideScreens as screens } from "@/lib/guide-screens";
 import { illustratedStep as show, type Guide } from "@/lib/guide-types";
-import { whileBeta } from "@/lib/release-copy";
+import { whileMacBeta, whilePhoneBeta } from "@/lib/release-copy";
 import { text } from "@/lib/rich-text";
 
 export const workspaceGuides: readonly Guide[] = [
@@ -29,9 +29,9 @@ export const workspaceGuides: readonly Guide[] = [
         kind: "steps",
         heading: "Use dictation, shortcuts and the clipboard",
         items: [
-          show(screens.dictation, `Select a text field on your Mac. ${whileBeta("Show the Mac keyboard and tap its microphone key.", "Tap the microphone key of the Mac keyboard. With no keyboard open, tap the Vetro button and choose Dictation.")} Allow the microphone when your device asks. Speak, then tap Stop. Vetro transcribes on your iPhone or iPad and sends the text to the field on the Mac.`),
+          show(screens.dictation, `Select a text field on your Mac. ${whilePhoneBeta("Show the Mac keyboard and tap its microphone key.", "Tap the microphone key of the Mac keyboard. With no keyboard open, tap the Vetro button and choose Dictation.")} Allow the microphone when your device asks. Speak, then tap Stop. Vetro transcribes on your iPhone or iPad and sends the text to the field on the Mac.`),
           [text("Tap a shortcut on the Shortcut Bar to send its keys to your Mac. If you don't see the bar, turn on Shortcut Bar in This Mac. The shortcuts can change with the app in front on the Mac.")],
-          [text(`Open This Mac → ${whileBeta("Send Clipboard", "Paste to Mac")} to send what you copied on your iPhone or iPad. A copied PNG, JPEG or HEIC image goes too, up to 16 MB. Turn on ${whileBeta("Clipboard Sync", "Copy From Mac")} in This Mac to receive the text and images that you copy on the Mac while Vetro is active and unlocked. A password that its app marks as private stays on the Mac.`)],
+          [text(`Open This Mac → ${whilePhoneBeta("Send Clipboard", "Paste to Mac")} to send what you copied on your iPhone or iPad. A copied PNG, JPEG or HEIC image goes too, up to 16 MB. Turn on ${whilePhoneBeta("Clipboard Sync", "Copy From Mac")} in This Mac to receive the text and images that you copy on the Mac while Vetro is active and unlocked. A password that its app marks as private stays on the Mac.`)],
         ],
       },
       {
@@ -62,7 +62,7 @@ export const workspaceGuides: readonly Guide[] = [
       {
         kind: "steps",
         items: [
-          show(screens.resources, `Open ${whileBeta("This Mac → Mac Resources", "This Mac → Care → Mac Resources")}. Check CPU load, memory, free disk space and uptime. A Mac with a battery also shows its charge. Vetro updates the readings every two seconds while the page is open.`),
+          show(screens.resources, `Open ${whilePhoneBeta("This Mac → Mac Resources", "This Mac → Care → Mac Resources")}. Check CPU load, memory, free disk space and uptime. A Mac with a battery also shows its charge. Vetro updates the readings every two seconds while the page is open.`),
           [text("Open This Mac → Lock Mac to lock the Mac's screen. The display can then go to sleep. To go on, unlock the Mac with its password, or from your iPhone if you turned on Unlock With iPhone.")],
           show(screens.sleep, "Open This Mac → Sleep Mac, then confirm. The Mac sleeps and the session ends. Reconnect after the Mac wakes."),
           [text("On your Mac, open Vetro → Settings → General and find When a Session Ends. Choose Lock the Mac or Sleep the Mac. Vetro waits 60 seconds after the session, so a short network loss does not lock you out. It does nothing while a person uses the Mac.")],
@@ -97,7 +97,7 @@ export const workspaceGuides: readonly Guide[] = [
         kind: "steps",
         heading: "Free up space",
         items: [
-          [text(`With control access, open ${whileBeta("This Mac → Free Up Space", "This Mac → Care → Free Up Space")}. The scan starts at once and removes nothing.`)],
+          [text(`With control access, open ${whilePhoneBeta("This Mac → Free Up Space", "This Mac → Care → Free Up Space")}. The scan starts at once and removes nothing.`)],
           show(screens.cleanup, "Caches and logs, build data and package caches are on, because apps make them again. Tap a circle to turn a group on or off. Tap a group to choose single items."),
           [text("Tap Free Up and then Delete. The result shows the space that is free now. Old installers, app leftovers, other caches and large files move to the Trash.")],
         ],
@@ -106,7 +106,7 @@ export const workspaceGuides: readonly Guide[] = [
         kind: "steps",
         heading: "Find all groups",
         items: [
-          [text(`On the Mac, open Vetro for Mac → Settings → Permissions and ${whileBeta("click Open Full Disk Access", "click Open Settings beside Full Disk Access")}. Allow it for Vetro for Mac. macOS can then close Vetro one time.`)],
+          [text(`On the Mac, open Vetro for Mac → Settings → Permissions and ${whileMacBeta("click Open Full Disk Access", "click Open Settings beside Full Disk Access")}. Allow it for Vetro for Mac. macOS can then close Vetro one time.`)],
           [text("Without this access, Vetro cleans five groups and names the ones that it skipped.")],
         ],
       },
@@ -114,8 +114,8 @@ export const workspaceGuides: readonly Guide[] = [
         kind: "steps",
         heading: "Move an app to Trash",
         items: [
-          show(screens.permissions, `On the Mac, open Vetro for Mac → Settings → Permissions and ${whileBeta("click Open Privacy & Security", "click Open Settings")} beside App Management. Allow App Management for Vetro for Mac in macOS System Settings.`),
-          show(screens.removeApp, `Close the app you want to remove. In your session, open ${whileBeta("This Mac → Remove App", "This Mac → Care → Remove App")}. Load the list if prompted, select the app, check the preview and choose Move to Trash.`),
+          show(screens.permissions, `On the Mac, open Vetro for Mac → Settings → Permissions and ${whileMacBeta("click Open Privacy & Security", "click Open Settings")} beside App Management. Allow App Management for Vetro for Mac in macOS System Settings.`),
+          show(screens.removeApp, `Close the app you want to remove. In your session, open ${whilePhoneBeta("This Mac → Remove App", "This Mac → Care → Remove App")}. Load the list if prompted, select the app, check the preview and choose Move to Trash.`),
         ],
       },
       {
@@ -138,14 +138,14 @@ export const workspaceGuides: readonly Guide[] = [
     blocks: [
       {
         kind: "answer",
-        runs: [text(whileBeta("The app switcher never shows your Macs. Turn on App Lock to unlock Vetro with Face ID or Touch ID when you come back. Confirm Mac Actions sets how often Vetro asks before an approval, a password or an unlock.", "Vetro blurs your Mac each time you leave the app. Choose Private to also unlock Vetro with Face ID or Touch ID when you come back. Strict shows a plain page and asks before each approval, password and unlock."))],
+        runs: [text(whilePhoneBeta("The app switcher never shows your Macs. Turn on App Lock to unlock Vetro with Face ID or Touch ID when you come back. Confirm Mac Actions sets how often Vetro asks before an approval, a password or an unlock.", "Vetro blurs your Mac each time you leave the app. Choose Private to also unlock Vetro with Face ID or Touch ID when you come back. Strict shows a plain page and asks before each approval, password and unlock."))],
       },
       {
         kind: "steps",
         items: [
-          show(screens.security, whileBeta("Open Vetro → Settings → Security and turn on App Lock.", "Open Vetro → Settings → Privacy and choose Relaxed, Private or Strict.")),
-          show(screens.privacy, whileBeta("Leave Vetro and return to it. Tap the unlock button and use Face ID or Touch ID, and your Mac shows again.", "Leave Vetro and return to it. With Private or Strict, Face ID or Touch ID starts by itself, and your Mac shows again.")),
-          show(screens.devices, `To remove a device's access, open Vetro for Mac → Settings → Devices. ${whileBeta("Click Revoke beside the device, then confirm.", "Click Remove beside the device, then confirm.")}`),
+          show(screens.security, whilePhoneBeta("Open Vetro → Settings → Security and turn on App Lock.", "Open Vetro → Settings → Privacy and choose Relaxed, Private or Strict.")),
+          show(screens.privacy, whilePhoneBeta("Leave Vetro and return to it. Tap the unlock button and use Face ID or Touch ID, and your Mac shows again.", "Leave Vetro and return to it. With Private or Strict, Face ID or Touch ID starts by itself, and your Mac shows again.")),
+          show(screens.devices, `To remove a device's access, open Vetro for Mac → Settings → Devices. ${whileMacBeta("Click Revoke beside the device, then confirm.", "Click Remove beside the device, then confirm.")}`),
         ],
       },
       {

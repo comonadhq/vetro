@@ -7,7 +7,7 @@ import { MacWindowFrame, ThemeScreen } from "@/components/theme-screen";
 import { Reveal } from "@/components/ui/reveal";
 import { landingScreens } from "@/lib/landing-screens";
 import type { MacRelease } from "@/lib/mac-release";
-import { releaseText, whileBeta } from "@/lib/release-copy";
+import { releaseText, whileMacBeta } from "@/lib/release-copy";
 import { cn } from "@/lib/utils";
 
 type VoiceStageId = "listening" | "choice" | "review" | "pause";
@@ -56,7 +56,7 @@ const VOICE_STAGE_BY_ID: Readonly<Record<VoiceStageId, VoiceStage>> = {
     id: "review",
     step: "03",
     label: "Click to approve",
-    detail: whileBeta(
+    detail: whileMacBeta(
       "Check the control, then click Approve Step or Edit. Your voice can't approve it.",
       "Check the control, then click Do It or Change. Your voice can't approve it.",
     ),
@@ -117,7 +117,7 @@ export function MacVoiceBand({ release }: { readonly release: MacRelease }) {
               <p className="mt-4 max-w-[52ch] text-base leading-7 text-muted-foreground sm:text-[17px]">
                 Open <strong className="font-medium text-foreground">Ask Vetro on This Mac</strong> from the menu bar
                 and name a button, tab or switch in the front window. Vetro shows you what it found. By default,
-                nothing is pressed until you click {releaseText(whileBeta("Approve Step", "Do It"), release)}. Works on
+                nothing is pressed until you click {releaseText(whileMacBeta("Approve Step", "Do It"), release)}. Works on
                 your Mac with no phone or paid plan.
               </p>
 
@@ -184,7 +184,7 @@ export function MacVoiceBand({ release }: { readonly release: MacRelease }) {
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-xs leading-5 text-muted-foreground">
                 <span>
                   {releaseText(
-                    whileBeta(
+                    whileMacBeta(
                       "Turn it on in Vetro for Mac, under Settings → Approvals → Find a Step on the Screen.",
                       "First, turn on Ask Vetro in Vetro for Mac, under Settings → Ask.",
                     ),
@@ -257,7 +257,7 @@ export function MacVoiceBand({ release }: { readonly release: MacRelease }) {
 
                 <p className="mt-4 text-center text-xs leading-5 text-muted-foreground">
                   {releaseText(
-                    whileBeta(
+                    whileMacBeta(
                       "In Settings → Approvals, turn on Find a Step on the Screen.",
                       "In Settings → Ask, turn on Ask Vetro.",
                     ),

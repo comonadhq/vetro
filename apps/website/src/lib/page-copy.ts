@@ -1,4 +1,4 @@
-import { fact, whileBeta } from "@/lib/release-copy";
+import { fact, whileMacBeta, whilePhoneBeta } from "@/lib/release-copy";
 import { link, text, type Availability, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 
@@ -10,7 +10,10 @@ export const heroLead: readonly TextRun[] = [
   ),
 ];
 
-export const heroBeta = `The iPhone and iPad app will be listed as ${site.appStoreName}. It isn't on the App Store yet.`;
+export const heroBeta = whilePhoneBeta(
+  `The iPhone and iPad app will be listed as ${site.appStoreName}. It isn't on the App Store yet.`,
+  `The iPhone and iPad app is on the App Store as ${site.appStoreName}.`,
+);
 
 export const heroFinePrint = `Vetro for Mac ${fact.macRelease} is free and needs ${fact.macNeeds}. You can use voice control without a phone.`;
 
@@ -265,7 +268,7 @@ export const steps: readonly Step[] = [
     id: "host",
     runs: [
       text(
-        whileBeta(
+        whileMacBeta(
           "Confirm the short setup, then allow Screen Recording, Accessibility and Local Network access.",
           "Follow the setup. It explains Screen Recording, Accessibility and Local Network, one step at a time.",
         ),
@@ -352,10 +355,10 @@ export const downloadHeading = "Be ready when your Mac asks.";
 export const downloadSubheading = "Vetro for Mac is free to download now.";
 
 export const downloadBody =
-  "The iPhone and iPad app isn't on the App Store yet. It will cost $24.99 a year with 3 free days, or $49.99 once. One plan covers all your Macs.";
+  `${whilePhoneBeta("The iPhone and iPad app isn't on the App Store yet. It will cost", "The iPhone and iPad app is on the App Store. It costs")} $24.99 a year with 3 free days, or $49.99 once. One plan covers all your Macs.`;
 
 export const downloadMacNeeds = `Version ${fact.macRelease}. It needs ${fact.macNeeds}.`;
 
-export const downloadPhoneNeeds = `It needs ${fact.phoneNeeds}. Listed at launch as ${site.appStoreName}.`;
+export const downloadPhoneNeeds = `It needs ${fact.phoneNeeds}. ${whilePhoneBeta("Listed at launch", "On the App Store")} as ${site.appStoreName}.`;
 
 export const guidesLead = "Set up Vetro, choose a route to your Mac, and fix a connection.";

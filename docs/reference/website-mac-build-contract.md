@@ -9,8 +9,11 @@ It maps the criteria of that change to automated controls.
 - The site offers the newest stable release. While no stable release exists, it offers the newest beta.
 - `/download/vetro-for-mac.dmg` redirects to the disk image of that release on GitHub. Each download button and the page `/mac` use this address.
 - A text with a fact of the release has a mark such as `{macNeeds}` in its source (`apps/website/src/lib/release-copy.ts`). Each page fills the marks from the release. macOS 27 runs only on Apple silicon, so the text names Intel only below 27.
-- Version 27 changed some buttons and steps of the Mac app. A text about them has two forms (`since27`). A text about the beta has two forms too (`whileBeta`). The page shows the form of the offered release [criterion:SITE-RELEASE-3].
-- `apps/website/src/lib/workspace-guides.ts` still describes the older phone app: its More menu and the name Privacy Lock. It needs the texts of `#262` before the release of 1.0.
+- Version 1.0 changed some buttons and steps of both apps. A text about them has two forms, one for the beta and one for the release. `whileMacBeta` marks a text about the Mac app, and the update feed selects its form [criterion:SITE-RELEASE-3].
+- The Mac app can be public some days before the phone app. So `whilePhoneBeta` marks a text about the phone app, and the constant `phoneRelease` in `apps/website/src/lib/phone-release.ts` selects its form. A Mac release changes no text about the phone app [criterion:SITE-RELEASE-4].
+- The owner changes `phoneRelease` from `beta` to `app-store` when the App Store page is public. The texts that say where the phone app is change at the same time.
+- The pictures of the guides show version 1.0. A picture of a page that looks different in the beta has the mark `newIn` with the name of its app. A guide step shows no such picture while that app is in beta [criterion:SITE-RELEASE-4].
+- The cover pictures of `/guides` and the pictures of the first page show version 1.0 at all times.
 - The need of the phone app comes from `minimumIOS` in `apps/website/src/lib/site.ts`. The copy test compares it with `project.yml`.
 - The pages refresh after 5 minutes with no new deploy. So a new release shows on the site without a change in this repository [criterion:SITE-RELEASE-1].
 - When the feed does not answer or has an item that Vetro cannot read, a page keeps its last good state. A build of the site then stops, so the older site stays live [criterion:SITE-RELEASE-2].
@@ -96,6 +99,7 @@ It maps the criteria of that change to automated controls.
 | SITE-RELEASE-1 | `site-no-typed-version` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-RELEASE-2 | `site-release-broken-feed` | `apps/website/src/lib/mac-release.test.ts` |
 | SITE-RELEASE-3 | `site-release-words` | `apps/website/src/lib/copy-contract.test.tsx` |
+| SITE-RELEASE-4 | `site-phone-release`, `site-guide-pictures` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-CHANGELOG-1 | `site-changelog-complete`, `site-changelog-next`, `site-changelog-truth`, `site-changelog-links` | `apps/website/src/lib/changelog.test.tsx` |
 | SITE-HOME-1 | `site-home-no-self-build` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-CLIP-1 | `site-clip-still-first`, `site-clip-motion`, `site-clip-failure` | `apps/website/src/lib/hero-clip.test.tsx` |

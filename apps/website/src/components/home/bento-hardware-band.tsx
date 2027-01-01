@@ -8,7 +8,7 @@ import { Reveal } from "@/components/ui/reveal";
 import { landingScreens } from "@/lib/landing-screens";
 import type { MacRelease } from "@/lib/mac-release";
 import { workspaceScreenNote } from "@/lib/page-copy";
-import { releaseText, whileBeta } from "@/lib/release-copy";
+import { releaseText, whilePhoneBeta } from "@/lib/release-copy";
 
 export function BentoHardwareBand({ release }: { readonly release: MacRelease }) {
   const [windowView, setWindowView] = useState<"one" | "two">("one");
@@ -202,9 +202,9 @@ export function BentoHardwareBand({ release }: { readonly release: MacRelease })
                 </h3>
                 <p className="mt-3 text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
                   Hear your Mac and send photos to Downloads.{" "}
-                  {releaseText(whileBeta("Clipboard Sync", "Copy From Mac"), release)} is off until you turn it on (and
+                  {releaseText(whilePhoneBeta("Clipboard Sync", "Copy From Mac"), release)} is off until you turn it on (and
                   pauses when locked or backgrounded);{" "}
-                  {releaseText(whileBeta("Send Clipboard", "Paste to Mac"), release)} sends what you copied on your
+                  {releaseText(whilePhoneBeta("Send Clipboard", "Paste to Mac"), release)} sends what you copied on your
                   phone. On-device dictation lives on the Mac keyboard.
                 </p>
               </div>
@@ -233,7 +233,7 @@ export function BentoHardwareBand({ release }: { readonly release: MacRelease })
                 </h3>
                 <p className="mt-3 max-w-[60ch] text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
                   {releaseText(
-                    whileBeta(
+                    whilePhoneBeta(
                       "App Lock hides the preview behind Face ID.",
                       "Choose Relaxed, Private or Strict in Settings. Vetro hides your Mac when you leave the app, and Private and Strict ask for Face ID each time you open it.",
                     ),

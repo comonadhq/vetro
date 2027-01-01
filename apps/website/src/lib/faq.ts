@@ -1,4 +1,4 @@
-import { fact, whileBeta } from "@/lib/release-copy";
+import { fact, whileMacBeta, whilePhoneBeta } from "@/lib/release-copy";
 import { code, link, plainText, text, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 import { lockScreenRule, nextConnection, setUpMac } from "@/lib/technical-copy";
@@ -13,7 +13,7 @@ export const faqs = [
     question: "Where can I get the iPhone and iPad app?",
     answer: [
       text(
-        `It will be listed as ${site.appStoreName}. It isn't on the App Store yet. Vetro for Mac is free to download now.`,
+        `${whilePhoneBeta(`It will be listed as ${site.appStoreName}. It isn't on the App Store yet.`, `It is on the App Store as ${site.appStoreName}.`)} Vetro for Mac is free to download now.`,
       ),
     ],
   },
@@ -45,7 +45,7 @@ export const faqs = [
     question: "What does Vetro cost?",
     answer: [
       text(
-        `Vetro for Mac is free. The iPhone and iPad app has one plan with every function for all your Macs. Try everything for 3 days, then pay $24.99 a year or $49.99 once, in US dollars. The 3 free days come with the yearly plan. Before you pay, you can ${whileBeta("pair a Mac and run Connection Check", "try a Sample Mac, then pair your own Mac and check that Vetro can reach it")}. If your plan ends, your paired Macs stay in the app.`,
+        `Vetro for Mac is free. The iPhone and iPad app has one plan with every function for all your Macs. Try everything for 3 days, then pay $24.99 a year or $49.99 once, in US dollars. The 3 free days come with the yearly plan. Before you pay, you can ${whilePhoneBeta("pair a Mac and run Connection Check", "try a Sample Mac, then pair your own Mac and check that Vetro can reach it")}. If your plan ends, your paired Macs stay in the app.`,
       ),
     ],
   },
@@ -105,7 +105,7 @@ export const faqs = [
     question: "What can I do about sleep, lock and keeping the Mac awake?",
     answer: [
       text(
-        `During a session, Vetro keeps the Mac awake. ${whileBeta("", "To keep it awake between sessions too, while it has power, turn on Stay Awake for Your Phone in Remote Access on the Mac. On a MacBook, leave the lid open. ")}In a session with control access, you can lock the Mac or put it to sleep.`,
+        `During a session, Vetro keeps the Mac awake. ${whileMacBeta("", "To keep it awake between sessions too, while it has power, turn on Stay Awake for Your Phone in Remote Access on the Mac. On a MacBook, leave the lid open. ")}In a session with control access, you can lock the Mac or put it to sleep.`,
       ),
     ],
   },

@@ -66,3 +66,9 @@ Contact: <NAME>, <PHONE>, <EMAIL>
 - Publish Vetro for Mac 1.0.0 first, because the address `/mac` gives the newest release.
 - Remove a line when its function is not in the build. A function that is in the build and not in the notes is a reason for a rejection (Guideline 2.3.1).
 - The texts for the store page are in `scripts/release-media/store-listing/`, one file for each language.
+
+## After the approval
+
+- Wait until the App Store page is public. Then set `phoneRelease` in `apps/website/src/lib/phone-release.ts` to `"app-store"`. The website then describes the iPhone and iPad app of version 1.0 and says that it is on the App Store.
+- Do not change it together with the release of Vetro for Mac. Until the page is public, people with the beta on their phone read the texts of the beta.
+- The website has no link to the App Store page, and its forms for the waiting list stay. They need their own change.
