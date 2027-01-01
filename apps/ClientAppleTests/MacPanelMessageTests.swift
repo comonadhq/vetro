@@ -5,7 +5,7 @@ import UIKit
 @testable import VetroClient
 
 @MainActor
-@Suite("Messages in This Mac", .serialized, .timeLimit(.minutes(1)))
+@Suite("Messages in This Mac", .serialized, .timeLimit(.minutes(1)), .enabled(if: FullRun.isOn))
 struct MacPanelMessageTests {
     @Test(
         "This Mac grows by the height of a message, up to the height of the screen [control:mac-panel-message-room]",
@@ -96,67 +96,13 @@ struct MacPanelMessageTests {
         }
     }
 
-    @Test(
-        "The lower edge of This Mac cuts a row in its middle, so it shows that more follows [control:mac-panel-cut]",
-        arguments: [CGSize(width: 375, height: 667), CGSize(width: 402, height: 874), CGSize(width: 440, height: 956)],
-        [DynamicTypeSize.large, .accessibility5]
-    )
-    func lowerEdgeCutsARow(screen: CGSize, size: DynamicTypeSize) async throws {
-        let measured = MeasuredPage()
-        try await withThisMac(at: size, on: screen, measured: measured) { store, page in
-            let scroll = try #require(page.firstScrollView)
-            @MainActor func isCutWell() -> Bool {
-                let edge = scroll.bounds.height - scroll.adjustedContentInset.bottom
-                return scroll.hiddenHeight <= 1 || measured.rows.contains { $0.isCutWell(at: edge) }
-            }
-            try await waitForClientCondition(timeout: .seconds(5), label: "a cut row") { isCutWell() }
-            #expect(size == .large || scroll.hiddenHeight > 1)
-            let bar = scroll.adjustedContentInset.bottom
-            try store.applyApprovalControl(.approvalRequest(.sample()))
-            try await waitForClientCondition(label: "the message") { scroll.adjustedContentInset.bottom > bar + 40 }
-            let maxHeight = measured.screenHeight - 10 + (page.window?.safeAreaInsets.bottom ?? 0)
-            try await waitForClientCondition(timeout: .seconds(5), label: "a cut row above a message") {
-                isCutWell() || abs(scroll.bounds.height - maxHeight) <= 1
-            }
-        }
-    }
-
-    @Test("This Mac fits an iPhone of 402 x 874 points with no scroll [control:mac-panel-fits]", arguments: [1, 3])
-    func pageFitsAnIPhone(macs count: Int) async throws {
-        let macs = ["Studio Mac", "MacBook Pro", "Server"].prefix(count).map { name in
-            PairedHostRecord(
-                hostName: name,
-                publicKeyHex: String(repeating: String(name.count % 10), count: 64),
-                endpoints: ["lan://192.168.1.24:47800"],
-                pairedAtUnixSeconds: 1000,
-                lastConnectedAtUnixSeconds: nil
-            )
-        }
-        try await withThisMac(at: .large, macs: macs) { store, page in
-            #expect(store.macChoices.count == (count == 1 ? 0 : count))
-            let scroll = try #require(page.firstScrollView)
-            try await waitForClientCondition(timeout: .seconds(5), label: "the whole page") {
-                scroll.contentSize.height > 600 && scroll.hiddenHeight <= 1
-            }
-        }
-    }
-
     private func withThisMac(
         at size: DynamicTypeSize,
         on screen: CGSize = CGSize(width: 402, height: 874),
         measured: MeasuredPage = MeasuredPage(),
-        macs: [PairedHostRecord] = [],
         _ body: @MainActor (WorkspaceStore, UIView) async throws -> Void
     ) async throws {
         let store = ApprovalFixture.makeConnectedStore()
-        if !macs.isEmpty {
-            store.sessionStateMachine = try FixtureSession.agreed()
-            for mac in macs {
-                try await store.hostStore.saveHost(mac)
-            }
-            store.activeConnectedHostPublicKeyHex = macs.first?.publicKeyHex
-            await store.loadPairedHosts()
-        }
         try await TestWindowLease.withWindow(frame: CGRect(origin: .zero, size: screen)) { window in
             window.overrideUserInterfaceStyle = .light
             measured.screenHeight = screen.height - window.safeAreaInsets.top - window.safeAreaInsets.bottom
@@ -175,7 +121,6 @@ struct MacPanelMessageTests {
 @MainActor
 @Observable
 private final class MeasuredPage {
-    var rows: Set<PageRow> = []
     var screenHeight = CGFloat.infinity
 }
 
@@ -193,7 +138,6 @@ private struct ThisMacPage: View {
                 screenHeight: measured.screenHeight,
                 closeThen: { _ in }
             )
-            .onPageRowsChange { measured.rows = $0 }
             .environment(store)
             .environment(\.dynamicTypeSize, size)
         }

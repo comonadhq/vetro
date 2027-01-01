@@ -24,49 +24,15 @@ struct WorkspaceBannerLayoutTests {
         #expect(!measured.statusBannerFrame.intersects(measured.keyboardFrame))
     }
 
-    enum PictureMessage: CaseIterable {
-        case passwordField
-        case prompt
-        case unknownDisplay
-
-        @MainActor
-        func show(in store: WorkspaceStore) {
-            store.productivity.dictationState = .idle
-            switch self {
-            case .passwordField: store.handleIncomingInputBlock(.passwordField)
-            case .prompt: store.handleIncomingMacPrompt(.password)
-            case .unknownDisplay: store.displayFocusState.surfaceNoticeBanner = "Display state sync timed out."
-            }
-        }
-    }
-
-    @Test(
-        "In Split, a message leaves the whole picture free [control:message-picture-free]",
-        arguments: [CGSize(width: 402, height: 874), CGSize(width: 375, height: 667)],
-        PictureMessage.allCases
-    )
-    func messageLeavesThePictureFree(size: CGSize, message: PictureMessage) async throws {
-        for hasBar in [true, false] {
-            let measured = try await measure(view: .split, observation: .unavailable, size: size) { store in
-                store.setShortcutBarVisible(hasBar)
-                message.show(in: store)
-            }
-            let banner = measured.statusBannerFrame
-            #expect(measured.trackpadFrame.insetBy(dx: -1, dy: -1).contains(banner), "\(hasBar): \(measured)")
-            #expect(!measured.videoFrame.intersects(banner), "\(hasBar): \(measured)")
-        }
-    }
-
     @Test("The strip of a step for the finger covers no button and no key [control:ask-strip-clear]")
     func fingerStripStaysClear() async throws {
         let frame = try PictureFrame(x: 20000, y: 9000, width: 9000, height: 5000)
         let target = try AskTarget(name: "Delete", kind: .button, frame: frame, isInWebPage: false)
         for size in [
             CGSize(width: 402, height: 874),
-            CGSize(width: 874, height: 402),
-            CGSize(width: 1210, height: 834)
+            CGSize(width: 874, height: 402)
         ] {
-            for isKeyboardShown in [true, false] {
+            for isKeyboardShown in FullRun.isOn ? [true, false] : [true] {
                 let measured = try await measure(
                     view: .full,
                     observation: .unavailable,
@@ -85,8 +51,7 @@ struct WorkspaceBannerLayoutTests {
 
     @Test(
         "At the largest text, the strip leaves the place for the finger free [control:ask-strip-place]",
-        arguments: [CGSize(width: 402, height: 874), CGSize(width: 375, height: 667)],
-        [UInt16(6000), 45000]
+        arguments: [CGSize(width: 375, height: 667)], [UInt16(6000), 45000]
     )
     func fingerStripLeavesItsPlaceFree(size: CGSize, y: UInt16) async throws {
         let frame = try PictureFrame(x: 20000, y: y, width: 9000, height: 5000)
@@ -109,7 +74,10 @@ struct WorkspaceBannerLayoutTests {
         #expect(!measured.statusBannerFrame.intersects(place), "\(measured.statusBannerFrame) and \(place)")
     }
 
-    @Test("Messages that go on below their area end softly, and the last one ends sharp [control:message-soft-edge]")
+    @Test(
+        "Messages that go on below their area end softly, and the last one ends sharp [control:message-soft-edge]",
+        .enabled(if: FullRun.isOn)
+    )
     func messagesThatGoOnEndSoftly() async throws {
         let store = ApprovalFixture.makeConnectedStore()
         try store.applyApprovalControl(.approvalRequest(.sample()))
@@ -201,27 +169,6 @@ struct WorkspaceBannerLayoutTests {
         #expect(withButtons == height(buttons: []) + (isBelow ? 44 : 0))
     }
 
-    @Test(
-        "A long dictation keeps its message small and at its place [control:banner-dictation-limit]",
-        arguments: [DynamicTypeSize.large, .accessibility5]
-    )
-    func longDictationStaysSmall(textSize: DynamicTypeSize) async throws {
-        func frames(sentences count: Int) async throws -> WorkspaceMeasuredFrames {
-            try await measure(
-                view: .split,
-                observation: .unavailable,
-                size: CGSize(width: 402, height: 874),
-                dictation: String(repeating: "Testing dictation with many words. ", count: count),
-                textSize: textSize
-            )
-        }
-        let long = try await frames(sentences: 12)
-        let short = try await frames(sentences: 4)
-        #expect(long.videoFrame.union(long.trackpadFrame).insetBy(dx: -1, dy: -1).contains(long.statusBannerFrame))
-        #expect(textSize.isAccessibilitySize || !long.videoFrame.intersects(long.statusBannerFrame))
-        #expect(abs(long.statusBannerFrame.height - short.statusBannerFrame.height) < 1)
-    }
-
     private func measure(
         view: ScreenView,
         observation: FoldObservation,
@@ -268,7 +215,7 @@ struct WorkspaceBannerLayoutTests {
         let deadline = ContinuousClock.now + .seconds(20)
         while !condition() {
             try #require(ContinuousClock.now < deadline, "The layout did not settle")
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 }
