@@ -25,7 +25,7 @@ A higher level needs no check until App Lock goes on. A lower level always needs
 - A locked Vetro uses its first cover again, so the blur does not get paler with each check.
 - The cover stays above each page that opens later in the same window.
 - The sample Mac gets the same cover as a real Mac, also with no paired Mac and with App Lock off.
-- With Reduce Transparency or Increase Contrast, the cover is the plain page.
+- With Reduce Transparency or Increase Contrast, the cover is the plain page. When one of them goes on later, an open cover, the lock page and a held page get plain at once.
 
 ## Lock
 
@@ -95,7 +95,7 @@ A question that ends while Vetro is not active gets the cover in 1 second, and t
 |---|---|---|
 | PRIV-LEVEL-1 | `privacy-default`, `privacy-levels`, `privacy-choice-never-lowers`, `privacy-cover-saved` | `apps/ClientAppleTests/PrivacyChoiceTests.swift`, `apps/ClientAppleTests/PrivacyCoverTests.swift` |
 | PRIV-LEVEL-2 | `privacy-lower-asks`, `privacy-lower-mixed`, `privacy-change-asks`, `privacy-change-old-match`, `privacy-change-order` | `apps/ClientAppleTests/PrivacyChoiceTests.swift`, `apps/ClientAppleTests/AppLockInterruptionTests.swift` |
-| PRIV-COVER-1 | `privacy-frost-cells`, `privacy-frost-odd-zoom`, `privacy-frost-averages`, `privacy-frost-place`, `privacy-frost-sizes`, `privacy-frost-smooth`, `privacy-cover-cells`, `privacy-cover-plain`, `privacy-cover-above`, `privacy-cover-kept`, `privacy-cover-reused` | `apps/ClientAppleTests/PrivacyFrostTests.swift`, `apps/ClientAppleTests/PrivacyCoverTests.swift` |
+| PRIV-COVER-1 | `privacy-frost-cells`, `privacy-frost-odd-zoom`, `privacy-frost-averages`, `privacy-frost-place`, `privacy-frost-sizes`, `privacy-frost-smooth`, `privacy-cover-cells`, `privacy-cover-plain`, `privacy-cover-turns-plain`, `privacy-cover-above`, `privacy-cover-kept`, `privacy-cover-reused` | `apps/ClientAppleTests/PrivacyFrostTests.swift`, `apps/ClientAppleTests/PrivacyCoverTests.swift` |
 | PRIV-COVER-2 | `privacy-cover-waits` | `apps/ClientAppleTests/PrivacyCoverTests.swift` |
 | PRIV-LOCK-1 | `applock-interruption`, `applock-interruptions-apart`, `applock-background`, `applock-background-question`, `applock-visit-end`, `applock-absence-after-question`, `applock-late-match` | `apps/ClientAppleTests/AppLockInterruptionTests.swift` |
 | PRIV-LOCK-2 | `applock-own-question`, `applock-own-question-end`, `applock-payment-question`, `applock-network-answered`, `applock-silent-alerts` | `apps/ClientAppleTests/AppLockInterruptionTests.swift` |
@@ -106,6 +106,7 @@ A question that ends while Vetro is not active gets the cover in 1 second, and t
 | PRIV-LOCK-5 | `cloudflare-lock-keeps-id` | `apps/ClientAppleTests/ClientCloudflareSettingsTests.swift` |
 | PRIV-HELD-1 | `held-picture-cells`, `held-picture-plain`, `held-picture-background`, `held-place-locked`, `held-arrival` | `apps/ClientAppleTests/HeldMacTests.swift` |
 | PRIV-HELD-1 | `held-picture-level` | `apps/ClientAppleTests/ReturnToTheMacTests.swift` |
+| PRIV-HELD-1 | `held-picture-turns-plain` | `apps/ClientAppleTests/PrivacyCoverTests.swift` |
 | PRIV-PAGE-1 | `privacy-customize-open` | `apps/ClientAppleTests/PrivacyCoverTests.swift` |
 
 ## Formal model

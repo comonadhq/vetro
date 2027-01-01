@@ -20,6 +20,7 @@ final class WindowPrivacyCoverCoordinator {
     private var coversByWindowID: [ObjectIdentifier: PrivacyCoverView] = [:]
     private(set) var frost: PrivacyFrost?
     private var observers: [LifecycleObserverToken] = []
+    private var settingObservers: [LifecycleObserverToken] = []
     private let hidesShapes: @MainActor () -> Bool
 
     init(
@@ -28,6 +29,30 @@ final class WindowPrivacyCoverCoordinator {
         }
     ) {
         self.hidesShapes = hidesShapes
+        settingObservers = [
+            UIAccessibility.reduceTransparencyStatusDidChangeNotification,
+            UIAccessibility.darkerSystemColorsStatusDidChangeNotification
+        ].map { name in
+            LifecycleObserverToken(NotificationCenter.default.addObserver(
+                forName: name,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.followAccessibility()
+                }
+            })
+        }
+    }
+
+    private func followAccessibility() {
+        guard hidesShapes() else {
+            return
+        }
+        frost = nil
+        for cover in coversByWindowID.values {
+            cover.showPlainPage()
+        }
     }
 
     func observeSceneDeactivation(
@@ -98,10 +123,13 @@ final class WindowPrivacyCoverCoordinator {
         picture: AVSampleBufferDisplayLayer?,
         in windows: [UIWindow]? = nil
     ) -> PrivacyFrost? {
+        guard !hidesShapes() else {
+            return nil
+        }
         guard !hasInstalledCover else {
             return frost
         }
-        guard !hidesShapes(), let cells,
+        guard let cells,
               let window = (windows ?? activeApplicationWindows()).first(where: \.isKeyWindow)
         else {
             return nil

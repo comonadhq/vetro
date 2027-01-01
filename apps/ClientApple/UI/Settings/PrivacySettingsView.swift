@@ -6,8 +6,7 @@ struct PrivacySettingsView: View {
     let store: WorkspaceStore
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.hidesPrivacyShapes) private var hidesShapes
     @State private var isCustomizing: Bool
 
     init(store: WorkspaceStore) {
@@ -26,7 +25,7 @@ struct PrivacySettingsView: View {
     }
 
     private var hiddenFooter: LocalizedStringResource {
-        reduceTransparency || contrast == .increased
+        hidesShapes
             ? "Reduce Transparency or Increase Contrast is on, so Vetro always shows the plain page."
             : "The app switcher shows the same."
     }

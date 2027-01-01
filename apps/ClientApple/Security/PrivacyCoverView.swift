@@ -161,7 +161,7 @@ enum PrivacyFrostSampler {
 
 final class PrivacyCoverView: UIView {
     private static let aboveEachPage: CGFloat = 1000
-    let frost: PrivacyFrost?
+    private(set) var frost: PrivacyFrost?
 
     init(frame: CGRect, frost: PrivacyFrost?) {
         self.frost = frost
@@ -190,16 +190,30 @@ final class PrivacyCoverView: UIView {
     required init?(coder _: NSCoder) {
         nil
     }
+
+    func showPlainPage() {
+        frost = nil
+        for view in subviews {
+            view.removeFromSuperview()
+        }
+    }
+}
+
+extension EnvironmentValues {
+    var hidesPrivacyShapes: Bool {
+        accessibilityReduceTransparency || colorSchemeContrast == .increased
+    }
 }
 
 struct PrivacyFrostView: View {
     let frost: PrivacyFrost?
+    @Environment(\.hidesPrivacyShapes) private var hidesShapes
 
     var body: some View {
         let canvas = KitPalette.standard.canvas.color
         ZStack {
             canvas
-            if let frost {
+            if let frost, !hidesShapes {
                 Image(decorative: frost.image, scale: 1)
                     .resizable()
                     .interpolation(.high)

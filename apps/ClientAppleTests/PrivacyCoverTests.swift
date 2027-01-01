@@ -1,6 +1,7 @@
 import CoreProtocol
 import Foundation
 import SwiftUI
+import Synchronization
 import Testing
 import UIKit
 @testable import VetroClient
@@ -40,6 +41,40 @@ struct PrivacyCoverTests {
             covers.installCoversSynchronously(in: [window], cells: 24)
             let cover = try #require(window.subviews.last as? PrivacyCoverView)
             #expect(cover.frost == nil && covers.frost == nil)
+        }
+    }
+
+    @Test("An open cover gets plain when Reduce Transparency goes on [control:privacy-cover-turns-plain]")
+    func openCoverTurnsPlain() async throws {
+        let isOn = Mutex(false)
+        let covers = WindowPrivacyCoverCoordinator(hidesShapes: { isOn.withLock { $0 } })
+        try await withPrivacyWindow { window in
+            try await Task.sleep(for: .milliseconds(100))
+            covers.installCoversSynchronously(in: [window], cells: 8)
+            let cover = try #require(window.subviews.last as? PrivacyCoverView)
+            try #require(cover.frost != nil && !cover.subviews.isEmpty)
+
+            isOn.withLock { $0 = true }
+            #expect(covers.frostOfTheScreen(cells: 8, picture: nil, in: [window]) == nil)
+            NotificationCenter.default.post(
+                name: UIAccessibility.reduceTransparencyStatusDidChangeNotification,
+                object: nil
+            )
+            try await waitForClientCondition(label: "the plain page") { cover.frost == nil && cover.subviews.isEmpty }
+            #expect(covers.frost == nil && covers.hasInstalledCover)
+        }
+    }
+
+    @Test("A held blur gets plain when an accessibility setting goes on [control:held-picture-turns-plain]")
+    func heldBlurTurnsPlain() async throws {
+        let orange = FrostCells(columns: 2, rows: 2, colors: Array(repeating: SIMD3(1, 0.5, 0), count: 4))
+        let frost = try #require(PrivacyFrost(orange))
+        let held = PrivacyFrostView(frost: frost)
+        try await withPrivacyWindow { window in
+            let blur = try await tint(of: held, in: window)
+            let opaque = try await tint(of: held.environment(\._accessibilityReduceTransparency, true), in: window)
+            let contrast = try await tint(of: held.environment(\._colorSchemeContrast, .increased), in: window)
+            #expect(blur > 0.3 && opaque < 0.1 && contrast < 0.1, "\(blur), \(opaque), \(contrast)")
         }
     }
 
@@ -149,6 +184,17 @@ struct PrivacyCoverTests {
         try await Task.sleep(for: .milliseconds(100))
         _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [window])
         return try #require(window.subviews.last as? PrivacyCoverView)
+    }
+
+    private func tint(of page: some View, in window: UIWindow) async throws -> Float {
+        window.rootViewController = UIHostingController(rootView: page)
+        window.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(100))
+        let drawn = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let middle = try color(inTheMiddleOf: #require(drawn.cgImage))
+        return middle.max() - middle.min()
     }
 
     private func color(inTheMiddleOf image: CGImage) throws -> SIMD3<Float> {
