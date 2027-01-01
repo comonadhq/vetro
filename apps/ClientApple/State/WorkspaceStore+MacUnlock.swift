@@ -43,6 +43,17 @@ extension WorkspaceStore {
         macUnlockState.isFailureNotice = false
     }
 
+    func settleUnlockProblem() {
+        guard macUnlockState.isFailureNotice else {
+            return
+        }
+        let repair = needsBiometricReconfirm ? biometryRefusal : nil
+        if macUnlockState.noticeMessage != repair {
+            macUnlockState.noticeMessage = repair
+            macUnlockState.isFailureNotice = repair != nil
+        }
+    }
+
     @discardableResult
     func requestBiometricMacUnlock() async -> UUID? {
         guard canOfferBiometricMacUnlock,
@@ -99,11 +110,10 @@ extension WorkspaceStore {
                 powerState: state.isScreenLocked ? .locked : .awake
             )
         }
-        if (wasLocked && !state.isScreenLocked && macUnlockState.isFailureNotice)
-            || (!wasLocked && state.isScreenLocked && macUnlockState.noticeMessage != nil) {
-            let repair = !state.isScreenLocked && canOfferBiometricReconfirm ? biometryRefusal : nil
-            macUnlockState.noticeMessage = repair
-            macUnlockState.isFailureNotice = repair != nil
+        if wasLocked, !state.isScreenLocked {
+            settleUnlockProblem()
+        } else if !wasLocked, state.isScreenLocked, macUnlockState.noticeMessage != nil {
+            dismissMacUnlockNotice()
         }
         if !state.isScreenLocked || !state.isRemoteUnlockEnabled || !state.isRemoteUnlockConfigured {
             cancelPendingMacUnlockFlow(clearNotice: false)

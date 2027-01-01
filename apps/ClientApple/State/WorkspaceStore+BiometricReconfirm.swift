@@ -29,9 +29,12 @@ extension WorkspaceStore {
     }
 
     var canOfferBiometricReconfirm: Bool {
+        needsBiometricReconfirm && !isMacLocked
+    }
+
+    var needsBiometricReconfirm: Bool {
         guard connectionState.isConnected,
               !faceIDLockController.shouldBlockVideoFrames,
-              !isMacLocked,
               negotiatedProtocolFeatures?.contains(.biometricReconfirm) == true,
               !biometricReconfirmState.isWaitingForMac,
               macUnlockAuthenticator.isBiometryAvailable

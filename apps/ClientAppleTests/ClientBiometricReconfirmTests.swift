@@ -178,40 +178,46 @@ struct ClientBiometricReconfirmTests {
         await store.disconnect(reason: "test complete")
     }
 
-    @Test("Locked-to-unlocked transition keeps biometric mismatch notice reachable for Confirm on Mac")
-    func lockedToUnlockedPreservesMismatchNoticeForReconfirm() async throws {
-        let tokenStore = InMemoryPairingBiometricTokenStore()
-        let hostKey = NoisePrivateKey().publicKey
+    @Test(
+        "Confirm on Mac comes when the lock is over, in each order of its messages [control:biometric-reconfirm-order]",
+        arguments: [[false], [true, false], [false, true]]
+    )
+    func repairWaitsForTheEndOfTheLock(blockEnds: [Bool]) async throws {
         let (store, transport) = try await makeConnectedReconfirmStore(
-            hostKey: hostKey,
+            hostKey: NoisePrivateKey().publicKey,
             binding: .currentSetToken(stateHash: nil),
-            tokenStore: tokenStore,
+            tokenStore: InMemoryPairingBiometricTokenStore(),
             readBiometricState: { Data("active".utf8) }
         )
-
-        try await transport.enqueueControl(.hostLockState(HostLockStatePayload(
-            isScreenLocked: true,
-            isRemoteUnlockEnabled: true,
-            isRemoteUnlockConfigured: true
-        )))
-        try await waitForCondition { store.isMacLocked }
-
+        func lock(_ isLocked: Bool) -> ControlMessage {
+            .hostLockState(HostLockStatePayload(
+                isScreenLocked: isLocked,
+                isRemoteUnlockEnabled: true,
+                isRemoteUnlockConfigured: true
+            ))
+        }
         func repair(_ way: BiometryRepair) -> LocalizedStringResource? {
             way.text(after: .changed, macName: store.macDisplayName)
         }
+        try await transport.enqueueControl(lock(true))
+        if blockEnds.contains(true) { try await transport.enqueueControl(.inputBlock(.screenLocked)) }
+        try await waitForCondition {
+            store.isMacLocked && (store.screenState.reportedBlock != nil) == blockEnds.contains(true)
+        }
         #expect(await store.requestBiometricMacUnlock() == nil)
-        #expect(store.macUnlockState.noticeMessage == repair(.confirmAfterUnlock))
-        #expect(!store.canOfferBiometricReconfirm)
 
-        try await transport.enqueueControl(.hostLockState(HostLockStatePayload(
-            isScreenLocked: false,
-            isRemoteUnlockEnabled: true,
-            isRemoteUnlockConfigured: true
-        )))
-        try await waitForCondition { !store.isMacLocked }
-
+        for isEndOfBlock in blockEnds {
+            #expect(store.macUnlockState.noticeMessage == repair(.confirmAfterUnlock))
+            #expect(store.isMacLocked && !store.canOfferBiometricReconfirm)
+            try await transport.enqueueControl(isEndOfBlock ? .inputBlock(nil) : lock(false))
+            try await waitForCondition {
+                isEndOfBlock
+                    ? store.screenState.reportedBlock == nil
+                    : store.macUnlockState.hostLockState?.isScreenLocked == false
+            }
+        }
         #expect(store.macUnlockState.noticeMessage == repair(.confirmOnMac))
-        #expect(store.canOfferBiometricReconfirm)
+        #expect(store.macUnlockState.isFailureNotice && store.canOfferBiometricReconfirm)
 
         let requestID = try #require(await store.requestBiometricReconfirm())
         #expect(store.macUnlockState.noticeMessage == nil)

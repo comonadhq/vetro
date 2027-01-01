@@ -64,6 +64,7 @@ extension WorkspaceStore {
     func handleIncomingInputBlock(_ reason: InputBlockReason?) {
         let question = sessionQuestion
         let wasStopped = blockOfThePointer != nil
+        let wasLocked = isMacLocked
         if reason != screenState.reportedBlock { screenState.isBlockNoticeVisible = false }
         screenState.reportedBlock = reason
         if inputBlockReason == .screenLocked {
@@ -90,6 +91,9 @@ extension WorkspaceStore {
         }
         endCoveredGuideCard()
         readApprovalBiometrics()
+        if wasLocked, !isMacLocked {
+            settleUnlockProblem()
+        }
         if inputBlockReason == nil {
             performPendingAlertActionIfReady()
         }
