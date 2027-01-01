@@ -46,6 +46,8 @@ extension DesktopAskTests {
         }
         let picture = await link.handle(.screenshot, from: peer, reporting: .codex, on: mac)
         #expect(picture.hasPrefix("Stopped") && picture.contains("Allow window image requests"))
+        let canvas = await link.handle(.inspect("", .drawings), from: peer, reporting: .codex, on: mac)
+        #expect(canvas.hasPrefix("Stopped") && canvas.contains("Allow proposals for actions"))
         #expect(link.connected && desktop.phase == .idle)
         let second = Task { await link.handle(.look("Preview"), from: peer, reporting: .codex, on: mac) }
         defer { second.cancel() }

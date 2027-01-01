@@ -180,7 +180,7 @@ final class DesktopLink {
         return await withTaskCancellationHandler {
             await prepare(call, request: current, on: mac)
             let reply = await waitForReview(current, desktop: desktop, on: mac)
-            if Task.isCancelled { clearTargets() }
+            if Task.isCancelled, pending === current { clearTargets() }
             return reply
         } onCancel: { [stop = current.stop] in
             stop.set()

@@ -81,9 +81,13 @@ public enum DesktopClient: String, CaseIterable, Codable, Sendable {
         return try json(data ?? Data("{}\n".utf8), helper: helper)
     }
 
-    public var group: String { self == .code ? "servers" : "mcpServers" }
+    private var group: String { self == .code ? "servers" : "mcpServers" }
 
-    public func entry(helper: String) -> String? {
+    public func wholeFile(helper: String) -> String? {
+        entry(helper: helper).map { "{ \"\(group)\": { \($0) } }" }
+    }
+
+    private func entry(helper: String) -> String? {
         let options: JSONSerialization.WritingOptions = [.sortedKeys, .withoutEscapingSlashes]
         guard let value = try? JSONSerialization.data(withJSONObject: server(helper), options: options),
               let json = String(data: value, encoding: .utf8) else { return nil }

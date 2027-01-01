@@ -22,11 +22,11 @@ extension DesktopLink {
 
     func missingPermission(for call: DesktopTool) -> Permission? {
         switch call {
-        case .look, .inspect, .stop: nil
+        case .look, .inspect(_, .text), .inspect(_, .menus), .inspect(_, .window), .stop: nil
         case .screenshot: options.images ? nil : .images
         case .click, .type, .scroll, .press: readOnly ? .actions : nil
         case .open: readOnly ? .actions : options.destinations ? nil : .destinations
-        case .drag: readOnly ? .actions : options.drawing ? nil : .drawing
+        case .drag, .inspect(_, .drawings): readOnly ? .actions : options.drawing ? nil : .drawing
         }
     }
 }

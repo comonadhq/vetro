@@ -108,14 +108,14 @@ extension DesktopExchange {
     private static let connectTime = Duration.seconds(120)
 
     func reach(_ path: String, within time: Duration) -> UnixSocket? {
-        let pause = 0.1
-        let lastTry = ContinuousClock.now + time - .seconds(pause)
-        while !cancelled, let peer = UnixSocket.make() {
+        let end = ContinuousClock.now + time
+        repeat {
+            guard !cancelled, let peer = UnixSocket.make() else { return nil }
             if peer.connect(to: path) { return peer }
             peer.close()
-            guard ContinuousClock.now < lastTry else { return nil }
-            Thread.sleep(forTimeInterval: pause)
-        }
+            guard ContinuousClock.now < end else { return nil }
+            Thread.sleep(forTimeInterval: 0.1)
+        } while ContinuousClock.now < end
         return nil
     }
 

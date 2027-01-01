@@ -25,6 +25,10 @@ struct DesktopConnectionTests {
             remove: "claude mcp remove --scope user vetro"
         )))
         #expect(DesktopClient.cursor.setup(helper: helper) == .file(".cursor/mcp.json"))
+        for client in [DesktopClient.cursor, .code] {
+            let file = client.wholeFile(helper: helper).map { Data($0.utf8) }
+            #expect(throws: Never.self) { try #expect(!client.edit(data: file, helper: helper).adding, "\(client)") }
+        }
     }
 
     @Test("A path with a quote stays one word of the shell [control:assistant-command-quotes]")
@@ -109,6 +113,9 @@ struct DesktopConnectionTests {
         let step = AgentHookRequest(folder: "press", command: #"{"command":"Zoom In"}"#)
         let lost = try #require(DesktopToolSession.response(Data("3".utf8), nil, for: step))
         #expect(String(bytes: lost, encoding: .utf8)?.contains("Start again with look") == true)
+        let stop = AgentHookRequest(folder: "stop", command: "{}")
+        let nothing = try #require(DesktopToolSession.response(Data("4".utf8), nil, for: stop))
+        #expect(String(bytes: nothing, encoding: .utf8)?.contains("Nothing to stop") == true)
     }
 
     @Test("The hints of each tool claim only what always holds [control:assistant-tool-hints]")
@@ -127,8 +134,8 @@ struct DesktopConnectionTests {
             let name = try #require(tool["name"] as? String)
             let hints = try #require(tool["annotations"] as? [String: Bool])
             #expect(hints["readOnlyHint"] == ["look", "screenshot", "stop"].contains(name), "\(name)")
-            let staysLocal = ["type", "scroll"].contains(name) ? false : Bool?.none
-            #expect(hints["destructiveHint"] == staysLocal && hints["openWorldHint"] == staysLocal, "\(name)")
+            #expect(hints["destructiveHint"] == (["type", "scroll"].contains(name) ? false : nil), "\(name)")
+            #expect(hints["openWorldHint"] == nil, "\(name)")
         }
     }
 }

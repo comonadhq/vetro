@@ -72,10 +72,13 @@ struct DesktopToolSession {
 
     static func response(_ token: Data, _ result: String?, for request: AgentHookRequest) -> Data? {
         guard let id = try? JSONSerialization.jsonObject(with: token, options: .fragmentsAllowed) else { return nil }
-        let missing = DesktopTool(request: request)?.startsConnection == true
-            ? "No decision. Tell the person to ask you again first. While that request waits, they click a window of "
-            + "the app, open Ask Vetro, choose Connect an Assistant… and click Connect."
-            : "No connection. Start again with look, which waits while the person clicks Connect in Ask Vetro."
+        let missing = switch DesktopTool(request: request) {
+        case .stop: "Nothing to stop. No connection is open."
+        case let call where call?.startsConnection == true:
+            "No decision. Tell the person to ask you again first. While that request waits, they click a window of the "
+                + "app, open Ask Vetro, choose Connect an Assistant… and click Connect."
+        default: "No connection. Start again with look, which waits while the person clicks Connect in Ask Vetro."
+        }
         let failed = result == nil || result?.hasPrefix("Stopped") == true
         let content: Object = if request.folder == "screenshot", let result, !failed,
                                  Data(base64Encoded: result) != nil {
@@ -114,7 +117,7 @@ struct DesktopToolSession {
             ]
             let hints: Object = switch name {
             case "look", "screenshot", "stop": ["readOnlyHint": true]
-            case "type", "scroll": ["readOnlyHint": false, "destructiveHint": false, "openWorldHint": false]
+            case "type", "scroll": ["readOnlyHint": false, "destructiveHint": false]
             default: ["readOnlyHint": false]
             }
             return ["name": name, "description": description, "inputSchema": schema, "annotations": hints]
