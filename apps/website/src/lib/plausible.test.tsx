@@ -50,6 +50,12 @@ test("the analytics never get the address of the confirm page, which holds the e
   assert.ok(script);
   assert.equal(renderToStaticMarkup(<PlausibleScriptTag script={script} />), "");
   assert.equal(confirmPageMetadata.referrer, "no-referrer");
+
+  const layout = readFileSync("src/app/waitlist/confirm/layout.tsx", "utf8");
+  assert.match(layout, /<FullPageLinks>\{children\}<\/FullPageLinks>/);
+  const links = readFileSync("src/components/full-page-links.tsx", "utf8");
+  assert.match(links, /onClickCapture=\{leaveTheLinkToTheBrowser\}/);
+  assert.match(links, /closest\("a"\)\) \{\s*event\.stopPropagation\(\);/);
 });
 
 test("the root layout mounts the deferred plausible script", () => {
