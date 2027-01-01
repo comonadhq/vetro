@@ -6,7 +6,7 @@ import NetworkAdapters
 private extension InputEvent {
     var isPress: Bool {
         switch self {
-        case let .pointerButton(_, isDown, _, _), let .key(_, isDown, _): isDown
+        case let .pointerButton(_, isDown, _, _), let .key(_, isDown, _, _): isDown
         case .typedText, .dictatedText, .systemAction: true
         case let .device(input): input.step == .press
         case .pointerMove, .scroll, .contentZoom: false

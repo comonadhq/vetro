@@ -14,6 +14,8 @@ struct FitStateTests {
         roomierSizes: [.standard, .moreSpace]
     )
     private static let saved = FitPlan(start: .savedChoice, earlierDisplayID: 1)
+    private static let personWithNoDisplay = FitPlan(start: .person, earlierSetup: split, hasMacDisplay: false)
+    private static let savedWithNoDisplay = FitPlan(start: .savedChoice, hasMacDisplay: false)
     private static let tooLarge = ClientWindowsState.Problem.refused(.tooLarge, app: "Xcode")
     private static let cannotMove = ClientWindowsState.Problem.refused(.cannotMove, app: "Mail")
 
@@ -73,6 +75,45 @@ struct FitStateTests {
         }
     }
 
+    @Test("A Mac with no display gets one with no window, and it stays [control:fit-steps-no-display]")
+    func macWithNoDisplayNeedsNoWindow() {
+        let empty: [FitEvent] = [.listed([]), .displayShown, .listed([])]
+        #expect(Self.run([.start(Self.personWithNoDisplay)] + empty) == Path(
+            state: .fitted(Self.personWithNoDisplay),
+            effects: [
+                [.askForWindows], [.showWholePicture, .askForDisplay(nil)], [.askForWindows], [.saveView, .closeSheet]
+            ]
+        ))
+        #expect(Self.run([.start(Self.savedWithNoDisplay)] + empty) == Path(
+            state: .idle,
+            effects: [[.askForWindows], [.askForDisplay(nil)], [.askForWindows], []]
+        ))
+        let late = Self.run([
+            .start(Self.savedWithNoDisplay), .listed([]), .displayShown, .listed([Self.mail]), .arranged
+        ])
+        #expect(late.effects.suffix(2) == [[.arrange(Self.mail)], []])
+    }
+
+    @Test("A Mac with no display keeps the new one when its window does not come [control:fit-keeps-only-display]")
+    func macWithNoDisplayKeepsTheNewOne() {
+        let refused = Self.run(
+            [.refused(Self.cannotMove)],
+            from: .bringingWindow(Self.personWithNoDisplay, window: Self.notes)
+        )
+        #expect(refused == Path(
+            state: .fitted(Self.personWithNoDisplay),
+            effects: [[.saveView, .tell(Self.cannotMove)]]
+        ))
+        for plan in [Self.personWithNoDisplay, Self.savedWithNoDisplay] {
+            for state in Self.states(of: plan) {
+                for event in Self.events(with: plan) where event != .undo && event != .locked {
+                    let ends = state.step(event).effects.contains { if case .endDisplay = $0 { true } else { false } }
+                    #expect(!ends, "\(state) \(event)")
+                }
+            }
+        }
+    }
+
     @Test("A refused window ends the display, then the old display and the reason show [control:fit-steps-back]")
     func refusedWindowGoesBack() {
         let bringing = FitState.bringingWindow(Self.person, window: Self.notes)
@@ -127,7 +168,7 @@ struct FitStateTests {
             "fitted": ["undo", "messageEnded", "otherPicture", "displayMissing", "locked"],
             "goingBack": ["displayMissing", "displayShown", "otherPicture"]
         ]
-        for plan in [Self.person, Self.saved] {
+        for plan in [Self.person, Self.saved, Self.personWithNoDisplay, Self.savedWithNoDisplay] {
             for state in Self.states(of: plan) {
                 for event in Self.events(with: plan) {
                     let next = state.step(event)
@@ -246,7 +287,7 @@ private struct FitWorld: Equatable {
             case .askForDisplay: isDisplayAsked = true
             case .arrange: isMoveAsked = true
             case .endDisplay: (isDisplayAsked, isEndAsked, isMoveAsked) = (false, true, false)
-            case .showWholePicture, .saveView, .restoreView, .showEarlierDisplay, .tell: break
+            case .showWholePicture, .saveView, .closeSheet, .restoreView, .showEarlierDisplay, .tell: break
             }
         }
     }

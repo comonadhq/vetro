@@ -32,11 +32,13 @@ public struct ASCIICapableLayoutMap: Equatable, Sendable {
 
     public final class ASCIICapableLayoutSnapshot: Sendable {
         private let current: Mutex<ASCIICapableLayoutMap>
+        private let currentKeys: Mutex<MacKeyLayout>
         private let observer: Mutex<LayoutObserverToken?>
 
         @MainActor
         public init(observeSystemChanges: Bool = true) {
             current = Mutex(ASCIICapableLayoutMap.currentSystem())
+            currentKeys = Mutex(MacKeyLayout.currentSystem())
             observer = Mutex(nil)
             if observeSystemChanges {
                 let rawToken = DistributedNotificationCenter.default().addObserver(
@@ -67,10 +69,16 @@ public struct ASCIICapableLayoutMap: Equatable, Sendable {
             current.withLock(\.self)
         }
 
+        public var keyLayout: MacKeyLayout {
+            currentKeys.withLock(\.self)
+        }
+
         @MainActor
         public func refresh() {
             let updated = ASCIICapableLayoutMap.currentSystem()
             current.withLock { $0 = updated }
+            let updatedKeys = MacKeyLayout.currentSystem()
+            currentKeys.withLock { $0 = updatedKeys }
         }
     }
 

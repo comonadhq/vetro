@@ -146,7 +146,7 @@ final class WorkspaceStore {
     @ObservationIgnored var scrollBlockedInputGeneration: UInt64 = 0
     @ObservationIgnored var activeScrollMomentumBeganDispatched = false
     @ObservationIgnored var activeScrollBeganSources: Set<ScrollInputSource> = []
-    @ObservationIgnored var dispatchedHeldScancodes: Set<UInt16> = []
+    @ObservationIgnored var dispatchedHeldKeys: Set<DispatchedKey> = []
     @ObservationIgnored var dispatchedHeldButtons: Set<MouseButton> = []
     @ObservationIgnored var lastDispatchedPointerPosition: (x: Float, y: Float)?
     @ObservationIgnored var lastDispatchedSurfaceRevision: UInt64?

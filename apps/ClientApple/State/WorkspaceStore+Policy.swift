@@ -459,11 +459,12 @@ extension WorkspaceStore {
     func recordDispatchedInput(_ event: InputEvent, scrollSource: ScrollInputSource? = nil) {
         videoRenderer.walkTrace.recordInputSent()
         switch event {
-        case let .key(scancode, isDown, _):
+        case let .key(scancode, isDown, _, names):
+            let key = DispatchedKey(scancode: scancode, names: names)
             if isDown {
-                dispatchedHeldScancodes.insert(scancode)
+                dispatchedHeldKeys.insert(key)
             } else {
-                dispatchedHeldScancodes.remove(scancode)
+                dispatchedHeldKeys.remove(key)
             }
         case let .pointerButton(button, isDown, normalizedX, normalizedY):
             lastDispatchedPointerPosition = (normalizedX, normalizedY)
@@ -485,8 +486,8 @@ extension WorkspaceStore {
 
     func shouldForwardRelease(_ event: InputEvent) -> Bool {
         switch event {
-        case let .key(scancode, isDown, _) where !isDown:
-            dispatchedHeldScancodes.remove(scancode) != nil
+        case let .key(scancode, isDown, _, names) where !isDown:
+            dispatchedHeldKeys.remove(DispatchedKey(scancode: scancode, names: names)) != nil
         case let .pointerButton(button, isDown, _, _) where !isDown:
             dispatchedHeldButtons.remove(button) != nil
         case let .device(input):

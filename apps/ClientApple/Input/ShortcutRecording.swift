@@ -47,16 +47,64 @@ struct ShortcutRecording: Equatable, Sendable {
     }
 
     @discardableResult
-    mutating func pressHardware(hidUsage: UInt16, modifiers pressed: KeyModifiers) -> Bool {
+    mutating func pressHardware(
+        hidUsage: UInt16,
+        characters: String = "",
+        shiftedCharacters: String = "",
+        modifiers pressed: KeyModifiers
+    ) -> Bool {
         guard let code = MacKeycodeMap.macVirtualKey(forHIDUsage: hidUsage),
               ShortcutKeyStroke(scancode: code, modifiers: []).shown != nil
         else {
             return false
         }
-        scancode = code
         held = pressed.subtracting(.capsLock)
-        ownModifiers = []
+        var cap = Self.drawnKey(for: characters, at: code, withShift: held.contains(.shift))
+        let showsShift = held.contains(.shift) && !held.contains(.option)
+        if showsShift, let mark = Self.shiftedMark(shiftedCharacters, onKeyFor: characters, at: code) {
+            cap = mark
+            held.subtract(.shift)
+        }
+        scancode = cap?.scancode ?? code
+        ownModifiers = cap?.extraModifiers ?? []
         return true
+    }
+
+    /// With Command down, a layout can hide Shift: the sign is then that of the key alone or of its US position.
+    private static func shiftedMark(
+        _ shiftedCharacters: String,
+        onKeyFor characters: String,
+        at code: UInt16
+    ) -> MacKeyboardView.KeyCap? {
+        let signsWithNoShift = [characters, USKeyLabel(scancode: code).map { String($0.plain) }]
+        guard !signsWithNoShift.contains(shiftedCharacters),
+              drawnKey(for: characters, at: code, withShift: false)?.isLetter != true,
+              let mark = drawnKey(for: shiftedCharacters, at: code, withShift: false), !mark.isLetter
+        else {
+            return nil
+        }
+        return mark
+    }
+
+    private static func drawnKey(
+        for characters: String,
+        at code: UInt16,
+        withShift: Bool
+    ) -> MacKeyboardView.KeyCap? {
+        guard USKeyLabel(scancode: code)?.isDigit == false, characters.count == 1,
+              let cap = characters.first.flatMap(MacKeyboardView.cap(typing:)),
+              USKeyLabel(scancode: cap.scancode)?.isDigit == false,
+              cap.extraModifiers.isEmpty || !withShift
+        else {
+            return nil
+        }
+        return cap
+    }
+}
+
+private extension MacKeyboardView.KeyCap {
+    var isLetter: Bool {
+        USKeyLabel(scancode: scancode)?.isLetter == true
     }
 }
 

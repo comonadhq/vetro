@@ -36,7 +36,7 @@ extension PhoneKeyboardInputTests {
         }
 
         func keys() async -> [UInt16] {
-            await events().compactMap { if case let .key(scancode, isDown: true, _) = $0 { scancode } else { nil } }
+            await events().compactMap { if case let .key(scancode, isDown: true, _, _) = $0 { scancode } else { nil } }
         }
     }
 

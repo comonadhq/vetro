@@ -34,24 +34,32 @@ struct DesktopLinkView: View {
                     Text("5 minutes").tag(5)
                     Text("10 minutes").tag(10)
                 }
-                Toggle("Allow window image requests", isOn: $options.images)
-                    .disabled(!mac.screenRecordingChecker.isScreenRecordingGranted())
-                if options.images {
-                    Text("Preview the image before you decide whether to share it.")
-                        .font(.callout).foregroundStyle(palette.textSecondary.color)
-                }
-                Toggle("Allow proposals for actions", isOn: Binding(
-                    get: { !readOnly }, set: { readOnly = !$0 }
-                ))
+                AskCheckbox(
+                    title: "Allow window image requests",
+                    line: "The tool can ask for a picture of this window, and you see it first.",
+                    isOn: $options.images
+                )
+                .disabled(!mac.screenRecordingChecker.isScreenRecordingGranted())
+                AskCheckbox(
+                    title: "Allow proposals for actions",
+                    line: "The tool can propose steps in this app, and you click each one.",
+                    isOn: Binding(get: { !readOnly }, set: { readOnly = !$0 })
+                )
                 .disabled(
                     mac.ask.services.assistant.showOnly || mac.ask.services.preferences
                         .guideOnly(target.app.bundleID.value)
                 )
                 if !readOnly {
-                    Toggle("Open apps and HTTPS links", isOn: $options.destinations)
-                    Toggle("Draw inside a canvas", isOn: $options.drawing)
-                    Text("You click each step of the tool. Changing apps ends the connection.")
-                        .font(.callout).foregroundStyle(palette.textSecondary.color)
+                    AskCheckbox(
+                        title: "Open apps and HTTPS links",
+                        line: "A proposed step can open an app or a web page.",
+                        isOn: $options.destinations
+                    )
+                    AskCheckbox(
+                        title: "Draw inside a canvas",
+                        line: "A proposed step can draw in a drawing area of this app.",
+                        isOn: $options.drawing
+                    )
                 }
                 Button("Connect to \(target.app.name)") {
                     mac.ask.services.link.connect(on: mac, to: target, readOnly: readOnly, options: options)

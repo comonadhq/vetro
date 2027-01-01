@@ -19,7 +19,8 @@ The plan in `docs/plans/vetro-v1/B15.md`, ADR 0007, and ADR 0011 record the deci
 ## Host scroll phases, content zoom, and MagnifyEventSPI
 
 - `CGEventInjector.makeScrollEvent` sets public `CGEventField.scrollWheelEventScrollPhase` and `CGEventField.scrollWheelEventMomentumPhase` for active, momentum, and none phases (`Sources/InputEngine/EventInjector.swift`).
-- `HeldInputTracker.translateContentZoomKeySteps` accumulates magnification deltas against threshold `0.12` and emits Command-Plus (`0x18`) or Command-Minus (`0x1B`) key steps (`Sources/InputEngine/HeldInputTracker.swift`).
+- `HeldInputTracker.translateContentZoomKeySteps` accumulates magnification deltas against threshold `0.12` and emits Command-Plus or Command-Minus key steps (`Sources/InputEngine/HeldInputTracker.swift`).
+- `MacKeyLayout.zoomPress` finds the two keys on the layout of the Mac. To enlarge, it takes `=` when that key needs fewer modifiers than `+`, and `+` in each other case. On the US layout these are `0x18` and `0x1B`.
 - `InputEngine` defaults `enableNativeMagnifyEvents` to `false` (`Sources/InputEngine/InputEngine.swift`).
 - With the flag off, `contentZoom` injects Command-Plus or Command-Minus key steps and 0 `.magnify` actions.
 - With the flag on, `InputEngine` tries `.magnify` through `MagnifyEventSPI` (`Sources/InputEngine/MagnifyEventSPI.swift`).
@@ -59,7 +60,7 @@ The plan in `docs/plans/vetro-v1/B15.md`, ADR 0007, and ADR 0011 record the deci
 - Given a scroll and its coast, then the posted steps have the same sum, no phase and 0 empty steps [criterion:SCROLL-HOST-2].
 - Given a map at the pointer, then each step of this scroll keeps its phase. Given each other place, an error or a window of Vetro, then no step has a phase [criterion:SCROLL-HOST-3].
 - Given no answer in 50 ms, a key, a click or a stop, then no step waits longer or overtakes. A late answer changes nothing [criterion:SCROLL-HOST-4].
-- With the native magnify flag off, `contentZoom` injects Command-Plus (`0x18`) or Command-Minus (`0x1B`) and 0 `.magnify` events. With the flag on, a failed `.magnify` falls back to key steps and increments `magnifyFallbackCount`. View-only, forced view-only, non-frontmost window, and pre-handshake states inject 0 events [criterion:ZOOM-HOST-1].
+- With the native magnify flag off, `contentZoom` injects Command-Plus or Command-Minus of the layout of the Mac and 0 `.magnify` events. With the flag on, a failed `.magnify` falls back to key steps and increments `magnifyFallbackCount`. View-only, forced view-only, non-frontmost window, and pre-handshake states inject 0 events [criterion:ZOOM-HOST-1].
 - A tap on the Mac picture at 2x local zoom clicks the Mac point under the finger. A held drag moves from down point to lift point. A two-finger pan sends `pointerMove` to the touch point first, then `scroll`. Three- and four-finger swipes work directly on the Mac picture. Blur, view-only, and privacy lock release held drag and emit 0 new events [criterion:TOUCH-1].
 - A two-finger scroll emits began, changed, and ended phases. A fast flick steps through momentum began, changed, and ended phases. A slow or paused lift starts 0 momentum phases. Blur, view-only, privacy lock, and a new touch cancel momentum at once [criterion:MOMENTUM-1].
 - A trackpad pinch emits `.contentZoom` phases with signed magnification deltas and leaves `cursorState.zoomScale` unchanged. A picture pinch updates `zoomScale` and emits 0 `.contentZoom` events. Pinch stays blocked during three- and four-finger swipes and active drags. A third finger during pinch cancels pinch and promotes retained contacts to a swipe. View-only, blur, and privacy lock emit 0 `.contentZoom` events [criterion:PINCH-1].
@@ -85,6 +86,7 @@ The plan in `docs/plans/vetro-v1/B15.md`, ADR 0007, and ADR 0011 record the deci
 | SCROLL-HOST-4 | `host-scroll-lock` | `Tests/InputEngineTests/ExactScrollTests.swift` | "A lock or a password field in the wait lets no step through" |
 | SCROLL-HOST-4 | `host-scroll-number` | `Tests/InputEngineTests/ExactScrollTests.swift` | "The answer for one scroll never decides the next one" |
 | ZOOM-HOST-1 | `host-content-zoom-gate` | `Tests/InputEngineTests/ScrollAndZoomInputTests.swift` | "Content zoom posts Command-Plus/Minus by default and respects the gate" |
+| ZOOM-HOST-1 | `content-zoom-layout` | `Tests/InputEngineTests/MacKeyLayoutTests.swift` | "The content zoom gives + or = and then - on each layout" |
 | TOUCH-1 | `picture-touch-maps-viewport` | `apps/ClientAppleTests/DirectPictureTouchTests.swift` | "Tap at 2x local zoom clicks the Mac point under the finger" |
 | TOUCH-1 | `picture-touch-swipes` | `apps/ClientAppleTests/DirectPictureTouchTests+Swipes.swift` | "Mac picture supports three- and four-finger swipes" |
 | MOMENTUM-1 | `scroll-momentum-phases` | `apps/ClientAppleTests/ScrollMomentumTests.swift` | "Fast flick emits active phases then coasts through momentum phases" |

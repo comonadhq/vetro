@@ -138,6 +138,7 @@ private struct SeededFeatureFuzzSuite {
     var cloudflareSignInRNG: SplitMix64
     var hostAddressRNG: SplitMix64
     var wordLineRNG: SplitMix64
+    var keyLabelRNG: SplitMix64
 
     let pairingFuzz: PairingFuzz
     let signInFuzz: SignInRequestFuzz
@@ -156,6 +157,7 @@ private struct SeededFeatureFuzzSuite {
     let touchMessageFuzz: TouchMessageFuzz
     let approvalFuzz: ApprovalFuzz
     let wordLineFuzz: WordLineFuzz
+    let keyLabelFuzz = KeyLabelFuzz()
     let cloudflareSignInFuzz = CloudflareSignInFuzz()
 
     init(seed: UInt64) throws {
@@ -177,6 +179,7 @@ private struct SeededFeatureFuzzSuite {
         cloudflareSignInRNG = SplitMix64(seed: seed ^ CloudflareSignInFuzz.streamSalt)
         hostAddressRNG = SplitMix64(seed: seed ^ HostAddressFuzz.streamSalt)
         wordLineRNG = SplitMix64(seed: seed ^ WordLineFuzz.streamSalt)
+        keyLabelRNG = SplitMix64(seed: seed ^ KeyLabelFuzz.streamSalt)
         pairingFuzz = try PairingFuzz(rng: &pairingRNG)
         signInFuzz = try SignInRequestFuzz()
         productivityFuzz = try MediaProductivityFuzz()
@@ -236,6 +239,8 @@ private struct SeededFeatureFuzzSuite {
         counts.seededApprovalDecodes += approvalFuzz.decodeMutatedSeeds(rng: &approvalRNG)
         wordLineFuzz.roundTripGenerated(rng: &wordLineRNG)
         counts.seededWordLineDecodes += wordLineFuzz.decodeMutatedSeeds(rng: &wordLineRNG)
+        keyLabelFuzz.roundTripGenerated(rng: &keyLabelRNG)
+        counts.seededKeyLabelDecodes += keyLabelFuzz.decodeMutatedSeeds(rng: &keyLabelRNG)
         counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedSignInURL(rng: &cloudflareSignInRNG)
         counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedOriginCert(rng: &cloudflareSignInRNG)
         counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedCredentials(rng: &cloudflareSignInRNG)
@@ -263,6 +268,7 @@ private struct FuzzSummaryCounts {
     var seededTouchMessageDecodes = 0
     var seededApprovalDecodes = 0
     var seededWordLineDecodes = 0
+    var seededKeyLabelDecodes = 0
     var approvalURLPasses = 0
     var cloudflareSignInPasses = 0
 
@@ -287,6 +293,7 @@ private struct FuzzSummaryCounts {
             + "seededTouchMessageDecodes=\(seededTouchMessageDecodes), "
             + "seededApprovalDecodes=\(seededApprovalDecodes), "
             + "seededWordLineDecodes=\(seededWordLineDecodes), "
+            + "seededKeyLabelDecodes=\(seededKeyLabelDecodes), "
             + "approvalURLPasses=\(approvalURLPasses), cloudflareSignInPasses=\(cloudflareSignInPasses)"
     }
 }

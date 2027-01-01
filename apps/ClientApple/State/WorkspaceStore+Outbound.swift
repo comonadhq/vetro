@@ -11,11 +11,16 @@ private struct OutboundInputContext {
     let physicalKeyDown: OutboundPhysicalKeyDown?
 
     func releases(_ event: InputEvent) -> Bool {
-        if sendsKeyUps, case .key(_, isDown: false, _) = event {
+        if sendsKeyUps, case .key(_, isDown: false, _, _) = event {
             return true
         }
         return isCleanupBatch || event.isRelease
     }
+}
+
+struct DispatchedKey: Hashable {
+    let scancode: UInt16
+    var names = KeyName.position
 }
 
 struct OutboundOrdinaryInput {
@@ -196,6 +201,7 @@ extension WorkspaceStore {
                 : enqueueInputEvents(releases, allowWhileViewOnly: true, allowWhileUnfocused: true)
         }
         let eventsWithModifiers = keyboardForwarder.applyingTappedModifiers(to: events)
+            .map { $0.written(for: negotiatedProtocolFeatures) }
         let context = OutboundInputContext(
             isCleanupBatch: isCleanupBatch,
             sendsKeyUps: allowKeyUpCleanup || eventsWithModifiers.count > events.count,
@@ -430,8 +436,8 @@ extension WorkspaceStore {
         over transport: any ClientTransportSession
     ) async {
         if case let .repeatPress(token) = ordinary.physicalKeyDown,
-           case let .key(scancode, isDown: true, _) = ordinary.event {
-            guard dispatchedHeldScancodes.contains(scancode),
+           case let .key(scancode, isDown: true, _, _) = ordinary.event {
+            guard dispatchedHeldKeys.contains(DispatchedKey(scancode: scancode)),
                   keyboardForwarder.hasActivePhysicalKeyDown(scancode, token: token)
             else {
                 return
@@ -443,8 +449,8 @@ extension WorkspaceStore {
             scrollTag: ordinary.scrollTag
         ) else {
             if case let .initial(token) = ordinary.physicalKeyDown,
-               case let .key(scancode, isDown: true, _) = ordinary.event,
-               !dispatchedHeldScancodes.contains(scancode) {
+               case let .key(scancode, isDown: true, _, _) = ordinary.event,
+               !dispatchedHeldKeys.contains(DispatchedKey(scancode: scancode)) {
                 keyboardForwarder.clearUnsentPhysicalKeyDown(scancode, token: token)
             }
             return

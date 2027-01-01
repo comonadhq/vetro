@@ -85,6 +85,7 @@ public enum InjectedHIDAction: Equatable, Sendable {
 }
 
 public protocol HIDEventInjector: Sendable {
+    var keyLayout: MacKeyLayout { get }
     func inject(_ action: InjectedHIDAction) throws(InputEngineError)
     func inject(_ action: InjectedHIDAction, secureInputActive: Bool) throws(InputEngineError)
     func prepareVirtualKeyboard()
@@ -93,6 +94,10 @@ public protocol HIDEventInjector: Sendable {
 }
 
 public extension HIDEventInjector {
+    var keyLayout: MacKeyLayout {
+        MacKeyLayout()
+    }
+
     func inject(_ action: InjectedHIDAction, secureInputActive _: Bool) throws(InputEngineError) {
         try inject(action)
     }
@@ -117,6 +122,7 @@ public extension HIDEventInjector {
         let virtualMouse: (any VirtualMousePort)?
         let virtualKeyboard: (any VirtualKeyboardPort)?
         let layoutMapProvider: @Sendable () -> ASCIICapableLayoutMap
+        private let keyLayoutProvider: @Sendable () -> MacKeyLayout
         let keystrokePacing: @Sendable () -> Void
         let postTurnCGEvent: @Sendable (CGEvent) -> Void
         let postKeyboardCGEvent: @Sendable (CGEvent) -> Void
@@ -132,12 +138,14 @@ public extension HIDEventInjector {
             virtualKeyboard: (any VirtualKeyboardPort)? = nil,
             layoutMapProvider: @escaping @Sendable ()
                 -> ASCIICapableLayoutMap = { ASCIICapableLayoutMap(entries: [:]) },
+            keyLayoutProvider: @escaping @Sendable () -> MacKeyLayout = { MacKeyLayout() },
             keystrokePacing: @escaping @Sendable () -> Void = CGEventInjector.defaultVirtualKeystrokePacing
         ) {
             self.gamepad = gamepad
             self.virtualMouse = virtualMouse
             self.virtualKeyboard = virtualKeyboard
             self.layoutMapProvider = layoutMapProvider
+            self.keyLayoutProvider = keyLayoutProvider
             self.keystrokePacing = keystrokePacing
             postTurnCGEvent = { $0.post(tap: .cghidEventTap) }
             postKeyboardCGEvent = { $0.post(tap: .cghidEventTap) }
@@ -149,6 +157,7 @@ public extension HIDEventInjector {
             virtualKeyboard: (any VirtualKeyboardPort)? = nil,
             layoutMapProvider: @escaping @Sendable ()
                 -> ASCIICapableLayoutMap = { ASCIICapableLayoutMap(entries: [:]) },
+            keyLayoutProvider: @escaping @Sendable () -> MacKeyLayout = { MacKeyLayout() },
             keystrokePacing: @escaping @Sendable () -> Void = {},
             postTurnCGEvent: @escaping @Sendable (CGEvent) -> Void = { $0.post(tap: .cghidEventTap) },
             postKeyboardCGEvent: @escaping @Sendable (CGEvent) -> Void = { $0.post(tap: .cghidEventTap) }
@@ -157,9 +166,14 @@ public extension HIDEventInjector {
             self.virtualMouse = virtualMouse
             self.virtualKeyboard = virtualKeyboard
             self.layoutMapProvider = layoutMapProvider
+            self.keyLayoutProvider = keyLayoutProvider
             self.keystrokePacing = keystrokePacing
             self.postTurnCGEvent = postTurnCGEvent
             self.postKeyboardCGEvent = postKeyboardCGEvent
+        }
+
+        public var keyLayout: MacKeyLayout {
+            keyLayoutProvider()
         }
 
         public func prepareVirtualKeyboard() {

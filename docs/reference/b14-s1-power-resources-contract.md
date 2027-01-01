@@ -24,7 +24,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 8 to 9 (`docs/a
 
 ## Host lock, sleep, and resource sampler
 
-- `SystemHostPowerControlPort` calls `SACLockScreenImmediate` through a runtime `dlopen` and `dlsym` shim with `Control-Command-Q` fallback. It reads `CGSSessionScreenIsLocked` and sleeps with `IOPMSleepSystem` (`apps/HostMac/Power/HostPowerControl.swift`).
+- `SystemHostPowerControlPort` calls `SACLockScreenImmediate` through a runtime `dlopen` and `dlsym` shim with `Control-Command-Q` fallback. The fallback presses the key that has Q on the layout of the Mac. It reads `CGSSessionScreenIsLocked` and sleeps with `IOPMSleepSystem` (`apps/HostMac/Power/HostPowerControl.swift`).
 - `HostSessionController+Power` refuses lock and sleep in view-only, in forced view-only, and before negotiation with 0 power port calls (`apps/HostMac/State/HostSessionController+Power.swift`).
 - An allowed lock calls the port 1 time, waits until the screen reads locked, releases only the display hold, and sends `.done`.
 - An allowed sleep locks the Mac first and waits until the screen reads locked (`docs/reference/b22-s2-session-end-contract.md`). It rechecks Session ownership and permissions, releases all holds, and calls `sleepSystem`. When macOS accepts sleep, the Host sends `.done` and ends the Session with `.hostSleeping`. When macOS rejects sleep, the Host restores the Session Hold and returns `.failed`.
@@ -59,6 +59,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 8 to 9 (`docs/a
 | REVOKE-CODE-1 | `revoke-reason-codes` | `Tests/CoreProtocolTests/PowerAndResourcesProtocolTests.swift` | "Typed revokeSession codes round-trip with 0 free text" |
 | REVOKE-CODE-1 | `client-revoke-reason-copy` | `apps/ClientAppleTests/ClientPowerControlTests.swift` | "A sleep reason ends the Session with its own text" |
 | POWER-1 | `host-lock-and-sleep` | `apps/HostMacTests/HostPowerControlTests.swift` | "Allowed Session locks Mac and releases display hold only" |
+| POWER-1 | `host-lock-shortcut-layout` | `apps/HostMacTests/HostLockShortcutTests.swift` | "The lock shortcut presses the key for Q on a French Mac" |
 | POWER-1 | `power-view-only-refused` | `apps/HostMacTests/HostPowerControlTests.swift` | "View-only and forced view-only refuse lock and sleep" |
 | POWER-1 | `client-power-menu-and-sleep-no-redial` | `apps/ClientAppleTests/ClientPowerControlTests.swift` | "The last sleep result before a drop decides on a redial" |
 | RES-1 | `host-resource-sampler-watch` | `apps/HostMacTests/HostResourceSnapshotTests.swift` | "View-only watch sends desktop snapshots every 2 s" |

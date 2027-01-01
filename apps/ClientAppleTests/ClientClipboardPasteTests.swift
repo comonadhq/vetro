@@ -38,8 +38,8 @@ struct ClientClipboardPasteTests {
         await phone.store.pasteOnTheMac()
 
         #expect(await keys(of: phone) == [
-            .key(scancode: 0x09, isDown: true, modifiers: .command),
-            .key(scancode: 0x09, isDown: false, modifiers: [])
+            .key(scancode: 0x09, isDown: true, modifiers: .command, names: .usLabel),
+            .key(scancode: 0x09, isDown: false, modifiers: [], names: .usLabel)
         ])
         #expect(phone.store.clipboardPushStatus == .idle)
         await phone.store.disconnect(reason: "test complete")

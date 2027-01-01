@@ -91,6 +91,37 @@
             try await waitForLog(log) { $0 == ["+", "end"] }
         }
 
+        @Test("The closed pipe ends the helper also while its main thread hangs [control:black-helper-hang]")
+        func closedPipeEndsAHelperThatHangs() throws {
+            let (pipe, end) = (Pipe(), DispatchSemaphore(value: 0))
+            BlackScreensHelper.follow(
+                pipe.fileHandleForReading,
+                onEnd: { end.signal() },
+                onOrders: { _ in BlackScreensHelper.onTheRunLoop {} }
+            )
+            try pipe.fileHandleForWriting.write(contentsOf: BlackScreensOrders.show)
+            try pipe.fileHandleForWriting.close()
+            #expect(Thread.isMainThread && end.wait(timeout: .now() + 20) == .success)
+        }
+
+        @Test("The end of the Mac app ends the helper, also with an open pipe [control:black-helper-mac-app]")
+        func endOfTheMacAppEndsTheHelper() throws {
+            let (macApp, end) = (Process(), DispatchSemaphore(value: 0))
+            macApp.executableURL = URL(filePath: "/bin/sleep")
+            macApp.arguments = ["300"]
+            try macApp.run()
+            let watch = BlackScreensHelper.followEnd(of: macApp.processIdentifier) { end.signal() }
+            defer { watch.cancel() }
+            let isEarly = end.wait(timeout: .now() + .milliseconds(200)) == .success
+            kill(macApp.processIdentifier, SIGKILL)
+            #expect(!isEarly && end.wait(timeout: .now() + 20) == .success)
+
+            macApp.waitUntilExit()
+            let late = BlackScreensHelper.followEnd(of: macApp.processIdentifier) { end.signal() }
+            defer { late.cancel() }
+            #expect(end.wait(timeout: .now() + 20) == .success)
+        }
+
         @Test("The main queue still works while the app loop of the helper runs [control:black-helper-queue]")
         func mainQueueWorksInTheLoop() async {
             let didWork = await withCheckedContinuation { answer in

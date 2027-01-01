@@ -42,7 +42,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 - A request releases the held keys. It does not pause the keyboard.
 - An automatic request waits while a drag holds an item, because the Mac drops the item for a new display. It goes out after the person drops the item.
 - An automatic request goes out in two cases only. It is the first request of a Session with a saved display, or the Vetro Display is on the screen.
-- The first request of a Session needs a window. The phone asks for the list of windows first, and with no window no request goes out.
+- The phone asks for the list of windows before the first request of a Session. When the Mac has a display, this request needs a window, and with no window no request goes out. When the Mac reports no display, the request needs no window.
 - When the person selects a display or a window first, the saved display does not come by itself in that Session.
 - No automatic request goes out while the app is in the background or the Mac blocks input. A password field does not hold it.
 
@@ -52,9 +52,9 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 - When the Mac answers that it cannot make the display, the choice goes off, and the next Session sends nothing.
 - The next Session and the return after a lost link use the choice. It goes away with the Pairing.
 - They bring the front window with the steps of Fit to iPhone, but they change no view and show no message after a success.
-- With no window, no answer or a Mac app that cannot move windows, the own display of the Mac stays. No message shows, and the choice stays on.
+- On a Mac with a display, the own display stays when there is no window. It also stays with no answer and with a Mac app that cannot move windows. No message shows, and the choice stays on.
 - The phone tries again after the next change of its shape or of the picture, and after a block. A choice of a display or a window by the person ends this.
-- When the window does not come, the Vetro Display goes away and the reason shows. The choice stays on for the next Session.
+- When the window does not come, the Vetro Display goes away and the reason shows. The choice stays on for the next Session. On a Mac with no display of its own, the Vetro Display stays.
 - The first text size is Large on an iPhone and Standard on an iPad.
 
 ## Fit to iPhone
@@ -77,8 +77,16 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 - The displays take a tap in each step, and the windows take one until the phone goes back. While the Mac makes the Vetro Display, a tap on a window first shows the earlier display again.
 - While a new list of windows is on its way, a tap on a window waits for it. The phone then sends the same window with its new name.
 - When the link drops or the Session ends during a step, the phone gives back the old view and the keyboard.
-- A Mac with no window, a locked Mac and an older Mac app get no request. A person then reads the reason.
+- A Mac that has a display and no window, a locked Mac and an older Mac app get no request. A person then reads the reason.
 - The setup window of Vetro for Mac is not in the list. When it is the only window, the phone says that the Mac shows no window.
+
+### A Mac with no display
+
+- A Mac mini with no monitor reports no display, so the phone has no picture. The message then says that Vetro can make a display for this device, and its button is Fit to iPhone or Fit to iPad.
+- The button starts the steps of the fit. They need no window, and an empty list does not end them. When the Mac has a window, the window comes to the display.
+- A window that does not come shows its reason, and the display stays, because the Mac has no other picture. Only Undo, App Lock or a choice of the person ends it.
+- The button goes away while the steps run. When the picture comes, the message goes away.
+- A Mac that blocks the display and an older Mac app get no button. The message then says to open the lid or to connect a display.
 
 ### The pill
 
@@ -109,6 +117,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 
 ## Limits
 
+- Nobody tried a real Mac with no monitor yet. When macOS reports a display of its own there, the rules for a Mac with a display apply.
 - Nobody measured the time of a change on a real Mac and a real phone yet. The tests prove the 300 ms wait and the order, not the 2 seconds.
 - macOS decides where the windows go after a new size. The Host moves only the windows of an active One or Two. After a first display, the phone sends One.
 - At Large, an upright iPhone has 514 Mac points. Many Mac windows cannot get so narrow, and nobody measured which apps need a larger display.
@@ -122,9 +131,9 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 - Given an iPhone in landscape, then Large shows 13-point Mac text at 10 points or more, and the picture is sharp [criterion:DISP-TEXT-1].
 - Given changes of the region, then one request goes out, and a refused size does not go out again [criterion:DISP-ONE-1].
 - Given a window, another display, a blocked Mac, a locked item or the background, then no automatic request goes out [criterion:DISP-AWAY-1].
-- Given a choice for one Mac, then the next Session asks for the front window and for the display one time. The window is then on the display. With no window, the own display of the Mac stays [criterion:DISP-KEEP-1].
-- Given one tap on Fit to iPhone, then one display in the shape of Full shows with the front window on it [criterion:DISP-FIT-1].
-- Given a failure or App Lock in a step of the fit, then no empty Vetro Display stays. A failure shows its reason [criterion:DISP-FIT-2].
+- Given a choice for one Mac, then the next Session asks for the front window and for the display one time. The window is then on the display. With no window, the own display of the Mac stays. A Mac with no display gets the Vetro Display with no window [criterion:DISP-KEEP-1].
+- Given one tap on Fit to iPhone, then one display in the shape of Full shows with the front window on it. On a Mac with no display, the message has this button, and the display shows with no window too [criterion:DISP-FIT-1].
+- Given a failure or App Lock in a step of the fit, then no empty Vetro Display stays on a Mac with a display. On a Mac with no display, a failure of the window keeps it. A failure shows its reason [criterion:DISP-FIT-2].
 - Given Undo, then the old view, the old display and the old choice are back [criterion:DISP-FIT-3].
 - Given the key and Mac text that is too small, then the pill shows in 3 Sessions at a free place. With no key, no pill shows [criterion:DISP-FIT-4].
 - Given a display change on the Mac, then an open request keeps its answer and clicks go to the right place [criterion:DISP-MAC-1].
@@ -146,12 +155,14 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 | DISP-AWAY-1 | `host-vetro-off-unseen` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
 | DISP-KEEP-1 | `device-display-kept`, `device-display-switch`, `device-display-gone` | `apps/ClientAppleTests/ClientDeviceDisplayTests.swift` |
 | DISP-KEEP-1 | `client-fit-next-session`, `client-fit-next-session-empty`, `client-fit-next-session-refused`, `client-fit-return`, `client-fit-after-unlock` | `apps/ClientAppleTests/ClientFitTests.swift` |
+| DISP-KEEP-1 | `client-fit-no-display-saved` | `apps/ClientAppleTests/ClientFitNoDisplayTests.swift` |
 | DISP-KEEP-1 | `fit-steps-saved` | `apps/ClientAppleTests/FitStateTests.swift` |
-| DISP-FIT-1 | `fit-steps`, `fit-total`, `fit-larger-display` | `apps/ClientAppleTests/FitStateTests.swift` |
+| DISP-FIT-1 | `client-fit-no-display`, `client-fit-no-display-older` | `apps/ClientAppleTests/ClientFitNoDisplayTests.swift` |
+| DISP-FIT-1 | `fit-steps`, `fit-total`, `fit-larger-display`, `fit-steps-no-display` | `apps/ClientAppleTests/FitStateTests.swift` |
 | DISP-FIT-1 | `client-fit-one-tap`, `client-fit-closed-page`, `client-fit-switch-off`, `client-fit-too-large` | `apps/ClientAppleTests/ClientFitTests.swift` |
 | DISP-FIT-1 | `fit-device-name` | `apps/ClientAppleTests/FitOfferTests.swift` |
 | DISP-FIT-1 | `windows-fit-first` | `apps/ClientAppleUITests/FitUITests.swift` |
-| DISP-FIT-2 | `fit-never-empty`, `fit-steps-back`, `fit-steps-none`, `fit-leave-view` | `apps/ClientAppleTests/FitStateTests.swift` |
+| DISP-FIT-2 | `fit-never-empty`, `fit-steps-back`, `fit-steps-none`, `fit-leave-view`, `fit-keeps-only-display` | `apps/ClientAppleTests/FitStateTests.swift` |
 | DISP-FIT-2 | `client-fit-refused`, `client-fit-no-window`, `client-fit-locked`, `client-fit-other-display`, `client-fit-other-window` | `apps/ClientAppleTests/ClientFitTests.swift` |
 | DISP-FIT-2 | `client-fit-window-new-name`, `client-fit-window-no-list` | `apps/ClientAppleTests/ClientFitTapTests.swift` |
 | DISP-FIT-3 | `client-fit-undo` | `apps/ClientAppleTests/ClientFitTests.swift` |
@@ -200,6 +211,7 @@ Do this first:
 | 19 | Fit on an iPhone in landscape and select each text size in Windows. | At Large, a person reads the menu bar with no zoom. The Apple menu is not behind a corner. |
 | 20 | Turn View-Only on, select a window in Windows, then turn the phone. | The window stays on the screen. |
 | 21 | Unplug a display of the Mac during a Session. | Clicks go to the right place. |
+| 22 | Use a Mac mini. Close all windows, disconnect its monitor and connect from the phone. Tap Fit to iPhone in the message. End the Session and connect again. | The phone shows the Mac desktop in the shape of the iPhone. The next Session shows it with no tap. Write down which displays macOS reports with no monitor. |
 
 The result decides what each person gets:
 
@@ -209,4 +221,4 @@ The result decides what each person gets:
 ## Formal model
 
 `formal/DeviceDisplay.tla` has the timer, the open request, the answer, a display change and a stop at the Mac.
-It also has the front window. A first display goes out only with a known window, and a display with no window is always on its way out.
+It also has the front window. On a Mac with a display, a first display goes out only with a known window. A display with no window is always on its way out there. On a Mac with no display, no failure of a window ends the Vetro Display.

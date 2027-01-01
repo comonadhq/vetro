@@ -69,8 +69,8 @@ extension KeyboardToolbarTests {
             let events = await transport.sentInputEvents
             #expect(events == [
                 .key(scancode: 0x36, isDown: true, modifiers: [.command]),
-                .key(scancode: MacKeycodeMap.keyC, isDown: true, modifiers: [.command]),
-                .key(scancode: MacKeycodeMap.keyC, isDown: false, modifiers: [.command])
+                .key(scancode: MacKeycodeMap.keyC, isDown: true, modifiers: [.command], names: .usLabel),
+                .key(scancode: MacKeycodeMap.keyC, isDown: false, modifiers: [.command], names: .usLabel)
             ])
         } catch {
             await transport.resumeFirstInput()

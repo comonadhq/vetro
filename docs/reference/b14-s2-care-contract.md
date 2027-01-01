@@ -32,6 +32,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 - `CarePolicy.uninstallVerdict` evaluates each uninstall candidate as a pure function with zero I/O (`apps/HostMac/Care/CarePolicy.swift`).
 - Uninstall allows only closed third-party `.app` bundles with a non-empty name under `/Applications` or `~/Applications`. Each bundle must have a valid `Info.plist` and a regular executable basename in `Contents/MacOS` with zero slash or NUL bytes.
 - Uninstall denies `/System`, Apple `com.apple` bundles, restricted bundles, Vetro for Mac, open apps, non-bundles, symlinks, and unwritable bundles.
+- A bundle that belongs to `root` is unwritable. Most apps from the App Store and many apps from an installer package are of this kind. Vetro asks for no administrator password, so it cannot remove them. The row on the phone says that macOS wants this password, and that the person moves the app to the Trash on the Mac.
 - An app is also open when a program inside its bundle runs, or when the Mac cannot read its programs. The Mac reads them one time for each list, each preview and each confirm (`apps/HostMac/Care/CareFilePorts.swift`).
 - `CarePreviewLedger` stores the newest `CarePreview` of each page, Free Up Space and Remove App, for the active Session. It validates the preview ID, the Session ID and the kind on confirm and cancel. A confirm also needs a preview that is younger than 10 minutes.
 
@@ -80,6 +81,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 | UNINSTALL-1 | `uninstall-waiting-locked` | `apps/HostMacTests/HostUninstallWaitingTests.swift` | "A request that waits does not start on a Mac that locked itself" |
 | UNINSTALL-1 | `uninstall-locked-running` | `apps/HostMacTests/HostUninstallLockedMacTests.swift` | "A removal that runs goes on when the Mac locks itself" |
 | UNINSTALL-1 | `client-remove-mac-locked` | `apps/ClientAppleTests/ClientCareTests.swift` | "When the Mac is locked, Remove App says why the app stays" |
+| UNINSTALL-1 | `problem-administrator-app` | `apps/ClientAppleTests/ProblemTextTests.swift` | "An app of the administrator says why it stays and what to do at the Mac" |
 | UNINSTALL-1 | `client-care-sheets` | `apps/ClientAppleTests/ClientCareTests.swift` | "Free Up Space and Remove App send nothing when input is off or the plan ended" |
 
 ## Formal model

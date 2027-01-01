@@ -24,17 +24,30 @@ extension WorkspaceStore {
     }
 
     func startFit(isPad: Bool = UIDevice.current.userInterfaceIdiom == .pad) {
-        guard !deviceDisplay.fitting.isWorking, !isVetroDisplayOn, block(of: .vetroDisplay) == nil,
-              windows.arranging == nil, displayFocusState.pendingRequestID == nil, !asksForTheDropFirst()
-        else {
+        guard canStartFit, !asksForTheDropFirst() else {
             return
         }
         advanceFit(.start(FitPlan(
             start: .person,
             earlierSetup: setupToLeave(isPad: isPad),
             earlierDisplayID: activeDisplayID,
-            roomierSizes: roomierSizes
+            roomierSizes: roomierSizes,
+            hasMacDisplay: hasMacDisplay
         )))
+    }
+
+    private var canStartFit: Bool {
+        !deviceDisplay.fitting.isWorking && !isVetroDisplayOn && block(of: .vetroDisplay) == nil
+            && windows.arranging == nil && displayFocusState.pendingRequestID == nil
+    }
+
+    var offersTheOnlyDisplay: Bool {
+        !hasMacDisplay && canStartFit
+    }
+
+    func makeTheOnlyDisplay() {
+        dismissSurfaceNotice()
+        startFit()
     }
 
     func bringWindowToSavedDisplay() {
@@ -44,7 +57,8 @@ extension WorkspaceStore {
         advanceFit(.start(FitPlan(
             start: .savedChoice,
             earlierDisplayID: activeDisplayID,
-            roomierSizes: roomierSizes
+            roomierSizes: roomierSizes,
+            hasMacDisplay: hasMacDisplay
         )))
     }
 
@@ -109,6 +123,7 @@ extension WorkspaceStore {
         case let .askForDisplay(size): askForFittedDisplay(size)
         case let .arrange(window): bringFitWindow(window)
         case .saveView: saveScreenSetup()
+        case .closeSheet: displayFocusState.isDisplayFocusSheetPresented = false
         case let .restoreView(plan): restoreView(of: plan)
         case let .endDisplay(keepsChoice): endFittedDisplay(keepsChoice: keepsChoice)
         case let .showEarlierDisplay(plan): showEarlierDisplay(of: plan)

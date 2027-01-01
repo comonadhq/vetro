@@ -21,6 +21,7 @@
         private var leftOut: UInt32?
         private var isVisible = false
         private var orders = BlackScreensOrders()
+        private var macApp: (any DispatchSourceProcess)?
 
         public convenience init?(arguments: [String]) {
             guard arguments.count == 3, arguments[1] == Self.word, let displayID = UInt32(arguments[2]) else {
@@ -38,9 +39,14 @@
         }
 
         public func run() async -> Never {
+            let macAppID = getppid()
+            guard macAppID != Self.launchdID else {
+                _exit(EXIT_SUCCESS)
+            }
             Self.follow(.standardInput, onEnd: { _exit(EXIT_SUCCESS) }, onOrders: { [self] bytes in
                 Self.onTheRunLoop { self.take(bytes) }
             })
+            macApp = Self.followEnd(of: macAppID) { _exit(EXIT_SUCCESS) }
             Self.onTheRunLoop { [self] in runApp() }
             await withUnsafeContinuation { (_: UnsafeContinuation<Never, Never>) in }
         }
@@ -78,6 +84,23 @@
             }
         }
 
+        nonisolated static func followEnd(
+            of processID: pid_t,
+            onEnd: @escaping @Sendable () -> Void
+        ) -> any DispatchSourceProcess {
+            let source = DispatchSource.makeProcessSource(
+                identifier: processID,
+                eventMask: .exit,
+                queue: .global(qos: .userInitiated)
+            )
+            source.setEventHandler(handler: onEnd)
+            source.activate()
+            if kill(processID, 0) == -1, errno == ESRCH {
+                onEnd()
+            }
+            return source
+        }
+
         func start() {
             windows.followScreens { [weak self] in self?.coverScreens() }
             coverScreens()
@@ -110,5 +133,6 @@
 
     private extension BlackScreensHelper {
         nonisolated static let word = "black-screens"
+        nonisolated static let launchdID: pid_t = 1
     }
 #endif

@@ -26,6 +26,8 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 - It leaves the Vetro Display free, also a new one, and it forgets its number when the Vetro Display goes away. When a Mac screen mirrors the Vetro Display, the window covers both, because the Mac screen shows the same picture.
 - A window of one point stays invisible. macOS then keeps the helper in its list of apps, also with no screen to cover.
 - A pipe connects the two programs. The helper ends when the pipe closes, so a crash of the Mac app also brings the picture back.
+- The helper also ends when macOS reports the end of the Mac app. A third program that holds the pipe open then changes nothing.
+- Both ends use a background queue. So the helper ends also when its main thread hangs.
 - When the helper does not end in 1 second, the Mac app ends it by force. This is safe, because macOS removes the windows of a dead program.
 
 | Bytes on the pipe | Meaning |
@@ -81,7 +83,8 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 - `formal/BlackScreens.tla` has the Mac app, the Session, View-Only, the pipe, the helper, the picture and a person at the Mac.
 - No black picture reaches the phone. Each end of the Mac app, of the Session or of the helper brings the picture back.
 - View-Only never keeps black screens. A touch at the Mac closes the pipe at once.
-- The helper can crash or hang at each step. One case has no return: the helper hangs and the Mac app dies.
+- The helper can crash at each step. Its main thread or its whole process can also stop at each step.
+- One case has no return: the whole helper stops and the Mac app dies.
 
 ## Acceptance criteria
 
@@ -105,7 +108,7 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 | DARK-PICTURE-1 | `black-helper-order` | `Tests/VirtualDisplayRuntimeTests/BlackScreensHelperTests.swift` |
 | DARK-PICTURE-1 | `black-hold-show` | `Tests/VirtualDisplayRuntimeTests/BlackScreensHoldTests.swift` |
 | DARK-PICTURE-1 | `host-black-order`, `host-black-refused`, `host-black-next-picture`, `host-black-lost-helper`, `host-black-lost-start`, `host-black-slow-end` | `apps/HostMacTests/HostBlackScreensTests.swift` |
-| DARK-RETURN-1 | `black-helper-pipe` | `Tests/VirtualDisplayRuntimeTests/BlackScreensHelperTests.swift` |
+| DARK-RETURN-1 | `black-helper-pipe`, `black-helper-hang`, `black-helper-mac-app` | `Tests/VirtualDisplayRuntimeTests/BlackScreensHelperTests.swift` |
 | DARK-RETURN-1 | `black-hold-end`, `black-hold-kill`, `black-hold-no-start`, `black-hold-dead` | `Tests/VirtualDisplayRuntimeTests/BlackScreensHoldTests.swift` |
 | DARK-RETURN-1 | `host-black-ends` | `apps/HostMacTests/HostBlackScreensTests.swift` |
 | DARK-RETURN-1 | `host-black-crash` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
@@ -130,5 +133,5 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 - The black window also covers the message Vetro Sharing Active on the Mac.
 - macOS can keep the window of a dead helper for a moment. Step 5 of the probe measures this time.
 - When Vetro for Mac hangs, the screens stay black until the person ends it or restarts the Mac. Control-Command-Q still shows the Lock Screen.
-- When the helper hangs and Vetro for Mac then dies, nothing ends the helper. The screens stay black until the person restarts the Mac.
+- When macOS stops the whole helper, for example with the signal `SIGSTOP`, and Vetro for Mac then dies, nothing ends the helper. The screens stay black until the person restarts the Mac. The next start of Vetro for Mac does not look for an old helper.
 - While a password field is open, macOS hides the keys from Vetro. A click or a move of the pointer still works.

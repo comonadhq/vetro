@@ -119,12 +119,7 @@ struct WorkspaceMessageView: View {
     @ViewBuilder private var notice: some View {
         switch kind {
         case .surfaceNotice:
-            dismissibleStatusBanner(
-                store.displayFocusState.surfaceNoticeBanner,
-                systemImage: store.isSample ? "desktopcomputer" : "display.trianglebadge.exclamationmark",
-                tint: store.isSample ? .blue : .caution,
-                onDismiss: store.dismissSurfaceNotice
-            )
+            surfaceBanner
         case .displayFitted:
             FitMessage(store: store)
         case .unlockNotice:
@@ -320,6 +315,26 @@ struct WorkspaceMessageView: View {
 }
 
 private extension WorkspaceMessageView {
+    @ViewBuilder var surfaceBanner: some View {
+        if let message = store.displayFocusState.surfaceNoticeBanner {
+            KitBanner {
+                KitBannerSymbol(
+                    systemImage: store.isSample ? "desktopcomputer" : "display.trianglebadge.exclamationmark",
+                    tint: store.isSample ? .blue : .caution
+                )
+            } message: {
+                Text(message)
+            } actions: {
+                if store.offersTheOnlyDisplay {
+                    KitBannerButton(title: VetroFunction.vetroDisplay.title, action: store.makeTheOnlyDisplay)
+                        .accessibilityHint(Text(VetroFunction.vetroDisplay.sentence))
+                        .accessibilityIdentifier("workspace.makeTheOnlyDisplay")
+                }
+                KitBannerButton(title: "Dismiss", action: store.dismissSurfaceNotice)
+            }
+        }
+    }
+
     @ViewBuilder
     var biometricReconfirmBanner: some View {
         if store.biometricReconfirmState.isWaitingForMac {
