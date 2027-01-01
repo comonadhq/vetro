@@ -159,7 +159,7 @@ extension WorkspaceStore {
     func askForRecentWindows() async {
         guard !displayFocusState.isDisplayFocusSheetPresented, displayFocusState.pendingRequestID == nil,
               firstScreen.wanted == nil, !Self.blocksWithNoList.contains(inputBlockReason),
-              !deviceDisplay.fitting.isWorking
+              !deviceDisplay.fitting.isWorking, windows.arranging == nil
         else {
             return
         }

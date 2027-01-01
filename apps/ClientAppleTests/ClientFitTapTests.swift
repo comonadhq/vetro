@@ -19,6 +19,9 @@ struct ClientFitTapTests {
         #expect(await phone.arrangedWindows().isEmpty)
         if closesTheSheet {
             phone.store.closeWindows()
+            phone.store.displayFocusState.isDisplayFocusSheetPresented = false
+            await phone.store.askForRecentWindows()
+            #expect(await !phone.asksForTheOldList())
         }
 
         await phone.transport.answerWindows([12, 11])
@@ -87,6 +90,12 @@ struct ClientFitTapTests {
 }
 
 private extension FitPhone {
+    func asksForTheOldList() async -> Bool {
+        await transport.sentControlMessages.contains { message in
+            if case .listWindows = message { true } else { false }
+        }
+    }
+
     func arrangedWindows() async -> [WindowIdentity] {
         await transport.sentControlMessages.flatMap { message -> [WindowIdentity] in
             guard case let .windows(.arrange(_, _, arrangement)) = message else { return [] }
