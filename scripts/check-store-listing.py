@@ -72,6 +72,11 @@ def note_problems(document: str) -> list[str]:
     for need in ("Try a Sample Mac", "Scan the Code", "Microphone:", "Camera:", "Local Network:", "Face ID:"):
         if need not in block[1]:
             found.append(f"the notes for App Review do not name {need}")
+    found += [
+        f"the notes for App Review promise free days to each account: {line}"
+        for line in block[1].splitlines()
+        if "free days" in line and "new subscriber" not in line
+    ]
     return found
 
 
@@ -108,6 +113,8 @@ def main() -> int:
     notes = NOTES.read_text()
     if not note_problems(notes.replace("```text\n", "```text\n" + "x" * NOTES_BYTES)) or not note_problems(""):
         missed.append("long or missing notes")
+    if not note_problems(notes.replace("new subscriber", "subscriber")):
+        missed.append("free days for each account")
     if missed:
         print(f"the check did not find its planted faults: {missed}", file=sys.stderr)
         return 1

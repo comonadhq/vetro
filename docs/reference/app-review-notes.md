@@ -28,7 +28,7 @@ ACCOUNTS
 Vetro has no account and no login.
 
 PURCHASES (Settings > Plan > See Prices, also with no Mac)
-uk.co.comonad.vetro.personal.yearly: 1 year, with 3 free days first.
+uk.co.comonad.vetro.personal.yearly: 1 year. A new subscriber first gets 3 free days. An Apple Account that had them before pays at once, and the page says "You pay ... today".
 uk.co.comonad.vetro.personal.lifetime: one payment.
 Both open the same functions. Pairing, Connection Check and the sample need no plan.
 
