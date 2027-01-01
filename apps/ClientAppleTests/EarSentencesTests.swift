@@ -59,6 +59,25 @@ struct EarSentencesTests {
         ])
     }
 
+    @Test("A final result with other letters says no instruction two times [control:ear-same-words]", arguments: [
+        ("en-US", "Open notes", "Open Notes and put it left", "Open Notes", "and put it left"),
+        ("en-US", "open notes", "Open Notes. Put it left.", "Open Notes.", "Put it left."),
+        ("es-ES", "abre notas", "Abre Notas. ¿Qué hora es?", "Abre Notas.", "¿Qué hora es?"),
+        ("fr-FR", "Ouvre reglages", "Ouvre Réglages puis Notes", "Ouvre Réglages", "puis Notes"),
+        ("ja-JP", "メモを開いて", "メモを開いて。左に置いて", "メモを開いて。", "左に置いて"),
+        ("en-US", "Open note", "Open Notes and put it left", "", "Open Notes and put it left"),
+        ("en-US", "Open tab two", "Open tab 2 and close it", "", "Open tab 2 and close it")
+    ])
+    func finalResultWithOtherLetters(
+        language: String, said: String, heard: String, first: String, second: String
+    ) throws {
+        var ear = EarSentences(language: language)
+        _ = ear.hear(live(0, 1.4, said))
+        #expect(ear.cut(to: 2, at: 1.8, inAPause: true).isEmpty)
+        #expect(try ear.hear(final(0, 3.0, heard)) == [words(1, first, isFinal: true), words(2, second)])
+        #expect(try ear.cut(to: 3, at: 3.4, inAPause: true) == [words(2, second, isFinal: true)])
+    }
+
     @Test("A sentence can hold more than one pause, and an old number cuts nothing [control:ear-old-number]")
     func pausesInsideASentence() throws {
         var ear = EarSentences(language: "en-US")

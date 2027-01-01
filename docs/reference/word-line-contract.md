@@ -51,6 +51,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 - Apple Speech cuts at the last sound that it got, and not at a named time. So the phone closes words only in a pause of 0.3 seconds.
 - In a loud room, words that stay the same for 0.7 seconds are also a pause.
 - A cut outside of a pause closes nothing. The words then go on into the next sentence, so a cut that comes too early loses no word.
+- When the final text has more words than the cut, the phone divides it after the words of the old sentence. Capital letters, accents and full stops make no difference. When the phone does not find the old words, the full text goes only into the next sentence. So no instruction goes to the Mac two times.
 - After 45 seconds with no word, the microphone closes. A repeat of the Mac does not start the time again. While the Mac works on a request, the time does not run.
 - With Ask off, the phone waits for 1 minute at most.
 
@@ -92,7 +93,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 | WORD-END-1 | `lend-ends`, `lend-stop`, `lend-quiet`, `lend-waits` | `apps/ClientAppleTests/LentMicrophoneTests.swift` |
 | WORD-END-1 | `lend-tailscale-away`, `lend-plan-end` | `apps/ClientAppleTests/LentMicrophoneLimitTests.swift` |
 | WORD-END-1 | `phone-ends`, `phone-gone`, `phone-no-window`, `phone-sleep` | `apps/HostMacTests/PhoneEarTests.swift` |
-| WORD-EAR-1 | `ear-cut`, `ear-late-cut`, `ear-early-cut`, `ear-late-final`, `ear-loud-room`, `ear-old-number`, `ear-finish`, `ear-pause`, `ear-language` | `apps/ClientAppleTests/EarSentencesTests.swift` |
+| WORD-EAR-1 | `ear-cut`, `ear-late-cut`, `ear-early-cut`, `ear-late-final`, `ear-same-words`, `ear-loud-room`, `ear-old-number`, `ear-finish`, `ear-pause`, `ear-language` | `apps/ClientAppleTests/EarSentencesTests.swift` |
 | WORD-EAR-1 | `phone-early-words` | `apps/HostMacTests/PhoneEarTests.swift` |
 | WORD-START-1 | `lend-after-lock`, `lend-order`, `lend-refused`, `lend-plan`, `lend-words`, `lend-speech`, `lend-texts`, `lend-row`, `lend-tailscale` | `apps/ClientAppleTests/LentMicrophoneTests.swift` |
 | WORD-HAND-1 | `phone-hand`, `phone-hand-rest`, `phone-hand-new`, `phone-hand-mix`, `phone-hand-edit`, `phone-hand-promise`, `phone-hand-front`, `phone-hand-correct`, `phone-hand-cut`, `phone-hand-twice`, `phone-hand-over`, `phone-hand-dropped`, `phone-hand-noise`, `phone-no-keys` | `apps/HostMacTests/PhoneHandTests.swift` |

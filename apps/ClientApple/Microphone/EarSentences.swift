@@ -78,8 +78,32 @@ struct EarSentences: Equatable, Sendable {
         guard result.end > closing.end + Self.slack else {
             return words(closing.sentence, join(closing.said, result.text), isFinal: true)
         }
-        said = result.text.hasPrefix(closing.live) ? String(result.text.dropFirst(closing.live.count)) : result.text
-        return words(closing.sentence, join(closing.said, closing.live), isFinal: true) + words(sentence, said)
+        let end = Self.end(of: closing.live, in: result.text) ?? result.text.startIndex
+        said = String(result.text[end...])
+        let before = join(closing.said, String(result.text[..<end]))
+        return words(closing.sentence, before, isFinal: true) + words(sentence, said)
+    }
+
+    private static func end(of live: String, in text: String) -> String.Index? {
+        let wanted = plainWords(in: live).map(\.word).joined()
+        var heard = ""
+        for (word, end) in plainWords(in: text) where heard != wanted {
+            heard += word
+            if heard == wanted { return text[end...].firstIndex { !$0.isPunctuation } ?? text.endIndex }
+        }
+        return nil
+    }
+
+    private static func plainWords(in text: String) -> [(word: String, end: String.Index)] {
+        var words: [(String, String.Index)] = []
+        text.enumerateSubstrings(in: text.startIndex..., options: .byWords) { word, range, _, _ in
+            let plain = word?.folding(
+                options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
+                locale: nil
+            )
+            if let plain { words.append((plain, range.upperBound)) }
+        }
+        return words
     }
 
     mutating func cut(to next: UInt32, at time: TimeInterval, inAPause isQuiet: Bool) -> [HeardWords] {
