@@ -109,10 +109,10 @@ struct HostPairingApprovalTests {
         try await waitUntilMain { controller.pendingPairingApprovals.contains { $0 != oldRow } }
         let newRow = try #require(controller.pendingPairingApprovals.first)
 
-        controller.resolve(oldRow, approved: true)
+        #expect(controller.approvePairing(oldRow, by: DesktopHand(.hardware)))
 
         #expect(controller.pendingPairingApprovals == [newRow])
-        controller.resolve(newRow, approved: false)
+        controller.denyPairing(newRow)
         _ = await newAttempt.result
         await oldClient.close()
         await newClient.close()
@@ -156,7 +156,7 @@ struct HostPairingApprovalTests {
 
         #expect(await controller.cloudflaredSupervisor?.quickTunnelExpiresAtUnixSeconds == 1_800_000_150)
         #expect(controller.pendingPairingApprovals == [question])
-        controller.resolve(question, approved: false)
+        controller.denyPairing(question)
         _ = await attempt.result
         await client.close()
         await controller.stopHosting()
@@ -198,10 +198,10 @@ struct HostPairingApprovalTests {
         try await waitUntilMain { controller.pendingPairingApprovals.contains { $0 != oldRow } }
         let newRow = try #require(controller.pendingPairingApprovals.first)
 
-        controller.resolve(oldRow, approved: true)
+        #expect(controller.approvePairing(oldRow, by: DesktopHand(.hardware)))
 
         #expect(controller.pendingPairingApprovals == [newRow])
-        controller.resolve(newRow, approved: false)
+        controller.denyPairing(newRow)
         _ = await newAttempt.result
         await oldClient.close()
         await newClient.close()

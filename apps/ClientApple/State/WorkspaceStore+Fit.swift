@@ -24,17 +24,33 @@ extension WorkspaceStore {
     }
 
     func startFit(isPad: Bool = UIDevice.current.userInterfaceIdiom == .pad) {
-        guard !deviceDisplay.fitting.isWorking, !isVetroDisplayOn, block(of: .vetroDisplay) == nil,
-              windows.arranging == nil, displayFocusState.pendingRequestID == nil, !asksForTheDropFirst()
-        else {
+        guard canStartFit, !asksForTheDropFirst() else {
             return
+        }
+        if firstScreen.wanted?.window != nil {
+            stopWaitingForPlace()
         }
         advanceFit(.start(FitPlan(
             start: .person,
             earlierSetup: setupToLeave(isPad: isPad),
             earlierDisplayID: activeDisplayID,
-            roomierSizes: roomierSizes
+            roomierSizes: roomierSizes,
+            hasMacDisplay: hasMacDisplay
         )))
+    }
+
+    private var canStartFit: Bool {
+        !deviceDisplay.fitting.isWorking && !isVetroDisplayOn && block(of: .vetroDisplay) == nil
+            && windows.arranging == nil && displayFocusState.pendingRequestID == nil
+    }
+
+    var offersTheOnlyDisplay: Bool {
+        !hasMacDisplay && canStartFit
+    }
+
+    func makeTheOnlyDisplay() {
+        dismissSurfaceNotice()
+        startFit()
     }
 
     func bringWindowToSavedDisplay() {
@@ -44,13 +60,14 @@ extension WorkspaceStore {
         advanceFit(.start(FitPlan(
             start: .savedChoice,
             earlierDisplayID: activeDisplayID,
-            roomierSizes: roomierSizes
+            roomierSizes: roomierSizes,
+            hasMacDisplay: hasMacDisplay
         )))
     }
 
     func advanceFit(_ event: FitEvent) {
         let wasWorking = deviceDisplay.fitting.isWorking
-        let next = deviceDisplay.fitting.step(event)
+        let next = deviceDisplay.fitting.step(event, hasMacDisplay: hasDisplayBesideVetro)
         deviceDisplay.fitting = next.state
         next.effects.forEach(perform)
         if wasWorking, !deviceDisplay.fitting.isWorking, !faceIDLockController.shouldBlockVideoFrames {
@@ -109,6 +126,7 @@ extension WorkspaceStore {
         case let .askForDisplay(size): askForFittedDisplay(size)
         case let .arrange(window): bringFitWindow(window)
         case .saveView: saveScreenSetup()
+        case .closeSheet: displayFocusState.isDisplayFocusSheetPresented = false
         case let .restoreView(plan): restoreView(of: plan)
         case let .endDisplay(keepsChoice): endFittedDisplay(keepsChoice: keepsChoice)
         case let .showEarlierDisplay(plan): showEarlierDisplay(of: plan)

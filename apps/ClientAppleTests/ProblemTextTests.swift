@@ -235,6 +235,13 @@ struct ProblemTextTests {
         #expect(String(localized: ClientCareCopy.statusMessage(for: result)) == text)
     }
 
+    @Test("An app that Vetro cannot remove says what to do and promises no cause [control:problem-administrator-app]")
+    func appThatStaysSaysWhatToDo() {
+        #expect(String(localized: ClientCareCopy.keptAppLabel(.permissionDenied))
+            == "Move this app to the Trash on the Mac. macOS can ask for an administrator password.")
+        #expect(ClientCareCopy.keptAppLabel(.runningApp) == ClientCareCopy.denialReasonLabel(.runningApp))
+    }
+
     @Test("The help below the paths uses the words of the rows in nine languages [control:problem-path-words]")
     func helpUsesTheWordsOfTheRows() throws {
         let strings = try StringCatalogFile.load(from: Self.apps.appending(path: "ClientApple/Localizable.xcstrings"))

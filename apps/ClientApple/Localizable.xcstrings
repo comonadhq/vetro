@@ -58413,6 +58413,65 @@
         }
       }
     },
+    "The Mac has no display now. Let Vetro make one for this device, or connect a display." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Mac hat jetzt kein Display. Lass Vetro eines für dieses Gerät erstellen oder schließe ein Display an."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac has no display now. Let Vetro make one for this device, or connect a display."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Mac no tiene pantalla ahora. Deja que Vetro cree una para este dispositivo o conecta una pantalla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Mac n’a pas d’écran en ce moment. Laissez Vetro en créer un pour cet appareil ou connectez un écran."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il Mac non ha uno schermo adesso. Lascia che Vetro ne crei uno per questo dispositivo o collega uno schermo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macに使えるディスプレイがありません。Vetroでこのデバイス用のディスプレイを作るか、ディスプレイを接続してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac에 지금 디스플레이가 없습니다. Vetro로 이 기기용 디스플레이를 만들거나 디스플레이를 연결하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Mac está sem tela agora. Deixe o Vetro criar uma para este dispositivo ou conecte uma tela."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 现在没有显示器。请让 Vetro 为此设备创建一个，或连接显示器。"
+          }
+        }
+      }
+    },
     "The Mac does not show this window now. You see the desktop." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -115521,6 +115580,124 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "轻点一次即可。Vetro 打开期间，任何人都能批准请求、填写 Mac 密码并解锁 Mac。"
+          }
+        }
+      }
+    },
+    "First use Face ID or Touch ID for one action on %@. Then change this setting." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwende zuerst Face ID oder Touch ID für eine Aktion auf %@. Ändere danach diese Einstellung."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First use Face ID or Touch ID for one action on %@. Then change this setting."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa primero Face ID o Touch ID para una acción en %@. Después cambia este ajuste."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez d’abord Face ID ou Touch ID pour une action sur %@. Modifiez ensuite ce réglage."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa prima Face ID o Touch ID per un’azione su %@. Poi modifica questa impostazione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まず%@での操作でFace IDまたはTouch IDを使用してください。その後、この設定を変更してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "먼저 %@에서 동작 하나에 Face ID 또는 Touch ID를 사용하세요. 그런 다음 이 설정을 변경하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primeiro, use o Face ID ou Touch ID para uma ação em %@. Depois, mude este ajuste."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先在 %@ 上的一项操作中使用面容 ID 或触控 ID，然后更改此设置。"
+          }
+        }
+      }
+    },
+    "Move this app to the Trash on the Mac. macOS can ask for an administrator password." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewege diese App auf dem Mac in den Papierkorb. macOS kann nach einem Administratorpasswort fragen."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move this app to the Trash on the Mac. macOS can ask for an administrator password."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mueve esta app a la papelera en el Mac. macOS puede pedir una contraseña de administrador."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Placez cette app dans la corbeille sur le Mac. macOS peut demander un mot de passe d’administrateur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta questa app nel Cestino sul Mac. macOS può chiedere una password di amministratore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macでこのアプリをゴミ箱に入れてください。macOSが管理者パスワードを求めることがあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac에서 이 앱을 휴지통으로 옮기세요. macOS가 관리자 암호를 요청할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mova este app para o Lixo no Mac. O macOS pode pedir uma senha de administrador."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在 Mac 上将此 App 移到废纸篓。macOS 可能会要求输入管理员密码。"
           }
         }
       }

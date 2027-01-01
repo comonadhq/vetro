@@ -36,10 +36,14 @@ extension HostSessionController {
         }
     }
 
-    func approveBiometricReconfirm(requestID: UUID) {
+    func approveBiometricReconfirm(requestID: UUID, by hand: DesktopHand) -> Bool {
+        guard hand.source != .program else {
+            return false
+        }
         Task { @MainActor [weak self] in
             await self?.resolveBiometricReconfirmApproval(requestID: requestID)
         }
+        return true
     }
 
     func resolveBiometricReconfirmApproval(requestID: UUID) async {

@@ -52,7 +52,7 @@ private extension SampleMac {
             click(button, isDown: isDown)
         case let .scroll(_, deltaY, _, _):
             scroll(by: deltaY)
-        case let .key(scancode, isDown, modifiers):
+        case let .key(scancode, isDown, modifiers, _):
             if isDown {
                 press(scancode, with: modifiers)
             }

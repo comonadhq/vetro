@@ -1,5 +1,8 @@
+import AppKit
 import Carbon.HIToolbox
+import CoreProtocol
 import Foundation
+import InputEngine
 import Observation
 
 @MainActor
@@ -20,11 +23,21 @@ final class DesktopShortcut {
             case .watch: "⌃⌥W"
             }
         }
+
+        func scancode(on layout: MacKeyLayout) -> UInt16 {
+            switch self {
+            case .off, .space: UInt16(kVK_Space)
+            case .enter: UInt16(kVK_Return)
+            case .letter: layout.press(ofLabel: UInt16(kVK_ANSI_V), with: [.control, .shift]).scancode
+            case .undo: layout.press(ofLabel: UInt16(kVK_ANSI_Z), with: [.control, .option]).scancode
+            case .watch: layout.press(ofLabel: UInt16(kVK_ANSI_W), with: [.control, .option]).scancode
+            }
+        }
     }
 
     private static let preference = "uk.co.comonad.vetro.host.askShortcut"
     private let defaults: UserDefaults?
-    typealias Register = @MainActor (Key, @escaping @MainActor () -> Void) -> Bool
+    typealias Register = @MainActor (Key, _ scancode: UInt16, @escaping @MainActor () -> Void) -> Bool
     private let register: Register
     private let registerTyping: Register
     private(set) var typingUnavailable = false
@@ -38,6 +51,8 @@ final class DesktopShortcut {
     private(set) var selection: Key
     private(set) var unavailable = false
     private var active = Key.off
+    private var isHeld = false
+    private var layout = MacKeyLayout()
 
     init(
         defaults: UserDefaults?,
@@ -49,12 +64,12 @@ final class DesktopShortcut {
     ) {
         self.defaults = defaults
         self.register = register
-        let fallbackTyping: Register = defaults == nil ? { @MainActor _, _ in true } : SystemAskKey.typing.register
+        let fallbackTyping: Register = defaults == nil ? { @MainActor _, _, _ in true } : SystemAskKey.typing.register
         self.registerTyping = registerTyping ?? fallbackTyping
         self.registerApproval = registerApproval
-        let fallbackUndo: Register = defaults == nil ? { @MainActor _, _ in true } : SystemAskKey.undo.register
+        let fallbackUndo: Register = defaults == nil ? { @MainActor _, _, _ in true } : SystemAskKey.undo.register
         self.registerUndo = registerUndo ?? fallbackUndo
-        let fallbackWatch: Register = defaults == nil ? { @MainActor _, _ in true } : SystemAskKey.watch.register
+        let fallbackWatch: Register = defaults == nil ? { @MainActor _, _, _ in true } : SystemAskKey.watch.register
         self.registerWatch = registerWatch ?? fallbackWatch
         let saved = defaults?.string(forKey: Self.preference).flatMap(Key.init) ?? .off
         selection = Key.choices.contains(saved) ? saved : .off
@@ -84,8 +99,9 @@ final class DesktopShortcut {
         let next = isWaiting && mac.ask.isOn && mac.activeSessionID == nil && !mac.ask.services.link.isPending
             ? Key.enter : .off
         guard next != approvalKey else { return }
-        let success = registerApproval(next) { [weak mac] in
-            let hand = DesktopHand(SystemAskKey.isReturnDown ? .hardware : .program)
+        let scancode = next.scancode(on: layout)
+        let success = registerApproval(next, scancode) { [weak mac] in
+            let hand = DesktopHand(SystemAskKey.isDown(scancode) ? .hardware : .program)
             guard let mac, mac.ask.isOn, mac.activeSessionID == nil else { return }
             let desktop = mac.ask.services.desktop
             let card = desktop.talk.changedAt
@@ -98,8 +114,9 @@ final class DesktopShortcut {
         let next = hasUndo && mac.ask.isOn && mac.activeSessionID == nil && !mac.ask.services.link.isPending
             ? Key.undo : .off
         guard next != undoKey else { return }
-        let success = registerUndo(next) { [weak mac] in
-            let hand = DesktopHand(SystemAskKey.isZDown ? .hardware : .program)
+        let scancode = next.scancode(on: layout)
+        let success = registerUndo(next, scancode) { [weak mac] in
+            let hand = DesktopHand(SystemAskKey.isDown(scancode) ? .hardware : .program)
             guard let mac, mac.ask.isOn, mac.activeSessionID == nil else { return }
             let desktop = mac.ask.services.desktop
             Task { await desktop.undoLastAction(on: mac, hand: hand) }
@@ -117,7 +134,7 @@ final class DesktopShortcut {
         let key = mac.ask.isOn && mac.activeSessionID == nil ? active : .off
         typingUnavailable = false
         guard key != typingKey else { return }
-        let success = registerTyping(key) { [weak self, weak mac] in
+        let success = registerTyping(key, key.scancode(on: layout)) { [weak self, weak mac] in
             guard let self, let mac, self.typingKey == key, key != .off,
                   mac.ask.isOn, mac.activeSessionID == nil, mac.currentInputBlock == nil,
                   !mac.ask.services.link.isPending else { return }
@@ -164,8 +181,9 @@ final class DesktopShortcut {
     private func updateWatch(on mac: HostSessionController) {
         let next = mac.ask.isOn && mac.activeSessionID == nil && !mac.ask.services.link.isPending ? Key.watch : .off
         guard next != watchKey else { return }
-        let success = registerWatch(next) { [weak mac] in
-            let hand = DesktopHand(SystemAskKey.isWDown ? .hardware : .program)
+        let scancode = next.scancode(on: layout)
+        let success = registerWatch(next, scancode) { [weak mac] in
+            let hand = DesktopHand(SystemAskKey.isDown(scancode) ? .hardware : .program)
             guard let mac, mac.ask.isOn, mac.activeSessionID == nil else { return }
             mac.ask.services.desktop.toggleWatchAndLearn(on: mac, hand: hand)
         }
@@ -180,21 +198,57 @@ final class DesktopShortcut {
         let next = mac.ask.isOn && mac.activeSessionID == nil ? selection : .off
         unavailable = false
         guard active != next else { return }
-        let success = register(next) { [weak mac] in
+        endHold(on: mac)
+        let success = register(next, next.scancode(on: layout)) { [weak self, weak mac] in
             guard let mac, mac.ask.isOn, mac.activeSessionID == nil else { return }
             let desktop = mac.ask.services.desktop
             if Self.stopWork(of: desktop) { return }
             guard mac.currentInputBlock == nil else { return }
+            self?.isHeld = true
             Self.open(desktop, on: mac, canHold: next != .off)
         }
         if defaults != nil {
-            SystemAskKey.release = { [weak mac] in
-                guard let mac, mac.ask.services.preferences.listening == .hold else { return }
-                mac.ask.services.desktop.releaseMicrophone()
+            SystemAskKey.release = { [weak self, weak mac] in
+                if let mac { self?.endHold(on: mac) }
             }
         }
         active = success ? next : .off
         unavailable = !success
+    }
+
+    private func endHold(on mac: HostSessionController) {
+        guard isHeld else { return }
+        isHeld = false
+        guard mac.ask.services.preferences.listening == .hold else { return }
+        mac.ask.services.desktop.releaseMicrophone()
+    }
+
+    func useLayout(_ next: MacKeyLayout, on mac: HostSessionController) {
+        let moved = Key.allCases.filter { $0.scancode(on: layout) != $0.scancode(on: next) }
+        layout = next
+        guard !moved.isEmpty else { return }
+        let hasUndo = moved.contains(undoKey)
+        if hasUndo { awaitUndo(false, on: mac) }
+        if moved.contains(active) { active = .off }
+        if moved.contains(typingKey) { typingKey = .off }
+        if moved.contains(watchKey) { watchKey = .off }
+        update(on: mac)
+        if hasUndo { awaitUndo(true, on: mac) }
+    }
+
+    static func isAskKey(
+        _ keyCode: UInt16,
+        with flags: NSEvent.ModifierFlags,
+        on layout: @autoclosure () -> MacKeyLayout = .currentSystem()
+    ) -> Bool {
+        let keys: [Key] = switch flags.intersection([.control, .option, .command, .shift]) {
+        case [.control, .option]: [.undo]
+        case [.control, .shift]: [.letter, .enter, .space]
+        default: []
+        }
+        guard !keys.isEmpty else { return false }
+        let layout = layout()
+        return keys.contains { $0.scancode(on: layout) == keyCode }
     }
 }
 
@@ -207,9 +261,7 @@ private final class SystemAskKey {
     static let approval = SystemAskKey(id: 3, modifiers: UInt32(controlKey | shiftKey))
     static let undo = SystemAskKey(id: 4, modifiers: UInt32(controlKey | optionKey))
     static let watch = SystemAskKey(id: 5, modifiers: UInt32(controlKey | optionKey))
-    static var isReturnDown: Bool { CGEventSource.keyState(.hidSystemState, key: CGKeyCode(kVK_Return)) }
-    static var isZDown: Bool { CGEventSource.keyState(.hidSystemState, key: CGKeyCode(kVK_ANSI_Z)) }
-    static var isWDown: Bool { CGEventSource.keyState(.hidSystemState, key: CGKeyCode(kVK_ANSI_W)) }
+    static func isDown(_ scancode: UInt16) -> Bool { CGEventSource.keyState(.hidSystemState, key: scancode) }
     private static var handler: EventHandlerRef?
     static var release: (@MainActor () -> Void)?
 
@@ -224,7 +276,7 @@ private final class SystemAskKey {
         self.modifiers = modifiers
     }
 
-    func register(_ key: DesktopShortcut.Key, action: @escaping @MainActor () -> Void) -> Bool {
+    func register(_ key: DesktopShortcut.Key, scancode: UInt16, action: @escaping @MainActor () -> Void) -> Bool {
         if let shortcut { UnregisterEventHotKey(shortcut) }
         shortcut = nil
         held = false
@@ -238,16 +290,9 @@ private final class SystemAskKey {
             guard InstallEventHandler(target, Self.callback, 2, &events, nil, &Self.handler) == noErr
             else { return false }
         }
-        let code = switch key {
-        case .letter: kVK_ANSI_V
-        case .enter: kVK_Return
-        case .undo: kVK_ANSI_Z
-        case .watch: kVK_ANSI_W
-        case .space, .off: kVK_Space
-        }
         let identifier = EventHotKeyID(signature: askKeySignature, id: id)
         let status = RegisterEventHotKey(
-            UInt32(code), modifiers, identifier, target, UInt32(kEventHotKeyExclusive), &shortcut
+            UInt32(scancode), modifiers, identifier, target, UInt32(kEventHotKeyExclusive), &shortcut
         )
         guard status == noErr else { return false }
         invoke = action

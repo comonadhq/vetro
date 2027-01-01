@@ -347,8 +347,8 @@ struct ClientPhysicalInputTests {
         let events = forwarder.tapOnScreenKey(scancode: MacKeycodeMap.keyC)
         #expect(
             events == [
-                .key(scancode: MacKeycodeMap.keyC, isDown: true, modifiers: [.command]),
-                .key(scancode: MacKeycodeMap.keyC, isDown: false, modifiers: [])
+                .key(scancode: MacKeycodeMap.keyC, isDown: true, modifiers: [.command], names: .usLabel),
+                .key(scancode: MacKeycodeMap.keyC, isDown: false, modifiers: [], names: .usLabel)
             ]
         )
         #expect(forwarder.onScreenModifiers.isEmpty)
@@ -357,8 +357,8 @@ struct ClientPhysicalInputTests {
         let atEvents = forwarder.tapOnScreenKey(scancode: 0x13, extraModifiers: [.shift])
         #expect(
             atEvents == [
-                .key(scancode: 0x13, isDown: true, modifiers: [.shift]),
-                .key(scancode: 0x13, isDown: false, modifiers: [])
+                .key(scancode: 0x13, isDown: true, modifiers: [.shift], names: .usLabel),
+                .key(scancode: 0x13, isDown: false, modifiers: [], names: .usLabel)
             ]
         )
     }

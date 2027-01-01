@@ -30,6 +30,7 @@ struct DesktopReturnTests {
     private func pressReturn(in window: NSWindow, isHeld: Bool = false, source: Int64 = 0) throws {
         let event = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 36, keyDown: true))
         event.flags = []
+        event.timestamp = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         event.setIntegerValueField(.eventSourceUnixProcessID, value: source)
         event.setIntegerValueField(.keyboardEventAutorepeat, value: isHeld ? 1 : 0)
         try window.sendEvent(#require(NSEvent(cgEvent: event)))

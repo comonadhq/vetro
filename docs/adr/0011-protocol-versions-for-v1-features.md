@@ -142,6 +142,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-31: Version 11 allocates `ProtocolFeatureSet` bit 49 (`askReadiness`) inside `v1Baseline`. Tag 114 (`askReadiness`) holds 1 `Bool`: the Host tells the Client if Ask is on. The Host sends it after `welcome` and after each change. An older Host sends nothing, and the Client then offers Ask as before. The Client cannot turn Ask on. `SessionStateMachine` checks the direction, the negotiation, and bits 29 and 49.
 
+> Amended 2027-01-01: Version 11 allocates `ProtocolFeatureSet` bit 50 (`keyLabels`) inside `v1Baseline`. `InputEvent` adds tag 9 for a key that the phone draws. Its body is the body of tag 4: a `UInt16` key position, a `Bool` and a modifier byte. On tag 9, the position names the sign that the US layout has there. The Host finds that sign on the layout of the Mac and presses its key. The codec refuses a position with no US sign and a modifier bit above 4 with `valueOutOfRange`. Tag 4 keeps the position for hardware keys and the gamepad. `SessionStateMachine` accepts tag 9 only on the Host and only with bit 50. The Client sends tag 4 to a Host without the bit. The modifier byte of tag 4 has 3 free bits. They do not carry the mark, because an older Host keeps each bit as a held modifier.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

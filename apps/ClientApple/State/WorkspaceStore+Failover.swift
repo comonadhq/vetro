@@ -88,8 +88,9 @@ extension WorkspaceStore {
             cancelFailover()
             return
         }
-        if !next.isSatisfied {
-            guard failoverStatus != .exhausted else {
+        let waitsForThePerson = !isSceneActive && !returnsToAVisit
+        if !next.isSatisfied || waitsForThePerson {
+            guard next.isSatisfied || failoverStatus != .exhausted else {
                 return
             }
             failoverGeneration &+= 1
@@ -105,7 +106,14 @@ extension WorkspaceStore {
         launchFailoverTask(for: target)
     }
 
-    func beginAutomaticFailover(for record: PairedHostRecord) {
+    func startWaitingFirstDial() {
+        guard let target = failoverTargetHost, !returnsToAVisit, failoverStatus.isWaitingForNetwork, hasNetwork else {
+            return
+        }
+        beginAutomaticFailover(for: target)
+    }
+
+    func beginAutomaticFailover(for record: PairedHostRecord, waitsForThePerson: Bool = false) {
         guard pairedHosts.contains(where: { $0.publicKeyHex == record.publicKeyHex }) else {
             cancelFailover()
             return
@@ -116,7 +124,7 @@ extension WorkspaceStore {
             return
         }
         failoverTargetHost = record
-        if let snapshot = lastNetworkPathSnapshot, !snapshot.isSatisfied {
+        if waitsForThePerson || !hasNetwork {
             failoverGeneration &+= 1
             failoverTask?.cancel()
             failoverTask = nil
@@ -145,7 +153,7 @@ extension WorkspaceStore {
         let generation = failoverGeneration
         failoverTask?.cancel()
         failoverTargetHost = record
-        if !isSceneActive {
+        if !isSceneActive, returnsToAVisit {
             start.openMac = record.publicKeyHex
         }
         let maxCycles = activeFailoverMaxCycles

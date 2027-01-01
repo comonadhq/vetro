@@ -43,7 +43,7 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 - Given `B18/S4` lands, then `ADR 0013`, `SECURITY.md`, `AGENTS.md`, `HostAuditLog`, and iPhone-only Client biometry stay consistent [criterion:UNLOCK-6].
 
 - Given an unlock prompt that ends with no match while the app is not active, then the cover hides the picture at once. With App Lock on, the background locks Vetro [criterion:UNLOCK-7].
-- Given other faces or fingers than at the Pairing, then an unlock request sends 0 messages and shows 0 prompts. One notice names the Mac and the next step. It asks for a new Pairing only when the Mac cannot confirm the device. After an unlock at the Mac, the notice stays and offers Confirm on Mac [criterion:UNLOCK-8].
+- Given other faces or fingers than at the Pairing, then an unlock request sends 0 messages and shows 0 prompts. One notice names the Mac and the next step. It asks for a new Pairing only when the Mac cannot confirm the device. After an unlock at the Mac, the notice stays and offers Confirm on Mac. Only a hand on the Mac can choose Allow there [criterion:UNLOCK-8].
 - Given a plan that ends during an unlock prompt, then the Client stops the prompt and sends 0 authenticated approvals. An approval that waits behind another message goes away with the plan or the Session [criterion:UNLOCK-9].
 - Given a clock of the Mac that somebody changes, then an unlock request still lives 30 seconds. A window of 60 seconds still holds 3 attempts [criterion:UNLOCK-10].
 - Given a wrong answer, then the request ends and counts as an attempt. The Host writes a line before it types, and types 0 keys when it cannot write. Each of the 3 attempts writes its own lines, and all other requests write at most 10 lines each minute [criterion:UNLOCK-11].
@@ -76,8 +76,10 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 | UNLOCK-8 | `biometry-refusal-words` | `apps/ClientAppleTests/BiometryRefusalTests.swift` | "Only a set that changed says that it changed, and each way names its step" |
 | UNLOCK-8 | `biometry-refusal-way` | `apps/ClientAppleTests/BiometryRefusalTests.swift` | "A Mac that can confirm never sends the person to a new Pairing" |
 | UNLOCK-8 | `biometry-refusal-button` | `apps/ClientAppleTests/BiometryRefusalTests.swift` | "A stopped Ask and a stopped window tap offer the confirmation" |
+| UNLOCK-8 | `biometry-refusal-privacy` | `apps/ClientAppleTests/BiometryRefusalTests.swift` | "A refused lower choice offers the confirmation on its page" |
 | UNLOCK-8 | `biometry-refusal-lock` | `apps/ClientAppleTests/BiometryRefusalTests.swift` | "An open request follows the lock of the Mac with its next step" |
 | UNLOCK-8 | `biometric-current-set`, `biometric-reconfirm` | `apps/ClientAppleTests/ClientBiometricReconfirmTests.swift` | "1-tap Confirm on Mac enrolls a fresh token on approval without re-pairing" |
+| UNLOCK-8 | `biometric-reconfirm-hand` | `apps/HostMacTests/HostAnswerByHandTests.swift` | "A program cannot trust a changed face or finger, and a hand can" |
 | UNLOCK-8 | `biometric-reconfirm-order` | `apps/ClientAppleTests/ClientBiometricReconfirmTests.swift` | "Confirm on Mac comes when the lock is over, in each order of its messages" |
 | UNLOCK-8 | `unlock-pairing-saves-biometrics` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "Each Pairing saves the biometrics of that moment" |
 | UNLOCK-9 | `unlock-plan-ends` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "A plan that ends stops an open unlock prompt" |

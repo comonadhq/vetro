@@ -2,6 +2,7 @@
 
 This document records the delta security audit after commit `8f669da2c` (`docs/reference/b06-s6-release-security-audit.md`).
 It covers every change on `main` through commit `25382676c` (pull requests `#308`, `#310`, `#311`, `#317`, `#319`, `#321`, and `#322`).
+For commits after `25382676c`, see `docs/reference/b06-s6-first-day-delta-audit.md`.
 
 ## Verdict
 

@@ -72,8 +72,11 @@ struct PrivacyChoice: Equatable, Sendable {
     func isLower(than other: PrivacyChoice) -> Bool {
         cover.rank < other.cover.rank
             || (!hasAppLock && other.hasAppLock)
-            || actions.rank < other.actions.rank
-            || (!confirmsWindowButtons && other.confirmsWindowButtons)
+            || asksLessBeforeMacActions(than: other)
+    }
+
+    func asksLessBeforeMacActions(than other: PrivacyChoice) -> Bool {
+        actions.rank < other.actions.rank || (!confirmsWindowButtons && other.confirmsWindowButtons)
     }
 }
 

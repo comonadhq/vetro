@@ -107,8 +107,8 @@ final class DesktopVoiceprint {
         let savedEnabled = defaults?.bool(forKey: Self.enabledKey) ?? false
         isEnabled = savedEnabled
         if savedEnabled, loaded == nil {
-            failure = "Vetro couldn’t load your saved voiceprint. Reversible steps wait for a hand until you "
-                + "re-enroll or turn verification off."
+            failure = "Vetro can’t read your saved voiceprint. Each spoken step waits for your click until you "
+                + "set up your voice again or turn this off."
         }
     }
 
@@ -235,7 +235,7 @@ final class DesktopVoiceprint {
                 failure = nil
                 enrollmentState = .idle
             } catch {
-                failure = "Vetro couldn’t save the voiceprint to the Data Protection Keychain."
+                failure = "Vetro couldn’t save your voiceprint. Try again."
                 enrollmentState = .idle
             }
         case .insufficientAudio:

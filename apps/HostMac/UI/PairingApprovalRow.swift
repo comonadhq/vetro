@@ -20,12 +20,21 @@ extension HostSessionController {
         ].compactMap(\.self)
     }
 
-    func resolve(_ approval: PendingPairingApproval, approved: Bool) {
-        switch (approval, approved) {
-        case let (.manualCode(prompt), true): approveManualSAS(attemptID: prompt.attemptID)
-        case let (.manualCode(prompt), false): denyManualSAS(attemptID: prompt.attemptID)
-        case let (.quickTunnel(prompt), true): approveQuickTunnelPairing(attemptID: prompt.attemptID)
-        case let (.quickTunnel(prompt), false): denyQuickTunnelPairing(attemptID: prompt.attemptID)
+    func approvePairing(_ approval: PendingPairingApproval, by hand: DesktopHand) -> Bool {
+        guard hand.source != .program else {
+            return false
+        }
+        switch approval {
+        case let .manualCode(prompt): approveManualSAS(attemptID: prompt.attemptID)
+        case let .quickTunnel(prompt): approveQuickTunnelPairing(attemptID: prompt.attemptID)
+        }
+        return true
+    }
+
+    func denyPairing(_ approval: PendingPairingApproval) {
+        switch approval {
+        case let .manualCode(prompt): denyManualSAS(attemptID: prompt.attemptID)
+        case let .quickTunnel(prompt): denyQuickTunnelPairing(attemptID: prompt.attemptID)
         }
     }
 }
@@ -33,6 +42,7 @@ extension HostSessionController {
 struct PairingApprovalRow: View {
     let approval: PendingPairingApproval
     let controller: HostSessionController
+    @State private var refusedID: String?
 
     var body: some View {
         switch approval {
@@ -60,14 +70,19 @@ struct PairingApprovalRow: View {
         refuse: String = "Deny",
         accept: String = "Approve"
     ) -> some View {
-        KitRow(glyph: glyph, title: title, subtitle: subtitle) {
+        let isRefused = refusedID == approval.id
+        return KitRow(
+            glyph: glyph,
+            title: title,
+            subtitle: isRefused ? "\(subtitle) \(DesktopHand.refusal)" : subtitle
+        ) {
             HStack(spacing: 8) {
                 Button(refuse) {
-                    controller.resolve(approval, approved: false)
+                    controller.denyPairing(approval)
                 }
                 .buttonStyle(.kit())
                 Button(accept) {
-                    controller.resolve(approval, approved: true)
+                    refusedID = controller.approvePairing(approval, by: DesktopHand()) ? nil : approval.id
                 }
                 .buttonStyle(.kit(.consent))
             }

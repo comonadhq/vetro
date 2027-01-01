@@ -193,7 +193,7 @@ struct RemoveAppSheetView: View {
             KitRow(
                 glyph: glyph,
                 verbatimTitle: app.name,
-                subtitle: ClientCareCopy.denialReasonLabel(reason),
+                subtitle: ClientCareCopy.keptAppLabel(reason),
                 action: action
             ) {
                 Text(verbatim: ClientCareCopy.formatBytes(app.sizeBytes))

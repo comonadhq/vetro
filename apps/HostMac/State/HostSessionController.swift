@@ -295,7 +295,7 @@ final class HostSessionController {
         )
         accessibilityReader = Self.makeAccessibilityReader(productivityServices, enableBonjour)
         gestureShortcutReader = Self.resolveShortcutReader(productivityServices, enableBonjour: enableBonjour)
-        let resolvedPower = HostPowerState(services: powerServices, enableBonjour: enableBonjour)
+        let resolvedPower = HostPowerState(services: powerServices, enableBonjour: enableBonjour, keys: inputInjector)
         (power, unlockPasswordInjector) = (resolvedPower, inputInjector)
         care = HostCareState(services: careServices, enableBonjour: enableBonjour)
         let unlock = Self.makeUnlock(unlockServices, enableBonjour, clock, resolvedPower)

@@ -339,6 +339,12 @@ test("each text that turns on Fit first opens a window on the Mac [control:site-
   }
 });
 
+test("the guide for a Mac with no monitor names the button of the message [control:site-no-monitor]", () => {
+  const guide = guides.filter((each) => each.slug === "control-mac-mini-without-a-monitor");
+  const copy = guide.flatMap((each) => copyStrings(releaseGuide(each, macFinal, "app-store"))).join(" ");
+  assert.match(copy, /If Vetro says that the Mac has no display, tap Fit to iPhone, or Fit to iPad on an iPad\./);
+});
+
 test("a guide finishes the sign-in on the phone, and names the page on the Mac only when Vetro asks for it [control:site-sign-in-place]", () => {
   const copy = guides.flatMap((guide) => copyStrings(releaseGuide(guide, macFinal, "app-store")));
   const signIn = copy.filter((text) => /Connect This iPhone|Open Sign-In Page/.test(text));

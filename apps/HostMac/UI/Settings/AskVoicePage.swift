@@ -54,7 +54,11 @@ struct AskVoicePage: View {
             line: "In a conversation, Vetro reads the names of controls to recognize them. Web pages stay out.",
             isOn: $options.hearNames
         )
-        AskSwitchRow(title: "Reduce Echo With Voice Processing", isOn: $options.echo)
+        AskSwitchRow(
+            title: "Reduce Echo With Voice Processing",
+            line: "With a microphone of this Mac, Vetro hears less of the sound that the Mac plays.",
+            isOn: $options.echo
+        )
     }
 
     private var engine: some View {

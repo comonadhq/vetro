@@ -339,13 +339,13 @@ final class DesktopTalk {
 
 extension DesktopTalk {
     enum WatchLearnOrigin: Equatable {
-        case typed
+        case typed(trusted: Bool)
         case phone
         case voice(verified: Bool, trusted: Bool)
 
         func permits(voiceprintEnabled: Bool) -> Bool {
             switch self {
-            case .typed: true
+            case let .typed(trusted): trusted
             case .phone: false
             case let .voice(verified, trusted): trusted && (!voiceprintEnabled || verified)
             }
@@ -405,13 +405,8 @@ extension DesktopTalk {
         textEditMonitor = NSEvent.addGlobalMonitorForEvents(
             matching: [.keyDown, .leftMouseDown, .rightMouseDown]
         ) { event in
-            if event.type == .keyDown {
-                let mods = event.modifierFlags.intersection([.control, .option, .command, .shift])
-                let isVetroKey = event.keyCode == 53
-                    || (mods == [.control, .option] && event.keyCode == 6)
-                    || (mods == [.control, .shift] && [9, 36, 49].contains(event.keyCode))
-                if isVetroKey { return }
-            }
+            if event.type == .keyDown,
+               event.keyCode == 53 || DesktopShortcut.isAskKey(event.keyCode, with: event.modifierFlags) { return }
             counter.bump()
         }
     }
@@ -438,6 +433,9 @@ struct DesktopHand {
         case hardware, assistive, program
     }
 
+    static let refusal = "Vetro refused a click that a program sent."
+    static let eventLife: TimeInterval = 2
+
     let source: Source
 
     init(_ source: Source) {
@@ -445,13 +443,17 @@ struct DesktopHand {
     }
 
     @MainActor
-    init(event: NSEvent? = NSApp.currentEvent) {
-        let pointer: Set<NSEvent.EventType> = [.leftMouseDown, .leftMouseUp, .keyDown, .keyUp]
-        guard let event, pointer.contains(event.type), let raw = event.cgEvent else {
-            let space = NSWorkspace.shared
-            source = space.isVoiceOverEnabled || space.isSwitchControlEnabled ? .assistive : .program
-            return
-        }
-        source = raw.getIntegerValueField(.eventSourceUnixProcessID) == 0 ? .hardware : .program
+    init(event: NSEvent? = NSApp.currentEvent, now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        let space = NSWorkspace.shared
+        source = Self.sender(
+            of: event, now: now, hasAssistant: space.isVoiceOverEnabled || space.isSwitchControlEnabled
+        )
+    }
+
+    static func sender(of event: NSEvent?, now: TimeInterval, hasAssistant: Bool) -> Source {
+        let pressed: Set<NSEvent.EventType> = [.leftMouseDown, .leftMouseUp, .keyDown, .keyUp]
+        guard let event, pressed.contains(event.type), now - event.timestamp < eventLife, let sent = event.cgEvent
+        else { return hasAssistant ? .assistive : .program }
+        return sent.getIntegerValueField(.eventSourceUnixProcessID) == 0 ? .hardware : .program
     }
 }

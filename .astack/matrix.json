@@ -564,6 +564,7 @@
     "apps/HostMacTests/HostFunctionTests.swift",
     "apps/HostMacTests/HostPeerRemovalTests.swift",
     "apps/HostMacTests/HostPowerAnswerTests.swift",
+    "apps/HostMacTests/HostLockShortcutTests.swift",
     "apps/ClientAppleTests/QuickSleepMacStateTests.swift",
     "Tests/NetworkAdaptersTests/FirstMessageKindTests.swift",
     "apps/ClientAppleTests/OpenWindowTests.swift",
@@ -602,6 +603,7 @@
     "apps/ClientAppleTests/ClientNewAddressTests.swift",
     "Tests/CoreProtocolTests/TextEntryProtocolTests.swift",
     "Tests/CoreProtocolTests/TypedTextTests.swift",
+    "Tests/CoreProtocolTests/KeyLabelProtocolTests.swift",
     "apps/HostMacTests/HostTypedTextTests.swift",
     "apps/ClientAppleTests/PhoneKeyboardTextTests.swift",
     "apps/ClientAppleTests/PhoneKeyboardInputTests.swift",
@@ -627,6 +629,7 @@
     "apps/ClientAppleTests/DictationSwitchTests+Downloads.swift",
     "apps/ClientAppleTests/DictationSwitchTests+Changes.swift",
     "apps/ClientAppleTests/ShortcutBarKeysTests.swift",
+    "apps/ClientAppleTests/DrawnKeyTests.swift",
     "apps/ClientAppleTests/ShortcutBarSessionTests.swift",
     "apps/ClientAppleUITests/ShortcutBarUITests.swift",
     "apps/ClientAppleTests/MacSwitchTests.swift",
@@ -655,6 +658,13 @@
     "apps/ClientAppleUITests/KeyboardGestureUITests.swift",
     "apps/ClientAppleTests/KeyboardHandleTests.swift",
     "Tests/InputEngineTests/ExactScrollTests.swift",
+    "Tests/InputEngineTests/MacKeyLayoutTests.swift",
+    "Tests/InputEngineTests/DrawnKeyInputTests.swift",
+    "Tests/InputEngineTests/PasswordLayoutTests.swift",
+    "apps/ClientAppleTests/PrivacyKnownPersonTests.swift",
+    "apps/HostMacTests/DesktopShortcutLayoutTests.swift",
+    "apps/HostMacTests/DesktopSkillRecorderHandTests.swift",
+    "apps/HostMacTests/HostAnswerByHandTests.swift",
     "Tests/AccessibilityReaderTests/ScrollPlaceReaderTests.swift",
     "apps/HostMacTests/HostScrollTests.swift",
     "apps/ClientAppleTests/ContentTouchOutsideTests.swift",
@@ -792,6 +802,7 @@
     "apps/HostMacTests/HostApprovalHistoryTests.swift",
     "scripts/dmg/verify-layout.sh",
     "apps/ClientAppleTests/ClientFitTapTests.swift",
+    "apps/ClientAppleTests/ClientFitNoDisplayTests.swift",
     "Tests/NetworkAdaptersTests/WordLineDialTests.swift",
     "apps/HostMacTests/PhoneEarStateTests.swift"
   ],
@@ -1600,7 +1611,9 @@
     {
       "criterion": "ZOOM-HOST-1",
       "controls": [
-        "host-content-zoom-gate"
+        "host-content-zoom-gate",
+        "content-zoom-layout",
+        "content-zoom-held-key"
       ]
     },
     {
@@ -1849,7 +1862,8 @@
       "controls": [
         "host-lock-and-sleep",
         "power-view-only-refused",
-        "client-power-menu-and-sleep-no-redial"
+        "client-power-menu-and-sleep-no-redial",
+        "host-lock-shortcut-layout"
       ]
     },
     {
@@ -2103,7 +2117,8 @@
         "uninstall-locked-start",
         "uninstall-locked-running",
         "client-remove-mac-locked",
-        "uninstall-waiting-locked"
+        "uninstall-waiting-locked",
+        "problem-administrator-app"
       ]
     },
     {
@@ -2560,7 +2575,9 @@
         "biometry-refusal-lock",
         "biometric-reconfirm-order",
         "biometric-current-set",
-        "biometric-reconfirm"
+        "biometric-reconfirm",
+        "biometric-reconfirm-hand",
+        "biometry-refusal-privacy"
       ]
     },
     {
@@ -3223,7 +3240,8 @@
         "client-fit-next-session-refused",
         "client-fit-return",
         "client-fit-after-unlock",
-        "fit-steps-saved"
+        "fit-steps-saved",
+        "client-fit-no-display-saved"
       ]
     },
     {
@@ -3236,7 +3254,8 @@
         "host-display-set-list",
         "host-vetro-window-closes",
         "host-vetro-window-start",
-        "host-vetro-window-gone"
+        "host-vetro-window-gone",
+        "host-display-set-first"
       ]
     },
     {
@@ -3289,7 +3308,8 @@
         "client-code-only-when-asked",
         "client-pair-paste",
         "client-pair-paste-waits",
-        "pairing-ticket-asks"
+        "pairing-ticket-asks",
+        "host-pair-hand"
       ]
     },
     {
@@ -3729,7 +3749,8 @@
         "client-end-card-stops",
         "client-end-background-tries",
         "client-end-card-tries",
-        "client-end-offline-tap"
+        "client-end-offline-tap",
+        "client-end-network-at-close"
       ]
     },
     {
@@ -3834,7 +3855,9 @@
         "black-hold-no-start",
         "black-hold-dead",
         "host-black-ends",
-        "host-black-crash"
+        "host-black-crash",
+        "black-helper-hang",
+        "black-helper-mac-app"
       ]
     },
     {
@@ -4220,7 +4243,30 @@
         "phone-keyboard-shortcut-space",
         "phone-keyboard-word-delete",
         "phone-keyboard-click",
-        "phone-keyboard-fn"
+        "phone-keyboard-fn",
+        "key-label-wire",
+        "key-label-refused",
+        "key-label-negotiated",
+        "key-label-table",
+        "drawn-key-types-label",
+        "drawn-shortcut-letter",
+        "drawn-shortcut-marks",
+        "drawn-key-us",
+        "drawn-key-own-alphabet",
+        "hardware-key-position",
+        "drawn-key-layout-change",
+        "drawn-key-output-paths",
+        "drawn-key-held-shift",
+        "drawn-key-live-layout",
+        "client-key-label-table",
+        "client-key-label",
+        "client-key-label-older-mac",
+        "password-dead-key",
+        "password-sign-law",
+        "password-dead-key-space",
+        "password-failed-release",
+        "drawn-key-shared-hold",
+        "drawn-key-dead-hold"
       ]
     },
     {
@@ -4288,7 +4334,8 @@
         "auto-keyboard-refused",
         "auto-keyboard-after-hardware",
         "auto-keyboard-old-field",
-        "auto-keyboard-new-connection"
+        "auto-keyboard-new-connection",
+        "password-bar-no-setting"
       ]
     },
     {
@@ -4565,7 +4612,11 @@
         "shortcut-recording-hardware",
         "shortcut-legend",
         "own-shortcut-sends",
-        "shortcut-recorder-saves"
+        "shortcut-recorder-saves",
+        "shortcut-recording-layout",
+        "shortcut-recording-shifted-mark",
+        "shortcut-recording-shift-stays",
+        "recorded-mark-layout"
       ]
     },
     {
@@ -5460,7 +5511,9 @@
         "client-companion-voice",
         "client-companion-block",
         "host-companion-install",
-        "host-companion"
+        "host-companion",
+        "shortcut-key-label",
+        "companion-shortcut-layout"
       ]
     },
     {
@@ -5629,7 +5682,8 @@
       "controls": [
         "desktop-talk-consent",
         "desktop-talk-hand",
-        "desktop-intent-draft"
+        "desktop-intent-draft",
+        "desktop-skill-typed-hand"
       ]
     },
     {
@@ -5708,7 +5762,8 @@
         "ask-unasked-radio",
         "desktop-approval-limits",
         "desktop-approval-plan",
-        "desktop-approval-skill"
+        "desktop-approval-skill",
+        "hand-old-click"
       ]
     },
     {
@@ -5913,7 +5968,10 @@
         "start-never-opened",
         "start-after-sleep",
         "fallback-sleep-forgets",
-        "start-launch-waits"
+        "start-launch-waits",
+        "start-first-dial-waits",
+        "start-first-dial-ends",
+        "start-first-dial-opens"
       ]
     },
     {
@@ -6014,7 +6072,9 @@
         "host-tunnel-token",
         "host-tunnel-command",
         "host-tunnel-stop",
-        "host-removal-error"
+        "host-removal-error",
+        "host-switch-sentence",
+        "ask-echo-line"
       ]
     },
     {
@@ -7171,7 +7231,11 @@
         "privacy-lower-mixed",
         "privacy-change-asks",
         "privacy-change-old-match",
-        "privacy-change-order"
+        "privacy-change-order",
+        "privacy-lower-known-person",
+        "privacy-lower-each-mac",
+        "privacy-lower-cover",
+        "privacy-lower-after-update"
       ]
     },
     {
@@ -7692,7 +7756,8 @@
         "desktop-target-ends",
         "desktop-mic-wish",
         "desktop-target-skip",
-        "desktop-target-window"
+        "desktop-target-window",
+        "ask-key-layout-hold"
       ]
     },
     {
@@ -7766,7 +7831,10 @@
         "desktop-undo-point",
         "desktop-undo-step",
         "desktop-undo-count",
-        "desktop-undo-earlier"
+        "desktop-undo-earlier",
+        "ask-key-layout",
+        "ask-key-sign",
+        "layout-follower"
       ]
     },
     {
@@ -8153,7 +8221,11 @@
         "client-fit-switch-off",
         "client-fit-too-large",
         "fit-device-name",
-        "windows-fit-first"
+        "windows-fit-first",
+        "client-fit-no-display",
+        "client-fit-no-display-older",
+        "fit-steps-no-display",
+        "client-fit-window-lookup"
       ]
     },
     {
@@ -8169,7 +8241,10 @@
         "client-fit-other-window",
         "fit-leave-view",
         "client-fit-window-new-name",
-        "client-fit-window-no-list"
+        "client-fit-window-no-list",
+        "fit-keeps-only-display",
+        "fit-monitor-gone",
+        "client-fit-monitor-gone"
       ]
     },
     {
@@ -8194,7 +8269,8 @@
       "controls": [
         "site-phone-release",
         "site-sign-in-place",
-        "site-fit-window"
+        "site-fit-window",
+        "site-no-monitor"
       ]
     },
     {

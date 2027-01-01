@@ -61,6 +61,27 @@ struct BiometryRefusalTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("A refused lower choice offers the confirmation on its page [control:biometry-refusal-privacy]")
+    func refusedLowerChoiceOffersTheConfirmation() async throws {
+        let store = try await Self.phoneWithANewFace()
+        let refusal = try #require(store.biometryRefusal)
+        func page(isRefused: Bool) async throws -> String {
+            let start = ContinuousClock.now
+            return try await recognizeRenderedLines(
+                in: PrivacySettingsView(store: store),
+                size: CGSize(width: 390, height: 1400),
+                style: .light,
+                waitUntil: {
+                    if isRefused { store.faceIDLockController.refuse(refusal) }
+                    return start.duration(to: .now) > .milliseconds(200)
+                }
+            ).map(\.text).joined(separator: " ")
+        }
+        #expect(try await !page(isRefused: false).contains("Confirm on Mac"))
+        #expect(try await page(isRefused: true).contains("Confirm on Mac"))
+        await store.disconnect(reason: "test complete")
+    }
+
     @Test("An open request follows the lock of the Mac with its next step [control:biometry-refusal-lock]")
     func openRequestFollowsTheLock() async throws {
         let store = try await Self.phoneWithANewFace()

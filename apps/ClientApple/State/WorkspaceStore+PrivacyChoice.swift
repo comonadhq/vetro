@@ -39,6 +39,16 @@ extension WorkspaceStore {
                 return false
             }
         }
+        if next.asksLessBeforeMacActions(than: present) {
+            await checkPairingsAfterAnUpdate()
+            guard privacyChoice == present else {
+                return false
+            }
+            if let refusal = unknownPersonRefusal {
+                faceIDLockController.refuse(refusal)
+                return false
+            }
+        }
         guard next.hasAppLock == faceIDLockController.isLockEnabled
             || faceIDLockController.saveLockEnabled(next.hasAppLock)
         else {
@@ -54,5 +64,29 @@ extension WorkspaceStore {
             setWindowConfirmation(next.confirmsWindowButtons)
         }
         return true
+    }
+
+    private func checkPairingsAfterAnUpdate() async {
+        for mac in pairedHosts where pairingBiometrics(of: mac) == .needsTokenVerification {
+            let outcome = await macUnlockAuthenticator.checkPerson(
+                forHostPublicKeyHex: mac.publicKeyHex,
+                binding: mac.biometricBinding,
+                reason: String(localized: "Change the Privacy setting")
+            )
+            guard outcome == .authenticated else {
+                return
+            }
+            await refreshVerifiedBiometricStateHashIfNeeded(forHostPublicKeyHex: mac.publicKeyHex)
+        }
+    }
+
+    private var unknownPersonRefusal: LocalizedStringResource? {
+        if let open = activeConnectedHostRecord, let refusal = biometryRefusal(for: pairingBiometrics(of: open)) {
+            return refusal
+        }
+        guard let mac = pairedHosts.first(where: { pairingBiometrics(of: $0) != .same }) else {
+            return nil
+        }
+        return "First use Face ID or Touch ID for one action on \(mac.hostName). Then change this setting."
     }
 }

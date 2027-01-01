@@ -35,6 +35,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 - The Client shows 6 digits for manual details, for each pasted text, and on the route of a temporary Cloudflare address. For a scanned code on each other route, it shows none.
 - A pasted link has the trust of typed details and not the trust of a scan, because a link can go through a chat. The Mac makes this link only for its manual ticket, and the person compares the 6 digits. The Client reads the clipboard only when the person taps the Paste button of iOS.
 - On each route except a temporary Cloudflare address, the ticket decides if the Mac asks for the 6 digits. The text of the code for the camera has the trust of a scan, also when a person pastes it. Only a person with a picture of that code has its text, and the scanner takes such a picture with no question too. So on these routes the phone shows the digits for a moment, and the Mac pairs with no click. On a temporary Cloudflare address, the Mac always asks.
+- Only a hand on the Mac approves a new device. The Mac refuses a click that a program sent, and its row says so (`HostSessionController.approvePairing(_:by:)`). A press by VoiceOver or Switch Control counts as a hand.
 - Each failure has one sentence with the next step, in 9 languages (`ClientPairingError`). Only the page for manual details uses the names of keys.
 - Typed details have their own sentences for an old key and for details that the Mac refuses.
 - The first answer from the Mac is the reason that the person sees. A failure on a later route does not replace it (`PairingRouteResults`).
@@ -94,7 +95,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 - Given a finished scan and an open plan or a self-build, then the Session opens with 0 more taps. With no plan, the payment page opens, and the Session opens after the purchase [criterion:FIRST-OPEN-1].
 - Given a closed sheet, App Lock, or a closed payment page with no purchase that waits for approval, then no Session opens later. A pairing also ends a Session that opened under its page [criterion:FIRST-STOP-1].
 - Given a pairing failure, then one plain sentence says what happened and the next step, in 9 languages [criterion:FIRST-WORDS-1].
-- Given a scanned code that needs no check on the Mac, then the phone shows no digits. A pasted text always shows them. The Mac asks for its manual ticket, and for each ticket on the route of a temporary Cloudflare address [criterion:FIRST-DIGITS-1].
+- Given a scanned code that needs no check on the Mac, then the phone shows no digits. A pasted text always shows them. The Mac asks for its manual ticket, and for each ticket on the route of a temporary Cloudflare address. Only a hand on the Mac can answer yes [criterion:FIRST-DIGITS-1].
 - Given a found Mac or an address, then only the scanned code starts a pairing [criterion:FIRST-TRUST-1].
 - Given a Mac with a missing permission, then the page names it before the scan [criterion:FIRST-PERMIT-1].
 - Given a phone with no camera, then the Mac gives one link of a ticket that needs the 6 digits. The link leaves the clipboard with its ticket [criterion:FIRST-LINK-1].
@@ -125,6 +126,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 | FIRST-WORDS-1 | `client-pair-answer`, `client-pair-reason-shows` | `apps/ClientAppleTests/PairingSheetTests.swift` |
 | FIRST-DIGITS-1 | `client-code-only-when-asked` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-DIGITS-1 | `pairing-ticket-asks` | `Tests/NetworkAdaptersTests/PairingCodeLifeTests.swift` |
+| FIRST-DIGITS-1 | `host-pair-hand` | `apps/HostMacTests/HostAnswerByHandTests.swift` |
 | FIRST-DIGITS-1 | `client-pair-paste` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
 | FIRST-DIGITS-1 | `client-pair-paste-waits` | `apps/ClientAppleTests/PairingSheetTests.swift` |
 | FIRST-TRUST-1 | `client-nearby-macs`, `client-pair-address`, `client-pair-address-sheet` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |

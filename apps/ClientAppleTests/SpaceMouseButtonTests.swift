@@ -150,11 +150,11 @@ struct SpaceMouseButtonTests {
     }
 
     func down(_ scancode: UInt16, _ modifiers: KeyModifiers = []) -> InputEvent {
-        .key(scancode: scancode, isDown: true, modifiers: modifiers)
+        .key(scancode: scancode, isDown: true, modifiers: modifiers, names: KeyName(drawnKey: scancode))
     }
 
     func keyDowns(_ rig: Rig) async -> [InputEvent] {
-        await rig.sent().filter { if case .key(_, isDown: true, _) = $0 { true } else { false } }
+        await rig.sent().filter { if case .key(_, isDown: true, _, _) = $0 { true } else { false } }
     }
 
     @Test("Command and then Space make a Command click [control:space-with-modifier]")

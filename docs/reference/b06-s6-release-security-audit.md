@@ -4,6 +4,7 @@ This document records the last security audit before version 1.0 (`index D35`, `
 It covers all code since the audit of `docs/reference/b06-s4-delta-security-audit.md`.
 The audited commit is `8f669da2c`.
 For commits after `8f669da2c` through `25382676c` (password input, biometric persistence, dialog approval, Watch-and-Learn, and voiceprint), see `docs/reference/b06-s6-post-passwords-delta-audit.md`.
+For the commits after that through `06335ee9c` (setup, privacy level, reconnect, and Ask), see `docs/reference/b06-s6-first-day-delta-audit.md`.
 
 ## Verdict
 

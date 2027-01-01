@@ -31,9 +31,10 @@ public struct ShortcutKeyStroke: Equatable, Hashable, Sendable {
     }
 
     public var inputEvents: [InputEvent] {
-        [
-            .key(scancode: scancode, isDown: true, modifiers: modifiers),
-            .key(scancode: scancode, isDown: false, modifiers: [])
+        let names = KeyName(drawnKey: scancode)
+        return [
+            .key(scancode: scancode, isDown: true, modifiers: modifiers, names: names),
+            .key(scancode: scancode, isDown: false, modifiers: [], names: names)
         ]
     }
 }

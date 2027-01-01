@@ -177,10 +177,13 @@ struct DesktopAskTests {
         #expect(windows.pressed == ["Preview"])
     }
 
-    func waitUntil(_ condition: () -> Bool) async throws {
+    func waitUntil(
+        _ condition: () -> Bool,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async throws {
         let deadline = ContinuousClock.now + .seconds(3)
         while !condition(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
-        try #require(condition())
+        try #require(condition(), sourceLocation: sourceLocation)
     }
 
     @Test("A Mac with no sharing or pairing asks for each step once [control:desktop-ask-local]")

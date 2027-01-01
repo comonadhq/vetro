@@ -172,6 +172,7 @@ struct StartTests {
         let phone = try await SessionPhone.start(isLocked: true)
         #expect(await phone.store.unlockWithFaceID())
         phone.store.failoverTargetHost = phone.studio
+        phone.store.holdPlace(of: phone.studio, reconnects: false)
         await phone.store.handleScenePhaseChange(.inactive)
         #expect(phone.store.failoverTargetHost != nil)
         await phone.store.handleScenePhaseChange(.background)

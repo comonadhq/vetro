@@ -56,6 +56,20 @@ extension WorkspaceStore {
         return displays.contains { $0.id == deviceDisplay.vetroDisplayID }
     }
 
+    var hasMacDisplay: Bool {
+        guard case let .connected(_, displays, _) = connectionState else {
+            return true
+        }
+        return !displays.isEmpty && unavailableSurfaceReason != .noDisplays
+    }
+
+    var hasDisplayBesideVetro: Bool {
+        guard case let .connected(_, displays, _) = connectionState else {
+            return true
+        }
+        return displays.contains { $0.id != deviceDisplay.vetroDisplayID }
+    }
+
     var mayHaveVetroDisplay: Bool {
         deviceDisplay.sent != nil || isVirtualDisplayActive || hasVetroDisplay
     }

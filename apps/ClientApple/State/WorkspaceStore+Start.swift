@@ -46,11 +46,12 @@ extension WorkspaceStore {
     }
 
     func rememberOpenMac() {
-        guard isSceneActive else {
+        guard isSceneActive || (start.openMac == nil && connectionState.isConnected) else {
             return
         }
         guard connectionState.isConnected else {
-            start.openMac = failoverStatus == .exhausted ? nil : failoverTargetHost?.publicKeyHex
+            let isOpen = returnsToAVisit && failoverStatus != .exhausted
+            start.openMac = isOpen ? failoverTargetHost?.publicKeyHex : nil
             return
         }
         let isGoingToSleep = productivity.suppressAutoFailoverForSleepToken.map { $0 == activeSessionToken } ?? false

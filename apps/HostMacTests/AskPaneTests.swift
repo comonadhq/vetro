@@ -96,11 +96,11 @@ struct AskPaneTests {
         let mac = makeRemoteSetupHost(hostTailnet: nil)
         mac.turnAsk(true)
         var typing: [DesktopShortcut.Key] = []
-        let accept: DesktopShortcut.Register = { _, _ in true }
+        let accept: DesktopShortcut.Register = { _, _, _ in true }
         let shortcut = DesktopShortcut(
             defaults: defaults,
             register: accept,
-            registerTyping: { key, _ in
+            registerTyping: { key, _, _ in
                 typing.append(key)
                 return true
             },
@@ -169,7 +169,7 @@ struct AskPaneTests {
     func shortcutLineFollowsTheListenMode() {
         let mac = makeRemoteSetupHost(hostTailnet: nil)
         mac.turnAsk(true)
-        let accept: DesktopShortcut.Register = { _, _ in true }
+        let accept: DesktopShortcut.Register = { _, _, _ in true }
         let shortcut = DesktopShortcut(defaults: nil, register: accept)
         for listening in DesktopPreferences.Listening.allCases {
             #expect(shortcut.line(for: listening) == "Choose a key that opens Ask from any app.")
@@ -229,6 +229,17 @@ struct AskPaneTests {
                 #expect(text.lacks(name), "\(page) \(name)")
             }
         }
+    }
+
+    @Test("The echo switch names the microphones that it works for [control:ask-echo-line]")
+    func echoSwitchNamesItsMicrophones() throws {
+        let mac = makeRemoteSetupHost(hostTailnet: nil)
+        mac.turnAsk(true)
+        let page = VStack(alignment: .leading) { AskVoicePage(mac: mac, options: mac.ask.services.preferences) }
+        let text = try visibleText(
+            of: page, size: CGSize(width: 600, height: 1300), expecting: ["With a microphone of this Mac"]
+        )
+        #expect(text.showsAll && text.lacks("leaves out the sound"), "\(text)")
     }
 
     @Test("Only the promise of the setting says when Vetro asks [control:ask-one-promise]")

@@ -70,7 +70,7 @@ struct PracticeReader: Sendable {
         case let .scroll(deltaX, deltaY, _, _):
             scrolled += abs(deltaX) + abs(deltaY)
             return scrolled >= Self.scrollPoints ? .scroll : nil
-        case let .key(scancode, isDown: true, modifiers):
+        case let .key(scancode, isDown: true, modifiers, _):
             return typesCharacter(scancode, modifiers) ? .type : nil
         case .dictatedText:
             return .type
