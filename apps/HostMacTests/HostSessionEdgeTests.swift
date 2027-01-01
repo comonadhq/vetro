@@ -24,6 +24,7 @@ struct HostSessionEdgeTests {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             captureSource: StubDisplayCaptureSource(displays: [primary, secondary]),
+            encoderFactory: instantEncoder,
             inputInjector: injector,
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
@@ -35,12 +36,11 @@ struct HostSessionEdgeTests {
             tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         try await controller.startHosting(port: 0)
-        let port = try #require(controller.listeningPort)
         let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
         let client = ClientQuicTransport()
         _ = try await client.pair(
             host: "127.0.0.1",
-            port: port,
+            port: #require(controller.listeningPort),
             hostPublicKey: hostKey.publicKey,
             preSharedKey: offer.ticket.preSharedKey,
             clientName: "Offset iPad"
@@ -139,12 +139,11 @@ struct HostSessionEdgeTests {
             tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         try await controller.startHosting(port: 0)
-        let port = try #require(controller.listeningPort)
         let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
         let client = ClientQuicTransport()
         _ = try await client.pair(
             host: "127.0.0.1",
-            port: port,
+            port: #require(controller.listeningPort),
             hostPublicKey: hostKey.publicKey,
             preSharedKey: offer.ticket.preSharedKey,
             clientName: "H264 iPad"
@@ -314,6 +313,7 @@ extension HostSessionEdgeTests {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             captureSource: StubDisplayCaptureSource(displays: [offsetDisplay]),
+            encoderFactory: instantEncoder,
             inputInjector: injector,
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),

@@ -190,6 +190,7 @@ struct HostNewAddressTests {
                 PairedPeer(id: "phone-\(index)", name: "iPhone \(index)", publicKey: key, pairedAtUnixSeconds: 1000)
             }),
             captureSource: StubDisplayCaptureSource(displays: [display]),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),

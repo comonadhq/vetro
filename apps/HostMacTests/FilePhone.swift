@@ -49,6 +49,7 @@ final class FilePhone {
                 downloadsDirectory: folder,
                 availableBytes: { _ in availableBytes }
             ),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),

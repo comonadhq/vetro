@@ -31,6 +31,7 @@ struct HostFeatureNegotiationTests {
             enableBonjour: false,
             peerStore: peerStore,
             captureSource: StubDisplayCaptureSource(displays: [display]),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),

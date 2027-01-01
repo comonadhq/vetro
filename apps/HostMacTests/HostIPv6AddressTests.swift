@@ -77,6 +77,7 @@ struct HostIPv6AddressTests {
             captureSource: StubDisplayCaptureSource(displays: [
                 DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
             ]),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),

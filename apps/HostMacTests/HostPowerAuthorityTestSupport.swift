@@ -201,6 +201,7 @@ struct HostPowerAuthorityHarness {
             enableBonjour: false,
             peerStore: peers,
             captureSource: StubDisplayCaptureSource(displays: [display]),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: checker,
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),

@@ -69,6 +69,7 @@ struct HostStatusReadingTests {
                     PairedPeer(id: "phone", name: "iPhone", publicKey: phoneKey.publicKey, pairedAtUnixSeconds: 1000)
                 ]),
                 captureSource: StubDisplayCaptureSource(displays: [display]),
+                encoderFactory: instantEncoder,
                 inputInjector: StubHIDInjector(),
                 accessibilityChecker: StubAccessibilityChecker(trusted: false),
                 screenRecordingChecker: StubScreenRecordingChecker(granted: true),

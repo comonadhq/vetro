@@ -410,6 +410,7 @@ extension HostProductivityHardeningTests {
             audioSource: audioSource,
             audioForegroundLeaseDuration: .seconds(4),
             downloadsStaging: staging,
+            encoderFactory: instantEncoder,
             inputInjector: injector,
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),

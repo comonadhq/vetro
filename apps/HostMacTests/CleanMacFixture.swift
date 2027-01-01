@@ -278,6 +278,7 @@ final class CleanMacFixture: Sendable {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             captureSource: StubDisplayCaptureSource(displays: [display]),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: accessibility,
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),

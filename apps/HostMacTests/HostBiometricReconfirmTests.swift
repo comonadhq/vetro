@@ -129,7 +129,7 @@ struct HostBiometricReconfirmTests {
 
         let requestID = UUID()
         try await harness.send(.biometricReconfirm(.request(requestID: requestID)))
-        try await waitUntil { harness.controller.biometricReconfirm.prompt?.requestID == requestID }
+        try await waitUntilMain { harness.controller.biometricReconfirm.prompt?.requestID == requestID }
         #expect(harness.controller.isRemoteInputPausedForLocalConfirmation)
         #expect(!harness.controller.isApprovalAllowed && harness.controller.hostClipboardSyncPausedForMac)
 
@@ -161,7 +161,7 @@ struct HostBiometricReconfirmTests {
         #expect(harness.controller.unlockCoordinator.isPromptFillReady)
 
         try await harness.client.sendFrame(WireFrame(channel: .input, payload: click))
-        try await waitUntil { harness.injector.count() > beforeInputCount }
+        try await waitUntilMain { harness.injector.count() > beforeInputCount }
 
         let auditText = try readAllAuditFiles(in: harness.auditDir)
         #expect(auditText.contains("\"biometric_reconfirm\""))
@@ -192,7 +192,7 @@ struct HostBiometricReconfirmTests {
 
         let openRequest = UUID()
         try await harness.send(.biometricReconfirm(.request(requestID: openRequest)))
-        try await waitUntil { harness.controller.biometricReconfirm.prompt?.requestID == openRequest }
+        try await waitUntilMain { harness.controller.biometricReconfirm.prompt?.requestID == openRequest }
 
         harness.powerPort.setScreenLocked(true)
         await harness.controller.handleObservedScreenLockChange(true)
@@ -215,7 +215,7 @@ struct HostBiometricReconfirmTests {
 
         let requestID = UUID()
         try await harness.send(.biometricReconfirm(.request(requestID: requestID)))
-        try await waitUntil { harness.controller.biometricReconfirm.prompt?.requestID == requestID }
+        try await waitUntilMain { harness.controller.biometricReconfirm.prompt?.requestID == requestID }
 
         await harness.controller.resolveBiometricReconfirmDenial(requestID: requestID)
         let status = try await harness.awaitMessage { message -> BiometricReconfirmStatus? in
@@ -261,7 +261,7 @@ struct HostBiometricReconfirmTests {
 
         let reconfirmID = UUID()
         try await harness.send(.biometricReconfirm(.request(requestID: reconfirmID)))
-        try await waitUntil { harness.controller.biometricReconfirm.prompt?.requestID == reconfirmID }
+        try await waitUntilMain { harness.controller.biometricReconfirm.prompt?.requestID == reconfirmID }
         #expect(!harness.controller.isApprovalAllowed)
 
         let denyAnswer = try ApprovalAnswer(id: sentRequest.id, nonce: sentRequest.nonce, decision: .denied)
@@ -285,7 +285,7 @@ struct HostBiometricReconfirmTests {
 
         let requestID = UUID()
         try await harness.send(.biometricReconfirm(.request(requestID: requestID)))
-        try await waitUntil { harness.controller.biometricReconfirm.prompt?.requestID == requestID }
+        try await waitUntilMain { harness.controller.biometricReconfirm.prompt?.requestID == requestID }
 
         #expect(harness.controller.manualInputBlock == .viewOnly)
         #expect(await harness.controller.evaluateInteractiveAccess(forSession: sessionID) == .refusedViewOnly)
@@ -310,17 +310,6 @@ struct HostBiometricReconfirmTests {
         #expect(harness.controller.productivity.fileWriteAuthorityGate != nil)
     }
 
-    private func waitUntil(
-        attempts: Int = 200,
-        condition: @MainActor () -> Bool
-    ) async throws {
-        for _ in 0 ..< attempts {
-            if condition() { return }
-            try await Task.sleep(for: .milliseconds(2))
-        }
-        Issue.record("Timed out waiting for biometric reconfirm condition")
-    }
-
     private func readAllAuditFiles(in directory: URL) throws -> String {
         let enumerator = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil)
         var text = ""
@@ -336,7 +325,7 @@ struct HostBiometricReconfirmTests {
 extension HostBiometricReconfirmTests {
     @Test("Wire cancel and overlapping request dispatch during paused peer lookup and lock race refuses approval")
     func concurrentPrepCancelAndLockRaceRefuseCleanly() async throws {
-        let race = try await ReconfirmRaceHarness.start(waitUntil: waitUntil)
+        let race = try await ReconfirmRaceHarness.start()
         defer { Task { await race.stop() } }
         let (firstID, secondID, thirdID) = (UUID(), UUID(), UUID())
 
@@ -346,13 +335,13 @@ extension HostBiometricReconfirmTests {
 
         try await race.sendWireReconfirm(.request(requestID: secondID))
         try await race.sendWireReconfirm(.cancel(requestID: firstID))
-        try await waitUntil(attempts: 200) { race.controller.cancelledBiometricReconfirmRequestIDs.contains(firstID) }
+        try await waitUntilMain { race.controller.cancelledBiometricReconfirmRequestIDs.contains(firstID) }
         await race.peerStore.resumeContainsPeer()
-        try await waitUntil(attempts: 200) { !race.controller.isRemoteInputPausedForLocalConfirmation }
+        try await waitUntilMain { !race.controller.isRemoteInputPausedForLocalConfirmation }
         #expect(race.controller.biometricReconfirm.prompt == nil)
 
         try await race.sendWireReconfirm(.request(requestID: thirdID))
-        try await waitUntil(attempts: 200) { race.controller.biometricReconfirm.prompt?.requestID == thirdID }
+        try await waitUntilMain { race.controller.biometricReconfirm.prompt?.requestID == thirdID }
 
         await race.peerStore.setOnContainsPeer { race.powerPort.setScreenLocked(true) }
         await race.controller.resolveBiometricReconfirmApproval(requestID: thirdID)
@@ -372,7 +361,7 @@ private struct ReconfirmRaceHarness {
     let host: HostSessionArbiter
     let auditDir: URL
 
-    static func start(waitUntil: (Int, @MainActor () -> Bool) async throws -> Void) async throws -> Self {
+    static func start() async throws -> Self {
         let (hostKey, clientKey) = (NoisePrivateKey(), NoisePrivateKey())
         let peer = PairedPeer(
             id: "peer-race",
@@ -394,6 +383,7 @@ private struct ReconfirmRaceHarness {
             enableBonjour: false,
             peerStore: peerStore,
             captureSource: capture,
+            encoderFactory: instantEncoder,
             inputInjector: UnlockVerifyingHIDInjector(expectedPassword: nil) {},
             accessibilityChecker: MutableAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
@@ -422,7 +412,7 @@ private struct ReconfirmRaceHarness {
                 HelloPayload(deviceName: "Owner iPhone", supportsHEVC: true, features: .v1Baseline)
             ).encode()
         ))
-        try await waitUntil(200) { controller.activeSessionWelcomeSent }
+        try await waitUntilMain { controller.activeSessionWelcomeSent }
         return try Self(
             controller: controller,
             peerStore: peerStore,

@@ -301,6 +301,7 @@ final class BiometricUnlockTestHarness {
             peerStore: InMemoryPeerStore(initialPeers: peers),
             captureSource: parts.captureSource,
             audioSource: parts.audioSource,
+            encoderFactory: instantEncoder,
             inputInjector: parts.injector,
             accessibilityChecker: parts.accessibilityChecker,
             screenRecordingChecker: parts.screenRecordingChecker,

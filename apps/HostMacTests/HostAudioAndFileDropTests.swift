@@ -259,6 +259,7 @@ private extension HostAudioAndFileDropTests {
             audioForegroundLeaseDuration: .seconds(4),
             audioLeaseClock: leaseClock,
             downloadsStaging: LocalDownloadsStaging(downloadsDirectory: downloadsDir, availableBytes: { _ in nil }),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
