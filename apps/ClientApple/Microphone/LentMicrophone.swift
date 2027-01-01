@@ -65,12 +65,22 @@ final class LentMicrophone {
         end(.voice(.ended(.backgrounded)))
     }
 
-    private func end(_ end: End) {
-        guard let lend else {
-            return
+    func endWithoutPlan() -> Bool {
+        guard let lend, lend.hasPlan else {
+            return false
         }
-        leave(lend, for: .ended(end))
-        Task { await lend.close(saying: end.news) }
+        silence(lend, for: .off, saying: .left)
+        return true
+    }
+
+    private func end(_ end: End) {
+        if let lend { silence(lend, for: .ended(end), saying: end.news) }
+    }
+
+    private func silence(_ lend: Lend, for next: Phase, saying news: PhoneWords.End?) {
+        leave(lend, for: next)
+        lend.opening?.cancel()
+        Task { await lend.close(saying: news) }
     }
 
     private func leave(_ lend: Lend, for next: Phase) {
@@ -89,6 +99,7 @@ final class LentMicrophone {
         guard self.lend === lend else {
             return
         }
+        lend.hasPlan = true
         await store.endSessionBeforeLending()
         guard self.lend === lend else {
             return
@@ -164,7 +175,7 @@ final class LentMicrophone {
         on line: WordLine<PhoneWords, MacEar>,
         in store: WorkspaceStore
     ) async {
-        for await event in events {
+        for await event in events where !Task.isCancelled {
             switch event {
             case let .words(heard):
                 await line.send(.hears(heard))
@@ -212,6 +223,7 @@ final class LentMicrophone {
 @MainActor
 private final class Lend {
     weak var store: WorkspaceStore?
+    var hasPlan = false
     var rules = PhoneWordLine()
     var line: WordLine<PhoneWords, MacEar>?
     var ear: (any OpenEar)?
@@ -275,6 +287,10 @@ extension WorkspaceStore {
 
     func canLendMicrophone(to mac: PairedHostRecord) -> Bool {
         !isSample && !connectionState.isConnected && !failoverStatus.isReconnecting && !isWaitingForNetwork(of: mac)
+    }
+
+    func endLendingWithoutPlan() {
+        if planAccess == .needsPlan, lentMicrophone.endWithoutPlan() { openPlanPage() }
     }
 
     func endSessionBeforeLending() async {

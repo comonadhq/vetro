@@ -9,6 +9,11 @@ struct PlanWait {
     var timer: Task<Void, Never>?
 }
 
+func nextPlanRead(before endsAt: Date, now: Date) -> Date {
+    let minuteBefore = endsAt.addingTimeInterval(-60)
+    return minuteBefore > now ? minuteBefore : endsAt
+}
+
 extension WorkspaceStore {
     var isWaitingForPlan: Bool {
         guard planWait.isLong, planAccess == .needsPlan else {

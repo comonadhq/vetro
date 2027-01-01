@@ -4,11 +4,6 @@ import Foundation
 import NetworkAdapters
 import TransportCore
 
-func nextPlanRead(before endsAt: Date, now: Date) -> Date {
-    let minuteBefore = endsAt.addingTimeInterval(-60)
-    return minuteBefore > now ? minuteBefore : endsAt
-}
-
 extension WorkspaceStore {
     func loadDeviceGroups() async {
         do {
@@ -68,6 +63,9 @@ extension WorkspaceStore {
             isPlanPagePresented = false
         }
         startRenewalCheck()
+        #if VETRO_WORD_LINE
+            endLendingWithoutPlan()
+        #endif
         await endSessionWithoutPlan()
         openMacAfterPlan()
     }

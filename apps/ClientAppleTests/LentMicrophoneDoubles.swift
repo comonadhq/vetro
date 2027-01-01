@@ -171,11 +171,15 @@ struct LendingPhone {
         phone.store.lentMicrophone
     }
 
-    static func start(hasPlan: Bool = true, answer: WordLineAnswer.Refusal? = nil) async throws -> Self {
+    static func start(
+        hasPlan: Bool = true,
+        answer: WordLineAnswer.Refusal? = nil,
+        billing: any StoreKitBillingClient = CountingStoreKitClient()
+    ) async throws -> Self {
         let (backend, clock, line) = (FakeDictationBackend(), ClientManualClock(), FakeWordLine())
         let phone = try await SessionPhone.start(
             hasPlan: hasPlan,
-            doubles: SessionPhoneDoubles(dictation: backend, voiceClock: clock)
+            doubles: SessionPhoneDoubles(billing: billing, dictation: backend, voiceClock: clock)
         )
         let ear = FakeEar(line)
         phone.store.lentMicrophone.openEar = ear

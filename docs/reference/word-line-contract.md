@@ -45,6 +45,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 - The order is: the Vetro Plan, the connection, the answer of the Mac, the question of iOS, the speech file, the microphone. A refusal of the Mac asks iOS nothing.
 - The microphone is open only while the page is open and Vetro is active. The round button is red only then, and one tap stops it.
 - Stop sends the last words. Vetro never starts again by itself.
+- When the Vetro Plan ends, the microphone closes and the phone sends no more words. The phone shows the payment page, and the Mac says that the phone left.
 - A tap waits for the Tailscale node for 3 seconds at most, as each other connection does. In the background, a tap starts no node and opens no path.
 - Each installed variant of the language is good. An English (UK) Mac thus needs no download on an English (US) phone.
 - Apple Speech cuts at the last sound that it got, and not at a named time. So the phone closes words only in a pause of 0.3 seconds.
@@ -89,7 +90,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 | WORD-END-1 | `word-closed-queue` | `Tests/NetworkAdaptersTests/WordLineQueueTests.swift` |
 | WORD-END-1 | `word-tailscale` | `Tests/NetworkAdaptersTests/TailnetPeerRecheckTests.swift` |
 | WORD-END-1 | `lend-ends`, `lend-stop`, `lend-quiet`, `lend-waits` | `apps/ClientAppleTests/LentMicrophoneTests.swift` |
-| WORD-END-1 | `lend-tailscale-away` | `apps/ClientAppleTests/LentMicrophoneLimitTests.swift` |
+| WORD-END-1 | `lend-tailscale-away`, `lend-plan-end` | `apps/ClientAppleTests/LentMicrophoneLimitTests.swift` |
 | WORD-END-1 | `phone-ends`, `phone-gone`, `phone-no-window`, `phone-sleep` | `apps/HostMacTests/PhoneEarTests.swift` |
 | WORD-EAR-1 | `ear-cut`, `ear-late-cut`, `ear-early-cut`, `ear-late-final`, `ear-loud-room`, `ear-old-number`, `ear-finish`, `ear-pause`, `ear-language` | `apps/ClientAppleTests/EarSentencesTests.swift` |
 | WORD-EAR-1 | `phone-early-words` | `apps/HostMacTests/PhoneEarTests.swift` |

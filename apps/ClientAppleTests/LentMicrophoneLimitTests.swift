@@ -1,3 +1,4 @@
+import CoreProtocol
 import Foundation
 import NetworkAdapters
 import Testing
@@ -31,5 +32,53 @@ struct LentMicrophoneLimitTests {
         #expect(await !driver.calls.contains(.start))
         #expect(store.tailnetCommand == .stop)
         await phone.stop()
+    }
+
+    enum Stage: CaseIterable {
+        case dialing, askIsOff, listening
+    }
+
+    @Test(
+        "The end of the plan ends each stage of a lend with no more words [control:lend-plan-end]",
+        arguments: Stage.allCases
+    )
+    func endOfThePlanEndsTheLend(stage: Stage) async throws {
+        let billing = CountingStoreKitClient()
+        billing.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])
+        let phone = try await LendingPhone.start(hasPlan: false, billing: billing)
+        let words = try HeardWords(sentence: 1, text: "Open", isFinal: false)
+        switch stage {
+        case .dialing:
+            phone.microphone.openLine = { [line = phone.line] _, _ in
+                line.note("dial")
+                while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(2)) }
+                return .open(line.line)
+            }
+            phone.lend()
+            try await phone.phone.wait("the dial") { phone.line.log == ["dial"] }
+        case .askIsOff:
+            phone.lend()
+            try phone.line.show(.askIsOff)
+            try await phone.wait(for: .askIsOff)
+        case .listening:
+            try await phone.listen()
+            try phone.ear.hear(words.text)
+            try await phone.phone.wait("the words") { phone.microphone.words == words.text }
+            try phone.ear.holdLastWords(HeardWords(sentence: 1, text: "Open Notes", isFinal: true))
+        }
+        billing.setVerifiedProductIDs([])
+        await phone.store.refreshEntitlement()
+        try phone.ear.hear("Open Notes")
+        #expect(phone.microphone.phase == .off)
+        #expect(!phone.microphone.isRunning)
+        #expect(phone.store.isPlanPagePresented)
+        try await phone.waitForTheEnd()
+        let sent: [PhoneWords] = switch stage {
+        case .dialing: []
+        case .askIsOff: [.prepares, .closed(.left)]
+        case .listening: [.prepares, .listens, .hears(words), .closed(.left)]
+        }
+        #expect(phone.line.sent == sent)
+        await phone.phone.stop()
     }
 }
