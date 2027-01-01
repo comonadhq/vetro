@@ -281,3 +281,30 @@ struct DesktopTargetTests {
         try await suite.waitUntil { !desktop.isListening }
     }
 }
+
+extension DesktopTargetTests {
+    @Test(
+        "Talk brings forward no app that has no window [control:desktop-target-window]", arguments: [true, false]
+    )
+    func needsAWindow(hasWindow: Bool) async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let finder = try front("Finder", NextApp.finder)
+        suite.front.front = nil
+        suite.front.frontmostProcessID = ProcessInfo.processInfo.processIdentifier
+        let app = SwitchableApp(processID: finder.processID, bundleID: NextApp.finder, hasWindow: hasWindow)
+        var broughtToFront: [Int32] = []
+        mac.fieldLeave.appSwitch = AppSwitch(openApps: { [app] }, bringToFront: { process in
+            broughtToFront.append(process)
+            self.suite.front.front = finder
+            self.suite.front.frontmostProcessID = process
+        })
+        let desktop = mac.ask.services.desktop
+        defer { desktop.endTalk() }
+        mac.ask.services.preferences.speech.openInput = { _ in FakeDictationBackend() }
+        await desktop.pressMicrophone(on: mac)
+        let expected: [Int32] = hasWindow ? [finder.processID] : []
+        #expect(broughtToFront == expected && desktop.talk.isOn == hasWindow)
+        #expect(hasWindow ? desktop.talk.notice == nil : desktop.talk.notice == .blocked(.noWindow))
+    }
+}

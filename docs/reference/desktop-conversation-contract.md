@@ -91,7 +91,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 - A protected or excluded app that comes to the front ends listening at once, also when nobody speaks. With no window in front, or with a question of macOS, listening waits.
 - With **Hold to talk**, a lift before the microphone is open keeps it closed. A fold, **Hide Ask Vetro** and **Stop** do the same after each click.
 - The microphone button is never grey without a reason. While the microphone is on, a click always turns it off.
-- When Vetro itself is in front, a click brings the last usable app forward and listens there. An app of the list **Skip These Apps**, and an app that Vetro may not control, stays where it is. With no such app, the card asks for a click on a window.
+- When Vetro itself is in front, a click brings the last usable app with a window forward and listens there. An app of the list **Skip These Apps**, and an app that Vetro may not control, stays where it is. With no such app, the card asks for a click on a window.
 - The reason follows the window in front. When the window becomes usable, the card says “Ready.” with the button **Talk**. The microphone stays closed until that click.
 - `ProtectedApps` stays as it is. No request runs in a protected app (ADR 0022 D4).
 
@@ -280,7 +280,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-7 | `desktop-approval-hand`, `desktop-approval-choice`, `desktop-approval-draft`, `desktop-approval-consent`, `desktop-approval-guess` | `apps/HostMacTests/DesktopTrustTests.swift` |
 | TALK-8 | `desktop-approval-tool`, `desktop-approval-phone` | `apps/HostMacTests/DesktopTrustTests.swift` |
 | TALK-9 | `desktop-mic-lock`, `desktop-mic-calibration` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
-| TALK-10 | `desktop-target-reason`, `desktop-target-follows`, `desktop-target-off`, `desktop-target-return`, `desktop-hold-release`, `desktop-target-ends`, `desktop-target-skip`, `desktop-mic-wish` | `apps/HostMacTests/DesktopTargetTests.swift` |
+| TALK-10 | `desktop-target-reason`, `desktop-target-follows`, `desktop-target-off`, `desktop-target-return`, `desktop-hold-release`, `desktop-target-ends`, `desktop-target-skip`, `desktop-target-window`, `desktop-mic-wish` | `apps/HostMacTests/DesktopTargetTests.swift` |
 | TALK-11 | `desktop-voice-fault`, `desktop-voice-first`, `desktop-voice-file`, `desktop-voice-settings`, `desktop-voice-question`, `desktop-voice-language`, `desktop-voice-key`, `desktop-voice-prompt`, `desktop-voice-later`, `desktop-voice-other`, `desktop-voice-answered` | `apps/HostMacTests/DesktopVoiceFaultTests.swift` |
 | TALK-12 | `desktop-end-quiet`, `desktop-end-silent`, `desktop-end-iphone`, `desktop-end-closed`, `desktop-end-app`, `desktop-end-dictation`, `desktop-end-time`, `desktop-end-old`, `desktop-end-late`, `desktop-end-page`, `desktop-end-stalled` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
 | TALK-1 | `desktop-talk-between` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
