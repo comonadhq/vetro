@@ -10,6 +10,9 @@ final class FakeWordLine: Sendable {
         var sent: [PhoneWords] = []
         var log: [String] = []
         var isClosed = false
+        var goodbye: PhoneWords?
+        var holdsGoodbye = false
+        var waiting: [CheckedContinuation<Void, Never>] = []
     }
 
     private let state = Mutex(State())
@@ -30,6 +33,34 @@ final class FakeWordLine: Sendable {
 
     var isClosed: Bool {
         state.withLock { $0.isClosed }
+    }
+
+    var goodbye: PhoneWords? {
+        state.withLock { $0.goodbye }
+    }
+
+    func holdGoodbye() {
+        state.withLock { $0.holdsGoodbye = true }
+    }
+
+    func releaseGoodbye() {
+        let waiting = state.withLock { state in
+            defer { (state.holdsGoodbye, state.waiting) = (false, []) }
+            return state.waiting
+        }
+        for continuation in waiting {
+            continuation.resume()
+        }
+    }
+
+    private func passGoodbye() async {
+        await withCheckedContinuation { continuation in
+            let isHeld = state.withLock { state in
+                if state.holdsGoodbye { state.waiting.append(continuation) }
+                return state.holdsGoodbye
+            }
+            if !isHeld { continuation.resume() }
+        }
     }
 
     func note(_ entry: String) {
@@ -59,11 +90,13 @@ final class FakeWordLine: Sendable {
                 note("\(message)".components(separatedBy: "(")[0])
             },
             close: { [self] news in
+                state.withLock { if !$0.isClosed { $0.goodbye = news } }
+                await passGoodbye()
                 state.withLock {
                     guard !$0.isClosed else { return }
                     $0.isClosed = true
                     $0.log.append("line closes")
-                    if let news { $0.sent.append(news) }
+                    if let news = $0.goodbye { $0.sent.append(news) }
                 }
                 input.finish()
             }

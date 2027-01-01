@@ -99,4 +99,22 @@ struct LentMicrophoneLimitTests {
         #expect(phone.line.sent == [.prepares, .listens, .closed(.left)])
         await phone.phone.stop()
     }
+
+    @Test("When the plan ends during the goodbye of a lost microphone, no last words leave [control:lend-plan-lost]")
+    func endOfThePlanOverrulesALostMicrophone() async throws {
+        let billing = CountingStoreKitClient()
+        billing.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])
+        let phone = try await LendingPhone.start(hasPlan: false, billing: billing)
+        try await phone.listen()
+        phone.line.holdGoodbye()
+        phone.ear.lose(.microphoneTaken)
+        try await phone.phone.wait("the goodbye") { phone.line.goodbye == .closed(.noMicrophone) }
+        billing.setVerifiedProductIDs([])
+        await phone.store.refreshEntitlement()
+        try await phone.phone.wait("the goodbye with no words") { phone.line.goodbye == .closed(.left) }
+        phone.line.releaseGoodbye()
+        try await phone.waitForTheEnd()
+        #expect(phone.line.sent == [.prepares, .listens, .closed(.left)])
+        await phone.phone.stop()
+    }
 }

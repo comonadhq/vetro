@@ -33,7 +33,7 @@ final class LentMicrophone {
     @ObservationIgnored var openEar: any EarOpening = LongEar()
     @ObservationIgnored var openLine: LineOpening = { await $0.openWordLine(to: $1) }
     @ObservationIgnored private var lend: Lend?
-    @ObservationIgnored private var stopping: [Lend] = []
+    @ObservationIgnored private var closing: [Lend] = []
 
     var isRunning: Bool {
         lend != nil
@@ -59,11 +59,7 @@ final class LentMicrophone {
             return
         }
         leave(lend, for: .off)
-        stopping.append(lend)
-        lend.work = Task {
-            await lend.finish()
-            stopping.removeAll { $0 === lend }
-        }
+        track(lend) { await lend.finish() }
     }
 
     func leftApp() {
@@ -71,7 +67,7 @@ final class LentMicrophone {
     }
 
     func endWithoutPlan() -> Bool {
-        for lend in stopping {
+        for lend in closing {
             lend.work?.cancel()
             close(lend, saying: .left)
         }
@@ -88,7 +84,16 @@ final class LentMicrophone {
 
     private func silence(_ lend: Lend, for next: Phase, saying news: PhoneWords.End?) {
         leave(lend, for: next)
-        close(lend, saying: news)
+        lend.opening?.cancel()
+        track(lend) { await lend.close(saying: news) }
+    }
+
+    private func track(_ lend: Lend, untilClosed end: @escaping @MainActor () async -> Void) {
+        closing.append(lend)
+        lend.work = Task {
+            await end()
+            closing.removeAll { $0 === lend }
+        }
     }
 
     private func close(_ lend: Lend, saying news: PhoneWords.End?) {
