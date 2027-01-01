@@ -148,6 +148,24 @@ extension DesktopAskTests {
         await lent.stop()
     }
 
+    @Test("Words stay the words of the phone when it leaves before Vetro reads them [control:phone-hand-late]")
+    func lateWordsWaitForAHand() async throws {
+        let mac = try makeFreeMac()
+        defer { windows.state.withLock { $0.afterPress = nil } }
+        turnsPages()
+        let lent = try await lend(mac)
+        withObservationTracking { _ = lent.desktop.talk.waiting } onChange: {
+            MainActor.assumeIsolated { lent.desktop.phoneLeft("Sam’s iPhone", isFinishing: false, on: mac) }
+        }
+        try lent.phone.say("Next Page")
+        try await waitUntil { lent.phone.newest?.sentence == 2 }
+        try lent.phone.say("Next Page", isFinal: true)
+        try await waitUntil { !lent.desktop.talk.isOn && lent.desktop.talk.waiting == 0 }
+        try await waitUntil { lent.desktop.awaitsApproval || !windows.pressed.isEmpty }
+        #expect(windows.pressed.isEmpty, "\(lent.desktop.phase)")
+        await lent.stop()
+    }
+
     enum LineEnd: CaseIterable {
         case stop, session, locked, password, viewOnly, askOff
 
