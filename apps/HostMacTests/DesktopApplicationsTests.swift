@@ -457,7 +457,7 @@ extension DesktopAskTests {
 }
 
 extension DesktopAskTests {
-    @Test("The optional typing shortcut pauses a review and can release the keyboard without sending input")
+    @Test("The typing key pauses a review and can release the keyboard without sending input")
     func typingShortcut() async throws {
         let mac = try makeMac()
         mac.turnAsk(true)
@@ -465,9 +465,8 @@ extension DesktopAskTests {
         let other = FakeKey()
         let shortcut = DesktopShortcut(defaults: nil, register: key.install, registerTyping: other.install)
         shortcut.select(.letter, on: mac)
-        #expect(other.changes.isEmpty)
-        shortcut.enableTyping(true, on: mac)
         #expect(other.changes == [.letter])
+        #expect(shortcut.line(for: .conversation).contains("Add Option to pause a review and type"))
         let desktop = mac.ask.services.desktop
         defer { mac.ask.services.panel.close() }
         desktop.words = "Preview then Search"

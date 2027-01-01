@@ -72,7 +72,7 @@ struct ApprovalsPane: View {
             }
             .home(.phoneApproval)
             KitFooter(text: footer)
-            AskSection(controller: controller)
+            RemoteUnlockSection(controller: controller)
             AgentHookSection(controller: controller)
         }
     }

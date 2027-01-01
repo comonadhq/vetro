@@ -429,14 +429,13 @@ extension DesktopAskTests {
                 visible: screen,
                 style: options.pointer,
                 tint: options.tint,
-                thickness: options.thickness,
                 label: ask.highlightLabel
             )
             #expect(tag.below == atTop && tag.frame.contains(target) && tag.frame.midX == target.midX)
             #expect(atTop ? tag.frame.minY < target.minY - 24 : tag.frame.maxY > target.maxY + 24)
         }
-        let view = DesktopPreferencesView(mac: mac, options: options, tab: 1)
-        let text = try visibleText(of: view, expecting: ["Press", "Preview", "Line width", "Glide between controls"])
+        let view = AskAdvancedSheet(mac: mac, options: options, page: .highlight)
+        let text = try visibleText(of: view, expecting: ["Advanced", "Press", "Preview", "Glide Between Controls"])
         #expect(text.showsAll, "\(text)")
         if let folder = ProcessInfo.processInfo.environment["VETRO_ASK_SCREENS_OUT"] {
             let root = URL(filePath: folder, directoryHint: .isDirectory)

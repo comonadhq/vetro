@@ -41,9 +41,9 @@ struct ConsentButtonTests {
     ]
 
     private static let navigation = [
-        Row(file: "ClientApple/UI/Approvals/ApprovalPanelView.swift", label: "title: \"Confirm on Mac\""),
+        Row(file: "ClientApple/UI/Approvals/ConfirmOnMacView.swift", label: "title: \"Confirm on Mac\""),
         Row(file: "ClientApple/UI/Approvals/ApprovalStripView.swift", label: "requestBiometricReconfirm()"),
-        Row(file: "HostMac/UI/Settings/AskSection.swift", label: "Button(\"Turn On...\")"),
+        Row(file: "HostMac/UI/Settings/AskPane.swift", label: "Button(\"Set Up…\")"),
         Row(file: "HostMac/UI/Setup/SetupCodePages.swift", label: "Button(\"Show the Code\")")
     ]
 

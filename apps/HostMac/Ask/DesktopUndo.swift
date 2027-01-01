@@ -77,7 +77,7 @@ extension DesktopAsk {
             return
         }
         guard !mac.ask.services.assistant.showOnly else {
-            talk.notice = .missed("Show Only is on, so Vetro takes nothing back.")
+            talk.notice = .missed(DesktopPreferences.noWayBack)
             return
         }
         if spoken != nil { words = "" }

@@ -209,7 +209,23 @@ struct DesktopUndoButtonTests {
         #expect(text.contains("Done") && text.lacks("Undo"), "\(text)")
         await desktop.undoLastAction(on: mac, hand: DesktopHand(.hardware))
         #expect(!desktop.awaitsApproval && suite.windows.pressed == ["Grid"])
-        #expect(desktop.noticeLine(on: mac)?.text == "Show Only is on, so Vetro takes nothing back.")
+        #expect(desktop.noticeLine(on: mac)?.text == "Only Point, Never Press is on, so Vetro takes nothing back.")
+    }
+
+    @Test("With only pointing, a typed undo opens no card for the window and says why [control:desktop-undo-point]")
+    func typedUndoWithOnlyPointing() async throws {
+        let mac = try makeMac(for: .window, DesktopAskTests.ScreenFixture(id: 4, title: "Letter"))
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        await desktop.take(utterance: Kind.window.request, on: mac)
+        await desktop.approveShown(on: mac)
+        try #require(desktop.talk.lastMove != nil)
+        desktop.reset()
+        mac.showAskTargetsOnly(true)
+        desktop.words = "undo"
+        await desktop.find(on: mac)
+        if case .window = desktop.phase { Issue.record("A card that cannot work is open") }
+        #expect(desktop.noticeLine(on: mac)?.text == DesktopPreferences.noWayBack)
     }
 
     @Test("Undo goes back to the app also when a different kind of request is chosen [control:desktop-undo-mode]")

@@ -67,7 +67,7 @@ extension WorkspaceStore {
 
     var canAsk: Bool {
         negotiatedProtocolFeatures?.contains(.ask) == true && isEffectiveInputEnabled
-            && inputBlockReason == nil && !needsActionOnMac
+            && inputBlockReason == nil && !needsActionOnMac && screenState.isAskOnMac != false
     }
 
     var nameOfTheFrontApp: String? {
@@ -118,6 +118,9 @@ extension WorkspaceStore {
     }
 
     private var reasonForNoAsk: LocalizedStringResource? {
+        if let askOffLine {
+            return askOffLine
+        }
         if !canAsk {
             return Self.macNotReady
         }
@@ -217,7 +220,7 @@ extension WorkspaceStore {
                 return
             }
             guard self.canAsk, self.askContext == context else {
-                self.ask.problem = Self.macNotReady
+                self.ask.problem = self.askOffLine ?? Self.macNotReady
                 return
             }
             await self.sendAskStart(text, macName: macName, checkedAt: nil)
@@ -226,7 +229,7 @@ extension WorkspaceStore {
 
     private func askCheckFailureMessage(isOwner: Bool) -> LocalizedStringResource {
         if isOwner {
-            return Self.macNotReady
+            return askOffLine ?? Self.macNotReady
         }
         if let refusal = biometryRefusal {
             return refusal
@@ -270,6 +273,16 @@ extension WorkspaceStore {
         }
         showAskPanel(false)
         ask = ClientAsk(attempt: ask.attempt)
+    }
+
+    func applyAskReadiness(_ isOn: Bool) {
+        screenState.isAskOnMac = isOn
+        guard !isOn, ask.nextStep != nil else {
+            return
+        }
+        closeAsk()
+        ask.attempt += 1
+        ask.problem = askOffLine
     }
 
     func applyAskControl(_ message: ControlMessage) {

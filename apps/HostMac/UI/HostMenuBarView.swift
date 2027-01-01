@@ -34,7 +34,7 @@ struct HostMenuBarView: View {
                 .accessibilityIdentifier("host.desktopAsk")
             }
             if controller.ask.isOn, controller.ask.services.assistant.updates.available != nil {
-                Button { openSettings(HostSettingsRoute(.screenSteps)) } label: {
+                Button { openSettings(HostSettingsRoute(.askAdvanced)) } label: {
                     Label("Model Update Available", systemImage: "arrow.down.circle.fill")
                 }.buttonStyle(.kit())
             }

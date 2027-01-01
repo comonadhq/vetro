@@ -7,8 +7,11 @@ struct HostConnectStatusView: View {
     let controller: HostSessionController
     let lifecycleStore: HostAppLifecycleStore
     var stepsOnThisScreen: Set<HostConnectStep> = []
+    var explainsStepsHere = true
     let openRoute: (HostSettingsRoute) -> Void
     @State private var isAskingToStartAgain = false
+
+    private var isOnThisScreen: Bool { status.step.map(stepsOnThisScreen.contains) == true }
 
     private var status: HostConnectStatus {
         controller.connectStatus(needsLoginItemApproval: lifecycleStore.needsStartupApprovalGuidance)
@@ -23,7 +26,7 @@ struct HostConnectStatusView: View {
                         .font(.headline)
                         .foregroundStyle(palette.textPrimary.color)
                         .fixedSize(horizontal: false, vertical: true)
-                    if let detail = status.detail {
+                    if let detail = status.detail, explainsStepsHere || !isOnThisScreen {
                         Text(detail)
                             .font(.subheadline)
                             .foregroundStyle(palette.textSecondary.color)
@@ -32,7 +35,7 @@ struct HostConnectStatusView: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
             }
-            if let step = status.step, !stepsOnThisScreen.contains(step) {
+            if let step = status.step, !isOnThisScreen {
                 Button(step.title) { perform(step) }
                     .buttonStyle(.kit(.prominent))
                     .disabled(controller.isChecking(for: step))

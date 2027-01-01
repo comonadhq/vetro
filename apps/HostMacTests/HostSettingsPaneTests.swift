@@ -8,10 +8,12 @@ struct HostSettingsPaneTests {
     @Test(
         "The search keeps each pane and each function whose name holds the query [control:settings-pane-search]",
         arguments: [
-            ("", HostSettingsSearchResult.panes([.remoteAccess, .devices, .approvals, .general, .permissions])),
-            ("updat", .found(panes: [], functions: [.macAppUpdate, .updateChannel])),
+            ("", HostSettingsSearchResult.panes([
+                .remoteAccess, .devices, .ask, .approvals, .general, .permissions
+            ])),
+            ("updat", .found(panes: [], functions: [.macAppUpdate, .updateChannel, .askAdvanced])),
             ("perm", .found(panes: [.permissions], functions: [])),
-            ("approva", .found(panes: [.approvals], functions: [])),
+            ("approva", .found(panes: [.approvals], functions: [.askApproval])),
             ("App Management", .found(panes: [], functions: [.appManagement])),
             ("zzz", .noMatch("No Results for “zzz”"))
         ] as [(String, HostSettingsSearchResult)]

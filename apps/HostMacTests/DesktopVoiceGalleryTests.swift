@@ -203,32 +203,18 @@ struct DesktopVoiceGalleryTests {
         return try await waitForVisibleText(words, in: hosted)
     }
 
-    @Test("The voice page starts with four choices, and Advanced holds each other one [control:desktop-voice-choices]")
+    @Test("The microphone page has two choices, and Advanced holds the rest [control:desktop-voice-choices]")
     func voicePage() async throws {
         let mac = try suite.makeMac()
         mac.turnAsk(true)
         let options = mac.ask.services.preferences
         await options.speech.language.check(options.locale)
-        let advanced = [
-            "Speech engine", "Whisper Base", "Listen", "Preview requests after dictation",
-            "Use names in the front window", "Reduce echo with voice processing", "Voice of the answers", "Speed",
-            "Speech corrections", "Speaker verification", "Phrase calibration"
-        ]
-        for isOpen in [false, true] {
-            let size = CGSize(width: 535, height: isOpen ? 1180 : 760)
-            let page = Form { DesktopVoiceRows(mac: mac, options: options, showsAdvanced: isOpen) }.formStyle(.grouped)
-            let words = ["Microphone", "Language", "Key", "Speak answers", "Lock your iPhone", "Advanced"]
-            let text = try await read(
-                page,
-                named: isOpen ? "page-advanced" : "page",
-                size: size,
-                expecting: words + (isOpen ? advanced : [])
-            )
-            #expect(text.showsAll, "\(text)")
-            guard !isOpen else { continue }
-            for hidden in ["Whisper Base", "Preview requests", "Reduce echo", "Phrase calibration"] {
-                #expect(text.lacks(hidden), "\(hidden)")
-            }
+        let page = AskMicrophoneSheet(mac: mac, options: options)
+        let words = ["Microphone", "Language", "is ready", "Lock your iPhone", "Open Sound Settings", "Done"]
+        let text = try await read(page, named: "page", size: CGSize(width: 560, height: 520), expecting: words)
+        #expect(text.showsAll, "\(text)")
+        for hidden in ["Whisper Base", "Preview Requests", "Reduce Echo", "Corrections", "Speak Answers"] {
+            #expect(text.lacks(hidden), "\(hidden)")
         }
         #expect(!mac.ask.services.isListening)
     }

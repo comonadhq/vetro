@@ -30,6 +30,7 @@ final class DesktopAsk {
             explanation = nil
             stopSpeaking()
             picture.clear()
+            if phase == .idle { mode = .review }
             if !isBusy || hasResult { commands.clear() }
             talk.changedAt = .now
             if case let .show(control, _) = phase { talk.conversation.finish(.locate(control.name)) }
@@ -184,7 +185,6 @@ final class DesktopAsk {
         feedback = nil
         words = text
         if isOutOfScope(text, in: front.app.bundleID.value) { return stopOutsideSkill() }
-        let began = ContinuousClock.now
         let next = Request(front, words: text)
         request = next
         phase = .looking
@@ -199,7 +199,6 @@ final class DesktopAsk {
         await route(next, on: mac)
         guard request === next || request == nil else { return }
         keepsSkillLimits()
-        if request === next { mac.ask.services.preferences.record(began.duration(to: .now)) }
         await proceed(on: mac)
     }
 
@@ -281,9 +280,10 @@ final class DesktopAsk {
         talk.pendingUndoCommit = false
         talk.isUndoing = false
         if let retrying, end == .nothingFound { words = retrying }
-        let pendingMenu = currentMode == .review && !remaining.isEmpty && explicitMenuName != nil
+        let missedMenu = (currentMode == .review || currentMode == .show) && explicitMenuName != nil
         let hasContext = request?.look != nil || currentMode == .menus || currentMode == .plan
-        canEdit = (hasContext || retrying != nil || pendingMenu)
+            || currentMode == .review && DestinationGoal(words) != nil
+        canEdit = (hasContext || retrying != nil || missedMenu)
             && currentMode != .explore
             && [.nothingFound, .unclear, .modelRefused, .modelNotReady, .otherLanguage].contains(end)
         revealTitle = canLookFurther ? request?.look?.revealButton?.name : nil
@@ -358,7 +358,8 @@ extension DesktopAsk {
             await readControls(next, on: mac)
             return
         }
-        if currentMode == .read || (currentMode == .review && isReadingRequest(next.words)) {
+        let isFreeRequest = currentMode == .review || onlyPoints(next, on: mac)
+        if currentMode == .read || (isFreeRequest && isReadingRequest(next.words)) {
             currentMode = .read
             phase = .readConsent
             return
@@ -366,11 +367,11 @@ extension DesktopAsk {
         if currentMode == .review, await checkNamedFileRequest(next, on: mac) {
             return
         }
-        if currentMode == .review, WindowAnswer.recognizes(next.words) {
+        if isFreeRequest, WindowAnswer.recognizes(next.words) {
             currentMode = .explore
         }
-        if currentMode == .menus || (currentMode == .review && explicitMenuName != nil) {
-            await searchMenus(next, on: mac, direct: currentMode == .review)
+        if currentMode == .menus || (isFreeRequest && explicitMenuName != nil) {
+            await searchMenus(next, on: mac, direct: currentMode != .menus)
             return
         }
         guard currentMode == .review else { return await readControls(next, on: mac) }

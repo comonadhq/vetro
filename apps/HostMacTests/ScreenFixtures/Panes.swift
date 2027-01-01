@@ -9,6 +9,8 @@ import Testing
 enum PaneFixture: View {
     case general
     case devices
+    case ask
+    case askOff
     case approvals
     case approvalsAlertsOn
     case approvalsWaiting
@@ -28,6 +30,7 @@ enum PaneFixture: View {
         switch self {
         case .general: .general
         case .devices: .devices
+        case .ask, .askOff: .ask
         case .approvals, .approvalsAlertsOn, .approvalsWaiting, .approvalsAgentOn, .approvalsAgentPaused,
              .approvalsAgentUnreadable: .approvals
         case .permissions, .permissionsSomeApps, .permissionsScreenRefused, .permissionsShortcutWarning: .permissions
@@ -44,8 +47,8 @@ enum PaneFixture: View {
     @MainActor
     fileprivate func makeHost() throws -> HostSessionController {
         switch self {
-        case .general:
-            return makeRemoteSetupHost(hostTailnet: nil)
+        case .general, .ask, .askOff:
+            return Self.host(withAsk: self == .general ? nil : self == .ask)
         case .approvals, .approvalsAlertsOn:
             return Self.hostWithAlerts(isOn: self == .approvalsAlertsOn)
         case .devices:
@@ -103,6 +106,15 @@ enum PaneFixture: View {
             host.recheckGestureShortcuts()
             return host
         }
+    }
+
+    @MainActor
+    private static func host(withAsk isOn: Bool?) -> HostSessionController {
+        let host = makeRemoteSetupHost(hostTailnet: nil)
+        guard let isOn else { return host }
+        host.accessibilityPermission = .allowed
+        host.turnAsk(isOn)
+        return host
     }
 
     @MainActor
@@ -196,5 +208,37 @@ struct AgentHookSheetFixture: View {
         if let change {
             AgentHookSheet(controller: host, change: change)
         }
+    }
+}
+
+enum AskSheetFixture: View {
+    case microphone, skippedApps, advanced(AskAdvancedSheet.Page)
+
+    var body: some View {
+        let host = makeRemoteSetupHost(hostTailnet: nil)
+        let options = host.ask.services.preferences
+        switch self {
+        case .microphone:
+            AskMicrophoneSheet(mac: host.withAsk(), options: options)
+        case .skippedApps:
+            AskSkippedAppsSheet(mac: host.withAsk(), options: options.skippingForScreens())
+        case let .advanced(page):
+            AskAdvancedSheet(mac: host.withAsk(), options: options, page: page)
+        }
+    }
+}
+
+private extension HostSessionController {
+    func withAsk() -> HostSessionController {
+        turnAsk(true)
+        return self
+    }
+}
+
+private extension DesktopPreferences {
+    func skippingForScreens() -> DesktopPreferences {
+        blocked = ["com.example.bank": "Bank"]
+        guided = ["com.example.letter": "Letter"]
+        return self
     }
 }

@@ -105,7 +105,7 @@ extension WorkspaceStore {
              .biometricReconfirm, .approvalRequest, .approvalEnded:
             await applyMacAccessControl(message, token: token)
         case .menuSearchAnswer, .menuRunResult, .windows, .clipboard, .touch, .device, .pong,
-             .jobState, .jobSign, .jobAnswerResult, .askState, .macPrompt, .leaveField:
+             .jobState, .jobSign, .jobAnswerResult, .askState, .askReadiness, .macPrompt, .leaveField:
             await applyToolControl(message)
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,

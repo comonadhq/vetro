@@ -94,6 +94,11 @@ extension DesktopAsk {
     }
 
     private func offerRestore(from front: FrontApp, on mac: HostSessionController) {
+        guard !mac.ask.services.assistant.showOnly else {
+            finish(.nothingFound)
+            talk.notice = .missed(DesktopPreferences.noWayBack)
+            return
+        }
         guard let move = talk.lastMove, refusal(for: front, on: mac, until: .now + .seconds(1)) == nil else {
             finish(.nothingFound)
             talk.notice = .missed("That window cannot go back. Move it yourself.")

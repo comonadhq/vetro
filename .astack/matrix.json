@@ -735,7 +735,13 @@
     "apps/HostMacTests/DesktopAskGalleryTests.swift",
     "apps/HostMacTests/DesktopVoiceGalleryTests.swift",
     "apps/HostMacTests/DesktopFilingTests.swift",
-    "apps/HostMacTests/SpokenExamplesTests.swift"
+    "apps/HostMacTests/SpokenExamplesTests.swift",
+    "Tests/CoreProtocolTests/AskReadinessProtocolTests.swift",
+    "apps/HostMacTests/HostAskReadinessTests.swift",
+    "apps/ClientAppleTests/AskReadinessTests.swift",
+    "apps/HostMacTests/AskPaneTests.swift",
+    "apps/HostMacTests/DesktopOneFieldTests.swift",
+    "apps/HostMacTests/HostKitContrastTests.swift"
   ],
   "links": [
     {
@@ -1395,7 +1401,9 @@
         "brand-system-colors",
         "brand-launch-color",
         "site-brand-tokens",
-        "site-app-tokens"
+        "site-app-tokens",
+        "host-palette-only",
+        "host-sheet-canvas"
       ]
     },
     {
@@ -5279,7 +5287,9 @@
       "controls": [
         "ask-wire",
         "ask-limits",
-        "ask-direction"
+        "ask-direction",
+        "ask-readiness-bytes",
+        "ask-readiness-direction"
       ]
     },
     {
@@ -5427,7 +5437,15 @@
     {
       "criterion": "ASK-8",
       "controls": [
-        "host-ask-off"
+        "host-ask-off",
+        "host-ask-readiness",
+        "host-ask-readiness-newest",
+        "host-ask-readiness-older",
+        "client-ask-off",
+        "client-ask-off-next-mac",
+        "client-ask-off-row",
+        "client-ask-off-check",
+        "client-ask-off-plan"
       ]
     },
     {
@@ -7516,7 +7534,8 @@
         "desktop-undo-show",
         "desktop-undo-mode",
         "desktop-undo-refused",
-        "desktop-undo-waits"
+        "desktop-undo-waits",
+        "desktop-undo-point"
       ]
     },
     {
@@ -7556,6 +7575,66 @@
         "voice-examples-limit",
         "voice-examples-work",
         "voice-examples-none"
+      ]
+    },
+    {
+      "criterion": "MACHOME-7",
+      "controls": [
+        "ask-pane-rows",
+        "ask-pane-next-step",
+        "ask-pane-skipped-line",
+        "ask-advanced-pages",
+        "ask-shortcut-line",
+        "ask-skipped-scroll"
+      ]
+    },
+    {
+      "criterion": "MACHOME-8",
+      "controls": [
+        "ask-search-old-names"
+      ]
+    },
+    {
+      "criterion": "MACHOME-9",
+      "controls": [
+        "ask-settings-fixed",
+        "ask-model-room",
+        "ask-model-warm-up",
+        "ask-settings-unread"
+      ]
+    },
+    {
+      "criterion": "TALK-20",
+      "controls": [
+        "ask-one-promise",
+        "ask-promise-shown"
+      ]
+    },
+    {
+      "criterion": "ASK-13",
+      "controls": [
+        "ask-words-choose",
+        "ask-words-never-press",
+        "ask-one-field",
+        "ask-examples"
+      ]
+    },
+    {
+      "criterion": "ASK-14",
+      "controls": [
+        "ask-verbs",
+        "ask-verbs-guard",
+        "ask-read-each-time",
+        "ask-verbs-plan",
+        "ask-verbs-menu"
+      ]
+    },
+    {
+      "criterion": "MACHOME-10",
+      "controls": [
+        "permissions-optional",
+        "unlock-second-card",
+        "status-steps-once"
       ]
     }
   ],

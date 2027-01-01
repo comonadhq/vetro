@@ -89,7 +89,7 @@ struct AskComposer: View {
                 )
             }
         } else {
-            KitFooter(text: "\(store.macDisplayName) takes no requests now.")
+            KitFooter(text: store.askOffLine ?? "\(store.macDisplayName) takes no requests now.")
         }
     }
 

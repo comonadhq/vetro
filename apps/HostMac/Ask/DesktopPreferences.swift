@@ -23,7 +23,7 @@ final class DesktopPreferences {
         var promise: String {
             switch self {
             case .every: "You approve each step."
-            case .destructive: "Vetro asks before destructive steps."
+            case .destructive: "Steps that you can take back run at once. Vetro asks before the others."
             }
         }
     }
@@ -43,6 +43,8 @@ final class DesktopPreferences {
         }
     }
 
+    static let onlyPointTitle = "Only Point, Never Press"
+    static let noWayBack = "\(onlyPointTitle) is on, so Vetro takes nothing back."
     private let defaults: UserDefaults?
     private static let prefix = "uk.co.comonad.vetro.host.desktop."
     var language: String { didSet { save(language, "language") } }
@@ -57,7 +59,6 @@ final class DesktopPreferences {
     var approval: Approval { didSet { save(approval.rawValue, "approval") } }
     var pointer: Pointer { didSet { save(pointer.rawValue, "pointer") } }
     var tint: Tint { didSet { save(tint.rawValue, "tint") } }
-    var thickness: Double { didSet { save(thickness, "thickness") } }
     var pointing: Bool { didSet { save(pointing, "pointing") } }
     enum IdleBar: String, CaseIterable { case open, fold, hide }
     var idleBar: IdleBar { didSet { save(idleBar.rawValue, "idleBar") } }
@@ -71,14 +72,6 @@ final class DesktopPreferences {
     let speech: DesktopSpeech
     let activity: DesktopActivity
     @ObservationIgnored var microphones: DesktopMicrophones
-    var recordTimings: Bool {
-        didSet {
-            save(recordTimings, "timings")
-            if !recordTimings { timings = [] }
-        }
-    }
-
-    private(set) var timings: [Int] = []
     var advanced: Bool { didSet { save(advanced, "advanced") } }
     var locale: Locale { language.isEmpty ? .current : Locale(identifier: language) }
 
@@ -102,7 +95,6 @@ final class DesktopPreferences {
         speed = min(1.5, max(0.6, defaults?.object(forKey: base + "speed") as? Double ?? 1))
         pointer = Pointer(rawValue: key("pointer")) ?? .outline
         tint = Tint(rawValue: key("tint")) ?? .blue
-        thickness = min(6, max(2, defaults?.object(forKey: base + "thickness") as? Double ?? 3))
         pointing = defaults?.bool(forKey: base + "pointing") ?? false
         glide = defaults?.object(forKey: base + "glide") as? Bool ?? true
         guided = defaults?.dictionary(forKey: base + "guided") as? [String: String] ?? [:]
@@ -114,22 +106,8 @@ final class DesktopPreferences {
         previewSpeech = defaults?.bool(forKey: base + "previewSpeech") ?? false
         speakReplies = defaults?.bool(forKey: base + "speakReplies") ?? false
         continuePlan = defaults?.bool(forKey: base + "continue") ?? false
-        recordTimings = defaults?.bool(forKey: base + "timings") ?? false
         advanced = defaults?.bool(forKey: base + "advanced") ?? false
     }
-
-    func record(_ duration: Duration) {
-        guard recordTimings, duration >= .zero, duration < .seconds(120) else { return }
-        timings = Array(timings.suffix(19)) + [Int((duration / .milliseconds(1)).rounded())]
-    }
-
-    var median: Int? {
-        guard !timings.isEmpty else { return nil }
-        let values = timings.sorted()
-        return (values[(values.count - 1) / 2] + values[values.count / 2]) / 2
-    }
-
-    func clearTimings() { timings = [] }
 
     private func save(_ value: Any, _ name: String) { defaults?.set(value, forKey: Self.prefix + name) }
 

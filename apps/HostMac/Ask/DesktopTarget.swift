@@ -79,7 +79,7 @@ extension DesktopTarget.Block {
         case .sharingStopped: .settings(.sharing)
         case .screenAccess: .access(.screenRecording)
         case .accessibility, .oneApp: .access(.accessibility)
-        case .excluded: .appAccess
+        case .excluded: .skippedApps
         }
     }
 }

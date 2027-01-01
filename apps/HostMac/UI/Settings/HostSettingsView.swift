@@ -45,6 +45,7 @@ struct HostSettingsView: View {
                         controller: controller,
                         lifecycleStore: lifecycleStore,
                         stepsOnThisScreen: route.pane.connectSteps,
+                        explainsStepsHere: route.pane.explainsConnectSteps,
                         openRoute: { route = $0 }
                     )
                     .padding(.horizontal, 8)
@@ -112,6 +113,8 @@ struct HostSettingsView: View {
             RemoteAccessPane(controller: controller)
         case .devices:
             DevicesPane(controller: controller) { route.isPairDevicePresented = true }
+        case .ask:
+            AskPane(controller: controller)
         case .approvals:
             ApprovalsPane(controller: controller)
         case .general:

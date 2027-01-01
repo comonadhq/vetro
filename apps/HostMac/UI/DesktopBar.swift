@@ -32,8 +32,8 @@ final class DesktopBar {
         }
     }
 
-    enum Page: Int, Identifiable {
-        case voice = 0, appAccess = 2
+    enum Page: Identifiable {
+        case microphone, skippedApps
 
         var id: Self { self }
     }
@@ -132,10 +132,10 @@ struct DesktopCommandBar: View {
             if canType {
                 if !desktop.isListening {
                     Button { bar.options.toggle() } label: {
-                        Image(systemName: "slider.horizontal.3").frame(width: 24, height: 30)
+                        Image(systemName: "lightbulb").frame(width: 24, height: 30)
                     }
-                    .buttonStyle(.plain).help("Examples & Modes")
-                    .accessibilityLabel("Examples & Modes")
+                    .buttonStyle(.plain).help("Examples")
+                    .accessibilityLabel("Examples")
                     .accessibilityIdentifier("desktopAsk.options")
                 }
                 editor
@@ -249,7 +249,7 @@ struct DesktopCommandBar: View {
         } else {
             ZStack(alignment: .leading) {
                 if showsLiveLine { DesktopLiveLine(mac: mac, desktop: desktop).allowsHitTesting(false) }
-                TextField(showsLiveLine ? "" : prompt, text: $desktop.words)
+                TextField(showsLiveLine ? "" : "Ask Vetro to do something…", text: $desktop.words)
                     .textFieldStyle(.plain).font(.system(size: 15))
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(.rect)
@@ -265,17 +265,6 @@ struct DesktopCommandBar: View {
     private var showsLiveLine: Bool { desktop.talk.isOn && desktop.words.isEmpty }
 
     private var canRun: Bool { desktop.canStart }
-
-    private var prompt: String {
-        switch desktop.mode {
-        case .plan: "Describe a goal or name an app…"
-        case .review: "Ask Vetro to do something…"
-        case .show: "Show me a control…"
-        case .menus: "Find a menu command…"
-        case .explore: "Ask about this window…"
-        case .read: "Search visible text or ask for a total…"
-        }
-    }
 
     private var start: some View {
         Button(action: run) {

@@ -11,8 +11,7 @@ struct DesktopApprovalRow: View {
         KitRow(
             glyph: KitRowGlyph(systemImage: "hand.raised", tint: .blue),
             title: "Ask for Approval",
-            subtitle: options.approval == .every ? "Nothing runs on this Mac before you approve it."
-                : "Known steps that you can take back run at once. Files, web pages and other controls still ask."
+            subtitle: options.approval.promise
         ) {
             Picker("Ask for Approval", selection: Binding(
                 get: { options.approval },

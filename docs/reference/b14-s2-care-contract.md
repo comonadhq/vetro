@@ -57,7 +57,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 - Both care requests and cancels use the care queue with generation checks. Repeated `closeCareSheet` calls leave a pending queued cancel intact (`apps/ClientApple/State/WorkspaceStore+Outbound.swift`).
 - `RemoveAppSheetView` lists apps with denial reasons and previews one bundle with the kept-data notice (`apps/ClientApple/UI/Care/RemoveAppSheetView.swift`).
 - It shows partial-size causes and send errors beside the preview, and sends confirm or cancel with that preview ID.
-- `PermissionsPane` adds an optional `App Management` row with an `Open Privacy & Security` button (`apps/HostMac/UI/Settings/PermissionsPane.swift`). `README.md`, `SECURITY.md`, and `apps/website/src/lib/guides.ts` name App Management.
+- `PermissionsPane` has an `App Management` row below Optional, with an `Open Settings` button (`apps/HostMac/UI/Settings/PermissionsPane.swift`). `README.md`, `SECURITY.md`, and `apps/website/src/lib/guides.ts` name App Management.
 
 ## Acceptance criteria
 

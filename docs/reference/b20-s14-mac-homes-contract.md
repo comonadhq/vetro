@@ -8,9 +8,10 @@ This document gives the one place of each function in Vetro for Mac, and the rul
 |---|---|
 | Remote Access | Sharing, View-Only, Stay Awake for Your Phone, Remote Address, Tailscale Account, Mac Name, Allow Other People, Cloudflare Tunnel, Quick Tunnel |
 | Devices | Pair Device, Paired Devices |
-| Approvals | Ask on Your Phone, Alert My Phone (only in a build with alerts), Find a Step on the Screen, Commands of Claude Code |
+| Ask | Ask Vetro, Ask for Approval, Microphone and Language, Shortcut, Apps That Ask Skips, Advanced |
+| Approvals | Ask on Your Phone, Alert My Phone (only in a build with alerts), Unlock With iPhone, Commands of Claude Code |
 | General | Updates, Update Channel, Start With the Mac, Black Screens in a Session, When a Session Ends, Open-Source Licenses |
-| Permissions | Screen & System Audio Recording, Accessibility, Local Network, Microphone, App Management, Full Disk Access, Unlock With iPhone, Gesture Shortcuts |
+| Permissions | Screen & System Audio Recording, Accessibility, Local Network, Microphone, App Management, Full Disk Access, Gesture Shortcuts |
 
 - `HostFunction` holds the pane, the name, the sentence and the search words of each function (`apps/HostMac/UI/Settings/HostFunction.swift`).
 - `Black Screens in a Session` shows only with its key (`docs/reference/b22-s4-black-screens-contract.md`). Without the key, the search does not find it.
@@ -35,7 +36,36 @@ Add a function in three steps:
 
 - The field of the Settings window finds panes by title, and functions by name and by search words.
 - A function shows its pane as the second line. A click opens the pane, scrolls to the row, marks it for one second and moves VoiceOver to it.
+- A function with exactly the typed name comes first.
 - `HostSettingsRoute` holds the pane, the row to show and the Pair Device sheet. A click on a pane shows no row.
+
+## Ask
+
+- The pane has five rows and, below them, the row Advanced. While Ask is off, the rows stay in view and wait. Only the switch and Advanced work.
+- The switch opens the page with the nine facts first. It turns Ask on only after Turn On (ADR 0022).
+- The first row gives one next step: Set Up with no Accessibility, or Stop while a request of a phone is open.
+- Microphone and Language and Apps That Ask Skips open a small page each. The Ask bar opens the same two pages.
+- Advanced has six pages: Understanding, Voice, Highlight, Local Tools, Skills and History. They use the rows and cards of the other panes.
+- Each setting has one row. The key and Pause and Type are one row, the speech engine has one picker, and the model and its update share one row.
+- Six old settings have a fixed value, and Vetro does not read an old choice of them:
+
+| Old setting | Fixed value |
+|---|---|
+| Suggestion Threshold | The standard value of the model |
+| Prepare the Model at Startup | When the Ask bar opens, on a Mac with 16 GB and free memory |
+| Pause and Type | On, together with the shortcut |
+| Line width | 3 points |
+| Measure response time | Off. The code is gone |
+| Test on This Mac | Gone. The download still runs its sample |
+
+- The search finds Ask by each old name of a setting, also by the name of an old one.
+
+## Approvals and Permissions
+
+- Unlock and Passwords is the second card of Approvals, because the person says yes there from the phone. ADRs 0013, 0017 and 0023 hold its rules, and only its place changed.
+- Fill Mac Password Prompts is always in view. It waits until Unlock With iPhone is on.
+- Permissions holds only what macOS asks for, and the check of the gesture shortcuts. App Management and Full Disk Access stand below Optional.
+- The status line in the sidebar gives its steps one time. On Permissions, it shows only its first line.
 
 ## Menu bar panel
 
@@ -71,6 +101,10 @@ Add a function in three steps:
 - Given each Pair Device link, then the sheet opens over Devices [criterion:MACHOME-4].
 - Given each error, then it has 2 sentences and 0 raw values, and the window has 0 internal words [criterion:MACHOME-5].
 - Given a row that cannot work now, then its 1 step helps in this state [criterion:MACHOME-6].
+- Given the pane Ask, then it has 5 rows and Advanced, and each other setting of Ask has 1 place below Advanced [criterion:MACHOME-7].
+- Given an old name of an Ask setting, then the search opens the row of its present place [criterion:MACHOME-8].
+- Given a saved value of a deleted setting, then the fixed value holds [criterion:MACHOME-9].
+- Given the setting Unlock With iPhone, then Approvals has its card, and Permissions has 0 rows about it [criterion:MACHOME-10].
 
 ## Controls
 
@@ -86,5 +120,9 @@ Add a function in three steps:
 | MACHOME-5 | `host-tunnel-causes`, `host-tunnel-address`, `host-tunnel-token`, `host-tunnel-command`, `host-tunnel-stop` | `apps/HostMacTests/HostErrorPlacementTests.swift` |
 | MACHOME-6 | `host-remote-next-step`, `host-signed-in-rows`, `host-device-names` | `apps/HostMacTests/HostRemoteSetupTests.swift` |
 | MACHOME-5 | `host-removal-error` | `apps/HostMacTests/HostPeerRemovalTests.swift` |
+| MACHOME-7 | `ask-pane-rows`, `ask-pane-next-step`, `ask-pane-skipped-line`, `ask-shortcut-line`, `ask-skipped-scroll`, `ask-advanced-pages` | `apps/HostMacTests/AskPaneTests.swift` |
+| MACHOME-8 | `ask-search-old-names` | `apps/HostMacTests/AskPaneTests.swift` |
+| MACHOME-9 | `ask-settings-fixed`, `ask-settings-unread`, `ask-model-room`, `ask-model-warm-up` | `apps/HostMacTests/AskPaneTests.swift` |
+| MACHOME-10 | `permissions-optional`, `unlock-second-card`, `status-steps-once` | `apps/HostMacTests/HostPermissionsPaneTests.swift` |
 
 `formal/MacAppPlaces.tla` holds the pane, the mark, the rows and the sheet.

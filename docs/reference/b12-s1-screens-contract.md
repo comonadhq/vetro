@@ -118,9 +118,14 @@ The references are input only. This document uses a neutral key for each referen
 | Host | `sign-in-approval` | M1 | The sign-in approval panel with a header glyph, a title, one line and 2 buttons. |
 | Host | `general` | M3 | The General pane with the update card, the channel picker and Start With the Mac. |
 | Host | `devices` | P2, M2 | The Devices pane with each paired Client and Revoke. |
+| Host | `ask`, `ask-off` | `UT-5` | The Ask pane with its five rows and Advanced, with Ask on and off. |
+| Host | `ask-sheet` | `UT-4` | The page with the nine facts before Turn On. |
+| Host | `ask-microphone`, `ask-skipped-apps` | `UT-5` | The two small pages of the Ask pane, which the Ask bar also opens. |
+| Host | `ask-advanced`, `ask-advanced-voice`, `ask-advanced-highlight`, `ask-advanced-tools`, `ask-advanced-skills`, `ask-advanced-history` | `UT-5`, `VI-14` | The six pages of Advanced, with the cards of the other panes. |
 | Host | `approvals-alerts-on` | `UT-1` | The Approvals pane with alerts on, which names the switch on the phone. |
 | Host | `biometric-reconfirm` | `TR-10` | The window that asks the owner to trust the Face ID or Touch ID of a phone. |
-| Host | `permissions` | M2 | The Permissions pane with the time of the last screen check and Check Now. |
+| Host | `approvals` | `UT-12` | The Approvals pane with Unlock and Passwords as its second card. |
+| Host | `permissions` | M2, `UT-12` | The Permissions pane with the time of the last screen check, Check Now and the two optional rows. |
 | Host | `permissions-screen-refused` | M2 | The same pane after macOS got no Allow, with Ask Again. |
 | Host | `permissions-some-apps` | M2 | The same pane when macOS lets Vetro control only some apps. |
 | Host | `setup` | S5 | The setup window with its rail of 3 steps, at the request for the screen. |
@@ -223,13 +228,13 @@ The references are input only. This document uses a neutral key for each referen
 ## Acceptance criteria
 
 - Each text token on each of its surfaces has a contrast ratio of 4.5:1 or more in light and in dark. A text token set to its card color fails [criterion:KIT-1].
-- The Client, the Host and the website have each color of the table in `docs/brand.md`, and no app has a second copy. The accent color and the launch color come from the same table [criterion:KIT-2].
+- The Client, the Host and the website have each color of the table in `docs/brand.md`, and no app has a second copy. The accent color and the launch color come from the same table. No text of the Host has a system color, and each of its sheets stands on the canvas [criterion:KIT-2].
 - A step shows 01, 02, 03 and says "Step 2 of 3". A done step shows a check mark and says "done". The edge light has the 3 colors of the brand, and it is plain with no glass. Nothing moves with Reduce Motion [criterion:KIT-3].
 - Copper is on each button that lets the Mac act or gives a right, and on no button that only goes to the next page. "Confirm on Mac" is Cobalt, because it gives no right to act [criterion:KIT-4].
 - Both apps give the 3 ways in the same order, with the same names, lines and symbols. Each address belongs to 1 way [criterion:WAY-1].
 - In the drawing, the Mac is at the left of the phone. Only the Wi-Fi house holds the phone. Only a broken way has a gap [criterion:WAY-2].
 - The connecting page draws the way that the Client dials. On cellular, it never draws Wi-Fi for a Mac with a different way [criterion:WAY-3].
-- An empty search lists Remote Access, Devices, General and Permissions in that order. "updat" finds the two update functions. "zzz" finds nothing and shows one empty line [criterion:PANES-1].
+- An empty search lists Remote Access, Devices, Ask, Approvals, General and Permissions in that order. "updat" finds the two update functions first, then Advanced of Ask. "zzz" finds nothing and shows one empty line [criterion:PANES-1].
 - 0 keys share a keycode outside the paired modifiers, and the 4 arrows send 0x7B to 0x7E [criterion:KEYS-1].
 - A QR detector reads the same pairing URI from the rendered tile with the mark, in light and in dark. A blank tile decodes to nothing [criterion:QR-1].
 - Settings has 3 groups with a title, and it shows a row only when the row can do something. Each page has a row or a page that leads to it. About holds 0 web addresses [criterion:SETTINGS-1].
@@ -245,6 +250,8 @@ The references are input only. This document uses a neutral key for each referen
 | KIT-2 | `brand-tokens` | `apps/SharedTests/BrandTokensTests.swift` | "Each color of the app is the color of the brand table, and no row is missing" |
 | KIT-2 | `brand-system-colors` | `apps/SharedTests/BrandTokensTests.swift` | "The system draws its own menus and buttons in the Cobalt of Vetro" |
 | KIT-2 | `brand-launch-color` | `apps/SharedTests/BrandTokensTests.swift` | "The first moment of the app has the color of its first page" |
+| KIT-2 | `host-palette-only` | `apps/HostMacTests/HostKitContrastTests.swift` | "Each text of the Mac app takes its color from the palette" |
+| KIT-2 | `host-sheet-canvas` | `apps/HostMacTests/HostKitContrastTests.swift` | "Each sheet of the Mac app stands on the canvas of the app" |
 | KIT-2 | `site-brand-tokens` | `apps/website/src/lib/brand-tokens.test.ts` | "the website has the colors of the brand table in light and in both dark blocks" |
 | KIT-2 | `site-app-tokens` | `apps/website/src/lib/brand-tokens.test.ts` | "the shared palette of the apps has the colors of the brand table" |
 | KIT-3 | `kit-step-place` | `apps/SharedTests/KitPartsTests.swift` | "A step has a number of two digits and says its place and its end" |

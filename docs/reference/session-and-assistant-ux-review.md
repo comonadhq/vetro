@@ -1,5 +1,7 @@
 # Vetro interface review, 28 December 2026
 
+This review describes the build of 28 December 2026. Some names changed after it. `ask-contract.md` and `b20-s14-mac-homes-contract.md` hold the present names and places.
+
 ## What to ship first
 
 A person who opens Vetro needs to know which Mac and display they control, what a request will change and how to stop it. Keep those answers visible during a session. The first successful use of Ask should be to find a control in a familiar app. A person can then try an action with a separate approval.

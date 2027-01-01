@@ -18,6 +18,7 @@ extension HostSessionController {
             ask.services.link.disconnect()
             interruptAsk(.turnedOff)
         }
+        tellThePhoneIfAskIsOn()
     }
 
     func chooseAskProvider(_ provider: AskProvider) {

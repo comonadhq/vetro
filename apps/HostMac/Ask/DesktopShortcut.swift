@@ -27,7 +27,6 @@ final class DesktopShortcut {
     typealias Register = @MainActor (Key, @escaping @MainActor () -> Void) -> Bool
     private let register: Register
     private let registerTyping: Register
-    private(set) var typingEnabled: Bool
     private(set) var typingUnavailable = false
     private var typingKey = Key.off
     private let registerApproval: Register
@@ -43,25 +42,36 @@ final class DesktopShortcut {
     init(
         defaults: UserDefaults?,
         register: @escaping Register = SystemAskKey.main.register,
-        registerTyping: @escaping Register = SystemAskKey.typing.register,
+        registerTyping: Register? = nil,
         registerApproval: @escaping Register = SystemAskKey.approval.register,
         registerUndo: Register? = nil,
         registerWatch: Register? = nil
     ) {
         self.defaults = defaults
         self.register = register
-        self.registerTyping = registerTyping
+        let fallbackTyping: Register = defaults == nil ? { @MainActor _, _ in true } : SystemAskKey.typing.register
+        self.registerTyping = registerTyping ?? fallbackTyping
         self.registerApproval = registerApproval
         let fallbackUndo: Register = defaults == nil ? { @MainActor _, _ in true } : SystemAskKey.undo.register
         self.registerUndo = registerUndo ?? fallbackUndo
         let fallbackWatch: Register = defaults == nil ? { @MainActor _, _ in true } : SystemAskKey.watch.register
         self.registerWatch = registerWatch ?? fallbackWatch
-        typingEnabled = defaults?.bool(forKey: Self.preference + ".typing") ?? false
         let saved = defaults?.string(forKey: Self.preference).flatMap(Key.init) ?? .off
         selection = Key.choices.contains(saved) ? saved : .off
     }
 
     var needsChoice: Bool { selection == .off || unavailable }
+    func line(for listening: DesktopPreferences.Listening) -> String {
+        if unavailable { return "Another app uses this key. Choose another." }
+        if selection == .off { return "Choose a key that opens Ask from any app." }
+        let use = switch listening {
+        case .conversation: "Press it in any app to talk, and again to stop."
+        case .hold: "Hold it in any app to talk, and let go to finish."
+        case .tap, .pause, .wake, .continuous: "Opens Ask from any app. Press it again during a request to stop."
+        }
+        return typingUnavailable ? use : use + " Add Option to pause a review and type."
+    }
+
     var otherKey: Key { selection == .space ? .letter : .space }
     var offer: String {
         unavailable
@@ -102,18 +112,12 @@ final class DesktopShortcut {
         update(on: mac)
     }
 
-    func enableTyping(_ enabled: Bool, on mac: HostSessionController) {
-        typingEnabled = enabled
-        defaults?.set(enabled, forKey: Self.preference + ".typing")
-        updateTyping(on: mac)
-    }
-
     private func updateTyping(on mac: HostSessionController) {
-        let key = typingEnabled && mac.ask.isOn && mac.activeSessionID == nil ? active : .off
+        let key = mac.ask.isOn && mac.activeSessionID == nil ? active : .off
         typingUnavailable = false
         guard key != typingKey else { return }
         let success = registerTyping(key) { [weak self, weak mac] in
-            guard let self, let mac, self.typingKey == key, key != .off, self.typingEnabled,
+            guard let self, let mac, self.typingKey == key, key != .off,
                   mac.ask.isOn, mac.activeSessionID == nil, mac.currentInputBlock == nil,
                   !mac.ask.services.link.isPending else { return }
             let desktop = mac.ask.services.desktop

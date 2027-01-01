@@ -48,18 +48,7 @@ struct CommandsSheetView: View {
         KitSheet(title: "Commands", verbatimSubtitle: appName, onClose: store.closeMenuSearch) {
             KitScrollPage {
                 if word.isEmpty, store.negotiatedProtocolFeatures?.contains(.ask) == true {
-                    KitCard {
-                        KitRow(
-                            glyph: KitRowGlyph(systemImage: "sparkle.magnifyingglass", tint: .purple),
-                            title: "Ask Vetro",
-                            subtitle: store.canAsk ? "Say or type what you want on this Mac."
-                                : store.inputBlockReason.map(store.nextStep(for:)) ?? "Control is unavailable.",
-                            action: { editor = .ask },
-                            trailing: { KitChevron() }
-                        )
-                        .disabled(!store.canAsk)
-                        .accessibilityIdentifier("commands.composeAsk")
-                    }
+                    KitCard { askRow }
                 } else if !word.isEmpty, store.canAsk {
                     askCard
                 }
@@ -102,6 +91,32 @@ struct CommandsSheetView: View {
         }
         .onAppear { isFieldFocused = true }
         .onChange(of: store.canUseMenuCommands) { store.searchMenus() }
+    }
+
+    @ViewBuilder private var askRow: some View {
+        let glyph = KitRowGlyph(systemImage: "sparkle.magnifyingglass", tint: .purple)
+        if let line = store.askOffLine {
+            KitRow(glyph: glyph, title: "Ask Vetro", subtitle: line)
+                .environment(\.isKitRowDimmed, true)
+                .accessibilityRepresentation {
+                    Button {} label: {
+                        Text(verbatim: "\(String(localized: "Ask Vetro")), \(String(localized: line))")
+                    }
+                    .disabled(true)
+                    .accessibilityIdentifier("commands.composeAsk")
+                }
+        } else {
+            KitRow(
+                glyph: glyph,
+                title: "Ask Vetro",
+                subtitle: store.canAsk ? "Say or type what you want on this Mac."
+                    : store.inputBlockReason.map(store.nextStep(for:)) ?? "Control is unavailable.",
+                action: { editor = .ask },
+                trailing: { KitChevron() }
+            )
+            .disabled(!store.canAsk)
+            .accessibilityIdentifier("commands.composeAsk")
+        }
     }
 
     private var askCard: some View {

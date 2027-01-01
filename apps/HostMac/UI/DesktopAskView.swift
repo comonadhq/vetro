@@ -77,7 +77,10 @@ struct DesktopAskView: View {
         .onChange(of: bar.focus) { if !desktop.isBusy { editing = true } }
         .onExitCommand { escape() }
         .sheet(item: Bindable(bar).page) { page in
-            DesktopPreferencesView(mac: mac, options: mac.ask.services.preferences, tab: page.rawValue)
+            switch page {
+            case .microphone: AskMicrophoneSheet(mac: mac, options: mac.ask.services.preferences)
+            case .skippedApps: AskSkippedAppsSheet(mac: mac, options: mac.ask.services.preferences)
+            }
         }
         .modifier(DesktopVoiceSafetyModifier(mac: mac, desktop: desktop, panel: panel))
         .onChange(of: desktop.phase, initial: true) { _, phase in
@@ -102,12 +105,6 @@ struct DesktopAskView: View {
             guard let idleAction, await (try? Task.sleep(for: .seconds(30))) != nil,
                   self.idleAction == idleAction else { return }
             if idleAction.option == .fold { panel.fold() } else { panel.close() }
-        }
-        .onChange(of: desktop.mode) {
-            desktop.draft.cancel()
-        }
-        .onChange(of: mac.ask.services.assistant.showOnly, initial: true) {
-            if mac.ask.services.assistant.showOnly { desktop.mode = .show }
         }
         .onChange(of: mac.ask.services.assistant.provider) {
             if desktop.mode == .plan {
@@ -256,7 +253,7 @@ private extension DesktopAskView {
         switch desktop.phase {
         case .idle:
             if showsRequest {
-                DesktopRequestView(mac: mac, desktop: desktop, hasTarget: frontPID != nil)
+                DesktopRequestView(mac: mac, desktop: desktop)
             }
         case let .tool(preview):
             DesktopToolReview(mac: mac, preview: preview)
@@ -288,8 +285,10 @@ private extension DesktopAskView {
             if desktop.replacement != nil {
                 DesktopReplacementView(mac: mac, desktop: desktop, work: $work)
             } else {
-                Text("Vetro will look again when you resume. You still choose which steps to approve.")
-                    .foregroundStyle(palette.textSecondary.color)
+                Text(
+                    "Vetro looks at the window again when you resume. \(mac.ask.services.preferences.approval.promise)"
+                )
+                .foregroundStyle(palette.textSecondary.color)
                 HStack {
                     Button("Resume") { go { await desktop.resume(on: mac) } }
                         .buttonStyle(.kit(.prominent))
@@ -410,7 +409,7 @@ private extension DesktopAskView {
             let noPlan = desktop.currentMode == .plan && end == .unclear
             if desktop.talk.notice == nil {
                 Text(
-                    noPlan ? "No clear plan. Try a smaller goal or choose Review & Act."
+                    noPlan ? "No clear plan. Try a smaller goal, or name one step."
                         : desktop.feedback?.message ?? end.desktopMessage
                 )
                 .font(.callout)
@@ -439,15 +438,14 @@ private extension DesktopAskView {
                 HStack {
                     Button("Edit Request") { desktop.edit(on: mac) }
                         .buttonStyle(.kit(desktop.pageOffer == nil ? .prominent : .standard))
-                    if desktop.canFindInWindow {
-                        Button("Find in Window…") { work = Task { await desktop.findInWindow(on: mac) } }
-                            .buttonStyle(.kit())
-                    }
                     if desktop.canLookFurther {
                         Button("Scroll & Look Again") { go { await desktop.lookFurther(on: mac) } }
                             .buttonStyle(.kit())
                     }
                     Button("Clear") { desktop.reset() }.buttonStyle(.kit())
+                }
+                DesktopAlternativeButtons(options: desktop.alternatives(on: mac)) { alternative in
+                    go { await desktop.take(alternative, on: mac) }
                 }
             } else if let next = desktop.remaining.first {
                 DesktopStepCard(symbol: "arrow.right", title: desktop.title(of: next), detail: "Next step")

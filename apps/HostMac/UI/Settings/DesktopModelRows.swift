@@ -45,7 +45,7 @@ struct DesktopVisionRow: View {
         if let failure = vision.failure { return failure }
         if let value = vision.progress { return value == 100 ? "Checking the model…" : "Downloading… \(value)%" }
         if vision.damaged { return "Discard the incomplete files to try again." }
-        if vision.installed { return "Ready. In Read, ask about an image or locate an object." }
+        if vision.installed { return "Ready. Say “Describe this image” or “Find the bicycle in this picture”." }
         if vision.saved > 0 {
             let saved = ByteCountFormatter.string(fromByteCount: vision.saved, countStyle: .file)
             return "Paused · \(saved) of \(vision.size) saved"
@@ -54,7 +54,7 @@ struct DesktopVisionRow: View {
     }
 }
 
-struct DesktopSpeechRows: View {
+struct DesktopSpeechRow: View {
     let mac: HostSessionController
     private var voice: DesktopSpeech { mac.ask.services.preferences.speech }
     private var recording: Bool {
@@ -76,20 +76,6 @@ struct DesktopSpeechRows: View {
                 Button("Download") { voice.download() }.disabled(voice.busy)
             }
         }.buttonStyle(.kit())
-        if mac.ask.isOn, voice.installed {
-            KitRow(
-                glyph: KitRowGlyph(systemImage: "mic.fill", tint: .teal),
-                title: "Dictate With",
-                subtitle: "Both engines run on this Mac."
-            ) {
-                Picker("Dictate With", selection: Binding(get: { voice.selected }, set: { voice.select($0) })) {
-                    ForEach(DesktopSpeech.Engine.allCases, id: \.self) { engine in
-                        Text(verbatim: engine.rawValue).tag(engine)
-                    }
-                }
-                .labelsHidden().disabled(recording || voice.busy)
-            }
-        }
     }
 
     private var detail: String {
@@ -105,56 +91,104 @@ struct DesktopSpeechRows: View {
     }
 }
 
-struct DesktopModelRows: View {
-    let assistant: AskAssistant
-    private var updates: DesktopModelUpdates { assistant.updates }
-    @State private var confirming = false
+struct DesktopModelUpdateRow: View {
+    let updates: DesktopModelUpdates
 
     var body: some View {
         KitRow(
             title: "Check for Model Updates Daily",
-            subtitle: "Check Hugging Face while Ask is on. Your words and screen stay on this Mac."
+            subtitle: "Checks Hugging Face while Ask is on. Your words and screen stay on this Mac. "
+                + (updates.checking ? "Checking…" : updates.message)
         ) {
+            Button("Check Now") { updates.checkNow() }.buttonStyle(.kit())
+                .disabled(updates.checking || updates.paused != nil)
             Toggle("Check for Model Updates Daily", isOn: Binding(
                 get: { updates.automatic }, set: { updates.enable($0) }
             )).labelsHidden().toggleStyle(.switch)
         }
-        if let release = updates.available {
-            offer(release)
-        } else {
-            KitRow(title: "Model Updates", subtitle: updates.checking ? "Checking…" : updates.message) {
-                if updates.checking { ProgressView().controlSize(.small) }
-                Button("Check Now") { updates.checkNow() }
-                    .buttonStyle(.kit()).disabled(updates.checking)
+    }
+}
+
+struct DesktopModelRow: View {
+    let mac: HostSessionController
+    @State private var isAsking = false
+
+    private var assistant: AskAssistant { mac.ask.services.assistant }
+    private var updates: DesktopModelUpdates { assistant.updates }
+    private var release: ModelRelease? { mac.ask.isOn && assistant.hasDownload ? updates.available : nil }
+
+    var body: some View {
+        KitRow(
+            glyph: KitRowGlyph(systemImage: "cpu", tint: .indigo),
+            title: AskProvider.downloaded.title,
+            subtitle: assistant.failure ?? status
+        ) {
+            if let progress = assistant.progress {
+                ProgressView(value: Double(progress), total: 100).frame(width: 70)
+                Button(progress == 100 ? "Cancel" : "Pause") { assistant.cancel() }.buttonStyle(.kit())
+            } else if let release {
+                update(release)
+            } else if assistant.hasFile || assistant.savedBytes > 0 {
+                if !assistant.hasDownload, assistant.savedBytes > 0, mac.ask.isOn {
+                    Button("Resume") { assistant.download() }
+                        .buttonStyle(.kit(.prominent))
+                        .accessibilityIdentifier("ask.download.resume")
+                }
+                Button(assistant.hasFile ? "Remove" : "Discard", action: remove).buttonStyle(.kit())
+            } else {
+                Button("Download") { assistant.download() }.buttonStyle(.kit()).disabled(!mac.ask.isOn)
             }
+        }
+        .alert("Update Qwen 3 on This Mac?", isPresented: $isAsking, presenting: updates.available) { release in
+            Button("Cancel", role: .cancel) {}
+            Button("Download Update") { assistant.download(update: release) }
+        } message: { release in
+            Text(
+                "Vetro will download \(size(of: release)) from Qwen on Hugging Face "
+                    + "(revision \(release.revision.prefix(10))). The current model stays available until the new copy "
+                    + "passes verification and a sample request."
+            )
         }
     }
 
-    private func offer(_ release: ModelRelease) -> some View {
-        let size = ByteCountFormatter.string(fromByteCount: release.bytes, countStyle: .file)
-        let saved = ByteCountFormatter.string(fromByteCount: updates.saved, countStyle: .file)
-        let paused = updates.paused != nil
-        return KitRow(
-            glyph: KitRowGlyph(systemImage: "arrow.down.circle.fill", tint: .blue),
-            title: paused ? "Model Update Paused" : "Model Update Available",
-            subtitle: paused
-                ? "\(saved) of \(size) saved" : "\(release.date.formatted(date: .long, time: .omitted)) · \(size)"
-        ) {
-            if paused {
-                Button("Discard") { assistant.discardUpdate() }.buttonStyle(.kit())
-            }
-            Button(paused ? "Resume" : "Update…") {
-                if paused { assistant.download(update: release) } else { confirming = true }
-            }.buttonStyle(.kit(.prominent))
+    @ViewBuilder private func update(_ release: ModelRelease) -> some View {
+        if updates.paused != nil {
+            Button("Discard Update") { assistant.discardUpdate() }.buttonStyle(.kit())
+            Button("Resume") { assistant.download(update: release) }.buttonStyle(.kit(.prominent))
+        } else {
+            Button("Remove", action: remove).buttonStyle(.kit())
+            Button("Update…") { isAsking = true }.buttonStyle(.kit(.prominent))
         }
-        .alert("Update Qwen 3 on This Mac?", isPresented: $confirming) {
-            Button("Cancel", role: .cancel) {}
-            Button("Download Update") { assistant.download(update: release) }
-        } message: {
-            Text(
-                "Vetro will download \(size) from Qwen on Hugging Face (revision \(release.revision.prefix(10))). "
-                    + "The current model stays available until the new copy passes verification and a sample request."
-            )
+    }
+
+    private func remove() {
+        if assistant.provider == .downloaded { mac.chooseAskProvider(.exact) }
+        assistant.remove()
+    }
+
+    private func size(of release: ModelRelease) -> String {
+        ByteCountFormatter.string(fromByteCount: release.bytes, countStyle: .file)
+    }
+
+    private var status: String {
+        if let progress = assistant.progress {
+            if progress == 100 { return "Verifying and running a sample…" }
+            return assistant.hasDownload
+                ? "Updating… \(progress)% · Current model available" : "Downloading… \(progress)%"
         }
+        if let release {
+            let saved = ByteCountFormatter.string(fromByteCount: updates.saved, countStyle: .file)
+            return updates.paused != nil ? "Update paused · \(saved) of \(size(of: release)) saved"
+                : "Update from \(release.date.formatted(date: .long, time: .omitted)) · \(size(of: release))"
+        }
+        if assistant.savedBytes > 0, !assistant.hasDownload {
+            return "Paused · \(assistant.savedSize) of \(AskAssistant.downloadSize) saved"
+        }
+        if assistant.hasFile {
+            if assistant.provider == .downloaded { return "In use on this Mac." }
+            return assistant.hasDownload ? "Saved on this Mac. Select it above to use it."
+                : "Remove the incomplete file and download it again."
+        }
+        return "Optional · \(AskAssistant.downloadSize) from Hugging Face · Apache 2.0"
     }
 }

@@ -214,7 +214,7 @@ struct DesktopVoiceEndTests {
         defer { mac.ask.services.closeDesktop() }
         panel.show(mac)
         #expect(!panel.bar.isInUse)
-        panel.bar.page = .voice
+        panel.bar.page = .microphone
         #expect(panel.bar.isInUse)
         panel.close()
         #expect(panel.bar.page == nil)

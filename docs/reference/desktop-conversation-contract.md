@@ -21,7 +21,7 @@ You can also type each request in the bar. A typed request starts no microphone,
 
 ## Approvals
 
-**Ask for Approval** in **Settings** → **Approvals** has two choices. It starts at **Every step**.
+**Ask for Approval** in **Settings** → **Ask** has two choices. It starts at **Every step**.
 
 With **Destructive steps only**, a step that Vetro knows and that the person can take back runs at once. `docs/adr/0033-a-conversation-on-the-mac.md` D9 has the list.
 
@@ -41,6 +41,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 - While the person speaks, the row waits. Words that are no request let it go on.
 - A request from a phone and a request from a connected tool keep one approval for each step. So does a request that another program or an unknown source started.
 - With the microphone on, a voice nearby can start a step from the left column. The settings page says so before the change.
+- `DesktopPreferences.Approval.promise` is the only text that says when Vetro asks. Each page of Ask uses it. No other text says that Vetro waits for each action.
 
 `UnaskedStep.swift` in `Sources/AskEngine` holds the rule for controls and menus. `DesktopApproval.swift` holds the rule for the other steps.
 
@@ -71,7 +72,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 - One press of Return approves one card, and only the card that was there at the press. A held key repeats and approves nothing. In a text field with the focus, Return stays with the field.
 - When a voice says yes, the card says: “Almost. Vetro needs your hand for this.” The phone uses the same sentence.
 - The last finished row has the button **Undo** for an app, a window, a scroll, a switch or added text. It opens the way back as a review. The key is ⌃⌥Z.
-- Undo stands only in the row of its own step. A step of a connected tool gives no button to a different row. With **Show Only**, there is no button.
+- Undo stands only in the row of its own step. A step of a connected tool gives no button to a different row. With **Only Point, Never Press**, there is no button.
 
 ## Where Vetro listens
 
@@ -80,7 +81,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 | In front or on | The card says | Button |
 |---|---|---|
 | A terminal, System Settings or a password app | Vetro does not work in that app. Click another window, then talk | None |
-| An app of the list **Excluded apps** | You told Vetro to skip it | **Change…** |
+| An app of the list **Skip These Apps** | You told Vetro to skip it | **Change…** |
 | Accessibility is off, or off for this app | What Vetro needs | **Open Settings** |
 | View-Only | View-Only is on, so Vetro changes nothing on this Mac | **Change…** |
 | A password field or a locked Mac | Voice is off, and why | None |
@@ -160,11 +161,11 @@ An unclear subject gives a question and no lookup. An app name with one wrong le
 - When the words name one control or field in the front window, the short pause is sufficient. Vetro reads the names for this, and the final words decide.
 - Speech adds a full stop. For a value with fewer than four words, Vetro leaves it out. Longer text stays as heard. One click adds or removes it.
 - “Feel the location field” counts as “fill” only when the window has that exact field.
-- **Use names in the front window** starts off. It is in the group **Advanced** of **Customize** → **Voice**. With it, Apple Speech gets up to 40 names of controls, and Whisper gets the first 13. A name with a digit or a sign stays out, and so does each name from a web page.
+- **Use Names in the Front Window** starts off. It is in **Settings** → **Ask** → **Advanced** → **Voice**. With it, Apple Speech gets up to 40 names of controls, and Whisper gets the first 13. A name with a digit or a sign stays out, and so does each name from a web page.
 
 ## Skills
 
-A skill file is JSON with up to 64 KB. **Customize** → **Skills** shows each skill, its apps, its permissions and its phrases. The built-in skills cover Notes, Mail, Calendar, Finder, Preview, Safari and reference sites.
+A skill file is JSON with up to 64 KB. **Settings** → **Ask** → **Advanced** → **Skills** shows each skill, its apps, its permissions and its phrases. The built-in skills cover Notes, Mail, Calendar, Finder, Preview, Safari and reference sites.
 
 ```json
 {
@@ -243,8 +244,9 @@ Vetro compares the action that waits for approval with the permissions, not only
 - Given a finished step that Vetro can take back, then its row has the button **Undo**. A later step with nothing to take back has no button for the earlier one [criterion:TALK-15].
 - Given Ask turned off, then the card shows the nine facts before **Turn On and Talk**. Given the setup, then the key ⌃⇧Space stays off until one click [criterion:TALK-16].
 - Given a card that waits, then the microphone button is there and never changes the card. While a microphone is open, the menu bar panel says it and can stop it. Red shows only while a microphone is open [criterion:TALK-17].
-- Given a state of voice, then one card shows its step one time, and each choice of the voice page is still there [criterion:TALK-18].
+- Given a state of voice, then one card shows its step one time. The microphone page has two choices, and Advanced has the others [criterion:TALK-18].
 - Given a speech language, then each example of Vetro finds its step in that language [criterion:TALK-19].
+- Given each choice of **Ask for Approval**, then the pages of Ask show the one promise of that choice. No fixed text promises more [criterion:TALK-20].
 
 ## Controls
 
@@ -278,11 +280,12 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-1 | `desktop-talk-between` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
 | TALK-13 | `desktop-mic-list`, `desktop-mic-lost`, `desktop-mic-follows`, `desktop-mic-steps`, `desktop-mic-name` | `apps/HostMacTests/DesktopMicrophoneListTests.swift` |
 | TALK-14 | `desktop-return-twice`, `desktop-return-held`, `desktop-return-place`, `desktop-return-rest`, `desktop-return-card` | `apps/HostMacTests/DesktopReturnTests.swift` |
-| TALK-15 | `desktop-undo-button`, `desktop-undo-row`, `desktop-undo-hand`, `desktop-undo-tool`, `desktop-undo-show`, `desktop-undo-mode`, `desktop-undo-refused`, `desktop-undo-waits` | `apps/HostMacTests/DesktopUndoButtonTests.swift` |
+| TALK-15 | `desktop-undo-button`, `desktop-undo-row`, `desktop-undo-hand`, `desktop-undo-tool`, `desktop-undo-show`, `desktop-undo-point`, `desktop-undo-mode`, `desktop-undo-refused`, `desktop-undo-waits` | `apps/HostMacTests/DesktopUndoButtonTests.swift` |
 | TALK-16 | `desktop-turn-on`, `desktop-setup-guide` | `apps/HostMacTests/DesktopAskGalleryTests.swift` |
 | TALK-17 | `desktop-mic-menu`, `desktop-mic-card`, `desktop-mic-finish`, `desktop-escape-hint`, `desktop-mic-again`, `desktop-mic-tool`, `desktop-mic-point`, `desktop-mic-voice`, `desktop-mic-red`, `desktop-mic-waits`, `desktop-escape-tool` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
 | TALK-18 | `desktop-voice-states`, `desktop-voice-choices` | `apps/HostMacTests/DesktopVoiceGalleryTests.swift` |
 | TALK-19 | `voice-examples-english`, `voice-examples-limit`, `voice-examples-work`, `voice-examples-none` | `apps/HostMacTests/SpokenExamplesTests.swift` |
+| TALK-20 | `ask-one-promise`, `ask-promise-shown` | `apps/HostMacTests/AskPaneTests.swift` |
 | TALK-14 | `desktop-files-rest` | `apps/HostMacTests/DesktopFilingTests.swift` |
 
 ## Measurements

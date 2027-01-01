@@ -44,7 +44,7 @@ struct DesktopReadingConsent: View {
                     .foregroundStyle(palette.textCaution.color)
             }
             if summary, !choices.contains(.explain(.text)), !choices.contains(.explain(.vision)) {
-                Text("For a summary, choose a local model in Ask settings.")
+                Text("For a summary, choose a local model in Settings, Ask, Advanced.")
                     .foregroundStyle(palette.textSecondary.color)
             }
             if !assistant.vision.available, !mac.ask.services.link.isPending, choices.contains(.scan),

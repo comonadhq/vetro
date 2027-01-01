@@ -53,9 +53,7 @@ struct CloudflareSetupSheet: View {
                     .keyboardShortcut(.cancelAction)
             }
         }
-        .padding(24)
-        .frame(width: 560)
-        .background(palette.canvas.color)
+        .kitWindow(width: 560)
     }
 
     private var text: String {

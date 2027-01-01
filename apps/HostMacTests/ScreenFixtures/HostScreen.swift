@@ -35,13 +35,23 @@ enum HostScreen: String, CaseIterable, Sendable {
     case signInApproval = "sign-in-approval"
     case general
     case devices
+    case ask
+    case askOff = "ask-off"
+    case askMicrophone = "ask-microphone"
+    case askSkippedApps = "ask-skipped-apps"
+    case askAdvanced = "ask-advanced"
+    case askAdvancedVoice = "ask-advanced-voice"
+    case askAdvancedHighlight = "ask-advanced-highlight"
+    case askAdvancedTools = "ask-advanced-tools"
+    case askAdvancedSkills = "ask-advanced-skills"
+    case askAdvancedHistory = "ask-advanced-history"
     case approvals
     case approvalsWaiting = "approvals-waiting"
     case approvalsAgentOn = "approvals-agent-on"
     case approvalsAgentPaused = "approvals-agent-paused"
     case approvalsAgentUnreadable = "approvals-agent-unreadable"
     case approvalsAgentSheet = "approvals-agent-sheet"
-    case approvalsAskSheet = "approvals-ask-sheet"
+    case askSheet = "ask-sheet"
     case approvalsAlertsOn = "approvals-alerts-on"
     case biometricReconfirm = "biometric-reconfirm"
     case permissions
@@ -99,13 +109,23 @@ enum HostScreen: String, CaseIterable, Sendable {
         case .signInApproval: PairDeviceFixture.signInApproval
         case .general: PaneFixture.general
         case .devices: PaneFixture.devices
+        case .ask: PaneFixture.ask
+        case .askOff: PaneFixture.askOff
+        case .askMicrophone: AskSheetFixture.microphone
+        case .askSkippedApps: AskSheetFixture.skippedApps
+        case .askAdvanced: AskSheetFixture.advanced(.understanding)
+        case .askAdvancedVoice: AskSheetFixture.advanced(.voice)
+        case .askAdvancedHighlight: AskSheetFixture.advanced(.highlight)
+        case .askAdvancedTools: AskSheetFixture.advanced(.tools)
+        case .askAdvancedSkills: AskSheetFixture.advanced(.skills)
+        case .askAdvancedHistory: AskSheetFixture.advanced(.history)
         case .approvals: PaneFixture.approvals
         case .approvalsWaiting: PaneFixture.approvalsWaiting
         case .approvalsAgentOn: PaneFixture.approvalsAgentOn
         case .approvalsAgentPaused: PaneFixture.approvalsAgentPaused
         case .approvalsAgentUnreadable: PaneFixture.approvalsAgentUnreadable
         case .approvalsAgentSheet: AgentHookSheetFixture()
-        case .approvalsAskSheet: AskConsentSheet(controller: makeRemoteSetupHost(hostTailnet: nil))
+        case .askSheet: AskConsentSheet(controller: makeRemoteSetupHost(hostTailnet: nil))
         case .approvalsAlertsOn: PaneFixture.approvalsAlertsOn
         case .biometricReconfirm:
             BiometricReconfirmPromptView(

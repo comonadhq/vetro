@@ -403,7 +403,7 @@ extension DesktopAskTests {
         let mac = try makeMac()
         mac.turnAsk(true)
         await saved.speech.language.check(saved.locale) { .missing($0.identifier(.bcp47)) }
-        let view = DesktopPreferencesView(mac: mac, options: saved)
+        let view = AskAdvancedSheet(mac: mac, options: saved)
         for (style, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             try hostPNG(of: view, in: appearance).write(to: root.appending(path: "mac-preferences-\(style).png"))
         }
