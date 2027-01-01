@@ -438,6 +438,8 @@ struct DesktopHand {
         case hardware, assistive, program
     }
 
+    static let refusal = "Vetro refused a click that a program sent."
+
     let source: Source
 
     init(_ source: Source) {

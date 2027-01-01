@@ -63,11 +63,11 @@ struct HostManualDetailsRenewalTests {
         }
         try await waitUntilMain { controller.activePairingOffer?.pendingManualCode != nil }
         let codeRow = try #require(controller.pendingPairingApprovals.first)
-        controller.resolve(codeRow, approved: true)
+        #expect(controller.approvePairing(codeRow, by: DesktopHand(.hardware)))
         try await waitUntilMain { controller.cloudflareState.pendingQuickTunnelApproval != nil }
         let quickTunnelRow = try #require(controller.pendingPairingApprovals.first)
 
-        controller.resolve(quickTunnelRow, approved: false)
+        controller.denyPairing(quickTunnelRow)
         let renewal = Task { try await controller.keepPairingOfferFresh() }
         try await waitUntilMain { hasReplacedPairingOffer(used, on: controller) }
         renewal.cancel()

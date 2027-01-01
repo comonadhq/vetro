@@ -136,7 +136,7 @@ enum HostScreen: String, CaseIterable, Sendable {
                     clientName: "iPhone"
                 ),
                 openedAt: .now,
-                onAllow: {},
+                onAllow: { _ in true },
                 onDeny: {}
             )
         case .permissions: PaneFixture.permissions

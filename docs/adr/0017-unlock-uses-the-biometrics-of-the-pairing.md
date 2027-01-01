@@ -36,6 +36,8 @@ A new Pairing needs the code that the Mac shows, so the person must reach an unl
 > `SessionBiometricTrust` keeps the `PairingBiometrics == .same` gate active across every `MacActionBiometricPolicy` (`oncePerSession`, `off`, `everyAction`) before each Mac unlock, password fill, approval, Ask step, or window button check. Enrolling a new face or finger invalidates `.currentSetToken` and blocks those actions. The Client then shows Confirm on Mac even after App Lock unlocks Vetro or when `off` skips repeated prompts.
 >
 > Amended 2026-12-31 (delta audit): `.currentSetToken(stateHash:)` also saves the biometric state hash so a changed hash forces `.needsTokenVerification` under every `MacActionBiometricPolicy` (including `off`), deletes an invalidated token on `.biometricsChanged`, and refreshes the hash only after a live token check passes on an OS update. Failed biometric token enrollment during re-pairing deletes any prior token. On the Host, `biometricReconfirm` serializes preparation (`preparingBiometricReconfirmRequestID`), honors cancellations during preparation, rechecks Mac unlock after Keychain lookup, and blocks all remote control channels (input, clipboard, files, care, updates, power, microphone, virtual display, and automation) through `isRemoteControlBlocked` while the confirmation panel is open.
+>
+> Amended 2027-01-01: Allow in this panel needs a hand on the Mac (`DesktopHand`). The Host refuses a click that a program sent, the question stays open, and the panel says so. The same rule holds for the approval of a new Pairing in Pair Device and in the menu bar. A press by VoiceOver or Switch Control counts as a hand. Not Now and Deny stay free.
 
 ## Domain and effects
 
