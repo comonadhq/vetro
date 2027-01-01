@@ -4,6 +4,7 @@ struct PaymentOffer: Equatable, Identifiable, Sendable {
     let productID: StoreKitProductID
     let name: String
     let price: String
+    var monthlyPrice: String?
     let trial: FreeTrial?
 
     var id: StoreKitProductID {
@@ -38,6 +39,7 @@ enum PaymentPageState: Equatable, Sendable {
                         productID: productID,
                         name: product.displayName,
                         price: product.displayPrice,
+                        monthlyPrice: product.monthlyPrice,
                         trial: product.freeTrial.flatMap {
                             FreeTrial(period: $0, startingAt: now, calendar: calendar)
                         }

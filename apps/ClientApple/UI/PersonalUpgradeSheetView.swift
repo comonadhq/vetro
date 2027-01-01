@@ -43,11 +43,11 @@ struct PersonalUpgradeSheetView: View {
 
     @ViewBuilder
     private func page(_ state: PaymentPageState) -> some View {
-        if dynamicTypeSize.isAccessibilitySize {
+        if showsSummaryBeforeButton(state) {
             KitScrollPage {
                 headline(state)
                 planSection(state)
-                PlanDisclosureView(offers: state.offers, plan: store.planDetails, style: dateStyle)
+                planDisclosure(state)
                 if store.payment.restoreMessage == nil {
                     checkout(state)
                 } else {
@@ -67,7 +67,7 @@ struct PersonalUpgradeSheetView: View {
                 }
                 KitScrollPage {
                     planSection(state)
-                    PlanDisclosureView(offers: state.offers, plan: store.planDetails, style: dateStyle)
+                    planDisclosure(state)
                     restoreCard
                 }
             }
@@ -82,7 +82,7 @@ struct PersonalUpgradeSheetView: View {
                 headline(state)
                 benefits(state)
                 planSection(state)
-                PlanDisclosureView(offers: state.offers, plan: store.planDetails, style: dateStyle)
+                planDisclosure(state)
                 restoreCard
             }
             .safeAreaBar(edge: .bottom, spacing: 0) {
@@ -251,11 +251,29 @@ struct PersonalUpgradeSheetView: View {
         }
     }
 
-    private var countryFooter: LocalizedStringResource? {
+    private func showsSummaryBeforeButton(_ state: PaymentPageState) -> Bool {
+        dynamicTypeSize.isAccessibilitySize
+            || !PlanDisclosureCopy.ukSentences(for: state.offers, countryCode: countryCode).isEmpty
+    }
+
+    private func planDisclosure(_ state: PaymentPageState) -> some View {
+        PlanDisclosureView(
+            offers: state.offers,
+            plan: store.planDetails,
+            style: dateStyle,
+            countryCode: countryCode
+        )
+    }
+
+    private var countryCode: String? {
         guard case let .loaded(_, countryCode) = store.productLoad else {
             return nil
         }
-        return PersonalUpgradeCopy.appStoreCountryLine(countryCode: countryCode)
+        return countryCode
+    }
+
+    private var countryFooter: LocalizedStringResource? {
+        PersonalUpgradeCopy.appStoreCountryLine(countryCode: countryCode)
     }
 
     private func selectedOffer(in offers: [PaymentOffer]) -> PaymentOffer? {

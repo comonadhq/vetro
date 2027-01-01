@@ -4,9 +4,10 @@ struct PlanDisclosureView: View {
     let offers: [PaymentOffer]
     let plan: PlanDetails
     let style: PlanDateStyle
+    let countryCode: String?
 
     private var sentences: [LocalizedStringResource] {
-        PlanDisclosureCopy.sentences(for: offers, plan: plan, style: style)
+        PlanDisclosureCopy.sentences(for: offers, plan: plan, style: style, countryCode: countryCode)
     }
 
     var body: some View {
