@@ -36,6 +36,9 @@ struct HostAskServices {
     let link = DesktopLink()
     let desktop = DesktopAsk()
     let panel = DesktopAskWindow()
+    #if VETRO_WORD_LINE
+        let phones = PhoneEars()
+    #endif
     private let testModel: (any AskModel)?
 
     init(

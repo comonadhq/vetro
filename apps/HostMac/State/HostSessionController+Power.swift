@@ -154,6 +154,9 @@ extension HostSessionController {
         guard let arbiter = sessionArbiter else {
             return nil
         }
+        #if VETRO_WORD_LINE
+            ask.services.phones.ear?.end(.locked)
+        #endif
         let sessionID = activeSessionID
         if let sessionID {
             stopResourceWatch(for: sessionID)

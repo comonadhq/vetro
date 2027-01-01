@@ -203,7 +203,7 @@ struct DesktopAskView: View {
                     if mac.activeSessionID != nil {
                         Text("Use Ask in Commands on the connected device, or end the session to ask on this Mac.")
                     } else if isOffer {
-                        DesktopTurnOnCard(mac: mac)
+                        AskOfferCard(mac: mac)
                     } else {
                         content
                     }
@@ -215,7 +215,7 @@ struct DesktopAskView: View {
             .scrollBounceBehavior(.basedOnSize)
             if isOffer {
                 Divider()
-                DesktopTurnOnButtons(mac: mac)
+                AskOfferButtons(mac: mac)
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     .onGeometryChange(for: CGFloat.self, of: \.size.height) { footerHeight = $0 }
             }

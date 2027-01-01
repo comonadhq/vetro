@@ -171,6 +171,9 @@ final class HostSessionController {
     var isGestureShortcutWarningDismissed = false
     var activeSessionID: UUID? {
         didSet {
+            #if VETRO_WORD_LINE
+                if activeSessionID != nil { ask.services.phones.ear?.end(.controlled) }
+            #endif
             if activeSessionID != nil { ask.services.closeDesktop() }
             ask.services.shortcut.update(on: self)
         }
