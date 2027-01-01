@@ -1,4 +1,5 @@
 import type { MacRelease } from "@/lib/mac-release";
+import { lastVersionWithoutAssistants } from "@/lib/changelog";
 import { fact, releaseText, whilePhoneBeta } from "@/lib/release-copy";
 import { site } from "@/lib/site";
 import type {
@@ -92,6 +93,13 @@ const workflowTitles: Record<WorkflowFocus, string> = {
   agents: "approvals, Mac voice & Commands",
   workspace: "Pointer, Touch & Vetro Display",
   care: "Care, Widgets & Unlock With iPhone",
+};
+
+const assistantStep = {
+  title: "Connect Codex or OpenCode (beta)",
+  detail:
+    "A coding assistant on your Mac can look at one app and propose a step, and you review each request. " +
+    `The commands and the version you need are in this guide: ${site.url}/guides/connect-codex-or-opencode`,
 };
 
 export function plateCode(choices: PlateChoices): string {
@@ -233,12 +241,7 @@ function buildSteps(choices: PlateChoices, release: MacRelease): readonly PlateS
         detail:
           `Turn on Ask Vetro in Settings → Ask, then open Ask Vetro on This Mac in the menu bar. Dictate locally with Apple Speech or optional Whisper Base (148 MB) and confirm each step with a click.`,
       },
-      {
-        title: "Connect Codex or OpenCode (beta)",
-        detail:
-          "A coding assistant on your Mac can look at one app and propose a step, and you review each request. " +
-          `The commands and the version you need are in this guide: ${site.url}/guides/connect-codex-or-opencode`,
-      },
+      ...(release.version === lastVersionWithoutAssistants ? [] : [assistantStep]),
     );
   } else if (choices.workflow === "care") {
     rawSteps.push({

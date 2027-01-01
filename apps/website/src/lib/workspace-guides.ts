@@ -190,7 +190,7 @@ export const workspaceGuides: readonly Guide[] = [
         kind: "steps",
         heading: "Set up OpenCode",
         items: [
-          [text("With Ask Vetro on, copy the command for OpenCode from Connect an Assistant, and run it in Terminal. With Vetro for Mac in the Applications folder, it is "), code(`opencode mcp add --global vetro -- ${assistantHelper}`)],
+          [text("You need OpenCode 2. With Ask Vetro on, copy the command for OpenCode from Connect an Assistant, and run it in Terminal. With Vetro for Mac in the Applications folder, it is "), code(`opencode mcp add --global vetro -- ${assistantHelper}`)],
           [text("To check it, run "), code("opencode mcp list"), text(". It says “vetro connected”. The first call after the start can say that there are no servers. Then run it again.")],
           [text("OpenCode has no command to remove a server. To remove Vetro later, open "), code("~/.config/opencode/opencode.json"), text(" or "), code("opencode.jsonc"), text(" in the same folder, and delete "), code("vetro"), text(" below "), code("mcp"), text(", "), code("servers"), text(".")],
         ],
@@ -203,7 +203,7 @@ export const workspaceGuides: readonly Guide[] = [
           [text("Click a window of that app, in this example Preview. Open Ask Vetro from the menu bar. Click the button with three dots, then Connect an Assistant… in the menu.")],
           [text("If the assistant must do more than look, turn on Allow proposals for actions. Then click Connect to Preview. The request waits up to 2 minutes for this click.")],
           [text("Review each request on the Mac. Stay in the app while the assistant works, because the connection ends when you go to another app. This includes Terminal. If the assistant asks a question there, answer it and connect again.")],
-          [text("Claude Code asks before each new tool. Start it with "), code("claude --allowedTools mcp__vetro"), text(" and it uses the tools of Vetro with no question in Terminal. You still review each request on the Mac.")],
+          [text("Codex and Claude Code can ask in Terminal before each new tool. To permit the tools of Vetro from the start, use "), code("codex -c 'mcp_servers.vetro.default_tools_approval_mode=\"approve\"'"), text(" or "), code("claude --allowedTools mcp__vetro"), text(". You still review each request in Vetro on the Mac.")],
         ],
       },
       {

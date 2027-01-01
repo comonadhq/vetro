@@ -391,10 +391,12 @@ test("the guide for a coding assistant gives both exact commands and says beta [
   assert.equal(guidePublished(guide), "2027-01-01");
   const address = `${site.url}/guides/${slug}`;
   assert.ok(sitemap().some(({ url }) => url === address));
-  const linked = workflowFocusOptions.filter((workflow) =>
-    buildPlate({ ...defaultPlateChoices, workflow }, release).steps.some(({ detail }) => detail.includes(address)),
-  );
-  assert.deepEqual(linked, ["agents"]);
+  const linked = (shown: MacRelease) =>
+    workflowFocusOptions.filter((workflow) =>
+      buildPlate({ ...defaultPlateChoices, workflow }, shown).steps.some(({ detail }) => detail.includes(address)),
+    );
+  assert.deepEqual(linked(macFinal), ["agents"]);
+  assert.deepEqual(linked({ ...macBeta, version: "1.0.0-rc.15" }), []);
 });
 
 test("a guide shows a picture only when the offered app has that page [control:site-guide-pictures]", () => {
