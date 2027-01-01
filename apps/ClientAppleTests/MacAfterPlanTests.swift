@@ -237,7 +237,6 @@ struct MacAfterPlanTests {
         let phone = try await SessionPhone.start(hasPlan: false, reconnects: true)
         try await Self.tapStudio(on: phone)
         #expect(await phone.store.proof(of: phone.studio)?.latencyMs == 5)
-        #expect(phone.store.wayAfterPairing == .wifi)
         phone.store.payment.proof = MacProof(route: .cloudflareNamedTunnel(hostname: "mac.example.com"), latencyMs: 9)
         #expect(phone.store.wayAfterPairing == nil)
 
@@ -262,6 +261,18 @@ struct MacAfterPlanTests {
             #expect(lines.contains(words), "\(lines)")
         }
         #expect(!lines.contains("You need the Vetro plan"), "\(lines)")
+    }
+
+    @Test("Only a Mac that answers shows a working way [control:plan-page-silent]", arguments: [true, false])
+    func onlyAnAnswerShowsAWorkingWay(answers: Bool) async throws {
+        let phone = try await SessionPhone.start(hasPlan: false, reconnects: answers)
+        try await Self.tapStudio(on: phone)
+        #expect(phone.store.wayAfterPairing == nil)
+
+        await phone.store.proveMacAfterPlan()
+        let way: MacWay? = answers ? .wifi : nil
+        #expect(phone.store.wayAfterPairing == way)
+        #expect(phone.store.macAfterPlan?.publicKeyHex == phone.studio.publicKeyHex)
     }
 
     @Test("While a purchase waits for approval, the page does not say right away [control:plan-page-pending]")

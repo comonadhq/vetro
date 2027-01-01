@@ -115,8 +115,7 @@ extension WorkspaceStore {
         switch payment.proof?.route {
         case .localNetwork: .wifi
         case .tailnet: .tailscale
-        case .cloudflareNamedTunnel, .cloudflareQuickTunnel: nil
-        case nil: macAfterPlan?.isOnlyLocal == true ? .wifi : nil
+        case .cloudflareNamedTunnel, .cloudflareQuickTunnel, nil: nil
         }
     }
 
