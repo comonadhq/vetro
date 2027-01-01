@@ -182,6 +182,26 @@ struct ShortcutBarKeysTests {
         #expect(recording.keyStroke == ShortcutKeyStroke(scancode: 0x00, modifiers: [.command, .shift]))
     }
 
+    @Test("A hardware key of another layout records its own sign [control:shortcut-recording-layout]")
+    func hardwareKeyRecordsItsSign() {
+        func stroke(_ usage: UInt16, _ characters: String, _ modifiers: KeyModifiers) -> ShortcutKeyStroke? {
+            var recording = ShortcutRecording()
+            #expect(recording.pressHardware(hidUsage: usage, characters: characters, modifiers: modifiers))
+            return recording.keyStroke
+        }
+        func drawn(_ scancode: UInt16, _ modifiers: KeyModifiers) -> ShortcutKeyStroke {
+            ShortcutKeyStroke(scancode: scancode, modifiers: modifiers)
+        }
+        #expect(stroke(0x14, "a", .command) == drawn(0x00, .command))
+        #expect(stroke(0x1D, "w", [.command, .shift]) == drawn(0x0D, [.command, .shift]))
+        #expect(stroke(0x10, ",", .command) == drawn(0x2B, .command))
+        #expect(stroke(0x37, ":", .command) == drawn(0x29, [.command, .shift]))
+        #expect(stroke(0x1E, "&", .command) == drawn(0x12, .command))
+        #expect(stroke(0x33, "ö", .command) == drawn(0x29, .command))
+        #expect(stroke(0x52, "UIKeyInputUpArrow", .command) == drawn(0x7E, .command))
+        #expect(stroke(0x38, "/", [.command, .shift]) == drawn(0x2C, [.command, .shift]))
+    }
+
     @Test("The signs of a shortcut are the signs of the preset table [control:shortcut-legend]")
     func signsEqualThePresets() {
         for preset in ShortcutPreset.allCases {

@@ -48,7 +48,7 @@ extension DirectPictureTouchTests {
         await store.sendQueueTail?.value
 
         let last = try #require(await transport.sentInputEvents.last)
-        guard case .key(_, isDown: false, _) = last else {
+        guard case .key(_, isDown: false, _, _) = last else {
             Issue.record("The key stayed down: \(last)")
             return
         }

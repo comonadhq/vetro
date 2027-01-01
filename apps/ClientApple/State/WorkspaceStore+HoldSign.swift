@@ -24,7 +24,7 @@ extension WorkspaceStore {
 
     var holdsInputOnTheMac: Bool {
         let touches = productivity.deviceTouches
-        return !dispatchedHeldScancodes.isEmpty || !dispatchedHeldButtons.isEmpty || touches.hasFingersOnTheMac
+        return !dispatchedHeldKeys.isEmpty || !dispatchedHeldButtons.isEmpty || touches.hasFingersOnTheMac
             || touches.pencil.onTheMac != .away || !touches.gamepad.buttonsOnTheMac.isEmpty
             || touches.gamepad.direct.isHeld
     }
@@ -110,7 +110,7 @@ extension WorkspaceStore {
         _ = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
         _ = cancelDeviceTouches()
         _ = physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState)
-        dispatchedHeldScancodes.removeAll()
+        dispatchedHeldKeys.removeAll()
         dispatchedHeldButtons.removeAll()
         productivity.deviceTouches.hasFingersOnTheMac = false
         productivity.deviceTouches.pencil.onTheMac = .away

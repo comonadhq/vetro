@@ -50,7 +50,7 @@ extension KeyboardToolbarTests {
     )
     func repeatKeepsItsOwnModifiers() {
         let sent = { (events: [InputEvent]) -> KeyModifiers? in
-            if case let .key(_, isDown: true, modifiers) = events.first { modifiers } else { nil }
+            if case let .key(_, isDown: true, modifiers, _) = events.first { modifiers } else { nil }
         }
         var forwarder = PhysicalKeyboardForwarder()
         _ = forwarder.tapOnScreenKey(scancode: MacKeycodeMap.deleteBackward)

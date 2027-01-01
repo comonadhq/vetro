@@ -358,7 +358,8 @@ private extension InputSurfaceState {
 extension InputEvent {
     var canMoveTextFocus: Bool {
         switch self {
-        case .pointerButton(_, isDown: false, _, _), .key(_, isDown: true, _), .typedText, .dictatedText, .systemAction:
+        case .pointerButton(_, isDown: false, _, _), .key(_, isDown: true, _, _), .typedText, .dictatedText,
+             .systemAction:
             true
         case let .device(input):
             input.step == .lift

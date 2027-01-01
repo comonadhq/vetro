@@ -74,12 +74,12 @@ struct KeyboardToolbarTests {
         let sentInteractive = await transport.sentInputEvents
         #expect(sentInteractive == [
             .key(scancode: MacKeycodeMap.command, isDown: true, modifiers: [.command]),
-            .key(scancode: MacKeycodeMap.keyC, isDown: true, modifiers: [.command]),
-            .key(scancode: MacKeycodeMap.keyC, isDown: false, modifiers: [.command]),
+            .key(scancode: MacKeycodeMap.keyC, isDown: true, modifiers: [.command], names: .usLabel),
+            .key(scancode: MacKeycodeMap.keyC, isDown: false, modifiers: [.command], names: .usLabel),
             .key(scancode: MacKeycodeMap.command, isDown: false, modifiers: []),
             .systemAction(.appExpose),
-            .key(scancode: MacKeycodeMap.keyV, isDown: true, modifiers: [.command]),
-            .key(scancode: MacKeycodeMap.keyV, isDown: false, modifiers: [])
+            .key(scancode: MacKeycodeMap.keyV, isDown: true, modifiers: [.command], names: .usLabel),
+            .key(scancode: MacKeycodeMap.keyV, isDown: false, modifiers: [], names: .usLabel)
         ])
 
         await store.beginHeldOnScreenModifier(.option)?.value

@@ -65,7 +65,7 @@ B12/S1, B12/S2 and B12/S3 are the sessions of the B12 brief. "None" means that B
 | N14 | Address field in the Mac details sheet | No | The Pairing QR holds the routes and the keys. A typed address cannot carry them. | None |
 | N15 | Control plane, UDP, device count and VPN rows on the Tailscale page | No | B10 D26 removed them. | None |
 | N16 | Interface page with a layout mode | No | The deck follows the pose and the width. | None |
-| N17 | Keyboard layout chip | No | The Client sends Mac keycodes, and the Mac applies its own input source. | None |
+| N17 | Keyboard layout chip | No | A drawn key gives its label on each layout of the Mac, so a person has nothing to choose. | None |
 | N18 | Dictation button and app shortcut glyphs in the bar | Yes | B05/S3 builds them. B12 keeps the center and leading slots free. | B05/S3 |
 | N19 | Media, brightness and volume keys | Yes | They use `SystemAction` 9 to 16 at protocol version 6. B12 D22 and D23 keep them in scope. | B12/S3 |
 | N20 | Full view (`workspace-full-touch`) | Yes | The Mac picture fills the screen, and one floating button opens the tools (`B20/S1`). | B20/S1 |

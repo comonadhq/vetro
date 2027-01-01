@@ -47,16 +47,32 @@ struct ShortcutRecording: Equatable, Sendable {
     }
 
     @discardableResult
-    mutating func pressHardware(hidUsage: UInt16, modifiers pressed: KeyModifiers) -> Bool {
+    mutating func pressHardware(hidUsage: UInt16, characters: String = "", modifiers pressed: KeyModifiers) -> Bool {
         guard let code = MacKeycodeMap.macVirtualKey(forHIDUsage: hidUsage),
               ShortcutKeyStroke(scancode: code, modifiers: []).shown != nil
         else {
             return false
         }
-        scancode = code
+        let cap = Self.drawnKey(for: characters, at: code, withShift: pressed.contains(.shift))
+        scancode = cap?.scancode ?? code
         held = pressed.subtracting(.capsLock)
-        ownModifiers = []
+        ownModifiers = cap?.extraModifiers ?? []
         return true
+    }
+
+    private static func drawnKey(
+        for characters: String,
+        at code: UInt16,
+        withShift: Bool
+    ) -> MacKeyboardView.KeyCap? {
+        guard USKeyLabel(scancode: code)?.isDigit == false, characters.count == 1,
+              let cap = characters.first.flatMap(MacKeyboardView.cap(typing:)),
+              USKeyLabel(scancode: cap.scancode)?.isDigit == false,
+              cap.extraModifiers.isEmpty || !withShift
+        else {
+            return nil
+        }
+        return cap
     }
 }
 

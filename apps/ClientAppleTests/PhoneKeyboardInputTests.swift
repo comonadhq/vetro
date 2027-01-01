@@ -78,8 +78,8 @@ struct PhoneKeyboardInputTests {
             phone.input.type("C")
             phone.input.type("c")
             #expect(await phone.events() == [
-                .key(scancode: MacKeycodeMap.keyC, isDown: true, modifiers: [.command]),
-                .key(scancode: MacKeycodeMap.keyC, isDown: false, modifiers: []),
+                .key(scancode: MacKeycodeMap.keyC, isDown: true, modifiers: [.command], names: .usLabel),
+                .key(scancode: MacKeycodeMap.keyC, isDown: false, modifiers: [], names: .usLabel),
                 .typedText("c")
             ])
         }
@@ -199,7 +199,7 @@ struct PhoneKeyboardInputTests {
             #expect(phone.store.keyboardForwarder.onScreenModifiers.isEmpty)
             #expect(await phone.typedText() == "ni")
             let command = await phone.events().compactMap { event -> Bool? in
-                guard case .key(MacKeycodeMap.command, let isDown, _) = event else { return nil }
+                guard case .key(MacKeycodeMap.command, let isDown, _, _) = event else { return nil }
                 return isDown
             }
             #expect(command == [true, false])
