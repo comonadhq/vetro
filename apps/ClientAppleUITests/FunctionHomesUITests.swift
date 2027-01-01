@@ -118,7 +118,12 @@ final class FunctionHomesUITests: XCTestCase {
         XCTAssertTrue(macs.element(boundBy: 1).waitForExistence(timeout: 10))
         let rows = macs.allElementsBoundByIndex
         XCTAssertEqual(Set(rows.map(\.label)), ["Studio Mac, Checking", "MacBook Pro, Checking"])
-        XCTAssertLessThan(rows[1].frame.minY - rows[0].frame.maxY, rows[0].frame.height / 2)
+        let microphone = app.buttons["lobby.useAsMicrophone"].firstMatch
+        let microphoneHeight = microphone.exists ? microphone.frame.height : 0
+        XCTAssertLessThan(
+            rows[1].frame.minY - rows[0].frame.maxY - microphoneHeight,
+            rows[0].frame.height / 2
+        )
         XCTAssertFalse(app.staticTexts["Contacting Tailscale"].exists)
         XCTAssertFalse(app.activityIndicators.firstMatch.exists)
         let retries = app.buttons.matching(NSPredicate(format: "label == 'Retry'"))
