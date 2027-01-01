@@ -124,15 +124,12 @@ classify_path() {
       ;;
 
     apps/ClientApple/Info.plist | apps/ClientApple/PrivacyInfo.xcprivacy | \
-    apps/ClientApple/*.entitlements | apps/ClientApple/*.xcstrings | \
+    apps/ClientApple/*.entitlements | \
     apps/ClientApple/VetroClientApp.swift | \
     apps/ClientApple/UI/ClientLegalLinks.swift | \
     apps/ClientApple/UI/PersonalUpgradeSheetView.swift | \
     apps/ClientApple/UI/Settings/PlanSettingsView.swift | \
-    apps/ClientApple/UI/Settings/ThirdPartyNotices.swift | \
-    apps/ClientApple/ScreenFixtures/* | \
-    apps/ClientApple/Sample/* | \
-    apps/ClientApple/Intents/* | apps/ClientApple/Widgets/* | apps/ClientApple/WidgetShared/*)
+    apps/ClientApple/UI/Settings/ThirdPartyNotices.swift)
       client=true
       release_packaging=true
       ;;

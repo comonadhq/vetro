@@ -179,10 +179,10 @@ assert_scopes true false false true true false \
 assert_scopes true false false true true false \
   apps/ClientAppleTests/SparseFile.swift
 
-assert_scopes true false false false true true \
+assert_scopes true false false false true false \
   apps/ClientApple/Localizable.xcstrings
 
-assert_scopes true false false false true true \
+assert_scopes true false false false true false \
   apps/ClientApple/Intents/VetroAppIntents.swift
 
 assert_scopes true false false false true true \
@@ -194,10 +194,10 @@ assert_scopes true false false false true true \
 assert_scopes true false false false true true \
   apps/ClientApple/UI/PersonalUpgradeSheetView.swift
 
-assert_scopes true false false false true true \
+assert_scopes true false false false true false \
   apps/ClientApple/ScreenFixtures/ClientScreen.swift
 
-assert_scopes true false false false true true \
+assert_scopes true false false false true false \
   apps/ClientApple/Sample/SampleDesktop.swift
 
 assert_scopes true true false false true true \
