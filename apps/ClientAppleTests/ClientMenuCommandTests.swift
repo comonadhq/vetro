@@ -56,6 +56,7 @@ struct ClientMenuCommandTests {
         try await phone.receive(.menuRunResult(requestID: #require(runs.first).id, .pressed))
         try await phone.wait { phone.store.menus.pressCount == 1 }
         #expect(phone.store.menus.notice == nil)
+        #expect(phone.store.menus.sent == save)
         first.cancel()
         await phone.stop()
     }
@@ -304,26 +305,28 @@ struct ClientMenuCommandTests {
 }
 
 @MainActor
-private struct MenuPhone {
+struct MenuPhone {
     let store: WorkspaceStore
     let transport: RecordingCareControlTransport
 
     static func start(
         answerLimit: Duration = .seconds(3),
-        defaults: UserDefaults? = nil
+        defaults: UserDefaults? = nil,
+        lock: FaceIDLockController? = nil
     ) async throws -> Self {
         let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore(
             productivityConfig: ClientProductivityConfiguration(
                 toolbarDefaults: defaults,
                 menuAnswerLimit: answerLimit
-            )
+            ),
+            lock: lock
         )
         try await ClientCareTestSupport.waitUntilCareCondition { store.readyInputSurfaceRevision != nil }
         return Self(store: store, transport: transport)
     }
 
-    static func start(keeping titles: [String]) async throws -> Self {
-        let phone = try await start(defaults: UserDefaults(suiteName: "vetro.menu.\(UUID().uuidString)"))
+    static func start(keeping titles: [String], lock: FaceIDLockController? = nil) async throws -> Self {
+        let phone = try await start(defaults: UserDefaults(suiteName: "vetro.menu.\(UUID().uuidString)"), lock: lock)
         try await phone.receive(.frontmostApp(appID()))
         try await phone.wait { phone.store.frontmostAppBundleID != nil }
         for title in titles.reversed() {

@@ -4,6 +4,8 @@
 
     enum SessionMomentFixture: View {
         case practiceBigger
+        case commandsEmpty
+        case commandSent
 
         var body: some View {
             MadeOnce { SessionMomentScreen(fixture: self) }
@@ -45,7 +47,7 @@
 
         private static func setup(for fixture: SessionMomentFixture) -> ScreenSetup {
             switch fixture {
-            case .practiceBigger:
+            case .practiceBigger, .commandsEmpty, .commandSent:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
             }
         }
@@ -54,7 +56,41 @@
             switch fixture {
             case .practiceBigger:
                 store.touchAndToolbar.practice = FirstPractice().finishing(.move).finishing(.click)
+            case .commandsEmpty:
+                store.productivity.frontmostAppBundleID = try? FrontmostAppBundleID(MenuFixture.appID)
+                store.productivity.menus.isSheetPresented = true
+            case .commandSent:
+                MenuFixture.pinned.last.map { store.productivity.menus.ran($0) }
             }
+        }
+    }
+
+    extension MenuFixture {
+        private static var recent: [MenuCommandName] {
+            guard let app = try? FrontmostAppBundleID(appID) else {
+                return []
+            }
+            return [["Edit", "Spelling and Grammar", "Check Document Now"], ["File", "Export as PDF…"]]
+                .compactMap { try? MenuCommandName(app: app, path: $0) }
+        }
+
+        @MainActor
+        static func showStart(in store: WorkspaceStore) {
+            recent.forEach { store.productivity.menus.ran($0) }
+            store.dismissMenuNotice()
+            guard let key = store.activeConnectedHostPublicKeyHex, let window = try? WindowDescriptor(
+                identity: WindowIdentity(windowID: 1, ownerPID: 9, catalogRevision: 1),
+                title: "Notes",
+                applicationName: "TextEdit",
+                bundleID: appID,
+                availability: .visible
+            )
+            else {
+                return
+            }
+            store.firstScreen.windows[key] = RecentWindows(
+                all: [RecentWindow(window)], frontApp: appID, atUnixSeconds: store.clock()
+            )
         }
     }
 #endif

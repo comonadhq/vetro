@@ -8,13 +8,24 @@ final class SessionMomentsUITests: XCTestCase {
 
     func testEachMomentHasItsNameAndPassesTheAudit() throws {
         for (screen, button) in [
-            ("workspace-practice-bigger", "workspace.guideCard.close")
+            ("workspace-practice-bigger", "workspace.guideCard.close"),
+            ("workspace-command-sent", "Dismiss")
         ] {
             let app = launch(screen)
             XCTAssertTrue(app.buttons[button].waitForExistence(timeout: 10), "no \(button) on \(screen)")
             try performStrictAudit(on: app, screen: screen, types: .sufficientElementDescription)
             app.terminate()
         }
+    }
+
+    // [control:commands-empty-keyboard]
+    func testCommandsWithNoCommandOpensTheKeyboardAtOnce() {
+        let app = launch("workspace-commands-empty")
+        let field = app.searchFields["commands.searchField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Type a word from any menu, such as Save or Export."].exists)
+        field.typeText("sa")
+        XCTAssertEqual(field.value as? String, "sa")
     }
 
     // [control:practice-again-tile]

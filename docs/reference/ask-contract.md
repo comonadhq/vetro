@@ -162,7 +162,7 @@ Speech recognition runs on the phone. Only the text you choose to type goes to t
 
 ## Phone
 
-- The row Find This on the Screen is in Commands, below the matches. It is there when the Mac knows Ask and takes input now.
+- The row Ask Vetro is in Commands. With a word, it is above the matches. With no word, it is below the kept and the recent commands. It is there when the Mac knows Ask and takes input now.
 - When Ask is off on the Mac, the phone says where to turn it on.
 - Face ID or Touch ID runs before the first request of a visit goes out, and before each one with Strict. The phone decides before the end of the prompt if Ask can start, because the background can lock Vetro in that moment. Each test of Ask and of the approvals runs with App Lock on and off.
 - The check belongs to its Session. The end of the Session stops the check, and the phone says that the Mac was not ready. So a request never goes to the next Mac.

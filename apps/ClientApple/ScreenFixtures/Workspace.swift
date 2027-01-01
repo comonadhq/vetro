@@ -385,6 +385,7 @@
                 hasWord: fixture == .commands
             )
             MenuFixture.pinned.forEach { store.setKept(true, $0) }
+            if fixture == .commandsStart { MenuFixture.showStart(in: store) }
             store.productivity.frontmostAppBundleID = try? FrontmostAppBundleID(MenuFixture.appID)
             store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
         }

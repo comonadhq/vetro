@@ -49,7 +49,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D25.
 - A card with a hint closes after 6 seconds, or at a block, App Lock or a lost connection. It does not come back. The time starts when the card is on the screen, not behind another message.
 - When a person uses a second tool before the first hint shows, the first tool keeps its hint for its next use.
 - Gamepad, Draw With Pencil and Simulator Fingers show the sentence of their function in the card, at the first start of the mode (`HintTopic`). In the `Gamepad` form, the card is on the picture, and no other hint and no practice shows there. The keys of the gamepad end no step of the practice.
-- Commands gets no hint, because its sheet shows a sentence each time.
+- Commands gets no hint, because its empty page shows a sentence.
 - A tool that the person uses during the practice shows no hint directly after it.
 - A tool that is off shows no hint. A keyboard that connects by itself uses no hint.
 - The end of the practice counts the tools that are on as shown.

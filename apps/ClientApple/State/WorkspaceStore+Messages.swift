@@ -58,6 +58,7 @@ extension WorkspaceStore {
             case .biometricReconfirm: dismissBiometricReconfirmNotice()
             case .clipboard: dismissClipboardPushStatus()
             case .power: clearPowerActionNotice()
+            case .menuNotice: dismissMenuNotice()
             case .controllerOffer: endControllerOffer()
             case .dictation: dismissDictationBanner()
             default: break
@@ -149,6 +150,7 @@ extension WorkspaceStore {
 
     private var menuMessage: OpenMessage? {
         menus.notice.map { Self.notice(.menuNotice, $0, number: menus.noticeCount) }
+            ?? menus.sentText.map { Self.notice(.menuNotice, $0, number: menus.pressCount, endsByItself: true) }
     }
 
     private var macMessages: [OpenMessage?] {

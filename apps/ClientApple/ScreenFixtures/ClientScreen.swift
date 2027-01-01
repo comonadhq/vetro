@@ -22,6 +22,8 @@
         case workspaceMacPanelBlackScreens = "workspace-mac-panel-black-screens"
         case workspaceCommands = "workspace-commands"
         case workspaceCommandsStart = "workspace-commands-start"
+        case workspaceCommandsEmpty = "workspace-commands-empty"
+        case workspaceCommandSent = "workspace-command-sent"
         case workspaceShortcutEditor = "workspace-shortcut-editor"
         case workspaceMacChoices = "workspace-mac-choices"
         case workspaceConnecting = "workspace-connecting"
@@ -277,6 +279,8 @@
             case .workspaceMacPanelBlackScreens: WorkspaceFixture.macPanelBlackScreens
             case .workspaceCommands: WorkspaceFixture.commands
             case .workspaceCommandsStart: WorkspaceFixture.commandsStart
+            case .workspaceCommandsEmpty: SessionMomentFixture.commandsEmpty
+            case .workspaceCommandSent: SessionMomentFixture.commandSent
             case .workspaceShortcutEditor: WorkspaceFixture.shortcutEditor
             case .workspaceMacChoices: MadeOnce { MacSwitchFixture(step: .choices) }
             case .workspaceConnecting: MadeOnce { MacSwitchFixture(step: .connecting) }

@@ -141,7 +141,13 @@ struct WorkspaceMessageView: View {
                 macPromptBanner(prompt)
             }
         case .menuNotice:
-            dismissibleStatusBanner(store.menus.notice, systemImage: "command", onDismiss: store.dismissMenuNotice)
+            let isSent = store.menus.notice == nil
+            dismissibleStatusBanner(
+                isSent ? store.menus.sentText : store.menus.notice,
+                systemImage: isSent ? "checkmark.circle.fill" : "command",
+                tint: isSent ? .green : .blue,
+                onDismiss: store.dismissMenuNotice
+            )
         case .clipboard:
             if let text = store.clipboardPushStatus.noticeText {
                 clipboardBanner(text)
