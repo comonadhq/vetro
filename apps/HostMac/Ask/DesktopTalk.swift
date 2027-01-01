@@ -104,7 +104,8 @@ final class DesktopTalk {
     let recorder = DesktopSkillRecorder()
     var conversation = Conversation() { didSet { forgetLater() } }
     var undo = UndoLedger()
-    private var undoSteps: [(target: UndoTarget, turn: Conversation.Turn.ID?)] = []
+    private var undoSteps: [UndoStep] = []
+    private var step = 0
     var undoTargets: [UndoTarget] { undoSteps.map(\.target) }
     @ObservationIgnored let textEditCounter = TextEditEpoch()
     @ObservationIgnored var textEditMonitor: Any?
@@ -217,8 +218,7 @@ final class DesktopTalk {
 
     func recordUndoEntry(_ entry: UndoLedger.Entry, target: UndoTarget, on mac: HostSessionController) {
         undo.record(entry)
-        let open = conversation.turns.last.flatMap { $0.result == nil ? $0.id : nil }
-        undoSteps.append((target, open))
+        undoSteps.append(UndoStep(target: target, turn: openTurn, step: step))
         if undoSteps.count > UndoLedger.maximum {
             undoSteps.removeFirst(undoSteps.count - UndoLedger.maximum)
         }
@@ -241,14 +241,8 @@ final class DesktopTalk {
     func commitUndoEntry() {
         pendingUndoCommit = false
         _ = undo.commitUndo()
-        if !undoSteps.isEmpty { undoSteps.removeLast() }
+        if let taken = undoSteps.popLast(), taken.turn != nil { step = taken.step - 1 }
         syncTextEditMonitor()
-    }
-
-    var undoableTurn: Conversation.Turn.ID? {
-        guard !undo.isEmpty, let last = conversation.turns.last, last.result == .done,
-              undoSteps.last?.turn == last.id else { return nil }
-        return last.id
     }
 
     func discardUndoEntry() {
@@ -347,6 +341,29 @@ final class DesktopTalk {
         guard let page = URL(string: "https://example.org"),
               let app = NSWorkspace.shared.urlForApplication(toOpen: page) else { return nil }
         return app.deletingPathExtension().lastPathComponent
+    }
+}
+
+extension DesktopTalk {
+    private struct UndoStep {
+        let target: UndoTarget
+        let turn: Conversation.Turn.ID?
+        let step: Int
+    }
+
+    var undoableTurn: Conversation.Turn.ID? {
+        guard !undo.isEmpty, let last = conversation.turns.last, last.result == .done,
+              let latest = undoSteps.last, latest.turn == last.id, latest.step == step else { return nil }
+        return last.id
+    }
+
+    private var openTurn: Conversation.Turn.ID? {
+        conversation.turns.last.flatMap { $0.result == nil ? $0.id : nil }
+    }
+
+    func beginStep() {
+        forgetPicture()
+        if openTurn != nil { step += 1 }
     }
 }
 

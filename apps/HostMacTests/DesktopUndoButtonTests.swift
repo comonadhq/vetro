@@ -101,6 +101,30 @@ struct DesktopUndoButtonTests {
         #expect(!desktop.talk.undo.isEmpty && desktop.talk.undoableTurn == nil)
     }
 
+    @Test("In one request, Undo belongs to the last step that ran [control:desktop-undo-step]", arguments: [
+        ("Turn on Grid then Click Preview", 1, false), ("scroll down then Turn on Grid", 2, true)
+    ])
+    func stepsOfOneRequest(request: String, entries: Int, isOffered: Bool) async throws {
+        defer { suite.windows.state.withLock { $0.afterPress = nil } }
+        let mac = try makeMac(for: .toggle, DesktopAskTests.ScreenFixture(id: 4, title: "Letter"))
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        await desktop.take(utterance: request, on: mac)
+        await desktop.approveShown(on: mac)
+        #expect(desktop.talk.undo.count == 1 && desktop.talk.undoableTurn == nil, "\(desktop.phase)")
+        await desktop.next(on: mac)
+        await desktop.approveShown(on: mac)
+        let turns = desktop.talk.conversation.turns
+        #expect(turns.count == 1 && turns.last?.result == .done, "\(desktop.phase)")
+        #expect(desktop.talk.undo.count == entries)
+        #expect((desktop.talk.undoableTurn != nil) == isOffered)
+        guard isOffered else { return }
+        desktop.reset()
+        await desktop.undoLastAction(on: mac, hand: DesktopHand(.hardware))
+        await desktop.approveShown(on: mac)
+        #expect(desktop.talk.undo.count == 1 && desktop.talk.undoableTurn != nil, "\(desktop.phase)")
+    }
+
     @Test("A click on Undo is the hand of the person, and it opens the way back [control:desktop-undo-hand]")
     func click() async throws {
         defer { suite.windows.state.withLock { $0.afterPress = nil } }

@@ -178,7 +178,7 @@ final class DesktopAsk {
     }
 
     func start(_ text: String, on mac: HostSessionController, requiring expected: FrontApp? = nil) async {
-        talk.forgetPicture()
+        talk.beginStep()
         guard mac.ask.isOn else { return finish(.turnedOff) }
         guard let front = mac.frontmostAppObserver.frontApp() else { return finish(.noWindow) }
         guard expected == nil || expected == front else { return finish(.changed) }
