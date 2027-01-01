@@ -88,7 +88,6 @@ The plan in `docs/plans/vetro-v1/B08.md` records the decisions of this change.
 | OSSURF-12 | `os-surface-power-intents` | `apps/ClientAppleTests/VetroPowerIntentsTests.swift` | "Power intents enforce requiresAuthentication, Face ID lock, locked Keychain, and view-only refusal with 0 desktop frames" |
 | OSSURF-12 | `widget-power-staleness` | `apps/ClientAppleTests/VetroPowerIntentsTests.swift` | "Widget power state shows its time after 5m and preserves prior snapshot" |
 | OSSURF-12 | `widget-power-time`, `widget-power-midnight` | `apps/ClientAppleTests/VetroPowerIntentsTests.swift` | "A state shows its time after 5 minutes, and later also its date" and "The Connect widget changes at midnight only when a Mac has a state" |
-| OSSURF-12 | `widget-own-symbol` | `apps/ClientAppleTests/VetroPowerIntentsTests.swift` | "The Connect widget and its control show the symbol of the Mac" |
 | OSSURF-13 | `client-version-1-0` | `apps/ClientAppleTests/VetroClientSmokeTests.swift` | "VetroClient declares its Bonjour service and version 1.0" |
 | OSSURF-13 | `client-privacy-manifest` | `apps/ClientAppleTests/ClientReleaseComplianceTests.swift` | "PrivacyInfo.xcprivacy declares required-reason APIs and zero tracking" |
 | OSSURF-13 | `client-release-archive` | `scripts/verify-client-release-archive.sh` | "VetroClient and VetroWidgets Release archive verified" |

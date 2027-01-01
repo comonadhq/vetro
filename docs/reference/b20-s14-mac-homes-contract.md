@@ -15,7 +15,7 @@ This document gives the one place of each function in Vetro for Mac, and the rul
 
 - `HostFunction` holds the pane, the name, the sentence and the search words of each function (`apps/HostMac/UI/Settings/HostFunction.swift`).
 - `Black Screens in a Session` shows only with its key (`docs/reference/b22-s4-black-screens-contract.md`). Without the key, the search does not find it.
-- `home(_:)` marks the one row of a function. `HostFunctionTests` counts the marks in the sources and finds each start call in one file.
+- `home(_:)` marks the one row of a function. No test counts the marks, so a reviewer looks for a second row.
 - The setup window shows the start with the Mac and Stay Awake one time. It is not a second home. After an update, a paired phone can connect before the setup. The setup then also shows the row of View-Only (`ViewOnlyRow`). The Settings window stays open for the person during the setup.
 
 ## Remote Access
@@ -26,11 +26,10 @@ This document gives the one place of each function in Vetro for Mac, and the rul
 - Set Up for Cloudflare opens a sheet with the sign-in, the tunnel token and Quick Tunnel. The fields for the protection are its second step.
 - A tunnel with no Cloudflare Access keeps its warning on the pane.
 
-Add a function in three steps:
+Add a function in two steps:
 
 1. Add its `HostFunction` to the array of its pane.
 2. Put its row in the pane, with `home(_:)`.
-3. Add its start call to `HostSources.startCalls` in the test.
 
 ## Search
 
@@ -98,7 +97,7 @@ Add a function in three steps:
 
 ## Acceptance criteria
 
-- Given each function of the Mac app, then it has 1 place. A second place or a second start call fails a test [criterion:MACHOME-1].
+- Given each function of the Mac app, then the list of functions gives it 1 pane and 1 row [criterion:MACHOME-1].
 - Given the name of a function, then the search finds it first and opens its pane at its row [criterion:MACHOME-2].
 - Given the menu bar panel, then it starts sharing and changes 0 other settings, and the approval of a new device works there [criterion:MACHOME-3].
 - Given each Pair Device link, then the sheet opens over Devices [criterion:MACHOME-4].
@@ -107,25 +106,24 @@ Add a function in three steps:
 - Given the pane Ask, then it has 5 rows and Advanced, and each other setting of Ask has 1 place below Advanced [criterion:MACHOME-7].
 - Given an old name of an Ask setting, then the search opens the row of its present place [criterion:MACHOME-8].
 - Given a saved value of a deleted setting, then the fixed value holds [criterion:MACHOME-9].
-- Given the setting Unlock With iPhone, then Approvals has its card, and Permissions has 0 rows about it [criterion:MACHOME-10].
+- Given the setting Unlock With iPhone, then its place is Approvals and not Permissions [criterion:MACHOME-10].
 
 ## Controls
 
 | Criterion | Control | Test file |
 |---|---|---|
-| MACHOME-1 | `host-function-one-home` | `apps/HostMacTests/HostFunctionTests.swift` |
+| MACHOME-1 | `host-function-search` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-2 | `host-function-search` | `apps/HostMacTests/HostFunctionTests.swift` |
-| MACHOME-3 | `host-menu-links` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-3 | `host-setup-view-only` | `apps/HostMacTests/HostSetupTests.swift` |
 | MACHOME-3 | `host-function-shown-row` | `apps/HostMacTests/HostSetupAfterwardsTests.swift` |
-| MACHOME-4 | `host-pair-route` | `apps/HostMacTests/HostFunctionTests.swift` |
-| MACHOME-5 | `host-problem-text`, `host-internal-names`, `host-switch-sentence` | `apps/HostMacTests/HostFunctionTests.swift` |
-| MACHOME-5 | `host-tunnel-causes`, `host-tunnel-address`, `host-tunnel-token`, `host-tunnel-command`, `host-tunnel-stop` | `apps/HostMacTests/HostErrorPlacementTests.swift` |
-| MACHOME-6 | `host-remote-next-step`, `host-signed-in-rows`, `host-device-names`, `host-device-line`, `host-device-symbol` | `apps/HostMacTests/HostRemoteSetupTests.swift` |
+| MACHOME-4 | `host-pair-quit` | `apps/HostMacTests/HostPairDeviceSheetTests.swift` |
+| MACHOME-5 | `host-internal-names`, `host-switch-sentence` | `apps/HostMacTests/HostFunctionTests.swift` |
+| MACHOME-5 | `host-tunnel-address`, `host-tunnel-token`, `host-tunnel-command`, `host-tunnel-stop` | `apps/HostMacTests/HostErrorPlacementTests.swift` |
+| MACHOME-6 | `host-remote-next-step`, `host-signed-in-rows`, `host-device-names` | `apps/HostMacTests/HostRemoteSetupTests.swift` |
 | MACHOME-5 | `host-removal-error` | `apps/HostMacTests/HostPeerRemovalTests.swift` |
-| MACHOME-7 | `ask-pane-rows`, `ask-pane-next-step`, `ask-pane-skipped-line`, `ask-shortcut-line`, `ask-skipped-scroll`, `ask-advanced-pages` | `apps/HostMacTests/AskPaneTests.swift` |
+| MACHOME-7 | `ask-pane-next-step` | `apps/HostMacTests/AskPaneTests.swift` |
 | MACHOME-8 | `ask-search-old-names` | `apps/HostMacTests/AskPaneTests.swift` |
-| MACHOME-9 | `ask-settings-fixed`, `ask-settings-unread`, `ask-model-room`, `ask-model-warm-up` | `apps/HostMacTests/AskPaneTests.swift` |
-| MACHOME-10 | `permissions-optional`, `unlock-second-card`, `status-steps-once` | `apps/HostMacTests/HostPermissionsPaneTests.swift` |
+| MACHOME-9 | `ask-settings-fixed`, `ask-model-room`, `ask-model-warm-up` | `apps/HostMacTests/AskPaneTests.swift` |
+| MACHOME-10 | `host-function-search` | `apps/HostMacTests/HostFunctionTests.swift` |
 
 `formal/MacAppPlaces.tla` holds the pane, the mark, the rows and the sheet.

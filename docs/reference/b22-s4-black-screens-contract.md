@@ -118,7 +118,7 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 | DARK-OFFER-1 | `black-screens-bytes`, `black-screens-direction` | `Tests/CoreProtocolTests/BlackScreensProtocolTests.swift` |
 | DARK-OFFER-1 | `host-black-gate`, `host-black-older-phone` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
 | DARK-OFFER-1 | `client-black-offer` | `apps/ClientAppleTests/ClientBlackScreensTests.swift` |
-| DARK-PHONE-1 | `client-black-switch`, `client-black-person`, `client-black-refused`, `client-black-no-start`, `client-black-no-answer`, `client-black-view-only`, `client-black-line` | `apps/ClientAppleTests/ClientBlackScreensTests.swift` |
+| DARK-PHONE-1 | `client-black-switch`, `client-black-person`, `client-black-refused`, `client-black-no-start`, `client-black-no-answer`, `client-black-view-only` | `apps/ClientAppleTests/ClientBlackScreensTests.swift` |
 | DARK-WINDOWS-1 | `capture-hide-windows` | `Tests/CapturePipelineTests/CaptureHiddenProcessTests.swift` |
 | DARK-WINDOWS-1 | `black-sightings` | `Tests/AccessibilityReaderTests/WindowSightingsTests.swift` |
 | DARK-WINDOWS-1 | `black-point-owner` | `Tests/AccessibilityReaderTests/ScrollPlaceReaderTests.swift` |

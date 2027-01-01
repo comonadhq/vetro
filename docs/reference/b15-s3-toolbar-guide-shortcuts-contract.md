@@ -50,7 +50,7 @@ This session changes 0 wire messages and keeps `ControlMessage.currentProtocolVe
 | TOOLBAR-1 | `keyboard-toolbar-layout` | `apps/ClientAppleTests/KeyboardToolbarTests.swift` | "Toolbar configuration reorders rows, normalizes idempotently, and persists" |
 | TOOLBAR-1 | `toolbar-hold-phases` | `apps/ClientAppleTests/KeyboardToolbarTests.swift` | "Held modifiers emit real key down/up, clear on view-only, and block in view-only" |
 | GUIDE-1 | `gesture-catalog-matches-engine` | `apps/ClientAppleTests/TouchGestureGuideTests.swift` | "Gesture catalog matches what the Client engine sends" |
-| GUIDE-1 | `gesture-list-opens` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` | "testSettingsOpensTheGesturesAndTheKeys" |
+| GUIDE-1 | `gesture-list-opens` | `apps/ClientAppleUITests/VoiceOverUITests.swift` | "testThePagesPassTheAudit" |
 | SHORTCUT-WARN-1 | `host-shortcut-warning-check` | `apps/HostMacTests/HostGestureShortcutTests.swift` | "Matching macOS gesture shortcuts produce zero warnings" |
 | SHORTCUT-WARN-1 | `host-shortcut-warning-alerts` | `apps/HostMacTests/HostGestureShortcutTests.swift` | "Off and remapped shortcuts warn and name the gesture and combination" |
 | SHORTCUT-WARN-1 | `host-shortcut-warning-reopen` | `apps/HostMacTests/HostGestureShortcutTests.swift` | "Opening Settings checks shortcuts and dismissed warnings reopen" |
@@ -60,8 +60,7 @@ These tests also guard the criteria, with no marker:
 - `TOOLBAR-1`: "VoiceOver accessibility label speaks both the tap action and the hold action" and "Hardware keystrokes preserve held toolbar modifiers and combine with physical modifiers" in `apps/ClientAppleTests/KeyboardToolbarTests.swift`.
 - `TOOLBAR-1`: "A modifier tap latches it, and a hold sends the real key down and up", "Two keys that hold one modifier release it when the last finger lifts", and "A key with its own hold action runs the action one time, and a tap types the key" in `apps/ClientAppleTests/KeyTouchEngineTests.swift`.
 - `TOOLBAR-1`: "Held Command modifier attaches to clicks and clears on key-up or releaseAllInputs" and "Held modifier flags propagate to mouse CGEvents and modifier keys emit flagsChanged" in `Tests/InputEngineTests/InputEngineTests.swift`.
-- `SHORTCUT-WARN-1`: "Unreadable or empty com.apple.symbolichotkeys reports a failed check" and "Starting a Session runs the shortcut check and shows read failures in the menu bar" in `apps/HostMacTests/HostGestureShortcutTests.swift`.
-- `SHORTCUT-WARN-1`: "Gesture shortcut table exposes the five checked macOS shortcuts and readable labels" in `Tests/InputEngineTests/SystemShortcutTests.swift`.
+- `SHORTCUT-WARN-1`: "Unreadable or empty com.apple.symbolichotkeys reports a failed check" and "Starting a Session runs the shortcut check and has a line for a read failure in the menu bar" in `apps/HostMacTests/HostGestureShortcutTests.swift`.
 
 ## Formal model
 

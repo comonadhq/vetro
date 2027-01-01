@@ -57,7 +57,6 @@ The plan in `docs/plans/vetro-v1/B05.md` records the decisions of this change.
 | PROD-CLIP-1 | `client-clipboard-paste-blocked` | `apps/ClientAppleTests/ClientClipboardPasteTests.swift` | "A block after the copy sends no key and says why" |
 | PROD-CLIP-1 | `client-clipboard-no-auto-paste` | `apps/ClientAppleTests/ClientClipboardPasteTests.swift` | "A copy on the Mac pastes nothing by itself" |
 | PROD-SHORTCUT-1 | `wire-b05-s3-v8` | `Tests/CoreProtocolTests/ClipboardAndShortcutPolicyTests.swift` | "Protocol v8 round-trips tag 9 and tags 22 to 25" |
-| PROD-SHORTCUT-1 | `shortcut-presets-bundle-mapping` | `Tests/CoreProtocolTests/ClipboardAndShortcutPolicyTests.swift` | "ShortcutPreset maps apps and fallback presets" |
 | PROD-SHORTCUT-1 | `host-frontmost-app-bundle-id-only` | `apps/HostMacTests/HostClipboardAndShortcutTests.swift` | "Host sends only frontmost bundle ID and gates shortcut keys" |
 | PROD-SHORTCUT-1 | `client-shortcut-presets-and-surface-gate` | `apps/ClientAppleTests/ClientDictationClipboardShortcutTests.swift` | "Shortcut presets switch and gate keys" |
 

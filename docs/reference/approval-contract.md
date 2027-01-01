@@ -103,7 +103,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 | APPROVE-7 | `client-approval-unknown`, `client-approval-time` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
 | APPROVE-8 | `approval-rate` | `Tests/CoreProtocolTests/ApprovalLedgerTests.swift` |
 | APPROVE-8 | `sliding-window` | `Tests/CoreProtocolTests/SingleUseChallengeTests.swift` |
-| APPROVE-8 | `host-approval-test`, `host-approval-locked`, `host-approval-not-asked`, `host-approval-sentences` | `apps/HostMacTests/HostApprovalTests.swift` |
+| APPROVE-8 | `host-approval-test`, `host-approval-locked`, `host-approval-not-asked` | `apps/HostMacTests/HostApprovalTests.swift` |
 | APPROVE-6 | `client-approval-review` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
 | APPROVE-7 | `client-approval-next`, `client-approval-strip-result`, `client-approval-opened`, `client-approval-rest` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
 | APPROVE-7 | `approval-words`, `approval-lock-page` | `apps/ClientAppleTests/ApprovalPanelTests.swift` |

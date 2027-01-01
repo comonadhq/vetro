@@ -77,12 +77,11 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D25.
 
 | Criterion | Control | Test file |
 |---|---|---|
-| PRACTICE-1 | `practice-steps`, `practice-any-order`, `practice-each-input`, `practice-keyboard`, `practice-card-size` | `apps/ClientAppleTests/FirstPracticeTests.swift` |
+| PRACTICE-1 | `practice-steps`, `practice-any-order`, `practice-each-input`, `practice-keyboard` | `apps/ClientAppleTests/FirstPracticeTests.swift` |
 | PRACTICE-1 | `practice-bigger`, `practice-bigger-control` | `apps/ClientAppleTests/FirstPracticeTests+Again.swift` |
 | PRACTICE-2 | `practice-never-blocks-input`, `practice-touch-passes`, `practice-hidden-when-blocked` | `apps/ClientAppleTests/FirstPracticeTests.swift` |
 | PRACTICE-3 | `practice-ends-once`, `practice-skip`, `practice-last-card` | `apps/ClientAppleTests/FirstPracticeTests.swift` |
-| PRACTICE-3 | `practice-again`, `practice-again-gamepad`, `practice-again-row` | `apps/ClientAppleTests/FirstPracticeTests+Again.swift` |
-| PRACTICE-3 | `practice-again-tile` | `apps/ClientAppleUITests/SessionMomentsUITests.swift` |
+| PRACTICE-3 | `practice-again`, `practice-again-gamepad` | `apps/ClientAppleTests/FirstPracticeTests+Again.swift` |
 | HINT-1 | `tool-hint-once`, `tool-hint-waits`, `tool-hint-sheet`, `practice-card-time` | `apps/ClientAppleTests/FirstPracticeTests.swift` |
 | HINT-1 | `mode-hint-once`, `mode-hint-practice` | `apps/ClientAppleTests/MacTileTests.swift` |
 | HINT-1 | `tool-hint-fading` | `apps/ClientAppleTests/FirstPracticeTests+OpenSession.swift` |

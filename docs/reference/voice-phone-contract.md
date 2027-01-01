@@ -115,7 +115,7 @@ A third function lends the microphone to Ask on the Mac (`word-line-contract.md`
 |---|---|---|
 | VOICE-ASK-1 | `voice-question-ends` | `apps/ClientAppleTests/DictationSwitchTests+Ends.swift` |
 | VOICE-ASK-1 | `voice-question-key`, `voice-question-background`, `voice-question-refused`, `voice-start-no-keyboard` | `apps/ClientAppleTests/DictationSwitchTests+Microphone.swift` |
-| VOICE-ASK-1 | `dictation-in-controls` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+| VOICE-ASK-1 | `dictation-in-controls` | `apps/ClientAppleUITests/VoiceOverUITests.swift` |
 | VOICE-ASK-1 | `voice-question-ask` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 | VOICE-ASK-1 | `voice-question-companion`, `voice-companion-field`, `voice-words-companion` | `apps/ClientAppleTests/CompanionTests.swift` |
 | VOICE-CARD-1 | `voice-card-notice` | `apps/ClientAppleTests/AskVoiceTests.swift` |
@@ -137,7 +137,7 @@ A third function lends the microphone to Ask on the Mac (`word-line-contract.md`
 | VOICE-FILE-1 | `voice-ready-in-the-list`, `voice-message-buttons` | `apps/ClientAppleTests/DictationSwitchTests+Ends.swift` |
 | VOICE-FIELD-1 | `voice-touch-steps` | `apps/ClientAppleTests/MicrophoneHoldTests.swift` |
 | VOICE-FIELD-1 | `voice-real-touches` | `apps/ClientAppleUITests/AskVoiceUITests.swift` |
-| VOICE-FIELD-1 | `voice-one-microphone`, `voice-tap-and-hold`, `voice-hold-early-lift`, `voice-words-colors` | `apps/ClientAppleTests/AskVoiceTests.swift` |
+| VOICE-FIELD-1 | `voice-tap-and-hold`, `voice-hold-early-lift` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 | VOICE-FIELD-1 | `voice-hint` | `apps/ClientAppleTests/AskVoiceEndTests.swift` |
 | VOICE-END-1 | `voice-end-display`, `voice-end-front-app`, `voice-end-call`, `voice-one-reason` | `apps/ClientAppleTests/AskVoiceEndTests.swift` |
 | VOICE-END-1 | `voice-switch-words` | `apps/ClientAppleTests/DictationSwitchTests+Ends.swift` |

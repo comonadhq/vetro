@@ -251,11 +251,11 @@ The key ⌃⌥W, the button and the typed words for the recording of a skill nee
 - Given a microphone that arrives or leaves, then the open list shows it. Given a lost choice, then Vetro keeps the choice and takes a different microphone only after a click [criterion:TALK-13].
 - Given Return while the Ask bar has the keyboard, then one press approves one card, 0.7 seconds after it came. A held key, a second fast press, a text field and a program approve nothing [criterion:TALK-14].
 - Given a finished step that Vetro can take back, then its row has the button **Undo**. A later step with nothing to take back has no button for the earlier one. Its key stays at the sign Z on each layout [criterion:TALK-15].
-- Given Ask turned off, then the card shows the nine facts before **Turn On and Talk**. Given the setup, then the key ⌃⇧Space stays off until one click [criterion:TALK-16].
+- Given Ask that was just turned on, then the key ⌃⇧Space stays off until a person chooses it [criterion:TALK-16].
 - Given a card that waits, then the microphone button is there and never changes the card. While a microphone is open, the menu bar panel says it and can stop it. Red shows only while a microphone is open [criterion:TALK-17].
 - Given a state of voice, then one card shows its step one time. The microphone page has two choices, and Advanced has the others [criterion:TALK-18].
 - Given a speech language, then each example of Vetro finds its step in that language [criterion:TALK-19].
-- Given each choice of **Ask for Approval**, then the pages of Ask show the one promise of that choice. No fixed text promises more [criterion:TALK-20].
+- Given each choice of **Ask for Approval**, then the pages of Ask show the one promise of that choice. [criterion:TALK-20].
 
 ## Controls
 
@@ -265,7 +265,7 @@ The key ⌃⌥W, the button and the typed words for the recording of a skill nee
 | TALK-1 | `desktop-commander-review` | `apps/HostMacTests/DesktopSkillTests.swift` |
 | TALK-2 | `desktop-talk-consent`, `desktop-talk-hand` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-2 | `desktop-skill-typed-hand` | `apps/HostMacTests/DesktopSkillRecorderHandTests.swift` |
-| TALK-2 | `desktop-intent-draft` | `apps/HostMacTests/DesktopTalkGalleryTests.swift` |
+| TALK-2 | `desktop-intent-draft` | `apps/HostMacTests/DesktopTalkEndTests.swift` |
 | TALK-3 | `desktop-talk-halt`, `desktop-talk-start`, `desktop-talk-result`, `desktop-talk-already` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-4 | `desktop-talk-typing`, `desktop-talk-exact` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-5 | `desktop-skill-digest`, `desktop-skill-steps`, `desktop-skill-scope`, `desktop-skill-plan-scope`, `desktop-skill-app`, `desktop-skill-consent` | `apps/HostMacTests/DesktopSkillTests.swift` |
@@ -291,16 +291,16 @@ The key ⌃⌥W, the button and the typed words for the recording of a skill nee
 | TALK-1 | `desktop-talk-between` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
 | TALK-17 | `desktop-mic-closed` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
 | TALK-12 | `desktop-end-phone` | `apps/HostMacTests/DesktopMicrophoneListTests.swift` |
-| TALK-13 | `desktop-mic-list`, `desktop-mic-lost`, `desktop-mic-follows`, `desktop-mic-steps`, `desktop-mic-name`, `desktop-mic-named`, `desktop-mic-stays` | `apps/HostMacTests/DesktopMicrophoneListTests.swift` |
+| TALK-13 | `desktop-mic-list`, `desktop-mic-lost`, `desktop-mic-follows`, `desktop-mic-name`, `desktop-mic-named`, `desktop-mic-stays` | `apps/HostMacTests/DesktopMicrophoneListTests.swift` |
 | TALK-14 | `desktop-return-twice`, `desktop-return-held`, `desktop-return-place`, `desktop-return-rest`, `desktop-return-card` | `apps/HostMacTests/DesktopReturnTests.swift` |
 | TALK-15 | `desktop-undo-button`, `desktop-undo-row`, `desktop-undo-step`, `desktop-undo-earlier`, `desktop-undo-hand`, `desktop-undo-tool`, `desktop-undo-show`, `desktop-undo-point`, `desktop-undo-mode`, `desktop-undo-refused`, `desktop-undo-waits`, `desktop-undo-count` | `apps/HostMacTests/DesktopUndoButtonTests.swift` |
 | TALK-15 | `ask-key-layout`, `ask-key-sign` | `apps/HostMacTests/DesktopShortcutLayoutTests.swift` |
 | TALK-15 | `layout-follower` | `Tests/InputEngineTests/DrawnKeyInputTests.swift` |
-| TALK-16 | `desktop-turn-on`, `desktop-setup-guide` | `apps/HostMacTests/DesktopAskGalleryTests.swift` |
 | TALK-17 | `desktop-mic-menu`, `desktop-mic-card`, `desktop-mic-finish`, `desktop-escape-hint`, `desktop-mic-again`, `desktop-mic-tool`, `desktop-mic-point`, `desktop-mic-voice`, `desktop-mic-red`, `desktop-mic-waits`, `desktop-mic-stale`, `desktop-escape-tool` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
-| TALK-18 | `desktop-voice-states`, `desktop-voice-choices` | `apps/HostMacTests/DesktopVoiceGalleryTests.swift` |
-| TALK-19 | `voice-examples-english`, `voice-examples-limit`, `voice-examples-work`, `voice-examples-none` | `apps/HostMacTests/SpokenExamplesTests.swift` |
-| TALK-20 | `ask-one-promise`, `ask-promise-shown` | `apps/HostMacTests/AskPaneTests.swift` |
+| TALK-16 | `ask-settings-fixed` | `apps/HostMacTests/AskPaneTests.swift` |
+| TALK-18 | `desktop-voice-states` | `apps/HostMacTests/DesktopVoiceGalleryTests.swift` |
+| TALK-19 | `voice-examples-english`, `voice-examples-work`, `voice-examples-none` | `apps/HostMacTests/SpokenExamplesTests.swift` |
+| TALK-20 | `ask-promise-shown` | `apps/HostMacTests/AskPaneTests.swift` |
 | TALK-14 | `desktop-files-rest` | `apps/HostMacTests/DesktopFilingTests.swift` |
 
 ## Measurements

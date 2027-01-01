@@ -54,7 +54,7 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 
 | Criterion | Control | Test file | Test |
 |---|---|---|---|
-| UNLOCK-1 | `biometric-unlock-protocol` | `Tests/CoreProtocolTests/BiometricUnlockProtocolTests.swift` | "ProtocolFeatureSet allocates bit 12 for biometricLockScreenUnlock" |
+| UNLOCK-1 | `biometric-unlock-protocol` | `Tests/CoreProtocolTests/BiometricUnlockProtocolTests.swift` | "A feature keeps its bit for older phones and Macs" |
 | UNLOCK-1 | `host-biometric-unlock` | `apps/HostMacTests/HostBiometricUnlockTests.swift` | "Default-off Host refuses unlock with 0 typed keys and logs refusal" |
 | UNLOCK-2 | `host-biometric-unlock` | `apps/HostMacTests/HostBiometricUnlockTests.swift` | "Opted-in unlock wakes display, types locally, releases inputs, restarts capture, and logs 0 password bytes" |
 | UNLOCK-2 | `client-biometric-unlock` | `apps/ClientAppleTests/ClientBiometricUnlockTests.swift` | "iPhone runs fresh biometrics separate from FaceIDLockController and submits approval" |
@@ -65,7 +65,7 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 | UNLOCK-4 | `challenge-match` | `Tests/CoreProtocolTests/SingleUseChallengeTests.swift` | "Only the same phone in the same Session with the same value matches" |
 | UNLOCK-4 | `sliding-window` | `Tests/CoreProtocolTests/SingleUseChallengeTests.swift` | "A window gives its places back one by one" |
 | UNLOCK-5 | `host-biometric-unlock` | `apps/HostMacTests/HostBiometricUnlockTests.swift` | "Disable and ANY paired iPhone revocation immediately erase Keychain password and active challenges" |
-| UNLOCK-5 | `host-tests-no-system-keychain` | `apps/HostMacTests/HostDefaultsCleanupTests.swift` | "Zero HostMacTests source files touch system Keychain by default" |
+| UNLOCK-5 | `host-tests-no-system-keychain` | `apps/HostMacTests/HostKeychainUnderTestsTests.swift` | "No store of the Host reaches the system Keychain under tests" |
 | UNLOCK-6 | `biometric-unlock-protocol` | `Tests/CoreProtocolTests/BiometricUnlockProtocolTests.swift` | "Tags 46 to 50 round-trip cleanly with exact fixed wire lengths and 0 password fields" |
 | UNLOCK-6 | `client-biometric-unlock` | `apps/ClientAppleTests/ClientBiometricUnlockTests.swift` | "iPad idiom hides and refuses Mac unlock with 0 biometric prompts and 0 wire requests" |
 | UNLOCK-6 | `client-localization-export` | `scripts/check-client-localizations.sh` | "VetroClient and VetroWidgets Release localizations verified" |

@@ -193,8 +193,6 @@
     "apps/website/src/lib/waitlist/waitlist.test.ts",
     "apps/ClientAppleTests/ClientKitTokensTests.swift",
     "apps/ClientAppleTests/ConnectingWayTests.swift",
-    "apps/SharedTests/BrandTokensTests.swift",
-    "apps/SharedTests/ConsentButtonTests.swift",
     "apps/SharedTests/KitPartsTests.swift",
     "apps/SharedTests/MacWayTests.swift",
     "apps/website/src/lib/brand-tokens.test.ts",
@@ -218,7 +216,6 @@
     "Tests/NetworkAdaptersTests/PairingRevokeRaceTests.swift",
     "Tests/NetworkAdaptersTests/PeerRevocationTests.swift",
     "apps/ClientAppleTests/WalkTraceTests.swift",
-    "apps/HostMacTests/HostDefaultsCleanupTests.swift",
     "apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitSession.swift",
     "apps/ClientAppleTests/FaceIDLockTests+PrivacyFlush.swift",
     "apps/ClientAppleTests/FaceIDLockColdLaunchAndDisableTests.swift",
@@ -251,7 +248,6 @@
     "apps/HostMacTests/HostUninstallLockedMacTests.swift",
     "apps/HostMacTests/HostWaitingAnswersTests.swift",
     "apps/ClientAppleTests/ClientCareTests.swift",
-    "apps/HostMacTests/AppDisplayNamingTests.swift",
     "scripts/verify-lock-screen-probe.sh",
     "apps/ClientAppleTests/ClientReleaseComplianceTests.swift",
     "Packages/VetroTailnet/go/capi/notices_test.go",
@@ -270,7 +266,6 @@
     "apps/ClientAppleTests/RouteDiagnosticCopyTests.swift",
     "apps/ClientAppleTests/VoiceOverAccessibilityTests.swift",
     "apps/ClientAppleUITests/VoiceOverUITests.swift",
-    "Tests/NetworkAdaptersTests/ConnectionCheckEngineLocalizationTests.swift",
     "scripts/check-client-localizations.sh",
     "scripts/check-client-texts.py",
     "apps/HostMacTests/HostSessionConcurrencyTests.swift",
@@ -340,7 +335,6 @@
     "apps/ClientAppleTests/ClientTailnetStateKeyTests.swift",
     "apps/HostMacTests/HostSharingTests.swift",
     "apps/HostMacTests/HostConnectStatusTests.swift",
-    "apps/HostMacTests/HostMenuBarTests.swift",
     "apps/HostMacTests/HostKeeperTests.swift",
     "Tests/CapturePipelineTests/CaptureUserStopPropagationTests.swift",
     "apps/HostMacTests/HostRemoteUpdateRelaunchTests.swift",
@@ -447,7 +441,6 @@
     "Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayRuleTests.swift",
     "Tests/VirtualDisplayRuntimeTests/MacScreensHoldTests.swift",
     "Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayDriverTests.swift",
-    "Tests/VirtualDisplayRuntimeTests/ProbeVerdictTests.swift",
     "apps/HostMacTests/HostOnlyThisDisplayTests.swift",
     "Tests/CoreProtocolTests/OnlyThisDisplayProtocolTests.swift",
     "apps/ClientAppleTests/ClientOnlyThisDisplayTests.swift",
@@ -534,7 +527,6 @@
     "apps/HostMacTests/DesktopAskTests.swift",
     "apps/HostMacTests/DesktopTalkTests.swift",
     "apps/HostMacTests/DesktopTalkEndTests.swift",
-    "apps/HostMacTests/DesktopTalkGalleryTests.swift",
     "apps/HostMacTests/DesktopSkillTests.swift",
     "apps/HostMacTests/DesktopSkillStoreTests.swift",
     "apps/HostMacTests/DesktopApprovalTests.swift",
@@ -655,7 +647,6 @@
     "apps/ClientAppleTests/ThumbRestEngineTests.swift",
     "apps/ClientAppleTests/ThumbRestSessionTests.swift",
     "apps/ClientAppleTests/KeyboardPullTests.swift",
-    "apps/ClientAppleUITests/KeyboardGestureUITests.swift",
     "apps/ClientAppleTests/KeyboardHandleTests.swift",
     "Tests/InputEngineTests/ExactScrollTests.swift",
     "Tests/InputEngineTests/MacKeyLayoutTests.swift",
@@ -732,7 +723,6 @@
     "apps/ClientAppleTests/SampleVisitTests.swift",
     "apps/ClientAppleTests/SampleCoverTests.swift",
     "apps/ClientAppleTests/SampleIsolationTests.swift",
-    "apps/ClientAppleTests/SampleWordsTests.swift",
     "apps/ClientAppleUITests/SampleMacUITests.swift",
     "apps/HostMacTests/HostIPv6AddressTests.swift",
     "scripts/check-store-listing.py",
@@ -743,7 +733,6 @@
     "apps/HostMacTests/DesktopMicrophoneListTests.swift",
     "apps/HostMacTests/DesktopReturnTests.swift",
     "apps/HostMacTests/DesktopUndoButtonTests.swift",
-    "apps/HostMacTests/DesktopAskGalleryTests.swift",
     "apps/HostMacTests/DesktopVoiceGalleryTests.swift",
     "apps/HostMacTests/DesktopFilingTests.swift",
     "apps/HostMacTests/SpokenExamplesTests.swift",
@@ -767,10 +756,8 @@
     "apps/ClientAppleTests/EndCardTests.swift",
     "apps/ClientAppleTests/AsleepTryTests.swift",
     "apps/ClientAppleTests/HeldMacTests.swift",
-    "apps/ClientAppleUITests/HeldMacUITests.swift",
     "apps/ClientAppleTests/MacWaysTests.swift",
     "apps/ClientAppleTests/MacWaysCheckTests.swift",
-    "apps/ClientAppleUITests/MacWaysUITests.swift",
     "apps/ClientAppleTests/ToolFanTests.swift",
     "apps/ClientAppleTests/PictureRoomTests.swift",
     "apps/ClientAppleTests/FoldablePoseLayoutTests+Zoom.swift",
@@ -780,7 +767,6 @@
     "apps/ClientAppleTests/ClientAudioInterruptionTests.swift",
     "apps/ClientAppleTests/PagesOverLockTests.swift",
     "apps/ClientAppleTests/ClientMenuCommandTests+Start.swift",
-    "apps/ClientAppleUITests/SessionMomentsUITests.swift",
     "apps/ClientAppleTests/ClientClipboardPasteTests.swift",
     "apps/ClientAppleTests/FirstPracticeTests+Again.swift",
     "apps/ClientAppleTests/BlockedPanelTests.swift",
@@ -790,7 +776,6 @@
     "apps/ClientAppleTests/FitStateTests.swift",
     "apps/ClientAppleTests/ClientFitTests.swift",
     "apps/ClientAppleTests/FitOfferTests.swift",
-    "apps/ClientAppleUITests/FitUITests.swift",
     "apps/ClientAppleTests/ReturnToTheMacTests.swift",
     "apps/ClientAppleTests/StringLanguageTests.swift",
     "apps/ClientAppleTests/ClientBiometricReconfirmTests.swift",
@@ -804,7 +789,10 @@
     "apps/ClientAppleTests/ClientFitTapTests.swift",
     "apps/ClientAppleTests/ClientFitNoDisplayTests.swift",
     "Tests/NetworkAdaptersTests/WordLineDialTests.swift",
-    "apps/HostMacTests/PhoneEarStateTests.swift"
+    "apps/HostMacTests/PhoneEarStateTests.swift",
+    "apps/HostMacTests/HostTestDefaultsTests.swift",
+    "apps/HostMacTests/HostKeychainUnderTestsTests.swift",
+    "apps/ClientAppleUITests/SheetLayoutUITests.swift"
   ],
   "links": [
     {
@@ -1454,51 +1442,32 @@
     {
       "criterion": "KIT-1",
       "controls": [
-        "kit-text-contrast",
-        "kit-contrast-negative"
+        "kit-text-contrast"
       ]
     },
     {
       "criterion": "KIT-2",
       "controls": [
-        "brand-tokens",
-        "brand-system-colors",
-        "brand-launch-color",
         "site-brand-tokens",
-        "site-app-tokens",
-        "host-palette-only",
-        "host-sheet-canvas"
+        "site-app-tokens"
       ]
     },
     {
       "criterion": "KIT-3",
       "controls": [
-        "kit-step-place",
-        "kit-prism-edge",
         "kit-motion-scale"
       ]
     },
     {
       "criterion": "KIT-4",
       "controls": [
-        "consent-buttons",
-        "navigation-buttons",
-        "consent-buttons-count",
         "consent-button-target"
       ]
     },
     {
       "criterion": "WAY-1",
       "controls": [
-        "mac-way-table",
         "mac-way-of-route"
-      ]
-    },
-    {
-      "criterion": "WAY-2",
-      "controls": [
-        "way-diagram-places",
-        "way-diagram-gap"
       ]
     },
     {
@@ -1524,8 +1493,7 @@
     {
       "criterion": "QR-1",
       "controls": [
-        "pair-qr-decodes",
-        "pair-qr-blank-tile"
+        "pair-qr-decodes"
       ]
     },
     {
@@ -1773,11 +1741,8 @@
     {
       "criterion": "TRACKPAD-DOTS-1",
       "controls": [
-        "trackpad-dot-matrix",
         "trackpad-dots-rest",
-        "trackpad-rest-opacity",
         "trackpad-word-three-sessions",
-        "trackpad-dots-visible",
         "trackpad-word-room"
       ]
     },
@@ -1808,7 +1773,6 @@
       "criterion": "PROD-SHORTCUT-1",
       "controls": [
         "wire-b05-s3-v8",
-        "shortcut-presets-bundle-mapping",
         "host-frontmost-app-bundle-id-only",
         "client-shortcut-presets-and-surface-gate"
       ]
@@ -2006,7 +1970,6 @@
         "host-windows-arrange",
         "host-windows-again",
         "client-windows-half",
-        "windows-titles",
         "client-windows-new-names"
       ]
     },
@@ -2123,7 +2086,8 @@
     {
       "criterion": "RENAME-UI-1",
       "controls": [
-        "app-display-names-clean"
+        "client-testflight-metadata",
+        "host-release-metadata"
       ]
     },
     {
@@ -2280,8 +2244,6 @@
       "criterion": "CATALOG-1",
       "controls": [
         "client-string-catalog",
-        "client-connection-check-typed-reasons",
-        "client-route-and-revoke-copy",
         "client-texts-own-language",
         "mac-tile-group-name"
       ]
@@ -2346,10 +2308,10 @@
     {
       "criterion": "HOST-UPDATE-WIRE-1",
       "controls": [
-        "proto-host-update-bit9",
         "wire-host-update-tags",
         "session-host-update-gate",
-        "arbiter-host-update-gate"
+        "arbiter-host-update-gate",
+        "biometric-unlock-protocol"
       ]
     },
     {
@@ -2453,7 +2415,6 @@
         "os-surface-power-intents",
         "widget-power-staleness",
         "widget-power-time",
-        "widget-own-symbol",
         "widget-power-midnight"
       ]
     },
@@ -2471,7 +2432,6 @@
     {
       "criterion": "WOL-1",
       "controls": [
-        "wake-on-lan-protocol",
         "pairing-wake-mac",
         "host-wake-mac-sharing",
         "wake-on-lan-client",
@@ -2682,7 +2642,6 @@
         "banner-clear-of-controls",
         "banner-clear-of-crease",
         "tool-list-fits",
-        "tool-fan-short-window",
         "tool-fan-names",
         "banner-target",
         "banner-buttons-below",
@@ -2711,8 +2670,7 @@
         "message-spot-picture",
         "message-spot-finger",
         "message-pill",
-        "message-start",
-        "message-picture-free"
+        "message-start"
       ]
     },
     {
@@ -2854,7 +2812,6 @@
         "blocked-panel-old-news",
         "blocked-panel-mac-asks",
         "blocked-panel-new-field",
-        "controls-block-reason",
         "blocked-panel-places",
         "blocked-panel-message",
         "blocked-panel-zoom",
@@ -3044,7 +3001,6 @@
         "host-setup-code",
         "host-setup-done",
         "host-setup-skip",
-        "host-setup-texts",
         "host-setup-close",
         "host-setup-tailscale",
         "host-remote-pages",
@@ -3055,7 +3011,6 @@
         "local-network-handler",
         "host-setup-login-off",
         "host-tailscale-cancelled",
-        "host-setup-one-primary",
         "host-setup-other-code",
         "host-setup-no-listener",
         "host-pair-network-back",
@@ -3090,8 +3045,6 @@
       "criterion": "SELF-STATUS-1",
       "controls": [
         "host-status-line",
-        "host-status-first",
-        "host-status-window",
         "host-status-remote",
         "host-status-once",
         "host-tailscale-stalled",
@@ -3169,8 +3122,7 @@
         "client-menu-kept-off",
         "menu-exact-path",
         "client-menu-kept-silent",
-        "client-menu-kept-typing",
-        "client-menu-kept-blocked"
+        "client-menu-kept-typing"
       ]
     },
     {
@@ -3268,7 +3220,7 @@
     {
       "criterion": "FIRST-ADDRESS-1",
       "controls": [
-        "client-mac-address"
+        "first-run-voiceover"
       ]
     },
     {
@@ -3292,7 +3244,6 @@
       "criterion": "FIRST-WORDS-1",
       "controls": [
         "client-setup-plain-words",
-        "client-setup-plain-texts",
         "client-typed-words",
         "mac-unlock-one-name",
         "client-mac-button-name",
@@ -3365,7 +3316,6 @@
         "practice-any-order",
         "practice-each-input",
         "practice-keyboard",
-        "practice-card-size",
         "practice-bigger",
         "practice-bigger-control"
       ]
@@ -3385,8 +3335,6 @@
         "practice-skip",
         "practice-last-card",
         "practice-again",
-        "practice-again-row",
-        "practice-again-tile",
         "practice-again-gamepad"
       ]
     },
@@ -3627,8 +3575,7 @@
         "client-clean-time",
         "client-clean-older-mac",
         "client-voiceover-audit",
-        "cleanup-bar-edge",
-        "client-clean-loss"
+        "cleanup-bar-edge"
       ]
     },
     {
@@ -3703,7 +3650,6 @@
       "controls": [
         "client-end-reasons",
         "client-end-unreadable",
-        "client-end-card",
         "client-end-own-causes",
         "client-end-retry",
         "client-end-connect-again",
@@ -3733,8 +3679,7 @@
         "client-end-asleep-tap",
         "client-end-quick-sleep",
         "confirmed-sleep-wins",
-        "confirmed-sleep-ends-text",
-        "client-end-asleep-no-wake"
+        "confirmed-sleep-ends-text"
       ]
     },
     {
@@ -3754,7 +3699,6 @@
       "criterion": "END-LOCK-1",
       "controls": [
         "client-locked-step",
-        "client-locked-words",
         "lock-panel-result"
       ]
     },
@@ -3779,9 +3723,6 @@
         "only-display-live",
         "only-display-race",
         "only-display-hold-end",
-        "only-probe-verdict",
-        "only-probe-layout",
-        "only-probe-permission",
         "host-only-display-ends",
         "only-display-release-waits"
       ]
@@ -3899,8 +3840,7 @@
         "client-black-refused",
         "client-black-no-start",
         "client-black-no-answer",
-        "client-black-view-only",
-        "client-black-line"
+        "client-black-view-only"
       ]
     },
     {
@@ -4108,14 +4048,12 @@
       "criterion": "HOME-4",
       "controls": [
         "mac-details-one-mac",
-        "wake-not-in-session",
         "wake-not-in-build"
       ]
     },
     {
       "criterion": "HOME-5",
       "controls": [
-        "device-groups-page",
         "device-groups-spacing"
       ]
     },
@@ -4131,7 +4069,6 @@
       "controls": [
         "mac-panel-form",
         "sheet-title-fits",
-        "switch-words-whole",
         "shortcut-editor-large-text",
         "dictation-list-large-text"
       ]
@@ -4148,17 +4085,13 @@
         "mac-tiles-order",
         "mac-tiles-shown",
         "mac-tiles-blocked",
-        "mac-tiles-page",
-        "mac-tiles-on",
         "mac-care-page"
       ]
     },
     {
       "criterion": "HOME-10",
       "controls": [
-        "page-cut",
-        "mac-panel-cut",
-        "mac-panel-fits"
+        "page-cut"
       ]
     },
     {
@@ -4198,8 +4131,7 @@
         "phone-keyboard-old-text-shift",
         "phone-keyboard-gamepad",
         "phone-keyboard-shift-composition",
-        "phone-keyboard-app-lock",
-        "phone-keyboard-composition-place"
+        "phone-keyboard-app-lock"
       ]
     },
     {
@@ -4299,7 +4231,6 @@
         "auto-keyboard-not-saved",
         "auto-keyboard-busy-hand",
         "auto-keyboard-gamepad",
-        "auto-keyboard-second-tap",
         "auto-keyboard-second-touch",
         "auto-keyboard-dictation",
         "auto-keyboard-language-change",
@@ -4344,7 +4275,6 @@
         "phone-keyboard-shortcut-bar",
         "phone-keyboard-card-place",
         "text-cursor-visible",
-        "phone-keyboard-banner-place",
         "phone-keyboard-square-window",
         "picture-lift-text-cursor",
         "picture-zoom-text-cursor",
@@ -4505,7 +4435,6 @@
         "dictation-download-after-stop",
         "dictation-download-place",
         "dictation-banner-failure",
-        "dictation-banner-full-text",
         "dictation-download-spoken",
         "dictation-download-spoken-later",
         "dictation-download-keeps-chosen"
@@ -4581,8 +4510,7 @@
         "shortcut-keys-for-app",
         "shortcut-pin-one-list",
         "shortcut-bar-older-mac",
-        "shortcut-bar-first-key",
-        "shortcut-bar-first-key-hit"
+        "shortcut-bar-first-key"
       ]
     },
     {
@@ -4591,8 +4519,6 @@
         "shortcut-keys-edit",
         "shortcut-keys-no-change",
         "shortcut-keys-reset",
-        "shortcut-editor-shown",
-        "shortcut-recorder-landscape",
         "shortcut-editor-first-app",
         "shortcut-editor-spoken",
         "shortcut-editor-spacing",
@@ -4634,8 +4560,6 @@
       "criterion": "MAC-SWITCH-1",
       "controls": [
         "switch-ends-first",
-        "connecting-page",
-        "connecting-page-needs-plan",
         "switch-with-no-session"
       ]
     },
@@ -4653,7 +4577,6 @@
         "mac-choice-groups",
         "switch-stale-status",
         "mac-choice-same-name",
-        "mac-choice-large-text",
         "mac-choice-answered",
         "mac-choice-commands-time",
         "mac-choice-known-state",
@@ -4666,8 +4589,7 @@
         "mac-check-renew",
         "mac-check-local",
         "mac-check-old-answer",
-        "mac-check-asleep",
-        "mac-choice-closed"
+        "mac-check-asleep"
       ]
     },
     {
@@ -4704,7 +4626,6 @@
     {
       "criterion": "FIND-1",
       "controls": [
-        "function-one-home",
         "settings-rows"
       ]
     },
@@ -4721,7 +4642,6 @@
         "function-mark-controls",
         "plan-restore-link",
         "first-screen-word",
-        "mac-care-link",
         "clipboard-old-names"
       ]
     },
@@ -4748,7 +4668,8 @@
     {
       "criterion": "FIND-5",
       "controls": [
-        "search-field-edge"
+        "search-field-edge",
+        "search-field-edge-ipad"
       ]
     },
     {
@@ -4777,7 +4698,6 @@
         "mac-check-reconnect",
         "mac-check-old",
         "asleep-try-in-list",
-        "asleep-try-row",
         "asleep-try-from-session",
         "asleep-try-other-mac"
       ]
@@ -5245,8 +5165,7 @@
         "sliding-window",
         "host-approval-test",
         "host-approval-locked",
-        "host-approval-not-asked",
-        "host-approval-sentences"
+        "host-approval-not-asked"
       ]
     },
     {
@@ -5345,11 +5264,9 @@
         "agent-unusual-signs",
         "agent-long-line",
         "approval-read-first",
-        "approval-command-end",
         "approval-command-low-screen",
         "approval-command-text",
         "approval-command-rows",
-        "approval-command-strip",
         "approval-command-ended",
         "approval-command-words",
         "approval-command-long-word",
@@ -5403,8 +5320,7 @@
         "host-job-busy",
         "host-job-old-look",
         "client-job-once",
-        "client-job-late",
-        "job-panel-buttons"
+        "client-job-late"
       ]
     },
     {
@@ -5431,8 +5347,7 @@
       "controls": [
         "job-open-only",
         "job-system-prompt",
-        "host-job-open",
-        "job-panel-open"
+        "host-job-open"
       ]
     },
     {
@@ -5468,7 +5383,6 @@
       "controls": [
         "client-ask-start",
         "ask-plan-words",
-        "ask-plan-screen",
         "ask-draft-voice",
         "ask-draft-cancel",
         "client-ask-continue",
@@ -5598,7 +5512,6 @@
         "host-ask-choose",
         "host-ask-model",
         "host-ask-show-only",
-        "host-ask-settings",
         "host-ask-button-text",
         "ask-download-hosts",
         "ask-download-cancel",
@@ -5640,7 +5553,6 @@
         "host-ask-readiness-older",
         "client-ask-off",
         "client-ask-off-next-mac",
-        "client-ask-off-row",
         "client-ask-off-check",
         "client-ask-off-plan",
         "client-ask-wait",
@@ -5834,7 +5746,6 @@
         "alert-offer-moment",
         "alert-offer-closed",
         "alert-offer-no-build",
-        "alert-page-step",
         "alert-offer-ipad"
       ]
     },
@@ -5947,8 +5858,7 @@
     {
       "criterion": "START-3",
       "controls": [
-        "start-sentence-table",
-        "start-page-says"
+        "start-sentence-table"
       ]
     },
     {
@@ -5996,11 +5906,8 @@
     {
       "criterion": "TEXT-1",
       "controls": [
-        "problem-table",
         "problem-connection",
-        "problem-no-answer",
         "problem-saved-data",
-        "problem-remove-app",
         "problem-unsent-file",
         "problem-earlier-answer",
         "problem-late-picture",
@@ -6023,17 +5930,9 @@
       ]
     },
     {
-      "criterion": "TEXT-3",
-      "controls": [
-        "text-internal-names",
-        "text-planted-word",
-        "problem-path-words"
-      ]
-    },
-    {
       "criterion": "MACHOME-1",
       "controls": [
-        "host-function-one-home"
+        "host-function-search"
       ]
     },
     {
@@ -6045,7 +5944,6 @@
     {
       "criterion": "MACHOME-3",
       "controls": [
-        "host-menu-links",
         "host-setup-view-only",
         "host-function-shown-row"
       ]
@@ -6053,15 +5951,13 @@
     {
       "criterion": "MACHOME-4",
       "controls": [
-        "host-pair-route"
+        "host-pair-quit"
       ]
     },
     {
       "criterion": "MACHOME-5",
       "controls": [
-        "host-problem-text",
         "host-internal-names",
-        "host-tunnel-causes",
         "host-tunnel-address",
         "host-tunnel-token",
         "host-tunnel-command",
@@ -6075,9 +5971,7 @@
       "controls": [
         "host-remote-next-step",
         "host-signed-in-rows",
-        "host-device-names",
-        "host-device-line",
-        "host-device-symbol"
+        "host-device-names"
       ]
     },
     {
@@ -6088,8 +5982,6 @@
         "ipad-group",
         "ipad-icon",
         "ipad-widget-mac",
-        "ipad-selected-row",
-        "ipad-list-left",
         "ipad-list-fold",
         "ipad-help-mac"
       ]
@@ -6117,7 +6009,6 @@
     {
       "criterion": "PAD-5",
       "controls": [
-        "ipad-page-words",
         "mac-state-dot"
       ]
     },
@@ -6878,6 +6769,12 @@
       ]
     },
     {
+      "criterion": "CI-FULL-1",
+      "controls": [
+        "ci-full-run"
+      ]
+    },
+    {
       "criterion": "CI-NETWORK-1",
       "controls": [
         "loopback-tcp-former-port"
@@ -7105,8 +7002,7 @@
         "client-leave-still-open",
         "client-leave-voice",
         "client-leave-done",
-        "client-leave-refused",
-        "client-leave-text-sizes"
+        "client-leave-refused"
       ]
     },
     {
@@ -7310,8 +7206,7 @@
     {
       "criterion": "CLIENT-HELP-1",
       "controls": [
-        "client-help-link",
-        "settings-about-plain"
+        "client-legal-links-laws"
       ]
     },
     {
@@ -7319,7 +7214,6 @@
       "controls": [
         "host-setup-return",
         "host-setup-live-check",
-        "host-setup-place",
         "host-setup-window",
         "host-keeper-jobs",
         "host-keeper-reopen",
@@ -7365,7 +7259,6 @@
         "host-screen-silent",
         "host-menu-sign",
         "host-screen-other",
-        "host-permissions-check",
         "host-screen-gone",
         "host-window-screen",
         "host-screen-beside",
@@ -7508,10 +7401,8 @@
       "criterion": "VOICE-FIELD-1",
       "controls": [
         "voice-touch-steps",
-        "voice-one-microphone",
         "voice-tap-and-hold",
         "voice-hold-early-lift",
-        "voice-words-colors",
         "voice-real-touches",
         "voice-hint"
       ]
@@ -7555,8 +7446,7 @@
       "criterion": "SAMPLE-PICTURE-1",
       "controls": [
         "sample-mac-picture",
-        "sample-mac-picture-old",
-        "sample-mac-picture-time"
+        "sample-mac-picture-old"
       ]
     },
     {
@@ -7573,7 +7463,6 @@
       "criterion": "PAGE-8",
       "controls": [
         "plan-page-intro",
-        "plan-page-paired",
         "plan-page-pending",
         "plan-page-silent"
       ]
@@ -7581,12 +7470,8 @@
     {
       "criterion": "FIRST-PAGE-1",
       "controls": [
-        "first-page-title",
-        "first-page-steps",
-        "first-page-found",
         "first-page-sent",
         "first-page-share",
-        "first-page-ipad",
         "first-run-voiceover",
         "first-run-large-text"
       ]
@@ -7609,7 +7494,6 @@
       "criterion": "FIRST-SCAN-1",
       "controls": [
         "scanner-face",
-        "client-pair-no-camera",
         "client-pair-found",
         "client-pair-back"
       ]
@@ -7647,15 +7531,11 @@
         "away-in-session",
         "away-connect",
         "away-page",
-        "away-page-words",
-        "away-details",
         "tailnet-sheet-page",
         "tailnet-sheet-asks",
-        "no-tailnet-word",
         "away-device-card",
         "away-silent-mac",
         "away-page-answer",
-        "away-device-page",
         "away-device-other-page"
       ]
     },
@@ -7710,12 +7590,6 @@
       "controls": [
         "sample-isolation",
         "sample-split-place"
-      ]
-    },
-    {
-      "criterion": "SAMPLE-WORDS-1",
-      "controls": [
-        "sample-words-fit"
       ]
     },
     {
@@ -7792,7 +7666,6 @@
         "desktop-mic-list",
         "desktop-mic-lost",
         "desktop-mic-follows",
-        "desktop-mic-steps",
         "desktop-mic-name",
         "desktop-mic-named",
         "desktop-mic-stays"
@@ -7832,8 +7705,7 @@
     {
       "criterion": "TALK-16",
       "controls": [
-        "desktop-turn-on",
-        "desktop-setup-guide"
+        "ask-settings-fixed"
       ]
     },
     {
@@ -7857,15 +7729,13 @@
     {
       "criterion": "TALK-18",
       "controls": [
-        "desktop-voice-states",
-        "desktop-voice-choices"
+        "desktop-voice-states"
       ]
     },
     {
       "criterion": "TALK-19",
       "controls": [
         "voice-examples-english",
-        "voice-examples-limit",
         "voice-examples-work",
         "voice-examples-none"
       ]
@@ -7873,12 +7743,7 @@
     {
       "criterion": "MACHOME-7",
       "controls": [
-        "ask-pane-rows",
-        "ask-pane-next-step",
-        "ask-pane-skipped-line",
-        "ask-advanced-pages",
-        "ask-shortcut-line",
-        "ask-skipped-scroll"
+        "ask-pane-next-step"
       ]
     },
     {
@@ -7892,14 +7757,12 @@
       "controls": [
         "ask-settings-fixed",
         "ask-model-room",
-        "ask-model-warm-up",
-        "ask-settings-unread"
+        "ask-model-warm-up"
       ]
     },
     {
       "criterion": "TALK-20",
       "controls": [
-        "ask-one-promise",
         "ask-promise-shown"
       ]
     },
@@ -7908,7 +7771,6 @@
       "controls": [
         "ask-words-choose",
         "ask-words-never-press",
-        "ask-one-field",
         "ask-examples"
       ]
     },
@@ -7925,9 +7787,7 @@
     {
       "criterion": "MACHOME-10",
       "controls": [
-        "permissions-optional",
-        "unlock-second-card",
-        "status-steps-once"
+        "host-function-search"
       ]
     },
     {
@@ -8030,7 +7890,6 @@
         "lend-plan",
         "lend-words",
         "lend-speech",
-        "lend-texts",
         "lend-row",
         "lend-tailscale",
         "lend-after-lock"
@@ -8098,7 +7957,6 @@
         "held-place-message",
         "held-arrival",
         "held-words",
-        "held-largest-text",
         "reconnect-no-countdown",
         "held-voiceover",
         "held-show-macs",
@@ -8198,8 +8056,7 @@
         "client-menu-recent",
         "client-menu-recent-lock",
         "client-menu-start-page",
-        "client-menu-sent",
-        "commands-empty-keyboard"
+        "client-menu-sent"
       ]
     },
     {

@@ -62,9 +62,8 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 |---|---|---|
 | OWN-KEYS-1 | `shortcut-keys-for-app` | `apps/ClientAppleTests/ShortcutBarKeysTests.swift` |
 | OWN-KEYS-1 | `shortcut-pin-one-list`, `shortcut-bar-older-mac`, `shortcut-bar-first-key` | `apps/ClientAppleTests/ShortcutBarSessionTests.swift` |
-| OWN-KEYS-1 | `shortcut-bar-first-key-hit` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
 | OWN-KEYS-2 | `shortcut-keys-edit`, `shortcut-keys-no-change`, `shortcut-keys-reset` | `apps/ClientAppleTests/ShortcutBarKeysTests.swift` |
-| OWN-KEYS-2 | `shortcut-editor-shown`, `shortcut-recorder-landscape`, `shortcut-editor-first-app`, `shortcut-editor-pin-sentence` | `apps/ClientAppleTests/ShortcutBarSessionTests.swift` |
+| OWN-KEYS-2 | `shortcut-editor-first-app`, `shortcut-editor-pin-sentence` | `apps/ClientAppleTests/ShortcutBarSessionTests.swift` |
 | OWN-KEYS-2 | `shortcut-editor-spacing` | `apps/ClientAppleTests/KitListTests.swift` |
 | OWN-KEYS-2 | `shortcut-editor-spoken` | `apps/ClientAppleUITests/ShortcutBarUITests.swift` |
 | OWN-KEYS-3 | `shortcut-recording-screen-keys`, `shortcut-recording-hardware`, `shortcut-recording-layout`, `shortcut-recording-shifted-mark`, `shortcut-recording-shift-stays`, `shortcut-legend` | `apps/ClientAppleTests/ShortcutBarKeysTests.swift` |

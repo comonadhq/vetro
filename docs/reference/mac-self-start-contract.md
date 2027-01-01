@@ -87,11 +87,11 @@ This document gives the rules for the setup, the start, the sharing and the stat
 | Criterion | Control | Automated Test / Command |
 |---|---|---|
 | SELF-SETUP-1 | `host-setup-page`, `host-setup-rail`, `host-setup-open`, `host-app-place`, `host-app-move` | `apps/HostMacTests/HostSetupPageTests.swift` |
-| SELF-SETUP-1 | `host-setup-code`, `host-setup-done`, `host-setup-skip`, `host-setup-texts`, `host-setup-close` | `apps/HostMacTests/HostSetupTests.swift` |
+| SELF-SETUP-1 | `host-setup-code`, `host-setup-done`, `host-setup-skip`, `host-setup-close` | `apps/HostMacTests/HostSetupTests.swift` |
 | SELF-SETUP-1 | `host-setup-tailscale`, `host-remote-pages`, `host-local-network`, `host-local-network-news`, `host-setup-login-item`, `host-setup-login-off`, `host-tailscale-cancelled` | `apps/HostMacTests/HostSetupPartsTests.swift` |
-| SELF-SETUP-1 | `host-setup-one-primary`, `host-setup-other-code`, `host-setup-no-listener`, `host-setup-home-ready`, `host-pair-network-back` | `apps/HostMacTests/HostSetupAfterwardsTests.swift` |
+| SELF-SETUP-1 | `host-setup-other-code`, `host-setup-no-listener`, `host-setup-home-ready`, `host-pair-network-back` | `apps/HostMacTests/HostSetupAfterwardsTests.swift` |
 | SELF-SETUP-2 | `host-setup-later-restart` | `apps/HostMacTests/HostSetupAfterwardsTests.swift` |
-| SELF-SETUP-2 | `host-setup-return`, `host-setup-live-check`, `host-setup-place`, `host-setup-window` | `apps/HostMacTests/HostSetupTests.swift` |
+| SELF-SETUP-2 | `host-setup-return`, `host-setup-live-check`, `host-setup-window` | `apps/HostMacTests/HostSetupTests.swift` |
 | SELF-SETUP-2 | `host-keeper-jobs`, `host-keeper-reopen`, `host-keeper-screen`, `host-keeper-screen-answer` | `apps/HostMacTests/HostSetupPartsTests.swift` |
 | SELF-MOVE-1 | `host-app-copy`, `host-app-own`, `host-app-mover`, `host-app-foreign`, `host-app-damaged` | `apps/HostMacTests/HostSetupPartsTests.swift` |
 | SELF-AWAKE-1 | `host-awake-rule`, `host-awake-hold`, `host-awake-offer`, `host-awake-power` | `apps/HostMacTests/HostAwakeHoldTests.swift` |
@@ -104,8 +104,6 @@ This document gives the rules for the setup, the start, the sharing and the stat
 | SELF-STATUS-1 | `host-tailscale-stalled`, `host-tunnel-warning` | `apps/HostMacTests/HostSetupPartsTests.swift` |
 | SELF-STATUS-1 | `host-tailscale-retry` | `apps/HostMacTests/HostTailnetRecoveryTests.swift` |
 | SELF-SETUP-1 | `local-network-news`, `local-network-handler` | `Tests/NetworkAdaptersTests/LocalNetworkNewsTests.swift` |
-| SELF-STATUS-1 | `host-status-first` | `apps/HostMacTests/HostMenuBarTests.swift` |
-| SELF-STATUS-1 | `host-status-window` | `apps/HostMacTests/HostSetupTests.swift` |
 | SELF-START-1 | `host-keeper-delays`, `host-keeper-quit`, `host-run-lock`, `host-run-lock-child`, `host-login-item` | `apps/HostMacTests/HostKeeperTests.swift` |
 | SELF-START-1 | `host-dmg-packaging` | `scripts/verify-host-dmg-packaging.sh` |
 

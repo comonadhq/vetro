@@ -85,7 +85,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. `docs/reference/b2
 | KEY-REST-4 | `thumb-rest-take-back` | `apps/ClientAppleTests/ThumbRestEngineTests.swift` |
 | KEY-REST-4 | `thumb-rest-undo`, `thumb-rest-scroll`, `thumb-rest-automatic`, `thumb-rest-new-field` | `apps/ClientAppleTests/ThumbRestSessionTests.swift` |
 | KEY-PULL-1 | `keyboard-pull-follows`, `keyboard-pull-lift`, `keyboard-pull-upright`, `keyboard-pull-no-touch` | `apps/ClientAppleTests/KeyboardPullTests.swift` |
-| KEY-PULL-1 | `keyboard-gesture-pulls` | `apps/ClientAppleUITests/KeyboardGestureUITests.swift` |
+| KEY-PULL-1 | `keyboard-gesture-pulls` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
 | KEY-PULL-2 | `session-places-handles` | `apps/ClientAppleTests/SessionPlacesTests.swift` |
 | KEY-PULL-2 | `keyboard-handle-form`, `keyboard-handle-contrast` | `apps/ClientAppleTests/KeyboardHandleTests.swift` |
 | KEY-ASSIST-1 | `keyboard-action` | `apps/ClientAppleTests/ThumbRestSessionTests.swift` |
