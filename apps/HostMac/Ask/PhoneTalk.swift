@@ -76,15 +76,28 @@ extension DesktopAsk {
         }
     }
 
-    func phoneLeft(_ name: String, isFinishing: Bool, on mac: HostSessionController) {
+    func phoneLeft(_ name: String, isFinishing: Bool, next words: String = "", on mac: HostSessionController) {
         guard talk.phone != nil else { return }
-        if isFinishing, talk.ear.phase == .listening || talk.ear.phase == .finishing {
+        if !words.isEmpty { takeNext(words, on: mac) }
+        if isFinishing {
             talk.closingSince = .now
             Task { await talk.ear.stop() }
             return
         }
         endTalk(halts: false)
+        guard words.isEmpty else { return }
         talk.notice = .ended(.phoneLeft(name, instead: mac.ask.services.preferences.microphoneChoices.automatic))
+    }
+
+    private func takeNext(_ words: String, on mac: HostSessionController) {
+        let (halts, limit) = (talk.halts, ContinuousClock.now + DesktopTalk.longestFinish)
+        Task {
+            while talk.ear.isRecording || talk.waiting > 0 || holdsEar || phase == .looking, limit > .now {
+                guard await (try? Task.sleep(for: .milliseconds(40))) != nil else { return }
+            }
+            guard talk.halts == halts, !holdsEar else { return }
+            await take(utterance: words, on: mac, byPhone: true)
+        }
     }
 
     func explain(_ obstacle: WordLineAdmission.Obstacle, on mac: HostSessionController) {

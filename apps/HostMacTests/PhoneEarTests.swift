@@ -148,6 +148,27 @@ extension DesktopAskTests {
         await lent.stop()
     }
 
+    @Test("A stop keeps the sentence after the cut, and it waits for a hand [control:phone-next-sentence]", arguments: [
+        true, false
+    ])
+    func stopKeepsTheNextSentence(hasFinalWords: Bool) async throws {
+        let mac = try makeFreeMac()
+        windows.show([.window("Letter", [.button("Preview").placed(x: 100, y: 100)])])
+        let lent = try await lend(mac)
+        try lent.phone.say("nonsense one")
+        try await waitUntil { lent.phone.newest?.sentence == 2 }
+        try lent.phone.say("Click Preview", sentence: 2)
+        if hasFinalWords {
+            try lent.phone.say("nonsense one", isFinal: true)
+            try lent.phone.say("Click Preview", sentence: 2, isFinal: true)
+        }
+        lent.phone.send(.closed(.stopped))
+        await lent.lending.value
+        try await waitUntil { lent.desktop.awaitsApproval && !lent.desktop.talk.isOn }
+        #expect(!lent.desktop.runsUnasked(on: mac) && windows.pressed.isEmpty)
+        await lent.stop()
+    }
+
     @Test("Words stay the words of the phone when it leaves before Vetro reads them [control:phone-hand-late]")
     func lateWordsWaitForAHand() async throws {
         let mac = try makeFreeMac()

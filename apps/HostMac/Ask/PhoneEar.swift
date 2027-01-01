@@ -52,7 +52,7 @@ final class PhoneEar {
     @ObservationIgnored private var told: MacEar.State?
     @ObservationIgnored private var ending: MacEar.End?
     @ObservationIgnored private var sentence: PhoneSentence?
-    @ObservationIgnored private var words = ""
+    @ObservationIgnored private var lastWords = ""
     @ObservationIgnored private var finalWords: CheckedContinuation<String, Never>?
 
     init(name: String, line: WordLine<MacEar, PhoneWords>) {
@@ -72,7 +72,7 @@ final class PhoneEar {
         }
         while phase != .ended, let message = await line.next() { hear(message, on: mac) }
         watching.cancel()
-        if phase != .ended { leave(finishing: false, on: mac) }
+        if phase != .ended { leave(on: mac) }
         await telling.value
         await line.close(saying: ending.map(MacEar.ended))
     }
@@ -82,7 +82,7 @@ final class PhoneEar {
             return
         }
         ending = reason
-        close(keeping: "")
+        close()
         Task { [line] in await line.close(saying: .ended(reason)) }
     }
 
@@ -125,19 +125,16 @@ final class PhoneEar {
         }
         switch rules.hear(message) {
         case .opened:
-            words = rules.text
             guard phase == .waits, mac.ask.services.desktop.beginTalk(with: self, on: mac) else {
                 return end(.lookAtMac)
             }
             phase = .hears
         case let .text(text):
-            words = text
             sentence?.say(text)
         case let .finished(text):
-            finalWords?.resume(returning: text)
-            finalWords = nil
-        case let .closed(reason):
-            leave(finishing: reason == .stopped || reason == .noMicrophone, on: mac)
+            give(text)
+        case let .closed(reason, rest):
+            leave(reason == .stopped || reason == .noMicrophone ? rest : nil, on: mac)
         case nil:
             break
         }
@@ -153,21 +150,29 @@ final class PhoneEar {
         nextState.yield(state)
     }
 
-    private func leave(finishing: Bool, on mac: HostSessionController) {
-        let last = finishing ? words : ""
-        let wasTalking = phase == .hears
-        close(keeping: last)
-        if wasTalking { mac.ask.services.desktop.phoneLeft(name, isFinishing: !last.isEmpty, on: mac) }
+    private func leave(_ rest: MacWordLine.Rest? = nil, on mac: HostSessionController) {
+        let (desktop, wasTalking) = (mac.ask.services.desktop, phase == .hears)
+        let newest = rest?.newest ?? ""
+        let isOpen = sentence != nil && finalWords == nil && desktop.talk.ear.phase == .listening
+        let isFinishing = rest != nil && desktop.talk.ear.phase == .finishing || isOpen && !newest.isEmpty
+        close(keeping: isOpen ? newest : "", cut: rest?.cut ?? "")
+        guard wasTalking else { return }
+        desktop.phoneLeft(name, isFinishing: isFinishing, next: isOpen ? "" : newest, on: mac)
     }
 
-    private func close(keeping last: String) {
+    private func close(keeping last: String = "", cut: String = "") {
         phase = .ended
         rules.end()
-        words = last
+        lastWords = last
         nextState.finish()
-        finalWords?.resume(returning: last)
-        finalWords = nil
+        give(cut)
         if last.isEmpty { sentence?.finish() }
+    }
+
+    private func give(_ text: String) {
+        guard let finalWords else { return }
+        (sentence, self.finalWords) = (nil, nil)
+        finalWords.resume(returning: text)
     }
 }
 
@@ -177,8 +182,7 @@ extension PhoneEar {
             return false
         }
         sentence = next
-        words = rules.text
-        if !words.isEmpty { next.say(words) }
+        if !rules.text.isEmpty { next.say(rules.text) }
         return true
     }
 
@@ -186,14 +190,13 @@ extension PhoneEar {
         guard sentence === closing else {
             return closing.finish()
         }
-        var text = words
-        if phase == .hears {
-            rules.cut()
-            tell(.working)
-            text = await lastWords()
+        guard phase == .hears else {
+            sentence = nil
+            return closing.finish(saying: lastWords)
         }
-        (sentence, words) = (nil, "")
-        closing.finish(saying: text)
+        rules.cut()
+        tell(.working)
+        await closing.finish(saying: wordsOfTheCut())
     }
 
     func drop(_ closing: PhoneSentence) {
@@ -201,20 +204,18 @@ extension PhoneEar {
         guard sentence === closing else {
             return
         }
-        (sentence, words) = (nil, "")
+        give("")
+        sentence = nil
         if phase == .hears {
             rules.drop()
             tell(told?.show ?? .listening)
         }
     }
 
-    private func lastWords() async -> String {
+    private func wordsOfTheCut() async -> String {
         let limit = Task {
-            guard await (try? Task.sleep(for: Self.longestFinish)) != nil, let finalWords else {
-                return
-            }
-            finalWords.resume(returning: rules.giveUp() ?? "")
-            self.finalWords = nil
+            guard await (try? Task.sleep(for: Self.longestFinish)) != nil else { return }
+            give(rules.giveUp() ?? "")
         }
         defer { limit.cancel() }
         return await withCheckedContinuation { finalWords = $0 }

@@ -174,13 +174,27 @@ struct WordLineTests {
         #expect(mac.hear(.hears(words(3, "Stop", isFinal: true))) == nil)
     }
 
+    @Test("A goodbye gives back the words of each sentence that no one used [control:word-rest]")
+    func goodbyeGivesTheRest() {
+        var mac = MacWordLine()
+        _ = mac.hear(.hears(words(1, "Open")))
+        mac.cut()
+        _ = mac.hear(.hears(words(2, "put it left")))
+        var early = mac
+        #expect(early.hear(.closed(.stopped)) == .closed(.stopped, .init(cut: "Open", newest: "put it left")))
+        #expect(mac.hear(.hears(words(1, "Open Notes", isFinal: true))) == .finished("Open Notes"))
+        #expect(mac.hear(.hears(words(2, "put it left", isFinal: true))) == nil)
+        #expect(mac.hear(.closed(.stopped)) == .closed(.stopped, .init(newest: "put it left")))
+        #expect(mac.hear(.closed(.stopped)) == nil)
+    }
+
     @Test("After an end, no word acts on the Mac [control:word-mac-end]")
     func macIgnoresWordsAfterTheEnd() {
         for end in PhoneWords.End.allCases {
             var mac = MacWordLine()
             _ = mac.hear(.listens)
             _ = mac.hear(.hears(words(1, "Open")))
-            #expect(mac.hear(.closed(end)) == .closed(end))
+            #expect(mac.hear(.closed(end)) == .closed(end, .init(newest: "Open")))
             for message in Self.phoneMessages {
                 #expect(mac.hear(message) == nil)
             }

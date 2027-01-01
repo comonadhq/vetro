@@ -63,6 +63,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 - The bar says “Listening through” with the name of the phone from the list of paired devices.
 - Each step waits for a hand on the Mac, also with **Destructive steps only**. The lock holds for the full request, also after the phone went away. Words that the phone said stay its words when it leaves before Vetro reads them. They also stay locked when the person puts them back into the field with Change, Edit Request or Edit Steps. The lock holds while one word of the phone is in the field, also after cut and paste (`PhoneDraft`). A request that shares no word with them is a request of the hand. A spoken correction on the Mac keeps the lock on the later steps. Words of a phone that are no request change nothing.
 - The phone can end a talk, but it ends no open step of the person. When the person made the open request, a stop of the phone ends only the talk of the phone. It also ends no dictation and no sentence that the person says to the Mac. The Undo of the last step stays.
+- After a stop on the phone, Ask reads each sentence that the Mac got. It finishes the sentence of the cut and then reads the next one. Each of their steps waits for a hand.
 - The bar that a phone opened with Ask off closes when the phone goes away.
 - Switch to English ends the talk of a phone. It does not open the microphone of the Mac.
 - Each block and a control Session end the line, also while the phone waits. The Host looks 10 times a second and again before each word. The sleep of the Mac ends the talk in the same turn.
@@ -84,7 +85,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 | Criterion | Control | Test file |
 |---|---|---|
 | WORD-LINE-1 | `word-no-session`, `word-beside-session`, `word-own-session`, `word-one-line`, `word-copied-message`, `word-kind`, `word-old-mac`, `word-old-mac-tailscale`, `word-only-paired`, `word-local-way` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |
-| WORD-RULES-1 | `word-codec`, `word-closed`, `word-limits`, `word-laws`, `word-two-finals`, `word-mac`, `word-give-up`, `word-mac-end`, `word-mac-open`, `word-phone`, `word-phone-end` | `Tests/CoreProtocolTests/WordLineTests.swift` |
+| WORD-RULES-1 | `word-codec`, `word-closed`, `word-limits`, `word-laws`, `word-two-finals`, `word-mac`, `word-give-up`, `word-rest`, `word-mac-end`, `word-mac-open`, `word-phone`, `word-phone-end` | `Tests/CoreProtocolTests/WordLineTests.swift` |
 | WORD-RULES-1 | `word-foreign-frame` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |
 | WORD-END-1 | `word-closers`, `word-frame-check`, `word-revoke-send`, `word-goodbye-race` | `Tests/NetworkAdaptersTests/WordLineCloserTests.swift` |
 | WORD-END-1 | `word-silence`, `word-last-words`, `word-last-way` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |
@@ -94,7 +95,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 | WORD-END-1 | `lend-tailscale-away`, `lend-plan-end` | `apps/ClientAppleTests/LentMicrophoneLimitTests.swift` |
 | WORD-END-1 | `phone-ends`, `phone-gone`, `phone-no-window`, `phone-sleep` | `apps/HostMacTests/PhoneEarTests.swift` |
 | WORD-EAR-1 | `ear-cut`, `ear-late-cut`, `ear-early-cut`, `ear-late-final`, `ear-same-words`, `ear-loud-room`, `ear-old-number`, `ear-finish`, `ear-pause`, `ear-language` | `apps/ClientAppleTests/EarSentencesTests.swift` |
-| WORD-EAR-1 | `phone-early-words` | `apps/HostMacTests/PhoneEarTests.swift` |
+| WORD-EAR-1 | `phone-early-words`, `phone-next-sentence` | `apps/HostMacTests/PhoneEarTests.swift` |
 | WORD-START-1 | `lend-after-lock`, `lend-order`, `lend-refused`, `lend-plan`, `lend-words`, `lend-speech`, `lend-texts`, `lend-row`, `lend-tailscale` | `apps/ClientAppleTests/LentMicrophoneTests.swift` |
 | WORD-HAND-1 | `phone-hand`, `phone-hand-rest`, `phone-hand-new`, `phone-hand-mix`, `phone-hand-edit`, `phone-hand-promise`, `phone-hand-front`, `phone-hand-correct`, `phone-hand-cut`, `phone-hand-twice`, `phone-hand-over`, `phone-hand-dropped`, `phone-hand-noise`, `phone-no-keys` | `apps/HostMacTests/PhoneHandTests.swift` |
 | WORD-HAND-1 | `phone-hand-late` | `apps/HostMacTests/PhoneEarTests.swift` |

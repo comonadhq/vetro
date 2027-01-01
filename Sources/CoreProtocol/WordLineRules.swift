@@ -21,7 +21,17 @@ public struct MacWordLine: Equatable, Sendable {
         case opened
         case text(String)
         case finished(String)
-        case closed(PhoneWords.End)
+        case closed(PhoneWords.End, Rest)
+    }
+
+    /// The words that no one used before the end: of the sentence that the Mac cut, and of the sentence after it.
+    public struct Rest: Equatable, Sendable {
+        public let cut: String?
+        public let newest: String
+
+        public init(cut: String? = nil, newest: String = "") {
+            (self.cut, self.newest) = (cut, newest)
+        }
     }
 
     private enum Phase {
@@ -58,8 +68,9 @@ public struct MacWordLine: Equatable, Sendable {
             let heard = hear(words)
             return opened ?? heard
         case let .closed(end):
+            let rest = Rest(cut: last?.text, newest: text)
             self.end()
-            return .closed(end)
+            return .closed(end, rest)
         }
     }
 
