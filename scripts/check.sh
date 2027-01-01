@@ -2,7 +2,8 @@
 # Run the checks of a change on this Mac, and only the parts that the change touches.
 #   scripts/check.sh quick [base]   the run before each merge, in less than 5 minutes
 #   scripts/check.sh full           each test and each release check, before a release
-#   scripts/check.sh approve        quick, then mark the pushed commit on GitHub as tested
+#   scripts/check.sh approve        quick, and the release checks for a change of release files,
+#                                   then mark the pushed commit on GitHub as tested
 # VETRO_JOBS   processor cores for the builds (12)
 # VETRO_LOCK   a program that lets one check run at a time when several worktrees share this Mac
 # VETRO_PHONES, VETRO_PAD   simulator IDs; without them up to 4 iPhones and 1 iPad that run now
@@ -21,7 +22,7 @@ if [ "$MODE" = approve ]; then MODE=quick APPROVES=1; fi
 BASE=${2:-origin/main}
 JOBS=${VETRO_JOBS:-12}
 OUT=.build/check
-case "$MODE" in quick | full) ;; *) sed -n '2,9p' "$0" >&2; exit 2 ;; esac
+case "$MODE" in quick | full) ;; *) sed -n '2,10p' "$0" >&2; exit 2 ;; esac
 if [ "$MODE" = full ]; then
   export VETRO_FULL_TESTS=1 TEST_RUNNER_VETRO_FULL_TESTS=1
 else
@@ -49,8 +50,10 @@ step() {
   return "$code"
 }
 
-is_pushed() {
-  [ -z "$(git status --porcelain)" ] && [ "$(git rev-parse HEAD)" = "$(git rev-parse '@{upstream}')" ]
+TESTED=$(git rev-parse HEAD)
+is_tested_on_github() {
+  [ -z "$(git status --porcelain)" ] && [ "$(git rev-parse HEAD)" = "$TESTED" ] &&
+    [ "$(gh pr view --json headRefOid --jq .headRefOid)" = "$TESTED" ]
 }
 
 files=
@@ -65,9 +68,12 @@ else
   [ -n "$files" ] || { echo "No change against $BASE."; exit 0; }
   scopes=$(printf '%s\n' "$files" | .github/workflows/app-path-filter.sh classify-scopes) || exit 1
 fi
-if [ -n "$APPROVES" ] && ! is_pushed; then
-  echo "Commit and push first, so that the tested code is the code on GitHub." >&2
-  exit 1
+if [ -n "$APPROVES" ]; then
+  is_tested_on_github || { echo "Commit and push first, so that the tested code is the code of the pull request." >&2; exit 1; }
+  if grep -qE '^(Packages/VetroTailnet/(go|headers)/|Packages/VetroTailnet/.*sha256$|scripts/build-tailnet)' <<<"$files"; then
+    echo "Only GitHub can prove a change of the Go library. Push with no mark." >&2
+    exit 1
+  fi
 fi
 touches() { grep -qx "$1=true" <<<"$scopes"; }
 changes() { [ "$MODE" = full ] || grep -q "^$1" <<<"$files"; }
@@ -195,6 +201,7 @@ package_track() {
 
 go_track() {
   step go-library ./scripts/build-tailnet-xcframework.test.sh
+  step go-library-sum ./scripts/build-tailnet-xcframework.sh --check
   step go-code go_checks
 }
 
@@ -253,7 +260,9 @@ if { touches host || touches client; } && step project make_project; then
   if touches host; then mac_track & fi
 fi
 wait
-if [ "$MODE" = full ] && [ "${#phones[@]}" -gt 0 ]; then release_checks; fi
+if [ "$MODE" = full ] || { [ -n "$APPROVES" ] && touches release_packaging; }; then
+  if [ "${#phones[@]}" -gt 0 ] || step simulators find_simulators; then release_checks; fi
+fi
 
 echo
 sort -k2,2nr "$OUT/results" | while read -r code seconds name; do
@@ -272,7 +281,7 @@ if grep -qv '^0 ' "$OUT/results"; then
   exit 1
 fi
 if [ -n "$APPROVES" ]; then
-  is_pushed || { echo "The code changed during the run, so GitHub gets no mark." >&2; exit 1; }
+  is_tested_on_github || { echo "The code changed during the run, so GitHub gets no mark." >&2; exit 1; }
   gh pr edit --remove-label "ci:local-verified" >/dev/null && gh pr edit --add-label "ci:local-verified" >/dev/null &&
-    echo "GitHub knows that $(git rev-parse --short HEAD) passed here."
+    echo "GitHub knows that ${TESTED:0:9} passed here."
 fi
