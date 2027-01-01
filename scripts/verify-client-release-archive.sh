@@ -170,7 +170,7 @@ if check_legal_links == "1":
         "upgrade.plansSection",
     )
     for marker in required_legal_markers:
-        if not re.search(re.escape(marker) + r"(?![\w#/?-])", strings_out):
+        if not re.search(re.escape(marker) + r"(?![\w#/?.-])", strings_out):
             sys.exit(f"missing required Release legal link marker: {marker}")
     if "lobby.trySampleMac" not in strings_out:
         sys.exit("missing the sample Mac of the first screen in the Release binary")
