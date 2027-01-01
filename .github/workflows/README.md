@@ -21,6 +21,8 @@ One job holds all steps that need a Mac, because GitHub gives one free Mac at a 
 - `.github/actions/tailnet-xcframework` restores the Go library when its sources did not change. Each job compares it with the committed checksum before use.
 - `actions/cache@v6` caches SwiftPM downloads and binary artifacts between runs.
 - The self-build mode changes 3 source files. Each app builds in that mode when its scope runs, and only the suites that read the mode run a second time.
+- A pull request runs the quick set of tests. The run at night and a manual run set `VETRO_FULL_TESTS=1` for `swift test` and `TEST_RUNNER_VETRO_FULL_TESTS=1` for `xcodebuild`, so they also run the slow tests.
+- The Client tests use an iPhone simulator. The interface tests of the iPad run only on a Mac of a person, with `scripts/check.sh`.
 - A same-repo pull request can skip the Mac job when an owner in `vars.CI_LOCAL_VERIFIED_OWNERS` applies `ci:local-verified` to the current head commit. Later pushes, non-owner actors, fork pull requests, nightly runs, and manual runs always run the Mac job.
 
 ## Website-only diff
