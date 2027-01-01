@@ -67,8 +67,13 @@ extension DesktopAsk {
 
     private func returnToLastApp(on mac: HostSessionController) async {
         let own = ProcessInfo.processInfo.processIdentifier
-        guard mac.frontmostAppObserver.frontmostProcessID == own,
-              let last = NextApp.choice(after: own, among: mac.fieldLeave.appSwitch.openApps()) else { return }
+        guard mac.frontmostAppObserver.frontmostProcessID == own else { return }
+        let (options, access) = (mac.ask.services.preferences, mac.accessibilityChecker)
+        let isTrusted = access.isAccessibilityTrusted()
+        let apps = mac.fieldLeave.appSwitch.openApps().filter { app in
+            options.permits(app.bundleID) && (!isTrusted || access.canControl(.app(bundleID: app.bundleID)))
+        }
+        guard let last = NextApp.choice(after: own, among: apps) else { return }
         await mac.fieldLeave.appSwitch.bringToFront(last.processID)
         let end = ContinuousClock.now + Self.longestReturn
         while target(on: mac) == .blocked(.noWindow), end > .now {

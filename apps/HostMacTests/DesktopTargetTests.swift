@@ -211,6 +211,40 @@ struct DesktopTargetTests {
         #expect(desktop.talk.notice == nil)
     }
 
+    @Test(
+        "Talk brings forward no app that Vetro must skip [control:desktop-target-skip]",
+        arguments: [Place.excluded, .oneApp], [true, false]
+    )
+    func skipsToAUsableApp(_ place: Place, hasUsableApp: Bool) async throws {
+        let access = MutableAccessibilityChecker(
+            trusted: true, chosenApps: place == .oneApp ? ["com.example.letter"] : nil
+        )
+        let mac = try suite.makeMac(access: access)
+        mac.turnAsk(true)
+        if place == .excluded { mac.ask.services.preferences.blocked = ["com.example.diary": "Diary"] }
+        let letter = suite.front.front
+        suite.front.front = nil
+        suite.front.frontmostProcessID = ProcessInfo.processInfo.processIdentifier
+        let diary = SwitchableApp(processID: 50, bundleID: "com.example.diary", hasWindow: true)
+        let usable = SwitchableApp(processID: 51, bundleID: "com.example.letter", hasWindow: true)
+        var broughtToFront: [Int32] = []
+        mac.fieldLeave.appSwitch = AppSwitch(
+            openApps: { hasUsableApp ? [diary, usable] : [diary] },
+            bringToFront: { process in
+                broughtToFront.append(process)
+                self.suite.front.front = letter
+                self.suite.front.frontmostProcessID = process
+            }
+        )
+        let desktop = mac.ask.services.desktop
+        defer { desktop.endTalk() }
+        mac.ask.services.preferences.speech.openInput = { _ in FakeDictationBackend() }
+        await desktop.pressMicrophone(on: mac)
+        let expected: [Int32] = hasUsableApp ? [51] : []
+        #expect(broughtToFront == expected && desktop.talk.isOn == hasUsableApp)
+        #expect(hasUsableApp ? desktop.talk.notice == nil : desktop.talk.notice == .blocked(.noWindow))
+    }
+
     enum Release: CaseIterable { case atOnce, onTheWay }
 
     @Test(
