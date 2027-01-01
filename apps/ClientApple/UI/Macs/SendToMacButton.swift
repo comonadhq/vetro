@@ -2,13 +2,10 @@ import SwiftUI
 import UIKit
 
 struct SendToMacButton: View {
-    private static let staysHere: Set<UIActivity.ActivityType> = [
-        .print, .copyToPasteboard, .saveToCameraRoll, .assignToContact, .markupAsPDF,
-        UIActivity.ActivityType("com.apple.DocumentManagerUICore.SaveToFiles")
-    ]
+    private static let knownToLeave: Set<UIActivity.ActivityType> = [.airDrop, .message, .mail]
 
     static func leavesThisDevice(_ activity: UIActivity.ActivityType?) -> Bool {
-        activity.map { !staysHere.contains($0) } ?? false
+        activity.map { knownToLeave.contains($0) } ?? false
     }
 
     let address: String

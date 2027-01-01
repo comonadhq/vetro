@@ -174,7 +174,9 @@ struct FirstMacPageTests {
         (.mail, true),
         (.copyToPasteboard, false),
         (.print, false),
+        (.addToReadingList, false),
         (UIActivity.ActivityType("com.apple.DocumentManagerUICore.SaveToFiles"), false),
+        (UIActivity.ActivityType("com.apple.mobilenotes.SharingExtension"), false),
         (nil, false)
     ])
     func onlyAnActionThatLeavesCounts(activity: UIActivity.ActivityType?, isSent: Bool) {
