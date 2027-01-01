@@ -39,6 +39,10 @@ extension WorkspaceStore {
                 return false
             }
         }
+        if next.asksLessBeforeMacActions(than: present), let refusal = unknownPersonRefusal {
+            faceIDLockController.refuse(refusal)
+            return false
+        }
         guard next.hasAppLock == faceIDLockController.isLockEnabled
             || faceIDLockController.saveLockEnabled(next.hasAppLock)
         else {
@@ -54,5 +58,15 @@ extension WorkspaceStore {
             setWindowConfirmation(next.confirmsWindowButtons)
         }
         return true
+    }
+
+    private var unknownPersonRefusal: LocalizedStringResource? {
+        guard let mac = activeConnectedHostRecord ?? pairedHosts.first,
+              !pairedHosts.contains(where: { pairingBiometrics(of: $0) == .same })
+        else {
+            return nil
+        }
+        return activeConnectedHostRecord.flatMap { biometryRefusal(for: pairingBiometrics(of: $0)) }
+            ?? "First use Face ID or Touch ID for one action on \(mac.hostName). Then change this setting."
     }
 }

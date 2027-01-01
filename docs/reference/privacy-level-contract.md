@@ -16,6 +16,8 @@ Customize shows each single choice. A mix that fits no level has the name Custom
 
 A higher level needs no check until App Lock goes on. A lower level always needs one. When the check fails or the person cancels it, nothing changes.
 
+A choice that asks less before actions on the Mac also needs a face or finger that a paired Mac knows (`WorkspaceStore.setPrivacy(_:)`). After a new face or finger, the person confirms on the Mac first. The page says this, and nothing changes before it.
+
 ## Cover
 
 - `frostCells(_:zoom:)` gives the number of color cells on the short side of the screen (`apps/ClientApple/Security/PrivacyFrost.swift`). Soft blur has 24 cells at zoom 1, and 8 from 3 times zoom. Strong blur has 8 at each zoom.
@@ -79,7 +81,7 @@ A question that ends while Vetro is not active gets the cover in 1 second, and t
 ## Acceptance criteria
 
 - Given a new person, then the level is Relaxed. Given a choice of an earlier version, then the update keeps or raises it [criterion:PRIV-LEVEL-1].
-- Given a lower level or App Lock that goes on, then a fresh check comes first. A failed check changes nothing [criterion:PRIV-LEVEL-2].
+- Given a lower level or App Lock that goes on, then a fresh check comes first. A failed check changes nothing. Given a face or finger that no Pairing knows, then the checks before actions on the Mac stay [criterion:PRIV-LEVEL-2].
 - Given each cover strength and each zoom, then the cover has no more cells than the limit. It holds only their averages [criterion:PRIV-COVER-1].
 - Given a match, then the blur stays until the first new picture, and for 900 ms at most [criterion:PRIV-COVER-2].
 - Given an interruption of less than 60 seconds, then nothing locks. Given 60 seconds or the background, then Vetro locks [criterion:PRIV-LOCK-1].
@@ -96,6 +98,7 @@ A question that ends while Vetro is not active gets the cover in 1 second, and t
 |---|---|---|
 | PRIV-LEVEL-1 | `privacy-default`, `privacy-levels`, `privacy-choice-never-lowers`, `privacy-cover-saved` | `apps/ClientAppleTests/PrivacyChoiceTests.swift`, `apps/ClientAppleTests/PrivacyCoverTests.swift` |
 | PRIV-LEVEL-2 | `privacy-lower-asks`, `privacy-lower-mixed`, `privacy-change-asks`, `privacy-change-old-match`, `privacy-change-order` | `apps/ClientAppleTests/PrivacyChoiceTests.swift`, `apps/ClientAppleTests/AppLockInterruptionTests.swift` |
+| PRIV-LEVEL-2 | `privacy-lower-known-person`, `privacy-lower-cover` | `apps/ClientAppleTests/PrivacyKnownPersonTests.swift` |
 | PRIV-COVER-1 | `privacy-frost-cells`, `privacy-frost-odd-zoom`, `privacy-frost-averages`, `privacy-frost-place`, `privacy-frost-sizes`, `privacy-frost-smooth`, `privacy-cover-cells`, `privacy-cover-plain`, `privacy-cover-turns-plain`, `privacy-cover-above`, `privacy-cover-kept`, `privacy-cover-reused` | `apps/ClientAppleTests/PrivacyFrostTests.swift`, `apps/ClientAppleTests/PrivacyCoverTests.swift` |
 | PRIV-COVER-2 | `privacy-cover-waits` | `apps/ClientAppleTests/PrivacyCoverTests.swift` |
 | PRIV-LOCK-1 | `applock-interruption`, `applock-interruptions-apart`, `applock-background`, `applock-background-question`, `applock-visit-end`, `applock-absence-after-question`, `applock-late-match` | `apps/ClientAppleTests/AppLockInterruptionTests.swift` |

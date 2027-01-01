@@ -271,6 +271,10 @@ final class FaceIDLockController {
         return true
     }
 
+    func refuse(_ reason: LocalizedStringResource) {
+        lastAuthOutcome = .failed(String(localized: reason))
+    }
+
     func confirmPerson(reason: LocalizedStringResource) async -> Bool {
         guard !isLocked, sceneState == .active, attempt == nil else {
             return false
