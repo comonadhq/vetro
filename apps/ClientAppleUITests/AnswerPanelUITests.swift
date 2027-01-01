@@ -49,8 +49,23 @@ final class AnswerPanelUITests: XCTestCase {
         XCTAssertFalse(app.buttons["approval.done"].exists)
     }
 
-    private func launch(_ screen: String) {
-        app.launchArguments = ["--vetro-ui-test-screen", screen]
+    // [control:history-opens-details]
+    func testAFinishedRowOpensTheDetailsOfItsMacAndClosesThePanel() {
+        launch("workspace-mac-panel", extraArguments: ["--vetro-ui-test-notifications"])
+        let bell = app.buttons["notifications.open"]
+        waitUntilHittable(bell)
+        bell.tap()
+        let row = app.buttons.matching(identifier: "notifications.row").firstMatch
+        waitUntilHittable(row)
+        XCTAssertTrue(row.label.contains("Studio Mac"), row.label)
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Ways to Studio Mac"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.navigationBars["Notifications"].exists)
+        XCTAssertFalse(app.scrollViews["workspace.macPanel"].exists)
+    }
+
+    private func launch(_ screen: String, extraArguments: [String] = []) {
+        app.launchArguments = ["--vetro-ui-test-screen", screen] + extraArguments
         app.launch()
         XCTAssertTrue(app.otherElements["vetro.screen.\(screen)"].waitForExistence(timeout: 20))
     }

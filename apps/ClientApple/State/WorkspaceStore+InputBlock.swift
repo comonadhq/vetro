@@ -191,7 +191,7 @@ extension WorkspaceStore {
             updateSessionNotice(after: question)
             return
         }
-        history.record(event, reference: screenState.handoff.id ?? previous)
+        history.record(event, of: activeConnectedHostPublicKeyHex, reference: screenState.handoff.id ?? previous)
         if event == .needsMac {
             productivity.clipboardHandoffGeneration &+= 1
             pauseJobForMac()

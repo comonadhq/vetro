@@ -180,7 +180,8 @@ final class HostSessionController {
     var activeSessionWelcomeSent = false {
         didSet {
             if oldValue != activeSessionWelcomeSent {
-                history.record(activeSessionWelcomeSent ? .connected : .disconnected)
+                let event: SessionEvent = activeSessionWelcomeSent ? .connected : .disconnected
+                history.record(event, of: activePeerPublicKey?.hexString)
             }
         }
     }

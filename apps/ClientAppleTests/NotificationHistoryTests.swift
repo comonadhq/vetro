@@ -39,12 +39,12 @@ struct NotificationHistoryTests {
         let defaults = try #require(UserDefaults(suiteName: key))
         defer { defaults.removePersistentDomain(forName: key) }
         let history = NotificationHistory(defaults: defaults)
-        for _ in 0 ..< NotificationHistory.capacity { history.record(.connected) }
+        for _ in 0 ..< NotificationHistory.capacity { history.record(.connected, of: nil) }
         #expect(!history.hasUnread)
         let request = try ApprovalRequest.sample()
-        history.recordApproval(.approvalRequest(request))
-        history.recordApproval(.approvalEnded(id: request.id, .denied))
-        history.recordApproval(.approvalEnded(id: request.id, .denied))
+        history.recordApproval(.approvalRequest(request), of: nil)
+        history.recordApproval(.approvalEnded(id: request.id, .denied), of: nil)
+        history.recordApproval(.approvalEnded(id: request.id, .denied), of: nil)
         #expect(history.entries.count == NotificationHistory.capacity)
         #expect(history.entries.prefix(2).map(\.event) == [.denied, .requested])
         #expect(history.hasUnread)
@@ -64,13 +64,13 @@ struct NotificationHistoryTests {
         let history = NotificationHistory(defaults: defaults)
         let earlier = Date.now.addingTimeInterval(-30)
         let id = UUID()
-        history.record(.alert, reference: id, at: earlier)
+        history.record(.alert, of: nil, reference: id, at: earlier)
         history.clear()
         let reopened = NotificationHistory(defaults: defaults)
-        reopened.record(.alert, reference: id, at: earlier)
+        reopened.record(.alert, of: nil, reference: id, at: earlier)
         #expect(reopened.entries.isEmpty)
         #expect(!reopened.hasUnread)
-        reopened.record(.alert, reference: UUID(), at: .now.addingTimeInterval(1))
+        reopened.record(.alert, of: nil, reference: UUID(), at: .now.addingTimeInterval(1))
         #expect(reopened.entries.count == 1)
     }
 

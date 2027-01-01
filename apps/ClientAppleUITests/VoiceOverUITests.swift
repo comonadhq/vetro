@@ -397,7 +397,7 @@ extension VoiceOverUITests {
         let confirm = app.buttons["Clear History"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 4))
         confirm.tap()
-        XCTAssertTrue(app.staticTexts["No notifications yet"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["Nothing yet"].waitForExistence(timeout: 4))
         app.buttons["Done"].tap()
         XCTAssertTrue(bell.waitForExistence(timeout: 4))
         XCTAssertNotEqual(bell.value as? String, "Unread")

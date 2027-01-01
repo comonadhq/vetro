@@ -98,6 +98,7 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `workspace-held-long` | none | The same page after 10 seconds. |
 | Client | `workspace-held-offline` | none | The same page while this device has no network. |
 | Client | `workspace-held-plain` | none | The same page with the plain cover of Strict. |
+| Client | `notifications` | none | The list of notifications with two rows that wait, one Session, one answer and one request with no result. |
 | Client | `lobby-empty` | P2 | The first screen with two steps and the Scan the Code button. |
 | Client | `lobby-sent` | `PF-8` | The first screen after Send to Mac, while iOS asks for the network. |
 | Client | `lobby-same-wifi` | `PF-1` | A Mac with only a local address: the quiet line and the one offer of the device. |

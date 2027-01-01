@@ -321,12 +321,13 @@
             )
             if fixture == .macPanel || fixture == .macPanelViewOnly {
                 if ProcessInfo.processInfo.arguments.contains("--vetro-ui-test-notifications") {
-                    let past = Date.now.addingTimeInterval(-90000)
-                    store.history.record(.alert, at: past)
-                    store.history.record(.requested, at: past.addingTimeInterval(30))
-                    store.history.record(.denied, at: past.addingTimeInterval(40))
-                    store.history.record(.requested)
-                    store.history.record(.approved)
+                    let (past, mac) = (Date.now.addingTimeInterval(-90000), host.publicKeyHex)
+                    let (denied, approved) = (UUID(), UUID())
+                    store.history.record(.alert, of: mac, reference: denied, at: past)
+                    store.history.record(.requested, of: mac, reference: denied, at: past.addingTimeInterval(30))
+                    store.history.record(.denied, of: mac, reference: denied, at: past.addingTimeInterval(40))
+                    store.history.record(.requested, of: mac, reference: approved)
+                    store.history.record(.approved, of: mac, reference: approved)
                 }
                 store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
             }

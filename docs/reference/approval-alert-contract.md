@@ -47,6 +47,17 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 - Settings, Privacy has the switch, and it keeps its position. A new Pairing gets alerts too.
 - With notifications off, the switch stays off, says where to turn them on, and can ask again.
 
+## The list of notifications
+
+- Each device keeps up to 100 entries. The phone keeps the public key of the Mac with each entry. It keeps no name and no text of a request.
+- A row shows what occurred, the Mac, the time and the length of a Session. The list on the Mac shows the phone in place of the Mac.
+- The start and the end of one Session are one row. An alert, its request and its end are one row. A late alert does not open a finished request again.
+- The section Waiting for You holds each alert before its end time, and each open question of the Session. An open request shows in its own strip above the list, and not in the list too.
+- A question that ended with no known answer says so. It does not say that nobody answered.
+- A tap on a row that waits connects to its Mac, after App Lock. It sends no answer. A tap on each other row opens the details of its Mac. On the first screen of an iPad it selects the Mac in the sidebar.
+- Remove Mac deletes the entries of that Mac, and the entries of older versions with no Mac. The entries of other Macs stay.
+- On the Mac, a row opens nothing. The Mac also has no section for a wait, because its requests wait on the phone.
+
 ## Acceptance criteria
 
 - Given a record, then only the phone of its Pairing opens it, and it has nothing to read [criterion:ALERT-1].
@@ -54,6 +65,7 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 - Given an open Session, alerts off or no transport, then the Mac sends 0 alerts [criterion:ALERT-3].
 - Given a tap on an alert or its `Allow` or `Don't Allow` action, then the phone connects only to its Mac [criterion:ALERT-4].
 - Given a build with no alerts, then both apps say nothing about them. Given no iCloud account, then both settings say why [criterion:ALERT-5].
+- Given the list of notifications, then each row names its Mac, one Session or request has 1 row, and a tap answers nothing [criterion:ALERT-6].
 
 ## Controls
 
@@ -65,6 +77,10 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 | ALERT-4 | `client-alert-open`, `client-alert-lock`, `client-alert-over`, `client-alert-forgotten` | `apps/ClientAppleTests/ClientAlertTests.swift`, `apps/ClientAppleTests/ClientPromptNotificationTests.swift` |
 | ALERT-5 | `host-alert-no-row` | `apps/HostMacTests/HostAlertRowTests.swift` |
 | ALERT-5 | `client-alert-no-row`, `client-alert-switch`, `client-alert-kept`, `client-alert-slow` | `apps/ClientAppleTests/ClientAlertTests.swift` |
+| ALERT-6 | `history-rows`, `history-row-words`, `history-old-entries`, `history-forget-mac` | `apps/ClientAppleTests/HistoryRowTests.swift` |
+| ALERT-6 | `history-names-its-mac`, `history-late-end`, `history-tap`, `history-tap-locked`, `history-tap-alert` | `apps/ClientAppleTests/ClientHistoryTests.swift` |
+| ALERT-6 | `history-opens-details` | `apps/ClientAppleUITests/AnswerPanelUITests.swift` |
+| ALERT-6 | `approval-open-ids` | `Tests/CoreProtocolTests/ApprovalInboxTests.swift` |
 
 ## Formal model
 

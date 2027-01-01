@@ -86,7 +86,7 @@ extension WorkspaceStore {
     }
 
     func applyApprovalControl(_ message: ControlMessage) {
-        history.recordApproval(message)
+        history.recordApproval(message, of: activeConnectedHostPublicKeyHex)
         switch message {
         case let .approvalRequest(request):
             if let earlier = approvals.inbox.shown, earlier.phase.isOver, approvals.openID != earlier.id {

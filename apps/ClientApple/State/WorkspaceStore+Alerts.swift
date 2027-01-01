@@ -168,7 +168,13 @@ extension WorkspaceStore {
         }).first else {
             return false
         }
-        let inserted = history.record(.alert, reference: alert.id, at: date)
+        let inserted = history.record(
+            .alert,
+            of: mac.publicKeyHex,
+            reference: alert.id,
+            at: date,
+            until: Date(timeIntervalSince1970: TimeInterval(alert.endsAtUnixSeconds))
+        )
         let now = UInt64(Date.now.timeIntervalSince1970)
         if tapped { await openAlert(alert, mac: mac, atUnixSeconds: now, action: action) }
         return inserted && !alert.isLongOver(atUnixSeconds: now)
@@ -195,7 +201,7 @@ extension WorkspaceStore {
         await openAlert(alert, mac: mac, atUnixSeconds: now, action: action)
     }
 
-    private func openAlert(
+    func openAlert(
         _ alert: ApprovalAlert,
         mac: PairedHostRecord,
         atUnixSeconds now: UInt64,

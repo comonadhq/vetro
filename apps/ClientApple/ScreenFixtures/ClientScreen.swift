@@ -131,6 +131,7 @@
         case sendPhotos = "send-photos"
         case sendPhotosResult = "send-photos-result"
         case clipboardLargeImage = "clipboard-large-image"
+        case notifications
         case settings
         case settingsDeviceGroups = "settings-device-groups"
         case settingsGeneral = "settings-general"
@@ -380,6 +381,7 @@
             case .sendPhotos: PhotosFixture.sending
             case .sendPhotosResult: PhotosFixture.finished
             case .clipboardLargeImage: PhotosFixture.largeImage
+            case .notifications: MadeOnce { NotificationsFixture() }
             case .settings: SettingsFixture.root
             case .settingsDeviceGroups: SettingsFixture.deviceGroups
             case .settingsGeneral: SettingsFixture.general

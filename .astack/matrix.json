@@ -712,6 +712,9 @@
     "apps/ClientAppleTests/LocalNetworkTests.swift",
     "apps/ClientAppleTests/MacAfterPlanTests.swift",
     "apps/ClientAppleUITests/FirstRunUITests.swift",
+    "apps/ClientAppleTests/HistoryRowTests.swift",
+    "apps/ClientAppleTests/ClientHistoryTests.swift",
+    "apps/ClientAppleTests/NotificationHistoryTests.swift",
     "apps/ClientAppleTests/EndCardTests.swift",
     "apps/ClientAppleTests/AsleepTryTests.swift",
     "apps/ClientAppleTests/HeldMacTests.swift",
@@ -7329,6 +7332,22 @@
         "tailnet-sheet-page",
         "tailnet-sheet-asks",
         "no-tailnet-word"
+      ]
+    },
+    {
+      "criterion": "ALERT-6",
+      "controls": [
+        "history-rows",
+        "history-old-entries",
+        "history-forget-mac",
+        "history-names-its-mac",
+        "history-tap",
+        "history-opens-details",
+        "approval-open-ids",
+        "history-row-words",
+        "history-late-end",
+        "history-tap-alert",
+        "history-tap-locked"
       ]
     },
     {
