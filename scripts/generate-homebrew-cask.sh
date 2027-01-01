@@ -87,23 +87,20 @@ if [ "$CHANNEL" = "beta" ]; then
   CONFLICTS_LINE='  conflicts_with cask: "vetro-host"'
 else
   CASK_TOKEN="vetro-host"
-  CONFLICTS_LINE=""
+  CONFLICTS_LINE='  conflicts_with cask: "vetro-host@beta"'
 fi
 
 {
   printf 'cask "%s" do\n' "$CASK_TOKEN"
   printf '  version "%s"\n' "$VERSION"
   printf '  sha256 "%s"\n\n' "$SHA256"
-  printf '  url "https://github.com/comonadhq/vetro/releases/download/v#{version}/VetroHost-#{version}.dmg",\n'
-  printf '      verified: "github.com/comonadhq/vetro/"\n'
+  printf '  url "https://github.com/comonadhq/vetro/releases/download/v#{version}/VetroHost-#{version}.dmg"\n'
   printf '  name "Vetro for Mac"\n'
   printf '  desc "End-to-end encrypted host for Vetro remote control"\n'
   printf '  homepage "https://github.com/comonadhq/vetro"\n\n'
   printf '  auto_updates true\n'
-  if [ -n "$CONFLICTS_LINE" ]; then
-    printf '%s\n' "$CONFLICTS_LINE"
-  fi
-  printf '  depends_on macos: ">= :golden_gate"\n\n'
+  printf '%s\n' "$CONFLICTS_LINE"
+  printf '  depends_on macos: :golden_gate\n\n'
   printf '  app "Vetro for Mac.app"\n\n'
   printf '  zap trash: [\n'
   printf '    "~/Library/Application Support/uk.co.comonad.vetro.host",\n'

@@ -33,7 +33,7 @@ The code and the tests of these functions are in the repository. The release bui
 | All windows go to the device, and the Mac screens show the same picture (Only This Display) | #242 | A report on a real Mac, with row X2 of the walk |
 | The screens of the Mac are black during a Session (Black Screens) | #167 | A report on a real Mac, with row X3 of the walk |
 
-When row X2 or X3 passes before the release, version 1.0 gets that function, and its line here goes away.
+Row X2 or X3 can pass before the iPhone app goes to Apple. When the notes for App Review then name the function, version 1.0 gets it. Its line here goes away.
 
 ## Functions that need more work first
 
