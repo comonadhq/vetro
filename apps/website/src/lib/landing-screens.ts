@@ -166,7 +166,7 @@ export const landingScreens = {
     darkSrc: "/screens/client-privacy-lock-dark.webp",
     width: 750,
     height: 1631,
-    alt: "Vetro App Lock screen hiding the Mac preview behind Face ID",
+    alt: "Vetro Locked on a blurred iPhone screen, with the buttons Unlock with Face ID and Use Passcode",
   },
   connectionCheck: {
     lightSrc: "/screens/client-connection-check-light.webp",

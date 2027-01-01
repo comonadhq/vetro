@@ -106,7 +106,7 @@ export const routeCards: readonly CopyBlock[] = [
 ];
 
 export const routesClosing =
-  "Connection Check lists the routes you can reach and lets you connect on one. Tailscale and Cloudflare carry the encrypted traffic, but they can't read it.";
+  "Vetro checks each route to your Mac and lets you connect on the one you choose. Tailscale and Cloudflare carry the encrypted traffic, but they can't read it.";
 
 export const abilitiesHeading = "What your phone can do";
 
@@ -147,7 +147,7 @@ export const abilityBlocks: readonly CopyBlock[] = [
     title: "Lock Vetro itself.",
     body: [
       text(
-        "App Lock hides the Mac preview behind Face ID until you unlock the app. It locks Vetro. It doesn't unlock your Mac.",
+        "Turn on App Lock, and Vetro asks for Face ID before it shows your Mac. App Lock locks only Vetro. It doesn't unlock your Mac.",
       ),
     ],
   },
@@ -227,8 +227,8 @@ export const macAppTabs: readonly MacTab[] = [
   },
   {
     id: "devices",
-    label: "Paired Devices",
-    caption: "See each paired iPhone and iPad, check whether its link is direct or relayed, and revoke one in a click.",
+    label: "Devices",
+    caption: "See each paired iPhone and iPad, and take its access away at any time. Its session ends at once.",
     lightSrc: "/screens/host-devices-light.webp",
     darkSrc: "/screens/host-devices-dark.webp",
     width: 1200,
@@ -239,7 +239,7 @@ export const macAppTabs: readonly MacTab[] = [
     id: "permissions",
     label: "Permissions",
     caption:
-      "Inspect Screen Recording, Accessibility, optional App Management and Full Disk Access, and opt-in Unlock With iPhone.",
+      "See what macOS allows: Screen Recording and Accessibility, and the optional App Management and Full Disk Access.",
     lightSrc: "/screens/host-permissions-light.webp",
     darkSrc: "/screens/host-permissions-dark.webp",
     width: 1200,

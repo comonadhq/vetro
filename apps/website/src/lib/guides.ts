@@ -46,11 +46,11 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.pairing,
-            `Click Pair Device on the Mac. In Vetro on your iPhone, tap Scan the Code and point the camera at the code. Your Mac opens right after that. ${planBeforeFirstSession}`,
+            `${whileBeta("Click Pair Device on the Mac.", "The setup on the Mac shows a code. After the setup, Pair Device shows a new one.")} In Vetro on your iPhone, tap Scan the Code and point the camera at the code. Your Mac opens right after that. ${planBeforeFirstSession}`,
           ),
           illustratedStep(
             guideScreens.trackpad,
-            "Tap the Vetro button. Choose Pointer to use the trackpad or Touch to tap the Mac picture. To reconnect on an open iPhone Duo, choose a Mac on the left and tap Connect. On the cover or another iPhone, tap the Mac in the list.",
+            "Tap the Vetro button. Choose Pointer to use the trackpad or Touch to tap the Mac picture. To reconnect on an open iPhone Duo, choose a Mac in the list and tap Connect. On the cover or another iPhone, just tap the Mac.",
           ),
         ],
       },
@@ -114,7 +114,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.connection,
-            "If the current route drops, Vetro checks the available routes in order, starting with Local Network, then Tailscale, then a Cloudflare Tunnel. Open Connection Check to see what is reachable.",
+            `If the current route drops, ${whileBeta("Vetro checks the available routes in order, starting with Local Network, then Tailscale, then a Cloudflare Tunnel. Open Connection Check to see what is reachable.", "Vetro tries each way to your Mac in order, starting with Wi-Fi, then Tailscale, then Cloudflare. Open the details of your Mac to see which ways work.")}`,
           ),
         ],
       },
@@ -169,11 +169,11 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.remoteSignIn,
-            "To connect away from home, sign in under Settings → Remote Access on the Mac. On your iPhone or iPad, tap Use It Anywhere on the card of your Mac, or Sign In to Tailscale on its page on an iPad. With a Session open on the same Wi-Fi, click Open Sign-In Page on the Mac. Otherwise, sign in on this device with the same account. If you paired before the Mac signed in, first open the Mac one time on its Wi-Fi.",
+            `To connect away from home, sign in under Settings → Remote Access on the Mac. ${whileBeta("On your iPhone or iPad, find your Mac in Vetro and tap Sign in to your tailnet. Use the same account.", "On your iPhone, tap Use It Anywhere on the card of your Mac. On the same Wi-Fi, tap Connect This iPhone, then click Open Sign-In Page on the Mac. From anywhere else, tap Sign In to Tailscale and use the same account. On an iPad, start with Sign In to Tailscale on the page of your Mac. The rest is the same.")} If you paired before the Mac signed in, first open the Mac one time on its Wi-Fi.`,
           ),
           illustratedStep(
             guideScreens.tailscale,
-            "In Vetro, open Settings → Tailscale. Make sure Remote access is on and look for your Mac under Paired Macs.",
+            `In Vetro, open Settings → Tailscale. Make sure ${whileBeta("Remote Access", "Use Tailscale")} is on and look for your Mac under Paired Macs.`,
           ),
         ],
       },
@@ -222,11 +222,11 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.pairing,
-            `Open Vetro on your iPad and tap Scan the Code. Point the camera at the code under Pair Device on the Mac. Your Mac opens right after that. ${planBeforeFirstSession}`,
+            `Open Vetro on your iPad and tap Scan the Code. Point the camera at the code ${whileBeta("under Pair Device on the Mac", "in the setup on the Mac, or later under Pair Device")}. Your Mac opens right after that. ${planBeforeFirstSession}`,
           ),
           illustratedStep(
             guideScreens.ipad,
-            "Tap the Vetro button and choose iPad Keyboard. If you see Mac keys, tap the globe above the Vetro button. Tap the keyboard icon to switch back. A physical keyboard works directly. To reconnect in a wide window, select a Mac on the left and tap Connect.",
+            "Tap the Vetro button and choose iPad Keyboard. If you see Mac keys, tap the globe above the Vetro button. Tap the keyboard icon to switch back. A physical keyboard works directly. To reconnect in a wide window, select a Mac in the list and tap Connect.",
           ),
         ],
       },
@@ -271,7 +271,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.display,
-            "Pair your iPhone or iPad and connect. Tap the Vetro button, open Windows, and turn on Vetro Display.",
+            `Pair your iPhone or iPad and connect. Tap the Vetro button, open Windows, and turn on ${whileBeta("Vetro Display", "Fit to iPhone, or Fit to iPad on an iPad")}.`,
           ),
           [text("Leave the Mac signed in with Vetro for Mac open. If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you.")],
         ],
@@ -321,11 +321,11 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.pairing,
-            `With your iPhone or iPad on the same Wi-Fi network, open Pair Device on the Mac. In Vetro, tap Scan the Code and point the camera at the code. Your Mac opens right after that. ${planBeforeFirstSession}`,
+            `With your iPhone or iPad on the same Wi-Fi network, ${whileBeta("open Pair Device on the Mac", "follow the setup on the Mac until it shows a code, or open Pair Device later")}. In Vetro, tap Scan the Code and point the camera at the code. Your Mac opens right after that. ${planBeforeFirstSession}`,
           ),
           illustratedStep(
             guideScreens.connection,
-            "If the Mac does not connect, open Connection Check for that Mac and look for a reachable Local Network route.",
+            `If the Mac does not connect, ${whileBeta("open Connection Check for that Mac and look for a reachable Local Network route.", "open its details in Vetro and look at Wi-Fi in the list of ways. Tap Check Again to test it once more.")}`,
           ),
         ],
       },
@@ -381,7 +381,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.remoteSignIn,
-            "On your iPhone or iPad, tap Use It Anywhere on the card of your Mac, or Sign In to Tailscale on its page on an iPad. With a Session open on the same Wi-Fi, click Open Sign-In Page on the Mac. Otherwise, sign in on this device with the same account. If you paired before the Mac signed in, first open the Mac one time on its Wi-Fi. Your Mac must be awake to answer from away.",
+            `${whileBeta("On your iPhone or iPad, find your Mac in Vetro and tap Sign in to your tailnet. Use the same account.", "On your iPhone, tap Use It Anywhere on the card of your Mac. On the same Wi-Fi, tap Connect This iPhone, then click Open Sign-In Page on the Mac. From anywhere else, tap Sign In to Tailscale and use the same account. On an iPad, start with Sign In to Tailscale on the page of your Mac. The rest is the same.")} If you paired before the Mac signed in, first open the Mac one time on its Wi-Fi. Your Mac must be awake to answer from away.`,
           ),
           illustratedStep(
             guideScreens.remote,
@@ -393,7 +393,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.connection,
-            "Try connecting while away from your home Wi-Fi. Open the paired Mac’s Connection Check to see which route is reachable.",
+            `Try connecting while away from your home Wi-Fi. ${whileBeta("Open the paired Mac’s Connection Check to see which route is reachable.", "Open the details of your Mac in Vetro to see which ways work from there.")}`,
           ),
         ],
       },
@@ -569,9 +569,9 @@ export const guides: readonly Guide[] = [
             guideScreens.display,
             "Tap the Vetro button and choose the display you want. A checkmark shows the current display. Open Windows to arrange individual windows.",
           ),
-          [text("Tap One to fill the screen with the front window, or Two to show two windows together. To use a different window, tap its name under All Windows. Bring Here moves a window from a different display.")],
+          [text(`${whileBeta("Tap One to fill the screen with the front window, or Two to show two windows together.", "Tap One Window to fill the screen with the front window, or Side by Side to show two windows together. On a tall display, the second choice is One Above the Other.")} To use a different window, tap its name under All Windows. Bring Here moves a window from a different display.`)],
           [text("Your windows go back to their old places when the session ends. In view-only, a tap shows the window alone and moves nothing.")],
-          [text("To use a virtual screen, turn on Vetro Display. The Mac gets a screen in the shape of your iPhone or iPad. Text Size makes the Mac text larger or smaller.")],
+          [text(`${whileBeta("To use a virtual screen, turn on Vetro Display. The Mac gets a screen in the shape of your iPhone or iPad.", "To use a virtual screen, open Windows and turn on Fit to iPhone, or Fit to iPad on an iPad. The Mac gets a screen in the shape of your device, and the front window moves there.")} Text Size makes the Mac text larger or smaller.`)],
         ],
       },
       {
@@ -625,7 +625,7 @@ export const guides: readonly Guide[] = [
         kind: "prose",
         runs: [
           text(
-            `A badge shows on your Mac while someone's connected. To end the access of a paired device, click Revoke in Settings → Devices on the Mac. Vetro asks for Screen Recording, Accessibility, and optional App Management if you remove Mac apps remotely. ${lockScreenRule} Missing Accessibility permission leaves Vetro view-only.`,
+            `A badge shows on your Mac while someone's connected. To end the access of a paired device, click ${whileBeta("Revoke", "Remove")} in Settings → Devices on the Mac. Vetro asks for Screen Recording, Accessibility and Local Network. Two more are optional: App Management for Remove App, and Full Disk Access for Free Up Space. The microphone is only for talking to Ask on the Mac. ${lockScreenRule} Missing Accessibility permission leaves Vetro view-only.`,
           ),
         ],
       },
@@ -635,11 +635,14 @@ export const guides: readonly Guide[] = [
         items: [
           illustratedStep(
             guideScreens.connection,
-            "Open Connection Check for a paired Mac. Vetro encrypts the session on each of the routes listed there.",
+            whileBeta(
+              "Open Connection Check for a paired Mac. Vetro encrypts the session on each of the routes listed there.",
+              "Open the details of a paired Mac. The ways to your Mac are at the top, and Vetro encrypts the session on each of them.",
+            ),
           ),
           illustratedStep(
             guideScreens.devices,
-            "To end a device’s access, open Settings → Devices on the Mac and choose Revoke.",
+            `To end a device’s access, open Settings → Devices on the Mac and choose ${whileBeta("Revoke", "Remove")}.`,
           ),
         ],
       },
@@ -696,7 +699,7 @@ export const guides: readonly Guide[] = [
           ],
           illustratedStep(
             guideScreens.connection,
-            "After you build both apps from the same revision, open Vetro for Mac and pair them on Wi-Fi. Open Connection Check for the paired Mac and check that Wi-Fi is reachable.",
+            "After you build both apps from the same revision, open Vetro for Mac and pair them on Wi-Fi. Open the details of the paired Mac in Vetro and check that it answers on Wi-Fi.",
           ),
         ],
       },
@@ -758,7 +761,10 @@ export const guides: readonly Guide[] = [
           ],
           illustratedStep(
             guideScreens.security,
-            "Open Settings → Privacy in Vetro to choose what the app hides and when it asks for Face ID. The connection is end-to-end encrypted on every level.",
+            whileBeta(
+              "Open Settings → Security in Vetro to turn on App Lock and choose when the app asks for Face ID. The connection is always end-to-end encrypted. The picture shows the Privacy page of the next release.",
+              "Open Settings → Privacy in Vetro to choose what the app hides and when it asks for Face ID. The connection is end-to-end encrypted on every level.",
+            ),
           ),
         ],
       },
@@ -810,11 +816,11 @@ export const guides: readonly Guide[] = [
         items: [
           illustratedStep(
             guideScreens.trackpad,
-            "Tap the Vetro button and choose Pointer. Tap with one finger to click, tap with two to right-click and slide two fingers to scroll. Hold and drag to move an item.",
+            "Tap the Vetro button and choose Pointer. Tap with one finger to click, tap with two to right-click and slide two fingers to scroll. To move an item, hold until it locks, slide, then tap to drop it.",
           ),
           illustratedStep(
             guideScreens.keyboard,
-            "Tap the Vetro button and choose iPhone Keyboard for text or emoji. The keyboard icon switches to Mac Keyboard. The globe switches back. Use fn on the Mac keyboard to change the top row to media keys, system actions or F1–F12. With a physical keyboard connected, type directly.",
+            "Tap the Vetro button and choose iPhone Keyboard for text or emoji. The keyboard icon switches to Mac Keyboard. The globe switches back. Tap fn on the Mac keyboard for F1–F12, system actions, media keys and more symbols. With a physical keyboard connected, type directly.",
           ),
           illustratedStep(
             guideScreens.gestures,
@@ -865,7 +871,7 @@ export const guides: readonly Guide[] = [
         items: [
           illustratedStep(
             guideScreens.connection,
-            "Check where it connects. Vetro uses your home Wi-Fi, built-in Tailscale or your own Cloudflare Tunnel. Connection Check shows the routes for a paired Mac.",
+            "Check where it connects. Vetro uses your home Wi-Fi, built-in Tailscale or your own Cloudflare Tunnel. The details of a paired Mac show each way to reach it.",
           ),
           [
             text(
@@ -935,7 +941,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.connection,
-            "Open the details of the paired Mac in Vetro, then choose Connection Check. Check the Local Network row at home. Away from home, confirm that both devices are signed in to the same Tailscale account and check the Tailscale row.",
+            `${whileBeta("Open the details of the paired Mac in Vetro, then choose Connection Check. Check the Local Network row at home.", "Open the details of the paired Mac in Vetro. The ways to your Mac are at the top, and Check Again tests them. Check the Wi-Fi row at home.")} Away from home, confirm that both devices are signed in to the same Tailscale account and check the Tailscale row.`,
           ),
         ],
       },

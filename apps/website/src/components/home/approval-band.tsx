@@ -33,7 +33,7 @@ const STORY_MOMENTS = [
     step: "02",
     label: "Follow a job",
     title: "Keep an eye on a long export.",
-    caption: "Choose Follow the Front Window and see its progress while you're connected.",
+    caption: "Let Vetro follow the window in front, and see its progress while you're connected.",
     screen: landingScreens.jobRunning,
   },
   {
@@ -338,8 +338,8 @@ export function ApprovalBand() {
           </div>
 
           <p className="mt-5 text-center text-xs leading-5 text-white">
-            Buttons in app questions need a control session, not Face ID. Password and system prompts offer Open
-            instead.
+            Buttons in app questions need a control session. They ask for Face ID only if you turn that on. When Vetro
+            can&apos;t show or press them, it offers Open on the Mac instead.
           </p>
         </div>
       </div>

@@ -22,7 +22,7 @@ export const guideScreens = {
   ),
   hosting: screen(
     "host-remote-access-signed-out", 1200, 764,
-    "Mac mini in Remote Access with its start button above the Tailscale and Cloudflare sections",
+    "Mac mini in Remote Access with sharing on, above the Tailscale and Cloudflare settings",
     "Remote Access makes the Mac available for pairing and connections.",
   ),
   pairing: screen(
@@ -32,42 +32,42 @@ export const guideScreens = {
   ),
   manualPairing: screen(
     "host-pair-device-manual-redacted", 920, 842,
-    "Manual pairing in Vetro for Mac with the address, keys and confirmation code hidden",
-    "Compare the codes on your own devices before you approve pairing. The screenshot hides the pairing details.",
+    "Manual pairing in Vetro for Mac with the two pairing keys hidden",
+    "Compare the 6 digits on both devices before you approve pairing. This picture hides the keys.",
   ),
   devices: screen(
     "host-devices", 1200, 764,
-    "Devices settings in Vetro for Mac with a Revoke button beside each paired device",
-    "Revoke access under Devices. The device must pair again to reconnect.",
+    "Devices settings in Vetro for Mac with a button to end access beside each paired device",
+    "End a device's access under Devices. It must pair again to reconnect.",
   ),
   remote: screen(
     "host-remote-access", 1280, 1586,
-    "Remote Access settings showing a signed-in tailnet, paired devices and Cloudflare controls",
-    "Configure Cloudflare Tunnel and Quick Tunnel at the bottom of Remote Access.",
+    "Remote Access settings in Vetro for Mac showing a signed-in Tailscale account and the Cloudflare controls",
+    "Set up a Cloudflare Tunnel or a Quick Tunnel in Remote Access on the Mac.",
   ),
   remoteSignIn: screen(
     "client-tailnet-sign-in", 750, 1631,
-    "Remote Access sign-in in Vetro with Approve on Mac mini and Sign In Here options",
-    "Finish sign-in on your Mac after approval, or choose Sign In Here on your iPhone or iPad.",
+    "Tailscale sign-in in Vetro, with the choice to finish on Mac mini or to Sign In Here",
+    "Finish the sign-in on your Mac, or choose Sign In Here on your iPhone or iPad.",
   ),
   tailscale: screen(
     "client-tailscale-page", 750, 1631,
-    "Tailscale settings in Vetro showing Remote access on, a signed-in account and paired Macs",
-    "Check that Remote access is on and your Mac appears under Paired Macs.",
+    "Tailscale settings in Vetro with the switch on, a signed-in account and paired Macs",
+    "Check that Tailscale is on in Vetro and your Mac appears under Paired Macs.",
   ),
   cloudflare: screen(
     "client-cloudflare-access", 750, 1631,
-    "Cloudflare Access sheet with service-token fields and a Sign In with Cloudflare Access button",
+    "Cloudflare Sign-In in Vetro with the Service Token fields and a Sign In with Cloudflare Access button",
     "Use the sign-in method allowed by your Cloudflare Access policy.",
   ),
   connection: screen(
     "client-connection-check", 750, 1631,
-    "Connection Check showing that Local Network, Tailscale and Cloudflare Tunnel are reachable, each with a button to connect",
-    "Connection Check lists each route and lets you connect on a reachable route.",
+    "Page in Vetro that lists each way to a Mac and how fast it answers",
+    "Vetro lists each way to your Mac and lets you connect with one that works.",
   ),
   display: screen(
     "client-display-focus", 750, 1631,
-    "Windows sheet with pictures of One and Two, the list of all windows and the displays",
+    "Windows sheet in Vetro with a picture for one window and one for two, the list of all windows and the displays",
     "Fill the screen with one window, show two together, or switch displays.",
   ),
   trackpad: screen(
@@ -78,7 +78,7 @@ export const guideScreens = {
   keyboard: screen(
     "client-workspace-keyboard", 750, 1631,
     "Mac keys on iPhone with the globe above the Vetro button",
-    "Use fn to switch the top row. The Mac desktop is an example.",
+    "Use fn for F1–F12, system actions and media keys. The Mac desktop is an example.",
   ),
   ipad: screen(
     "ipad-workspace-keyboard", 1280, 1857,
@@ -87,23 +87,23 @@ export const guideScreens = {
   ),
   gestures: screen(
     "ipad-gesture-list", 900, 1306,
-    "Gesture List in Vetro showing pointer, scroll and multi-finger Mac gestures",
-    "Touch Gestures opens the list of gestures available on your device.",
+    "Gestures page in Vetro with pointer, scroll, keyboard and multi-finger Mac gestures",
+    "The Gestures page lists what each touch gesture does.",
   ),
   toolbar: screen(
     "client-toolbar-editor", 750, 1631,
-    "Keyboard Toolbar editor with System, Media, F1–F12 and Modifiers tabs and hold actions",
-    "Use the arrow buttons to move a key and Hold to set its press-and-hold action.",
+    "Arrange Keys page in Vetro with System, Media, F1–F12 and Modifiers tabs and a hold action for each key",
+    "Use the arrows to move a key and the button with three dots to set its hold action.",
   ),
   audioClipboard: screen(
-    "client-settings-general", 750, 1631,
-    "General settings in Vetro showing Mac Audio and Clipboard Sync switches",
-    "Mac Sound and Clipboard Sync are separate switches in This Mac.",
+    "client-workspace-mac-panel", 750, 1631,
+    "This Mac in Vetro with the switches for the sound, the clipboard and the Shortcut Bar",
+    "The sound and the clipboard of the Mac each have a switch in This Mac.",
   ),
   dictation: screen(
-    "ipad-workspace-dictation", 1280, 1707,
-    "Vetro on iPad showing the Shortcut Bar with Stop Dictation and Send Clipboard controls",
-    "Tap the microphone on the Shortcut Bar to start or stop dictation. The Mac desktop is an example.",
+    "ipad-workspace-keyboard", 1280, 1857,
+    "Mac keys on iPad with the microphone key beside the space bar",
+    "Tap the microphone key to start or stop dictation. The Mac desktop is an example.",
   ),
   fileDrop: screen(
     "client-workspace-file-drop", 750, 1631,
@@ -112,7 +112,7 @@ export const guideScreens = {
   ),
   resources: screen(
     "client-mac-resources", 750, 1631,
-    "Mac Resources showing CPU load, memory, free disk space, uptime, battery and the open apps",
+    "Mac Resources showing CPU load, memory, free disk space, the time since the last restart and the open apps",
     "The Mac sends a fresh reading while Mac Resources is open.",
   ),
   sleep: screen(
@@ -133,7 +133,7 @@ export const guideScreens = {
   security: screen(
     "client-settings-privacy", 750, 1631,
     "Privacy settings in Vetro with the levels Relaxed, Private and Strict",
-    "Choose Relaxed, Private or Strict in Settings → Privacy.",
+    "Choose when Vetro asks for Face ID or Touch ID.",
   ),
   privacy: screen(
     "client-privacy-lock", 750, 1631,

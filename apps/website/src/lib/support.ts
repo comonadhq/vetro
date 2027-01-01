@@ -32,14 +32,14 @@ export const support = {
       id: "pair",
       question: "How do I connect my iPhone or iPad to my Mac?",
       answer: [
-        text("Open Vetro for Mac and choose Pair Device. It shows a code. In Vetro on your iPhone or iPad, tap Scan the Code and point the camera at it. A new code appears every two minutes."),
+        text("Open Vetro for Mac and go through its setup. If you see no code after that, choose Pair Device. In Vetro on your iPhone or iPad, tap Scan the Code and point the camera at the code. A new code appears every two minutes."),
       ],
     },
     {
       id: "no-connection-at-home",
       question: "Why does Vetro not find my Mac at home?",
       answer: [
-        text("Both devices must be on the same Wi-Fi, and the Mac must be awake. On your iPhone or iPad, open Settings, then Privacy & Security, then Local Network, and turn on Vetro."),
+        text("Both devices must be on the same Wi-Fi, and the Mac must be awake. On your iPhone or iPad, open the Settings app, then Privacy & Security, then Local Network, and turn on Vetro. On your Mac, open the same page in System Settings and turn on Vetro for Mac."),
       ],
     },
     {
@@ -53,7 +53,7 @@ export const support = {
       id: "plan",
       question: "How do I cancel or restore my plan?",
       answer: [
-        text("To cancel the yearly plan, open Settings on your iPhone or iPad, tap your name, then Subscriptions. To restore a purchase, open Vetro, then Settings, then Plan, and tap Restore Purchases. Apple handles payments and refunds."),
+        text("To cancel the yearly plan, open Settings on your iPhone or iPad, tap your name, then Subscriptions. To restore a purchase, open Vetro, then Settings, then Plan. Tap See Prices, then Restore Purchases. Apple handles payments and refunds."),
       ],
     },
     {
