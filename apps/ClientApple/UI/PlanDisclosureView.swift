@@ -1,7 +1,13 @@
 import SwiftUI
 
 struct PlanDisclosureView: View {
-    let sentences: [LocalizedStringResource]
+    let offers: [PaymentOffer]
+    let plan: PlanDetails
+    let style: PlanDateStyle
+
+    private var sentences: [LocalizedStringResource] {
+        PlanDisclosureCopy.sentences(for: offers, plan: plan, style: style)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -10,7 +16,9 @@ struct PlanDisclosureView: View {
                     .foregroundStyle(KitPalette.standard.textSecondary.color)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            link("See how to cancel", to: PlanDisclosureCopy.cancelURL)
+            if PlanDisclosureCopy.namesCancellation(for: offers, plan: plan) {
+                link("See how to cancel", to: PlanDisclosureCopy.cancelURL)
+            }
             link("Request a refund from Apple", to: PlanDisclosureCopy.refundURL)
         }
         .font(.footnote)
