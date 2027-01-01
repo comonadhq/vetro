@@ -180,6 +180,7 @@ Speech recognition runs on the phone. Only the text you choose to type goes to t
 
 - The row Ask Vetro is in Commands. With a word, it is above the matches. With no word, it is below the kept and the recent commands. It is there when the Mac knows Ask and takes input now.
 - The Mac tells the phone if Ask is on, after the start of the Session and after each change (tag 114, bits 29 and 49). While Ask is off, the row Ask Vetro in Commands is dim and says where to turn it on. The phone then runs no check and sends no request.
+- Until that first answer arrives, the phone runs no check and sends no request. The row Ask Vetro keeps its place, its look and its words, so nothing blinks. A tap opens the page of Ask, and its start and its microphone wait for the answer. With a word, the row comes only after the answer, so no row goes away.
 - An older Mac sends no such state. The row then works as before, and the phone says where to turn Ask on after the first request.
 - The phone cannot turn Ask on, because the page before Turn On stands on the Mac.
 - Face ID or Touch ID runs before the first request of a visit goes out, and before each one with Strict. With Strict, Do It starts one more check, because it is an approval (ADR 0034). The phone decides before the end of the prompt if Ask can start, because the background can lock Vetro in that moment. Each test of Ask and of the approvals runs with App Lock on and off.
@@ -299,7 +300,7 @@ The report checks the first choice of control. A correct result includes a refus
 | ASK-8 | `host-ask-off` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-8 | `host-ask-readiness`, `host-ask-readiness-newest`, `host-ask-readiness-older` | `apps/HostMacTests/HostAskReadinessTests.swift` |
 | ASK-8 | `client-ask-off`, `client-ask-off-next-mac` | `apps/ClientAppleTests/AskReadinessTests.swift` |
-| ASK-8 | `client-ask-off-check`, `client-ask-off-plan` | `apps/ClientAppleTests/AskReadinessTests.swift` |
+| ASK-8 | `client-ask-off-check`, `client-ask-off-plan`, `client-ask-wait`, `client-ask-older-mac` | `apps/ClientAppleTests/AskReadinessTests.swift` |
 | ASK-8 | `client-ask-off-row` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | ASK-9 | `host-ask-step` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-10 | `ask-wire`, `ask-limits`, `ask-direction` | `Tests/CoreProtocolTests/AskProtocolTests.swift` |

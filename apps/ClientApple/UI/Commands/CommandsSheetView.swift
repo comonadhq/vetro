@@ -155,12 +155,13 @@ struct CommandsSheetView: View {
             KitRow(
                 glyph: glyph,
                 title: "Ask Vetro",
-                subtitle: store.canAsk ? "Say or type what you want on this Mac."
-                    : store.inputBlockReason.map(store.nextStep(for:)) ?? "Control is unavailable.",
+                subtitle: store.askAccess == .closed
+                    ? store.inputBlockReason.map(store.nextStep(for:)) ?? "Control is unavailable."
+                    : "Say or type what you want on this Mac.",
                 action: { editor = .ask },
                 trailing: { KitChevron() }
             )
-            .disabled(!store.canAsk)
+            .disabled(store.askAccess == .closed)
             .accessibilityIdentifier("commands.composeAsk")
         }
     }

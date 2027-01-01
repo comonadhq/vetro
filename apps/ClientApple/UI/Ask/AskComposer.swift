@@ -35,7 +35,7 @@ struct AskComposer: View {
                     field
                 }
                 VoiceHelp(store: store, draft: draft, notice: voice.notice)
-                if !store.canAsk { block }
+                if store.askAccess == .closed { block }
                 if !draft.isRecording {
                     if draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         if store.supportsGuidance, !canOnlyType { suggestions }
@@ -112,8 +112,8 @@ struct AskComposer: View {
     }
 
     private var app: MacAppArtwork? {
-        guard !store.hidesWindowNames, !store.faceIDLockController.shouldBlockVideoFrames, store.canAsk,
-              let bundle = store.frontmostAppBundleID?.value else { return nil }
+        guard !store.hidesWindowNames, !store.faceIDLockController.shouldBlockVideoFrames,
+              store.askAccess != .closed, let bundle = store.frontmostAppBundleID?.value else { return nil }
         return (targetApp ?? store.nameOfTheFrontApp).map { store.artwork(name: $0, bundle: bundle) }
     }
 

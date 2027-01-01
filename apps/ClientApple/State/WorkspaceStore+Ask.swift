@@ -58,14 +58,32 @@ struct ClientAsk {
     }
 }
 
+enum AskAccess {
+    case closed
+    case waitsForTheMac
+    case open
+}
+
 extension WorkspaceStore {
     private static let askSignInterval = Duration.milliseconds(500)
     private static let macNotReady: LocalizedStringResource =
         "Ask did not start, because the Mac was not ready. Try again."
 
+    var askAccess: AskAccess {
+        guard let features = negotiatedProtocolFeatures, features.contains(.ask), isEffectiveInputEnabled,
+              inputBlockReason == nil, !needsActionOnMac
+        else {
+            return .closed
+        }
+        return switch screenState.isAskOnMac {
+        case true?: .open
+        case false?: .closed
+        case nil: features.contains(.askReadiness) ? .waitsForTheMac : .open
+        }
+    }
+
     var canAsk: Bool {
-        negotiatedProtocolFeatures?.contains(.ask) == true && isEffectiveInputEnabled
-            && inputBlockReason == nil && !needsActionOnMac && screenState.isAskOnMac != false
+        askAccess == .open
     }
 
     var nameOfTheFrontApp: String? {

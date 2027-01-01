@@ -37,6 +37,7 @@
             store.connectionState = .connected(hostName: "Studio Mac", displays: [], hostInputEnabled: true)
             store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
             store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
+            store.screenState.isAskOnMac = true
             store.applyScreenSetup(setup(for: fixture))
             FixturePicture.present(
                 on: store.videoRenderer,

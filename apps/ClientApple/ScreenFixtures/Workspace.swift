@@ -419,7 +419,7 @@
             guard [.commands, .commandsStart, .commandsAskOff].contains(fixture) || flags.showsKeptCommands else {
                 return
             }
-            store.screenState.isAskOnMac = fixture == .commandsAskOff ? false : nil
+            store.screenState.isAskOnMac = fixture != .commandsAskOff
             store.setShortcutBarVisible(true)
             store.productivity.menus = MenuFixture.state(
                 isSheetPresented: !flags.showsKeptCommands,

@@ -19,6 +19,7 @@ struct AskPlanTests {
         #expect(!blocked.contains("microphone"), "\(blocked)")
 
         store.sessionStateMachine = try FixtureSession.agreed()
+        store.screenState.isAskOnMac = true
         let page = try await words()
         #expect(page.contains("Ask Vetro"), "\(page)")
         #expect(page.contains("Tap the microphone and speak"), "\(page)")

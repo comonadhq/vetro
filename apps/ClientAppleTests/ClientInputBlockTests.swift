@@ -8,8 +8,10 @@ import Testing
 struct ClientInputBlockTests {
     @Test("A secure field gives guidance before the first key and one alert across overlapping prompts")
     func macNeedsAttention() async throws {
-        let (store, _) = try await ClientCareTestSupport.makeConnectedCareStore()
+        let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
         defer { Task { await store.disconnect(reason: "test complete") } }
+        try await ClientCareTestSupport.enqueueControl(.askReadiness(isOn: true), on: transport)
+        try await ClientCareTestSupport.waitUntilCareCondition { store.canAsk }
         let count = store.history.entries.count
         store.handleIncomingInputBlock(.passwordField)
         #expect(store.visibleInputBlock == .passwordField)

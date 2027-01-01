@@ -124,6 +124,8 @@ struct ClientPasswordFillTests {
             )
         )
         defer { Task { await store.disconnect(reason: "test complete") } }
+        try await transport.enqueueControl(.askReadiness(isOn: true))
+        try await waitForCondition { store.canAsk }
 
         store.handleIncomingTextFocus(TextFocus(field: 4, isOneLine: true, isPassword: true, cursor: nil))
         #expect(!store.blocksManualInputOnMac)

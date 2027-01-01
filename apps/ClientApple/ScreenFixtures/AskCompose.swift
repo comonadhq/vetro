@@ -39,6 +39,7 @@
                 productivityConfig: ClientProductivityConfiguration(dictationBackend: FixtureVoice(step: step))
             )
             store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
+            store.screenState.isAskOnMac = true
             store.productivity.dictationLanguages = DictationLanguages(["en-GB"])
             store.productivity.frontmostAppBundleID = try? FrontmostAppBundleID("com.apple.iCal")
             if step == .download {

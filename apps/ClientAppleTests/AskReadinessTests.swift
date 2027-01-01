@@ -58,15 +58,39 @@ extension ClientBiometricUnlockTests {
         try await phone.receiveReadiness(false)
         phone.store.resetMacHandoff()
         #expect(phone.store.askOffLine == nil)
-        #expect(phone.store.canAsk)
+        #expect(phone.store.askAccess == .waitsForTheMac)
         await phone.store.disconnect(reason: "test complete")
     }
-}
 
-@MainActor
-private extension AskPhone {
-    func receiveReadiness(_ isOn: Bool) async throws {
-        try await transport.enqueueControl(.askReadiness(isOn: isOn))
-        try await waitForClientCondition { store.screenState.isAskOnMac == isOn }
+    @Test("Before the Mac says that Ask is on, the phone asks for no Face ID [control:client-ask-wait]")
+    func askWaitsForTheAnswerOfTheMac() async throws {
+        let phone = try await askPhone(macTellsIfAskIsOn: false)
+        phone.store.setMacActionBiometricPolicy(.everyAction)
+        #expect(phone.store.askAccess == .waitsForTheMac && !phone.store.canAsk)
+        #expect(phone.store.askOffLine == nil)
+        phone.store.startAsk("press Save")
+        #expect(phone.store.ask.problem?.key == "Ask did not start, because the Mac was not ready. Try again.")
+        #expect(phone.store.ask.checkTask == nil && phone.checkCount == 0)
+        #expect(await phone.requests().isEmpty)
+
+        phone.store.handleIncomingInputBlock(.screenLocked)
+        #expect(phone.store.askAccess == .closed)
+        phone.store.handleIncomingInputBlock(nil)
+        try await phone.receiveReadiness(true)
+        #expect(phone.store.canAsk)
+        _ = try await phone.start("press Save")
+        #expect(phone.checkCount == 1)
+        await phone.store.disconnect(reason: "test complete")
+    }
+
+    @Test("An older Mac that never tells its Ask state keeps Ask open [control:client-ask-older-mac]")
+    func olderMacKeepsAskOpen() async throws {
+        let phone = try await askPhone(macTellsIfAskIsOn: false)
+        phone.store.sessionStateMachine = try FixtureSession.agreed(
+            features: .v1Baseline.subtracting(.askReadiness)
+        )
+        #expect(phone.store.screenState.isAskOnMac == nil)
+        #expect(phone.store.canAsk)
+        await phone.store.disconnect(reason: "test complete")
     }
 }

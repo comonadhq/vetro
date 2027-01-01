@@ -456,15 +456,17 @@ extension MacSwitchTests {
             evaluateBiometrics: { _ in await gate.wait() },
             readBiometricState: { pairedBiometrics }
         )
-        let work = ScriptedHostUpdateTransport()
-        let transports = [ScriptedHostUpdateTransport(), work]
-        try await withTwoMacs(transports, lock: lock.controller, authenticator: authenticator) { rig in
+        let (home, work) = (ScriptedHostUpdateTransport(), ScriptedHostUpdateTransport())
+        try await withTwoMacs([home, work], lock: lock.controller, authenticator: authenticator) { rig in
             let store = rig.store
+            try await home.enqueueControl(.askReadiness(isOn: true))
+            try await waitForClientCondition(label: "Ask on the first Mac") { store.canAsk }
             store.startAsk("press Delete")
             let late = try #require(store.ask.checkTask)
             await store.switchMac(to: rig.work)
             try await rig.waitUntilConnected(to: rig.work)
-            #expect(store.canAsk)
+            try await work.enqueueControl(.askReadiness(isOn: true))
+            try await waitForClientCondition(label: "Ask on the next Mac") { store.canAsk }
             #expect(store.ask.checkTask == nil)
             #expect(store.ask.problem?.key == "Ask did not start, because the Mac was not ready. Try again.")
 
