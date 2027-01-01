@@ -85,6 +85,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 - A Mac mini with no monitor reports no display, so the phone has no picture. The message then says that Vetro can make a display for this device, and its button is Fit to iPhone or Fit to iPad.
 - The button starts the steps of the fit. They need no window, and an empty list does not end them. When the Mac has a window, the window comes to the display.
 - A window that does not come shows its reason, and the display stays, because the Mac has no other picture. Only Undo, App Lock or a choice of the person ends it.
+- The same rule holds when the last monitor goes away during the steps. The phone reads the list of displays again at the failure.
 - The button goes away while the steps run. When the picture comes, the message goes away.
 - A Mac that blocks the display and an older Mac app get no button. The message then says to open the lid or to connect a display.
 
@@ -158,12 +159,13 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 | DISP-KEEP-1 | `client-fit-next-session`, `client-fit-next-session-empty`, `client-fit-next-session-refused`, `client-fit-return`, `client-fit-after-unlock` | `apps/ClientAppleTests/ClientFitTests.swift` |
 | DISP-KEEP-1 | `client-fit-no-display-saved` | `apps/ClientAppleTests/ClientFitNoDisplayTests.swift` |
 | DISP-KEEP-1 | `fit-steps-saved` | `apps/ClientAppleTests/FitStateTests.swift` |
-| DISP-FIT-1 | `client-fit-no-display`, `client-fit-no-display-older` | `apps/ClientAppleTests/ClientFitNoDisplayTests.swift` |
+| DISP-FIT-1 | `client-fit-no-display`, `client-fit-no-display-older`, `client-fit-window-lookup` | `apps/ClientAppleTests/ClientFitNoDisplayTests.swift` |
 | DISP-FIT-1 | `fit-steps`, `fit-total`, `fit-larger-display`, `fit-steps-no-display` | `apps/ClientAppleTests/FitStateTests.swift` |
 | DISP-FIT-1 | `client-fit-one-tap`, `client-fit-closed-page`, `client-fit-switch-off`, `client-fit-too-large` | `apps/ClientAppleTests/ClientFitTests.swift` |
 | DISP-FIT-1 | `fit-device-name` | `apps/ClientAppleTests/FitOfferTests.swift` |
 | DISP-FIT-1 | `windows-fit-first` | `apps/ClientAppleUITests/FitUITests.swift` |
-| DISP-FIT-2 | `fit-never-empty`, `fit-steps-back`, `fit-steps-none`, `fit-leave-view`, `fit-keeps-only-display` | `apps/ClientAppleTests/FitStateTests.swift` |
+| DISP-FIT-2 | `fit-never-empty`, `fit-steps-back`, `fit-steps-none`, `fit-leave-view`, `fit-keeps-only-display`, `fit-monitor-gone` | `apps/ClientAppleTests/FitStateTests.swift` |
+| DISP-FIT-2 | `client-fit-monitor-gone` | `apps/ClientAppleTests/ClientFitNoDisplayTests.swift` |
 | DISP-FIT-2 | `client-fit-refused`, `client-fit-no-window`, `client-fit-locked`, `client-fit-other-display`, `client-fit-other-window` | `apps/ClientAppleTests/ClientFitTests.swift` |
 | DISP-FIT-2 | `client-fit-window-new-name`, `client-fit-window-no-list` | `apps/ClientAppleTests/ClientFitTapTests.swift` |
 | DISP-FIT-3 | `client-fit-undo` | `apps/ClientAppleTests/ClientFitTests.swift` |

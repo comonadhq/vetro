@@ -72,12 +72,12 @@ enum FitState: Equatable, Sendable {
         }
     }
 
-    func step(_ event: FitEvent) -> Step {
+    func step(_ event: FitEvent, hasMacDisplay: Bool = true) -> Step {
         switch self {
         case .idle: begin(event)
         case let .findingWindow(plan): findWindow(event, plan)
         case let .makingDisplay(plan, window): makeDisplay(event, plan, window)
-        case let .bringingWindow(plan, window): bringWindow(event, plan, window)
+        case let .bringingWindow(plan, window): bringWindow(event, plan, window, hasMacDisplay: hasMacDisplay)
         case let .fitted(plan): rest(event, plan)
         case let .goingBack(plan, problem): goBack(event, plan, problem)
         }
@@ -117,11 +117,16 @@ enum FitState: Equatable, Sendable {
         }
     }
 
-    private func bringWindow(_ event: FitEvent, _ plan: FitPlan, _ window: WindowKey?) -> Step {
+    private func bringWindow(
+        _ event: FitEvent,
+        _ plan: FitPlan,
+        _ window: WindowKey?,
+        hasMacDisplay: Bool
+    ) -> Step {
         switch event {
         case let .listed(windows):
             guard let front = windows.first else {
-                return plan.endedWithNoWindow
+                return plan.now(hasMacDisplay: hasMacDisplay).endedWithNoWindow
             }
             let target = windows.first { $0 == window } ?? front
             return (.bringingWindow(plan, window: target), [.arrange(target)])
@@ -132,7 +137,7 @@ enum FitState: Equatable, Sendable {
         case .refused(.refused(.tooLarge, app: _)) where !plan.roomierSizes.isEmpty:
             return (.makingDisplay(plan.withoutTheNextSize, window: window), [.askForDisplay(plan.roomierSizes.first)])
         case let .refused(problem), let .listFailed(problem):
-            return plan.ended(because: problem)
+            return plan.now(hasMacDisplay: hasMacDisplay).ended(because: problem)
         case .locked:
             return plan.undone(because: nil)
         case .displayMissing, .otherPicture:
@@ -162,6 +167,12 @@ enum FitState: Equatable, Sendable {
 }
 
 private extension FitPlan {
+    func now(hasMacDisplay isStillThere: Bool) -> Self {
+        var next = self
+        next.hasMacDisplay = hasMacDisplay && isStillThere
+        return next
+    }
+
     var withoutTheNextSize: Self {
         var next = self
         next.roomierSizes.removeFirst()

@@ -27,6 +27,9 @@ extension WorkspaceStore {
         guard canStartFit, !asksForTheDropFirst() else {
             return
         }
+        if firstScreen.wanted?.window != nil {
+            stopWaitingForPlace()
+        }
         advanceFit(.start(FitPlan(
             start: .person,
             earlierSetup: setupToLeave(isPad: isPad),
@@ -64,7 +67,7 @@ extension WorkspaceStore {
 
     func advanceFit(_ event: FitEvent) {
         let wasWorking = deviceDisplay.fitting.isWorking
-        let next = deviceDisplay.fitting.step(event)
+        let next = deviceDisplay.fitting.step(event, hasMacDisplay: hasDisplayBesideVetro)
         deviceDisplay.fitting = next.state
         next.effects.forEach(perform)
         if wasWorking, !deviceDisplay.fitting.isWorking, !faceIDLockController.shouldBlockVideoFrames {

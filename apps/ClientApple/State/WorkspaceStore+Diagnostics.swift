@@ -264,9 +264,11 @@ extension WorkspaceStore {
     @discardableResult
     func handleConnectFailure(
         _ error: Error,
-        transport: any ClientTransportSession,
+        transport: TailnetPathTransportSession,
         token: UUID
     ) async -> Bool {
+        let hadNetwork = hasNetwork
+        await transport.dials.end()
         guard activeSessionToken == token, activeConnectToken == token else {
             await transport.close()
             return false
@@ -289,8 +291,8 @@ extension WorkspaceStore {
            let end = endOfFailedConnection(error, to: record) {
             noteSupportDetail(error)
             connectionState = .failed(end.message(macName: record.hostName))
-            guard hasNetwork else {
-                beginAutomaticFailover(for: record)
+            guard hadNetwork, hasNetwork else {
+                beginAutomaticFailover(for: record, waitsForThePerson: !isSceneActive)
                 return true
             }
             showSessionEnd(end, of: record)
@@ -334,13 +336,8 @@ extension WorkspaceStore {
                 activeConnectDialTask = nil
             }
         }
-        do {
-            let dialed = try await dialTask.value
-            await request.transport.dials.end()
-            return dialed
-        } catch {
-            await request.transport.dials.end()
-            throw error
-        }
+        let dialed = try await dialTask.value
+        await request.transport.dials.end()
+        return dialed
     }
 }
