@@ -26,6 +26,7 @@ private func yearly(freeDays: Int?) -> PaymentOffer {
         productID: .personalYearly,
         name: "Vetro Yearly",
         price: "$24.99",
+        monthlyPrice: "$2.08",
         trial: freeDays.flatMap { FreeTrial(period: DateComponents(day: $0), startingAt: afternoon, calendar: london) }
     )
 }
@@ -106,5 +107,27 @@ struct PlanSummaryTests {
         #expect(!sentences[1].contains("%"))
         #expect(PlanDisclosureCopy.cancelPath == "https://vetro.comonad.co.uk/terms#cancel")
         #expect(PlanDisclosureCopy.refundPath == "https://reportaproblem.apple.com")
+    }
+
+    @Test(
+        "Only the UK page gives the facts that the UK rules ask for [control:client-plan-uk]",
+        arguments: ["en-GB", "de", "es", "fr", "it", "ja", "ko", "pt-BR", "zh-Hans"]
+    )
+    func ukPageNamesWhatTheRulesAskFor(language: String) throws {
+        for freeDays in [3, nil] {
+            let offers = [yearly(freeDays: freeDays), once]
+            let sentences = PlanDisclosureCopy.ukSentences(for: offers, countryCode: "GBR")
+                .map { text($0, in: language) }
+            try #require(sentences.count == 3)
+            #expect(sentences[0].contains("$2.08") && sentences[0].contains("$24.99"))
+            for number in ["30", "40", "5", "10"] {
+                #expect(sentences[1].contains(number), "\(sentences[1])")
+            }
+            #expect(sentences[2].contains("14") && sentences[2].contains("5"))
+            #expect(sentences.allSatisfy { !$0.contains("%") })
+            #expect(PlanDisclosureCopy.ukSentences(for: offers, countryCode: "USA").isEmpty)
+            #expect(PlanDisclosureCopy.ukSentences(for: offers, countryCode: nil).isEmpty)
+        }
+        #expect(PlanDisclosureCopy.ukSentences(for: [once], countryCode: "GBR").isEmpty)
     }
 }

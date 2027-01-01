@@ -72,11 +72,19 @@ struct LiveStoreKitBillingClient: StoreKitBillingClient {
                     id: product.id,
                     displayName: product.displayName,
                     displayPrice: product.displayPrice,
+                    monthlyPrice: monthlyPrice(of: product),
                     freeTrial: freeTrial(of: product)
                 )
             )
         }
         return loaded
+    }
+
+    private func monthlyPrice(of product: Product) -> String? {
+        guard product.subscription?.subscriptionPeriod == .yearly else {
+            return nil
+        }
+        return (product.price / 12).formatted(product.priceFormatStyle)
     }
 
     private func freeTrial(of product: Product) async -> DateComponents? {

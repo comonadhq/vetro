@@ -116482,6 +116482,360 @@
           }
         }
       }
+    },
+    "The yearly price is about %@ a month. The least you pay is %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Jahrespreis entspricht etwa %1$@ pro Monat. Du zahlst mindestens %2$@."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The yearly price is about %1$@ a month. The least you pay is %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El precio anual equivale a unos %1$@ al mes. Lo mínimo que pagas es %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le prix annuel revient à environ %1$@ par mois. Vous payez au minimum %2$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il prezzo annuale equivale a circa %1$@ al mese. Paghi almeno %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "年額は1か月あたり約%1$@に相当します。お支払いの最低額は%2$@です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "연간 가격은 월 약 %1$@에 해당합니다. 최소 결제 금액은 %2$@입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O preço anual equivale a cerca de %1$@ por mês. O mínimo que você paga é %2$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "年费相当于每月约 %1$@。你至少需支付 %2$@。"
+          }
+        }
+      }
+    },
+    "The yearly price is about %@ a month. If you do not cancel your free days in time, the least you pay is %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Jahrespreis entspricht etwa %1$@ pro Monat. Wenn du deine kostenlosen Tage nicht rechtzeitig kündigst, zahlst du mindestens %2$@."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The yearly price is about %1$@ a month. If you do not cancel your free days in time, the least you pay is %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El precio anual equivale a unos %1$@ al mes. Si no cancelas a tiempo durante los días gratis, lo mínimo que pagas es %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le prix annuel revient à environ %1$@ par mois. Si vous ne résiliez pas à temps pendant les jours gratuits, vous payez au minimum %2$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il prezzo annuale equivale a circa %1$@ al mese. Se non annulli in tempo durante i giorni gratis, paghi almeno %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "年額は1か月あたり約%1$@に相当します。無料期間中に期限までに解約しない場合、お支払いの最低額は%2$@です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "연간 가격은 월 약 %1$@에 해당합니다. 무료 기간에 제때 취소하지 않으면 최소 결제 금액은 %2$@입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O preço anual equivale a cerca de %1$@ por mês. Se você não cancelar a tempo durante os dias grátis, o mínimo que você paga é %2$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "年费相当于每月约 %1$@。如果未在免费期内及时取消，你至少需支付 %2$@。"
+          }
+        }
+      }
+    },
+    "Under its UK terms, Apple reminds you 30 to 40 days and 5 to 10 days before the last day to cancel each yearly renewal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach den Bedingungen von Apple für das Vereinigte Königreich erinnert dich Apple 30 bis 40 Tage und 5 bis 10 Tage vor dem letzten Tag, an dem du die jährliche Verlängerung kündigen kannst."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under its UK terms, Apple reminds you 30 to 40 days and 5 to 10 days before the last day to cancel each yearly renewal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Según sus condiciones para el Reino Unido, Apple te avisa entre 30 y 40 días y entre 5 y 10 días antes del último día para cancelar cada renovación anual."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selon ses conditions pour le Royaume-Uni, Apple vous prévient 30 à 40 jours puis 5 à 10 jours avant le dernier jour pour résilier chaque renouvellement annuel."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secondo i suoi termini per il Regno Unito, Apple ti avvisa da 30 a 40 giorni e da 5 a 10 giorni prima dell’ultimo giorno utile per annullare ogni rinnovo annuale."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appleの英国向け規約では、毎年の更新を解約できる最終日の30〜40日前と5〜10日前に、Appleからお知らせが届きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple의 영국 약관에 따라, 매년 갱신을 취소할 수 있는 마지막 날의 30~40일 전과 5~10일 전에 Apple이 알려 줍니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pelos termos da Apple para o Reino Unido, a Apple avisa você de 30 a 40 dias e de 5 a 10 dias antes do último dia para cancelar cada renovação anual."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "根据 Apple 的英国条款，Apple 会在每次年度续订可取消的最后一天之前 30 至 40 天和 5 至 10 天提醒你。"
+          }
+        }
+      }
+    },
+    "Under its UK terms, Apple reminds you 1 to 2 days before the last day to cancel your free days. It also reminds you 30 to 40 days and 5 to 10 days before the last day to cancel each yearly renewal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach den Bedingungen von Apple für das Vereinigte Königreich erinnert dich Apple 1 bis 2 Tage vor dem letzten Tag, an dem du deine kostenlosen Tage kündigen kannst. Apple erinnert dich auch 30 bis 40 Tage und 5 bis 10 Tage vor dem letzten Tag, an dem du die jährliche Verlängerung kündigen kannst."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under its UK terms, Apple reminds you 1 to 2 days before the last day to cancel your free days. It also reminds you 30 to 40 days and 5 to 10 days before the last day to cancel each yearly renewal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Según sus condiciones para el Reino Unido, Apple te avisa entre 1 y 2 días antes del último día para cancelar los días gratis. También te avisa entre 30 y 40 días y entre 5 y 10 días antes del último día para cancelar cada renovación anual."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selon ses conditions pour le Royaume-Uni, Apple vous prévient 1 à 2 jours avant le dernier jour pour résilier pendant les jours gratuits. Apple vous prévient aussi 30 à 40 jours puis 5 à 10 jours avant le dernier jour pour résilier chaque renouvellement annuel."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secondo i suoi termini per il Regno Unito, Apple ti avvisa da 1 a 2 giorni prima dell’ultimo giorno utile per annullare durante i giorni gratis. Ti avvisa anche da 30 a 40 giorni e da 5 a 10 giorni prima dell’ultimo giorno utile per annullare ogni rinnovo annuale."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appleの英国向け規約では、無料期間を解約できる最終日の1〜2日前に、Appleからお知らせが届きます。毎年の更新についても、解約できる最終日の30〜40日前と5〜10日前に届きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple의 영국 약관에 따라, 무료 기간을 취소할 수 있는 마지막 날의 1~2일 전에 Apple이 알려 줍니다. 매년 갱신을 취소할 수 있는 마지막 날의 30~40일 전과 5~10일 전에도 알려 줍니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pelos termos da Apple para o Reino Unido, a Apple avisa você de 1 a 2 dias antes do último dia para cancelar os dias grátis. Ela também avisa de 30 a 40 dias e de 5 a 10 dias antes do último dia para cancelar cada renovação anual."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "根据 Apple 的英国条款，Apple 会在免费期可取消的最后一天之前 1 至 2 天提醒你。对于每次年度续订，Apple 也会在可取消的最后一天之前 30 至 40 天和 5 至 10 天提醒你。"
+          }
+        }
+      }
+    },
+    "In the UK, you can also withdraw within 14 days after you subscribe and after each yearly renewal. Section 5 of the Terms of Use has the details." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Vereinigten Königreich kannst du außerdem innerhalb von 14 Tagen nach dem Abschluss und nach jeder jährlichen Verlängerung widerrufen. Details stehen in Abschnitt 5 der Nutzungsbedingungen."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the UK, you can also withdraw within 14 days after you subscribe and after each yearly renewal. Section 5 of the Terms of Use has the details."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En el Reino Unido también puedes desistir en un plazo de 14 días después de suscribirte y después de cada renovación anual. Los detalles están en el apartado 5 de los Términos de uso."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Au Royaume-Uni, vous pouvez aussi vous rétracter dans les 14 jours qui suivent l’abonnement et chaque renouvellement annuel. La section 5 des Conditions d’utilisation donne les détails."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nel Regno Unito puoi anche recedere entro 14 giorni dall’abbonamento e da ogni rinnovo annuale. I dettagli sono nella sezione 5 dei Termini di utilizzo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英国では、登録後と毎年の更新後、それぞれ14日以内であれば契約を撤回することもできます。詳しくは利用規約の第5項をご覧ください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영국에서는 구독한 후와 매년 갱신된 후 각각 14일 이내에 청약을 철회할 수도 있습니다. 자세한 내용은 이용약관 5항에 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Reino Unido, você também pode desistir em até 14 dias depois de assinar e depois de cada renovação anual. Os detalhes estão na seção 5 dos Termos de Uso."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在英国，你还可以在订阅后以及每次年度续订后的 14 天内撤销合同。详情见使用条款第 5 节。"
+          }
+        }
+      }
+    },
+    "In the UK, you can also withdraw within 14 days after you subscribe, after your free days end and after each yearly renewal. Section 5 of the Terms of Use has the details." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Vereinigten Königreich kannst du außerdem innerhalb von 14 Tagen nach dem Abschluss, nach dem Ende deiner kostenlosen Tage und nach jeder jährlichen Verlängerung widerrufen. Details stehen in Abschnitt 5 der Nutzungsbedingungen."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the UK, you can also withdraw within 14 days after you subscribe, after your free days end and after each yearly renewal. Section 5 of the Terms of Use has the details."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En el Reino Unido también puedes desistir en un plazo de 14 días después de suscribirte, después de que terminen los días gratis y después de cada renovación anual. Los detalles están en el apartado 5 de los Términos de uso."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Au Royaume-Uni, vous pouvez aussi vous rétracter dans les 14 jours qui suivent l’abonnement, la fin des jours gratuits et chaque renouvellement annuel. La section 5 des Conditions d’utilisation donne les détails."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nel Regno Unito puoi anche recedere entro 14 giorni dall’abbonamento, dalla fine dei giorni gratis e da ogni rinnovo annuale. I dettagli sono nella sezione 5 dei Termini di utilizzo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英国では、登録後、無料期間の終了後、毎年の更新後、それぞれ14日以内であれば契約を撤回することもできます。詳しくは利用規約の第5項をご覧ください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영국에서는 구독한 후, 무료 기간이 끝난 후, 매년 갱신된 후 각각 14일 이내에 청약을 철회할 수도 있습니다. 자세한 내용은 이용약관 5항에 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Reino Unido, você também pode desistir em até 14 dias depois de assinar, depois do fim dos dias grátis e depois de cada renovação anual. Os detalhes estão na seção 5 dos Termos de Uso."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在英国，你还可以在订阅后、免费期结束后以及每次年度续订后的 14 天内撤销合同。详情见使用条款第 5 节。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

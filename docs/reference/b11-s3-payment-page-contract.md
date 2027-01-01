@@ -16,6 +16,7 @@ ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-p
 - Each full price uses the largest text of the page. The free days use a smaller text.
 - One sentence above the button gives the amount, the first payment date and the 24-hour rule of Apple.
 - Below the prices, a summary names each product on offer, the free days, the renewal and the refunds. It names the way to cancel when a subscription is on offer or renews. It links `/terms#cancel` and the refund page of Apple (`apps/ClientApple/Billing/PlanDisclosureCopy.swift`).
+- In the App Store of the UK, the summary gives 3 more facts. They are the price for one month with the least amount, the reminders of Apple, and the 14 days to withdraw. The UK rules for subscriptions ask for them since 1 January 2027. Section 5 of the Terms has the details.
 - The main button names the exact purchase. A tap on a price row buys nothing.
 - On an iPhone on its side, the prices stand beside the text, and one low bar holds the sentence and the button.
 - At the largest text sizes, the prices come first and nothing stays fixed at the bottom.
@@ -101,5 +102,5 @@ ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-p
 | PAGE-6 | `payment-price-size` | `apps/ClientAppleTests/PaymentPageLayoutTests.swift` |
 | PAGE-7 | `plan-opens-mac`, `plan-keeps-way`, `plan-renewed-mac`, `plan-wish-ends`, `plan-mac-after-page` | `apps/ClientAppleTests/MacAfterPlanTests.swift` |
 | PAGE-8 | `plan-page-intro`, `plan-page-silent`, `plan-page-pending` | `apps/ClientAppleTests/MacAfterPlanTests.swift` |
-| PAGE-9 | `client-plan-summary` | `apps/ClientAppleTests/PlanSummaryTests.swift` |
+| PAGE-9 | `client-plan-summary`, `client-plan-uk` | `apps/ClientAppleTests/PlanSummaryTests.swift` |
 | PAGE-9 | `client-plan-cancel` | `apps/ClientAppleTests/ClientTierAndGroupsTests+Payment.swift` |

@@ -20,6 +20,7 @@ struct StoreKitProductInfo: Equatable, Identifiable, Sendable {
     let id: String
     let displayName: String
     let displayPrice: String
+    var monthlyPrice: String?
     var freeTrial: DateComponents?
 }
 
