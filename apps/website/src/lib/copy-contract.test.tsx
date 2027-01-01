@@ -565,7 +565,7 @@ test("version 1.0 features have no availability label, and wake is not offered [
   const abilities = abilityBlocks.map((block) => plainText(block.body)).join(" ");
   assert.match(abilities, /keeps the Mac awake/);
   assert.match(abilities, /sleep or lock/);
-  assert.match(abilities, /transcription stays on the device/);
+  assert.match(abilities, /your speech stays on the device/);
   const laterLines = laterCopy([
     heroLead,
     codePoints,
@@ -1033,7 +1033,7 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
   assert.match(deletion, /sign out of the tailnet/i);
   assert.ok(
     deletion.includes(
-      "on iPhone or iPad, open the details of a paired Mac that uses a named tunnel, tap Cloudflare Sign-In, and tap Clear Saved Credentials. Removing a paired Mac also clears its saved Cloudflare Access credentials when no other paired Mac shares that hostname. If credentials were saved during a pairing attempt that did not finish, no paired Mac lists them. To clear that local Keychain entry on iPhone or iPad, tap Add Mac, tap Enter Details Instead, enter the named tunnel address (with cf://), tap Cloudflare Sign-In, and tap Clear Saved Credentials, and also revoke the Access session or service token in your Cloudflare dashboard.",
+      "on iPhone or iPad, open the details of a paired Mac that uses a named tunnel, tap Cloudflare Sign-In, and tap Clear Saved Credentials. Removing a paired Mac also clears its saved Cloudflare Access credentials when no other paired Mac shares that hostname. If credentials were saved during a pairing attempt that did not finish, no paired Mac lists them. To clear that local Keychain entry on iPhone or iPad, tap Add Mac, tap Enter Details Instead, tap Type Each Value, enter the named tunnel address (with cf://), tap Cloudflare Sign-In, and tap Clear Saved Credentials, and also revoke the Access session or service token in your Cloudflare dashboard.",
     ),
   );
   assert.ok(
@@ -1044,7 +1044,7 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
   const phoneCatalog: { strings: Record<string, unknown> } = JSON.parse(
     readFileSync(join("..", "ClientApple", "Localizable.xcstrings"), "utf8"),
   );
-  for (const name of ["Add Mac", "Enter Details Instead", "Cloudflare Sign-In", "Clear Saved Credentials", "Remove Mac"]) {
+  for (const name of ["Add Mac", "Enter Details Instead", "Type Each Value", "Cloudflare Sign-In", "Clear Saved Credentials", "Remove Mac"]) {
     assert.ok(name in phoneCatalog.strings, `the phone app has no text ${name}`);
   }
   assert.match(deletion, /click Stop to end a Quick Tunnel/i);

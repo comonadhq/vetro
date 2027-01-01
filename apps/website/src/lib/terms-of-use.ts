@@ -7,6 +7,8 @@ export type TermsSection = {
   readonly paragraphs: readonly (readonly TextRun[])[];
 };
 
+const appleLicence = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/";
+
 export const termsOfUse = {
   path: "/terms",
   title: "Vetro Terms of Use",
@@ -14,7 +16,6 @@ export const termsOfUse = {
   description:
     "Terms for the Vetro apps that Comonad Limited distributes, including the App Store plan, cancellation, refunds and consumer rights.",
   updated: "2027-01-01",
-  updatedLabel: "Last updated: 1 January 2027",
   sections: [
     {
       id: "who-we-are",
@@ -35,7 +36,11 @@ export const termsOfUse = {
       paragraphs: [
         [
           text(
-            "The Vetro source code is licensed under the MIT License at github.com/comonadhq/vetro. If you build or use the source code, the MIT License applies to that code. These terms apply to the Vetro apps we distribute, including the App Store version of Vetro for iPhone and iPad and the Vetro for Mac downloads, and to this website. If you downloaded Vetro from the App Store, Apple's terms for App Store downloads also apply. If they conflict with these terms on a matter these terms cover, these terms apply between you and us, except where Apple's terms are required.",
+            "The Vetro source code is licensed under the MIT License. If you build or use the source code, the MIT License applies to that code. These terms apply to the Vetro apps we distribute, including the App Store version of Vetro for iPhone and iPad and the Vetro for Mac downloads, and to this website. If you downloaded Vetro from the App Store, ",
+          ),
+          link("Apple's terms for App Store downloads", appleLicence),
+          text(
+            " also apply. If they conflict with these terms on a matter these terms cover, these terms apply between you and us, except where Apple's terms are required.",
           ),
         ],
       ],
@@ -57,7 +62,7 @@ export const termsOfUse = {
       paragraphs: [
         [
           text(
-            "Vetro for Mac is free. The App Store version of Vetro for iPhone and iPad needs a plan to control your Mac. You can choose a yearly subscription or a one-time purchase. The yearly subscription starts with 3 free days if you are eligible. When the free days end, Apple charges the yearly price unless you cancel at least 24 hours before they end. The subscription renews automatically each year at the price shown in the App Store until you cancel. The one-time purchase does not renew and has no trial. Prices are shown in your App Store currency and include any taxes Apple charges. Apple takes payment and manages subscriptions. You can cancel at any time in your Apple Account subscription settings, or with Cancel Subscription in Vetro. If your plan ends, your paired Macs stay in the app.",
+            "Vetro for Mac is free. The App Store version of Vetro for iPhone and iPad needs a plan to control your Mac. You can choose a yearly subscription or a one-time purchase. The yearly subscription starts with 3 free days if you are eligible. When the free days end, Apple charges the yearly price unless you cancel at least 24 hours before they end. The subscription renews automatically each year at the price shown in the App Store until you cancel. The one-time purchase does not renew and has no trial. It does not cancel a yearly subscription that you already have. Prices are shown in your App Store currency and include any taxes Apple charges, except in the United States and Canada, where any tax is added to the price. Apple takes payment and manages subscriptions. You can cancel at any time in your Apple Account subscription settings, or with Cancel Subscription in Vetro. On your iPhone or iPad, open the Settings app, tap your name, then Subscriptions. In Vetro, open Settings, then Plan. If your plan ends, your paired Macs stay in the app.",
           ),
         ],
       ],
