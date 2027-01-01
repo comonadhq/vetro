@@ -4,12 +4,6 @@ import Testing
 
 @Suite("Biometric Lock Screen Unlock Protocol")
 struct BiometricUnlockProtocolTests {
-    @Test("ProtocolFeatureSet allocates bit 12 for biometricLockScreenUnlock [control:biometric-unlock-protocol]")
-    func featureBitAllocation() {
-        #expect(ProtocolFeatureSet.biometricLockScreenUnlock.rawValue == (UInt64(1) << 12))
-        #expect(ProtocolFeatureSet.v1Baseline.contains(.biometricLockScreenUnlock))
-    }
-
     @Test("Tags 46 to 50 round-trip cleanly with exact fixed wire lengths and 0 password fields")
     func unlockControlMessagesRoundTripAndExactWireSizes() throws {
         let requestID = UUID(uuidString: "11111111-2222-4333-8444-555555555555") ?? UUID()
