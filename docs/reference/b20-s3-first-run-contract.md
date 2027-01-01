@@ -153,4 +153,4 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 
 ## Formal model
 
-`formal/FirstRun.tla` has the sheet, the camera, the typed details, the pairing, its failure, the lock, the Session and the code on the Mac.
+`formal/FirstRun.tla` has the sheet, the camera, the typed details, the pairing, its failure, the lock, the Session and the code on the Mac. TLC finds 157 states and no error. An unlock that sends the typed details, goes on with a pairing or opens the camera breaks `AReturnedSheetOnlyHoldsText`.

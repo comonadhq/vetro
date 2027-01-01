@@ -76,8 +76,9 @@ Unlock ==
     /\ locked' = FALSE
     /\ sheet' = typed
     /\ looking' = (looking /\ ~typed)
-    /\ returnedAlone' = (returnedAlone \/ (sheet' /\ (looking' \/ pairing = "running")))
-    /\ UNCHANGED <<pairing, waiting, session, code, asked, events, openedLate, openedLocked, unaskedCode, scannedAlone, survivedLock, shown, typed>>
+    /\ pairing' = pairing
+    /\ returnedAlone' = (returnedAlone \/ (sheet' /\ (looking' \/ pairing' = "running")))
+    /\ UNCHANGED <<waiting, session, code, asked, events, openedLate, openedLocked, unaskedCode, scannedAlone, survivedLock, shown, typed>>
 
 PairingEnds ==
     /\ pairing \in {"running", "cancelled"}
@@ -146,6 +147,16 @@ TypeDetails ==
     /\ looking' = FALSE
     /\ UNCHANGED <<sheet, pairing, waiting, locked, session, code, asked, events, openedLate, openedLocked, unaskedCode, scannedAlone, survivedLock, shown, returnedAlone>>
 
+SubmitDetails ==
+    /\ sheet
+    /\ typed
+    /\ pairing = "idle"
+    /\ code = "fresh"
+    /\ pairing' = "running"
+    /\ code' = "used"
+    /\ shown' = FALSE
+    /\ UNCHANGED <<sheet, looking, waiting, locked, session, asked, events, openedLate, openedLocked, unaskedCode, scannedAlone, survivedLock, typed, returnedAlone>>
+
 Rest ==
     /\ events = EventLimit
     /\ UNCHANGED vars
@@ -160,6 +171,7 @@ Next ==
     \/ PairingFails
     \/ TapScan
     \/ TypeDetails
+    \/ SubmitDetails
     \/ OpenSession
     \/ EndSession
     \/ AskForCode
