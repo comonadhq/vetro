@@ -61,6 +61,7 @@ ADR 0014 records the plan, its price and the trial. `docs/plans/vetro-v1/B11.md`
 - When the App Store gives no answer, a tap waits. Nobody measured this time on a device.
 - After a failed payment, the local test store of Xcode 27.3 moves the paid date one time. The one of Xcode 27.2 does not. So no live test shows the grace period.
 - StoreKit can report the new paid date up to 2 seconds late. So the test looks at the last paid date that StoreKit reports when the plan ends.
+- That test needs 6 seconds, so only the full run has it. The quick run buys a plan with a first day 400 days ago. The test store then gives the renewals or the end at once.
 - Nobody held a Session open over a renewal in the sandbox yet.
 
 ## Formal model
@@ -91,7 +92,7 @@ ADR 0014 records the plan, its price and the trial. `docs/plans/vetro-v1/B11.md`
 | PLAN-4 | `client-plan-cold-start` | `apps/ClientAppleTests/ClientPlanAccessTests.swift` |
 | PLAN-5 | `client-plan-lapse` | `apps/ClientAppleTests/ClientTierAndGroupsTests.swift` |
 | PLAN-5 | `unlock-plan-ends` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` |
-| PLAN-6 | `client-plan-grace` | `apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitSession.swift` |
+| PLAN-6 | `client-plan-grace`, `client-plan-renewal` | `apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitSession.swift` |
 | PLAN-7 | `client-plan-fallback` | `apps/ClientAppleTests/ClientPlanAccessTests.swift` |
 | PLAN-8 | `client-self-build-access` | `apps/ClientAppleTests/ClientPlanAccessTests.swift` |
 
