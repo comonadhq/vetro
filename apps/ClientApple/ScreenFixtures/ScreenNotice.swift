@@ -10,7 +10,10 @@
     func onTestNotice(_ name: String, _ change: @escaping @MainActor () async -> Void) {
         var token: Int32 = 0
         notify_register_dispatch("uk.co.comonad.vetro.ui-test-\(name)", &token, .main) { _ in
-            Task { @MainActor in await change() }
+            Task { @MainActor in
+                await change()
+                notify_post("uk.co.comonad.vetro.ui-test-\(name).done")
+            }
         }
     }
 

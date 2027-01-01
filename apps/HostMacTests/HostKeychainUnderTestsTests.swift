@@ -42,7 +42,7 @@ struct HostKeychainUnderTestsTests {
         #expect(host.keychainCalls == adapter)
         #expect(try HostSources.load(from: "HostMacTests").keychainCalls.isEmpty)
         for file in ["HostIdentityStore.swift", "SystemKeychainRecordBackend.swift"] {
-            let planted = host.adding("_ = Sec" + "ItemDelete(query)", to: file)
+            let planted = host.adding("_ = Security.Sec" + "ItemDelete(query)", to: file)
             #expect(planted.keychainCalls == (adapter + ["\(file): Sec" + "ItemDelete"]).sorted())
         }
     }

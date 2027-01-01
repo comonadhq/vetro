@@ -168,6 +168,7 @@ extension HostLockedMacFileTests {
         )
         defer { Task { await phone.end() } }
         let prompt = MutableMacPromptFinder(.permission)
+        try await waitUntilMain { phone.controller.surfaceState.lastSentPasswordFillState != nil }
         phone.controller.macPromptFinder = prompt
         try await phone.send(.clientActivity(.foreground))
         try await phone.send(.setClipboardSync(enabled: true, generation: 1))

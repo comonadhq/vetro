@@ -31,14 +31,14 @@ final class PrivacySnapshotUITests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)[control].firstMatch.appears(), "no \(control)")
         }
 
-        postNotice("lock-off")
+        changeTheApp("lock-off")
         let open = try pictureInTheAppSwitcher(of: app)
         XCTAssertGreaterThanOrEqual(countRedSentinelSamples(in: open), 8, "The test does not see a picture")
         XCTAssertTrue(try readsThePIN(in: open), "The test does not read a picture")
         app.activate()
         waitForThePicture(in: app)
 
-        postNotice("paired-mac")
+        changeTheApp("paired-mac")
         try checkTheAppSwitcherHidesTheMac(in: app, "App Lock is off")
         app.activate()
         waitForThePicture(in: app)
@@ -71,6 +71,12 @@ final class PrivacySnapshotUITests: XCTestCase {
         XCTAssertTrue(app.buttons["lobby.settingsButton"].exists)
         XCTAssertTrue(app.buttons["lobby.addMacButton"].exists)
         XCTAssertFalse(lockedTitle.exists)
+    }
+
+    private func changeTheApp(_ name: String) {
+        let done = XCTDarwinNotificationExpectation(notificationName: "uk.co.comonad.vetro.ui-test-\(name).done")
+        postNotice(name)
+        wait(for: [done], timeout: 10)
     }
 
     private func launchWithAPicture() -> XCUIApplication {

@@ -54,7 +54,8 @@ extension HostSources {
             ["SecItem", "SecKeychain"].contains { source.range(of: $0, options: .literal) != nil }
         }
         .flatMap { file, source in
-            source.matches(of: /\b(?:SecItem|SecKeychain)[A-Z]\w*/).map { "\(file): \($0.output)" }
+            source.matches(of: /\b(?:SecItem|SecKeychain)[A-Z]\w*/.wordBoundaryKind(.simple))
+                .map { "\(file): \($0.output)" }
         }
         .sorted()
     }
