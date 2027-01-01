@@ -32,9 +32,11 @@ extension DesktopAsk {
 
     func noteHand(_ isHand: Bool) -> Bool {
         let holdsPhoneWords = talk.phoneDraft.isPart(of: words) || goals != nil && talk.phoneDraft != .none
-        talk.phoneDraft = .none
         talk.isTrusted = isHand && !holdsPhoneWords
-        if talk.isTrusted { talk.isHeardByPhone = false }
+        if talk.isTrusted {
+            talk.isHeardByPhone = false
+            talk.phoneDraft = .none
+        }
         return talk.isTrusted
     }
 

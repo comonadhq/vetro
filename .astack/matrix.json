@@ -7889,7 +7889,8 @@
         "phone-hand-cut",
         "phone-hand-over",
         "phone-hand-dropped",
-        "phone-hand-noise"
+        "phone-hand-noise",
+        "phone-hand-twice"
       ]
     },
     {

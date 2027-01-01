@@ -156,7 +156,7 @@ final class DesktopTalk {
     var lastHeard = ContinuousClock.now
     var changedAt = ContinuousClock.now
     private(set) var apps = AppNames.none
-    private var namesReadAt: ContinuousClock.Instant?
+    @ObservationIgnored var namesReadAt: ContinuousClock.Instant?
     @ObservationIgnored var loop: Task<Void, Never>?
     @ObservationIgnored private var idle: Task<Void, Never>?
     @ObservationIgnored private var securityWatch: Task<Void, Never>?

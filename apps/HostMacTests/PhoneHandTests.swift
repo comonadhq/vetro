@@ -148,6 +148,21 @@ extension DesktopAskTests {
         #expect(windows.pressed.isEmpty && desktop.awaitsApproval, "\(desktop.phase)")
     }
 
+    @Test("A second Return before the first one reads the words keeps the lock [control:phone-hand-twice]")
+    func twoReturnsKeepTheLock() async throws {
+        let (mac, desktop) = try await changedPhoneRequest("Next Page")
+        defer { endRequest(of: desktop) }
+        desktop.talk.namesReadAt = nil
+        desktop.talk.catalog = {
+            try? await Task.sleep(for: .milliseconds(80))
+            return []
+        }
+        let returns = (0 ..< 2).map { _ in Task { await desktop.find(on: mac, trusted: true) } }
+        for each in returns { await each.value }
+        #expect(windows.pressed.isEmpty && desktop.awaitsApproval, "\(desktop.phase)")
+        #expect(!desktop.runsUnasked(on: mac))
+    }
+
     @Test("A request typed over the words of a phone is a request of the hand [control:phone-hand-over]")
     func typingOverTheWordsEndsTheLock() async throws {
         let (mac, desktop) = try await changedPhoneRequest("Next Page")
