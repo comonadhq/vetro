@@ -1,5 +1,4 @@
-import Script from "next/script";
-
+import { PlausibleScriptTag } from "@/components/plausible-script-tag";
 import { plausibleScript } from "@/lib/plausible";
 
 export function PlausibleAnalytics() {
@@ -10,5 +9,5 @@ export function PlausibleAnalytics() {
   if (script === null) {
     return null;
   }
-  return <Script data-domain={script.domain} src={script.src} strategy={script.strategy} />;
+  return <PlausibleScriptTag script={script} />;
 }

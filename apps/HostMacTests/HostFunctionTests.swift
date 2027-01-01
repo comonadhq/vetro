@@ -17,7 +17,7 @@ struct HostFunctionTests {
         #expect(HostFunction.matching("unlock").map(\.pane) == [.approvals])
         for (word, id) in [
             ("Gestures", "gestureShortcuts"), ("Cloudflare Access", "cloudflareTunnel"),
-            ("Tailnet", "tailscaleAccount")
+            ("Tailnet", "tailscaleAccount"), ("Privacy Policy", "licenses"), ("Terms of Use", "licenses")
         ] {
             #expect(HostFunction.matching(word).map(\.id) == [id])
         }

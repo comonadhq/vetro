@@ -565,7 +565,7 @@ test("version 1.0 features have no availability label, and wake is not offered [
   const abilities = abilityBlocks.map((block) => plainText(block.body)).join(" ");
   assert.match(abilities, /keeps the Mac awake/);
   assert.match(abilities, /sleep or lock/);
-  assert.match(abilities, /transcription stays on the device/);
+  assert.match(abilities, /your speech stays on the device/);
   const laterLines = laterCopy([
     heroLead,
     codePoints,
@@ -991,7 +991,7 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
   assert.doesNotMatch(thirdParty, /Vetro Personal/);
   assert.ok(
     thirdParty.includes(
-      "when you open the payment page, check your plan, restore purchases, start the trial, or buy the plan, Vetro contacts Apple to load local prices and verify your plan. Apple handles each yearly subscription, with its 3 free days, and each one-time purchase through the App Store.",
+      "when you open the payment page, check your plan, restore purchases, start the trial, or buy the plan, Vetro contacts Apple to load local prices and verify your plan. Apple handles each yearly subscription, with any free days, and each one-time purchase through the App Store.",
     ),
   );
   assert.match(thirdParty, /with the microphone of Vetro, for dictation and for Ask, your speech stays on your iPhone or iPad/);
@@ -1033,7 +1033,7 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
   assert.match(deletion, /sign out of the tailnet/i);
   assert.ok(
     deletion.includes(
-      "on iPhone or iPad, open the details of a paired Mac that uses a named tunnel, tap Cloudflare Sign-In, and tap Clear Saved Credentials. Removing a paired Mac also clears its saved Cloudflare Access credentials when no other paired Mac shares that hostname. If credentials were saved during a pairing attempt that did not finish, no paired Mac lists them. To clear that local Keychain entry on iPhone or iPad, tap Add Mac, tap Enter Details Instead, enter the named tunnel address (with cf://), tap Cloudflare Sign-In, and tap Clear Saved Credentials, and also revoke the Access session or service token in your Cloudflare dashboard.",
+      "on iPhone or iPad, open the details of a paired Mac that uses a named tunnel, tap Cloudflare Sign-In, and tap Clear Saved Credentials. Removing a paired Mac also clears its saved Cloudflare Access credentials when no other paired Mac shares that hostname. If credentials were saved during a pairing attempt that did not finish, no paired Mac lists them. To clear that local Keychain entry on iPhone or iPad, tap Add Mac, tap Enter Details Instead, tap Type Each Value, enter the named tunnel address (with cf://), tap Cloudflare Sign-In, and tap Clear Saved Credentials, and also revoke the Access session or service token in your Cloudflare dashboard.",
     ),
   );
   assert.ok(
@@ -1044,7 +1044,7 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
   const phoneCatalog: { strings: Record<string, unknown> } = JSON.parse(
     readFileSync(join("..", "ClientApple", "Localizable.xcstrings"), "utf8"),
   );
-  for (const name of ["Add Mac", "Enter Details Instead", "Cloudflare Sign-In", "Clear Saved Credentials", "Remove Mac"]) {
+  for (const name of ["Add Mac", "Enter Details Instead", "Type Each Value", "Cloudflare Sign-In", "Clear Saved Credentials", "Remove Mac"]) {
     assert.ok(name in phoneCatalog.strings, `the phone app has no text ${name}`);
   }
   assert.match(deletion, /click Stop to end a Quick Tunnel/i);
@@ -1054,7 +1054,9 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
     /manually configured named tunnel, Stop ends the tunnel while leaving both the tunnel token and the separate tunnel configuration entry \(which can include allowed email addresses\) in the macOS Keychain, where you can remove both entries with Keychain Access/i,
   );
   assert.match(deletion, /Delete named tunnels and revoke Cloudflare Access sessions/i);
-  assert.match(deletion, /open Settings, then Devices, and click Revoke/i);
+  assert.match(deletion, /open Settings, then Devices, and click Remove beside each paired device/);
+  assert.match(deletion, /turn off Unlock With iPhone in Settings → Approvals/);
+  assert.match(deletion, /open Settings, then Alerts From Your Macs, and turn it off/);
   assert.match(deletion, /local device identity key on iPhone or iPad can remain/i);
   assert.match(deletion, /Mac identity key can remain in the macOS Keychain/i);
   assert.match(deletion, /Keychain Access/);

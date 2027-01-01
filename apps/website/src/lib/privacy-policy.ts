@@ -53,7 +53,7 @@ export const privacyPolicy = {
         ],
         [
           text(
-            "When you turn on Ask, Vetro can read controls in the front window using Accessibility. If you start dictation, Vetro uses the Mac microphone you choose and transcribes speech on your Mac. If you choose to analyse a window image, Vetro uses Screen Recording permission and processes the image on your Mac. You review each proposed action before Vetro performs it.",
+            "When you turn on Ask, Vetro can read controls in the front window using Accessibility. If you start dictation, Vetro uses the Mac microphone you choose and transcribes speech on your Mac. If you choose to analyse a window image, Vetro uses Screen Recording permission and processes the image on your Mac. If you connect an assistant, it gets only what you choose to share with it, as described below. By default, you review each proposed action before Vetro performs it. If you choose Destructive steps only, Vetro performs steps that you can take back without asking first.",
           ),
         ],
         [
@@ -79,7 +79,7 @@ export const privacyPolicy = {
       paragraphs: [
         [
           text(
-            "If you turn on voiceprint checks for Ask, Vetro for Mac records a few short phrases and stores a mathematical profile of your voice in the Mac's Data Protection Keychain. No audio is saved. The profile stays on your Mac and is never sent to Comonad Limited or anyone else. You can turn voiceprint checks off or remove the profile at any time with Remove Voiceprint in the Mac settings. Removing it deletes the profile from the Keychain.",
+            "If you set up voice verification for Ask, Vetro for Mac records a few short phrases and stores a mathematical profile of your voice in the Mac's Data Protection Keychain. No audio is saved. The profile stays on your Mac and is never sent to Comonad Limited or anyone else. You can turn voiceprint checks off or remove the profile at any time with Remove Voiceprint in the Mac settings. Removing it deletes the profile from the Keychain. Turning the checks off keeps the profile, and it can stay in the Keychain after you delete the app.",
           ),
         ],
       ],
@@ -112,7 +112,12 @@ export const privacyPolicy = {
         ],
         [
           text(
-            "Built-in Tailscale node: on iPhone and iPad the default node name comes from your device model, on Mac it defaults to your Mac computer name, and both apps let you enter a custom node name. When you sign in to Tailscale inside Vetro or Vetro for Mac, the built-in Tailscale node sends that node name, IP addresses, and node keys to your own Tailscale account. Tailscale Inc. keeps and processes that data under your Tailscale account. Session traffic over Tailscale remains end-to-end encrypted with Noise.",
+            "Connected assistants: in Vetro for Mac you can connect an assistant on your Mac, such as Codex, OpenCode, Claude Code, Cursor or Visual Studio Code, to one app for up to 10 minutes. It can ask for control names, visible text, menu commands and, if you allow it, a picture of the window. You see each item before you share it. The assistant can send what you share to its own AI service, under the terms and privacy policy of that service.",
+          ),
+        ],
+        [
+          text(
+            "Built-in Tailscale node: on iPhone and iPad the default node name comes from your device model, on Mac it defaults to your Mac computer name, and both apps let you enter a custom node name. When you sign in to Tailscale inside Vetro or Vetro for Mac, the built-in Tailscale node sends that node name, your system and its version, IP addresses, and node keys to your own Tailscale account. Tailscale Inc. keeps and processes that data under your Tailscale account. Session traffic over Tailscale remains end-to-end encrypted with Noise.",
           ),
         ],
         [
@@ -122,7 +127,7 @@ export const privacyPolicy = {
         ],
         [
           text(
-            "Apple App Store prices, entitlements, and purchases: when you open the payment page, check your plan, restore purchases, start the trial, or buy the plan, Vetro contacts Apple to load local prices and verify your plan. Apple handles each yearly subscription, with its 3 free days, and each one-time purchase through the App Store. Comonad Limited does not receive your payment card details or billing address.",
+            "Apple App Store prices, entitlements, and purchases: when you open the payment page, check your plan, restore purchases, start the trial, or buy the plan, Vetro contacts Apple to load local prices and verify your plan. Apple handles each yearly subscription, with any free days, and each one-time purchase through the App Store. Comonad Limited does not receive your payment card details or billing address.",
           ),
         ],
         [
@@ -146,12 +151,22 @@ export const privacyPolicy = {
         [text(websiteAnalyticsNote)],
         [
           text(
+            "Plausible also records the page address, the page you came from, your browser, operating system and device type, your approximate location (country, region and city, worked out from your IP address), how far you scroll and how long the page is open.",
+          ),
+        ],
+        [
+          text(
             "Our signup forms use Cloudflare Turnstile to block automated abuse. Turnstile may store or read limited information on your device for security checks. Cloudflare processes your IP address and browser signals for this purpose.",
           ),
         ],
         [
           text(
-            "Release waiting list: if you enter your email address on this website to receive a setup guide and a Vetro 1.0 App Store launch notice, we pass your email address to Resend to send a confirmation email containing a short-lived signed token, and our rate limiter briefly hashes your IP address and email in memory with an ephemeral key to stop abuse. When Cloudflare Turnstile verification is active on the signup forms, the form loads the Cloudflare Turnstile widget and our server sends the verification token and your IP address to Cloudflare, Inc. to block automated abuse. Nothing is stored in our contact list until you confirm on the verification page. After confirmation, Resend stores your email address and your selected setup guide preferences (Mac type, device, route preference, and workflow focus) so Comonad Limited can send your setup guide and release updates.",
+            "If you choose the light or dark look or pause the animation, this site saves that choice in your browser. You can remove it at any time by clearing the data of this site in your browser.",
+          ),
+        ],
+        [
+          text(
+            "Release waiting list: if you enter your email address on this website to receive a setup guide and a Vetro 1.0 App Store launch notice, we pass your email address to Resend to send a confirmation email containing a short-lived signed token, and our rate limiter briefly hashes your IP address and email in memory with an ephemeral key to stop abuse. When Cloudflare Turnstile verification is active on the signup forms, the form loads the Cloudflare Turnstile widget and our server sends the verification token and your IP address to Cloudflare, Inc. to block automated abuse. Nothing is stored in our contact list until you confirm on the verification page. After confirmation, Resend stores your email address, your setup guide preferences (Mac type, device, route preference, and workflow focus, or our default values if you did not choose them), the code of your guide, the form you used and the time you confirmed, so Comonad Limited can send your setup guide and emails about the Vetro 1.0 App Store launch.",
           ),
         ],
       ],
@@ -196,6 +211,11 @@ export const privacyPolicy = {
         ],
         [
           text(
+            "Google (our mailbox): Google hosts the mailbox for security@comonad.co.uk and may process the emails you send us in the United States and other countries. Google participates in the UK Extension to the EU-U.S. Data Privacy Framework.",
+          ),
+        ],
+        [
+          text(
             "Vercel (website hosting and update feed): Vercel primarily processes data in the United States and may also process it in other countries. We rely on the EU standard contractual clauses with the UK Addendum. Vercel also participates in the EU-U.S. Data Privacy Framework, including for data from the UK.",
           ),
         ],
@@ -206,7 +226,7 @@ export const privacyPolicy = {
         ],
         [
           text(
-            "Plausible (website analytics): Plausible is based in Estonia and processes and stores visitor data in the European Union, on servers in Falkenstein, Germany. Transfers to the EU and the rest of the European Economic Area are covered by the UK's adequacy regulations.",
+            "Plausible (website analytics): Plausible is based in Estonia and processes and stores visitor data in the European Union. Transfers to the EU and the rest of the European Economic Area are covered by the UK's adequacy regulations.",
           ),
         ],
         [
@@ -265,17 +285,22 @@ export const privacyPolicy = {
       bullets: [
         [
           text(
-            "Before deleting Vetro, turn off Alerts From Your Macs in Settings → Privacy on your iPhone or iPad. On your Mac, turn off Alert My Phone in Settings → Approvals. Leave both apps open with iCloud available so they can finish cleanup.",
+            "Before deleting Vetro, open Settings, then Alerts From Your Macs, and turn it off on your iPhone or iPad. On your Mac, turn off Alert My Phone in Settings → Approvals. Leave both apps open with iCloud available so they can finish cleanup.",
           ),
         ],
         [
           text(
-            "On the Mac, turn off Unlock With iPhone in Settings → Permissions to delete the saved password. Check that Vetro reports no saved password and retry if it shows a deletion error.",
+            "On the Mac, turn off Unlock With iPhone in Settings → Approvals to delete the saved password. Check that Vetro reports no saved password and retry if it shows a deletion error.",
           ),
         ],
         [
           text(
-            "Use Remove beside a downloaded model on your Mac. In Ask, set Keep local activity to Off to clear recent actions. This leaves the separate Mac activity log in place.",
+            "Use Remove beside a downloaded model on your Mac. In Settings → Ask → Advanced → History, set Keep Local Activity to Off to clear recent actions. This leaves the separate Mac activity log in place.",
+          ),
+        ],
+        [
+          text(
+            "Voiceprint: before you delete Vetro for Mac, open Settings → Ask → Advanced → Voice → Speaker Verification and click Remove Voiceprint.",
           ),
         ],
         [
@@ -285,12 +310,12 @@ export const privacyPolicy = {
         ],
         [
           text(
-            "Cloudflare Access and Tunnel data: on iPhone or iPad, open the details of a paired Mac that uses a named tunnel, tap Cloudflare Sign-In, and tap Clear Saved Credentials. Removing a paired Mac also clears its saved Cloudflare Access credentials when no other paired Mac shares that hostname. If credentials were saved during a pairing attempt that did not finish, no paired Mac lists them. To clear that local Keychain entry on iPhone or iPad, tap Add Mac, tap Enter Details Instead, enter the named tunnel address (with cf://), tap Cloudflare Sign-In, and tap Clear Saved Credentials, and also revoke the Access session or service token in your Cloudflare dashboard. On Mac, open Settings, then Remote Access, and click Stop to end a Quick Tunnel, or click Sign Out to stop a named tunnel set up through Cloudflare sign-in and clear its saved Mac Keychain credentials. For a manually configured named tunnel, Stop ends the tunnel while leaving both the tunnel token and the separate tunnel configuration entry (which can include allowed email addresses) in the macOS Keychain, where you can remove both entries with Keychain Access. Delete named tunnels and revoke Cloudflare Access sessions or service tokens in your Cloudflare dashboard.",
+            "Cloudflare Access and Tunnel data: on iPhone or iPad, open the details of a paired Mac that uses a named tunnel, tap Cloudflare Sign-In, and tap Clear Saved Credentials. Removing a paired Mac also clears its saved Cloudflare Access credentials when no other paired Mac shares that hostname. If credentials were saved during a pairing attempt that did not finish, no paired Mac lists them. To clear that local Keychain entry on iPhone or iPad, tap Add Mac, tap Enter Details Instead, tap Type Each Value, enter the named tunnel address (with cf://), tap Cloudflare Sign-In, and tap Clear Saved Credentials, and also revoke the Access session or service token in your Cloudflare dashboard. On Mac, open Settings, then Remote Access, and click Stop to end a Quick Tunnel, or click Sign Out to stop a named tunnel set up through Cloudflare sign-in and clear its saved Mac Keychain credentials. For a manually configured named tunnel, Stop ends the tunnel while leaving both the tunnel token and the separate tunnel configuration entry (which can include allowed email addresses) in the macOS Keychain, where you can remove both entries with Keychain Access or by clicking Sign Out. Delete named tunnels and revoke Cloudflare Access sessions or service tokens in your Cloudflare dashboard.",
           ),
         ],
         [
           text(
-            "Paired devices and Keychain keys: in Vetro for Mac, open Settings, then Devices, and click Revoke for each paired device. On iPhone or iPad, open the details of each paired Mac, tap Remove Mac, and clear saved Cloudflare credentials before deleting the app, because iOS and iPadOS Keychain items can survive app deletion. The local device identity key on iPhone or iPad can remain in the iOS or iPadOS Keychain after you remove paired Macs and delete the app, and the Mac identity key can remain in the macOS Keychain until removed in Keychain Access.",
+            "Paired devices and Keychain keys: in Vetro for Mac, open Settings, then Devices, and click Remove beside each paired device. On iPhone or iPad, open the details of each paired Mac, tap Remove Mac, and clear saved Cloudflare credentials before deleting the app, because iOS and iPadOS Keychain items can survive app deletion. The local device identity key on iPhone or iPad can remain in the iOS or iPadOS Keychain after you remove paired Macs and delete the app, and the Mac identity key can remain in the macOS Keychain until removed in Keychain Access.",
           ),
         ],
         [
@@ -327,11 +352,13 @@ export const privacyPolicy = {
       heading: "Complaints",
       paragraphs: [
         [
+          text("If you are unhappy with how we handle your data, you can complain to us at "),
+          link(site.securityEmail, `mailto:${site.securityEmail}`),
           text(
-            "If you are unhappy with how we handle your data, please contact us first. You also have the right to complain to the Information Commissioner's Office, the UK regulator: ",
+            ". We will acknowledge your complaint within 30 days and tell you the outcome without undue delay. You also have the right to complain to the Information Commission (ICO), the UK regulator: ",
           ),
           link("ico.org.uk", "https://ico.org.uk"),
-          text(", or Wycliffe House, Water Lane, Wilmslow, Cheshire SK9 5AF."),
+          text(", or 4th Floor, No.3 Circle Square, 5 Hawkshaw Street, Manchester M1 7BL."),
         ],
       ],
     },

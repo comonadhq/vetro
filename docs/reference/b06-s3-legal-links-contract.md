@@ -9,7 +9,7 @@ The plan in `docs/plans/vetro-v1/B06.md` records the decisions of this block.
 - `apps/ClientApple/UI/ClientLegalLinks.swift` defines `ClientLegalLinkKind`, `ClientLegalLink`, `ClientLegalLinks`, and `ClientLegalLinkRow`.
 - `Terms of Use` opens `https://vetro.comonad.co.uk/terms`.
 - `Privacy Policy` opens `https://vetro.comonad.co.uk/privacy`.
-- The website serves `/terms` with a `#cancel` anchor on the cancellation instructions.
+- The website serves `/terms` with a `#cancel` anchor on the cancellation instructions. The page links the standard licence of Apple and no source and no self-build (Guideline 3.1.1).
 - `apps/ClientApple/UI/PersonalUpgradeSheetView.swift` places both legal links below the price rows and above `Restore Purchases`.
 - `apps/ClientApple/UI/Settings/PrivacySettingsView.swift` shows a `Legal` section with `Privacy Policy`.
 - `apps/ClientApple/UI/Settings/PlanSettingsView.swift` shows a `Legal` section with `Terms of Use` and `Privacy Policy`.
@@ -26,6 +26,7 @@ The plan in `docs/plans/vetro-v1/B06.md` records the decisions of this block.
 - `apps/website/src/app/privacy/page.tsx` renders `/privacy` with canonical and social metadata plus `opengraph-image.tsx` and `twitter-image.tsx`.
 - `apps/website/src/app/sitemap.ts`, `apps/website/src/components/site-footer.tsx`, and `apps/website/src/lib/llms.ts` link to `/privacy`.
 - Owner legal approval is required before `#76` merges or publishes.
+- The analytics never get the address of `/waitlist/confirm`, because it holds the email address of the person (`apps/website/src/lib/plausible.ts`).
 
 ## Website support page
 
@@ -39,6 +40,10 @@ The plan in `docs/plans/vetro-v1/B06.md` records the decisions of this block.
 - The Help page of Settings leads to the support page [criterion:CLIENT-HELP-1].
 - The website serves `/privacy`, lists it in the sitemap, footer, and `llms.txt`, and waits for owner legal approval [criterion:SITE-PRIVACY-POLICY-1].
 - The website serves `/support` with a contact and short answers, and with no link to the source or a self-build [criterion:SITE-SUPPORT-1].
+- The website serves `/terms` in the plain frame, and lists it in the sitemap, the footer and `llms.txt` [criterion:SITE-TERMS-1].
+- The analytics get no address that holds personal data [criterion:SITE-ANALYTICS-1].
+- Each page names the company with its number and its registered office. The privacy policy names who is responsible, the lawful bases, the transfers, the rights and the way to complain [criterion:SITE-COMPANY-1].
+- The prices on the website have the note about US dollars and tax. The plan summary links the way to cancel and the refund page [criterion:SITE-PLAN-SUMMARY-1].
 
 ## Controls
 
@@ -50,6 +55,10 @@ The plan in `docs/plans/vetro-v1/B06.md` records the decisions of this block.
 | CLIENT-LEGAL-LINKS-1 | `client-legal-links-ui` | `apps/ClientAppleUITests/LegalLinksUITests.swift` | "testThePaymentPageOpensItsLegalLinksAndRestoresAPurchase" |
 | CLIENT-HELP-1 | `client-legal-links-laws` | `apps/ClientAppleTests/ClientLegalLinksTests.swift` | "Legal links stay unconditional in Release builds and obey resolver laws" |
 | SITE-PRIVACY-POLICY-1 | `site-privacy-policy` | `apps/website/src/lib/copy-contract.test.tsx` | "the website exposes the privacy policy in sitemap, footer, and llms" |
+| SITE-TERMS-1 | `site-terms`, `site-terms-frame` | `apps/website/src/lib/legal-compliance.test.tsx` | "the terms page, which the App Store app opens, links only to us and to the licence of Apple" |
+| SITE-ANALYTICS-1 | `site-analytics-no-email` | `apps/website/src/lib/plausible.test.tsx` | "the analytics never get the address of the confirm page, which holds the email address of the person" |
+| SITE-COMPANY-1 | `site-company-footer`, `site-privacy-uk-gdpr` | `apps/website/src/lib/legal-compliance.test.tsx` | "the privacy policy carries the UK GDPR Article 13 redlines" |
+| SITE-PLAN-SUMMARY-1 | `site-plan-disclosure` | `apps/website/src/lib/legal-compliance.test.tsx` | "the pricing section and waitlist form carry the launch disclosures" |
 | SITE-SUPPORT-1 | `site-support-page` | `apps/website/src/lib/copy-contract.test.tsx` | "the support page, which the App Store opens, gives a contact and short answers with no source and no self-build" |
 
 ## Formal model

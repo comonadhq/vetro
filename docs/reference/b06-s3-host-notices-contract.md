@@ -8,7 +8,7 @@ The plan in `docs/plans/vetro-v1/B06.md` records the decisions of this block.
 
 - `project.yml` copies `apps/HostMac/Resources/ThirdPartyNotices.json` into `VetroHost.app/Contents/Resources/ThirdPartyNotices.json`.
 - The catalog holds verbatim license text for `Vetro for Mac`, Noise Protocol Framework, and the Go `1.27.4` runtime.
-- It also holds verbatim text for all 30 `GOOS=darwin` Go modules, `Sparkle` `2.10.1`, and optional `cloudflared` `2026.11.2`.
+- It also holds verbatim text for all 30 `GOOS=darwin` Go modules, `Sparkle` `2.10.1`, and optional `cloudflared` `2026.11.2`. It names the optional model Qwen3-4B with its Apache licence.
 - The catalog lists the 66 `go.mod` modules that macOS builds do not link.
 - `Packages/VetroTailnet/go/capi/notices_test.go` checks `GOOS=darwin` on `arm64` against `go.mod`, upstream license files, `project.yml`, `Config/Package.resolved`, and `Sources/NetworkAdapters/CloudflaredBinaryProvider.swift`.
 - `apps/HostMacTests/HostThirdPartyNoticesTests.swift` checks the bundled JSON against the repo catalog, embedded `Sparkle.framework`, and `CloudflaredBinaryArtifact.pinnedDefault()`.

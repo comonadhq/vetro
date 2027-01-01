@@ -47,7 +47,7 @@ struct PersonalUpgradeSheetView: View {
             KitScrollPage {
                 headline(state)
                 planSection(state)
-                PlanDisclosureView(summary: disclosure(state))
+                PlanDisclosureView(sentences: disclosure(state))
                 if store.payment.restoreMessage == nil {
                     checkout(state)
                 } else {
@@ -67,7 +67,7 @@ struct PersonalUpgradeSheetView: View {
                 }
                 KitScrollPage {
                     planSection(state)
-                    PlanDisclosureView(summary: disclosure(state))
+                    PlanDisclosureView(sentences: disclosure(state))
                     restoreCard
                 }
             }
@@ -82,7 +82,7 @@ struct PersonalUpgradeSheetView: View {
                 headline(state)
                 benefits(state)
                 planSection(state)
-                PlanDisclosureView(summary: disclosure(state))
+                PlanDisclosureView(sentences: disclosure(state))
                 restoreCard
             }
             .safeAreaBar(edge: .bottom, spacing: 0) {
@@ -262,21 +262,8 @@ struct PersonalUpgradeSheetView: View {
         offers.first { $0.productID == selectedID } ?? offers.first
     }
 
-    private func disclosure(_ state: PaymentPageState) -> LocalizedStringResource {
-        let offers: [PaymentOffer] = switch state {
-        case let .offers(loaded):
-            loaded
-        case .loading, .failed, .fixPayment, .cancelSubscription, .nothingToPay:
-            []
-        }
-        let yearly = offers.first { $0.productID == .personalYearly }
-        let once = offers.first { $0.productID == .personalLifetime }
-        return PlanDisclosureCopy.summary(
-            yearlyPrice: yearly?.price,
-            oncePrice: once?.price,
-            trialEnds: yearly?.trial?.firstPayment,
-            style: dateStyle
-        )
+    private func disclosure(_ state: PaymentPageState) -> [LocalizedStringResource] {
+        PlanDisclosureCopy.sentences(for: state.offers, plan: store.planDetails, style: dateStyle)
     }
 
     private func close() {

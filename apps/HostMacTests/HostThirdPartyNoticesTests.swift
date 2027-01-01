@@ -37,6 +37,7 @@ struct HostThirdPartyNoticesTests {
         #expect(catalog.thirdPartyEntries.contains { $0.id == "sparkle" && $0.version == embeddedSparkleVersion })
         #expect(catalog.thirdPartyEntries.contains { $0.id == "cloudflared" && $0.version == cloudflaredVersion })
         let qwen = try #require(catalog.thirdPartyEntries.first { $0.id == "qwen3-4b-gguf" })
+        #expect(qwen.licenseText.contains("Copyright 2025 Alibaba Cloud"))
         #expect(
             qwen.notice == """
             Qwen3-4B (GGUF), © Alibaba Cloud, Apache License 2.0. \

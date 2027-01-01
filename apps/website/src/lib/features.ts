@@ -38,7 +38,7 @@ export const plans: readonly PlanCard[] = [
     featured: true,
     body: [
       text(
-        "Try everything for 3 days, then pay $24.99 a year or $49.99 once, in US dollars, in the iPhone and iPad app. The 3 free days come with the yearly plan. The one-time purchase has no trial.",
+        "Try everything for 3 days, then pay $24.99 a year or $49.99 once, in US dollars, in the iPhone and iPad app. The 3 free days come with the yearly plan, for new subscribers. The one-time purchase has no trial.",
       ),
     ],
     highlights: [

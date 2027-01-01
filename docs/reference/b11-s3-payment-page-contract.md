@@ -15,6 +15,7 @@ ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-p
 - When the App Store could not take a payment, the page shows no price and one Manage Subscription button. A second subscription does not help there.
 - Each full price uses the largest text of the page. The free days use a smaller text.
 - One sentence above the button gives the amount, the first payment date and the 24-hour rule of Apple.
+- Below the prices, a summary names each product on offer, the free days, the renewal and the refunds. It names the way to cancel when a subscription is on offer or renews. It links `/terms#cancel` and the refund page of Apple (`apps/ClientApple/Billing/PlanDisclosureCopy.swift`).
 - The main button names the exact purchase. A tap on a price row buys nothing.
 - On an iPhone on its side, the prices stand beside the text, and one low bar holds the sentence and the button.
 - At the largest text sizes, the prices come first and nothing stays fixed at the bottom.
@@ -59,6 +60,7 @@ ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-p
 ## Plan in Settings
 
 - `PlanDetails` gives the plan word and one line with its date (`apps/ClientApple/Billing/PlanDetails.swift`).
+- A subscription that renews, or whose payment failed, has the row Cancel Subscription. A cancelled one has Manage Subscription.
 - No start path reads `PlanDetails`. A start never waits for the renewal information.
 - After a failed payment, the text never says that the person pays nothing. Only a cancelled trial says this.
 - A self-build shows its own row and no price, and it asks the App Store nothing.
@@ -82,6 +84,7 @@ ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-p
 - Given an error or a restore, then the page names one result with a next step. A page that opens again starts with no old result [criterion:PAGE-5].
 - Given a Mac that needs the plan, when a purchase, a restore or an approval opens the plan, then this Mac opens with 0 taps. A wish that ended opens 0 Macs [criterion:PAGE-7].
 - Given a new Mac and no failed payment, then the page first says that the Mac is paired. The prices stay the largest texts [criterion:PAGE-8].
+- Given a plan, then the summary says only what this person can buy and cancel. It names the button to cancel that Settings shows in each language [criterion:PAGE-9].
 
 ## Controls
 
@@ -98,3 +101,5 @@ ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-p
 | PAGE-6 | `payment-price-size` | `apps/ClientAppleTests/PaymentPageLayoutTests.swift` |
 | PAGE-7 | `plan-opens-mac`, `plan-keeps-way`, `plan-renewed-mac`, `plan-wish-ends`, `plan-mac-after-page` | `apps/ClientAppleTests/MacAfterPlanTests.swift` |
 | PAGE-8 | `plan-page-intro`, `plan-page-silent`, `plan-page-pending` | `apps/ClientAppleTests/MacAfterPlanTests.swift` |
+| PAGE-9 | `client-plan-summary` | `apps/ClientAppleTests/PlanSummaryTests.swift` |
+| PAGE-9 | `client-plan-cancel` | `apps/ClientAppleTests/ClientTierAndGroupsTests+Payment.swift` |

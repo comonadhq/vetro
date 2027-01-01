@@ -77,7 +77,7 @@ Done when. iPhone and iPad Clients control the macOS Host across LAN, Tailscale,
 | D26 | rule | Gate v1.0.0 on an internal audit with a threat model, the Sol loop, and a ticket for each finding, followed by a paid external audit after v1.0 (B06/S1) | Hold v1.0.0 for a paid external audit, or skip the external audit | two-way | user R4 | plan |
 | D27 | rule | Keep `ITSAppUsesNonExemptEncryption` false in version 1.0, and do not sell it in France or in China mainland. France comes after Apple accepts the French encryption declaration, and then the key becomes true with the compliance code. Counsel says if the yearly self-classification report applies (B06/S3) | Hold v1.0 for the French declaration, or remove the Tailnet Node from App Store builds | two-way | user R4 | plan |
 | D28 | rule | Ship the v1.0 App Store listing in the same nine languages as the Client, with British English screenshots (B06/S3) | Ship the App Store listing in British English only | two-way | user R4 | plan |
-| D29 | rule | Open the standard Apple EULA from the #76 Terms of Use entry (B06/S3) | Draft a custom Vetro terms page | two-way | user R4 | plan |
+| D29 | | Superseded by D37 | | | | |
 | D30 | goal | Defer #62 (B16/S1 energy measurement and hidden-picture video pause) out of M3 and v1.0 because a live iPhone Session works cleanly for the owner (B16 D20). Keep `docs/reference/b16-s1-energy-method.md` ready if battery issues appear later | Block v1.0 and B16/S2 on #62 battery runs | two-way | user R5 | plan |
 | D31 | | Superseded by D36 | | | | |
 | D32 | | Superseded by D34 | | | | |
@@ -85,6 +85,7 @@ Done when. iPhone and iPad Clients control the macOS Host across LAN, Tailscale,
 | D34 | goal | Defer `B07` (`#18` Go Comonad E2EE relay and `$9.99` Tunnels tier) from `M3` to `M4`, keep all Comonad relay UI hidden in `v1.0`, and focus `M3` on CI flakes (`#151`, `#175`, `#181`), `B06/S4` (`B08` and `B18` audit), Medium audit fixes (`#130` to `#137`), `#196`, and `v1.0` polish | Block `v1.0` on building and hosting the Comonad relay | two-way | user R10 | plan |
 | D35 | goal | Ship each planned function in `v1.0`, Ask included, with one public launch. `v1.0` holds `B20` to `B23` | A quiet `v1.0` first, with alerts and Ask in later versions | two-way | user R11 | plan |
 | D36 | rule | One page holds each look on real devices before `v1.0`, `docs/reference/first-day-device-walk.md`. Each row has its place, its limit, its issues and a word that says if it stops the release. 43 rows stop it. A person does the other rows while Apple reviews the app. A failed row gets a new issue | 4 walks with a letter each, a script in each contract, or an open issue for each look | two-way | delegated | plan |
+| D37 | rule | Open the Vetro Terms of Use at `/terms` from the #76 Terms of Use entry. The standard Apple EULA stays the licence in App Store Connect, and each listing links both (B06/S3) | Open only the standard Apple EULA, or give the Vetro terms to Apple as a custom EULA | two-way | user R12 | plan |
 
 ## Milestones
 

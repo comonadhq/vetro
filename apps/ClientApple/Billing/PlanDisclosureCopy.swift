@@ -12,57 +12,45 @@ enum PlanDisclosureCopy {
         URL(string: refundPath)
     }
 
-    static func summary(
-        yearlyPrice: String?,
-        oncePrice: String?,
-        trialEnds: Date?,
+    static func sentences(
+        for offers: [PaymentOffer],
+        plan: PlanDetails,
         style: PlanDateStyle
-    ) -> LocalizedStringResource {
-        switch (yearlyPrice, oncePrice, trialEnds) {
-        case let (yearly?, once?, ends?):
+    ) -> [LocalizedStringResource] {
+        var sentences: [LocalizedStringResource] = ["Vetro plan."]
+        sentences += offers.map { sentence(for: $0, style: style) }
+        if plan.hasRenewingSubscription, !plan.hasFailedPayment {
+            sentences.append(goesOnLine)
+        }
+        if plan.hasRenewingSubscription || offers.contains(where: { $0.productID == .personalYearly }) {
+            sentences.append(cancelLine)
+        }
+        return sentences + [refundLine]
+    }
+
+    private static let goesOnLine: LocalizedStringResource = "Your yearly subscription goes on until you cancel it."
+    private static let cancelLine: LocalizedStringResource = """
+    Cancel the subscription any time in your Apple Account under Subscriptions, \
+    or with Cancel Subscription in Vetro.
+    """
+    private static let refundLine: LocalizedStringResource =
+        "Refunds are handled by Apple and do not affect your statutory rights."
+
+    private static func sentence(for offer: PaymentOffer, style: PlanDateStyle) -> LocalizedStringResource {
+        switch (offer.productID, offer.trial) {
+        case let (.personalYearly, trial?):
             """
-            Vetro plan. Yearly subscription: \(yearly) a year after 3 free days. \
-            Your free days end on \(style.day(ends)). Unless you cancel at least 24 hours before then, \
-            Apple charges the yearly price, and the subscription renews automatically every year until you cancel. \
-            One-time purchase: \(once), paid once, never renews, no trial. \
-            Cancel any time in your Apple Account under Subscriptions, or with Cancel Subscription in Vetro. \
-            Refunds are handled by Apple and do not affect your statutory rights.
+            Yearly subscription: \(offer.price) a year after \(trial.days) free days. \
+            Your free days end on \(style.day(trial.firstPayment)). Unless you cancel at least 24 hours before then, \
+            Apple charges the yearly price, and the subscription renews automatically every year until you cancel.
             """
-        case let (yearly?, once?, nil):
+        case (.personalYearly, nil):
             """
-            Vetro plan. Yearly subscription: \(yearly) a year. \
-            The subscription renews automatically every year until you cancel. \
-            One-time purchase: \(once), paid once, never renews, no trial. \
-            Cancel any time in your Apple Account under Subscriptions, or with Cancel Subscription in Vetro. \
-            Refunds are handled by Apple and do not affect your statutory rights.
+            Yearly subscription: \(offer.price) a year. \
+            The subscription renews automatically every year until you cancel.
             """
-        case let (nil, once?, _):
-            """
-            Vetro plan. One-time purchase: \(once), paid once, never renews, no trial. \
-            Cancel any time in your Apple Account under Subscriptions, or with Cancel Subscription in Vetro. \
-            Refunds are handled by Apple and do not affect your statutory rights.
-            """
-        case let (yearly?, nil, ends?):
-            """
-            Vetro plan. Yearly subscription: \(yearly) a year after 3 free days. \
-            Your free days end on \(style.day(ends)). Unless you cancel at least 24 hours before then, \
-            Apple charges the yearly price, and the subscription renews automatically every year until you cancel. \
-            Cancel any time in your Apple Account under Subscriptions, or with Cancel Subscription in Vetro. \
-            Refunds are handled by Apple and do not affect your statutory rights.
-            """
-        case let (yearly?, nil, nil):
-            """
-            Vetro plan. Yearly subscription: \(yearly) a year. \
-            The subscription renews automatically every year until you cancel. \
-            Cancel any time in your Apple Account under Subscriptions, or with Cancel Subscription in Vetro. \
-            Refunds are handled by Apple and do not affect your statutory rights.
-            """
-        case (nil, nil, _):
-            """
-            Vetro plan. Cancel any time in your Apple Account under Subscriptions, \
-            or with Cancel Subscription in Vetro. \
-            Refunds are handled by Apple and do not affect your statutory rights.
-            """
+        case (.personalLifetime, _):
+            "One-time purchase: \(offer.price), paid once, never renews, no trial."
         }
     }
 }

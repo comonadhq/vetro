@@ -181,7 +181,7 @@ extension HostFunction {
         pane: .general,
         title: "Open-Source Licenses",
         sentence: "Lists the code that Vetro uses.",
-        words: ["Licences", "Third-Party", "Notices"]
+        words: ["Licences", "Third-Party", "Notices", "Privacy Policy", "Terms of Use"]
     )
     static let screenRecording = HostFunction(
         id: "screenRecording",

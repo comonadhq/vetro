@@ -189,7 +189,7 @@ function buildSteps(choices: PlateChoices, release: MacRelease): readonly PlateS
           title: "Pair each Mac in one scan",
           detail:
             "Scan each Mac's two-minute Pairing QR code from Vetro on your " +
-            `${deviceTitles[choices.device]} to pin static X25519 keys with Noise_IKpsk2. One plan ($24.99 a year after 3 free days, or $49.99 once) covers every Mac you own.`,
+            `${deviceTitles[choices.device]} to pin static X25519 keys with Noise_IKpsk2. One plan ($24.99 a year after 3 free days for new subscribers, or $49.99 once) covers every Mac you own.`,
         }
       : {
           title: "Pair in one scan",
@@ -303,7 +303,7 @@ export function buildPlate(choices: PlateChoices, release: MacRelease): SetupPla
     "",
     `FINAL CHECK: ${finalCheck}`,
     "",
-    "Vetro for Mac is free. Vetro for iPhone and iPad: $24.99/yr after 3 free days, or $49.99 once.",
+    "Vetro for Mac is free. Vetro for iPhone and iPad: $24.99/yr after 3 free days for new subscribers, or $49.99 once.",
     "https://vetro.comonad.co.uk",
   ];
 

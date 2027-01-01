@@ -55,7 +55,9 @@ export function Plans() {
           ))}
         </ul>
         <p className="mt-6 text-sm leading-6 text-muted-foreground">{usdPriceNote}</p>
-        <p className="mt-3 text-sm leading-6 text-muted-foreground">{planDisclosure}</p>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">
+          <RichText runs={planDisclosure} />
+        </p>
       </div>
     </section>
   );
