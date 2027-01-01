@@ -7,10 +7,6 @@ struct PictureLightness {
     var difference: Double {
         lightest - darkest
     }
-
-    var contrastRatio: Double {
-        (pow(lightest, 2.2) + 0.05) / (pow(darkest, 2.2) + 0.05)
-    }
 }
 
 @MainActor
