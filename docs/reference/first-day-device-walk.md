@@ -67,7 +67,7 @@ Write the date, the versions and the result beside each step. A step that fails 
 |---|---|---|---|
 | E1 | Turn on alerts on the phone only, close Vetro and send a test request. | The Mac says that no phone is connected. The page on the phone names the step on the Mac. | no |
 | E2 | Turn on both switches and send it again. | The alert arrives with no name of the Mac. A tap opens the request. | yes |
-| E3 | Send it and do nothing for 1 minute. | The Mac says that the phone did not open Vetro. Nothing is approved. | yes |
+| E3 | Answer the request of E2, end the Session and close Vetro. Send a new request and do nothing for 1 minute. | The Mac says "No phone connected in 1 minute." and names two things to check. Nothing is approved. | yes |
 
 ## F. The sample Mac
 
