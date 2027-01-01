@@ -241,7 +241,7 @@ final class DesktopTalk {
     func commitUndoEntry() {
         pendingUndoCommit = false
         _ = undo.commitUndo()
-        if let taken = undoSteps.popLast(), taken.turn != nil { step = taken.step - 1 }
+        if let taken = undoSteps.popLast(), taken.turn != nil, taken.step == step { step -= 1 }
         syncTextEditMonitor()
     }
 

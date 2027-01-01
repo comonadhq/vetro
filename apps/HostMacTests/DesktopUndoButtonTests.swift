@@ -318,3 +318,31 @@ struct DesktopUndoButtonTests {
         #expect(text.showsAll, "\(text)")
     }
 }
+
+extension DesktopUndoButtonTests {
+    @Test("The Undo of an earlier step gives the last step no button [control:desktop-undo-earlier]")
+    func earlierStep() async throws {
+        defer { suite.windows.state.withLock { $0.afterPress = nil } }
+        let mac = try makeMac(for: .toggle, DesktopAskTests.ScreenFixture(id: 4, title: "Letter"))
+        suite.windows.state.withLock { state in
+            state.afterPress = { [windows = suite.windows] in
+                guard windows.pressed.last == "Grid" else { return }
+                windows.edit("AXCheckBox") { $0.number = $0.number == 1 ? 0 : 1 }
+            }
+        }
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        await desktop.take(utterance: "scroll down then Turn on Grid then Click Preview", on: mac)
+        await desktop.approveShown(on: mac)
+        for _ in 0 ..< 2 {
+            await desktop.next(on: mac)
+            await desktop.approveShown(on: mac)
+        }
+        #expect(desktop.talk.undo.count == 2 && desktop.talk.undoableTurn == nil, "\(desktop.phase)")
+        desktop.reset()
+        await desktop.undoLastAction(on: mac, hand: DesktopHand(.hardware))
+        await desktop.approveShown(on: mac)
+        #expect(suite.windows.pressed == ["Grid", "Preview", "Grid"], "\(desktop.phase)")
+        #expect(desktop.talk.undo.count == 1 && desktop.talk.undoableTurn == nil)
+    }
+}
