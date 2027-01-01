@@ -173,9 +173,13 @@ extension HostSessionController {
     }
 
     private func startTailnetAgain() async {
+        remoteSetup.isStoppedByTheOwner = false
         endTailscaleWait()
         followTailscaleWait()
         await stopTailnetServing()
+        guard !remoteSetup.isStoppedByTheOwner else {
+            return
+        }
         await signInToTailnet()
     }
 

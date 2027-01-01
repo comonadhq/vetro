@@ -218,6 +218,11 @@ struct ClientBiometricReconfirmTests {
         }
         #expect(store.macUnlockState.noticeMessage == repair(.confirmOnMac))
         #expect(store.macUnlockState.isFailureNotice && store.canOfferBiometricReconfirm)
+        #expect(store.faceIDLockController.saveLockEnabled(true))
+        await store.handleScenePhaseChange(.background)
+        #expect(!store.canOfferBiometricReconfirm && store.needsBiometricReconfirm)
+        #expect(store.faceIDLockController.saveLockEnabled(false))
+        await store.handleScenePhaseChange(.active)
 
         let requestID = try #require(await store.requestBiometricReconfirm())
         #expect(store.macUnlockState.noticeMessage == nil)

@@ -47,12 +47,26 @@ struct PhoneMemory: Equatable {
     }
 
     func isPart(of text: String, at now: ContinuousClock.Instant = .now) -> Bool {
-        PhoneDraft.words(in: text).contains { word in marks[word.hashValue].map { $0 > now } ?? false }
+        PhoneDraft.words(in: text).contains { knows($0, at: now) }
+    }
+
+    func isAll(of text: String, at now: ContinuousClock.Instant = .now) -> Bool {
+        PhoneDraft.words(in: text).allSatisfy { knows($0, at: now) }
+    }
+
+    private func knows(_ word: String, at now: ContinuousClock.Instant) -> Bool {
+        marks[word.hashValue].map { $0 > now } ?? false
     }
 }
 
 extension DesktopTalk {
     func rememberPhone(_ text: String) { phoneMemory.hear(PhoneDraft.words(in: text)) }
+
+    func rememberPhone(_ steps: [String], readFrom said: String) {
+        if isHeardByPhone, phoneMemory.isAll(of: said) {
+            rememberPhone(steps.joined(separator: " "))
+        }
+    }
 
     func endPhoneDraft() {
         if case let .kept(words) = phoneDraft { phoneMemory.hear(words) }

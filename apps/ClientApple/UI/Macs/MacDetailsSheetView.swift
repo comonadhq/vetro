@@ -51,6 +51,6 @@ struct MacDetailsSheetView: View {
 
     private func show(_ page: MacDetailsPage?) {
         openPage = page
-        store.leftPages.macDetails = page
+        store.leftPages.show(page)
     }
 }

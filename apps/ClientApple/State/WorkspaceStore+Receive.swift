@@ -146,6 +146,9 @@ extension WorkspaceStore {
             }
         case let .surfaceChanged(outcome):
             applySurfaceChanged(outcome)
+            if outcome.surface == .unavailable(.screenRecordingDenied), firstScreen.wanted?.window != nil {
+                wantedWindowDidNotOpen()
+            }
             await continueArranging()
         case let .onlyThisDisplayState(isOn):
             deviceDisplay.isOnly = isOn
@@ -171,8 +174,12 @@ extension WorkspaceStore {
             handleIncomingHostLockState(state, token: token)
             await askAgainForWantedWindow()
         case let .inputBlock(reason):
+            let hadNoPicture = screenState.reportedBlock == .screenRecordingMissing
             handleIncomingInputBlock(reason)
             await askAgainForWantedWindow()
+            if hadNoPicture, reason == nil {
+                askForRecentWindowsSoon()
+            }
         case let .textFocus(focus):
             handleIncomingTextFocus(focus)
         case let .unlockChallenge(challenge):

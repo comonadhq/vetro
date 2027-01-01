@@ -28,7 +28,7 @@ struct PairingCloudflareAuthState: Equatable, Sendable {
         pendingRetryPrompt = nil
     }
 
-    mutating func recordAuthRequired(hostname: String, retrySource: PairingAuthRetrySource) {
+    mutating func recordAuthRequired(hostname: String, retrySource: PairingAuthRetrySource?) {
         let prompt = PairingCloudflareAuthPrompt(hostname: hostname, retrySource: retrySource)
         pendingRetryPrompt = prompt
         presentedPrompt = prompt
@@ -172,6 +172,7 @@ final class PairingAttempt {
         isFromCamera = source.isFromCamera
         task = Task {
             let result = await Self.pair(source, in: store)
+            let isCurrent = sourceForLater != nil
             if result != .failure(.localNetworkOff) {
                 sourceForLater = nil
             }
@@ -186,7 +187,7 @@ final class PairingAttempt {
             task = nil
             switch result {
             case let .success(record): onPaired(record)
-            case let .failure(error): show(error, after: source)
+            case let .failure(error): show(error, after: source, isCurrent: isCurrent)
             }
         }
     }
@@ -268,7 +269,7 @@ final class PairingAttempt {
             ? "This code opens the page of Vetro. On your Mac, click Back to the Code." : nil
     }
 
-    private func show(_ error: ClientPairingError, after source: PairingAuthRetrySource) {
+    private func show(_ error: ClientPairingError, after source: PairingAuthRetrySource, isCurrent: Bool) {
         scan = .waitingForTap
         foundMac = nil
         guard error != .hostAppOutdated, error != .clientAppOutdated else {
@@ -276,7 +277,7 @@ final class PairingAttempt {
             return
         }
         if case let .cloudflareAccessRequired(hostname, _) = error {
-            auth.recordAuthRequired(hostname: hostname, retrySource: source)
+            auth.recordAuthRequired(hostname: hostname, retrySource: isCurrent ? source : nil)
         }
         guard error != .localNetworkOff else {
             notice = .localNetworkOff

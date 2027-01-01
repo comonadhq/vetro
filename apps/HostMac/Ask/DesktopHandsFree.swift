@@ -408,6 +408,7 @@ extension DesktopAsk {
               remaining.count + words.count < AskPlan.maximum else { return false }
         let steps = words.compactMap { try? AskText($0) }
         guard steps.count == words.count else { return false }
+        if byPhone { talk.rememberPhone(([phrase] + words).joined(separator: " ")) }
         let chords = Self.preservedRawChords(
             splitSteps: splitSteps, splitRawChords: splitChords, steps: words, keeping: []
         )

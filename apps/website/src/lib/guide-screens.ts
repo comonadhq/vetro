@@ -32,11 +32,11 @@ export const guideScreens = {
     "Mac mini in Remote Access with sharing on, above the Tailscale and Cloudflare settings",
     "Remote Access makes the Mac available for pairing and connections.",
   )),
-  pairing: screen(
+  pairing: newIn("mac", screen(
     "host-pair-device-guide-qr", 1360, 962,
     "Pair Device window in Vetro for Mac with a QR code that opens the pairing guide",
     "Scan this example with Camera to open the guide. To pair, use Vetro to scan the code on your own Mac.",
-  ),
+  )),
   manualPairing: newIn("mac", screen(
     "host-pair-device-manual-redacted", 1360, 650,
     "Manual pairing in Vetro for Mac, for an iPhone or iPad with no camera",

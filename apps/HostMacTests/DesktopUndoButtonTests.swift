@@ -101,6 +101,40 @@ struct DesktopUndoButtonTests {
         #expect(!desktop.talk.undo.isEmpty && desktop.talk.undoableTurn == nil)
     }
 
+    enum SecondStep: CaseIterable {
+        case refusedUndo, pausedStep
+    }
+
+    @Test(
+        "An Undo that Vetro refuses moves no step back, and a pause counts no step [control:desktop-undo-count]",
+        arguments: SecondStep.allCases
+    )
+    func countOfTheSteps(second: SecondStep) async throws {
+        defer { suite.windows.state.withLock { $0.afterPress = nil } }
+        let mac = try makeMac(for: .toggle, DesktopAskTests.ScreenFixture(id: 4, title: "Letter"))
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        await desktop.take(utterance: "scroll down then Turn on Grid", on: mac)
+        await desktop.approveShown(on: mac)
+        await desktop.next(on: mac)
+        if second == .pausedStep {
+            desktop.pause(on: mac)
+            await desktop.resume(on: mac)
+        }
+        await desktop.approveShown(on: mac)
+        #expect(desktop.talk.undo.count == 2 && desktop.talk.undoableTurn != nil, "\(desktop.phase)")
+        desktop.reset()
+        switch second {
+        case .refusedUndo:
+            desktop.talk.discardUndoEntry()
+            #expect(desktop.talk.undo.count == 1 && desktop.talk.undoableTurn == nil)
+        case .pausedStep:
+            await desktop.undoLastAction(on: mac, hand: DesktopHand(.hardware))
+            await desktop.approveShown(on: mac)
+            #expect(desktop.talk.undo.count == 1 && desktop.talk.undoableTurn != nil, "\(desktop.phase)")
+        }
+    }
+
     @Test("In one request, Undo belongs to the last step that ran [control:desktop-undo-step]", arguments: [
         ("Turn on Grid then Click Preview", 1, false), ("scroll down then Turn on Grid", 2, true)
     ])

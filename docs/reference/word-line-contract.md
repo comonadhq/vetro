@@ -104,9 +104,9 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 | WORD-END-1 | `lend-tailscale-away`, `lend-plan-end` | `apps/ClientAppleTests/LentMicrophoneLimitTests.swift` |
 | WORD-END-1 | `phone-ends`, `phone-gone`, `phone-no-window`, `phone-sleep` | `apps/HostMacTests/PhoneEarTests.swift` |
 | WORD-EAR-1 | `ear-cut`, `ear-late-cut`, `ear-early-cut`, `ear-late-final`, `ear-same-words`, `ear-loud-room`, `ear-old-number`, `ear-finish`, `ear-pause`, `ear-language` | `apps/ClientAppleTests/EarSentencesTests.swift` |
-| WORD-EAR-1 | `phone-early-words`, `phone-next-sentence` | `apps/HostMacTests/PhoneEarTests.swift` |
+| WORD-EAR-1 | `phone-early-words`, `phone-next-sentence`, `phone-next-step` | `apps/HostMacTests/PhoneEarTests.swift` |
 | WORD-START-1 | `lend-after-lock`, `lend-order`, `lend-refused`, `lend-plan`, `lend-words`, `lend-speech`, `lend-texts`, `lend-row`, `lend-tailscale` | `apps/ClientAppleTests/LentMicrophoneTests.swift` |
-| WORD-HAND-1 | `phone-hand`, `phone-hand-rest`, `phone-hand-new`, `phone-hand-mix`, `phone-hand-edit`, `phone-hand-promise`, `phone-hand-front`, `phone-hand-correct`, `phone-hand-cut`, `phone-hand-twice`, `phone-hand-over`, `phone-hand-dropped`, `phone-hand-noise`, `phone-hand-paste`, `phone-hand-early`, `phone-hand-memory`, `phone-no-keys` | `apps/HostMacTests/PhoneHandTests.swift` |
+| WORD-HAND-1 | `phone-hand`, `phone-hand-rest`, `phone-hand-new`, `phone-hand-mix`, `phone-hand-edit`, `phone-hand-promise`, `phone-hand-front`, `phone-hand-correct`, `phone-hand-cut`, `phone-hand-twice`, `phone-hand-over`, `phone-hand-dropped`, `phone-hand-noise`, `phone-hand-paste`, `phone-hand-early`, `phone-hand-memory`, `phone-no-keys`, `phone-hand-added`, `phone-hand-shared` | `apps/HostMacTests/PhoneHandTests.swift` |
 | WORD-HAND-1 | `phone-hand-late` | `apps/HostMacTests/PhoneEarTests.swift` |
 | WORD-MAC-1 | `phone-keeps-ask`, `phone-consent`, `phone-open-work`, `phone-keeps-undo`, `phone-bar`, `phone-english`, `phone-language`, `phone-admission` | `apps/HostMacTests/PhoneEarTests.swift` |
 | WORD-MAC-1 | `phone-hand-stop` | `apps/HostMacTests/PhoneHandTests.swift` |

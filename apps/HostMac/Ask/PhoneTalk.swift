@@ -1,3 +1,4 @@
+import Commander
 import CoreProtocol
 import NetworkAdapters
 
@@ -96,7 +97,8 @@ extension DesktopAsk {
                 guard await (try? Task.sleep(for: .milliseconds(40))) != nil else { return }
             }
             guard talk.halts == halts, !holdsEar else { return }
-            await take(utterance: words, on: mac, byPhone: true)
+            let isNextStep = awaitsApproval && FollowUp.startsWithVerb(words)
+            await take(utterance: isNextStep ? "and then " + words : words, on: mac, byPhone: true)
         }
     }
 

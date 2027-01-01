@@ -22,6 +22,7 @@ struct HostApprovalHistoryTests {
             )]
         )
         defer { Task { await harness.stop() } }
+        try await waitUntilMain { harness.controller.activeSessionWelcomeSent }
         let (controller, log, hold) = (harness.controller, ApprovalLogDouble(), DispatchSemaphore(value: 0))
         defer { hold.signal() }
         log.onRecord = { hold.wait() }

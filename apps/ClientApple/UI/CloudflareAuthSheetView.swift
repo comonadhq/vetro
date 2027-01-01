@@ -108,8 +108,9 @@ struct CloudflareAuthSheetView: View {
         storedCredential = existing
         switch existing {
         case let .serviceToken(id, secret):
-            clientID = draft ?? id
-            clientSecret = draft == nil || draft == id ? secret : ""
+            let isEdited = draft.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) != id } ?? false
+            clientID = isEdited ? draft ?? id : id
+            clientSecret = isEdited ? "" : secret
             statusMessage = "The Service Token is saved on this device."
         case .accessJWT:
             clientID = draft ?? clientID

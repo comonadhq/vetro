@@ -216,6 +216,7 @@ extension DesktopAsk {
             await undoLastAction(on: mac, trusted: trusted)
             return
         }
+        talk.repeatStep()
         await start(words, on: mac)
     }
 }

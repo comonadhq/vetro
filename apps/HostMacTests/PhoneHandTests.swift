@@ -300,6 +300,36 @@ extension DesktopAskTests {
         #expect(windows.pressed.isEmpty)
     }
 
+    @Test("A step that a phone added keeps its lock in a new request [control:phone-hand-added]")
+    func addedStepKeepsTheLock() async throws {
+        let mac = try makeFreeMac()
+        let desktop = mac.ask.services.desktop
+        defer { endRequest(of: desktop) }
+        turnsPages(withSearch: true)
+        desktop.talk.hearPhone("Sam’s iPhone")
+        await desktop.take(utterance: "Next Page", on: mac)
+        await desktop.take(utterance: "and then Search", on: mac)
+        #expect(desktop.remaining.count == 1, "\(desktop.phase)")
+        desktop.talk.leavePhone()
+        desktop.beginReplacement(on: mac)
+        desktop.replacement = "Search"
+        await desktop.startReplacement(on: mac, trusted: true)
+        #expect(desktop.isBusy && !desktop.runsUnasked(on: mac), "\(desktop.phase)")
+    }
+
+    @Test("One shared word locks a request, and its other words stay free [control:phone-hand-shared]")
+    func otherWordsOfTheHandStayFree() async throws {
+        let (mac, desktop) = try await changedPhoneRequest("Next Page")
+        defer { endRequest(of: desktop) }
+        desktop.words = "Next Search"
+        await desktop.find(on: mac, trusted: true)
+        #expect(!desktop.runsUnasked(on: mac))
+        desktop.reset()
+        desktop.words = "Search"
+        await desktop.find(on: mac, trusted: true)
+        #expect(desktop.isBusy && desktop.runsUnasked(on: mac), "\(desktop.phase)")
+    }
+
     private func changedPhoneRequest(_ words: String) async throws -> (HostSessionController, DesktopAsk) {
         let mac = try makeFreeMac()
         turnsPages(withSearch: true)

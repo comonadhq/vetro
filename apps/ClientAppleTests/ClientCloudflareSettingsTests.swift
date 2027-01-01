@@ -183,7 +183,12 @@ struct ClientCloudflareSettingsTests {
             #expect(clientID.text == edited)
             #expect(clientSecret.text?.isEmpty != false)
         }
-        store.leftPages = LeftPages()
+        store.leftPages.cloudflareClientIDs = ["mac.example.com": saved + " "]
+        try await withForm(of: store) { clientID, clientSecret in
+            #expect(clientID.text == saved && clientSecret.text == secret)
+        }
+        store.leftPages.cloudflareClientIDs = ["mac.example.com": edited]
+        store.leftPages.show(nil)
         try await withForm(of: store) { clientID, clientSecret in
             #expect(clientID.text == saved && clientSecret.text == secret)
         }

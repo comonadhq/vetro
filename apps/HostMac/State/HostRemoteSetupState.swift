@@ -350,7 +350,10 @@ struct HostRemoteSetupState {
     }
 
     var shownState: TailnetNodeState {
-        hasStalled ? .failed(.controlUnreachable) : nodeState
+        switch nodeState {
+        case .stopped, .starting: hasStalled ? .failed(.controlUnreachable) : nodeState
+        case .signedOut, .awaitingLogin, .awaitingApproval, .running, .failed: nodeState
+        }
     }
 
     var runningStatus: TailnetNodeStatus? {

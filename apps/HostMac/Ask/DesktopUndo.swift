@@ -5,6 +5,11 @@ import CoreProtocol
 import Foundation
 
 extension DesktopAsk {
+    private func noteUndoByHand() {
+        clearSpokenOrigin()
+        talk.isPhoneRequest = false
+    }
+
     func isSingleSessionUndo(_ said: String) -> Bool {
         let plain = FollowUp.withoutOpening(said)
         guard SpokenEntry(plain)?.isDefinite != true else { return false }
@@ -83,7 +88,7 @@ extension DesktopAsk {
         if spoken != nil { words = "" }
         let isTrusted = trusted ?? (hand?.source != .program)
         if case let .window(move, true) = phase, remaining.isEmpty {
-            if hand != nil { clearSpokenOrigin() }
+            if hand != nil { noteUndoByHand() }
             await undoActiveWindowMove(move, on: mac, trusted: isTrusted, byHand: hand?.source == .hardware)
             return
         }
@@ -92,7 +97,7 @@ extension DesktopAsk {
             talk.notice = .missed("There is nothing left to undo in this session.")
             return
         }
-        if hand != nil { clearSpokenOrigin() }
+        if hand != nil { noteUndoByHand() }
         if let spoken {
             talk.conversation.hear(spoken, as: "Undo last step", in: front.app.name, at: .now)
             talk.watchSecurityBoundaries(on: mac)

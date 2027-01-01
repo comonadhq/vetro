@@ -239,6 +239,29 @@ struct LocalNetworkTests {
         }
     }
 
+    @Test("Details that changed while the try ran do not pair after the sign-in [control:client-cloudflare-edited]")
+    func changedDetailsDoNotRunAfterTheSignIn() async throws {
+        for isChanged in [false, true] {
+            let transport = CodeWatchingTransport(
+                failure: .cloudflareAccessUnauthorized("HTTP 403"),
+                isHeld: true
+            )
+            let store = Self.makeStore(NearbyScript(), transport: transport)
+            let input = ManualPairingInput(
+                hostAddress: "cf://mac.example.com",
+                hostPublicKeyBase64URL: NoisePrivateKey().publicKey.base64URLString,
+                preSharedKeyBase64URL: NoisePreSharedKey.generate().base64URLString
+            )
+            let attempt = PairingAttempt()
+            attempt.start(.manual(input), in: store) { _ in }
+            try await waitForClientCondition(label: "the try") { await !transport.gaveCode.isEmpty }
+            if isChanged { attempt.detailsChanged() }
+            await transport.release()
+            try await waitForClientCondition(label: "the sign-in") { attempt.auth.presentedPrompt != nil }
+            #expect(attempt.auth.presentedPrompt?.retrySource == (isChanged ? nil : .manual(input)))
+        }
+    }
+
     private static func field(in view: UIView, holding text: String) -> UITextField? {
         if let field = view as? UITextField, field.text == text {
             return field

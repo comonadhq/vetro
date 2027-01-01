@@ -31,7 +31,7 @@ This document gives the rules for the access of Vetro for Mac to the screen. ADR
 
 - The first picture of a Session has 2 seconds. After that, the welcome goes out with no picture. The Mac takes no input until the picture is there. The display list and the picture follow when macOS gives them.
 - In this wait, the welcome says that input is off, and the reason is the missing screen. The Mac takes no text for its clipboard and no file. Input comes on with the picture.
-- Two things work in this wait. The phone can choose a display, a window or a Vetro Display. On a locked Mac, input stays on for the phone, so the phone can offer Unlock. The locked Mac takes no clipboard and no file.
+- The Mac accepts a request for a display, a window or a Vetro Display in this wait. The phone app sends only the request for a window that the person tapped on the first screen. Its saved Vetro Display waits for the picture. On a locked Mac, input stays on for the phone, so the phone can offer Unlock. The locked Mac takes no clipboard and no file.
 - A phone can ask for a display or a window during this wait, and it drops the number of its request after 5 seconds. For this reason, the Host sends the first answer after a late start also with no number (`apps/HostMac/State/HostSessionController+FirstPicture.swift`).
 - A choice of the phone wins over a first picture that still waits, but only when the Host can show it. Black Screens start with the first picture that works, also when the phone chose it. With no picture, the screens of the Mac stay normal.
 - The end of a Session also ends the state `question open` when its picture returns.

@@ -246,7 +246,10 @@ final class DesktopTalk {
     }
 
     func discardUndoEntry() {
-        commitUndoEntry()
+        pendingUndoCommit = false
+        _ = undo.commitUndo()
+        _ = undoSteps.popLast()
+        syncTextEditMonitor()
     }
 
     func clearUndoHistory() {
@@ -364,6 +367,10 @@ extension DesktopTalk {
     func beginStep() {
         forgetPicture()
         if openTurn != nil { step += 1 }
+    }
+
+    func repeatStep() {
+        if openTurn != nil { step -= 1 }
     }
 }
 

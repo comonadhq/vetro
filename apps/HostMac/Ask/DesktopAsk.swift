@@ -395,7 +395,7 @@ extension DesktopAsk {
             if talk.pendingUndoCommit {
                 talk.commitUndoEntry()
             } else if case let .windowMove(top)? = talk.peekUndoTarget()?.target, top == move {
-                talk.discardUndoEntry()
+                talk.commitUndoEntry()
             }
             remaining = []
             finish(.done)

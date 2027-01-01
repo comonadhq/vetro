@@ -55,6 +55,9 @@ struct HostTailnetRecoveryTests {
         #expect(await driver.calls.filter { $0 == .start }.count == 1)
         #expect(controller.remoteSetupStep.action == .retry)
         #expect(controller.tailscaleSignInAction == .retry)
+        controller.remoteSetup.nodeState = .failed(.stateUnreadable)
+        #expect(controller.remoteSetupStep.action == .signInAgain)
+        controller.remoteSetup.nodeState = .starting
 
         await controller.performRemoteSetupAction(.retry)
 

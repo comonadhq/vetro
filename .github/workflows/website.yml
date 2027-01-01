@@ -6,12 +6,14 @@ on:
     paths:
       - "apps/website/**"
       - "apps/Shared/KitPalette.swift"
+      - "apps/ClientApple/UI/Settings/PlanSettingsView.swift"
       - "docs/brand.md"
       - ".github/workflows/**"
   pull_request:
     paths:
       - "apps/website/**"
       - "apps/Shared/KitPalette.swift"
+      - "apps/ClientApple/UI/Settings/PlanSettingsView.swift"
       - "docs/brand.md"
       - ".github/workflows/**"
 

@@ -306,3 +306,38 @@ struct OpenWindowTests {
         }
     }
 }
+
+extension OpenWindowTests {
+    @Test("A Mac that refuses its first picture ends the wait for a window [control:open-window-refused-picture]")
+    func refusedPictureEndsTheWish() async throws {
+        let phone = try await SessionPhone.start()
+        let notes = try phone.window(501, "Notes", app: "Editor", revision: 9)
+        let welcome = WelcomePayload(hostName: "Mac", displays: [], inputEnabled: false, features: .v1Baseline)
+        try phone.shelf.answerNext(with: [WireFrame(
+            channel: .control,
+            payload: ControlMessage.welcome(welcome).encode()
+        )])
+        phone.store.openMac(phone.studio, at: .window(RecentWindow(notes)))
+        try await phone.wait("the request for the windows") {
+            phone.store.displayFocusState.pendingWindowListRequestID != nil
+        }
+        try await phone.receive(.inputBlock(.screenRecordingMissing))
+        try await phone.receive(.surfaceChanged(.unavailable(.screenRecordingDenied)))
+        try await phone.wait("the end of the wish") { phone.store.firstScreen.wanted == nil }
+        await phone.stop()
+    }
+
+    @Test("After a late first picture, the phone reads the windows again [control:open-window-late-picture]")
+    func latePictureReadsTheWindows() async throws {
+        let phone = try await SessionPhone.start()
+        phone.store.openMac(phone.studio)
+        try await phone.waitForList()
+        try await phone.answerList([], revision: 1)
+        let lists = await phone.lists().count
+        try await phone.receive(.inputBlock(.screenRecordingMissing))
+        try await phone.wait("the reason") { phone.store.inputBlockReason == .screenRecordingMissing }
+        try await phone.receive(.inputBlock(nil))
+        try await phone.wait("the next list") { await phone.lists().count == lists + 1 }
+        await phone.stop()
+    }
+}

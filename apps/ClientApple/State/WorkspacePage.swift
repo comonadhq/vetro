@@ -63,4 +63,11 @@ struct LeftPages: Equatable, Sendable {
     var macDetails: MacDetailsPage?
     var pairing: PairingDraft?
     var cloudflareClientIDs: [String: String] = [:]
+
+    mutating func show(_ page: MacDetailsPage?) {
+        macDetails = page
+        if page == nil {
+            cloudflareClientIDs = [:]
+        }
+    }
 }

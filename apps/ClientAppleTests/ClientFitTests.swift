@@ -203,6 +203,7 @@ struct ClientFitTests {
         #expect(!phone.store.isDisplayTapPossible)
         try await phone.answer(with: phone.second, revision: 3)
         #expect(phone.store.activeDisplayID == 2 && phone.store.isDisplayTapPossible)
+        #expect(phone.store.screenSetup == FitPhone.split)
         await phone.settle()
         #expect(await phone.steps().last == "show 2")
         #expect(await phone.requests() == requests)

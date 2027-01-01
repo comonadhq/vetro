@@ -336,6 +336,8 @@ test("a guide shows a picture only when the offered app has that page [control:s
   assert.deepEqual(pictures(macBeta, "beta"), []);
   assert.deepEqual(pictures(macFinal, "beta"), ["host-devices"]);
   assert.deepEqual(pictures(macFinal, "app-store"), ["client-settings-privacy", "client-privacy-lock", "host-devices"]);
+  assert.doesNotMatch(guideMarkup("pair-iphone-and-mac", macBeta, "beta"), /host-pair-device-guide-qr/);
+  assert.match(guideMarkup("pair-iphone-and-mac", macFinal, "beta"), /host-pair-device-guide-qr-light\.webp/);
   assert.doesNotMatch(llmsFullTxt(macFinal, "beta"), /Choose when Vetro asks for Face ID or Touch ID\./);
   assert.match(llmsFullTxt(macFinal, "app-store"), /Choose when Vetro asks for Face ID or Touch ID\./);
 });

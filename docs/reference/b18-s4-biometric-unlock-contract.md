@@ -75,6 +75,7 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 | UNLOCK-8 | `biometry-refusal-way` | `apps/ClientAppleTests/BiometryRefusalTests.swift` | "A Mac that can confirm never sends the person to a new Pairing" |
 | UNLOCK-8 | `biometry-refusal-button` | `apps/ClientAppleTests/BiometryRefusalTests.swift` | "A stopped Ask and a stopped window tap offer the confirmation" |
 | UNLOCK-8 | `biometry-refusal-lock` | `apps/ClientAppleTests/BiometryRefusalTests.swift` | "An open request follows the lock of the Mac with its next step" |
+| UNLOCK-8 | `biometric-current-set`, `biometric-reconfirm` | `apps/ClientAppleTests/ClientBiometricReconfirmTests.swift` | "1-tap Confirm on Mac enrolls a fresh token on approval without re-pairing" |
 | UNLOCK-8 | `biometric-reconfirm-order` | `apps/ClientAppleTests/ClientBiometricReconfirmTests.swift` | "Confirm on Mac comes when the lock is over, in each order of its messages" |
 | UNLOCK-8 | `unlock-pairing-saves-biometrics` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "Each Pairing saves the biometrics of that moment" |
 | UNLOCK-9 | `unlock-plan-ends` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "A plan that ends stops an open unlock prompt" |
