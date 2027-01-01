@@ -235,6 +235,13 @@ struct ProblemTextTests {
         #expect(String(localized: ClientCareCopy.statusMessage(for: result)) == text)
     }
 
+    @Test("An app of the administrator says why it stays and what to do at the Mac [control:problem-administrator-app]")
+    func administratorAppSaysWhyItStays() {
+        #expect(String(localized: ClientCareCopy.keptAppLabel(.permissionDenied))
+            == "macOS wants an administrator password for this app, so move it to the Trash on the Mac.")
+        #expect(ClientCareCopy.keptAppLabel(.runningApp) == ClientCareCopy.denialReasonLabel(.runningApp))
+    }
+
     @Test("The help below the paths uses the words of the rows in nine languages [control:problem-path-words]")
     func helpUsesTheWordsOfTheRows() throws {
         let strings = try StringCatalogFile.load(from: Self.apps.appending(path: "ClientApple/Localizable.xcstrings"))

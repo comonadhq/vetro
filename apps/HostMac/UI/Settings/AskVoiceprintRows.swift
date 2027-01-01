@@ -11,15 +11,14 @@ struct DesktopVoiceprintRows: View {
     var body: some View {
         DisclosureGroup("Speaker Verification") {
             Text(
-                "Optional on-device check for reversible steps under Destructive steps only. "
-                    + "Voiceprints stay in the Data Protection Keychain with zero saved audio, "
-                    + "and destructive steps always require a hand."
+                "Vetro can learn your voice from 3 lines. The voiceprint stays on this Mac, and Vetro keeps no sound."
             )
             .font(.callout)
             .foregroundStyle(palette.textSecondary.color)
             if voiceprint.isEnrolled || voiceprint.isEnabled {
-                Toggle(
-                    "Require my voice for unasked steps",
+                AskCheckbox(
+                    title: "Require my voice for unasked steps",
+                    line: "Vetro runs a spoken step without a question only when it knows your voice.",
                     isOn: Binding(
                         get: { voiceprint.isEnabled },
                         set: { value in _ = voiceprint.setEnabled(value, hand: DesktopHand()) }

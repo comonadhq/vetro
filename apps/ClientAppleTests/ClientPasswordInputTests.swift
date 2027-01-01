@@ -89,6 +89,30 @@ struct ClientPasswordInputTests {
         await older.disconnect(reason: "test complete")
     }
 
+    @Test(
+        "A password field opens the bar also with Automatic Keyboard off [control:password-bar-no-setting]",
+        arguments: [true, false]
+    )
+    func passwordBarFollowsNoSetting(hasHardwareKeyboard: Bool) async throws {
+        let (store, _) = try await ClientCareTestSupport.makeConnectedCareStore()
+        store.hardwareKeyboardChanged(isConnected: hasHardwareKeyboard)
+        store.screenState.isAutomaticKeyboardOn = false
+        let closed = ScreenSetup(model: .touch, view: .full, isKeyboardShown: false, keyboard: .phone)
+        store.applyScreenSetup(closed)
+
+        store.handleIncomingTextFocus(TextFocus(field: 7, isOneLine: true, isPassword: true, cursor: nil))
+        await store.keyboardFollow.settling?.value
+        #expect(store.isPasswordInputActive && store.keyboardResponderMode == .phonePassword)
+        #expect(store.shownKeyboard == (hasHardwareKeyboard ? nil : .phone))
+        #expect(store.screenSetup == closed)
+
+        store.handleIncomingTextFocus(nil)
+        await store.keyboardFollow.settling?.value
+        #expect(!store.isPasswordInputActive && store.shownKeyboard == nil)
+        #expect(store.screenSetup == closed)
+        await store.disconnect(reason: "test complete")
+    }
+
     @Test("Manual password bar switches between Password, Username, and Code, and closes on legacy block")
     func manualPasswordBarKindsAndLifecycle() async throws {
         let (store, _) = try await ClientCareTestSupport.makeConnectedCareStore()

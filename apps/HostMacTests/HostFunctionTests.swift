@@ -92,11 +92,24 @@ struct HostFunctionTests {
             ["HostRemoteSetupState.swift", "HostConnectStatus.swift", "HostErrorNotice.swift"].contains($0.key)
         }
         let updates = try HostSources.load(from: "HostMac/Updates")
-        for sources in [window, HostSources(files: texts), updates] {
+        let ask = try HostSources.load(from: "HostMac/Ask")
+        for sources in [window, HostSources(files: texts), updates, ask] {
             #expect(sources.internalWords.isEmpty, "\(sources.internalWords)")
         }
         let planted = window.adding("Text(\"No Client can connect on your tailnet.\")", to: "DevicesPane.swift")
         #expect(planted.internalWords == ["DevicesPane.swift: No Client can connect on your tailnet."])
+        for text in ["Look in the Data Protection Keychain.", "An on-device check.", "Reversible steps wait."] {
+            let added = window.adding("Text(\"\(text)\")", to: "AskVoiceprintRows.swift")
+            #expect(added.internalWords == ["AskVoiceprintRows.swift: \(text)"])
+        }
+    }
+
+    @Test("Each switch of Ask that shows its name has a sentence under it [control:host-switch-sentence]")
+    func switchOfAskHasASentence() throws {
+        let window = try HostSources.load()
+        #expect(window.switchesWithNoSentence.isEmpty, "\(window.switchesWithNoSentence)")
+        let planted = window.adding("Toggle(\n    \"Draw\", isOn: $draws)", to: "DesktopLinkView.swift")
+        #expect(planted.switchesWithNoSentence == ["DesktopLinkView.swift: Draw"])
     }
 }
 
@@ -182,13 +195,29 @@ struct HostSources {
 
 extension HostSources {
     var internalWords: [String] {
-        let words = /\b(?:[Tt]ailnet|Client|cloudflared|handshake|payload|endpoint|app bundle|API token|feed URL)\b/
+        let words = #/
+            \b(?:[Tt]ailnet|Client|cloudflared|handshake|payload|endpoint|app\ bundle|API\ token|feed\ URL
+            |Data\ Protection\ Keychain|on-device|[Rr]eversible\ steps)\b
+        /#
         return files.flatMap { file, source in
             source.split(separator: "\n").filter { !$0.contains("words: [") }
                 .flatMap { $0.matches(of: /"((?:[^"\\]|\\.)*)"/) }
                 .map { String($0.1) }
                 .filter { $0.contains(" ") && $0.firstMatch(of: words) != nil }
                 .map { "\(file): \($0)" }
+        }
+        .sorted()
+    }
+}
+
+extension HostSources {
+    var switchesWithNoSentence: [String] {
+        files.filter { $0.key.hasPrefix("Ask") || $0.key.hasPrefix("Desktop") }.flatMap { file, source in
+            source.matches(of: /Toggle\(\s*"((?:[^"\\]|\\.)*)"/).compactMap { found -> String? in
+                let rest = source[found.range.upperBound...]
+                let own = rest.firstRange(of: "Toggle(").map { rest[..<$0.lowerBound] } ?? rest
+                return own.contains(".labelsHidden()") ? nil : "\(file): \(found.1)"
+            }
         }
         .sorted()
     }

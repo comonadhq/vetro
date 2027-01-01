@@ -66,7 +66,7 @@ struct AutomaticKeyboardTests {
         }
     }
 
-    @Test("A password field and a field from before the Session open nothing [control:auto-keyboard-refused]")
+    @Test("A password block of an old Mac app and an old field open nothing [control:auto-keyboard-refused]")
     func refusedFieldOpensNothing() async throws {
         try await withMac(firstField: 7) { store in
             store.hardwareKeyboardChanged(isConnected: true)

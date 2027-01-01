@@ -104,7 +104,7 @@ It maps the criteria of that change to automated controls.
 | SITE-RELEASE-1 | `site-no-typed-version` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-RELEASE-2 | `site-release-broken-feed` | `apps/website/src/lib/mac-release.test.ts` |
 | SITE-RELEASE-3 | `site-release-words` | `apps/website/src/lib/copy-contract.test.tsx` |
-| SITE-RELEASE-4 | `site-phone-release`, `site-sign-in-place`, `site-fit-window` | `apps/website/src/lib/copy-contract.test.tsx` |
+| SITE-RELEASE-4 | `site-phone-release`, `site-sign-in-place`, `site-fit-window`, `site-no-monitor` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-RELEASE-5 | `site-guide-pictures` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-SUPPORT-2 | `site-support-tracking` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-SUPPORT-3 | `site-support-restore` | `apps/website/src/lib/copy-contract.test.tsx` |
