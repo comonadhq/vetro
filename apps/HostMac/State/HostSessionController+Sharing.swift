@@ -50,7 +50,7 @@ extension HostSessionController {
             return hasUnusableKey ? emptyDevicesLine : "Quit Vetro, then open it again."
         }
         return VetroHost.remoteSetupNextStep(
-            for: remoteSetup.nodeState,
+            for: remoteSetup.shownState,
             hasStoredSignIn: tailnetSettings.hasStoredSignIn,
             isHosting: isHosting
         )

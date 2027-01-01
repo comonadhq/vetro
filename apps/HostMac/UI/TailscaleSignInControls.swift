@@ -29,7 +29,7 @@ func tailscaleSignInStage(for state: TailnetNodeState, openedSignInURL: URL?) ->
 
 extension HostSessionController {
     var tailscaleSignInStage: TailscaleSignInStage {
-        VetroHost.tailscaleSignInStage(for: remoteSetup.nodeState, openedSignInURL: remoteSetup.openedSignInURL)
+        VetroHost.tailscaleSignInStage(for: remoteSetup.shownState, openedSignInURL: remoteSetup.openedSignInURL)
     }
 
     var tailscaleSignInAction: RemoteSetupAction? {

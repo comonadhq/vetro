@@ -8,7 +8,7 @@ struct TailnetGroup: View {
     let controller: HostSessionController
 
     private var nodeState: TailnetNodeState {
-        controller.remoteSetup.nodeState
+        controller.remoteSetup.shownState
     }
 
     var body: some View {

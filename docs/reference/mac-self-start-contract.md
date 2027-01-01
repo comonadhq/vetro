@@ -65,7 +65,7 @@ This document gives the rules for the setup, the start, the sharing and the stat
 ## Status line
 
 - `HostConnectStatus` gives one line of at most 60 characters, at most one detail and at most one step (`apps/HostMac/State/HostConnectStatus.swift`). Only a line that starts with "A phone can’t connect" means no connection.
-- When a stored Tailscale sign-in ends in 14 days or less, ended, or does not work, the line is not green. A start of Tailscale that needs more than 20 seconds counts as no answer. It looks at each way: with a tunnel, a phone can still connect from anywhere. The menu bar icon then has a small mark.
+- When a stored Tailscale sign-in ends in 14 days or less, ended, or does not work, the line is not green. A start of Tailscale that needs more than 20 seconds counts as no answer. Try Again ends that start and makes a new one with the same sign-in. Remote Access and the setup then give the same step. It looks at each way: with a tunnel, a phone can still connect from anywhere. The menu bar icon then has a small mark.
 - The menu bar panel has at most one blue button. View-Only and Ask show when a phone is paired. Ask also shows when it is on.
 - The menu bar panel and the window show the line first (`apps/HostMac/UI/HostConnectStatusView.swift`). A screen that already has the button of the step does not show it again.
 - The line reads the permissions and the login item again each time the Mac app becomes active.
@@ -102,6 +102,7 @@ This document gives the rules for the setup, the start, the sharing and the stat
 | SELF-SHARE-2 | `host-share-quick-tunnel` | `apps/HostMacTests/HostTemporaryTunnelTests.swift` |
 | SELF-STATUS-1 | `host-status-line`, `host-status-remote`, `host-status-once` | `apps/HostMacTests/HostConnectStatusTests.swift` |
 | SELF-STATUS-1 | `host-tailscale-stalled`, `host-tunnel-warning` | `apps/HostMacTests/HostSetupPartsTests.swift` |
+| SELF-STATUS-1 | `host-tailscale-retry` | `apps/HostMacTests/HostTailnetRecoveryTests.swift` |
 | SELF-SETUP-1 | `local-network-news`, `local-network-handler` | `Tests/NetworkAdaptersTests/LocalNetworkNewsTests.swift` |
 | SELF-STATUS-1 | `host-status-first` | `apps/HostMacTests/HostMenuBarTests.swift` |
 | SELF-STATUS-1 | `host-status-window` | `apps/HostMacTests/HostSetupTests.swift` |

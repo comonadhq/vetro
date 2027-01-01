@@ -349,6 +349,10 @@ struct HostRemoteSetupState {
         visiblePages > 0
     }
 
+    var shownState: TailnetNodeState {
+        hasStalled ? .failed(.controlUnreachable) : nodeState
+    }
+
     var runningStatus: TailnetNodeStatus? {
         nodeState.runningNode == nil ? nil : status
     }

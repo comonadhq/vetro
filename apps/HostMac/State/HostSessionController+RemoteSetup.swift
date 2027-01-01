@@ -80,7 +80,7 @@ extension HostSessionController {
 
     var remoteSetupStep: RemoteSetupStep {
         VetroHost.remoteSetupStep(
-            for: remoteSetup.nodeState,
+            for: remoteSetup.shownState,
             openedSignInURL: remoteSetup.openedSignInURL,
             hasStoredSignIn: tailnetSettings.hasStoredSignIn,
             isHosting: isHosting
@@ -152,9 +152,7 @@ extension HostSessionController {
         case .signedOut, .awaitingLogin, .awaitingApproval, .running, .failed: false
         }
         guard isHosting, tailnetSettings.hasStoredSignIn, isOnTheWay else {
-            tailscaleWaitTask?.cancel()
-            tailscaleWaitTask = nil
-            remoteSetup.hasStalled = false
+            endTailscaleWait()
             return
         }
         guard tailscaleWaitTask == nil else {
@@ -166,6 +164,19 @@ extension HostSessionController {
             }
             self?.remoteSetup.hasStalled = true
         }
+    }
+
+    private func endTailscaleWait() {
+        tailscaleWaitTask?.cancel()
+        tailscaleWaitTask = nil
+        remoteSetup.hasStalled = false
+    }
+
+    private func startTailnetAgain() async {
+        endTailscaleWait()
+        followTailscaleWait()
+        await stopTailnetServing()
+        await signInToTailnet()
     }
 
     func remoteSetupDidOpen() async {
@@ -219,8 +230,10 @@ extension HostSessionController {
         switch action {
         case .startHosting:
             await turnSharingOn()
-        case .signIn, .renew, .retry:
+        case .signIn, .renew:
             await signInToTailnet()
+        case .retry:
+            await startTailnetAgain()
         case .signOut:
             await requestTailnetSignOut()
         case .signInAgain:
@@ -340,8 +353,11 @@ extension HostSessionController {
         do throws(TailnetDriverError) {
             try await tailnet.serve(quicLoopbackPort: relayPort, arbiter: arbiter)
         } catch {
+            let isCurrent = tailnetRelayServer === relayServer
             await discardTailnetRelay(relayServer)
-            remoteSetup.nodeState = HostTailnet.state(afterFailedStart: error)
+            if isCurrent {
+                remoteSetup.nodeState = HostTailnet.state(afterFailedStart: error)
+            }
         }
     }
 
