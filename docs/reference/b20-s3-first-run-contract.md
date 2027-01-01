@@ -110,6 +110,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 | FIRST-PAGE-1 | `first-page-title`, `first-page-steps`, `first-page-found`, `first-page-sent`, `first-page-share`, `first-page-ipad` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
 | FIRST-PAGE-1 | `first-run-voiceover`, `first-run-large-text` | `apps/ClientAppleUITests/FirstRunUITests.swift` |
 | FIRST-NETWORK-1 | `client-network-after-tap`, `client-network-refused`, `client-network-pairing`, `client-network-return`, `client-network-edited` | `apps/ClientAppleTests/LocalNetworkTests.swift` |
+| FIRST-NETWORK-1 | `first-run-network-after-tap` | `apps/ClientAppleUITests/FirstRunUITests.swift` |
 | FIRST-NETWORK-1 | `local-network-state` | `Tests/NetworkAdaptersTests/BonjourAccessTests.swift` |
 | FIRST-SCAN-1 | `scanner-face`, `client-pair-no-camera`, `client-pair-found`, `client-pair-back` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
 | FIRST-WAIT-1 | `connecting-help` | `apps/ClientAppleTests/FirstMacPageTests.swift` |

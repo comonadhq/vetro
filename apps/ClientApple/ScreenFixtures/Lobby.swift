@@ -122,7 +122,10 @@
                 store.nearby.beat = .milliseconds(10)
                 store.nearby.events = { AsyncStream { $0.yield(.access(isAllowed: false)) } }
                 store.askForLocalNetwork()
-            case .empty, .home, .sameWiFi, .away, .back, .awayPage, .awayPageHere:
+            case .empty:
+                store.nearby.beat = .seconds(3600)
+                store.nearby.events = { AsyncStream { _ in } }
+            case .home, .sameWiFi, .away, .back, .awayPage, .awayPageHere:
                 break
             }
             if fixture == .asleep {

@@ -36,9 +36,17 @@ final class FirstRunUITests: XCTestCase {
         }
     }
 
-    func testSendToMacOpensTheShareSheetAndNoQuestionBefore() {
+    // [control:first-run-network-after-tap]
+    func testTheLocalNetworkQuestionWaitsForTheFirstTap() {
         let app = launch("lobby-empty")
-        XCTAssertFalse(app.staticTexts["localNetwork.question"].exists)
+        let question = app.staticTexts["localNetwork.question"]
+        XCTAssertFalse(question.waitForExistence(timeout: 2))
+        app.buttons["lobby.scanButton"].tap()
+        XCTAssertTrue(question.waitForExistence(timeout: 10))
+    }
+
+    func testSendToMacOpensTheShareSheet() {
+        let app = launch("lobby-empty")
         app.buttons["lobby.sendToMac"].tap()
         XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 10))
     }
