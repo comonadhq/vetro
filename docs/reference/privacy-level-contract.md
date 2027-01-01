@@ -36,7 +36,7 @@ A higher level needs no check until App Lock goes on. A lower level always needs
 - After the unlock, some pages open again: Settings, Gestures and Mac Details at their place, Enter Details with its values, and the Tailscale sheet. `LeftPages` holds the place in memory only (`apps/ClientApple/State/WorkspacePage.swift`).
 - The page Use This Mac from Anywhere returns at its sign-in when the person was there.
 - The scanner and the page Use as Microphone do not open again, so no camera and no microphone starts by itself. A pairing that ran at the lock ends, and only a tap starts a new one.
-- Cloudflare Sign-In keeps the Client ID and not the Secret. The Tailscale sheet and that page start a new sign-in, because no node runs in the background.
+- Cloudflare Sign-In keeps the Client ID and not the Secret. An edited Client ID stays also when a Service Token is saved, and the Secret is then empty. The Tailscale sheet and that page start a new sign-in, because no node runs in the background.
 - A page that the person closed, and a page that a widget or a link closed, does not open again. Each other page stays closed after a lock, but Send Photos and Free Up Space open again too.
 - A match that comes while Vetro is not active is valid for 60 seconds.
 - After the match, the blur stays until the first new picture, for 900 ms at most.
@@ -104,7 +104,7 @@ A question that ends while Vetro is not active gets the cover in 1 second, and t
 | PRIV-LOCK-4 | `applock-passcode-no-trust`, `applock-passcode-away`, `applock-passcode-strict`, `applock-passcode-no-face`, `privacy-passcode-choice` | `apps/ClientAppleTests/PrivacyPasscodeTests.swift` |
 | PRIV-LOCK-5 | `lock-page-returns` | `apps/ClientAppleTests/OpeningPageTests.swift` |
 | PRIV-LOCK-5 | `client-pair-lock-typed`, `client-pair-draft-ends`, `tailnet-lock-returns`, `away-lock-returns` | `apps/ClientAppleTests/PagesOverLockTests.swift` |
-| PRIV-LOCK-5 | `cloudflare-lock-keeps-id` | `apps/ClientAppleTests/ClientCloudflareSettingsTests.swift` |
+| PRIV-LOCK-5 | `cloudflare-lock-keeps-id`, `cloudflare-lock-keeps-edit` | `apps/ClientAppleTests/ClientCloudflareSettingsTests.swift` |
 | PRIV-HELD-1 | `held-picture-cells`, `held-picture-plain`, `held-picture-background`, `held-place-locked`, `held-arrival` | `apps/ClientAppleTests/HeldMacTests.swift` |
 | PRIV-HELD-1 | `held-picture-level` | `apps/ClientAppleTests/ReturnToTheMacTests.swift` |
 | PRIV-HELD-1 | `held-picture-turns-plain` | `apps/ClientAppleTests/PrivacyCoverTests.swift` |

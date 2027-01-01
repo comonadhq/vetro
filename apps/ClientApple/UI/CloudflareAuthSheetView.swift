@@ -104,17 +104,18 @@ struct CloudflareAuthSheetView: View {
 
     private func loadExisting() async {
         let existing = await store.storedCloudflareCredential(forHostname: hostname)
+        let draft = store.leftPages.cloudflareClientIDs[hostname]
         storedCredential = existing
         switch existing {
         case let .serviceToken(id, secret):
-            clientID = id
-            clientSecret = secret
+            clientID = draft ?? id
+            clientSecret = draft == nil || draft == id ? secret : ""
             statusMessage = "The Service Token is saved on this device."
         case .accessJWT:
-            clientID = store.leftPages.cloudflareClientIDs[hostname] ?? clientID
+            clientID = draft ?? clientID
             statusMessage = "You are signed in to Cloudflare."
         case nil:
-            clientID = store.leftPages.cloudflareClientIDs[hostname] ?? clientID
+            clientID = draft ?? clientID
             statusMessage = nil
         }
     }

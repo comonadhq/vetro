@@ -152,15 +152,7 @@ struct ClientCloudflareSettingsTests {
         let store = try await privacyStore(with: privacyLock(isOn: false))
         let (id, secret) = ("left.access", "typed-secret")
         for isSecondVisit in [false, true] {
-            try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
-                window.rootViewController = UIHostingController(
-                    rootView: CloudflareAuthSheetView(store: store, hostname: "mac.example.com") {}
-                )
-                window.makeKeyAndVisible()
-                window.layoutIfNeeded()
-                try await waitForClientCondition(label: "both fields") { fields(in: window).count == 2 }
-                try await Task.sleep(for: .milliseconds(300))
-                let (clientID, clientSecret) = (fields(in: window)[0], fields(in: window)[1])
+            try await withForm(of: store) { clientID, clientSecret in
                 #expect(clientID.text == (isSecondVisit ? id : ""))
                 #expect(clientSecret.text?.isEmpty != false)
                 type(id, into: clientID)
@@ -171,6 +163,46 @@ struct ClientCloudflareSettingsTests {
             }
         }
         #expect(!String(describing: store.leftPages).contains(secret))
+    }
+
+    @Test("After the unlock, an edited Client ID stays with no saved Secret [control:cloudflare-lock-keeps-edit]")
+    func editedClientIDReturnsAfterTheUnlock() async throws {
+        let store = try await SessionPhone.start().store
+        let (saved, edited, secret) = ("saved.access", "edited.access", "saved-secret")
+        try await store.saveCloudflareServiceToken(
+            clientID: saved, clientSecret: secret, forHostname: "mac.example.com"
+        )
+        try await withForm(of: store) { clientID, clientSecret in
+            #expect(clientID.text == saved && clientSecret.text == secret)
+            type(edited, into: clientID)
+            try await waitForClientCondition(label: "the edited ID") {
+                store.leftPages.cloudflareClientIDs == ["mac.example.com": edited]
+            }
+        }
+        try await withForm(of: store) { clientID, clientSecret in
+            #expect(clientID.text == edited)
+            #expect(clientSecret.text?.isEmpty != false)
+        }
+        store.leftPages = LeftPages()
+        try await withForm(of: store) { clientID, clientSecret in
+            #expect(clientID.text == saved && clientSecret.text == secret)
+        }
+    }
+
+    private func withForm(
+        of store: WorkspaceStore,
+        _ body: @MainActor (_ clientID: UITextField, _ clientSecret: UITextField) async throws -> Void
+    ) async throws {
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            window.rootViewController = UIHostingController(
+                rootView: CloudflareAuthSheetView(store: store, hostname: "mac.example.com") {}
+            )
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+            try await waitForClientCondition(label: "both fields") { fields(in: window).count == 2 }
+            try await Task.sleep(for: .milliseconds(300))
+            try await body(fields(in: window)[0], fields(in: window)[1])
+        }
     }
 
     private func fields(in view: UIView) -> [UITextField] {
