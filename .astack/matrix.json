@@ -2123,7 +2123,8 @@
       "controls": [
         "client-third-party-notices",
         "client-go-notices-coverage",
-        "client-release-archive"
+        "client-release-archive",
+        "client-notice-audit"
       ]
     },
     {
@@ -3395,7 +3396,8 @@
     {
       "criterion": "PLAN-6",
       "controls": [
-        "client-plan-grace"
+        "client-plan-grace",
+        "client-plan-renewal"
       ]
     },
     {
@@ -4869,7 +4871,8 @@
       "controls": [
         "large-file-wire",
         "large-file-bit",
-        "client-file-limit"
+        "client-file-limit",
+        "client-file-exact-limit"
       ]
     },
     {
