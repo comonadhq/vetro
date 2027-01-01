@@ -129,9 +129,16 @@ struct HostDeltaSecurityAuditTests {
         }
     }
 
-    private func voiceSamples(f0Hz: Double, formantsHz: [Double]) -> [Float] {
+    private static let ownerLines = [0.99, 1.0, 1.01].map {
+        voiceSamples(f0Hz: 180 * $0, formantsHz: [520, 1450, 2650])
+    }
+
+    private static let ownerVoice = ownerLines[1]
+    private static let otherVoice = voiceSamples(f0Hz: 184, formantsHz: [780, 2150, 3400])
+
+    private static func voiceSamples(f0Hz: Double, formantsHz: [Double]) -> [Float] {
         let rate = 16000.0
-        let count = Int(rate * 0.7)
+        let count = Int(rate * 0.1)
         let maxHarmonic = Int((rate * 0.44) / f0Hz)
         return (0 ..< count).map { idx in
             let t = Double(idx) / rate
@@ -160,7 +167,7 @@ struct HostDeltaSecurityAuditTests {
 
     private func enrollOwnerVoice(_ mac: HostSessionController) async throws {
         let voiceprint = mac.ask.services.voiceprint
-        let lines = [0.99, 1.0, 1.01].map { voiceSamples(f0Hz: 180 * $0, formantsHz: [520, 1450, 2650]) }
+        let lines = Self.ownerLines
         var idx = 0
         voiceprint.captureLineAudio = { _, _, _ in
             defer { idx += 1 }
@@ -187,8 +194,7 @@ struct HostDeltaSecurityAuditTests {
 
         let input = MacAudioInput(uid: "", echo: false, captureAudio: true)
         desktop.audioInput = input
-        let owner = voiceSamples(f0Hz: 180, formantsHz: [520, 1450, 2650])
-        let other = voiceSamples(f0Hz: 184, formantsHz: [780, 2150, 3400])
+        let (owner, other) = (Self.ownerVoice, Self.otherVoice)
 
         try feedVoice(other, into: input)
         await desktop.take(utterance: "Watch me and learn", on: mac)
@@ -251,7 +257,7 @@ extension HostDeltaSecurityAuditTests {
         desktop.audioInput = input
         desktop.beginSpeaking("You can review this canvas first.", using: voice)
         desktop.stopSpeaking()
-        try feedVoice(voiceSamples(f0Hz: 184, formantsHz: [780, 2150, 3400]), into: input)
+        try feedVoice(Self.otherVoice, into: input)
         await desktop.take(utterance: "turn on Grid", on: mac)
         #expect(desktop.awaitsApproval && suite.windows.pressed.isEmpty && !desktop.talk.isTrusted)
         desktop.reset()
@@ -259,7 +265,7 @@ extension HostDeltaSecurityAuditTests {
         desktop.beginSpeaking("You can review this canvas first.", using: voice)
         desktop.stopSpeaking()
         desktop.audioInput = input
-        try feedVoice(voiceSamples(f0Hz: 180, formantsHz: [520, 1450, 2650]), into: input)
+        try feedVoice(Self.ownerVoice, into: input)
         await desktop.take(utterance: "turn on Grid", on: mac)
         #expect(!desktop.awaitsApproval && suite.windows.pressed == ["Grid"] && desktop.talk.isTrusted)
         desktop.reset()

@@ -27,6 +27,7 @@ struct HostPairingCodeClockTests {
     func clockForwardRenewsTheCode() async throws {
         let wallSeconds = Mutex<Int64>(1_800_000_000)
         let controller = makeRemoteSetupHost(hostTailnet: nil, clock: { wallSeconds.withLock { $0 } })
+        controller.waits = .short
         try await controller.startHosting(port: 0)
         let shown = try await controller.beginPairing(mode: .qrCode)
         let renewal = Task.immediate { @MainActor in try await controller.keepPairingOfferFresh() }

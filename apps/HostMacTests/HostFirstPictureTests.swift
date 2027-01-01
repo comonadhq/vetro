@@ -205,7 +205,7 @@ struct HostFirstPictureTests {
             windows: windows,
             sendHello: false
         )
-        harness.controller.firstPictureTime = .milliseconds(100)
+        harness.controller.firstPictureTime = .milliseconds(50)
         return harness
     }
 
@@ -264,7 +264,7 @@ extension HostFirstPictureTests {
             await rig.harness.captureSource.holdNextStart()
             release = Task {
                 try await waitUntilMain { controller.activeSessionWelcomeSent }
-                try await Task.sleep(for: .milliseconds(200))
+                try await Task.sleep(for: .milliseconds(50))
                 #expect(rig.helper.log.isEmpty)
                 await rig.harness.captureSource.releaseHeldStart()
             }
@@ -326,6 +326,7 @@ extension HostFirstPictureTests {
         let rig = try await BlackScreensRig.start { rig in
             let controller = rig.harness.controller
             controller.firstPictureTime = .milliseconds(50)
+            controller.blackScreens?.hideLimit = .milliseconds(50)
             await rig.harness.captureSource.holdNextStart()
             choice = Task {
                 try await waitUntilMain { controller.activeSessionWelcomeSent }

@@ -159,11 +159,7 @@ struct HostApprovalTests {
     )
     func alertBringsThePhone() async throws {
         let sender = AlertRecorder()
-        let harness = try await BiometricUnlockTestHarness.start(
-            initialScreenLocked: false,
-            expectedPasswordToUnlock: nil,
-            sendHello: false
-        )
+        let harness = try await startWithNoPhone()
         defer { Task { await harness.stop() } }
         harness.useAlerts(sender)
         harness.controller.turnAlerts(true)
@@ -189,11 +185,7 @@ struct HostApprovalTests {
     @Test("A slow transport delays neither the phone nor the question [control:host-alert-slow]")
     func slowTransportDelaysNothing() async throws {
         let sender = AlertRecorder(isStuck: true)
-        let harness = try await BiometricUnlockTestHarness.start(
-            initialScreenLocked: false,
-            expectedPasswordToUnlock: nil,
-            sendHello: false
-        )
+        let harness = try await startWithNoPhone()
         defer { Task { await harness.stop() } }
         harness.useAlerts(sender)
         harness.controller.turnAlerts(true)
@@ -213,11 +205,7 @@ struct HostApprovalTests {
     @Test("A request that no phone can get sends no alert [control:host-alert-limits]")
     func impossibleRequestSendsNoAlert() async throws {
         let sender = AlertRecorder()
-        let harness = try await BiometricUnlockTestHarness.start(
-            initialScreenLocked: false,
-            expectedPasswordToUnlock: nil,
-            sendHello: false
-        )
+        let harness = try await startWithNoPhone()
         defer { Task { await harness.stop() } }
         harness.useAlerts(sender)
         harness.controller.turnAlerts(true)
@@ -229,14 +217,15 @@ struct HostApprovalTests {
         #expect(sender.sent.isEmpty)
 
         let first = Task { await controller.askPhoneAnywhere(.test) { _ in .done } }
-        try await waitUntilMain { sender.sent.count == 1 }
+        try await waitUntilMain { controller.alerts.waiting?.hasArrived == true }
         #expect(await controller.askPhoneAnywhere(.test) { _ in .done } == .notAsked(.refused(.busy)))
         harness.clockBox.advance(by: 60)
         #expect(await first.value == .notAsked(.nobodyConnected))
 
         for count in 2 ... 5 {
             let next = Task { await controller.askPhoneAnywhere(.test) { _ in .done } }
-            try await waitUntilMain { sender.sent.count == count }
+            try await waitUntilMain { controller.alerts.waiting?.hasArrived == true }
+            #expect(sender.sent.count == count)
             harness.clockBox.advance(by: 60)
             #expect(await next.value == .notAsked(.nobodyConnected))
         }
@@ -247,11 +236,7 @@ struct HostApprovalTests {
     @Test("An alert that no server took ends the wait and does not count [control:host-alert-no-server]")
     func alertThatNoServerTookDoesNotCount() async throws {
         let sender = AlertRecorder(isRefused: true)
-        let harness = try await BiometricUnlockTestHarness.start(
-            initialScreenLocked: false,
-            expectedPasswordToUnlock: nil,
-            sendHello: false
-        )
+        let harness = try await startWithNoPhone()
         defer { Task { await harness.stop() } }
         harness.useAlerts(sender)
         harness.controller.turnAlerts(true)
@@ -264,11 +249,7 @@ struct HostApprovalTests {
 
     @Test("Alerts that are off, not ready or without an answer ask nobody [control:host-alert-off]")
     func alertsThatAreOffAskNobody() async throws {
-        let harness = try await BiometricUnlockTestHarness.start(
-            initialScreenLocked: false,
-            expectedPasswordToUnlock: nil,
-            sendHello: false
-        )
+        let harness = try await startWithNoPhone()
         defer { Task { await harness.stop() } }
         let sender = AlertRecorder()
         harness.useAlerts(sender)
@@ -278,7 +259,7 @@ struct HostApprovalTests {
 
         harness.controller.turnAlerts(true)
         let test = Task { await harness.controller.sendTestApproval() }
-        try await waitUntilMain { sender.sent.count == 1 }
+        try await waitUntilMain { harness.controller.approvalTest == .alerting }
         harness.clockBox.advance(by: 60)
         await test.value
         #expect(harness.controller.approvalTest == .finished(.notAsked(.nobodyConnected)))
@@ -341,7 +322,8 @@ struct HostApprovalTests {
         let harness = try await BiometricUnlockTestHarness.start(
             initialScreenLocked: isLocked,
             expectedPasswordToUnlock: nil,
-            sendHello: false
+            sendHello: false,
+            waits: .short
         )
         try await harness.send(.hello(
             HelloPayload(deviceName: "Owner iPhone", supportsHEVC: true, features: features)
@@ -420,15 +402,22 @@ extension BiometricUnlockTestHarness {
 }
 
 extension HostApprovalTests {
+    private func startWithNoPhone() async throws -> BiometricUnlockTestHarness {
+        try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            sendHello: false,
+            waits: .short
+        )
+    }
+
     @Test(
         "Settings says that an alert is sent only after a server took it [control:host-alert-test-line]",
         arguments: [true, false]
     )
     func waitsForTheServer(isRefused: Bool) async throws {
         let sender = AlertRecorder(isStuck: true, isRefused: isRefused)
-        let harness = try await BiometricUnlockTestHarness.start(
-            initialScreenLocked: false, expectedPasswordToUnlock: nil, sendHello: false
-        )
+        let harness = try await startWithNoPhone()
         defer { Task { await harness.stop() } }
         harness.useAlerts(sender)
         let controller = harness.controller
@@ -454,15 +443,13 @@ extension HostApprovalTests {
     @Test("A phone that arrives after the wait cannot revive the request", arguments: EndOfWait.allCases)
     func withdrawAlert(reason: EndOfWait) async throws {
         let sender = AlertRecorder()
-        let harness = try await BiometricUnlockTestHarness.start(
-            initialScreenLocked: false, expectedPasswordToUnlock: nil, sendHello: false
-        )
+        let harness = try await startWithNoPhone()
         defer { Task { await harness.stop() } }
         harness.useAlerts(sender)
         let controller = harness.controller
         controller.turnAlerts(true)
         let request = Task { await controller.askPhoneAnywhere(.test) { _ in .done } }
-        try await waitUntilMain { sender.sent.count == 1 }
+        try await waitUntilMain { controller.alerts.waiting?.hasArrived == true }
         switch reason {
         case .viewOnly:
             await controller.setViewOnly(true)

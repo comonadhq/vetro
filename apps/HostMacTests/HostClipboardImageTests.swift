@@ -62,7 +62,7 @@ struct HostClipboardImageTests {
             return try ClipboardPicture(data: large, expected: .png)
         }
         #expect(throws: ClipboardPictureError.tooLarge) {
-            try ClipboardPicture(data: Self.sample("public.png", width: 10000, height: 5001), expected: .png)
+            try ClipboardPicture(data: Self.pictureWithTooManyPixels(), expected: .png)
         }
     }
 
@@ -258,7 +258,7 @@ struct HostClipboardImageTests {
         defer { Task { await mac.harness.stop() } }
         await mac.copyText(String(repeating: "x", count: ControlMessage.maxClipboardBytes + 1))
         #expect(try await mac.nextNotice() == .textTooLarge)
-        let large = try Self.sample("public.png", width: 10000, height: 5001)
+        let large = try Self.pictureWithTooManyPixels()
         await mac.copy([ClipboardRepresentation(type: "public.png", data: large)])
         #expect(try await mac.nextNotice() == .imageTooLarge)
 
@@ -324,6 +324,29 @@ struct HostClipboardImageTests {
 }
 
 extension HostClipboardImageTests {
+    private static func pictureWithTooManyPixels() throws -> Data {
+        let (width, height) = (10000, 5001)
+        let provider = try #require(CGDataProvider(data: Data(count: width / 8 * height) as CFData))
+        let image = try #require(CGImage(
+            width: width,
+            height: height,
+            bitsPerComponent: 1,
+            bitsPerPixel: 1,
+            bytesPerRow: width / 8,
+            space: CGColorSpaceCreateDeviceGray(),
+            bitmapInfo: [],
+            provider: provider,
+            decode: nil,
+            shouldInterpolate: false,
+            intent: .defaultIntent
+        ))
+        let data = NSMutableData()
+        let destination = try #require(CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, nil)
+        #expect(CGImageDestinationFinalize(destination))
+        return data as Data
+    }
+
     @Test(
         "Each private mark on a real clipboard stops the copy [control:clipboard-private-real]",
         arguments: ClipboardTypes.privateMarks.sorted()

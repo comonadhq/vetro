@@ -46,7 +46,7 @@ struct HostSetupLookTests {
             try await waitUntilMain { host.setupPage == .showScreen(.switchOn) }
             #expect(host.sharing.screenCheck == .failed)
         }
-        try await Task.sleep(for: .milliseconds(600))
+        try await Task.sleep(for: .milliseconds(100))
         #expect(looks.withLock { $0 } == (isDue ? 1 : 0))
     }
 }

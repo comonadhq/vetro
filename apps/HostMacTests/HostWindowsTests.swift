@@ -191,7 +191,7 @@ struct HostWindowsTests {
 
     @Test("View-Only that turns on while the Vetro Display changes its shape moves nothing")
     func lateShapeMovesNothingInViewOnly() async throws {
-        let mac = try await WindowMac.start()
+        let mac = try await WindowMac.start(waits: .short.with { $0.displayLook = .milliseconds(20) })
         defer { Task { await mac.harness.stop() } }
         try await mac.showVetroDisplay(width: 1179, height: 2556)
         let board = try await mac.board()
@@ -203,7 +203,7 @@ struct HostWindowsTests {
         mac.displays.list = late
         await mac.harness.controller.setViewOnly(true)
         mac.displays.list = wide
-        try await Task.sleep(for: .milliseconds(400))
+        await mac.harness.controller.windows.enqueue {}.value
         #expect(mac.port.effects.count == effects)
     }
 
@@ -262,7 +262,7 @@ struct HostWindowsTests {
 
     @Test("The return needs no control, and a slow window goes back when the display is already gone")
     func slowWindowGoesBackInViewOnly() async throws {
-        let mac = try await WindowMac.start()
+        let mac = try await WindowMac.start(waits: .short.with { $0.windowReturnPause = .milliseconds(350) })
         defer { Task { await mac.harness.stop() } }
         try await mac.showVetroDisplay(width: 1179, height: 2556)
         let board = try await mac.board()
