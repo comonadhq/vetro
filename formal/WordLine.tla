@@ -166,7 +166,7 @@ RunStep(next) ==
     /\ approved # "no" \/ ~locked
     /\ MayListen
     /\ actedInABlock' = (actedInABlock \/ ~MayListen)
-    /\ ranAlone' = (ranAlone \/ (card = "phone" /\ approved # "hand"))
+    /\ ranAlone' = (ranAlone \/ approved = "voice" \/ (card = "phone" /\ approved # "hand"))
     /\ card' = next
     /\ approved' = "no"
     /\ UNCHANGED <<phoneSide, mac, macSentence, bar, ear, locked, wire, world>>

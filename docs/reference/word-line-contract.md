@@ -78,7 +78,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 `formal/WordLine.tla` has the page, the microphone, the line, the words that Ask uses, the open request, the hand and each block. TLC finds 22,900 states and no error.
 
 - A word or a step that Ask uses with no look at the block breaks `NoWordActsInABlockOrASession`.
-- A spoken yes that approves, a word that sets no lock, and a changed request with no lock break `WordsApproveNothing`.
+- A spoken yes that approves, a word that sets no lock, and a changed request with no lock break `WordsApproveNothing`. The spoken yes breaks it also for a request that the person typed.
 - A page that closes before its microphone breaks `NoMicrophoneWithNoPage`.
 
 ## Acceptance criteria
