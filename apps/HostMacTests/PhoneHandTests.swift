@@ -392,6 +392,31 @@ extension DesktopAskTests {
         #expect(desktop.isBusy && desktop.runsUnasked(on: mac), "\(desktop.phase)")
     }
 
+    @Test("After a second Change, only the words of the phone keep the lock [control:phone-hand-again]", arguments: [
+        "Click Preview", "Next Page"
+    ])
+    func secondChangeKeepsTheFirstMarks(rest: String) async throws {
+        let mac = try makeFreeMac()
+        windows.show([.window("Letter", [
+            .button("Preview").placed(x: 100, y: 100), .button("Next Page").placed(x: 200, y: 100)
+        ])])
+        let desktop = mac.ask.services.desktop
+        defer { endRequest(of: desktop) }
+        desktop.talk.hearPhone("Sam’s iPhone")
+        await desktop.take(utterance: "Next Page", on: mac)
+        desktop.talk.leavePhone()
+        desktop.revise(on: mac)
+        desktop.words = "Click Preview then " + desktop.words
+        await desktop.find(on: mac, trusted: true)
+        #expect(desktop.awaitsApproval && windows.pressed.isEmpty, "\(desktop.phase)")
+        desktop.revise(on: mac)
+        #expect(desktop.words == "Click Preview; Next Page")
+        desktop.words = rest
+        await desktop.find(on: mac, trusted: true)
+        let isOwn = rest == "Click Preview"
+        #expect(windows.pressed == (isOwn ? ["Preview"] : []) && desktop.awaitsApproval != isOwn, "\(desktop.phase)")
+    }
+
     private func changedPhoneRequest(_ words: String) async throws -> (HostSessionController, DesktopAsk) {
         let mac = try makeFreeMac()
         turnsPages(withSearch: true)

@@ -127,6 +127,7 @@ final class DesktopTalk {
     var isPhoneRequest = false
     var phoneDraft = PhoneDraft.none
     var phoneMemory = PhoneMemory()
+    var handWords: Set<String> = []
     var isUndoing = false
     var pendingUndoCommit = false
     var halts = 0

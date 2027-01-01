@@ -3,22 +3,26 @@ import Foundation
 
 enum PhoneDraft: Equatable {
     case none
-    case returning
+    case returning(except: Set<String>)
     case kept(Set<String>)
 
     private static let joints: Set = ["and", "then"]
 
     mutating func note(_ text: String) {
-        if self == .returning, !text.isEmpty {
-            self = .kept(Self.words(in: text))
+        if case let .returning(hand) = self, !text.isEmpty {
+            self = .kept(Self.words(in: text).subtracting(hand))
         }
     }
 
     func isPart(of text: String) -> Bool {
+        Self.words(in: text).contains(where: holds)
+    }
+
+    func holds(_ word: String) -> Bool {
         switch self {
         case .none: false
-        case .returning: true
-        case let .kept(words): !words.isDisjoint(with: Self.words(in: text))
+        case let .returning(hand): !hand.contains(word)
+        case let .kept(words): words.contains(word)
         }
     }
 
@@ -58,13 +62,21 @@ struct PhoneMemory: Equatable {
         PhoneDraft.words(in: text).allSatisfy { knows($0, at: now) }
     }
 
-    private func knows(_ word: String, at now: ContinuousClock.Instant) -> Bool {
+    func knows(_ word: String, at now: ContinuousClock.Instant = .now) -> Bool {
         marks[word.hashValue].map { $0 > now } ?? false
     }
 }
 
 extension DesktopTalk {
-    func rememberPhone(_ text: String) { phoneMemory.hear(PhoneDraft.words(in: text)) }
+    func rememberPhone(_ text: String) {
+        let words = PhoneDraft.words(in: text)
+        phoneMemory.hear(words)
+        handWords.subtract(words)
+    }
+
+    func noteHandWords(in text: String) {
+        handWords = PhoneDraft.words(in: text).filter { !phoneDraft.holds($0) && !phoneMemory.knows($0) }
+    }
 
     func rememberPhone(_ steps: [String], readFrom said: String) {
         if isHeardByPhone, phoneMemory.isAll(of: said) {

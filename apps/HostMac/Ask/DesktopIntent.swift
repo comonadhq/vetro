@@ -33,6 +33,7 @@ extension DesktopAsk {
     func noteHand(_ isHand: Bool, isTyped: Bool) -> Bool {
         let holdsPhoneWords = talk.phoneDraft.isPart(of: words) || goals != nil && talk.phoneDraft != .none
             || isTyped && talk.phoneMemory.isPart(of: words)
+        talk.noteHandWords(in: isTyped ? words : "")
         if isTyped {
             talk.phoneMemory.use(words)
             talk.isPhoneRequest = false

@@ -335,7 +335,7 @@ extension DesktopAsk {
     func reopen(at front: FrontApp) {
         let isFromPhone = talk.isHeardByPhone
         reset()
-        talk.phoneDraft = isFromPhone ? .returning : .none
+        talk.phoneDraft = isFromPhone ? .returning(except: talk.handWords) : .none
         draftFront = front
         talk.drafted = talk.planned
     }
