@@ -8,7 +8,8 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 - A person has two keyboards for one place on the screen: the Mac keys and the phone keyboard (`KeyboardKind`).
 - The Keyboard tool opens and closes the last used one. A round button above the V button changes between them with 1 tap (`KeyboardSwapButton`).
 - Each Mac keeps its own last keyboard and its own iOS language. A setup from an older version opens the Mac keys.
-- The phone keyboard shows only when the Mac accepts input. With a password field, View-Only or a locked Mac, the Mac keys take its place and the banner gives the reason. iOS then gets no password.
+- The phone keyboard shows only when the Mac accepts input. With View-Only or a locked Mac, the Mac keys take its place and the banner gives the reason.
+- In a password field, the password bar takes the text above the phone keyboard (ADR 0023). Its field is a secure field of iOS, so iOS does not learn the password. An older Mac app gives a block for the field. The Mac keys then take the place of the phone keyboard.
 - The hide key of an iPad keyboard closes it for the current field. A keyboard that starts to float stays open. The layout guide of UIKit shows if a keyboard is still on the screen.
 - A hardware keyboard sends key presses. The phone keyboard does not show with it.
 - A change of the keyboard first sends the open composition. Then each held key goes up.
@@ -50,7 +51,9 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 - The own windows of Vetro for Mac give no field, because macOS answers their reads outside the main thread.
 - A field counts when a person can type in it. The text area of a terminal app counts too.
 - An app that gives no answer is read again after 0.3, 1 and 3 seconds. The Host does the same while a new window or display has no picture yet, and each of them starts with all three reads. The field of the app before goes away at once.
-- A password field gives the block reason `passwordField` and no field. When secure input starts or ends later than the focus, the Host reads again, 3 times at most.
+- A password field gives a report with its number, its place and a mark for a password. It gives no text. During secure input with no known field, the Host reports a password field with no place.
+- A phone app with no bit 46 (`passwordTextFocus`) gets the block reason `passwordField` and no field.
+- When secure input starts or ends later than the focus, the Host reads again, 3 times at most.
 - The end of each block starts one read. So a field from the time of the block is not lost.
 - A field that a web page makes again at the same place of the same window keeps its number.
 - A field with no visible part on the shown display gives no report. The window of the field cuts its visible part.
@@ -66,7 +69,10 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 - A new field can come before the picture of its display or window. The keyboard then opens with the picture.
 - A keyboard that the person opened stays. A keyboard that the person closed stays closed until the next field.
 - With a hardware keyboard, the Keyboard tool opens the Mac keys, also when the phone keyboard was the last one.
-- Nothing changes by itself with the setting off, with a hardware keyboard or during dictation. No keyboard opens by itself during a block, behind a sheet or in the `Gamepad` form.
+- For a text field, nothing changes by itself with the setting off, with a hardware keyboard or during dictation. No keyboard opens by itself during a block, behind a sheet or in the `Gamepad` form.
+- A password field opens the password bar and the phone keyboard by itself, also with the setting off. The setting is only for text fields. The bar keeps the password out of the text keyboard of iOS, and it offers AutoFill.
+- With a hardware keyboard, a password field opens only the bar. The bar does not open during a block or in the `Gamepad` form.
+- The password bar does not change the saved form. When the field loses the focus, the bar closes.
 - A change of the dictation language does not end dictation here. When dictation ends, the keyboard follows the last report. So it closes when no field has the focus, and it opens for a new field.
 - After the form, a field with the focus opens the keyboard. A keyboard that opened by itself closes when its field loses the focus, also in the form.
 - After a mouse or a hardware keyboard, only a keyboard of the person comes back. A field with the focus opens it again.
@@ -112,7 +118,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 - Given a focused field, then the Host reports its number and place and no text [criterion:FOCUS-REPORT-1].
 - Given a new field, then the last keyboard opens, and at the end of the focus the old form returns [criterion:FOCUS-KEYBOARD-1].
 - Given a keyboard that the person closed, then it stays closed until the next field [criterion:FOCUS-KEYBOARD-2].
-- Given a password field, the setting off or a hardware keyboard, then nothing opens by itself [criterion:FOCUS-KEYBOARD-3].
+- Given the setting off, a hardware keyboard or a block, then nothing opens by itself for a text field. A password field with no block opens the password bar in each case [criterion:FOCUS-KEYBOARD-3].
 - Given the phone keyboard in each view, then it covers no key and no tool. The text cursor of the Mac stays visible [criterion:TYPE-PLACE-1].
 
 ## Controls
@@ -155,6 +161,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 | FOCUS-KEYBOARD-3 | `host-text-focus-password`, `host-text-focus-password-legacy`, `host-text-focus-after-block`, `host-text-focus-late-end` | `apps/HostMacTests/HostTextFocusTests.swift` |
 | FOCUS-KEYBOARD-3 | `auto-keyboard-off`, `auto-keyboard-refused`, `auto-keyboard-after-hardware`, `auto-keyboard-old-field` | `apps/ClientAppleTests/AutomaticKeyboardTests.swift` |
 | FOCUS-KEYBOARD-3 | `auto-keyboard-new-connection` | `apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift` |
+| FOCUS-KEYBOARD-3 | `password-bar-no-setting` | `apps/ClientAppleTests/ClientPasswordInputTests.swift` |
 | TYPE-PLACE-1 | `phone-keyboard-split-place`, `phone-keyboard-ipad-sides`, `phone-keyboard-full-place`, `phone-keyboard-display-size`, `phone-keyboard-book`, `phone-keyboard-side-inset`, `phone-keyboard-shortcut-bar`, `phone-keyboard-card-place` | `apps/ClientAppleTests/FoldablePoseLayoutTests+PhoneKeyboard.swift` |
 | TYPE-PLACE-1 | `text-cursor-visible` | `apps/ClientAppleTests/AutomaticKeyboardTests.swift` |
 | TYPE-PLACE-1 | `phone-keyboard-banner-place`, `phone-keyboard-square-window` | `apps/ClientAppleTests/PhoneKeyboardMountedTests.swift` |
