@@ -76,6 +76,18 @@ extension FirstPracticeTests {
         await last.disconnect(reason: "done")
     }
 
+    @Test("Practice Again puts the gamepad away, so its card shows [control:practice-again-gamepad]")
+    func practiceAgainLeavesTheGamepad() async throws {
+        let store = try await Self.connect(Defaults(hasEndedPractice: true).values)
+        store.applyScreenSetup(ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true))
+        store.setGamepad(isOn: true)
+        store.openPage = .gestures
+        store.practiceAgain()
+        #expect(!store.screenSetup.hasGamepad && store.openPage == nil)
+        #expect(store.visibleGuideCard == .practice(.step(.move, number: 1, count: 5)))
+        await store.disconnect(reason: "done")
+    }
+
     @Test(
         "Practice Again says when it starts [control:practice-again-row]",
         arguments: [(true, "Starts now."), (false, "Starts in your next Session.")]

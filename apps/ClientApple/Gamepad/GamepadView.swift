@@ -52,12 +52,6 @@ struct GamepadView: View {
             }
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: store.showsGamepadControls)
-        .closingSheet(isPresented: Binding(
-            get: { store.gamepad.isSheetPresented },
-            set: { store.setGamepadSheet(isPresented: $0) }
-        )) {
-            GamepadSheetView(store: store)
-        }
     }
 
     private func thumb(on control: GamepadControl) -> GamepadTouchEngine.Thumb? {

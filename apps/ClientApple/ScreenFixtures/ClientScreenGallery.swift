@@ -95,6 +95,8 @@
             case .workspaceConnectingSlow: MadeOnce { MacSwitchFixture(step: .slow) }
             case .workspaceTabletop: WorkspaceFixture.tabletop
             case .surfaceNotice: WorkspaceFixture.surfaceNotice
+            case .workspaceFileDrop: WorkspaceFixture.fileDrop
+            case .workspaceSleep: WorkspaceFixture.sleep
             case .workspaceBlocked: WorkspaceFixture.blocked
             case .workspaceLocked: WorkspaceFixture.locked
             case .workspaceLockedReady: WorkspaceFixture.lockedReady

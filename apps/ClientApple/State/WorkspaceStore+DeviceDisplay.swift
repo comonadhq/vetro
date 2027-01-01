@@ -174,6 +174,9 @@ extension WorkspaceStore {
     func resetDeviceDisplayForSessionEnd() {
         deviceDisplayTask?.cancel()
         deviceDisplayTask = nil
+        if case let .makingDisplay(plan, _) = deviceDisplay.fitting {
+            restoreView(of: plan)
+        }
         deviceDisplay = ClientDeviceDisplay(choice: deviceDisplay.choice, fit: deviceDisplay.fit)
     }
 

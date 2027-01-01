@@ -60,7 +60,7 @@ This document gives the rules for the drawn Mac inside the Client. The plan `doc
 - Given any order of inputs, also with wrong numbers, then each window stays reachable and the page stays inside its range [criterion:SAMPLE-STEP-1].
 - Given a drawn picture, then the input opens only for its own surface [criterion:SAMPLE-PICTURE-1].
 - Given a person with no Mac, then 1 tap opens the sample. Keys, words, clicks, slides and a long hold change it, and a refused thing says so [criterion:SAMPLE-VISIT-1].
-- Given a start of a real Session or an open page of Vetro, then the sample ends and its store goes away. The sample itself starts no Session [criterion:SAMPLE-END-1].
+- Given a start of a real Session, End Session or an open page of Vetro, then the sample ends and its store goes away. The sample itself starts no Session [criterion:SAMPLE-END-1].
 - Given an inactive moment, then the cover hides the sample. Given App Lock, then the match brings back the same text [criterion:SAMPLE-COVER-1].
 - Given a full visit, then no saved value, history entry, widget, transport or StoreKit call of the app changes [criterion:SAMPLE-ALONE-1].
 - Given each of the 9 languages, then each drawn word fits its place [criterion:SAMPLE-WORDS-1].
@@ -75,7 +75,7 @@ This document gives the rules for the drawn Mac inside the Client. The plan `doc
 | SAMPLE-PICTURE-1 | `sample-mac-picture`, `sample-mac-picture-old`, `sample-mac-picture-time` | `apps/ClientAppleTests/SampleMacPictureTests.swift` |
 | SAMPLE-VISIT-1 | `sample-visit-input`, `sample-visit-hold`, `sample-visit-touch`, `sample-visit-slide`, `sample-visit-notice`, `sample-visit-own-mac`, `sample-visit-line`, `sample-visit-hardware` | `apps/ClientAppleTests/SampleVisitTests.swift` |
 | SAMPLE-VISIT-1 | `sample-journey` | `apps/ClientAppleUITests/SampleMacUITests.swift` |
-| SAMPLE-END-1 | `sample-visit-end`, `sample-visit-no-session` | `apps/ClientAppleTests/SampleVisitTests.swift` |
+| SAMPLE-END-1 | `sample-visit-end`, `sample-visit-end-session`, `sample-visit-no-session` | `apps/ClientAppleTests/SampleVisitTests.swift` |
 | SAMPLE-END-1 | `sample-page-ends-it` | `apps/ClientAppleTests/SampleCoverTests.swift` |
 | SAMPLE-COVER-1 | `sample-cover`, `sample-cover-picture`, `sample-microphone`, `sample-lock` | `apps/ClientAppleTests/SampleCoverTests.swift` |
 | SAMPLE-ALONE-1 | `sample-isolation` | `apps/ClientAppleTests/SampleIsolationTests.swift` |

@@ -390,6 +390,8 @@ extension WorkspaceStore {
             displays: session.welcome.displays,
             hostInputEnabled: session.welcome.inputEnabled
         )
+        leaveEarlierMac()
+        returnGamepadOfThePlace()
         settlePlace()
         recordWidgetHostPowerState(forHostPublicKeyHex: record.publicKeyHex, powerState: .awake)
         lastErrorMessage = nil
@@ -403,7 +405,7 @@ extension WorkspaceStore {
                 framesBeforeWelcome: session.framesBeforeWelcome
             )
         }
-        loadDeviceDisplayChoice()
+        loadSetupOfTheMac(keepsView: screenState.shownHostKey == record.publicKeyHex)
         Task { @MainActor [weak self] in
             await self?.sendInitialProductivityStateOnWelcome()
             await self?.askForOneResourceSample()

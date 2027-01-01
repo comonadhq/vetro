@@ -16,6 +16,15 @@ enum MacDetailsPage: Equatable, Sendable {
         #endif
         }
     }
+
+    var opensAgainAfterLock: Bool {
+        switch self {
+        case .cloudflareSignIn, .awayAccess: true
+        #if VETRO_WORD_LINE
+            case .microphone: false
+        #endif
+        }
+    }
 }
 
 enum WorkspacePage: Equatable, Identifiable, Sendable {
@@ -32,6 +41,13 @@ enum WorkspacePage: Equatable, Identifiable, Sendable {
         case let .macDetails(host): host.publicKeyHex
         case let .macDetailsPage(host, page): host.publicKeyHex + page.id
         case .ownMac: "ownMac"
+        }
+    }
+
+    var opensAgainAfterLock: Bool {
+        switch self {
+        case .settings, .gestures, .macDetails, .ownMac: true
+        case let .macDetailsPage(_, page): page.opensAgainAfterLock
         }
     }
 }

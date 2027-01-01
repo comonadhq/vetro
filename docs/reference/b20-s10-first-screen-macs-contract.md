@@ -117,7 +117,7 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 | MACS-7 | `first-screen-checking` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | MACS-9 | `away-name`, `away-asks-first`, `away-tap`, `away-card`, `away-one-card`, `away-network-card` | `apps/ClientAppleTests/AwayAccessTests.swift` |
 | MACS-10 | `away-reminder`, `away-offer`, `away-offer-cloudflare`, `away-vpn` | `apps/ClientAppleTests/AwayAccessTests.swift` |
-| MACS-11 | `away-step`, `away-in-session`, `away-connect` | `apps/ClientAppleTests/AwayAccessTests.swift` |
+| MACS-11 | `away-step`, `away-in-session`, `away-connect`, `away-silent-mac` | `apps/ClientAppleTests/AwayAccessTests.swift` |
 | MACS-11 | `away-page`, `away-page-words`, `away-details`, `tailnet-sheet-page`, `no-tailnet-word` | `apps/ClientAppleTests/AwayAccessTests+Pages.swift` |
 | MACS-11 | `away-device-card` | `apps/ClientAppleTests/DeviceReachCardTests.swift` |
 | MACS-11 | `tailnet-sheet-asks` | `apps/ClientAppleTests/SignInApprovalSenderTests.swift` |

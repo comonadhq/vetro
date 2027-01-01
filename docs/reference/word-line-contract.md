@@ -56,7 +56,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 - With Ask off, the bar names the phone and asks one time. **Turn On and Talk** needs a hand. It uses the phone and does not open the microphone of the Mac.
 - The bar opens with no keyboard focus. So the next key still goes to the app in front.
 - The bar says “Listening through” with the name of the phone from the list of paired devices.
-- Each step waits for a hand on the Mac, also with **Destructive steps only**. The lock holds for the full request, also after the phone went away. Words that the phone said stay its words when it leaves before Vetro reads them. They also stay locked when the person puts them back into the field with Change, Edit Request or Edit Steps, until other text replaces them.
+- Each step waits for a hand on the Mac, also with **Destructive steps only**. The lock holds for the full request, also after the phone went away. Words that the phone said stay its words when it leaves before Vetro reads them. They also stay locked when the person puts them back into the field with Change, Edit Request or Edit Steps, until other text replaces them. A step that the person puts in front of them keeps the lock. A spoken correction on the Mac also keeps the lock on the later steps.
 - The phone can end a talk, but it ends no open step of the person. It also ends no dictation and no sentence that the person says to the Mac. The Undo of the last step stays.
 - The bar that a phone opened with Ask off closes when the phone goes away.
 - Switch to English ends the talk of a phone. It does not open the microphone of the Mac.
@@ -88,8 +88,8 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 | WORD-END-1 | `phone-ends`, `phone-gone`, `phone-no-window`, `phone-sleep` | `apps/HostMacTests/PhoneEarTests.swift` |
 | WORD-EAR-1 | `ear-cut`, `ear-late-cut`, `ear-early-cut`, `ear-late-final`, `ear-loud-room`, `ear-old-number`, `ear-finish`, `ear-pause`, `ear-language` | `apps/ClientAppleTests/EarSentencesTests.swift` |
 | WORD-EAR-1 | `phone-early-words` | `apps/HostMacTests/PhoneEarTests.swift` |
-| WORD-START-1 | `lend-order`, `lend-refused`, `lend-plan`, `lend-words`, `lend-speech`, `lend-texts`, `lend-row`, `lend-tailscale` | `apps/ClientAppleTests/LentMicrophoneTests.swift` |
-| WORD-HAND-1 | `phone-hand`, `phone-hand-rest`, `phone-hand-new`, `phone-hand-mix`, `phone-hand-edit`, `phone-hand-promise`, `phone-no-keys` | `apps/HostMacTests/PhoneHandTests.swift` |
+| WORD-START-1 | `lend-after-lock`, `lend-order`, `lend-refused`, `lend-plan`, `lend-words`, `lend-speech`, `lend-texts`, `lend-row`, `lend-tailscale` | `apps/ClientAppleTests/LentMicrophoneTests.swift` |
+| WORD-HAND-1 | `phone-hand`, `phone-hand-rest`, `phone-hand-new`, `phone-hand-mix`, `phone-hand-edit`, `phone-hand-promise`, `phone-hand-front`, `phone-hand-correct`, `phone-no-keys` | `apps/HostMacTests/PhoneHandTests.swift` |
 | WORD-HAND-1 | `phone-hand-late` | `apps/HostMacTests/PhoneEarTests.swift` |
 | WORD-MAC-1 | `phone-keeps-ask`, `phone-consent`, `phone-open-work`, `phone-keeps-undo`, `phone-bar`, `phone-english`, `phone-language`, `phone-admission` | `apps/HostMacTests/PhoneEarTests.swift` |
 | WORD-PART-1 | `parts-in-debug`, `parts-left-out`, `lend-languages` | `apps/ClientAppleTests/BuildPartTests.swift` |

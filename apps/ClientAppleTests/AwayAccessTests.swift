@@ -314,4 +314,20 @@ struct AwayAccessTests {
         #expect(phone.shelf.count == (isAtHome ? 1 : 0))
         await phone.stop()
     }
+
+    @Test("A Mac that is near but silent opens the sign-in and not the same try [control:away-silent-mac]")
+    func silentMacOpensTheSignIn() async throws {
+        let phone = try await SessionPhone.start(reconnects: true)
+        let store = phone.store
+        await store.checkMacs()
+        #expect(store.isHere(phone.studio))
+        store.firstScreen.facts[phone.studio.publicKeyHex] = nil
+        store.noteAnswer(.missed(.noAnswer), of: phone.studio.publicKeyHex, isOld: false)
+        #expect(store.macState(of: phone.studio).isOutOfTouch && store.isHere(phone.studio))
+
+        store.openTailnetSignIn(.signIn(mac: phone.studio.publicKeyHex))
+        #expect(store.tailnetSignInSheet == .signIn(mac: phone.studio.publicKeyHex))
+        #expect(store.pendingConnectAttempt == nil && phone.shelf.last == nil)
+        await phone.stop()
+    }
 }

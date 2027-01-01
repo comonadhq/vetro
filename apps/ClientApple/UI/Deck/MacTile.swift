@@ -13,7 +13,7 @@ enum MacTile: CaseIterable {
             switch self {
             case .send: "Send to Mac"
             case .power: "Power"
-            case .controls: "Control"
+            case .controls: LocalizedStringResource("macTile.group.control", defaultValue: "Control")
             case .more: "More"
             }
         }

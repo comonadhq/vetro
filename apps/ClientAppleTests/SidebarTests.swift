@@ -36,6 +36,20 @@ struct SidebarTests {
         #expect(store.firstScreen.chosenMac == nil)
     }
 
+    @Test("A Mac in Help shows on the page behind, and opens no second page [control:ipad-help-mac]")
+    func helpShowsTheMacOnItsPage() async throws {
+        let phone = try await SessionPhone.start()
+        let store = phone.store
+        store.open(.macDetails(phone.laptop))
+        #expect(store.openPage == .macDetails(phone.laptop))
+        store.openPage = nil
+
+        store.firstScreen.hasSidebar = true
+        store.open(.macDetails(phone.studio))
+        #expect(store.openPage == nil)
+        #expect(store.shownMac?.hostName == "Studio Mac")
+    }
+
     @Test("A connection selects its Mac, and its problem stays with it [control:ipad-problem-place]")
     func problemStaysWithItsMac() async throws {
         let phone = try await SessionPhone.start()
@@ -104,7 +118,7 @@ struct SidebarTests {
         #expect(!store.hasNoticeOnAnotherPage(phone.laptop))
         store.cancelFailover()
 
-        store.lastErrorMessage = "This device could not remove the Mac. Unlock this device, then try again."
+        store.lastErrorMessage = "This device couldn’t remove the Mac. Unlock this device, then try again."
         #expect(store.notices(onPageOf: phone.studio) == [.problem])
         #expect(store.notices(onPageOf: phone.laptop) == [.problem])
     }

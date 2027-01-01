@@ -79,7 +79,7 @@ This document gives the first screen on an iPad and an open iPhone Duo (`#262`).
 
 | Criterion | Control | Test file |
 |---|---|---|
-| PAD-1 | `ipad-shown-mac`, `ipad-problem-place`, `ipad-group`, `ipad-icon`, `ipad-widget-mac`, `ipad-list-left`, `ipad-list-fold` | `apps/ClientAppleTests/SidebarTests.swift` |
+| PAD-1 | `ipad-shown-mac`, `ipad-help-mac`, `ipad-problem-place`, `ipad-group`, `ipad-icon`, `ipad-widget-mac`, `ipad-list-left`, `ipad-list-fold` | `apps/ClientAppleTests/SidebarTests.swift` |
 | PAD-1 | `ipad-selected-row` | `apps/ClientAppleUITests/SidebarUITests.swift` |
 | PAD-2 | `ipad-narrow-window` | `apps/ClientAppleTests/SidebarTests.swift` |
 | PAD-3 | `ipad-return-rule` | `apps/ClientAppleTests/SidebarTests.swift` |

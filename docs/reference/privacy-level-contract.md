@@ -34,7 +34,7 @@ A higher level needs no check until App Lock goes on. A lower level always needs
 - The clock runs on while the device sleeps.
 - A lock hides each page and the picture of the Mac, stops a connection that starts and ends each open check. A lock on the return closes the pages with no animation before the cover goes.
 - After the unlock, some pages open again: Settings, Gestures and Mac Details at their place, Enter Details with its values, and the Tailscale sheet. `LeftPages` holds the place in memory only (`apps/ClientApple/State/WorkspacePage.swift`).
-- The scanner does not open again, so no camera starts by itself. A pairing that ran at the lock ends, and only a tap starts a new one.
+- The scanner and the page Use as Microphone do not open again, so no camera and no microphone starts by itself. A pairing that ran at the lock ends, and only a tap starts a new one.
 - Cloudflare Sign-In keeps the Client ID and not the Secret. The Tailscale sheet starts a new sign-in, because no node runs in the background.
 - A page that the person closed, and a page that a widget or a link closed, does not open again. Each other page stays closed after a lock, but Send Photos and Free Up Space open again too.
 - A match that comes while Vetro is not active is valid for 60 seconds.
@@ -83,7 +83,7 @@ A question that ends while Vetro is not active gets the cover in 1 second, and t
 - Given one lock, then at most one check starts by itself, and one more after an interruption by iOS [criterion:PRIV-LOCK-3].
 - Given a missed check on Private, then the passcode of the device opens Vetro, and the next action on the Mac still needs a match. Given Strict, then no passcode opens it [criterion:PRIV-LOCK-4].
 - Given an open page at a lock, then no part of it shows behind the lock. After the unlock, the page is there again with its place and its typed text. It pairs nothing and keeps no Secret [criterion:PRIV-LOCK-5].
-- Given a lost connection, then the last screen stays only as the cells of the level. The background, App Lock and each end delete it [criterion:PRIV-HELD-1].
+- Given a lost connection, then the last screen stays only as the cells of the level. The background, App Lock, a new level and each end delete it [criterion:PRIV-HELD-1].
 - Given a search for App Lock, then Customize opens and stays open [criterion:PRIV-PAGE-1].
 
 ## Tests
@@ -102,6 +102,7 @@ A question that ends while Vetro is not active gets the cover in 1 second, and t
 | PRIV-LOCK-5 | `client-pair-lock-typed`, `client-pair-draft-ends`, `tailnet-lock-returns` | `apps/ClientAppleTests/PagesOverLockTests.swift` |
 | PRIV-LOCK-5 | `cloudflare-lock-keeps-id` | `apps/ClientAppleTests/ClientCloudflareSettingsTests.swift` |
 | PRIV-HELD-1 | `held-picture-cells`, `held-picture-plain`, `held-picture-background`, `held-place-locked`, `held-arrival` | `apps/ClientAppleTests/HeldMacTests.swift` |
+| PRIV-HELD-1 | `held-picture-level` | `apps/ClientAppleTests/ReturnToTheMacTests.swift` |
 | PRIV-PAGE-1 | `privacy-customize-open` | `apps/ClientAppleTests/PrivacyCoverTests.swift` |
 
 ## Formal model

@@ -44,6 +44,9 @@ extension WorkspaceStore {
         else {
             return false
         }
+        if next.cover != present.cover {
+            forgetHeldPicture()
+        }
         privacy.cover = next.cover
         productivityConfig.toolbarDefaults?.set(next.cover.rawValue, forKey: PrivacyRuntime.coverKey)
         setMacActionBiometricPolicy(next.actions)

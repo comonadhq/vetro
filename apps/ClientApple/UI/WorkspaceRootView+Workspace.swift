@@ -321,6 +321,12 @@ extension WorkspaceRootView {
                 )
                 .statusBarHidden(places.layout.pose == .full)
             }
+            .closingSheet(isPresented: Binding(
+                get: { store.gamepad.isSheetPresented },
+                set: { store.setGamepadSheet(isPresented: $0) }
+            )) {
+                GamepadSheetView(store: store)
+            }
     }
 
     private var displayChoices: DisplayShortcuts? {

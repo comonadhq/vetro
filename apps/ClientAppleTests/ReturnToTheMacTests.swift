@@ -1,0 +1,126 @@
+import CoreGraphics
+import CoreProtocol
+import Foundation
+import NetworkAdapters
+import SwiftUI
+import Testing
+import UIKit
+@testable import VetroClient
+
+@MainActor
+@Suite("The way back to a Mac", .timeLimit(.minutes(1)))
+struct ReturnToTheMacTests {
+    private static let split = ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
+    private static let noNetwork = NetworkPathSnapshot(isSatisfied: false, kind: .unsatisfied)
+    private static let wifi = NetworkPathSnapshot(isSatisfied: true, kind: .wifi)
+
+    @Test("A Mac that waited for the network opens with its own view, zoom and keys [control:return-own-setup]")
+    func waitingMacBringsItsOwnSetup() async throws {
+        let phone = try await SessionPhone.start(reconnects: true)
+        let store = phone.store
+        let setup = ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
+        ScreenSetupPreference.save(setup, hostKey: phone.laptop.publicKeyHex, to: phone.defaults)
+        store.openMac(phone.studio)
+        try await phone.wait("the first Mac") { store.isInSession(with: phone.studio) }
+        store.applyScreenSetup(Self.split)
+        store.saveScreenSetup()
+        store.cursorState.setZoomScale(3)
+        let own = OwnShortcut(name: "Jump", keyStroke: ShortcutKeyStroke(scancode: 0x7E, modifiers: [.command]))
+        store.saveOwnShortcut(own, replacing: nil, in: .otherApps)
+        await store.disconnect(reason: "test")
+
+        store.lastNetworkPathSnapshot = Self.noNetwork
+        store.productivity.returnMac = phone.studio
+        store.beginAutomaticFailover(for: phone.laptop)
+        #expect(store.failoverStatus.isWaitingForNetwork)
+        await store.handleNetworkPathChange(Self.wifi)
+        try await phone.wait("the second Mac") { store.isInSession(with: phone.laptop) }
+
+        #expect(store.screenSetup == setup)
+        #expect(store.cursorState.zoomScale == 1)
+        #expect(store.shownShortcutKeys.first != .own(own))
+        #expect(store.productivity.returnMac == nil)
+        await phone.stop()
+    }
+
+    @Test("A drop while the Mac makes its display gives back Split and the keyboard [control:return-fit-view]")
+    func dropDuringFitGivesBackTheView() async throws {
+        let phone = try await SessionPhone.start(reconnects: true)
+        let store = phone.store
+        store.openMac(phone.studio)
+        try await phone.wait("the Session") { store.connectionState.isConnected }
+        store.applyScreenSetup(Self.split)
+        store.saveScreenSetup()
+        store.displayFitChanged(to: DisplayFit(region: CGSize(width: 402, height: 301), isPad: false))
+        let transport = try #require(phone.shelf.last)
+        await transport.answerWindows([11])
+        store.startFit(isPad: false)
+        try await phone.wait("the whole picture") { store.screenSetup.view == .full }
+
+        await transport.simulateDrop()
+        try await phone.wait("the next Session") { phone.shelf.count == 2 && store.connectionState.isConnected }
+        #expect(store.screenSetup == Self.split)
+        #expect(ScreenSetupPreference.load(hostKey: phone.studio.publicKeyHex, from: phone.defaults) == Self.split)
+        await phone.stop()
+    }
+
+    @Test("A short drop keeps the gamepad and lets go of each part [control:return-gamepad]")
+    func shortDropKeepsTheGamepad() async throws {
+        let phone = try await SessionPhone.start(reconnects: true)
+        let store = phone.store
+        store.openMac(phone.studio)
+        try await phone.wait("the Session") { store.connectionState.isConnected }
+        store.setGamepad(isOn: true)
+        store.useGamepad { $0.controller = GamepadState(rightTrigger: 255) }
+        #expect(!store.productivity.gamepadLook.pressed.isEmpty)
+
+        await phone.shelf.last?.simulateDrop()
+        try await phone.wait("the next Session") { phone.shelf.count == 2 && store.connectionState.isConnected }
+        #expect(store.screenSetup.hasGamepad && store.showsGamepadControls)
+        #expect(store.productivity.gamepadLook.pressed.isEmpty)
+
+        await store.disconnect(reason: "user disconnected")
+        #expect(!store.screenSetup.hasGamepad)
+        store.openMac(phone.studio)
+        try await phone.wait("a new Session") { store.connectionState.isConnected }
+        #expect(!store.screenSetup.hasGamepad)
+        await phone.stop()
+    }
+
+    @Test("A new privacy level deletes the held picture and keeps the place [control:held-picture-level]")
+    func newLevelDeletesTheHeldPicture() async throws {
+        let harness = try await SessionEndHarness.make(closeGate: FailoverStepGate())
+        let store = harness.store
+        store.privacy.cover = .soft
+        try await withPrivacyWindow { _ in
+            try await Task.sleep(for: .milliseconds(100))
+            store.holdPlace(of: harness.host, reconnects: true)
+            try #require(store.heldPlace?.frost != nil)
+            var next = store.privacyChoice
+            next.cover = .plain
+            #expect(await store.setPrivacy(next))
+            #expect(store.heldPlace != nil && store.heldPlace?.frost == nil)
+        }
+    }
+
+    @Test("Gamepad Settings opens also while the Mac takes no input [control:client-gamepad-sheet-block]")
+    func gamepadSettingsOpenDuringABlock() async throws {
+        let phone = try await makeDisplayFocusClientFixture()
+        let store = phone.store
+        store.setGamepad(isOn: true)
+        store.handleIncomingInputBlock(.screenLocked)
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            let root = UIHostingController(rootView: WorkspaceRootView(store: store, observesHardwareInput: false))
+            window.rootViewController = root
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(300))
+            store.setGamepadSheet(isPresented: true)
+            try await waitForClientCondition(timeout: .seconds(8), label: "the settings") {
+                root.presentedViewController != nil
+            }
+            store.setGamepadSheet(isPresented: false)
+        }
+        await store.disconnect(reason: "test complete")
+    }
+}

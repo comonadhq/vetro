@@ -29,6 +29,7 @@ struct HeldPlace: Equatable {
     let macName: String
     let publicKeyHex: String
     let ways: [MacWay]
+    var hasGamepad = false
     var startedAt = ContinuousClock.now
     var frost: PrivacyFrost?
 
@@ -70,6 +71,7 @@ extension WorkspaceStore {
             macName: mac.hostName,
             publicKeyHex: mac.publicKeyHex,
             ways: waysToTry(mac),
+            hasGamepad: screenSetup.hasGamepad,
             frost: faceIDLockController.sceneState == .background
                 ? nil : privacyCoverCoordinator.frostOfTheScreen(cells: coverCells, picture: videoRenderer.displayLayer)
         )
@@ -85,6 +87,13 @@ extension WorkspaceStore {
 
     func forgetHeldPicture() {
         heldPlace?.frost = nil
+    }
+
+    func returnGamepadOfThePlace() {
+        if let heldPlace, heldPlace.hasGamepad, heldPlace.publicKeyHex == activeConnectedHostPublicKeyHex,
+           isGamepadKnown {
+            setGamepad(isOn: true)
+        }
     }
 
     func settlePlace() {

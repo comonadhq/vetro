@@ -8,7 +8,11 @@ extension WorkspaceStore {
 
 extension WorkspaceRootView {
     func endSession() {
-        Task { await store.disconnect(reason: "user disconnected") }
+        if let sample = store.sampleReceiver {
+            sample.end()
+        } else {
+            Task { await store.disconnect(reason: "user disconnected") }
+        }
     }
 
     func macLine(of hostName: String) -> String {

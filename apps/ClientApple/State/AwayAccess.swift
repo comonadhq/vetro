@@ -204,7 +204,7 @@ extension WorkspaceStore {
     }
 
     func needsSessionForSignIn(to mac: PairedHostRecord) -> Bool {
-        isHere(mac) && planAccess == .open && !connectionState.isConnected
+        isHere(mac) && !macState(of: mac).isOutOfTouch && planAccess == .open && !connectionState.isConnected
     }
 
     func connectThisDevice(to mac: PairedHostRecord) {

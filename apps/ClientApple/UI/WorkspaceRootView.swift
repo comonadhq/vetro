@@ -431,6 +431,12 @@ private extension WorkspaceRootView {
         if store.leftPages.pairing == nil {
             store.pairingEntry = nil
         }
+        if store.openPage?.opensAgainAfterLock == false {
+            store.openPage = nil
+        }
+        if store.leftPages.macDetails?.opensAgainAfterLock == false {
+            store.leftPages.macDetails = nil
+        }
         dismissSheetsExceptPairing(keepsPlanPage: false, keepsCleanup: true, keepsPhotos: true, keepsPages: true)
     }
 }

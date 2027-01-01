@@ -109,6 +109,7 @@ extension WorkspaceStore {
         touchAndToolbar.waitingHint = nil
         if connectionState.isConnected {
             openPage = nil
+            endGamepad()
             startPracticeIfNeeded()
         }
     }

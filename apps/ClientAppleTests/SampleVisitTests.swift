@@ -185,6 +185,15 @@ struct SampleVisitTests {
         try await waitForClientCondition(label: "the end of the store") { store == nil }
     }
 
+    @Test("End Session in the sample goes back to the real first screen [control:sample-visit-end-session]")
+    func endSessionLeavesTheSample() async throws {
+        let (live, visit) = try await Self.open()
+        WorkspaceRootView(store: visit.store, observesHardwareInput: false).endSession()
+        try await waitForClientCondition(label: "the first screen") { live.firstScreen.sample == nil }
+        #expect(live.firstScreen.hasTriedSample)
+        #expect(live.connectionState == .disconnected && live.endedSession == nil)
+    }
+
     @Test("The sample cannot start a Session, and it opens only with no Mac [control:sample-visit-no-session]")
     func sampleStartsNoSession() async throws {
         let (live, visit) = try await Self.open()

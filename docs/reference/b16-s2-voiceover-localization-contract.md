@@ -55,6 +55,7 @@ It maps the `B16/S2` criteria for issue `#61` to automated controls.
 | CATALOG-1 | `client-string-catalog` | `apps/ClientAppleTests/StringCatalogTests.swift` | "Bundle declares en-GB development language and 9 CFBundleLocalizations" |
 | CATALOG-1 | `client-connection-check-typed-reasons` | `Tests/NetworkAdaptersTests/ConnectionCheckEngineLocalizationTests.swift` | "ConnectionCheckEngine emits typed reasons" |
 | CATALOG-1 | `client-route-and-revoke-copy` | `apps/ClientAppleTests/RouteDiagnosticCopyTests.swift` | "Each end of a Session has its own localized sentence" |
+| CATALOG-1 | `client-texts-own-language`, `mac-tile-group-name` | `apps/ClientAppleTests/StringLanguageTests.swift` | "No two languages of a text are exchanged" |
 | CATALOG-2 | `client-text-keys` | `scripts/check-client-texts.py` | "blind_spots" |
 | NUMBER-1 | `resource-number-language` | `apps/ClientAppleTests/NumberLanguageTests.swift` | "resourcesFollowTheLanguage" |
 | NUMBER-1 | `client-number-language` | `apps/ClientAppleTests/NumberLanguageTests.swift` | "zoomAndTimesFollowTheLanguage" |

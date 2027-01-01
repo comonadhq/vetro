@@ -1,6 +1,6 @@
 # The first day on real devices
 
-This list has each step of the plan `docs/plans/first-day-journey.md` that no simulator can prove. One person does it before the release. It needs an iPhone, an iPad, a Mac and about 90 minutes.
+This list has each step of the plan `docs/plans/first-day-journey.md` that no simulator can prove. One person does it before the release. It needs an iPhone, an iPad, a Mac and about 2 hours.
 
 Write the date, the versions and the result beside each step. A step that fails stops the release only when its row says so.
 
@@ -77,7 +77,44 @@ Write the date, the versions and the result beside each step. A step that fails 
 | F2 | Dictate into it. | iOS asks for the microphone, and the words go into the page. | yes |
 | F3 | Use it with VoiceOver, a hardware keyboard and an iPad. | Each control has a name, and each key arrives. | no |
 
+## G. The open Session
+
+| Step | Do | Correct result | Stops the release |
+|---|---|---|---|
+| G1 | Open a Session, leave Vetro for 20 seconds and return. | The held picture shows first. The live picture follows, and no End page comes. | yes |
+| G2 | Turn off the Wi-Fi of the iPhone for 10 seconds. | The Session continues by itself, and the picture never goes black. | yes |
+| G3 | Leave Vetro for an hour and return. | One line says that the picture is old, until the live one comes. | no |
+| G4 | Open Control Center and take a phone call while the Mac plays sound. | The sound returns after each of them. | no |
+| G5 | Use Fit on a real Mac. `docs/reference/b20-s2-device-display-contract.md` has the steps. | The windows fit, and they go back when the Session ends. | yes |
+| G6 | Ask the Mac for its password while a Session is open. | The panel of the phone says who must do the next step. | yes |
+| G7 | Put the palm on the screen of the iPad and draw with the Pencil. | No pill opens by accident. | no |
+| G8 | Turn on Private, open Details of a Mac and lock the iPhone. Unlock it. | The same page is open again after Face ID. | no |
+| G9 | Change to a second Mac while the network is off. Turn the network on. | Vetro waits and then connects. | no |
+| G10 | Add the Connect widget to the Home Screen and tap it. | The Mac opens. | no |
+
+## H. Settings and Ask in both apps
+
+| Step | Do | Correct result | Stops the release |
+|---|---|---|---|
+| H1 | Open Settings on the iPhone during a Session, and turn Ask off on the Mac. | The row of Ask says what changed, with no new Session. | no |
+| H2 | Find Unlock With iPhone on the Mac, turn it on and unlock the Mac from the phone. | The switch is in Settings, Approvals. The Mac unlocks. | yes |
+| H3 | In Settings, Voice, choose to hold the key. Then hold the shortcut and speak. | Ask listens while the finger holds the key. | no |
+| H4 | Open each page of Settings in both apps with VoiceOver. | Each control has a name and a correct place in the order. | no |
+
 ## Before the store
 
 - The four Mac tests for the keyboard focus need an open screen. Run `DesktopReturnTests` and `DesktopAskWindowFocusTests` while nobody uses the Mac.
 - Film the video for App Review with a second camera and the final build. `docs/reference/app-review-notes.md` has the order.
+
+## The iPhone as the microphone of the Mac
+
+Version 1.0 does not contain this part. The owner can try it in a build of their own, with `VETRO_PARTS=VETRO_WORD_LINE`. It takes about 30 minutes, and no step stops the release.
+
+| Step | Do | Correct result |
+|---|---|---|
+| M1 | Open Details of a Mac on the iPhone and tap Use as Microphone. Speak. | The words arrive in Ask on the Mac. The picture of the Mac stays closed. |
+| M2 | Say a request that changes something. | Each step waits for a hand on the Mac, also with Destructive steps only. |
+| M3 | Put the phone on the table for 10 minutes and speak from time to time. | The words still arrive. The iPhone stays cool. |
+| M4 | Take a phone call, then connect headphones. | The phone says what happened and gives one button. |
+| M5 | Leave the Wi-Fi and use Tailscale on mobile data. | The words still arrive. |
+| M6 | Do M1 with VoiceOver. | The phone does not hear its own voice. |

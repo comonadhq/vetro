@@ -25,6 +25,8 @@
         case shortcutEditor
         case tabletop
         case surfaceNotice
+        case fileDrop
+        case sleep
         case blocked
         case locked
         case lockedReady
@@ -72,7 +74,8 @@
 
         fileprivate var setup: ScreenSetup {
             switch self {
-            case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .locked, .fan, .macPanel,
+            case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .fileDrop, .sleep,
+                 .blocked, .locked, .fan, .macPanel,
                  .macPanelViewOnly, .commands, .commandsStart, .commandsAskOff, .shortcutEditor, .practice,
                  .macPanelBlackScreens, .macPanelSimulator, .macCare, .macPrompt, .held, .heldLong, .heldOffline,
                  .heldPlain, .lockedReady, .lockedMissed, .viewOnly, .stopped, .noScreen, .fanBlocked, .password:
@@ -339,11 +342,7 @@
                 store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
             }
             showCommands(for: fixture, flags: flags, in: store)
-            if fixture == .surfaceNotice {
-                store.displayFocusState.surfaceNoticeBanner = """
-                Vetro does not know what the Mac shows. Choose a display in Windows.
-                """
-            }
+            fixture.showNotice(of: host, in: store)
             return store
         }
 

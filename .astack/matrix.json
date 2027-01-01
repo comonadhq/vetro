@@ -780,7 +780,9 @@
     "apps/ClientAppleTests/FitStateTests.swift",
     "apps/ClientAppleTests/ClientFitTests.swift",
     "apps/ClientAppleTests/FitOfferTests.swift",
-    "apps/ClientAppleUITests/FitUITests.swift"
+    "apps/ClientAppleUITests/FitUITests.swift",
+    "apps/ClientAppleTests/ReturnToTheMacTests.swift",
+    "apps/ClientAppleTests/StringLanguageTests.swift"
   ],
   "links": [
     {
@@ -2252,7 +2254,9 @@
       "controls": [
         "client-string-catalog",
         "client-connection-check-typed-reasons",
-        "client-route-and-revoke-copy"
+        "client-route-and-revoke-copy",
+        "client-texts-own-language",
+        "mac-tile-group-name"
       ]
     },
     {
@@ -3344,7 +3348,8 @@
         "practice-last-card",
         "practice-again",
         "practice-again-row",
-        "practice-again-tile"
+        "practice-again-tile",
+        "practice-again-gamepad"
       ]
     },
     {
@@ -6001,7 +6006,8 @@
         "ipad-widget-mac",
         "ipad-selected-row",
         "ipad-list-left",
-        "ipad-list-fold"
+        "ipad-list-fold",
+        "ipad-help-mac"
       ]
     },
     {
@@ -6306,7 +6312,8 @@
         "client-gamepad-again",
         "client-gamepad-sheet",
         "gamepad-page-returns",
-        "client-gamepad-speed-card"
+        "client-gamepad-speed-card",
+        "client-gamepad-sheet-block"
       ]
     },
     {
@@ -7530,7 +7537,8 @@
         "tailnet-sheet-page",
         "tailnet-sheet-asks",
         "no-tailnet-word",
-        "away-device-card"
+        "away-device-card",
+        "away-silent-mac"
       ]
     },
     {
@@ -7566,7 +7574,8 @@
       "controls": [
         "sample-visit-end",
         "sample-visit-no-session",
-        "sample-page-ends-it"
+        "sample-page-ends-it",
+        "sample-visit-end-session"
       ]
     },
     {
@@ -7860,7 +7869,8 @@
         "lend-speech",
         "lend-texts",
         "lend-row",
-        "lend-tailscale"
+        "lend-tailscale",
+        "lend-after-lock"
       ]
     },
     {
@@ -7873,7 +7883,9 @@
         "phone-hand-late",
         "phone-no-keys",
         "phone-hand-edit",
-        "phone-hand-promise"
+        "phone-hand-promise",
+        "phone-hand-front",
+        "phone-hand-correct"
       ]
     },
     {
@@ -7910,7 +7922,10 @@
         "held-largest-text",
         "reconnect-no-countdown",
         "held-voiceover",
-        "held-show-macs"
+        "held-show-macs",
+        "return-own-setup",
+        "return-fit-view",
+        "return-gamepad"
       ]
     },
     {
@@ -7928,7 +7943,8 @@
         "held-picture-plain",
         "held-picture-background",
         "held-place-locked",
-        "held-arrival"
+        "held-arrival",
+        "held-picture-level"
       ]
     },
     {

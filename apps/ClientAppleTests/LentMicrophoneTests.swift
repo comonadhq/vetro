@@ -4,6 +4,7 @@ import NetworkAdapters
 import SwiftUI
 import Testing
 import TransportCore
+import UIKit
 @testable import VetroClient
 
 private struct PageRow {
@@ -90,6 +91,34 @@ struct LentMicrophoneTests {
         ])
         phone.microphone.stop()
         try await phone.waitForTheEnd()
+    }
+
+    @Test("After App Lock, the page stays closed and no microphone opens by itself [control:lend-after-lock]")
+    func lockEndsThePage() async throws {
+        let phone = try await LendingPhone.start()
+        let store = phone.store
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            let root = UIHostingController(rootView: WorkspaceRootView(store: store, observesHardwareInput: false))
+            window.rootViewController = root
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+            store.openPage = .macDetailsPage(phone.phone.studio, .microphone)
+            try phone.line.show(.listening)
+            try await phone.wait(for: .listening(.listening))
+            #expect(store.faceIDLockController.enableLock())
+            await store.handleScenePhaseChange(.background)
+            try await waitForClientCondition(timeout: .seconds(8), label: "no page behind the lock") {
+                root.presentedViewController == nil
+            }
+            await store.handleScenePhaseChange(.active)
+            try await waitForClientCondition(label: "the unlock") {
+                if store.faceIDLockController.isLocked { await store.unlockWithFaceID() } else { true }
+            }
+            try await Task.sleep(for: .milliseconds(800))
+            #expect(store.openPage == nil && root.presentedViewController == nil)
+            #expect(phone.line.log.count { $0 == "dial" } == 1)
+            #expect(phone.ear.opened.count == 1)
+        }
     }
 
     enum Ending: CaseIterable {
@@ -206,7 +235,7 @@ struct LentMicrophoneTests {
     @Test("Each state has its sentence and one button [control:lend-texts]")
     func pageTexts() {
         let rows: [PageRow] = [
-            PageRow(.dialing, "Connecting to Studio Mac...", .cancel),
+            PageRow(.dialing, "Connecting to Studio Mac…", .cancel),
             PageRow(.askIsOff, "Ask Vetro is off. Click Turn On and Talk on Studio Mac.", .cancel),
             PageRow(.listening(.listening), "Listening for Studio Mac.", .stop),
             PageRow(.listening(.working), "Studio Mac is working on it.", .stop),

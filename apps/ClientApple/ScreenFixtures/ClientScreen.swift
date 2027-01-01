@@ -35,6 +35,8 @@
         case workspaceConnectingSlow = "workspace-connecting-slow"
         case workspaceTabletop = "workspace-tabletop"
         case surfaceNotice = "surface-notice"
+        case workspaceFileDrop = "workspace-file-drop"
+        case workspaceSleep = "workspace-sleep"
         case workspaceBlocked = "workspace-blocked"
         case workspaceLocked = "workspace-locked"
         case workspaceLockedReady = "workspace-locked-ready"

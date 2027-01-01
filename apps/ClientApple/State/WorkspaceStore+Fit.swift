@@ -125,7 +125,7 @@ extension WorkspaceStore {
         keyboardFollow.follow.personChangedKeyboard(isShown: isKeyboardShown)
     }
 
-    private func restoreView(of plan: FitPlan) {
+    func restoreView(of plan: FitPlan) {
         guard let earlier = plan.earlierSetup else {
             return
         }

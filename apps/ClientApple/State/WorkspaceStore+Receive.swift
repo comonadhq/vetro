@@ -242,11 +242,7 @@ extension WorkspaceStore {
             }
         }
         clearInFlightSurfaceLaunchToken(ifMatching: token)
-        productivity.returnMac = nil
-        if let hostKey = activeConnectedHostPublicKeyHex {
-            firstScreen.refusals.remove(hostKey)
-        }
-        forgetSavedFileOfAnotherMac()
+        leaveEarlierMac()
         connectionState = .connected(
             hostName: welcome.hostName.isEmpty ? fallbackHostName : welcome.hostName,
             displays: welcome.displays,
@@ -261,11 +257,7 @@ extension WorkspaceStore {
             cancelDictationSynchronously(reason: .viewOnly)
             await releaseHeldInputsWithoutPause()
         }
-        startScreen()
-        loadShortcutKeys()
-        loadDeviceDisplayChoice()
-        startPracticeIfNeeded()
-        nameTrackpadIfNew()
+        loadSetupOfTheMac()
         await sendInitialProductivityStateOnWelcome()
         await migrateLegacyBiometricBindingIfNeeded()
         await openWantedPlace(token: token)
@@ -273,6 +265,26 @@ extension WorkspaceStore {
         await askForOneResourceSample()
         await openRequestedCleanup()
         await requestMacIcon(token: token)
+    }
+
+    func leaveEarlierMac() {
+        productivity.returnMac = nil
+        if let hostKey = activeConnectedHostPublicKeyHex {
+            firstScreen.refusals.remove(hostKey)
+        }
+        forgetSavedFileOfAnotherMac()
+    }
+
+    func loadSetupOfTheMac(keepsView: Bool = false) {
+        guard !keepsView else {
+            loadDeviceDisplayChoice()
+            return
+        }
+        startScreen()
+        loadShortcutKeys()
+        loadDeviceDisplayChoice()
+        startPracticeIfNeeded()
+        nameTrackpadIfNew()
     }
 
     private func validateWelcomeActivation(token: UUID) async -> Bool {

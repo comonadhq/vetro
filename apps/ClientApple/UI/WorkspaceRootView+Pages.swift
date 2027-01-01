@@ -58,22 +58,27 @@ extension WorkspaceRootView {
             return
         }
         pendingSheet = nil
+        store.open(next)
+    }
+}
+
+extension WorkspaceStore {
+    func open(_ next: PendingRootSheet) {
         switch next {
         case let .connect(host):
             Task {
-                guard !store.faceIDLockController.shouldBlockVideoFrames else {
-                    return
+                if !faceIDLockController.shouldBlockVideoFrames {
+                    openMac(host)
                 }
-                store.openMac(host)
             }
         case .planPage:
-            store.openPlanPageAfterSettings()
+            openPlanPageAfterSettings()
         case let .tailnetSignIn(sheet):
-            store.openTailnetSignIn(sheet)
+            openTailnetSignIn(sheet)
         case let .macDetails(host):
-            store.openPage = .macDetails(host)
+            showMac(host)
         case .endOfSample:
-            store.sampleReceiver?.end()
+            sampleReceiver?.end()
         }
     }
 }

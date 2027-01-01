@@ -100,4 +100,23 @@
             )
         }
     }
+
+    @MainActor
+    extension WorkspaceFixture {
+        func showNotice(of host: PairedHostRecord, in store: WorkspaceStore) {
+            switch self {
+            case .fileDrop:
+                store.productivity.fileTransferMac = host
+                store.productivity.fileTransferProgress = .saved(fileName: "Field Notes.pdf")
+            case .sleep:
+                store.productivity.isSleepConfirmationPresented = true
+            case .surfaceNotice:
+                store.displayFocusState.surfaceNoticeBanner = """
+                Vetro does not know what the Mac shows. Choose a display in Windows.
+                """
+            default:
+                break
+            }
+        }
+    }
 #endif

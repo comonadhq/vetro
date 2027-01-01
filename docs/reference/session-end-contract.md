@@ -36,7 +36,7 @@ This contract gives the facts of issue #238. The Client names the reason when th
 - After all tries fail, the card says that Vetro tries again when the network changes. This happens only while the card is on the screen. The close button, another message and the background end it. A lost network leaves the card on the screen. When all tries fail or the Mac refuses while Vetro is not active, the Mac does not count as left open (`docs/reference/b20-s12-start-contract.md`).
 - Each card has a close button. This is also true for the card of a problem that belongs to no Mac.
 - During a reconnection, the last screen of the Session stays as a blur (`docs/reference/privacy-level-contract.md`). One card names the ways that Vetro tries. After 10 seconds, it says that Vetro still looks and that the windows on the Mac stay open. Show My Macs opens the list, and the tries go on.
-- When the reconnection ends in a Session, the tools, the zoom and the view are the same as before. When all tries fail, the list shows with the card of the end.
+- When the reconnection ends in a Session, the tools, the zoom and the view are the same as before. The gamepad stays too, with no part pressed. A Mac that the person chose during the wait opens with its own view, zoom and shortcut keys. When all tries fail, the list shows with the card of the end.
 - On the list, a reconnection has a card with Cancel. Only Diagnostics shows the count of the tries. When this device has no network, each card says so. Each row then shows only "No Network", and VoiceOver reads the full sentence. The Client connects again when the network returns. From then on, no row says that the network is missing.
 - When this device has no network, a tap on a Mac tries it one time. After the failure, the same wait starts with the same card. Vetro connects when the network returns.
 - When the connection stops after the person asked for the sleep, the Client says that the Mac went to sleep. A quick Sleep from a widget or from Siri that ends a reconnection gives the same card when the Mac confirms it. With no confirmation, the text says so. A confirmed Sleep also replaces an older card of that Mac, and the text of an older quick action to that Mac. In all other cases, only the row says Asleep. No notice of a quick action to that Mac replaces the card of the sleep.
@@ -102,6 +102,7 @@ This contract gives the facts of issue #238. The Client names the reason when th
 | END-CLIENT-2 | `confirmed-sleep-wins`, `confirmed-sleep-ends-text` | `apps/ClientAppleTests/QuickSleepMacStateTests.swift` |
 | END-PLACE-1 | `session-page-table`, `held-place-gap`, `held-place-offline`, `held-place-message`, `held-arrival`, `held-words`, `held-largest-text`, `reconnect-no-countdown` | `apps/ClientAppleTests/HeldMacTests.swift` |
 | END-PLACE-1 | `held-voiceover`, `held-show-macs` | `apps/ClientAppleUITests/HeldMacUITests.swift` |
+| END-PLACE-1 | `return-own-setup`, `return-fit-view`, `return-gamepad` | `apps/ClientAppleTests/ReturnToTheMacTests.swift` |
 | END-PLACE-2 | `held-place-ends`, `held-place-locked`, `held-picture-background` | `apps/ClientAppleTests/HeldMacTests.swift` |
 | END-CLIENT-3 | `client-end-network`, `client-end-offline` | `apps/ClientAppleTests/ClientSessionEndTests.swift` |
 | END-CLIENT-3 | `client-end-network-rows` | `apps/ClientAppleTests/ClientSessionEndEdgeTests.swift` |

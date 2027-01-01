@@ -27,7 +27,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D25.
 
 ## Practice Again
 
-- The first row of Gestures is Practice Again (`GestureGuideSheetView`). In a Session, the page closes and the practice starts at once. With no Session, the row gets a check mark, and the next Session starts the practice.
+- The first row of Gestures is Practice Again (`GestureGuideSheetView`). In a Session, the page closes, the gamepad goes away and the practice starts at once. With no Session, the row gets a check mark, and the next Session starts the practice.
 - Gestures opens from Settings and from a tile in This Mac.
 - The offer to use the Mac away from home waits until this practice ends.
 
@@ -81,7 +81,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D25.
 | PRACTICE-1 | `practice-bigger`, `practice-bigger-control` | `apps/ClientAppleTests/FirstPracticeTests+Again.swift` |
 | PRACTICE-2 | `practice-never-blocks-input`, `practice-touch-passes`, `practice-hidden-when-blocked` | `apps/ClientAppleTests/FirstPracticeTests.swift` |
 | PRACTICE-3 | `practice-ends-once`, `practice-skip`, `practice-last-card` | `apps/ClientAppleTests/FirstPracticeTests.swift` |
-| PRACTICE-3 | `practice-again`, `practice-again-row` | `apps/ClientAppleTests/FirstPracticeTests+Again.swift` |
+| PRACTICE-3 | `practice-again`, `practice-again-gamepad`, `practice-again-row` | `apps/ClientAppleTests/FirstPracticeTests+Again.swift` |
 | PRACTICE-3 | `practice-again-tile` | `apps/ClientAppleUITests/SessionMomentsUITests.swift` |
 | HINT-1 | `tool-hint-once`, `tool-hint-waits`, `tool-hint-sheet`, `practice-card-time` | `apps/ClientAppleTests/FirstPracticeTests.swift` |
 | HINT-1 | `mode-hint-once`, `mode-hint-practice` | `apps/ClientAppleTests/MacTileTests.swift` |
