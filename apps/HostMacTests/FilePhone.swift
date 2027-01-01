@@ -27,7 +27,7 @@ final class FilePhone {
         availableBytes: UInt64? = nil,
         isMacLocked: Bool = false,
         showsPicture: Bool = true,
-        clipboardPollInterval: Duration = .milliseconds(350),
+        clipboardClock: any Clock<Duration> = ContinuousClock(),
         waits: HostWaits = HostWaits()
     ) async throws {
         powerPort = UnlockTestPowerPort(initialLocked: isMacLocked)
@@ -57,7 +57,7 @@ final class FilePhone {
             tailnetSettings: makeIsolatedHostTailnetSettings(),
             productivityServices: HostProductivityServices(
                 pasteboard: pasteboard,
-                clipboardPollInterval: clipboardPollInterval
+                clipboardClock: clipboardClock
             ),
             powerServices: HostPowerServices(powerControlPort: powerPort, sleepObserver: InertSystemSleepObserver())
         )
