@@ -1353,7 +1353,8 @@
     {
       "criterion": "HOST-KEYCHAIN-1",
       "controls": [
-        "host-tests-no-system-keychain"
+        "host-tests-no-system-keychain",
+        "host-keychain-adapter"
       ]
     },
     {
@@ -2827,7 +2828,8 @@
     {
       "criterion": "SM-BLOCK-2",
       "controls": [
-        "host-input-block-watch"
+        "host-input-block-watch",
+        "host-input-block-end"
       ]
     },
     {
@@ -4880,7 +4882,8 @@
       "controls": [
         "large-file-window",
         "client-large-file-memory",
-        "large-file-memory"
+        "large-file-memory",
+        "host-file-parts-memory"
       ]
     },
     {
