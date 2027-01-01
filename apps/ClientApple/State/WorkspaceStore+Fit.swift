@@ -27,6 +27,9 @@ extension WorkspaceStore {
         guard canStartFit, !asksForTheDropFirst() else {
             return
         }
+        if firstScreen.wanted?.window != nil {
+            stopWaitingForPlace()
+        }
         advanceFit(.start(FitPlan(
             start: .person,
             earlierSetup: setupToLeave(isPad: isPad),

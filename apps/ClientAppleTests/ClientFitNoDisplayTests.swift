@@ -31,6 +31,25 @@ struct ClientFitNoDisplayTests {
         await phone.stop()
     }
 
+    @Test("The button ends the search for a window from the first screen [control:client-fit-window-lookup]")
+    func buttonEndsTheSearchForAWindow() async throws {
+        let phone = try await FitPhone.start(windows: [])
+        try await phone.loseEachDisplay()
+        let lookup = try await phone.lookForAWindow()
+
+        phone.store.makeTheOnlyDisplay()
+        try #require(phone.store.windows.listID != nil)
+        try await phone.wait { await phone.requests().count == 1 }
+        try await phone.transport.enqueueInbound(
+            .control(.windowList(requestID: lookup, catalogRevision: 9, windows: []))
+        )
+        try await phone.answerWithTheVetroDisplay(revision: 2)
+        try await phone.wait { phone.store.fitMessage != nil }
+        #expect(phone.store.firstScreen.wanted == nil && phone.notice == nil)
+        #expect(await phone.steps() == ["list", "display", "list"])
+        await phone.stop()
+    }
+
     @Test("The next Session brings the display with no tap and no window [control:client-fit-no-display-saved]")
     func savedDisplayComesWithNoWindow() async throws {
         let phone = try await FitPhone.start(saved: Self.on, windows: [])
@@ -67,5 +86,13 @@ private extension FitPhone {
             .control(.surfaceChanged(.unavailable(.noDisplays)))
         ])
         try await wait { store.unavailableSurfaceReason == .noDisplays }
+    }
+
+    func lookForAWindow() async throws -> UUID {
+        let window = try #require(SampleWindows.board([11], revision: 1).windows.first).window
+        let token = store.activeSessionToken
+        store.firstScreen.wanted = WantedPlace(connectToken: token, target: .window(RecentWindow(window)))
+        await store.openWantedPlace(token: token)
+        return try #require(store.displayFocusState.pendingWindowListRequestID)
     }
 }

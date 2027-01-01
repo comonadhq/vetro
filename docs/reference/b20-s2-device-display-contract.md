@@ -157,7 +157,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 | DISP-KEEP-1 | `client-fit-next-session`, `client-fit-next-session-empty`, `client-fit-next-session-refused`, `client-fit-return`, `client-fit-after-unlock` | `apps/ClientAppleTests/ClientFitTests.swift` |
 | DISP-KEEP-1 | `client-fit-no-display-saved` | `apps/ClientAppleTests/ClientFitNoDisplayTests.swift` |
 | DISP-KEEP-1 | `fit-steps-saved` | `apps/ClientAppleTests/FitStateTests.swift` |
-| DISP-FIT-1 | `client-fit-no-display`, `client-fit-no-display-older` | `apps/ClientAppleTests/ClientFitNoDisplayTests.swift` |
+| DISP-FIT-1 | `client-fit-no-display`, `client-fit-no-display-older`, `client-fit-window-lookup` | `apps/ClientAppleTests/ClientFitNoDisplayTests.swift` |
 | DISP-FIT-1 | `fit-steps`, `fit-total`, `fit-larger-display`, `fit-steps-no-display` | `apps/ClientAppleTests/FitStateTests.swift` |
 | DISP-FIT-1 | `client-fit-one-tap`, `client-fit-closed-page`, `client-fit-switch-off`, `client-fit-too-large` | `apps/ClientAppleTests/ClientFitTests.swift` |
 | DISP-FIT-1 | `fit-device-name` | `apps/ClientAppleTests/FitOfferTests.swift` |
