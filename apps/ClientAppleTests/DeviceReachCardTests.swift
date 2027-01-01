@@ -25,20 +25,39 @@ struct DeviceReachCardTests {
         let store = try await Self.storeWithAnExpiredSignIn()
         #expect(store.macToOfferAway == nil)
         for mac in store.pairedHosts {
-            let page = MacPageView(
-                store: store,
-                host: mac,
-                isTyping: false,
-                onOpen: { _ in },
-                onOpenTailnetSignIn: { _ in }
-            )
-            let words = try await recognizeRenderedLines(
-                in: page,
-                size: CGSize(width: 740, height: 1000),
-                style: .light
-            ).map(\.text).joined(separator: " ")
+            let words = try await Self.words(onPageOf: mac, in: store)
             #expect(words.contains("Use \(mac.hostName) from anywhere"), "\(words)")
         }
+    }
+
+    @Test("The end card of one Mac hides the card on its own page only [control:away-device-other-page]")
+    func endCardHidesTheCardOnItsPage() async throws {
+        let store = try await Self.storeWithAnExpiredSignIn()
+        let (ended, other) = try (#require(store.pairedHosts.first), #require(store.pairedHosts.last))
+        store.firstScreen.missedChecks[ended.publicKeyHex] = .next(after: nil, reason: .noAnswer, at: store.clock())
+        store.showSessionEnd(.networkFailed, of: ended)
+        #expect(store.hasTailscaleStepInEndCard)
+        let (endedWords, otherWords) = try await (
+            Self.words(onPageOf: ended, in: store),
+            Self.words(onPageOf: other, in: store)
+        )
+        #expect(!endedWords.contains("Use \(ended.hostName) from anywhere"), "\(endedWords)")
+        #expect(otherWords.contains("Use \(other.hostName) from anywhere"), "\(otherWords)")
+    }
+
+    private static func words(onPageOf mac: PairedHostRecord, in store: WorkspaceStore) async throws -> String {
+        let page = MacPageView(
+            store: store,
+            host: mac,
+            isTyping: false,
+            onOpen: { _ in },
+            onOpenTailnetSignIn: { _ in }
+        )
+        return try await recognizeRenderedLines(
+            in: page,
+            size: CGSize(width: 740, height: 1000),
+            style: .light
+        ).map(\.text).joined(separator: " ")
     }
 
     private static func storeWithAnExpiredSignIn() async throws -> WorkspaceStore {

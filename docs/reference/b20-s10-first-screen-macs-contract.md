@@ -121,7 +121,7 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 | MACS-10 | `away-reminder`, `away-offer`, `away-offer-cloudflare`, `away-vpn` | `apps/ClientAppleTests/AwayAccessTests.swift` |
 | MACS-11 | `away-step`, `away-in-session`, `away-connect`, `away-silent-mac` | `apps/ClientAppleTests/AwayAccessTests.swift` |
 | MACS-11 | `away-page`, `away-page-words`, `away-page-answer`, `away-details`, `tailnet-sheet-page`, `no-tailnet-word` | `apps/ClientAppleTests/AwayAccessTests+Pages.swift` |
-| MACS-11 | `away-device-card`, `away-device-page` | `apps/ClientAppleTests/DeviceReachCardTests.swift` |
+| MACS-11 | `away-device-card`, `away-device-page`, `away-device-other-page` | `apps/ClientAppleTests/DeviceReachCardTests.swift` |
 | MACS-11 | `tailnet-sheet-asks` | `apps/ClientAppleTests/SignInApprovalSenderTests.swift` |
 | MACS-8 | `mac-hardware-wire` | `Tests/CoreProtocolTests/WindowsProtocolTests.swift` |
 | MACS-8 | `host-hardware-icon` | `apps/HostMacTests/WindowIconTests.swift` |

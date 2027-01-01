@@ -95393,65 +95393,6 @@
         }
       }
     },
-    "One check is enough until you leave Vetro. Unlocking Vetro counts." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eine Prüfung reicht, bis du Vetro verlässt. Das Entsperren von Vetro zählt mit."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "One check is enough until you leave Vetro. Unlocking Vetro counts."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Basta una comprobación hasta que salgas de Vetro. Desbloquear Vetro cuenta."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une vérification suffit jusqu’à ce que vous quittiez Vetro. Le déverrouillage de Vetro compte."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Basta una verifica finché non esci da Vetro. Vale anche lo sblocco di Vetro."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vetroを離れるまで、確認は1回で済みます。Vetroのロック解除も1回に数えます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vetro를 나갈 때까지 한 번만 확인하면 됩니다. Vetro 잠금 해제도 포함됩니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uma verificação basta até você sair do Vetro. Desbloquear o Vetro conta."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "离开 Vetro 之前只需验证一次。解锁 Vetro 也算一次。"
-          }
-        }
-      }
-    },
     "Asks before each approval, password and unlock." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -96510,65 +96451,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“降低透明度”或“增强对比度”已打开，因此 Vetro 始终显示纯色页面。"
-          }
-        }
-      }
-    },
-    "One tap is enough. While Vetro is open, anybody can approve requests and fill your Mac password." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein Tipp genügt. Solange Vetro offen ist, kann jeder Anfragen genehmigen und dein Mac-Passwort ausfüllen."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "One tap is enough. While Vetro is open, anybody can approve requests and fill your Mac password."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Basta un toque. Mientras Vetro está abierto, cualquiera puede aprobar solicitudes y rellenar la contraseña de tu Mac."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un toucher suffit. Tant que Vetro est ouvert, n’importe qui peut approuver des demandes et saisir le mot de passe de votre Mac."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Basta un tocco. Finché Vetro è aperto, chiunque può approvare richieste e inserire la password del Mac."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1回のタップで済みます。Vetroを開いている間は、誰でもリクエストを承認し、Macのパスワードを入力できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "한 번 탭하면 됩니다. Vetro가 열려 있는 동안 누구나 요청을 승인하고 Mac 암호를 입력할 수 있습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Um toque basta. Enquanto o Vetro estiver aberto, qualquer pessoa pode aprovar pedidos e preencher a senha do seu Mac."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "轻点一次即可。Vetro 打开期间，任何人都能批准请求并填写 Mac 密码。"
           }
         }
       }
@@ -115521,6 +115403,124 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "购买获得批准后即会打开。"
+          }
+        }
+      }
+    },
+    "One check is enough until you leave Vetro. Unlocking it with Face ID or Touch ID counts, the passcode doesn’t." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Prüfung reicht, bis du Vetro verlässt. Das Entsperren mit Face ID oder Touch ID zählt mit, der Code nicht."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One check is enough until you leave Vetro. Unlocking it with Face ID or Touch ID counts, the passcode doesn’t."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basta una comprobación hasta que salgas de Vetro. Desbloquearlo con Face ID o Touch ID cuenta; con el código, no."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une vérification suffit jusqu’à ce que vous quittiez Vetro. Le déverrouillage avec Face ID ou Touch ID compte, pas le code."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basta una verifica finché non esci da Vetro. Vale anche lo sblocco con Face ID o Touch ID, ma non quello con il codice."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetroを離れるまで、確認は1回で済みます。Face IDまたはTouch IDでのロック解除も1回に数えますが、パスコードは数えません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro를 나갈 때까지 한 번만 확인하면 됩니다. Face ID 또는 Touch ID로 잠금을 해제한 것도 포함되지만, 암호는 포함되지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma verificação basta até você sair do Vetro. Desbloquear com Face ID ou Touch ID conta; com o código, não."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离开 Vetro 之前只需验证一次。用面容 ID 或触控 ID 解锁也算一次，用密码解锁不算。"
+          }
+        }
+      }
+    },
+    "One tap is enough. While Vetro is open, anybody can approve requests, fill your Mac password and unlock your Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Tipp genügt. Solange Vetro offen ist, kann jeder Anfragen genehmigen, dein Mac-Passwort ausfüllen und deinen Mac entsperren."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One tap is enough. While Vetro is open, anybody can approve requests, fill your Mac password and unlock your Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basta un toque. Mientras Vetro está abierto, cualquiera puede aprobar solicitudes, rellenar la contraseña de tu Mac y desbloquearlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un toucher suffit. Tant que Vetro est ouvert, n’importe qui peut approuver des demandes, saisir le mot de passe de votre Mac et déverrouiller votre Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basta un tocco. Finché Vetro è aperto, chiunque può approvare richieste, inserire la password del Mac e sbloccare il Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1回のタップで済みます。Vetroを開いている間は、誰でもリクエストの承認、Macのパスワードの入力、Macのロック解除ができます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "한 번 탭하면 됩니다. Vetro가 열려 있는 동안 누구나 요청을 승인하고, Mac 암호를 입력하고, Mac의 잠금을 해제할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um toque basta. Enquanto o Vetro estiver aberto, qualquer pessoa pode aprovar pedidos, preencher a senha do seu Mac e desbloquear o Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻点一次即可。Vetro 打开期间，任何人都能批准请求、填写 Mac 密码并解锁 Mac。"
           }
         }
       }

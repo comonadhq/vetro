@@ -790,7 +790,9 @@
     "apps/HostMacTests/HostScreenLateAnswerTests.swift",
     "apps/HostMacTests/HostTailnetRecoveryTests.swift",
     "apps/HostMacTests/HostApprovalHistoryTests.swift",
-    "scripts/dmg/verify-layout.sh"
+    "scripts/dmg/verify-layout.sh",
+    "apps/ClientAppleTests/ClientFitTapTests.swift",
+    "Tests/NetworkAdaptersTests/WordLineDialTests.swift"
   ],
   "links": [
     {
@@ -1990,7 +1992,8 @@
         "host-windows-arrange",
         "host-windows-again",
         "client-windows-half",
-        "windows-titles"
+        "windows-titles",
+        "client-windows-new-names"
       ]
     },
     {
@@ -2535,7 +2538,8 @@
         "biometric-unlock-protocol",
         "client-biometric-unlock",
         "client-localization-export",
-        "client-release-archive"
+        "client-release-archive",
+        "unlock-check-choice"
       ]
     },
     {
@@ -4745,7 +4749,8 @@
         "app-switcher-cover",
         "app-switcher-no-mac",
         "app-switcher-waiting-mac",
-        "app-switcher-pair-page"
+        "app-switcher-pair-page",
+        "app-switcher-chosen-cover"
       ]
     },
     {
@@ -4807,7 +4812,8 @@
       "criterion": "WINDOW-4",
       "controls": [
         "open-window-locked",
-        "open-window-phone-unlock"
+        "open-window-phone-unlock",
+        "open-window-lost-link"
       ]
     },
     {
@@ -4818,7 +4824,8 @@
         "open-window-other-request",
         "open-window-app-lock",
         "open-window-lock-display",
-        "open-function-one-page"
+        "open-function-one-page",
+        "open-window-real-end"
       ]
     },
     {
@@ -5585,7 +5592,9 @@
         "client-ask-off-next-mac",
         "client-ask-off-row",
         "client-ask-off-check",
-        "client-ask-off-plan"
+        "client-ask-off-plan",
+        "client-ask-wait",
+        "client-ask-older-mac"
       ]
     },
     {
@@ -7222,7 +7231,9 @@
     {
       "criterion": "PRIV-PAGE-1",
       "controls": [
-        "privacy-customize-open"
+        "privacy-customize-open",
+        "privacy-never-words",
+        "privacy-visit-words"
       ]
     },
     {
@@ -7487,7 +7498,8 @@
         "plan-opens-mac",
         "plan-wish-ends",
         "plan-mac-after-page",
-        "plan-renewed-mac"
+        "plan-renewed-mac",
+        "plan-keeps-way"
       ]
     },
     {
@@ -7495,7 +7507,8 @@
       "controls": [
         "plan-page-intro",
         "plan-page-paired",
-        "plan-page-pending"
+        "plan-page-pending",
+        "plan-page-silent"
       ]
     },
     {
@@ -7521,7 +7534,8 @@
         "client-network-return",
         "client-network-edited",
         "first-run-network-after-tap",
-        "client-cloudflare-edited"
+        "client-cloudflare-edited",
+        "client-network-left"
       ]
     },
     {
@@ -7573,7 +7587,9 @@
         "no-tailnet-word",
         "away-device-card",
         "away-silent-mac",
-        "away-page-answer"
+        "away-page-answer",
+        "away-device-page",
+        "away-device-other-page"
       ]
     },
     {
@@ -7850,7 +7866,8 @@
         "word-old-mac",
         "word-only-paired",
         "word-local-way",
-        "word-old-mac-tailscale"
+        "word-old-mac-tailscale",
+        "word-late-path"
       ]
     },
     {
@@ -7868,7 +7885,9 @@
         "word-phone-end",
         "word-foreign-frame",
         "word-two-finals",
-        "word-rest"
+        "word-rest",
+        "word-stop-partial",
+        "word-left-words"
       ]
     },
     {
@@ -7892,7 +7911,11 @@
         "phone-sleep",
         "word-closed-queue",
         "lend-tailscale-away",
-        "lend-plan-end"
+        "lend-plan-end",
+        "word-left-late",
+        "word-revoke-taken",
+        "lend-plan-stop",
+        "phone-removed"
       ]
     },
     {
@@ -8112,7 +8135,10 @@
         "client-fit-no-window",
         "client-fit-locked",
         "client-fit-other-display",
-        "client-fit-other-window"
+        "client-fit-other-window",
+        "fit-leave-view",
+        "client-fit-window-new-name",
+        "client-fit-window-no-list"
       ]
     },
     {
@@ -8135,7 +8161,9 @@
     {
       "criterion": "SITE-RELEASE-4",
       "controls": [
-        "site-phone-release"
+        "site-phone-release",
+        "site-sign-in-place",
+        "site-fit-window"
       ]
     },
     {

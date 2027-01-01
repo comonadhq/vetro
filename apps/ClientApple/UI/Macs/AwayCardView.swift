@@ -61,7 +61,7 @@ struct DeviceReachCard: View {
 
     var body: some View {
         if let host = store.macOfDeviceReach(onPageOf: page) {
-            if !store.hasTailscaleStepInEndCard {
+            if !(store.hasTailscaleStepInEndCard && store.notices(onPageOf: page).contains(.ended)) {
                 ReachHelpCard(
                     store: store,
                     reach: store.tailnetReach(for: host),
