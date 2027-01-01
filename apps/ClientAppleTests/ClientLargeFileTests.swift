@@ -8,18 +8,16 @@ import Testing
 
 @Suite("Client Large Files", .serialized, .timeLimit(.minutes(1)))
 struct ClientLargeFileTests {
-    @Test(
-        "A file of 2 GB goes in parts, and the memory stays flat [control:client-large-file-memory]",
-        .enabled(if: FullRun.isOn)
-    )
+    @Test("A large file goes in parts, and the memory stays flat [control:client-large-file-memory]")
     func memoryStaysFlat() async throws {
-        let file = try SparseFile(bytes: FileByteCount.maximum)
+        let bytes = FullRun.isOn ? FileByteCount.maximum : 256_000_000
+        let file = try SparseFile(bytes: bytes)
         defer { file.remove() }
         let mac = FileMac()
         let before = ProcessMemory.footprintBytes
         let last = await mac.receive(file.url)
         #expect(last == .saved(fileName: "holiday.mov"))
-        #expect(mac.receivedBytes == FileByteCount.maximum)
+        #expect(mac.receivedBytes == bytes)
         #expect(mac.largestPart == FileChunk.maxBytes)
         #expect(mac.largestFootprint < before + 64_000_000)
     }
@@ -52,6 +50,23 @@ struct ClientLargeFileTests {
         let shown = last.summaryText(macName: "Studio Mac").map { String(localized: $0) } ?? ""
         #expect(shown.contains(text), "\(shown)")
         #expect(mac.frameCount == 0)
+    }
+
+    @Test("A file of exactly the limit starts [control:client-file-exact-limit]", arguments: [
+        FileByteCount.maximum, FileByteCount.maximumWithoutLargeFiles
+    ])
+    func exactLimitStarts(bytes: UInt64) async throws {
+        let file = try SparseFile(bytes: bytes)
+        defer { file.remove() }
+        let startedBytes = Mutex<UInt64?>(nil)
+        let connection = Self.connection(maximumBytes: bytes, roundTrip: .milliseconds(50))
+        let last = await FileMac().receive(file.url, over: connection) { progress, sender in
+            if case let .sending(sending) = progress {
+                startedBytes.withLock { $0 = sending.totalBytes }
+                await sender.cancel(failure: .cancelledByClient, sendBulk: nil)
+            }
+        }
+        #expect(startedBytes.withLock(\.self) == bytes, "\(last)")
     }
 
     @Test("With too little space on the Mac, no part goes and the phone names the size [control:client-file-space]")

@@ -19,8 +19,7 @@ private struct AlwaysAuthenticatedBiometricPort: BiometricAuthPort {
 
 extension FaceIDLockTests {
     @Test(
-        "Privacy flush replaces and releases the display layer [control:client-privacy-flush-ios27]",
-        .enabled(if: FullRun.isOn)
+        "Privacy flush replaces and releases the display layer [control:client-privacy-flush-ios27]"
     )
     func privacyFlushReplacesAndReleasesDisplayLayerThenResumesOnUnlock() async throws {
         let sink = AVSampleBufferDisplaySink()

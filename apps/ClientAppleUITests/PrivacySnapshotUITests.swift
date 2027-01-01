@@ -11,12 +11,11 @@ final class PrivacySnapshotUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func testAppLockCoversTheAppSwitcherAndTheReturn() throws {
+    // [control:app-switcher-no-mac]
+    func testTheAppSwitcherShowsNoMacWithAppLockOnAndOff() throws {
         try requirePhone()
         let app = launchWithAPicture()
-        let card = try pictureInTheAppSwitcher(of: app)
-        XCTAssertEqual(countRedSentinelSamples(in: card), 0, "The app switcher shows the picture of the Mac")
-        XCTAssertFalse(try readsThePIN(in: card))
+        try checkTheAppSwitcherHidesTheMac(in: app, "App Lock is on")
 
         app.activate()
         let unlock = app.buttons["Unlock with Face ID"]
@@ -27,31 +26,23 @@ final class PrivacySnapshotUITests: XCTestCase {
             XCTAssertFalse(app.descendants(matching: .any)[control].exists, "\(control) shows behind App Lock")
         }
         unlock.tap()
-        XCTAssertTrue(app.otherElements["vetro.privacySnapshotSentinel"].appears())
+        waitForThePicture(in: app)
         for control in controls {
             XCTAssertTrue(app.descendants(matching: .any)[control].firstMatch.appears(), "no \(control)")
         }
-    }
 
-    // [control:app-switcher-no-mac]
-    func testTheAppSwitcherShowsNoMacWithAppLockOff() throws {
-        try requireFullRun()
-        try requirePhone()
-        let noMac = launchWithAPicture(["--vetro-ui-test-lock-disabled"])
-        let open = try pictureInTheAppSwitcher(of: noMac)
+        postNotice("lock-off")
+        let open = try pictureInTheAppSwitcher(of: app)
         XCTAssertGreaterThanOrEqual(countRedSentinelSamples(in: open), 8, "The test does not see a picture")
         XCTAssertTrue(try readsThePIN(in: open), "The test does not read a picture")
-        noMac.terminate()
-
-        let app = launchWithAPicture(["--vetro-ui-test-lock-disabled", "--vetro-ui-test-paired-mac"])
-        let card = try pictureInTheAppSwitcher(of: app)
-        XCTAssertEqual(countRedSentinelSamples(in: card), 0)
-        XCTAssertFalse(try readsThePIN(in: card))
-
         app.activate()
-        XCTAssertTrue(app.otherElements["vetro.privacySnapshotSentinel"].appears())
+        waitForThePicture(in: app)
+
+        postNotice("paired-mac")
+        try checkTheAppSwitcherHidesTheMac(in: app, "App Lock is off")
+        app.activate()
+        waitForThePicture(in: app)
         XCTAssertFalse(app.staticTexts["Vetro Locked"].exists)
-        XCTAssertTrue(holds { countRedSentinelSamples(in: XCUIScreen.main.screenshot().image) >= 8 })
     }
 
     // [control:client-applock-cold-launch-voiceover]
@@ -82,13 +73,23 @@ final class PrivacySnapshotUITests: XCTestCase {
         XCTAssertFalse(lockedTitle.exists)
     }
 
-    private func launchWithAPicture(_ arguments: [String] = []) -> XCUIApplication {
+    private func launchWithAPicture() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--vetro-ui-test-privacy-snapshot"] + arguments
+        app.launchArguments = ["--vetro-ui-test-privacy-snapshot"]
         app.launch()
+        waitForThePicture(in: app)
+        return app
+    }
+
+    private func waitForThePicture(in app: XCUIApplication) {
         XCTAssertTrue(app.otherElements["vetro.privacySnapshotSentinel"].appears())
         XCTAssertTrue(holds { countRedSentinelSamples(in: XCUIScreen.main.screenshot().image) >= 8 })
-        return app
+    }
+
+    private func checkTheAppSwitcherHidesTheMac(in app: XCUIApplication, _ state: String) throws {
+        let card = try pictureInTheAppSwitcher(of: app)
+        XCTAssertEqual(countRedSentinelSamples(in: card), 0, "The app switcher shows the picture of the Mac. \(state)")
+        XCTAssertFalse(try readsThePIN(in: card), "The app switcher shows the PIN. \(state)")
     }
 
     private func pictureInTheAppSwitcher(of app: XCUIApplication) throws -> UIImage {

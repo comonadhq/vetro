@@ -107,18 +107,17 @@ struct ClientReleaseComplianceTests {
         }
     }
 
-    @Test("The audit of the licenses finds a planted web link")
-    func noticeAuditFindsAPlantedLink() {
-        let link = "https://example.com/plans"
+    @Test("The audit of the licenses finds each planted link [control:client-notice-audit]")
+    func noticeAuditFindsEachPlantedLink() {
         let planted = ThirdPartyNoticeEntry(
             id: "planted",
             name: "Planted",
             version: "1.0",
-            license: "MIT",
+            license: "Apache-2.0",
             category: .goModule,
-            notice: "Read \(link)",
-            sourceModule: nil,
-            licenseText: "MIT License"
+            notice: "Build with VETRO_DISABLE_BILLING, see http://www.apache.org/licenses/",
+            sourceModule: "HTTPS://example.com/self-build",
+            licenseText: "http://www.apache.org/licenses/LICENSE-2.0 and HTTPS://EXAMPLE.COM/UPPER"
         )
         let catalog = ThirdPartyNoticeCatalog(
             schemaVersion: 1,
@@ -126,8 +125,14 @@ struct ClientReleaseComplianceTests {
             entries: [planted],
             unlinkedGoModules: []
         )
+        let found = [
+            "VETRO_DISABLE_BILLING",
+            "http://www.apache.org/licenses/",
+            "HTTPS://example.com/self-build",
+            "HTTPS://EXAMPLE.COM/UPPER"
+        ]
         #expect(ThirdPartyNoticeAudit.auditAppStoreCopyCompliance(catalog: catalog)
-            == [.forbiddenSelfBuildOrWebLink(entryID: "planted", token: link)])
+            == found.map { .forbiddenSelfBuildOrWebLink(entryID: "planted", token: $0) })
     }
 
     @Test("ClientAppBootstrap isolates test stores under DEBUG [control:client-debug-test-bootstrap]")

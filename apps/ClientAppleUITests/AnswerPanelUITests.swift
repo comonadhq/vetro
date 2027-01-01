@@ -26,20 +26,21 @@ final class AnswerPanelUITests: XCTestCase {
 
     // [control:approval-panel-race]
     func testAPanelThatStillOpensGivesWay() throws {
-        try requireFullRun()
         try requirePhone()
-        let app = XCUIApplication.showing("approval-brief", isStill: false)
+        let app = XCUIApplication.showing(FullRun.isOn ? "approval-brief" : "approval-locked", isStill: false)
         let wasOpening = app.otherElements["approval.wasOpening"]
         let panel = app.descendants(matching: .any)["approval.panel"]
-        XCTAssertTrue(wasOpening.appears(), "a question that ends")
-        XCTAssertTrue(panel.disappears())
-        XCTAssertTrue(app.buttons["workspace.toolButton"].takesTaps())
+        if FullRun.isOn {
+            XCTAssertTrue(wasOpening.appears(), "a question that ends")
+            XCTAssertTrue(panel.disappears())
+            XCTAssertTrue(app.buttons["workspace.toolButton"].takesTaps())
 
-        try app.go(to: "approval-over-page")
-        XCTAssertTrue(wasOpening.appears(), "a page below a question")
-        XCTAssertTrue(app.buttons["approval.deny"].takesTaps())
+            try app.go(to: "approval-over-page")
+            XCTAssertTrue(wasOpening.appears(), "a page below a question")
+            XCTAssertTrue(app.buttons["approval.deny"].takesTaps())
 
-        try app.go(to: "approval-locked")
+            try app.go(to: "approval-locked")
+        }
         XCTAssertTrue(wasOpening.appears(), "a question below App Lock")
         XCTAssertTrue(app.buttons["Unlock with Face ID"].takesTaps())
         XCTAssertTrue(panel.disappears())

@@ -6,6 +6,17 @@ enum TextSize: String {
     case largest = "UICTContentSizeCategoryAccessibilityXXXL"
 }
 
+/// A notification of the system changes the app that runs, with no second launch.
+func postNotice(_ name: String) {
+    CFNotificationCenterPostNotification(
+        CFNotificationCenterGetDarwinNotifyCenter(),
+        CFNotificationName("uk.co.comonad.vetro.ui-test-\(name)" as CFString),
+        nil,
+        nil,
+        true
+    )
+}
+
 /// `waitForExistence` looks for the first time after one second. This looks at once, and then each 50 ms.
 @MainActor
 func holds(within seconds: TimeInterval = 10, _ isTrue: () -> Bool) -> Bool {
@@ -55,13 +66,7 @@ extension XCUIApplication {
     /// the same with a start of three seconds, so it is the second way.
     func go(to screen: String) throws {
         let marker = otherElements["vetro.screen.\(screen)"]
-        CFNotificationCenterPostNotification(
-            CFNotificationCenterGetDarwinNotifyCenter(),
-            CFNotificationName("uk.co.comonad.vetro.ui-test-screen.\(screen)" as CFString),
-            nil,
-            nil,
-            true
-        )
+        postNotice("screen.\(screen)")
         if marker.appears(within: 2) {
             activate()
         } else {
