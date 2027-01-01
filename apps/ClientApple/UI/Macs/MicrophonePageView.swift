@@ -90,6 +90,7 @@ struct MicrophonePageView: View {
     var onBack: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var microphone: LentMicrophone {
         store.lentMicrophone
@@ -107,10 +108,12 @@ struct MicrophonePageView: View {
         KitSheet(title: MicrophoneText.title, onBack: onBack, onClose: { dismiss() }, content: {
             KitScrollPage {
                 VStack(spacing: 14) {
-                    Text(page.title)
-                        .kitType(.question)
-                        .foregroundStyle(palette.textPrimary.color)
-                        .accessibilityIdentifier("microphone.state")
+                    if !hasHelpCard {
+                        Text(page.title)
+                            .kitType(.question)
+                            .foregroundStyle(palette.textPrimary.color)
+                            .accessibilityIdentifier("microphone.state")
+                    }
                     if isOpen, !microphone.words.isEmpty {
                         Text(verbatim: microphone.words)
                             .font(.title2)
@@ -126,6 +129,7 @@ struct MicrophonePageView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, 32)
                 help
+                if typeSize.isAccessibilitySize { promise }
             }
             .safeAreaBar(edge: .bottom, spacing: 0) { bottom }
         })
@@ -139,20 +143,34 @@ struct MicrophonePageView: View {
         switch page.action {
         case .allowInSettings:
             RefusedMicrophoneCard()
-        case let .download(name):
-            if let file = VoiceFile(missing: name, download: store.productivity.dictationDownload) {
-                VoiceFileCard(store: store, file: file)
-            }
+        case .download:
+            if let missingFile { VoiceFileCard(store: store, file: missingFile) }
         case .cancel, .stop, .talkAgain, .done:
             EmptyView()
         }
     }
 
+    private var missingFile: VoiceFile? {
+        guard case let .download(name) = page.action else { return nil }
+        return VoiceFile(missing: name, download: store.productivity.dictationDownload)
+    }
+
+    private var hasHelpCard: Bool {
+        page.action == .allowInSettings || missingFile != nil
+    }
+
+    private var promise: some View {
+        Text(MicrophoneText.promise(for: host.hostName))
+            .kitType(.note)
+            .foregroundStyle(palette.textSecondary.color)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+    }
+
     private var bottom: some View {
         VStack(spacing: 14) {
             LentMicrophoneButton(title: buttonTitle, isOpen: isOpen, isWaiting: page.action == .cancel, action: press)
-            KitFooter(text: MicrophoneText.promise(for: host.hostName))
-                .multilineTextAlignment(.center)
+            if !typeSize.isAccessibilitySize { promise }
         }
         .frame(maxWidth: KitMetrics.sheetWidth)
         .padding(.horizontal, KitMetrics.rowInset)

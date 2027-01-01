@@ -21,7 +21,9 @@ final class LendMicrophoneUITests: XCTestCase {
             let button = app.buttons["microphone.button"]
             XCTAssertTrue(button.waitForExistence(timeout: 10))
             XCTAssertEqual(button.label, name, screen)
-            XCTAssertTrue(app.staticTexts["microphone.state"].exists, screen)
+            let saysItInACard = app.buttons["Open Settings"].exists
+            XCTAssertEqual(saysItInACard, screen == "lend-microphone-refused", screen)
+            XCTAssertNotEqual(app.staticTexts["microphone.state"].exists, saysItInACard, screen)
             try performStrictAudit(on: app, screen: screen)
         }
     }
@@ -36,6 +38,7 @@ final class LendMicrophoneUITests: XCTestCase {
         XCTAssertTrue(words.waitForExistence(timeout: 5))
         let state = app.staticTexts["microphone.state"]
         XCTAssertLessThanOrEqual(state.frame.maxY, words.frame.minY)
+        XCTAssertLessThanOrEqual(words.frame.maxY, button.frame.minY, "the button covers the words")
     }
 
     private func launch(_ screen: String, textSize: String) -> XCUIApplication {
