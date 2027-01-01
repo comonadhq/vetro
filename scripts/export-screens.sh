@@ -180,7 +180,7 @@ if [ "${#CLIENT_REQUEST[@]}" -gt 0 ]; then
   create_simulator "$IPHONE_TYPE_NAME" "$IPHONE_TYPE"
   if [ -z "$READY_BUILD" ]; then
     xcodebuild build-for-testing -project "$PROJECT" -scheme VetroClient -destination "id=$CURRENT_SIMULATOR" -quiet \
-      ${RELEASE_PARTS_ONLY:+VETRO_PARTS=}
+      -only-testing:VetroClientUITests ${RELEASE_PARTS_ONLY:+VETRO_PARTS=}
   fi
   run_client_gallery "$IPHONE_TYPE_NAME" "$CURRENT_SIMULATOR" "$OUT_ROOT/client" "$CLIENT_NAMES_ARGUMENT"
   remove_current_simulator

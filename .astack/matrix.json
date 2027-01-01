@@ -7690,7 +7690,8 @@
         "desktop-hold-release",
         "desktop-target-ends",
         "desktop-mic-wish",
-        "desktop-target-skip"
+        "desktop-target-skip",
+        "desktop-target-window"
       ]
     },
     {
@@ -7705,7 +7706,9 @@
         "desktop-voice-key",
         "desktop-voice-prompt",
         "desktop-voice-later",
-        "desktop-voice-answered"
+        "desktop-voice-answered",
+        "desktop-voice-other",
+        "desktop-voice-cancel"
       ]
     },
     {
@@ -7721,7 +7724,8 @@
         "desktop-end-old",
         "desktop-end-late",
         "desktop-end-page",
-        "desktop-end-stalled"
+        "desktop-end-stalled",
+        "desktop-end-phone"
       ]
     },
     {
@@ -7732,7 +7736,8 @@
         "desktop-mic-follows",
         "desktop-mic-steps",
         "desktop-mic-name",
-        "desktop-mic-named"
+        "desktop-mic-named",
+        "desktop-mic-stays"
       ]
     },
     {
@@ -7759,7 +7764,8 @@
         "desktop-undo-waits",
         "desktop-undo-point",
         "desktop-undo-step",
-        "desktop-undo-count"
+        "desktop-undo-count",
+        "desktop-undo-earlier"
       ]
     },
     {
