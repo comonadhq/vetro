@@ -117,7 +117,10 @@ extension MacActionBiometricPolicy {
     var summary: LocalizedStringResource {
         switch self {
         case .oncePerSession:
-            "One check is enough until you leave Vetro. Unlocking Vetro counts."
+            """
+            One check is enough until you leave Vetro. \
+            Unlocking it with Face ID or Touch ID counts, the passcode doesn’t.
+            """
         case .off:
             """
             One tap is enough. While Vetro is open, anybody can approve requests, \

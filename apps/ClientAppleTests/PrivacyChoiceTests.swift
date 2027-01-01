@@ -80,6 +80,12 @@ struct PrivacyChoiceTests {
         #expect(present.isLower(than: next))
     }
 
+    @Test("The line about Once per Visit says that the passcode does not count [control:privacy-visit-words]")
+    func visitSaysWhatCounts() {
+        let line = String(localized: MacActionBiometricPolicy.oncePerSession.summary)
+        #expect(line.contains("Face ID or Touch ID counts") && line.contains("passcode doesn’t"), "\(line)")
+    }
+
     @Test("The warning about Never names each thing that one tap can do [control:privacy-never-words]")
     func neverNamesWhatOneTapCanDo() {
         let warning = String(localized: MacActionBiometricPolicy.off.summary)

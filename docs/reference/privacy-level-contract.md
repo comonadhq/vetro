@@ -12,7 +12,7 @@ Settings, Privacy has three levels. A new person starts with Relaxed.
 | Private | Strong blur | Face ID or Touch ID | One check for each visit, and the one to open Vetro counts |
 | Strict | Plain page | Face ID or Touch ID | A check for each approval, password and unlock, also for a button in a followed window |
 
-Customize shows each single choice. A mix that fits no level has the name Custom. With the check Never, one tap approves a request, fills the password of the Mac and unlocks the Mac. The line below this choice names all three.
+Customize shows each single choice. A mix that fits no level has the name Custom. With the check Never, one tap approves a request, fills the password of the Mac and unlocks the Mac. The line below this choice names all three. With Once per Visit, a match that opens Vetro counts as the check, and the passcode does not count. The line below that choice says so.
 
 A higher level needs no check until App Lock goes on. A lower level always needs one. When the check fails or the person cancels it, nothing changes.
 
@@ -109,7 +109,7 @@ A question that ends while Vetro is not active gets the cover in 1 second, and t
 | PRIV-HELD-1 | `held-picture-level` | `apps/ClientAppleTests/ReturnToTheMacTests.swift` |
 | PRIV-HELD-1 | `held-picture-turns-plain` | `apps/ClientAppleTests/PrivacyCoverTests.swift` |
 | PRIV-PAGE-1 | `privacy-customize-open` | `apps/ClientAppleTests/PrivacyCoverTests.swift` |
-| PRIV-PAGE-1 | `privacy-never-words` | `apps/ClientAppleTests/PrivacyChoiceTests.swift` |
+| PRIV-PAGE-1 | `privacy-never-words`, `privacy-visit-words` | `apps/ClientAppleTests/PrivacyChoiceTests.swift` |
 
 ## Formal model
 
