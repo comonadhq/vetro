@@ -11,6 +11,7 @@ enum EarEvent: Equatable, Sendable {
 protocol OpenEar: Sendable {
     var events: AsyncStream<EarEvent> { get }
     func cut(to sentence: UInt32) async
+    func drop(to sentence: UInt32) async
     func finish() async
     func close() async
 }
@@ -136,6 +137,14 @@ actor LongEarSession: OpenEar {
             return
         }
         tell(sentences.cut(to: sentence, at: heardUntil, inAPause: pauses.isQuiet))
+        closeWordsInAPause()
+    }
+
+    func drop(to sentence: UInt32) {
+        guard isOpen else {
+            return
+        }
+        sentences.drop(to: sentence, at: heardUntil, inAPause: pauses.isQuiet)
         closeWordsInAPause()
     }
 

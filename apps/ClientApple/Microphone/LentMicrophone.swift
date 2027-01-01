@@ -146,6 +146,9 @@ final class LentMicrophone {
                 case .cut:
                     words = ""
                     await lend.ear?.cut(to: lend.rules.sentence)
+                case .drop:
+                    words = ""
+                    await lend.ear?.drop(to: lend.rules.sentence)
                 case let .closed(reason):
                     return end(.mac(reason))
                 }

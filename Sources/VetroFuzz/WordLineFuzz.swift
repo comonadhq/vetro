@@ -14,7 +14,8 @@ struct WordLineFuzz {
             .prepares, .listens, .hears(HeardWords(sentence: 7, text: "Open Notes", isFinal: true)), .closed(.stopped)
         ]
         let mac: [MacEar] = try [
-            .state(MacEar.State(language: "en-US", sentence: 7, show: .listening)), .ended(.passwordField)
+            .state(MacEar.State(language: "en-US", sentence: 7, dropsBefore: 3, show: .listening)),
+            .ended(.passwordField)
         ]
         phoneSeeds = try phone.map { try Array($0.encode()) }
         macSeeds = try mac.map { try Array($0.encode()) }
@@ -28,7 +29,9 @@ struct WordLineFuzz {
         }
         precondition(isStable(PhoneWords.hears(words)), "Phone words failed round-trip.")
         let show = MacEar.Show.allCases[rng.nextIndex(below: MacEar.Show.allCases.count)]
-        guard let state = try? MacEar.State(language: "zh-Hans-CN", sentence: sentence, show: show) else {
+        guard let state = try? MacEar.State(
+            language: "zh-Hans-CN", sentence: sentence, dropsBefore: sentence / 2 + 1, show: show
+        ) else {
             preconditionFailure("A valid state failed.")
         }
         precondition(isStable(MacEar.state(state)), "Mac state failed round-trip.")

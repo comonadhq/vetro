@@ -30,7 +30,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 | Phone | `listens` | The microphone is open |
 | Phone | `hears` | The full sentence up to now, with its number |
 | Phone | `closed` | The reason of the end |
-| Mac | `state` | The language, the number of the sentence and what the Mac does |
+| Mac | `state` | The language, the number of the sentence, the number of the last drop and what the Mac does |
 | Mac | `ended` | The reason of the end |
 
 - A message has 4 KiB at most, and a sentence has 2 KiB at most. The words have no control characters.
@@ -39,6 +39,8 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 - In a queue, the newest text takes the place of the older text. The final words of the last cut stay beside the final words of the sentence after it.
 - A stop waits behind the newest words in a queue, also when these words have no final text yet.
 - When the final words do not come in 1 second, the Mac takes the words that it knew at the cut.
+- A drop is no cut. The Mac drops a sentence after a change of the app in front, after “stop”, and when a person types in the empty bar. No word of a dropped sentence goes into a later one.
+- Each state repeats the number of the last drop (`dropsBefore`). So a state that takes the place of an older one in a queue loses no drop, and a repeat drops nothing more.
 
 ## Phone
 
@@ -55,6 +57,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 - In a loud room, words that stay the same for 0.7 seconds are also a pause.
 - A cut outside of a pause closes nothing. The words then go on into the next sentence, so a cut that comes too early loses no word.
 - When the final text has more words than the cut, the phone divides it after the words of the old sentence. Capital letters, accents and full stops make no difference. When the phone does not find the old words, the full text goes only into the next sentence. So no instruction goes to the Mac two times.
+- After a drop, the phone waits for the next final text and removes the words from before the drop. In the middle of speech it does not know where these words end. It then sends no word until the next pause.
 - After 45 seconds with no word, the microphone closes. A repeat of the Mac does not start the time again. While the Mac works on a request, the time does not run.
 - With Ask off, the phone waits for 1 minute at most.
 
@@ -99,7 +102,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 |---|---|---|
 | WORD-LINE-1 | `word-no-session`, `word-beside-session`, `word-own-session`, `word-one-line`, `word-copied-message`, `word-kind`, `word-old-mac`, `word-old-mac-tailscale`, `word-only-paired`, `word-local-way` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |
 | WORD-LINE-1 | `word-late-path`, `word-late-path-check` | `Tests/NetworkAdaptersTests/WordLineDialTests.swift` |
-| WORD-RULES-1 | `word-codec`, `word-closed`, `word-limits`, `word-laws`, `word-two-finals`, `word-stop-partial`, `word-left-words`, `word-mac`, `word-give-up`, `word-rest`, `word-mac-end`, `word-mac-open`, `word-phone`, `word-phone-end` | `Tests/CoreProtocolTests/WordLineTests.swift` |
+| WORD-RULES-1 | `word-codec`, `word-closed`, `word-limits`, `word-laws`, `word-two-finals`, `word-stop-partial`, `word-left-words`, `word-mac`, `word-give-up`, `word-rest`, `word-mac-end`, `word-mac-open`, `word-phone`, `word-phone-end`, `word-drop` | `Tests/CoreProtocolTests/WordLineTests.swift` |
 | WORD-RULES-1 | `word-foreign-frame` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |
 | WORD-END-1 | `word-closers`, `word-frame-check`, `word-revoke-send`, `word-revoke-taken`, `word-goodbye-race` | `Tests/NetworkAdaptersTests/WordLineCloserTests.swift` |
 | WORD-END-1 | `word-silence`, `word-last-words`, `word-last-way` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |
@@ -108,8 +111,10 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 | WORD-END-1 | `lend-ends`, `lend-stop`, `lend-quiet`, `lend-waits` | `apps/ClientAppleTests/LentMicrophoneTests.swift` |
 | WORD-END-1 | `lend-tailscale-away`, `lend-plan-end`, `lend-plan-stop`, `lend-plan-lost` | `apps/ClientAppleTests/LentMicrophoneLimitTests.swift` |
 | WORD-END-1 | `phone-ends`, `phone-gone`, `phone-removed`, `phone-no-window`, `phone-sleep` | `apps/HostMacTests/PhoneEarTests.swift` |
-| WORD-EAR-1 | `ear-cut`, `ear-late-cut`, `ear-early-cut`, `ear-late-final`, `ear-same-words`, `ear-loud-room`, `ear-old-number`, `ear-finish`, `ear-pause`, `ear-language` | `apps/ClientAppleTests/EarSentencesTests.swift` |
+| WORD-EAR-1 | `ear-cut`, `ear-late-cut`, `ear-early-cut`, `ear-late-final`, `ear-same-words`, `ear-loud-room`, `ear-old-number`, `ear-finish`, `ear-pause`, `ear-language`, `ear-drop`, `ear-drop-cut` | `apps/ClientAppleTests/EarSentencesTests.swift` |
 | WORD-EAR-1 | `phone-early-words`, `phone-next-sentence`, `phone-next-step` | `apps/HostMacTests/PhoneEarTests.swift` |
+| WORD-EAR-1 | `phone-app-switch` | `apps/HostMacTests/PhoneEarStateTests.swift` |
+| WORD-EAR-1 | `lend-drop` | `apps/ClientAppleTests/LentMicrophoneLimitTests.swift` |
 | WORD-START-1 | `lend-after-lock`, `lend-order`, `lend-refused`, `lend-plan`, `lend-words`, `lend-speech`, `lend-texts`, `lend-row`, `lend-tailscale` | `apps/ClientAppleTests/LentMicrophoneTests.swift` |
 | WORD-HAND-1 | `phone-hand`, `phone-hand-rest`, `phone-hand-new`, `phone-hand-mix`, `phone-hand-edit`, `phone-hand-promise`, `phone-hand-front`, `phone-hand-correct`, `phone-hand-cut`, `phone-hand-twice`, `phone-hand-over`, `phone-hand-dropped`, `phone-hand-noise`, `phone-hand-paste`, `phone-hand-early`, `phone-hand-memory`, `phone-hand-reused`, `phone-no-keys`, `phone-hand-added`, `phone-hand-shared`, `phone-hand-recorder`, `phone-hand-again` | `apps/HostMacTests/PhoneHandTests.swift` |
 | WORD-HAND-1 | `phone-hand-late` | `apps/HostMacTests/PhoneEarTests.swift` |
@@ -125,4 +130,5 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 - The time from the last word to the card on the Mac, and the words in a normal room.
 - The first question of iOS, a phone call, headphones and VoiceOver with the open microphone.
 - The use over Tailscale on mobile data.
+- A change of the app in front in the middle of a sentence. Speech can give a word late, and the phone does not know that the word came before the change.
 - Two sentences with a pause between them. Apple does not promise a final result for text that did not change, but each run on a Mac had one.

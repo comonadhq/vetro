@@ -117,4 +117,21 @@ struct LentMicrophoneLimitTests {
         #expect(phone.line.sent == [.prepares, .listens, .closed(.left)])
         await phone.phone.stop()
     }
+
+    @Test("The ear hears if the Mac dropped the words or cut them [control:lend-drop]")
+    func dropIsNoCut() async throws {
+        let phone = try await LendingPhone.start()
+        try await phone.listen()
+        try phone.ear.hear("Open Notes")
+        try await phone.phone.wait("the words") { phone.microphone.words == "Open Notes" }
+        try phone.line.show(.listening, sentence: 2, dropsBefore: 2)
+        try await phone.phone.wait("the drop") { phone.ear.drops == [2] }
+        #expect(phone.ear.cuts.isEmpty && phone.microphone.words.isEmpty)
+        try phone.line.show(.working, sentence: 3, dropsBefore: 2)
+        try await phone.phone.wait("the cut") { phone.ear.cuts == [3] }
+        #expect(phone.ear.drops == [2])
+        phone.microphone.stop()
+        try await phone.waitForTheEnd()
+        await phone.phone.stop()
+    }
 }

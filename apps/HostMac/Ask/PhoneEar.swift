@@ -141,13 +141,17 @@ final class PhoneEar {
     }
 
     private func tell(_ show: MacEar.Show) {
-        guard let state = (try? MacEar.State(language: language, sentence: rules.sentence, show: show))
-            ?? (try? MacEar.State(language: "en-US", sentence: rules.sentence, show: show)), state != told
-        else {
+        guard let state = makeState(show, in: language) ?? makeState(show, in: "en-US"), state != told else {
             return
         }
         told = state
         nextState.yield(state)
+    }
+
+    private func makeState(_ show: MacEar.Show, in language: String) -> MacEar.State? {
+        try? MacEar.State(
+            language: language, sentence: rules.sentence, dropsBefore: rules.dropsBefore, show: show
+        )
     }
 
     private func leave(_ rest: MacWordLine.Rest? = nil, on mac: HostSessionController) {

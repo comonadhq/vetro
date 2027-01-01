@@ -122,6 +122,7 @@
         }
 
         func cut(to _: UInt32) async {}
+        func drop(to _: UInt32) async {}
         func finish() async {}
         func close() async {}
     }

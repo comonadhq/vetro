@@ -40,7 +40,7 @@ struct EarPauses: Equatable, Sendable {
 
 struct EarSentences: Equatable, Sendable {
     private struct Closing: Equatable {
-        let sentence: UInt32
+        let sentence: UInt32?
         let said: String
         let live: String
         let end: TimeInterval
@@ -75,13 +75,19 @@ struct EarSentences: Equatable, Sendable {
             return []
         }
         self.closing = nil
-        guard result.end > closing.end + Self.slack else {
-            return words(closing.sentence, join(closing.said, result.text), isFinal: true)
+        let hasNewWords = result.end > closing.end + Self.slack
+        let found = Self.end(of: closing.live, in: result.text)
+        guard let old = closing.sentence else {
+            said = found.map { hasNewWords ? String(result.text[$0...]) : "" } ?? ""
+            return words(sentence, said)
         }
-        let end = Self.end(of: closing.live, in: result.text) ?? result.text.startIndex
+        guard hasNewWords else {
+            return words(old, join(closing.said, result.text), isFinal: true)
+        }
+        let end = found ?? result.text.startIndex
         said = String(result.text[end...])
         let before = join(closing.said, String(result.text[..<end]))
-        return words(closing.sentence, before, isFinal: true) + words(sentence, said)
+        return words(old, before, isFinal: true) + words(sentence, said)
     }
 
     private static func end(of live: String, in text: String) -> String.Index? {
@@ -123,10 +129,20 @@ struct EarSentences: Equatable, Sendable {
         return []
     }
 
+    mutating func drop(to next: UInt32, at time: TimeInterval, inAPause isQuiet: Bool) {
+        guard next > sentence else {
+            return
+        }
+        if isWaitingForAFinalResult {
+            closing = Closing(sentence: nil, said: "", live: isQuiet && closing == nil ? live : "", end: time)
+        }
+        (sentence, said, live) = (next, "", "")
+    }
+
     mutating func finish() -> [HeardWords] {
         defer { (said, live, closing) = ("", "", nil) }
         if let closing {
-            return words(closing.sentence, join(closing.said, closing.live), isFinal: true)
+            return closing.sentence.map { words($0, join(closing.said, closing.live), isFinal: true) } ?? []
         }
         let text = join(said, live)
         return text.isEmpty ? [] : words(sentence, text, isFinal: true)

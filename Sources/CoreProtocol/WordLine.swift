@@ -159,9 +159,16 @@ public enum MacEar: WordLineMessage {
     public struct State: Equatable, Sendable {
         public let language: String
         public let sentence: UInt32
+        /// The first sentence that takes no words from a sentence before it.
+        public let dropsBefore: UInt32
         public let show: Show
 
-        public init(language: String, sentence: UInt32, show: Show) throws(ProtocolError) {
+        public init(
+            language: String,
+            sentence: UInt32,
+            dropsBefore: UInt32 = 1,
+            show: Show
+        ) throws(ProtocolError) {
             let isPlain = language.utf8.allSatisfy { byte in
                 switch byte {
                 case UInt8(ascii: "a") ... UInt8(ascii: "z"), UInt8(ascii: "A") ... UInt8(ascii: "Z"),
@@ -175,8 +182,12 @@ public enum MacEar: WordLineMessage {
             guard sentence > 0 else {
                 throw .valueOutOfRange("sentence number out of range")
             }
+            guard dropsBefore > 0, dropsBefore <= sentence else {
+                throw .valueOutOfRange("dropped sentence out of range")
+            }
             self.language = language
             self.sentence = sentence
+            self.dropsBefore = dropsBefore
             self.show = show
         }
     }
@@ -195,6 +206,7 @@ public enum MacEar: WordLineMessage {
         case let .state(state):
             writer.writeUInt8(Tag.state.rawValue)
             writer.writeUInt32(state.sentence)
+            writer.writeUInt32(state.dropsBefore)
             writer.writeUInt8(state.show.rawValue)
             try writer.writeString(state.language, maxBytes: WordLineLimits.maxLanguageBytes)
         case let .ended(end):
@@ -214,9 +226,12 @@ public enum MacEar: WordLineMessage {
         switch tag {
         case .state:
             let sentence = try reader.readUInt32()
+            let dropsBefore = try reader.readUInt32()
             let show: Show = try reader.readCase()
             let language = try reader.readString(maxBytes: WordLineLimits.maxLanguageBytes)
-            message = try .state(State(language: language, sentence: sentence, show: show))
+            message = try .state(State(
+                language: language, sentence: sentence, dropsBefore: dropsBefore, show: show
+            ))
         case .ended:
             message = try .ended(reader.readCase())
         }

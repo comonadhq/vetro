@@ -44,6 +44,7 @@ public struct MacWordLine: Equatable, Sendable {
     }
 
     public private(set) var sentence: UInt32 = 1
+    public private(set) var dropsBefore: UInt32 = 1
     public private(set) var text = ""
     private var phase = Phase.waits
     private var last: CutSentence?
@@ -82,6 +83,7 @@ public struct MacWordLine: Equatable, Sendable {
     public mutating func drop() {
         last = nil
         next()
+        dropsBefore = sentence
     }
 
     public mutating func giveUp() -> String? {
@@ -128,6 +130,7 @@ public struct PhoneWordLine: Equatable, Sendable {
     public enum Effect: Equatable, Sendable {
         case openMicrophone(language: String)
         case cut
+        case drop
         case closed(MacEar.End)
     }
 
@@ -173,8 +176,9 @@ public struct PhoneWordLine: Equatable, Sendable {
         guard state.sentence > sentence else {
             return []
         }
+        let keepsWords = sentence >= state.dropsBefore
         sentence = state.sentence
-        return [.cut]
+        return [keepsWords ? .cut : .drop]
     }
 
     private mutating func close(_ end: MacEar.End) -> [Effect] {

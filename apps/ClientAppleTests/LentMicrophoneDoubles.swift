@@ -71,8 +71,10 @@ final class FakeWordLine: Sendable {
         input.yield(message)
     }
 
-    func show(_ show: MacEar.Show, sentence: UInt32 = 1, language: String = "en-US") throws {
-        try say(.state(MacEar.State(language: language, sentence: sentence, show: show)))
+    func show(
+        _ show: MacEar.Show, sentence: UInt32 = 1, dropsBefore: UInt32 = 1, language: String = "en-US"
+    ) throws {
+        try say(.state(MacEar.State(language: language, sentence: sentence, dropsBefore: dropsBefore, show: show)))
     }
 
     func lose() {
@@ -108,6 +110,7 @@ final class FakeEar: EarOpening, OpenEar {
     private struct State {
         var opened: [String] = []
         var cuts: [UInt32] = []
+        var drops: [UInt32] = []
         var closes = 0
         var failure: DictationBackendError?
         var lastWords: HeardWords?
@@ -132,6 +135,10 @@ final class FakeEar: EarOpening, OpenEar {
 
     var cuts: [UInt32] {
         state.withLock { $0.cuts }
+    }
+
+    var drops: [UInt32] {
+        state.withLock { $0.drops }
     }
 
     var closes: Int {
@@ -184,6 +191,10 @@ final class FakeEar: EarOpening, OpenEar {
 
     func cut(to sentence: UInt32) async {
         state.withLock { $0.cuts.append(sentence) }
+    }
+
+    func drop(to sentence: UInt32) async {
+        state.withLock { $0.drops.append(sentence) }
     }
 
     func finish() async {

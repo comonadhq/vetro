@@ -26,4 +26,25 @@ extension DesktopAskTests {
         try await waitUntil { lent.desktop.microphone == .off }
         await lent.stop()
     }
+
+    @Test("A change of the app in front drops the words of the phone, and a cut drops none [control:phone-app-switch]")
+    func changeOfTheAppDropsTheWords() async throws {
+        let mac = try makeFreeMac()
+        let lent = try await lend(mac)
+        #expect(lent.phone.newest?.dropsBefore == 1)
+        try lent.phone.say("Open No")
+        try await waitUntil { lent.desktop.talk.heard == "Open No" }
+        front.front = try FrontApp(
+            processID: 77,
+            app: MenuApp(bundleID: FrontmostAppBundleID("com.example.other"), name: "Other"),
+            opensWebPages: false
+        )
+        try await waitUntil { lent.phone.newest?.sentence == 2 }
+        #expect(lent.phone.newest?.dropsBefore == 2)
+        try await waitUntil { lent.desktop.talk.ear.phase == .listening }
+        try lent.phone.say("nonsense two", sentence: 2)
+        try await waitUntil { lent.phone.newest?.sentence == 3 }
+        #expect(lent.phone.newest?.dropsBefore == 2)
+        await lent.stop()
+    }
 }

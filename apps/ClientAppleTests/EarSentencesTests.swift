@@ -91,6 +91,32 @@ struct EarSentencesTests {
         #expect(try ear.cut(to: 3, at: 3.6, inAPause: true) == [words(2, "", isFinal: true)])
     }
 
+    @Test("Words that the Mac dropped come back in no later sentence [control:ear-drop]", arguments: [true, false])
+    func droppedWordsStayAway(inAPause: Bool) throws {
+        var ear = EarSentences(language: "en-US")
+        _ = ear.hear(final(0, 1, "Open"))
+        _ = ear.hear(live(1, 1.6, "Notes"))
+        ear.drop(to: 2, at: 1.8, inAPause: inAPause)
+        #expect(ear.isWaitingForAFinalResult)
+        #expect(ear.hear(live(1, 2.4, "Notes scroll down")).isEmpty)
+        #expect(try ear.hear(final(1, 3, "Notes scroll down")) == (inAPause ? [words(2, "scroll down")] : []))
+        #expect(!ear.isWaitingForAFinalResult)
+        #expect(try ear.hear(live(3, 3.6, "Next Page")) == [words(2, inAPause ? "scroll down Next Page" : "Next Page")])
+    }
+
+    @Test("A drop also takes the words of a cut that had no final text yet [control:ear-drop-cut]")
+    func dropAfterACut() {
+        var ear = EarSentences(language: "en-US")
+        _ = ear.hear(live(0, 1, "Open Notes"))
+        _ = ear.cut(to: 2, at: 1.4, inAPause: true)
+        ear.drop(to: 3, at: 1.6, inAPause: true)
+        ear.drop(to: 3, at: 1.7, inAPause: true)
+        #expect(ear.hear(final(0, 3, "Open Notes and Mail")).isEmpty)
+        _ = ear.hear(live(3, 4, "Stop"))
+        ear.drop(to: 4, at: 4.4, inAPause: true)
+        #expect(ear.finish().isEmpty)
+    }
+
     @Test("The last words leave one time, and a language with no spaces gets none [control:ear-finish]")
     func finishGivesTheLastWords() throws {
         var ear = EarSentences(language: "ja-JP")

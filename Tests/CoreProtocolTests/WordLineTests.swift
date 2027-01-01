@@ -14,7 +14,7 @@ struct WordLineTests {
 
     private static let macMessages: [MacEar] = MacEar.Show.allCases.map { show in
         .state(state(3, show))
-    } + MacEar.End.allCases.map(MacEar.ended)
+    } + [.state(state(.max, .listening, dropsBefore: .max))] + MacEar.End.allCases.map(MacEar.ended)
 
     @Test("Each message comes back as it was, and no other bytes do [control:word-codec]")
     func messagesRoundTrip() throws {
@@ -296,13 +296,15 @@ struct WordLineTests {
         messages.reduce(into: WordLineBox()) { $0.put($1) }
     }
 
-    private func state(_ sentence: UInt32, _ show: MacEar.Show) -> MacEar.State {
-        Self.state(sentence, show)
+    private func state(_ sentence: UInt32, _ show: MacEar.Show, dropsBefore: UInt32 = 1) -> MacEar.State {
+        Self.state(sentence, show, dropsBefore: dropsBefore)
     }
 
-    private static func state(_ sentence: UInt32, _ show: MacEar.Show, _ language: String = "en-US") -> MacEar.State {
+    private static func state(
+        _ sentence: UInt32, _ show: MacEar.Show, _ language: String = "en-US", dropsBefore: UInt32 = 1
+    ) -> MacEar.State {
         do {
-            return try MacEar.State(language: language, sentence: sentence, show: show)
+            return try MacEar.State(language: language, sentence: sentence, dropsBefore: dropsBefore, show: show)
         } catch {
             preconditionFailure("\(error)")
         }
@@ -318,5 +320,35 @@ struct WordLineTests {
         } catch {
             preconditionFailure("\(error)")
         }
+    }
+}
+
+extension WordLineTests {
+    @Test("The phone keeps the words of a cut and drops the words of a drop [control:word-drop]")
+    func dropIsNoCut() {
+        var mac = MacWordLine()
+        _ = mac.hear(.hears(words(1, "Open")))
+        mac.cut()
+        #expect((mac.sentence, mac.dropsBefore) == (2, 1))
+        mac.drop()
+        #expect((mac.sentence, mac.dropsBefore) == (3, 3))
+        mac.cut()
+        #expect((mac.sentence, mac.dropsBefore) == (4, 3))
+        let states = [state(2, .working), state(3, .listening, dropsBefore: 3), state(4, .working, dropsBefore: 3)]
+        #expect(effects(of: states) == [.cut, .drop, .cut])
+        #expect(effects(of: [states[1], states[1], states[2]]) == [.drop, .cut])
+        #expect(effects(of: [states[2], states[1]]) == [.drop])
+        #expect(effects(of: [states[0], states[2]]) == [.cut, .drop])
+        for dropped in [0, 3] as [UInt32] {
+            #expect(throws: ProtocolError.self) {
+                try MacEar.State(language: "en-US", sentence: 2, dropsBefore: dropped, show: .listening)
+            }
+        }
+    }
+
+    private func effects(of states: [MacEar.State]) -> [PhoneWordLine.Effect] {
+        var phone = PhoneWordLine()
+        _ = phone.hear(.state(state(1, .listening)))
+        return states.flatMap { phone.hear(.state($0)) }
     }
 }
