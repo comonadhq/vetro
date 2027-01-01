@@ -114,6 +114,23 @@ struct FitStateTests {
         }
     }
 
+    @Test("A Mac that lost its own display keeps the new one after a failure [control:fit-monitor-gone]")
+    func macThatLostItsDisplayKeepsTheNewOne() {
+        for plan in [Self.person, Self.saved] {
+            let bringing = FitState.bringingWindow(plan, window: Self.notes)
+            let ends: [FitEvent] = [
+                .refused(Self.cannotMove), .refused(.windowGone), .listFailed(.arrangementNoAnswer), .listed([])
+            ]
+            for event in ends {
+                let kept = bringing.step(event, hasMacDisplay: false)
+                #expect(!kept.state.isWorking, "\(event)")
+                #expect(!kept.effects.contains(.endDisplay(keepsChoice: plan == Self.saved)), "\(event)")
+                let back = bringing.step(event, hasMacDisplay: true)
+                #expect(back.effects.contains(.endDisplay(keepsChoice: plan == Self.saved)), "\(event)")
+            }
+        }
+    }
+
     @Test("A refused window ends the display, then the old display and the reason show [control:fit-steps-back]")
     func refusedWindowGoesBack() {
         let bringing = FitState.bringingWindow(Self.person, window: Self.notes)

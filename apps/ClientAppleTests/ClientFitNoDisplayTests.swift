@@ -50,6 +50,28 @@ struct ClientFitNoDisplayTests {
         await phone.stop()
     }
 
+    @Test("A monitor that goes away during the fit leaves the new display [control:client-fit-monitor-gone]")
+    func lostMonitorKeepsTheNewDisplay() async throws {
+        let phone = try await FitPhone.start(windows: [11], moves: nil)
+        try await phone.askForTheDisplay()
+        try await phone.answerWithTheVetroDisplay(revision: 2)
+        try await phone.wait { await phone.steps().last == "one 11 on 77" }
+        let move = try #require(await phone.arrangements().last)
+        let fitted = DisplayDescriptor(id: 77, name: "Vetro Display", width: 514, height: 960, scaleFactor: 2)
+
+        try await phone.transport.enqueueInbound([
+            .control(.displaysUpdated([fitted])),
+            .control(.windows(.arranged(requestID: move, .refused(.windowGone, windowID: 11))))
+        ])
+        try await phone.wait { phone.store.windows.arranging == nil }
+        #expect(!phone.store.deviceDisplay.fitting.isWorking)
+        #expect(phone.notice == String(localized: ClientWindowsState.Problem.windowGone.message))
+        await phone.settle()
+        #expect(await phone.requests() == [phone.request(.large)])
+        #expect(phone.store.isVirtualDisplayActive && phone.saved == Self.on)
+        await phone.stop()
+    }
+
     @Test("The next Session brings the display with no tap and no window [control:client-fit-no-display-saved]")
     func savedDisplayComesWithNoWindow() async throws {
         let phone = try await FitPhone.start(saved: Self.on, windows: [])
