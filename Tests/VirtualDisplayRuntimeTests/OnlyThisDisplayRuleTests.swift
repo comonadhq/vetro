@@ -124,10 +124,13 @@
         func endOfThePipeReturnsTheLayout() async throws {
             let mac = FakeMacScreens.Mac([.vetro, .mac(1)])
             let helper = helper(on: mac)
+            #expect(run(helper, steps: 8))
+            #expect(mac.readyCount == 1)
             let pipe = Pipe()
+            let readsBefore = mac.readCount
             let watch = Task { await helper.watch(pipe.fileHandleForReading.fileDescriptor) }
-            while mac.readyCount == 0 {
-                try await Task.sleep(for: .milliseconds(5))
+            while mac.readCount == readsBefore {
+                await Task.yield()
             }
             let returnsBefore = mac.returnCount
 
@@ -227,6 +230,7 @@
             var comingReads: [[MacScreen]] = []
             var requests: [[UInt32]] = []
             var isRefusing = false
+            var readCount = 0
             var readyCount = 0
             var returnCount = 0
 
@@ -238,7 +242,8 @@
         let mac: Mac
 
         func read() -> [MacScreen]? {
-            mac.comingReads.isEmpty ? mac.screens : mac.comingReads.removeFirst()
+            mac.readCount += 1
+            return mac.comingReads.isEmpty ? mac.screens : mac.comingReads.removeFirst()
         }
 
         func mirror(_ screens: [UInt32], of displayID: UInt32) -> Bool {

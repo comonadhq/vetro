@@ -51,10 +51,10 @@ extension ScreenReaderTests {
         let first = press.perform()
         #expect(first == .unconfirmed)
         app.edit("AXCheckBox") { $0.number = 0 }
-        #expect(await press.confirmSwitch(first, while: { false }) == .unconfirmed)
-        #expect(await press.confirmSwitch(first, while: { true }) == .done)
+        #expect(await press.confirmSwitch(first, pause: { _ in }, while: { false }) == .unconfirmed)
+        #expect(await press.confirmSwitch(first, pause: { _ in }, while: { true }) == .done)
         app.edit("AXCheckBox") { $0.title = "Archive" }
-        #expect(await press.confirmSwitch(first, while: { true }) == .unconfirmed)
+        #expect(await press.confirmSwitch(first, pause: { _ in }, while: { true }) == .unconfirmed)
         #expect(app.pressed == ["Attach"])
     }
 }
