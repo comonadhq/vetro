@@ -186,7 +186,8 @@ struct ShortcutBarKeysTests {
     func hardwareKeyRecordsItsSign() {
         func stroke(_ usage: UInt16, _ characters: String, _ modifiers: KeyModifiers) -> ShortcutKeyStroke? {
             var recording = ShortcutRecording()
-            #expect(recording.pressHardware(hidUsage: usage, characters: characters, modifiers: modifiers))
+            let isTaken = recording.pressHardware(hidUsage: usage, characters: characters, modifiers: modifiers)
+            #expect(isTaken)
             return recording.keyStroke
         }
         func drawn(_ scancode: UInt16, _ modifiers: KeyModifiers) -> ShortcutKeyStroke {
