@@ -22,3 +22,8 @@ export function plausibleScript(env: {
     domain: configured.length > 0 ? configured : defaultPlausibleDomain,
   };
 }
+
+// The address of each waiting list page can hold a signed token with the email address of the person.
+export function countsVisitsTo(pathname: string | null): boolean {
+  return pathname !== null && !pathname.startsWith("/waitlist/");
+}
