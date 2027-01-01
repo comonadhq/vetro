@@ -135,7 +135,7 @@ The optional **Reported app** filter only narrows access. The name comes from th
 ### Dictate to a Mac app
 
 1. Enable Skydive in ChatGPT on the Mac. Check the shortcut in Settings → Integrations → Skydive.
-2. Share a display with the paired phone. Open Commands and choose Dictate to a Mac App. Use Change Shortcut to match the Mac. The phone saves the shortcut for that Mac.
+2. Share a display with the paired phone. Open Commands and choose Dictate to a Mac App. Use Change Shortcut to match the Mac. The phone saves the shortcut for that Mac. The Mac presses the key that has the chosen sign on its layout.
 3. Choose Open the Text Box. The Mac checks the signature of ChatGPT and opens it. After the reply the phone asks for the shortcut. Check the Mac screen to see if Skydive opened.
 4. Tap the Skydive text box in the picture. Return to the same page in Commands. Tap the microphone, speak and tap it again. Check the text and choose Type It on the Mac.
 5. Check the text in the Mac app and send it there. Vetro appends one line to the selected field. It never presses Return.
@@ -262,7 +262,7 @@ The report checks the first choice of control. A correct result includes a refus
 - Given a Mac with no Session, then only a local approval can act on the selected control. A stop or a new Session cancels the request [criterion:ASK-11].
 - Given a request in the one field, then its words choose a step, a list, a reading or the menus. No word of a list, a reading or the menus gives a press [criterion:ASK-13].
 - Given a miss, then the card offers the other ways as verbs. Each reading asks for consent again [criterion:ASK-14].
-- Given a paired phone and bit 39, then the phone can open the signed app and type a line in the selected field. A block or a different field stops the action [criterion:ASK-12].
+- Given a paired phone and bit 39, then the phone can open the signed app and type a line in the selected field. A block or a different field stops the action. The shortcut of the app has the same sign on each layout of the Mac [criterion:ASK-12].
 
 ## Controls
 
@@ -307,6 +307,8 @@ The report checks the first choice of control. A correct result includes a refus
 | ASK-10 | `ask-readiness-bytes`, `ask-readiness-direction` | `Tests/CoreProtocolTests/AskReadinessProtocolTests.swift` |
 | ASK-11 | `desktop-ask-local`, `desktop-ask-outline`, `desktop-ask-ai`, `desktop-ask-stop`, `desktop-ask-show` | `apps/HostMacTests/DesktopAskTests.swift` |
 | ASK-12 | `companion-wire` | `Tests/CoreProtocolTests/AskProtocolTests.swift` |
+| ASK-12 | `shortcut-key-label` | `Tests/CoreProtocolTests/KeyLabelProtocolTests.swift` |
+| ASK-12 | `companion-shortcut-layout` | `Tests/InputEngineTests/DrawnKeyInputTests.swift` |
 | ASK-12 | `client-companion-open`, `client-companion-voice`, `client-companion-block` | `apps/ClientAppleTests/CompanionTests.swift` |
 | ASK-12 | `host-companion-install`, `host-companion` | `apps/HostMacTests/CompanionTests.swift` |
 | ASK-13 | `ask-words-choose`, `ask-words-never-press`, `ask-one-field`, `ask-examples` | `apps/HostMacTests/DesktopOneFieldTests.swift` |

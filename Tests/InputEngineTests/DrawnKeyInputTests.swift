@@ -50,6 +50,30 @@
             #expect(await !engine.hasHeldInputs)
         }
 
+        @Test("The assistant shortcut follows its label [control:companion-shortcut-layout]")
+        func assistantShortcutFollowsItsLabel() async throws {
+            let mac = try LayoutMac(SystemLayout("French").keys)
+            let engine = engine(of: mac)
+            let sessionID = UUID()
+            await engine.activateSession(sessionID, inputEnabled: true)
+            let token = try await engine.beginSurfaceChange(sessionID: sessionID, reason: .selection)
+            #expect(await engine.commitSurface(
+                .display(surface: token, id: 1, bounds: .defaultBounds), token: token
+            ))
+            let result = try await engine.sendCompanionShortcut(
+                ShortcutKeyStroke(scancode: 0x00, modifiers: .option),
+                surfaceRevision: token.revision,
+                sessionID: sessionID,
+                sessionPhase: phase,
+                while: { true }
+            )
+            #expect(result == .shortcutSent)
+            #expect(mac.takeActions() == [
+                .key(scancode: 0x0C, isDown: true, modifiers: .option),
+                .key(scancode: 0x0C, isDown: false, modifiers: [])
+            ])
+        }
+
         @Test("Both output paths press the French 1 with Shift and lift both [control:drawn-key-output-paths]")
         func bothOutputPathsAddTheShift() throws {
             let layout = try SystemLayout("French").keys

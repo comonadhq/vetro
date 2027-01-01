@@ -73,6 +73,23 @@ struct KeyLabelProtocolTests {
         }
     }
 
+    @Test("A shortcut with a sign is a drawn key, and an arrow keeps its position [control:shortcut-key-label]")
+    func shortcutsNameTheirLabel() {
+        for preset in ShortcutPreset.allCases {
+            for binding in preset.bindings {
+                let key = binding.keyStroke
+                #expect(key.inputEvents == [
+                    .key(scancode: key.scancode, isDown: true, modifiers: key.modifiers, names: .usLabel),
+                    .key(scancode: key.scancode, isDown: false, modifiers: [], names: .usLabel)
+                ])
+            }
+        }
+        #expect(ShortcutKeyStroke(scancode: 0x7E, modifiers: .command).inputEvents == [
+            .key(scancode: 0x7E, isDown: true, modifiers: .command),
+            .key(scancode: 0x7E, isDown: false, modifiers: [])
+        ])
+    }
+
     private func host(clientFeatures: ProtocolFeatureSet) throws -> SessionStateMachine {
         var machine = SessionStateMachine(role: .host, requiresNegotiation: true, localFeatures: .v1Baseline)
         try machine.completeHandshake(peerID: "iphone", inputEnabled: true)
