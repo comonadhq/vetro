@@ -1,9 +1,18 @@
 #if DEBUG
+    import notify
     import SwiftUI
     import UIKit
 
     private let noticePrefix = "uk.co.comonad.vetro.ui-test-screen."
     private let noticeArrived = Notification.Name("vetro.uiTest.screen")
+
+    /// An interface test changes the app that runs, because a second launch needs 4 seconds.
+    func onTestNotice(_ name: String, _ change: @escaping @MainActor () async -> Void) {
+        var token: Int32 = 0
+        notify_register_dispatch("uk.co.comonad.vetro.ui-test-\(name)", &token, .main) { _ in
+            Task { @MainActor in await change() }
+        }
+    }
 
     /// An interface test posts the name of a screen, and the app that runs shows it with no second launch.
     struct ScreenNotice: ViewModifier {
