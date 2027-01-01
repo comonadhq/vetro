@@ -75,8 +75,9 @@ struct PagesOverLockTests {
         let store = try makeStore(driver: driver)
         try await expectOneNewSignIn(afterALockOf: store, driver: driver) { _ in
             store.tailnetSignInSheet = .signIn(mac: nil)
+        } isBack: {
+            store.tailnetSignInSheet == .signIn(mac: nil)
         }
-        #expect(store.tailnetSignInSheet == .signIn(mac: nil))
     }
 
     @Test(
@@ -104,14 +105,16 @@ struct PagesOverLockTests {
                 #expect(await signIns(of: driver) == 0)
             }
             store.openPage = signIn
+        } isBack: {
+            store.openPage == signIn
         }
-        #expect(store.openPage == signIn)
     }
 
     private func expectOneNewSignIn(
         afterALockOf store: WorkspaceStore,
         driver: RecordingTailnetNodeDriver,
-        open: @MainActor (UIViewController) async throws -> Void
+        open: @MainActor (UIViewController) async throws -> Void,
+        isBack: @MainActor () -> Bool
     ) async throws {
         await store.startDiscoveryAndLoad()
         await store.handleScenePhaseChange(.active)
@@ -140,6 +143,7 @@ struct PagesOverLockTests {
             }
             try await Task.sleep(for: .milliseconds(500))
             #expect(await signIns(of: driver) == 2)
+            #expect(isBack())
         }
     }
 

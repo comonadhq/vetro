@@ -79,7 +79,11 @@ struct MacAfterPlanTests {
     func renewedPlanOpensTheMacAgain(loss: PlanLoss) async throws {
         let billing = CountingStoreKitClient()
         billing.setVerifiedEntitlements([boughtOnce])
-        let phone = try await SessionPhone.start(hasPlan: false, doubles: SessionPhoneDoubles(billing: billing))
+        let phone = try await SessionPhone.start(
+            hasPlan: false,
+            reconnects: loss == .reconnection,
+            doubles: SessionPhoneDoubles(billing: billing)
+        )
         let store = phone.store
         if loss == .dial { phone.shelf.holdNext() }
         store.openMac(phone.studio)
