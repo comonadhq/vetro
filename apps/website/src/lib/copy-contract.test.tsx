@@ -759,11 +759,12 @@ test("the support page names a way to restore that the page Plan has in each sta
   const plan = readFileSync(join("..", "ClientApple", "UI", "Settings", "PlanSettingsView.swift"), "utf8");
   assert.match(plan, /case \.none, \.ended:\s+KitPrimaryButton\(title: PersonalUpgradeCopy\.seePricesLabel/);
   assert.match(plan, /case \.paymentFailed:\s+KitRow\(title: PersonalUpgradeCopy\.restoreLabel/);
+  assert.match(plan, /case \.trial, \.yearly:\s+KitActionRow\([^\n]+\s+KitActionRow\(title: PersonalUpgradeCopy\.payOnceLabel, action: onOpenPlanPage\)/);
   const answer = support.answers.find(({ id }) => id === "plan");
   assert.ok(answer);
   assert.match(
     plainText(answer.answer),
-    /then Plan\. Tap Restore Purchases, or See Prices if there is no such row\. On the page that opens, tap Restore Purchases\./,
+    /then Plan\. Tap the one that you see: Restore Purchases, See Prices or Pay Once Instead\. On the page that opens, tap Restore Purchases\./,
   );
 });
 

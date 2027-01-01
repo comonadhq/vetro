@@ -84,7 +84,7 @@ It maps the criteria of that change to automated controls.
 - The browser decides, because an iPad can send the user agent of a Mac. A Mac reports 0 touch points, and an iPad reports more (`apps/website/src/lib/mac-download.ts`).
 - The page keeps a download link for a browser that starts nothing.
 - The App Store opens `/support`. Its answer about privacy says that the apps have no tracking, and it also says what the website counts. The text about the website is `websiteAnalyticsNote`, as in the footer and in the privacy policy [criterion:SITE-SUPPORT-2].
-- The page Plan of the phone app has `See Prices` with no plan or an ended plan, and `Restore Purchases` after a failed payment. The answer about the plan names both ways [criterion:SITE-SUPPORT-3].
+- The page Plan of the phone app has `See Prices` with no plan or an ended plan, and `Restore Purchases` after a failed payment. With a trial or an active yearly plan, it has `Pay Once Instead`. Each of them opens the page with `Restore Purchases`. The answer about the plan names all three [criterion:SITE-SUPPORT-3].
 - The copy test renders both pages and reads each address on them. None leads to the home page, to a guide, to the source or to a self-build [criterion:SITE-APP-PAGES-1].
 
 ## Model

@@ -54,7 +54,7 @@ export const support = {
       id: "plan",
       question: "How do I cancel or restore my plan?",
       answer: [
-        text("To cancel the yearly plan, open Settings on your iPhone or iPad, tap your name, then Subscriptions. To restore a purchase, open Vetro, then Settings, then Plan. Tap Restore Purchases, or See Prices if there is no such row. On the page that opens, tap Restore Purchases. Apple handles payments and refunds."),
+        text("To cancel the yearly plan, open Settings on your iPhone or iPad, tap your name, then Subscriptions. To restore a purchase, open Vetro, then Settings, then Plan. Tap the one that you see: Restore Purchases, See Prices or Pay Once Instead. On the page that opens, tap Restore Purchases. Apple handles payments and refunds."),
       ],
     },
     {
