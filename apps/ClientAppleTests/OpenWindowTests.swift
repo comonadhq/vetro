@@ -308,6 +308,60 @@ struct OpenWindowTests {
 }
 
 extension OpenWindowTests {
+    @Test("A lost link before the unlock of the Mac keeps the tapped window [control:open-window-lost-link]")
+    func lostLinkKeepsTheWindow() async throws {
+        let phone = try await SessionPhone.start(reconnects: true)
+        let notes = try phone.window(501, "Notes", app: "Editor", revision: 9)
+        phone.store.openMac(phone.studio, at: .window(RecentWindow(notes)))
+        try await phone.waitForList()
+        try await phone.receive(phone.lockState(isLocked: true))
+        try await phone.receive(.inputBlock(.screenLocked))
+        try await phone.wait("the lock") { phone.store.inputBlockReason == .screenLocked }
+        await phone.shelf.last?.simulateDrop()
+        try await phone.wait("the next Session") {
+            phone.shelf.count == 2 && phone.store.connectionState.isConnected
+        }
+
+        try await phone.receive(phone.lockState(isLocked: true))
+        try await phone.receive(.inputBlock(.screenLocked))
+        try await phone.wait("the lock after the return") { phone.store.inputBlockReason == .screenLocked }
+        try await phone.wait("the list after the return") { await !phone.lists().isEmpty }
+        try await phone.answerList([], revision: 1)
+        try await phone.wait("the empty list") { phone.store.displayFocusState.windowCatalogRevision == 1 }
+        let asked = await phone.lists().count
+        try await phone.receive(phone.lockState(isLocked: false))
+        try await phone.receive(.inputBlock(nil))
+        try await phone.wait("the list after the unlock") { await phone.lists().count > asked }
+        let present = try phone.window(501, "Notes", app: "Editor", revision: 2)
+        try await phone.answerList([present], revision: 2)
+        try await phone.wait("the window") { await phone.focused() == [present.identity] }
+        await phone.stop()
+    }
+
+    @Test("An end with no reconnection forgets the tapped window [control:open-window-real-end]", arguments: [
+        false, true
+    ])
+    func realEndForgetsTheWindow(stopsTheTries: Bool) async throws {
+        let phone = try await SessionPhone.start(reconnects: true)
+        let notes = try phone.window(501, "Notes", app: "Editor", revision: 9)
+        phone.store.openMac(phone.studio, at: .window(RecentWindow(notes)))
+        try await phone.waitForList()
+        if stopsTheTries {
+            phone.shelf.holdNext()
+            await phone.shelf.last?.simulateDrop()
+            try await phone.wait("the tries") { phone.store.failoverStatus.isReconnecting }
+            #expect(phone.store.firstScreen.wanted?.window == RecentWindow(notes))
+            phone.store.stopReconnecting()
+            #expect(phone.store.firstScreen.wanted == nil)
+            await phone.shelf.last?.openGate()
+        } else {
+            try await phone.receive(.revokeSession(reason: .hostStopped))
+            try await phone.wait("the end") { phone.store.endedSession != nil }
+            try await phone.wait("the end of the wish") { phone.store.firstScreen.wanted == nil }
+        }
+        await phone.stop()
+    }
+
     @Test("A Mac that refuses its first picture ends the wait for a window [control:open-window-refused-picture]")
     func refusedPictureEndsTheWish() async throws {
         let phone = try await SessionPhone.start()

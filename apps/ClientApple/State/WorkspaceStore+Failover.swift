@@ -55,6 +55,9 @@ extension WorkspaceStore {
         failoverTargetHost = nil
         pendingHostUpdateReconnect = nil
         productivity.droppedVisit = nil
+        if !connectionState.isConnected {
+            dropWantedPlace(of: activeSessionToken)
+        }
         failoverStatus = .idle
         if case .reconnecting = connectionState {
             connectionState = .disconnected

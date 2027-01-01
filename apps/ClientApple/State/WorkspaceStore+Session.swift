@@ -223,6 +223,7 @@ extension WorkspaceStore {
         waitForHostPublicKeyHex: String? = nil
     ) async {
         let token = activeSessionToken
+        dropWantedPlace(of: token)
         noteSessionEnd(isActiveMacAsleep ? .macSleeps : .closed)
         cancelPendingMacUnlockFlow(clearNotice: true)
         cancelPendingPasswordFillFlow(clearNotice: true)
@@ -408,6 +409,7 @@ extension WorkspaceStore {
     private func resetDroppedSessionRuntimeState(token: UUID, endedSession: EndedSession) {
         resetLocalInputStateForSessionEnd()
         activeSessionToken = UUID()
+        moveWantedPlace(from: token, to: activeSessionToken)
         if activeConnectToken == token {
             activeConnectToken = nil
             pendingConnectAttempt = nil
@@ -450,7 +452,10 @@ extension WorkspaceStore {
     }
 
     private func showEndIfNothingFollows(_ context: DroppedSessionReconnectContext) {
-        if failoverStatus == .idle { releasePlace() }
+        if failoverStatus == .idle {
+            releasePlace()
+            dropWantedPlace(of: context.postTearDownToken)
+        }
         guard activeSessionToken == context.postTearDownToken,
               activeConnectToken == nil,
               failoverStatus == .idle,
