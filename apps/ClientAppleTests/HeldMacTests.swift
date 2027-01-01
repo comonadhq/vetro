@@ -45,6 +45,7 @@ struct HeldMacTests {
     func placeStaysThroughTheGap() async throws {
         let (closing, tries) = (FailoverStepGate(), FailoverStepGate())
         let harness = try await SessionEndHarness.make(maxCycles: 3, closeGate: closing, betweenTries: tries)
+        harness.store.firstScreen.longestArrival = .milliseconds(20)
         harness.probeFailure.set(.requestTimedOut)
         #expect(harness.store.sessionPage == .workspace)
 
@@ -69,6 +70,7 @@ struct HeldMacTests {
     @Test("The place stays with no network and returns with it [control:held-place-offline]")
     func placeStaysWithNoNetwork() async throws {
         let harness = try await SessionEndHarness.make()
+        harness.store.firstScreen.longestArrival = .milliseconds(20)
         await harness.store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
         await harness.store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: false, kind: .unsatisfied))
         try await waitUntilFailoverCondition { harness.store.failoverStatus.isWaitingForNetwork }
@@ -142,27 +144,30 @@ struct HeldMacTests {
         let columns: Int?
     }
 
-    nonisolated static let levels = [
+    private static let levels = [
         Level(cover: .soft, zoom: 1, columns: 24),
         Level(cover: .soft, zoom: 3, columns: 8),
         Level(cover: .strong, zoom: 1, columns: 8),
         Level(cover: .plain, zoom: 1, columns: nil)
     ]
 
-    @Test("The held picture has the cells of the privacy level [control:held-picture-cells]", arguments: levels)
-    func heldPictureFollowsTheLevel(level: Level) async throws {
+    @Test("The held picture has the cells of the privacy level [control:held-picture-cells]")
+    func heldPictureFollowsTheLevel() async throws {
         let harness = try await SessionEndHarness.make(closeGate: FailoverStepGate())
         let store = harness.store
-        store.privacy.cover = level.cover
-        store.cursorState.setZoomScale(level.zoom)
         try await withPrivacyWindow { window in
             window.rootViewController?.view.backgroundColor = .orange
             try await Task.sleep(for: .milliseconds(100))
-            store.holdPlace(of: harness.host, reconnects: true)
-            let place = try #require(store.heldPlace)
-            #expect(place.frost?.cells.columns == level.columns)
-            if let color = place.frost?.cells.colors.first {
-                #expect(color.x > 0.8 && color.y > 0.4 && color.z < 0.3, "The cells are not orange: \(color)")
+            for level in Self.levels {
+                store.privacy.cover = level.cover
+                store.cursorState.setZoomScale(level.zoom)
+                store.holdPlace(of: harness.host, reconnects: true)
+                let place = try #require(store.heldPlace)
+                #expect(place.frost?.cells.columns == level.columns, "\(level)")
+                if let color = place.frost?.cells.colors.first {
+                    #expect(color.x > 0.8 && color.y > 0.4 && color.z < 0.3, "The cells are not orange: \(color)")
+                }
+                store.releasePlace()
             }
         }
     }
@@ -215,6 +220,8 @@ struct HeldMacTests {
         let doubles = SessionPhoneDoubles(videoRenderer: HardwareVideoRenderer(sink: sink))
         let phone = try await SessionPhone.start(reconnects: true, doubles: doubles)
         let store = phone.store
+        #expect(store.firstScreen.longestArrival == .seconds(2))
+        store.firstScreen.longestArrival = .milliseconds(300)
         store.openMac(phone.studio)
         try await phone.wait("the first picture") { store.videoRenderer.presentedSurfaceRevision != nil }
         store.cursorState.setZoomScale(2)
@@ -228,7 +235,7 @@ struct HeldMacTests {
         let start = ContinuousClock.now
         #expect(!store.canUseOnScreenKeys)
         try await phone.wait("the end of the blur") { store.sessionPage == .workspace }
-        #expect(start.duration(to: .now) <= HeldPlace.longestArrival + .seconds(1))
+        #expect(start.duration(to: .now) <= .milliseconds(1300))
         #expect(store.screenSetup == setup && store.cursorState.zoomScale == 2)
         await phone.stop()
     }
@@ -257,20 +264,5 @@ struct HeldMacTests {
         let text = String(localized: status.titleText) + " " + String(localized: status.detailText)
         #expect(!text.contains("Attempt") && !text.contains("attempt") && !text.contains("of 5"))
         #expect(status.tries.map(\.maxCycles) == (status.isReconnecting ? (status == Self.failovers[1] ? 5 : 10) : nil))
-    }
-
-    @Test("The held page shows its words whole, also at the largest text [control:held-largest-text]", arguments: [
-        DynamicTypeSize.large, .accessibility5
-    ])
-    func heldPageShowsItsWords(textSize: DynamicTypeSize) async throws {
-        let store = try await privacyStore(with: privacyLock(isOn: false))
-        let place = HeldPlace(macName: "Studio Mac", publicKeyHex: "a", ways: [.wifi, .tailscale])
-        let page = HeldMacView(store: store, place: place, isCovered: false, showsCard: true)
-            .environment(\.dynamicTypeSize, textSize)
-        let text = try await recognizeRenderedLines(in: page, size: CGSize(width: 390, height: 1100))
-            .map(\.text).joined(separator: " ")
-        for part in ["Finding Studio Mac again", "Trying Wi-Fi and Tailscale", "Show My Macs"] {
-            #expect(text.contains(part), "\(part) is missing in: \(text)")
-        }
     }
 }

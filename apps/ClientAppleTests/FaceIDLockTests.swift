@@ -360,7 +360,7 @@ private extension FaceIDLockTests {
     func assertSceneNotificationCoversWindow(isBackground: Bool) async throws {
         let notificationName = isBackground
             ? UIScene.didEnterBackgroundNotification : UIScene.willDeactivateNotification
-        let sink = AVSampleBufferDisplaySink()
+        let sink = TrackingDisplaySink()
         let renderer = HardwareVideoRenderer(sink: sink)
         let lockController = FaceIDLockController(
             authPort: StubBiometricAuthPort(),
@@ -376,9 +376,8 @@ private extension FaceIDLockTests {
             window.makeKeyAndVisible()
             window.layoutIfNeeded()
 
-            try await waitUntil { sink.displayLayer.superlayer != nil }
             store.renderVideoPacket(keyframe)
-            try await waitUntil { sink.displayLayer.sampleBufferRenderer.displayedPixelBuffer() != nil }
+            try await waitUntil { sink.enqueuedCount == 1 }
 
             let sentinel = UIView(frame: host.view.bounds)
             sentinel.backgroundColor = UIColor(red: 1, green: 0, blue: 0, alpha: 1)
@@ -386,14 +385,13 @@ private extension FaceIDLockTests {
             host.view.addSubview(sentinel)
             window.layoutIfNeeded()
 
-            try await Task.sleep(for: .milliseconds(100))
-
             let beforeRGBA = try #require(Self.renderedCenterRGBA(of: window))
             #expect(beforeRGBA.red > 220)
             #expect(beforeRGBA.green < 30)
             #expect(beforeRGBA.blue < 30)
 
             let scene = try #require(window.windowScene)
+            let flushes = sink.flushCount
             NotificationCenter.default.post(name: notificationName, object: scene)
 
             let topView = try #require(window.subviews.last as? PrivacyCoverView)
@@ -419,10 +417,11 @@ private extension FaceIDLockTests {
                 #expect(reoccludedRGBA == afterRGBA)
             }
 
-            let flushedDisplayedImage = await pollUntil {
-                sink.displayLayer.sampleBufferRenderer.displayedPixelBuffer() == nil
+            if isBackground {
+                try await waitUntil { sink.flushCount > flushes }
+            } else {
+                #expect(sink.flushCount == flushes)
             }
-            #expect(flushedDisplayedImage == isBackground)
         }
     }
 
@@ -453,7 +452,7 @@ private extension FaceIDLockTests {
                 Issue.record("Timed out waiting for display layer state")
                 throw ProtocolError.invalidState(expected: "condition true", actual: "timeout")
             }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 
@@ -463,7 +462,7 @@ private extension FaceIDLockTests {
             if ContinuousClock.now >= deadline {
                 return false
             }
-            try? await Task.sleep(for: .milliseconds(10))
+            try? await Task.sleep(for: .milliseconds(2))
         }
         return true
     }
