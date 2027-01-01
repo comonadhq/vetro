@@ -1,5 +1,4 @@
 import AskEngine
-import AVFAudio
 import Commander
 import CoreProtocol
 import Foundation
@@ -12,65 +11,11 @@ import Testing
 struct DesktopVoiceprintAndCalibrationTests {
     private let suite = DesktopAskTests()
 
-    private func formantVoice(
-        f0Hz: Double,
-        formantsHz: [Double],
-        durationSeconds: Double = 0.7,
-        sampleRate: Double = 16000
-    ) -> [Float] {
-        let count = Int(sampleRate * durationSeconds)
-        let bw = 110.0
-        let maxHarmonic = Int((sampleRate * 0.44) / f0Hz)
-        return (0 ..< count).map { index in
-            let time = Double(index) / sampleRate
-            var sample = 0.0
-            for harmonic in 1 ... max(1, maxHarmonic) {
-                let freq = f0Hz * Double(harmonic)
-                var gain = 1.0 / pow(Double(harmonic), 0.7)
-                for formant in formantsHz {
-                    let delta = (freq - formant) / bw
-                    gain += 2.2 / (1.0 + delta * delta)
-                }
-                sample += gain * sin(2 * Double.pi * freq * time)
-            }
-            return Float(sample * 0.025)
+    private func tone() -> [Float] {
+        (0 ..< 1600).map { index in
+            let angle = 2 * Float.pi * 180 * Float(index) / 16000
+            return 0.1 * (sin(angle) + sin(2 * angle) / 2 + sin(3 * angle) / 3)
         }
-    }
-
-    private func ownerVoice(variation: Double = 1.0) -> [Float] {
-        formantVoice(f0Hz: 180 * variation, formantsHz: [520, 1450, 2650])
-    }
-
-    private func otherVoice() -> [Float] {
-        formantVoice(f0Hz: 184, formantsHz: [780, 2150, 3400])
-    }
-
-    private func feedAudio(_ samples: [Float], into input: MacAudioInput, sampleRate: Double = 16000) throws {
-        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1))
-        let buffer = try #require(
-            AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count))
-        )
-        buffer.frameLength = AVAudioFrameCount(samples.count)
-        let channel = try #require(buffer.floatChannelData?[0])
-        for idx in samples.indices { channel[idx] = samples[idx] }
-        input.prepareForSpeech(buffer)
-    }
-
-    private func enrollAndEnable(_ voiceprint: DesktopVoiceprint, on mac: HostSessionController) async throws {
-        let lines = [ownerVoice(variation: 0.99), ownerVoice(variation: 1.0), ownerVoice(variation: 1.01)]
-        var index = 0
-        voiceprint.captureLineAudio = { _, _, _ in
-            let current = lines[min(index, lines.count - 1)]
-            index += 1
-            return (current, 16000)
-        }
-        #expect(voiceprint.beginEnrollment(hand: DesktopHand(.hardware)))
-        for _ in 0 ..< 3 {
-            let task = try #require(voiceprint.captureNextLine(on: mac, hand: DesktopHand(.hardware)))
-            await task.value
-        }
-        #expect(voiceprint.isEnrolled)
-        #expect(voiceprint.setEnabled(true, hand: DesktopHand(.hardware)))
     }
 
     @Test("3-line enrollment requires a hand, discards raw audio and fails closed on Keychain error")
@@ -86,52 +31,59 @@ struct DesktopVoiceprintAndCalibrationTests {
         voiceprint.captureLineAudio = { _, _, isStillAllowed in
             self.suite.power.setSecureEventInputEnabled(true)
             #expect(!isStillAllowed())
-            return (self.ownerVoice(), 16000)
+            return (self.tone(), 16000)
         }
         let blockedTask = try #require(voiceprint.captureNextLine(on: mac, hand: DesktopHand(.hardware)))
         await blockedTask.value
         #expect(voiceprint.enrollmentState == .idle && !voiceprint.isEnrolled)
 
         suite.power.setSecureEventInputEnabled(false)
-        try await enrollAndEnable(voiceprint, on: mac)
+        voiceprint.captureLineAudio = { _, _, _ in (self.tone(), 16000) }
+        #expect(voiceprint.beginEnrollment(hand: DesktopHand(.hardware)))
+        for _ in 0 ..< 3 {
+            #expect(!voiceprint.isEnrolled)
+            let task = try #require(voiceprint.captureNextLine(on: mac, hand: DesktopHand(.hardware)))
+            await task.value
+        }
+        #expect(voiceprint.isEnrolled && voiceprint.setEnabled(true, hand: DesktopHand(.hardware)))
         #expect(voiceprint.isEnabled)
         #expect(!voiceprint.setEnabled(false, hand: DesktopHand(.program)))
         #expect(!voiceprint.removeProfile(hand: DesktopHand(.program)))
         #expect(voiceprint.removeProfile(hand: DesktopHand(.hardware)))
         #expect(!voiceprint.isEnrolled && !voiceprint.isEnabled)
+    }
 
-        // S3: Failed Keychain read keeps saved enabled requirement active and fails closed on D9.
+    @Test("A voiceprint that the Keychain lost keeps the check on and verifies nobody")
+    func lostVoiceprintVerifiesNobody() throws {
         let suiteName = "vetro-vp-failclosed-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
-        let savedStore = InMemoryVoiceprintStore()
-        let initial = DesktopVoiceprint(defaults: defaults, store: savedStore)
-        #expect(initial.beginEnrollment(hand: DesktopHand(.hardware)))
-        _ = initial.recordEnrollmentSamples(ownerVoice(variation: 0.99), sampleRate: 16000)
-        _ = initial.recordEnrollmentSamples(ownerVoice(variation: 1.0), sampleRate: 16000)
-        _ = initial.recordEnrollmentSamples(ownerVoice(variation: 1.01), sampleRate: 16000)
-        #expect(initial.setEnabled(true, hand: DesktopHand(.hardware)))
+        let saved = try DesktopVoiceprint(defaults: defaults, store: MadeVoice.knownOwner())
+        #expect(saved.setEnabled(true, hand: DesktopHand(.hardware)))
 
         let brokenKeychain = DesktopVoiceprint(defaults: defaults, store: InMemoryVoiceprintStore(initial: nil))
         #expect(brokenKeychain.isEnabled && !brokenKeychain.isEnrolled && brokenKeychain.failure != nil)
-        #expect(!brokenKeychain.verifyUtterance(ownerVoice(), sampleRate: 16000).isVerified)
+        brokenKeychain.judge = { _, _, _ in .verified(score: 1) }
+        #expect(!brokenKeychain.verifyUtterance(MadeVoice.owner.samples, sampleRate: 16000).isVerified)
         #expect(brokenKeychain.setEnabled(false, hand: DesktopHand(.hardware)))
         #expect(!brokenKeychain.isEnabled)
     }
 
     @Test("Voiceprint gates D9 unasked steps only and never approves destructive steps [prop:voice-speaker-d9-only]")
     func voiceprintGatesD9OnlyNeverDestructive() async throws {
-        let mac = try suite.makeFreeMac()
+        let mac = try suite.makeFreeMac(voiceprints: MadeVoice.knownOwner())
         let desktop = mac.ask.services.desktop
         defer { desktop.reset() }
-        try await enrollAndEnable(mac.ask.services.voiceprint, on: mac)
+        MadeVoice.turnOnVerification(on: mac)
 
         let grid = FakePart(role: "AXCheckBox", title: "Grid", number: 0).placed(x: 100, y: 100)
         let close = FakePart.button("Close").placed(x: 200, y: 100)
         suite.windows.show([.window("Canvas", [grid, close])])
+        suite.turnsSwitchesOn()
+        defer { suite.windows.state.withLock { $0.afterPress = nil } }
 
         let otherInput = MacAudioInput(uid: "", echo: false, captureAudio: true)
-        try feedAudio(otherVoice(), into: otherInput)
+        try MadeVoice.other.speak(into: otherInput)
         desktop.audioInput = otherInput
         await desktop.take(utterance: "turn on Grid", on: mac)
         #expect(desktop.awaitsApproval && suite.windows.pressed.isEmpty)
@@ -139,13 +91,14 @@ struct DesktopVoiceprintAndCalibrationTests {
         desktop.reset()
 
         let ownerInput = MacAudioInput(uid: "", echo: false, captureAudio: true)
-        try feedAudio(ownerVoice(), into: ownerInput)
+        try MadeVoice.owner.speak(into: ownerInput)
         desktop.audioInput = ownerInput
         await desktop.take(utterance: "turn on Grid", on: mac)
         #expect(!desktop.awaitsApproval && suite.windows.pressed == ["Grid"])
         desktop.reset()
+        suite.windows.edit("AXCheckBox") { $0.number = 0 }
 
-        try feedAudio(ownerVoice(), into: ownerInput)
+        try MadeVoice.owner.speak(into: ownerInput)
         desktop.audioInput = ownerInput
         await desktop.take(utterance: "Close", on: mac)
         #expect(desktop.awaitsApproval && suite.windows.pressed == ["Grid"])
@@ -155,13 +108,13 @@ struct DesktopVoiceprintAndCalibrationTests {
             FakeItem("File", items: [FakeItem("Close Tab")]),
             FakeItem("View", items: [FakeItem("Reload Page")])
         ])
-        let menuMac = try suite.makeFreeMac(menus: menus)
+        let menuMac = try suite.makeFreeMac(menus: menus, voiceprints: MadeVoice.knownOwner())
         let menuDesktop = menuMac.ask.services.desktop
         defer { menuDesktop.reset() }
-        try await enrollAndEnable(menuMac.ask.services.voiceprint, on: menuMac)
+        MadeVoice.turnOnVerification(on: menuMac)
 
         for phrase in ["close tab", "press command r"] {
-            try feedAudio(ownerVoice(), into: ownerInput)
+            try MadeVoice.owner.speak(into: ownerInput)
             menuDesktop.audioInput = ownerInput
             await menuDesktop.take(utterance: phrase, on: menuMac)
             #expect(menuDesktop.awaitsApproval && menus.pressed.isEmpty, "\(phrase)")
@@ -174,9 +127,9 @@ struct DesktopVoiceprintAndCalibrationTests {
         desktop.reset()
 
         let delayedStopInput = MacAudioInput(uid: "", echo: false, captureAudio: true)
-        try feedAudio(ownerVoice(), into: delayedStopInput)
+        try MadeVoice.owner.speak(into: delayedStopInput)
         let silentQuarter = [Float](repeating: 0, count: 4000)
-        for _ in 0 ..< 16 { try feedAudio(silentQuarter, into: delayedStopInput) }
+        for _ in 0 ..< 16 { try MadeVoice.play(silentQuarter, into: delayedStopInput) }
         desktop.audioInput = delayedStopInput
         await desktop.take(utterance: "turn on Grid", on: mac)
         #expect(!desktop.awaitsApproval && desktop.talk.isSpeakerVerified)
@@ -185,10 +138,10 @@ struct DesktopVoiceprintAndCalibrationTests {
 
     @Test("Unverified spoken undo waits for hand across Pause/Resume and ignored hardware undo")
     func unverifiedSpokenUndoWaitsForHand() async throws {
-        let mac = try suite.makeFreeMac()
+        let mac = try suite.makeFreeMac(voiceprints: MadeVoice.knownOwner())
         let desktop = mac.ask.services.desktop
         defer { desktop.reset() }
-        try await enrollAndEnable(mac.ask.services.voiceprint, on: mac)
+        MadeVoice.turnOnVerification(on: mac)
 
         let bar = FakePart(role: "AXScrollBar", number: 0.5, frame: CGRect(x: 0, y: 10, width: 15, height: 360))
         suite.windows.show([FakePart(
@@ -196,14 +149,14 @@ struct DesktopVoiceprintAndCalibrationTests {
         )])
 
         let ownerInput = MacAudioInput(uid: "", echo: false, captureAudio: true)
-        try feedAudio(ownerVoice(), into: ownerInput)
+        try MadeVoice.owner.speak(into: ownerInput)
         desktop.audioInput = ownerInput
         await desktop.take(utterance: "scroll down", on: mac)
         #expect(desktop.talk.undo.latest != nil)
 
         // S11: An ignored hardware undo while an unverified scroll is awaiting approval must NOT clear voice origin.
         let otherInput = MacAudioInput(uid: "", echo: false, captureAudio: true)
-        try feedAudio(otherVoice(), into: otherInput)
+        try MadeVoice.other.speak(into: otherInput)
         desktop.audioInput = otherInput
         await desktop.take(utterance: "scroll up", on: mac)
         #expect(desktop.isBusy && desktop.talk.isFromVoice && !desktop.runsUnasked(on: mac))
@@ -212,7 +165,7 @@ struct DesktopVoiceprintAndCalibrationTests {
         desktop.reset()
 
         // S2/S6: Unverified spoken "undo that" preserves voice origin across beginLinked AND Pause -> Resume!
-        try feedAudio(otherVoice(), into: otherInput)
+        try MadeVoice.other.speak(into: otherInput)
         desktop.audioInput = otherInput
         await desktop.take(utterance: "undo that", on: mac)
         #expect(desktop.talk.isFromVoice && !desktop.talk.isSpeakerVerified)
@@ -228,10 +181,10 @@ struct DesktopVoiceprintAndCalibrationTests {
 
     @Test("Bystander append, Voice Controls resume, and queued utterances preserve per-utterance verification")
     func continuationsAndVoiceControlsRespectVoiceprint() async throws {
-        let mac = try suite.makeFreeMac()
+        let mac = try suite.makeFreeMac(voiceprints: MadeVoice.knownOwner())
         let desktop = mac.ask.services.desktop
         defer { desktop.reset() }
-        try await enrollAndEnable(mac.ask.services.voiceprint, on: mac)
+        MadeVoice.turnOnVerification(on: mac)
 
         let grid = FakePart(role: "AXCheckBox", title: "Grid", number: 0).placed(x: 100, y: 100)
         let close = FakePart.button("Close").placed(x: 200, y: 100)
@@ -239,10 +192,10 @@ struct DesktopVoiceprintAndCalibrationTests {
 
         // S5: Utterance bound to unverified audio cannot inherit a later speaker's audio.
         let otherInput = MacAudioInput(uid: "", echo: false, captureAudio: true)
-        try feedAudio(otherVoice(), into: otherInput)
+        try MadeVoice.other.speak(into: otherInput)
         let boundUnverified = desktop.consumeSpokenVerification(on: mac, from: otherInput)
         let laterOwnerInput = MacAudioInput(uid: "", echo: false, captureAudio: true)
-        try feedAudio(ownerVoice(), into: laterOwnerInput)
+        try MadeVoice.owner.speak(into: laterOwnerInput)
         desktop.audioInput = laterOwnerInput
         await desktop.take(utterance: "turn on Grid", on: mac, speakerVerified: boundUnverified)
         #expect(desktop.awaitsApproval && suite.windows.pressed.isEmpty)
@@ -251,12 +204,12 @@ struct DesktopVoiceprintAndCalibrationTests {
         // Bystander append downgrades verified plan.
         mac.ask.services.preferences.continuePlan = true
         let input = MacAudioInput(uid: "", echo: false, captureAudio: true)
-        try feedAudio(ownerVoice(), into: input)
+        try MadeVoice.owner.speak(into: input)
         desktop.audioInput = input
         await desktop.take(utterance: "Close", on: mac)
         #expect(desktop.talk.isSpeakerVerified && desktop.awaitsApproval)
 
-        try feedAudio(otherVoice(), into: input)
+        try MadeVoice.other.speak(into: input)
         desktop.audioInput = input
         await desktop.take(utterance: "and then turn on Grid", on: mac)
         #expect(!desktop.talk.isSpeakerVerified)
@@ -266,14 +219,14 @@ struct DesktopVoiceprintAndCalibrationTests {
         desktop.reset()
 
         // S6: Voice Controls listener verifies speaker on Resume before unasked execution.
-        try feedAudio(ownerVoice(), into: input)
+        try MadeVoice.owner.speak(into: input)
         desktop.audioInput = input
         await desktop.take(utterance: "Close", on: mac)
         desktop.pause(on: mac)
         #expect(desktop.isPaused && desktop.talk.isSpeakerVerified)
         let cmdBackend = FakeDictationBackend()
         let cmdAudio = MacAudioInput(uid: "", echo: false, captureAudio: true)
-        try feedAudio(otherVoice(), into: cmdAudio)
+        try MadeVoice.other.speak(into: cmdAudio)
         desktop.listenForCommands(on: mac, using: cmdBackend, audio: cmdAudio)
         try await suite.waitUntil { desktop.commands.phase == .listening }
         cmdBackend.latestSession?.emit(.finalized("Resume"))
@@ -285,7 +238,7 @@ struct DesktopVoiceprintAndCalibrationTests {
         mac.ask.services.preferences.previewSpeech = true
         let backend = FakeDictationBackend()
         let draftInput = MacAudioInput(uid: "", echo: false, captureAudio: true)
-        try feedAudio(otherVoice(), into: draftInput)
+        try MadeVoice.other.speak(into: draftInput)
         desktop.audioInput = draftInput
         desktop.dictate(on: mac, using: backend)
         try await suite.waitUntil { desktop.draft.phase == .listening }
@@ -373,7 +326,10 @@ extension DesktopVoiceprintAndCalibrationTests {
     @Test("Conversational window restore preserves voice origin so unverified speakers await approval")
     func conversationalRestorePreservesVoiceOrigin() async throws {
         let fixture = DesktopAskTests.ScreenFixture(id: 4, title: "Letter")
-        let mac = try suite.makeMac(windowServices: HostWindowServices(port: fixture.port, displays: fixture.areas))
+        let mac = try suite.makeMac(
+            windowServices: HostWindowServices(port: fixture.port, displays: fixture.areas),
+            voiceprints: MadeVoice.knownOwner()
+        )
         mac.turnAsk(true)
         mac.ask.services.preferences.approval = .destructive
         mac.ask.services.preferences.previewSpeech = false
@@ -382,18 +338,17 @@ extension DesktopVoiceprintAndCalibrationTests {
         let desktop = mac.ask.services.desktop
         defer { desktop.reset() }
 
-        let voiceprint = mac.ask.services.voiceprint
-        try await enrollAndEnable(voiceprint, on: mac)
+        MadeVoice.turnOnVerification(on: mac)
 
         let input = MacAudioInput(uid: "", echo: false, captureAudio: true)
-        try feedAudio(ownerVoice(), into: input)
+        try MadeVoice.owner.speak(into: input)
         desktop.audioInput = input
         await desktop.take(utterance: "Move window to the left half", on: mac)
         let movedFrame = try #require(fixture.port.frame(4))
         #expect(movedFrame != fixture.original)
         desktop.reset()
 
-        try feedAudio(otherVoice(), into: input)
+        try MadeVoice.other.speak(into: input)
         desktop.audioInput = input
         await desktop.take(utterance: "undo", on: mac)
         #expect(desktop.talk.isFromVoice && !desktop.talk.isSpeakerVerified)
@@ -404,7 +359,7 @@ extension DesktopVoiceprintAndCalibrationTests {
         #expect(fixture.port.frame(4) == movedFrame)
 
         desktop.reset()
-        try feedAudio(ownerVoice(), into: input)
+        try MadeVoice.owner.speak(into: input)
         desktop.audioInput = input
         await desktop.take(utterance: "undo", on: mac)
         #expect(fixture.port.frame(4) == fixture.original)
@@ -412,13 +367,13 @@ extension DesktopVoiceprintAndCalibrationTests {
 
         // Hand-started request accepts a verified owner's spoken continuation, while rejecting a bystander.
         desktop.clearSpokenOrigin()
-        try feedAudio(ownerVoice(), into: input)
+        try MadeVoice.owner.speak(into: input)
         desktop.audioInput = input
         desktop.verifyContinuationSpeaker(on: mac)
         #expect(desktop.talk.isFromVoice && desktop.talk.isSpeakerVerified)
 
         desktop.clearSpokenOrigin()
-        try feedAudio(otherVoice(), into: input)
+        try MadeVoice.other.speak(into: input)
         desktop.audioInput = input
         desktop.verifyContinuationSpeaker(on: mac)
         #expect(desktop.talk.isFromVoice && !desktop.talk.isSpeakerVerified)
@@ -430,24 +385,23 @@ extension DesktopVoiceprintAndCalibrationTests {
             .button("Preview").placed(x: 100, y: 100),
             .button("Export").placed(x: 100, y: 160)
         ])])
-        let mac = try suite.makeMac()
+        let mac = try suite.makeMac(voiceprints: MadeVoice.knownOwner())
         mac.turnAsk(true)
         mac.ask.services.preferences.approval = .destructive
         mac.ask.services.preferences.previewSpeech = false
         let desktop = mac.ask.services.desktop
         defer { desktop.reset() }
 
-        let voiceprint = mac.ask.services.voiceprint
-        try await enrollAndEnable(voiceprint, on: mac)
+        MadeVoice.turnOnVerification(on: mac)
         let input = MacAudioInput(uid: "", echo: false, captureAudio: true)
         desktop.audioInput = input
 
-        try feedAudio(otherVoice(), into: input)
+        try MadeVoice.other.speak(into: input)
         await desktop.take(utterance: "Click Preview then scroll down", on: mac)
         #expect(desktop.talk.isFromVoice && !desktop.talk.isSpeakerVerified)
         #expect(!desktop.remaining.isEmpty)
 
-        try feedAudio(ownerVoice(), into: input)
+        try MadeVoice.owner.speak(into: input)
         await desktop.take(utterance: "No, click Export", on: mac)
         #expect(desktop.talk.isFromVoice && !desktop.talk.isSpeakerVerified)
         #expect(!desktop.remaining.isEmpty)
@@ -457,17 +411,17 @@ extension DesktopVoiceprintAndCalibrationTests {
     @Test("Voiceprint audio buffer purges prior owner audio after silence gap and ignored echo")
     func voiceprintPurgesPriorOwnerAudioAfterSilenceGap() async throws {
         suite.windows.show([.window("Letter", [.button("Preview").placed(x: 100, y: 100)])])
-        let mac = try suite.makeMac()
+        let mac = try suite.makeMac(voiceprints: MadeVoice.knownOwner())
         mac.turnAsk(true)
         let desktop = mac.ask.services.desktop
         defer { desktop.reset() }
-        try await enrollAndEnable(mac.ask.services.voiceprint, on: mac)
+        MadeVoice.turnOnVerification(on: mac)
 
         let input = MacAudioInput(uid: "", echo: false, captureAudio: true)
-        let other = otherVoice()
-        try feedAudio(ownerVoice(), into: input)
-        try feedAudio([Float](repeating: 0, count: 14400), into: input)
-        try feedAudio(other, into: input)
+        let other = MadeVoice.other.samples
+        try MadeVoice.owner.speak(into: input)
+        try MadeVoice.play([Float](repeating: 0, count: 14400), into: input)
+        try MadeVoice.play(other, into: input)
         let snapshot = input.snapshotSpeechSamples()
         #expect(snapshot.samples.count == other.count)
         let verdict = mac.ask.services.voiceprint.verifyUtterance(snapshot.samples, sampleRate: snapshot.sampleRate)
@@ -479,13 +433,13 @@ extension DesktopVoiceprintAndCalibrationTests {
             spokeAt: .now,
             isSpeaking: true
         )
-        try feedAudio(ownerVoice(), into: input)
+        try MadeVoice.owner.speak(into: input)
         await desktop.take(utterance: "Click Preview", on: mac, speakerVerified: true)
         #expect(input.snapshotSpeechSamples().samples.isEmpty)
         desktop.talk.recentSpeech = nil
 
         desktop.waitingForWake = true
-        try feedAudio(ownerVoice(), into: input)
+        try MadeVoice.owner.speak(into: input)
         #expect(desktop.transcribe("hello world", final: true).isEmpty)
         #expect(input.snapshotSpeechSamples().samples.isEmpty)
     }
