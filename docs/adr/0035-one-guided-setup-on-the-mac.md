@@ -41,14 +41,15 @@ While the list is open, the window of Vetro moves to the right edge of the scree
 
 Vetro says that a strong warning comes and what Vetro does with the access. It does not say that the warning is normal, and it tells nobody to ignore it. Each permission has a quiet button to go on without it.
 
-### D6. Two short jobs of `VetroKeeper` help with the restart
+### D6. Short jobs of `VetroKeeper` go on when Vetro ends
 
 - `screen-access` reads if a new start of Vetro has the screen, and it ends. Vetro starts it each second, but only on a visible page that waits for this answer. After the setup, these pages are Permissions, the guide of Ask and the menu.
 - `reopen <path>` waits until its own Mac app has ended. Then it opens the app in front. It does nothing when another copy of Vetro runs already.
+- `clear-copy` waits for the end of a copied pairing link, 10 minutes at most. Then it clears the clipboard, but only when the clipboard still holds this link (D8). So a forced end of Vetro leaves no old link there.
 
 ### D7. An app outside Applications moves itself only after a check of its signature
 
-The copy must have the same signature as the running app. Only then does Vetro remove the download mark of the copy. When a copy is already in Applications, Vetro opens that copy and changes nothing.
+The copy must have the same signature as the running app. Only then does Vetro remove the download mark of the copy. When a copy with the same signature is already in Applications, Vetro opens that copy and changes nothing.
 
 ### D8. The pairing link exists only for the manual ticket
 

@@ -171,7 +171,7 @@ final class VoiceOverUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts[
             UIDevice.current.userInterfaceIdiom == .pad
                 ? "To unlock it with Vetro, use an iPhone."
-                : "Your iPhone cannot unlock it yet. Next time you are at the Mac, open Vetro there and "
+                : "Your iPhone can’t unlock it yet. Next time you are at the Mac, open Vetro there and "
                 + "turn on Unlock With iPhone."
         ].waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["workspace.blockedPanel.endSession"].label, "End Session")
