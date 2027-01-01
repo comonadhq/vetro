@@ -58,6 +58,7 @@ extension DesktopAsk {
         commands.clear()
         if phase != .idle { reset() }
         talk.halts += 1
+        talk.earFront = nil
         talk.hearPhone(ear.name) { [weak ear] end in ear?.end(end) }
         beginTalk(on: mac) { _ in PhoneEarInput(ear: ear) }
         guard talk.isOn else {

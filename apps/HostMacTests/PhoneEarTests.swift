@@ -199,6 +199,23 @@ extension DesktopAskTests {
         await lent.stop()
     }
 
+    @Test("After a stop, a spoken yes adds no step and approves nothing [control:phone-next-yes]")
+    func spokenYesAddsNoStep() async throws {
+        let mac = try makeFreeMac()
+        windows.show([.window("Letter", [.button("Preview").placed(x: 100, y: 100)])])
+        let lent = try await lend(mac)
+        try lent.phone.say("Click Preview")
+        try await waitUntil { lent.phone.newest?.sentence == 2 }
+        try lent.phone.say("go ahead", sentence: 2)
+        try lent.phone.say("Click Preview", isFinal: true)
+        try lent.phone.say("go ahead", sentence: 2, isFinal: true)
+        lent.phone.send(.closed(.stopped))
+        await lent.lending.value
+        try await waitUntil { lent.desktop.talk.notice == .approveByHand }
+        #expect(lent.desktop.awaitsApproval && lent.desktop.remaining.isEmpty && windows.pressed.isEmpty)
+        await lent.stop()
+    }
+
     @Test("Words stay the words of the phone when it leaves before Vetro reads them [control:phone-hand-late]")
     func lateWordsWaitForAHand() async throws {
         let mac = try makeFreeMac()

@@ -51,6 +51,7 @@ struct EarSentences: Equatable, Sendable {
     let language: String
     private(set) var sentence: UInt32 = 1
     private(set) var live = ""
+    private(set) var newest = ""
     private var said = ""
     private var closing: Closing?
 
@@ -63,6 +64,7 @@ struct EarSentences: Equatable, Sendable {
     }
 
     mutating func hear(_ result: EarResult) -> [HeardWords] {
+        newest = result.isFinal ? "" : result.text
         guard let closing else {
             if result.isFinal {
                 (said, live) = (join(said, result.text), "")

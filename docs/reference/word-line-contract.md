@@ -113,8 +113,8 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 | WORD-END-1 | `phone-ends`, `phone-gone`, `phone-removed`, `phone-no-window`, `phone-sleep` | `apps/HostMacTests/PhoneEarTests.swift` |
 | WORD-END-1 | `phone-lost` | `apps/HostMacTests/PhoneEarStateTests.swift` |
 | WORD-EAR-1 | `ear-cut`, `ear-late-cut`, `ear-early-cut`, `ear-late-final`, `ear-same-words`, `ear-loud-room`, `ear-old-number`, `ear-finish`, `ear-pause`, `ear-language`, `ear-drop`, `ear-drop-cut` | `apps/ClientAppleTests/EarSentencesTests.swift` |
-| WORD-EAR-1 | `phone-early-words`, `phone-next-sentence`, `phone-next-step` | `apps/HostMacTests/PhoneEarTests.swift` |
-| WORD-EAR-1 | `phone-app-switch` | `apps/HostMacTests/PhoneEarStateTests.swift` |
+| WORD-EAR-1 | `phone-early-words`, `phone-next-sentence`, `phone-next-step`, `phone-next-yes` | `apps/HostMacTests/PhoneEarTests.swift` |
+| WORD-EAR-1 | `phone-app-switch`, `phone-app-switch-typing` | `apps/HostMacTests/PhoneEarStateTests.swift` |
 | WORD-EAR-1 | `lend-drop` | `apps/ClientAppleTests/LentMicrophoneLimitTests.swift` |
 | WORD-START-1 | `lend-after-lock`, `lend-order`, `lend-refused`, `lend-plan`, `lend-words`, `lend-speech`, `lend-texts`, `lend-row`, `lend-tailscale` | `apps/ClientAppleTests/LentMicrophoneTests.swift` |
 | WORD-HAND-1 | `phone-hand`, `phone-hand-rest`, `phone-hand-new`, `phone-hand-mix`, `phone-hand-edit`, `phone-hand-promise`, `phone-hand-front`, `phone-hand-correct`, `phone-hand-cut`, `phone-hand-twice`, `phone-hand-over`, `phone-hand-dropped`, `phone-hand-noise`, `phone-hand-paste`, `phone-hand-early`, `phone-hand-memory`, `phone-hand-reused`, `phone-no-keys`, `phone-hand-added`, `phone-hand-shared`, `phone-hand-recorder`, `phone-hand-again` | `apps/HostMacTests/PhoneHandTests.swift` |

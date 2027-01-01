@@ -204,10 +204,10 @@ actor LongEarSession: OpenEar {
                     text: String(result.text.characters),
                     isFinal: result.isFinal
                 )
-                let before = sentences.live
+                let before = sentences.newest
                 liveUntil = heard.isFinal ? liveUntil : heard.end
                 tell(sentences.hear(heard))
-                if sentences.live != before { pauses.textChanged(at: sentences.live.isEmpty ? nil : heardUntil) }
+                if sentences.newest != before { pauses.textChanged(at: sentences.newest.isEmpty ? nil : heardUntil) }
                 closeWordsInAPause()
             }
         } catch {

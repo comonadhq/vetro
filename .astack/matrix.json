@@ -7957,7 +7957,9 @@
         "ear-drop",
         "ear-drop-cut",
         "lend-drop",
-        "phone-app-switch"
+        "phone-app-switch",
+        "phone-app-switch-typing",
+        "phone-next-yes"
       ]
     },
     {

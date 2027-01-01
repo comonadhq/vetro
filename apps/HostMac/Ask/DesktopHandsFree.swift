@@ -42,7 +42,7 @@ extension DesktopAsk {
         talk.heard = ""
         talk.suppressedEchoReply = nil
         talk.prompt = phone == nil ? MicrophonePrompt(options.microphones.access()) : .none
-        talk.earFront = front
+        noteEarFront(front, on: mac)
         talk.ear.start(
             with: input?(audio) ?? options.speech.backend(audio),
             locale: options.locale,
@@ -424,8 +424,18 @@ extension DesktopAsk {
         return true
     }
 
+    private func noteEarFront(_ front: FrontApp, on mac: HostSessionController) {
+        #if VETRO_WORD_LINE
+            if talk.phone != nil, let last = talk.earFront, last != front {
+                mac.ask.services.phones.ear?.dropEarlyWords()
+            }
+        #endif
+        talk.earFront = front
+    }
+
     func isNextStep(_ spoken: String, on mac: HostSessionController) -> Bool {
         guard awaitsApproval, FollowUp.correction(in: spoken) == nil, !AskFinder.isHalting(spoken),
+              !Self.isConsent(spoken), !Self.isGoingOn(spoken),
               DesktopVoiceCommands(mac.ask.services.preferences.locale).action(spoken) == nil else { return false }
         return acceptsNewRequest(spoken, on: mac)
     }

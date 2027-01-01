@@ -48,6 +48,28 @@ extension DesktopAskTests {
         await lent.stop()
     }
 
+    @Test("Words that came while a person typed stay out of the next app [control:phone-app-switch-typing]")
+    func earlyWordsStayOutOfTheNextApp() async throws {
+        let mac = try makeFreeMac()
+        let lent = try await lend(mac)
+        lent.desktop.words = "a request by hand"
+        try await waitUntil { !lent.desktop.talk.ear.isRecording }
+        let sentence = try #require(lent.phone.newest?.sentence)
+        try lent.phone.say("Open Notes", sentence: sentence)
+        try await Task.sleep(for: .milliseconds(100))
+        front.front = try FrontApp(
+            processID: 77,
+            app: MenuApp(bundleID: FrontmostAppBundleID("com.example.other"), name: "Other"),
+            opensWebPages: false
+        )
+        lent.desktop.words = ""
+        try await waitUntil { lent.desktop.talk.ear.phase == .listening }
+        try await waitUntil { lent.phone.newest?.sentence == sentence + 1 }
+        #expect(lent.phone.newest?.dropsBefore == sentence + 1)
+        #expect(lent.desktop.talk.heard.isEmpty)
+        await lent.stop()
+    }
+
     enum Loss: CaseIterable {
         case network, removal, password
     }

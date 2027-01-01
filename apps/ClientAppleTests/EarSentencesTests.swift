@@ -99,6 +99,7 @@ struct EarSentencesTests {
         ear.drop(to: 2, at: 1.8, inAPause: inAPause)
         #expect(ear.isWaitingForAFinalResult)
         #expect(ear.hear(live(1, 2.4, "Notes scroll down")).isEmpty)
+        #expect(ear.live.isEmpty && ear.newest == "Notes scroll down")
         #expect(try ear.hear(final(1, 3, "Notes scroll down")) == (inAPause ? [words(2, "scroll down")] : []))
         #expect(!ear.isWaitingForAFinalResult)
         #expect(try ear.hear(live(3, 3.6, "Next Page")) == [words(2, inAPause ? "scroll down Next Page" : "Next Page")])

@@ -217,6 +217,14 @@ extension PhoneEar {
         }
     }
 
+    func dropEarlyWords() {
+        guard phase == .hears, sentence == nil, !rules.text.isEmpty else {
+            return
+        }
+        rules.drop()
+        tell(told?.show ?? .listening)
+    }
+
     private func wordsOfTheCut() async -> String {
         let limit = Task {
             guard await (try? Task.sleep(for: Self.longestFinish)) != nil else { return }
