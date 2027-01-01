@@ -402,26 +402,29 @@ extension DesktopAsk {
     func handleWatchLearn(_ text: String, on mac: HostSessionController, trusted: Bool) async -> Bool {
         let origin: DesktopTalk.WatchLearnOrigin = talk.isFromVoice
             ? .voice(verified: talk.isSpeakerVerified, trusted: trusted)
-            : .typed
+            : talk.isHeardByPhone ? .phone : .typed
         return await handleWatchLearnCommand(text, on: mac, origin: origin)
     }
 
-    private func rejectWatchLearnVoice() -> Bool {
-        talk.notice = .approveByHand
+    private func rejectWatchLearn(_ origin: DesktopTalk.WatchLearnOrigin) -> Bool {
+        talk.notice = origin == .phone
+            ? .missed("Some of these words came from a phone. Press ⌃⌥W to record a skill.") : .approveByHand
         words = ""
         return true
     }
 
-    private func handleNonCommandWatchLearn(_ text: String, allowed: Bool) -> Bool {
+    private func handleNonCommandWatchLearn(
+        _ text: String, origin: DesktopTalk.WatchLearnOrigin, allowed: Bool
+    ) -> Bool {
         if talk.recorder.isRecording, AskFinder.isHalting(text) {
-            guard allowed else { return rejectWatchLearnVoice() }
+            guard allowed else { return rejectWatchLearn(origin) }
             talk.recorder.cancel()
             talk.notice = .missed("Skill recording discarded.")
             words = ""
             return true
         }
         if talk.recorder.isReviewing, Self.isConsent(text) || text.lowercased().contains("save skill") {
-            return rejectWatchLearnVoice()
+            return rejectWatchLearn(origin)
         }
         return talk.recorder.isRecording
     }
@@ -433,9 +436,9 @@ extension DesktopAsk {
     ) async -> Bool {
         let allowed = origin.permits(voiceprintEnabled: mac.ask.services.voiceprint.isEnabled)
         guard let command = WatchLearnCommand.parse(text) else {
-            return handleNonCommandWatchLearn(text, allowed: allowed)
+            return handleNonCommandWatchLearn(text, origin: origin, allowed: allowed)
         }
-        guard allowed else { return rejectWatchLearnVoice() }
+        guard allowed else { return rejectWatchLearn(origin) }
         words = ""
         switch command {
         case .start:

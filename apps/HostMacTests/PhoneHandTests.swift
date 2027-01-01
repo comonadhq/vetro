@@ -226,6 +226,25 @@ extension DesktopAskTests {
         #expect(windows.pressed.isEmpty && desktop.awaitsApproval && !desktop.runsUnasked(on: mac), "\(desktop.phase)")
     }
 
+    @Test("Words of a phone start no recording of a skill, also after Change [control:phone-hand-recorder]")
+    func changedWordsStartNoRecording() async throws {
+        let (mac, desktop) = try await changedPhoneRequest("Next Page then start recording a skill")
+        defer {
+            desktop.talk.recorder.cancel()
+            endRequest(of: desktop)
+            mac.ask.services.panel.close()
+        }
+        desktop.words = "start recording a skill"
+        await desktop.find(on: mac, trusted: true)
+        #expect(!desktop.talk.recorder.isActive && desktop.phase == .idle)
+        #expect(desktop.talk.notice?.text.contains("⌃⌥W") == true)
+        desktop.reset()
+        desktop.talk.phoneMemory = PhoneMemory()
+        desktop.words = "start recording a skill"
+        await desktop.find(on: mac, trusted: true)
+        #expect(desktop.talk.recorder.isRecording)
+    }
+
     @Test("Cut and paste keeps the lock on the words of a phone [control:phone-hand-cut]")
     func cutAndPasteKeepsTheLock() async throws {
         let (mac, desktop) = try await changedPhoneRequest("Next Page then Next Page")
