@@ -26,8 +26,8 @@ final class DesktopSkillRecorder {
             switch self {
             case let .problem(text): text
             case let .duplicateID(name): "A skill named “\(name)” already exists. Choose a different name."
-            case .invalidSteps: "One or more recorded steps cannot be verified as single steps."
-            case let .wrongAppName(name): "The app name “\(name)” does not match the installed app."
+            case .invalidSteps: "One or more recorded steps can’t be verified as single steps."
+            case let .wrongAppName(name): "The app name “\(name)” doesn’t match the installed app."
             }
         }
     }
@@ -260,7 +260,7 @@ final class DesktopSkillRecorder {
                 return false
             }
             guard skills.added.contains(where: { $0.id == compiled.skill.id }) else {
-                saveError = "Vetro could not verify the saved skill."
+                saveError = "Vetro couldn’t verify the saved skill."
                 return false
             }
             cancel()

@@ -39,24 +39,24 @@ struct DesktopVoiceFaultTests {
         ),
         Fault(
             error: .audioEngineFailed("busy"),
-            text: "The microphone did not start. Check it in Sound settings.",
+            text: "The microphone didn’t start. Check it in Sound settings.",
             button: "Open Sound Settings"
         ),
         Fault(
             error: .unsupportedLocale,
             language: "eu-ES",
-            text: "Apple Speech does not know this language. Whisper Base does.",
+            text: "Apple Speech doesn’t know this language. Whisper Base does.",
             button: "Download"
         ),
         Fault(
             error: .unsupportedLocale,
             language: "zu-ZA",
-            text: "Vetro does not know this speech language. Choose a different one.",
+            text: "Vetro doesn’t know this speech language. Choose a different one.",
             button: "Choose Language"
         ),
         Fault(
             error: .onDeviceAssetUnavailable,
-            text: "Speech is not ready on this Mac. Wait a moment.",
+            text: "Speech isn’t ready on this Mac. Wait a moment.",
             button: "Try Again"
         ),
         Fault(error: .analyzerFailed("raw"), text: "Vetro stopped listening because of a fault.", button: "Talk Again")
@@ -138,7 +138,7 @@ struct DesktopVoiceFaultTests {
         try await suite.waitUntil { assets.state.withLock { $0.downloads.count == 2 } }
         assets.finish()
         try await suite.waitUntil { desktop.noticeLine(on: mac)?.ways.map(\.title) == ["Try Again"] }
-        #expect(desktop.noticeLine(on: mac)?.text.hasSuffix("did not arrive. Check the network.") == true)
+        #expect(desktop.noticeLine(on: mac)?.text.hasSuffix("didn’t arrive. Check the network.") == true)
 
         assets.state.withLock { $0.failure = nil }
         await desktop.take(.speechFile("Try Again"), on: mac)

@@ -256,10 +256,10 @@ struct HostSetupTests {
         let text = try visibleText(
             of: window.frame(width: 880, height: 680).frame(width: 240, alignment: .leading),
             size: CGSize(width: 240, height: 680),
-            expecting: ["A phone cannot connect", "Start Sharing"]
+            expecting: ["A phone can’t connect", "Start Sharing"]
         )
 
-        #expect(text.starts(with: "A phone cannot connect"), "\(text)")
+        #expect(text.starts(with: "A phone can’t connect"), "\(text)")
     }
 
     @Test("The setup window comes at each launch and each second open, until Done [control:host-setup-window]")

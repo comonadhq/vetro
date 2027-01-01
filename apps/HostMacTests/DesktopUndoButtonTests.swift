@@ -189,7 +189,7 @@ struct DesktopUndoButtonTests {
             opensWebPages: false
         )
         await desktop.take(utterance: "undo that", on: mac)
-        #expect(desktop.noticeLine(on: mac)?.text == "The front app changed, so Vetro cannot undo that switch.")
+        #expect(desktop.noticeLine(on: mac)?.text == "The front app changed, so Vetro can’t undo that switch.")
         #expect(desktop.talk.conversation.turns.count == 2 && desktop.phase == .idle)
         #expect(desktop.talk.conversation.turns.last?.result == .missed && desktop.talk.undoableTurn == nil)
     }

@@ -78,7 +78,7 @@ struct HostErrorPlacementTests {
         }
 
         let reason = try #require(controller.errorMessage(in: .hosting))
-        #expect(reason == "Vetro could not start sharing. Wait 10 seconds, and Vetro tries again.")
+        #expect(reason == "Vetro couldn’t start sharing. Wait 10 seconds, and Vetro tries again.")
         await portHolder.stopHosting()
     }
 
@@ -96,7 +96,7 @@ struct HostErrorPlacementTests {
             )
         }
 
-        let reason = "This Team Domain is not correct. Use a domain such as team.cloudflareaccess.com."
+        let reason = "This Team Domain isn’t correct. Use a domain such as team.cloudflareaccess.com."
         #expect(controller.errorMessage(in: .tunnel) == reason)
         await controller.stopHosting()
     }
@@ -104,7 +104,7 @@ struct HostErrorPlacementTests {
     @Test("A tunnel that does not start names its own cause [control:host-tunnel-causes]", arguments: [
         (NetworkAdapterError.peerPersistenceFailed("locked"), HostKeychainProblem.tunnel.message),
         (.listenerFailed("in use"), "Another app uses the port of the tunnel. Quit that app, then try again."),
-        (.requestTimedOut, "Cloudflare did not start. Check the network, then try again.")
+        (.requestTimedOut, "Cloudflare didn’t start. Check the network, then try again.")
     ])
     func tunnelNamesItsOwnCause(cause: NetworkAdapterError, message: String) {
         #expect(HostErrorNotice.cloudflareStartFailure(cause).message == message)
@@ -122,7 +122,7 @@ struct HostErrorPlacementTests {
             )
         }
         #expect(controller.errorMessage(in: .tunnel)
-            == "This address is not correct. Use an address such as mac.example.com.")
+            == "This address isn’t correct. Use an address such as mac.example.com.")
         await controller.stopHosting()
     }
 
@@ -141,7 +141,7 @@ struct HostErrorPlacementTests {
             )
         }
         #expect(controller.errorMessage(in: .tunnel)
-            == "This Tunnel Token is not correct. Copy it again from Cloudflare.")
+            == "This Tunnel Token isn’t correct. Copy it again from Cloudflare.")
         #expect(controller.cloudflareState.activeRoute == nil)
         #expect(controller.cloudflareState.tunnelTokenDraft == savedToken)
         await controller.stopHosting()

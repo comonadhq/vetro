@@ -119,7 +119,7 @@ struct GeneralPane: View {
         case .ready:
             "Vetro for Mac looks for updates on its own."
         case .unconfigured:
-            "This copy of Vetro cannot update itself. Get the new version from the place where you got this one."
+            "This copy of Vetro can’t update itself. Get the new version from the place where you got this one."
         case .disabledForTests:
             "Updates are off in this build."
         }

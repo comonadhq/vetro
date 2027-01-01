@@ -314,12 +314,12 @@ struct HostApprovalTests {
             (.ended(.denied), "Denied on the phone. This Mac did nothing."),
             (.ended(.expired), "Nobody answered in time. This Mac did nothing."),
             (.ended(.changed), "The request changed before the answer. This Mac did nothing."),
-            (.ended(.failed), "This Mac could not finish the request. It did nothing."),
+            (.ended(.failed), "This Mac couldn’t finish the request. It did nothing."),
             (.ended(.withdrawn), "The connection or the control of this Mac ended. This Mac did nothing."),
             (.notAsked(.noDevice), "No iPhone or iPad controls this Mac now. Open Vetro there and connect first."),
             (
                 .notAsked(.nobodyOpened),
-                "Your phone did not open Vetro in 1 minute. Check that Alerts From Your Macs is on there."
+                "Your phone didn’t open Vetro in 1 minute. Check that Alerts From Your Macs is on there."
             ),
             (.notAsked(.olderDevice), "Update Vetro on your iPhone or iPad first."),
             (.notAsked(.viewOnly), "View-Only is on, or somebody stopped sharing. No device can approve now."),

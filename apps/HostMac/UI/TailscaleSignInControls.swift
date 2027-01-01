@@ -21,8 +21,8 @@ func tailscaleSignInStage(for state: TailnetNodeState, openedSignInURL: URL?) ->
     case .signedOut(.keyExpired), .awaitingLogin(_, reason: .keyExpired): .expired
     case .awaitingApproval: .waitsForTheOwner
     case .running: .ready
-    case .failed(.controlUnreachable): .failed("Vetro cannot reach Tailscale. Check the internet connection.")
-    case .failed(.stateUnreadable): .failed("Vetro cannot read its Tailscale sign-in.")
+    case .failed(.controlUnreachable): .failed("Vetro can’t reach Tailscale. Check the internet connection.")
+    case .failed(.stateUnreadable): .failed("Vetro can’t read its Tailscale sign-in.")
     case .failed(.library): .failed("Tailscale stopped on this Mac.")
     }
 }
@@ -88,7 +88,7 @@ struct TailscaleSignInLine: View {
 }
 
 struct TailscaleSignInControls: View {
-    static let notMadeLine = "Vetro is not made by Tailscale."
+    static let notMadeLine = "Vetro isn’t made by Tailscale."
 
     let controller: HostSessionController
 

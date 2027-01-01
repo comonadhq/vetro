@@ -33,6 +33,6 @@ struct HostMenuBarTests {
             settingsRoute: .constant(.remoteAccess)
         ))
 
-        #expect(text.starts(with: "A phone cannot connect. Finish the setup."), "\(text)")
+        #expect(text.starts(with: "A phone can’t connect. Finish the setup."), "\(text)")
     }
 }

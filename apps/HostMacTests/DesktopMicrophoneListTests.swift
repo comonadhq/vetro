@@ -27,9 +27,9 @@ struct DesktopMicrophoneListTests {
         let lost = MicrophoneChoices.Missing(id: "phone", name: "Kitchen iPhone", isPhone: true)
         #expect(MicrophoneChoices([desk, phone], automatic: desk, chosen: lost).missing == nil)
         #expect(MicrophoneChoices([desk], automatic: desk, chosen: lost).missing?
-            .title == "Your iPhone is not here now")
+            .title == "Your iPhone isn’t here now")
         let headset = MicrophoneChoices.Missing(id: "x", name: "Headset", isPhone: false)
-        #expect(MicrophoneChoices([desk], automatic: nil, chosen: headset).missing?.title == "Headset is not here now")
+        #expect(MicrophoneChoices([desk], automatic: nil, chosen: headset).missing?.title == "Headset isn’t here now")
         #expect(MicrophoneChoices([], automatic: nil, chosen: nil).isEmpty)
         #expect(MicrophoneChoices([], automatic: nil, chosen: nil).automaticTitle == "Automatic")
     }
@@ -53,7 +53,7 @@ struct DesktopMicrophoneListTests {
         await desktop.pressMicrophone(on: mac)
         try await suite.waitUntil { desktop.talk.notice != nil }
         let line = try #require(desktop.noticeLine(on: mac))
-        #expect(line.text == "Your iPhone is not here now. Lock it and keep it near this Mac.")
+        #expect(line.text == "Your iPhone isn’t here now. Lock it and keep it near this Mac.")
         #expect(line.ways.map(\.title) == ["Use Desk Microphone", "Try Again"])
         #expect(options.input == "phone")
         backend.setStartError(nil)

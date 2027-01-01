@@ -45,7 +45,7 @@ struct RemoteAccessPane: View {
         if let node = controller.remoteSetup.nodeState.runningNode {
             TailscaleOptions(controller: controller, node: node, isOpen: $showsTailscaleOptions)
         }
-        Text("Vetro is not made by Tailscale or Cloudflare.")
+        Text("Vetro isn’t made by Tailscale or Cloudflare.")
             .font(.footnote)
             .foregroundStyle(palette.textSecondary.color)
             .frame(maxWidth: .infinity)
@@ -168,7 +168,7 @@ private struct StayAwakeOffer: View {
     var body: some View {
         KitRow(
             title: "Keep this Mac awake while it has power?",
-            subtitle: "A sleeping Mac cannot answer your phone. On a MacBook, leave the lid open."
+            subtitle: "A sleeping Mac can’t answer your phone. On a MacBook, leave the lid open."
         ) {
             HStack(spacing: 8) {
                 Button("Not Now") { controller.endOfferToStayAwake() }
@@ -192,7 +192,7 @@ private struct WiFiRow: View {
             glyph: KitRowGlyph(systemImage: "wifi", tint: controller.isHosting && !isRefused ? .blue : .gray),
             title: "Wi-Fi",
             subtitle: isRefused
-                ? "Your phone cannot find this Mac. Allow Local Network for Vetro for Mac."
+                ? "Your phone can’t find this Mac. Allow Local Network for Vetro for Mac."
                 : "Your phone finds this Mac on the same network."
         ) {
             if isRefused {

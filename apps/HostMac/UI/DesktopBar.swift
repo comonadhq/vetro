@@ -172,7 +172,7 @@ struct DesktopCommandBar: View {
                         .popover(isPresented: $choosing, arrowEdge: .top) {
                             DesktopAppPicker(mac: mac) { draft in
                                 choosing = false
-                                desktop.replaceWords(draft)
+                                desktop.putInFront(draft)
                                 bar.options = true
                                 panel.expand()
                             }

@@ -263,7 +263,7 @@ struct PhoneEarInput: DictationInput {
         let sentence = PhoneSentence(ear)
         guard await ear.language == locale.identifier(.bcp47), await isStillAuthorized(),
               await ear.open(sentence) else {
-            throw .analyzerFailed("The phone is not the microphone now.")
+            throw .analyzerFailed("The phone isn’t the microphone now.")
         }
         return sentence
     }

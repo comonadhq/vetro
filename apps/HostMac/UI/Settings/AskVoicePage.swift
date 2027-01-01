@@ -109,7 +109,7 @@ struct AskVoicePage: View {
     private var listeningHelp: String {
         switch options.listening {
         case .conversation:
-            "Click the microphone one time and talk. Vetro listens again after each step. It stops when you say “stop” "
+            "Click the microphone once and talk. Vetro listens again after each step. It stops when you say “stop” "
                 + "or stay quiet for 45 seconds. " + options.approval.promise
         case .continuous: "Click the microphone to dictate until you stop. A different app or a lock ends it."
         case .wake: "Click the microphone to wait for “Hey Vetro” for up to 2 minutes. Your speech stays on this Mac."

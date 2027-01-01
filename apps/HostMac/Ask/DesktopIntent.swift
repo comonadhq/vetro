@@ -10,13 +10,17 @@ extension DesktopAsk {
         set {
             stopSpeaking()
             draft.text = newValue
-            if newValue.isEmpty { talk.keepsPhoneWords = false }
+            if newValue.isEmpty, goals == nil { talk.keepsPhoneWords = false }
         }
     }
 
     func replaceWords(_ text: String) {
+        words = ""
         words = text
-        talk.keepsPhoneWords = false
+    }
+
+    func putInFront(_ text: String) {
+        words = text
     }
 
     var appName: String? { planFront?.app.name }
@@ -147,11 +151,11 @@ extension AskEnd {
         case .blocked(.accessibilityMissing): "Allow Vetro to control this app in Privacy & Security → Accessibility."
         case .blocked: "Input is blocked. Check View-Only, the lock screen or any open password field."
         case .modelNotOnThisMac, .modelTurnedOff, .modelNotReady, .modelRefused, .otherLanguage:
-            "The model could not choose a control. Try its exact name."
+            "The model couldn’t choose a control. Try its exact name."
         case .nothingFound, .unclear: "No match. Try the exact name of a control in the front window."
         case .stopped: "Stopped."
-        case .unconfirmed: "The app did not confirm the change. Check the result before trying again."
-        default: "Vetro could not confirm this step. Check the app before trying again."
+        case .unconfirmed: "The app didn’t confirm the change. Check the result before trying again."
+        default: "Vetro couldn’t confirm this step. Check the app before trying again."
         }
     }
 }

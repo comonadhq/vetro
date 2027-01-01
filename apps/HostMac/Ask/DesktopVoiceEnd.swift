@@ -19,7 +19,7 @@ enum DesktopVoiceEnd: Equatable {
             DesktopNoticeLine(text: "Vetro stopped listening after 45 quiet seconds.", ways: [.talk("Talk Again")])
         case .silent(_, true):
             DesktopNoticeLine(
-                text: "Your iPhone is not sending sound. Lock it and keep it still.", ways: [.talk("Try Again")]
+                text: "Your iPhone isn’t sending sound. Lock it and keep it still.", ways: [.talk("Try Again")]
             )
         case let .silent(device, false):
             DesktopNoticeLine(

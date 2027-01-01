@@ -127,7 +127,7 @@ struct HostPairDeviceSheetTests {
         defer { Task { await controller.shutdownForTermination() } }
         let offer = try await controller.beginPairing(mode: .qrCode)
         let line = { controller.connectStatus(needsLoginItemApproval: false).line }
-        #expect(line() == "A phone cannot connect yet. Scan the code in Pair Device.")
+        #expect(line() == "A phone can’t connect yet. Scan the code in Pair Device.")
         #expect(!controller.sharing.setup.isOpen)
 
         try await pair(NoisePrivateKey(), with: offer, on: controller)

@@ -12,7 +12,7 @@ struct MicrophoneAccessRow: View {
             glyph: KitRowGlyph(systemImage: "mic.fill", tint: .gray),
             title: HostFunction.microphone.title,
             subtitle: shown == .refused
-                ? "Ask cannot hear you. Turn on Vetro for Mac in the list." : HostFunction.microphone.sentence
+                ? "Ask can’t hear you. Turn on Vetro for Mac in the list." : HostFunction.microphone.sentence
         ) {
             Text(verbatim: shown.word)
                 .foregroundStyle(shown == .refused ? palette.textDestructive.color : palette.textSecondary.color)

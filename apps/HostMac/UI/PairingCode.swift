@@ -20,7 +20,7 @@ struct PairingCodeRequest: Equatable {
         if case TransportError.noAvailableRoutes = error {
             return "This Mac has no network that a phone can reach. Connect it to Wi-Fi."
         }
-        return "Vetro could not make a code. Close this window, then open it again."
+        return "Vetro couldn’t make a code. Close this window, then open it again."
     }
 }
 
@@ -162,7 +162,7 @@ struct PairingCodeColumns: View {
             }
         } else if controller.sharing.localNetwork == .refused {
             SetupCautionLine(
-                text: "Your phone cannot find this Mac on this network. Allow Local Network for Vetro for Mac.",
+                text: "Your phone can’t find this Mac on this network. Allow Local Network for Vetro for Mac.",
                 action: "Open Local Network"
             ) {
                 controller.takePermissionStep(.openLocalNetwork)
@@ -288,7 +288,7 @@ private struct PairingManualDetails: View {
                 KitCard {
                     KitRow(
                         title: "Pairing Link",
-                        subtitle: "It holds everything that your phone needs. It works one time, for 2 minutes. "
+                        subtitle: "It holds everything that your phone needs. It works once, for 2 minutes. "
                             + "Then compare the 6 digits on both screens."
                     ) {
                         Button(hasCopied ? "Copied" : "Copy Pairing Link") {

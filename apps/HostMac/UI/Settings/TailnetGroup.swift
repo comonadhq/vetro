@@ -17,7 +17,7 @@ struct TailnetGroup: View {
             : RemoteSetupStep(
                 line: controller.hasUnusableKey
                     ? controller.emptyDevicesLine
-                    : "Tailscale cannot start on this Mac. Quit Vetro, then open it again.",
+                    : "Tailscale can’t start on this Mac. Quit Vetro, then open it again.",
                 action: nil,
                 showsProgress: false
             )

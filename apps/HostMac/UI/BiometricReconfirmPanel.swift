@@ -99,7 +99,7 @@ struct BiometricReconfirmPromptView: View {
                         .font(.headline)
                         .foregroundStyle(Self.palette.textPrimary.color)
                     Text(
-                        "This Mac does not know the faces or fingers that this device has now. "
+                        "This Mac doesn’t know the faces or fingers that this device has now. "
                             + "Allow them only if you added them yourself. "
                             + "They can then unlock this Mac, fill its password and approve requests."
                     )

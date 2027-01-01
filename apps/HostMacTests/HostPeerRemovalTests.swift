@@ -81,7 +81,7 @@ struct HostPeerRemovalTests {
         await harness.peers.failFromNowOn()
         try? await controller.revokePeer(removed)
 
-        let message = "This Mac could not remove the device. Restart this Mac and sign in, then try again."
+        let message = "This Mac couldn’t remove the device. Restart this Mac and sign in, then try again."
         #expect(controller.errorMessage(in: .devices) == message)
         let text = try visibleText(
             of: DevicesPane(controller: controller, pairDevice: {}),

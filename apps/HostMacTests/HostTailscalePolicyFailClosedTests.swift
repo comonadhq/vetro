@@ -339,7 +339,7 @@ extension HostTailscalePolicyFailClosedTests {
         )
         #expect(
             tailscalePolicyStatusSummary(pendingFromNil, isSyncPending: true)
-                == "Active: Your account only. Updating policy..."
+                == "Active: Your account only. Updating policy…"
         )
     }
 }

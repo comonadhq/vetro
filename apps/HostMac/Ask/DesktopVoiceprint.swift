@@ -107,7 +107,7 @@ final class DesktopVoiceprint {
         let savedEnabled = defaults?.bool(forKey: Self.enabledKey) ?? false
         isEnabled = savedEnabled
         if savedEnabled, loaded == nil {
-            failure = "Vetro could not load your saved voiceprint. Reversible steps wait for a hand until you "
+            failure = "Vetro couldn’t load your saved voiceprint. Reversible steps wait for a hand until you "
                 + "re-enroll or turn verification off."
         }
     }
@@ -208,7 +208,7 @@ final class DesktopVoiceprint {
                     step: self.enrollment.completedLines + 1,
                     total: VoiceprintEnrollment.requiredLines,
                     prompt: self.enrollment.currentPrompt,
-                    error: "Could not access the microphone. Check permissions and try again."
+                    error: "Couldn’t access the microphone. Check permissions and try again."
                 )
             }
         }
@@ -235,7 +235,7 @@ final class DesktopVoiceprint {
                 failure = nil
                 enrollmentState = .idle
             } catch {
-                failure = "Vetro could not save the voiceprint to the Data Protection Keychain."
+                failure = "Vetro couldn’t save the voiceprint to the Data Protection Keychain."
                 enrollmentState = .idle
             }
         case .insufficientAudio:
@@ -265,7 +265,7 @@ final class DesktopVoiceprint {
         do {
             try store.delete()
         } catch {
-            failure = "Vetro could not remove the saved voiceprint."
+            failure = "Vetro couldn’t remove the saved voiceprint."
             return false
         }
         profile = nil

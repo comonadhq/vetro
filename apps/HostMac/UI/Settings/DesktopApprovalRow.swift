@@ -56,7 +56,7 @@ struct DesktopApprovalConsent: View {
         ),
         (
             "hand.raised",
-            "Vetro still asks before a step that can lose work or that it does not know, before a web search and "
+            "Vetro still asks before a step that can lose work or that it doesn’t know, before a web search and "
                 + "before it moves files. Delete, Send and Pay stay with you."
         ),
         ("iphone", "A phone or a connected tool needs your approval for each step."),

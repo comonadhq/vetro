@@ -104,6 +104,39 @@ extension DesktopAskTests {
         #expect(windows.pressed == ["Next Page"], "\(desktop.phase)")
     }
 
+    @Test("A step put in front of the words of a phone keeps their lock [control:phone-hand-front]")
+    func stepInFrontKeepsTheLock() async throws {
+        let mac = try makeFreeMac()
+        defer { windows.state.withLock { $0.afterPress = nil } }
+        turnsPages()
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        desktop.talk.hearPhone("Sam’s iPhone")
+        await desktop.take(utterance: "Next Page", on: mac)
+        desktop.talk.leavePhone()
+        desktop.revise(on: mac)
+        try desktop.putInFront(#require(DesktopPlan.prepending("Next Page", to: desktop.words)))
+        await desktop.find(on: mac, trusted: true)
+        #expect(windows.pressed.isEmpty && desktop.awaitsApproval, "\(desktop.phase)")
+    }
+
+    @Test("A correction on the Mac keeps the lock on the later steps of a phone [control:phone-hand-correct]")
+    func correctionKeepsTheLock() async throws {
+        let mac = try makeFreeMac()
+        defer { windows.state.withLock { $0.afterPress = nil } }
+        turnsPages()
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        desktop.talk.hearPhone("Sam’s iPhone")
+        await desktop.take(utterance: "Next Page then Next Page", on: mac)
+        desktop.talk.leavePhone()
+        desktop.revise(on: mac)
+        await desktop.find(on: mac, trusted: true)
+        #expect(desktop.awaitsApproval && desktop.remaining.count == 1, "\(desktop.phase)")
+        await desktop.take(utterance: "no, Next Page", on: mac)
+        #expect(windows.pressed.isEmpty && desktop.awaitsApproval && !desktop.runsUnasked(on: mac), "\(desktop.phase)")
+    }
+
     @Test("A paused request promises what its lock allows [control:phone-hand-promise]", arguments: [true, false])
     func pausedRequestKeepsItsPromise(isFromPhone: Bool) async throws {
         let mac = try makeFreeMac()

@@ -163,16 +163,16 @@ extension HostConnectStatus {
 
     private static func blockedStatus(_ input: HostConnectStatusInput) -> Self? {
         if input.isUpdating {
-            return blocked("A phone cannot connect while Vetro updates. Wait 2 minutes.", nil)
+            return blocked("A phone can’t connect while Vetro updates. Wait 2 minutes.", nil)
         }
         guard input.connectedPhone == nil else {
             return nil
         }
         switch input.wish {
         case .notSet where !input.isListening:
-            return blocked("A phone cannot connect. Finish the setup.", .continueSetup)
+            return blocked("A phone can’t connect. Finish the setup.", .continueSetup)
         case .off:
-            return blocked("A phone cannot connect. Sharing is off.", .startSharing)
+            return blocked("A phone can’t connect. Sharing is off.", .startSharing)
         case .notSet, .on:
             break
         }
@@ -180,12 +180,12 @@ extension HostConnectStatus {
             return status
         }
         if !input.hasNetwork {
-            return blocked("A phone cannot connect. This Mac has no network.", .openNetworkSettings)
+            return blocked("A phone can’t connect. This Mac has no network.", .openNetworkSettings)
         }
         if !input.isListening {
             return input.isStarting || input.devices == .unread
-                ? blocked("A phone cannot connect yet. Wait 10 seconds.", nil)
-                : blocked("A phone cannot connect. Sharing did not start.", .tryAgain)
+                ? blocked("A phone can’t connect yet. Wait 10 seconds.", nil)
+                : blocked("A phone can’t connect. Sharing didn’t start.", .tryAgain)
         }
         return nil
     }
@@ -193,25 +193,25 @@ extension HostConnectStatus {
     private static func devicesStatus(_ input: HostConnectStatusInput) -> Self? {
         switch input.devices {
         case .unreadable:
-            blocked("A phone cannot connect. Vetro cannot read the Keychain.", .tryAgain)
+            blocked("A phone can’t connect. Vetro can’t read the Keychain.", .tryAgain)
         case .savedByANewerVersion:
             blocked(
-                "A phone cannot connect. Update Vetro for Mac.",
+                "A phone can’t connect. Update Vetro for Mac.",
                 nil,
                 detail: "A newer Vetro saved the keys of this Mac."
             )
         case .keyMissing:
             blocked(
-                "A phone cannot connect. The key of Vetro is missing.",
+                "A phone can’t connect. The key of Vetro is missing.",
                 .startAgain,
                 detail: "Restart this Mac. If this line stays, start again."
             )
         case .loaded(count: 0) where input.isSetupOpen:
-            blocked("A phone cannot connect yet. Finish the setup.", .continueSetup)
+            blocked("A phone can’t connect yet. Finish the setup.", .continueSetup)
         case .loaded(count: 0) where input.isPairing && input.isListening:
-            blocked("A phone cannot connect yet. Scan the code in Pair Device.", nil)
+            blocked("A phone can’t connect yet. Scan the code in Pair Device.", nil)
         case .loaded(count: 0):
-            blocked("A phone cannot connect. No phone is paired.", .pairDevice)
+            blocked("A phone can’t connect. No phone is paired.", .pairDevice)
         case .unread, .loaded:
             nil
         }
@@ -272,7 +272,7 @@ extension HostConnectStatus {
         }
         if input.isLocalNetworkRefused {
             return limited(
-                "A phone cannot find this Mac on Wi-Fi.",
+                "A phone can’t find this Mac on Wi-Fi.",
                 .openLocalNetwork,
                 detail: "Allow Local Network for Vetro for Mac."
             )
@@ -312,11 +312,11 @@ extension HostConnectStatus {
         case .ended:
             lost("Your Tailscale sign-in ended.", .renewTailscale)
         case .noAnswer:
-            lost("Tailscale does not answer. Check the internet connection.", .retryTailscale)
+            lost("Tailscale doesn’t answer. Check the internet connection.", .retryTailscale)
         case .stopped:
             lost("Tailscale stopped on this Mac.", .retryTailscale)
         case .unreadable:
-            lost("Vetro cannot read its Tailscale sign-in.", .signInToTailscaleAgain)
+            lost("Vetro can’t read its Tailscale sign-in.", .signInToTailscaleAgain)
         case .waitsForTheOwner:
             lost("The owner of your Tailscale network must allow this Mac.", .openAdminConsole)
         }

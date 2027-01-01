@@ -63,13 +63,13 @@ func remoteSetupStep(
         RemoteSetupStep(line: "Signed in as \(node.account.loginName)", action: .signOut, showsProgress: false)
     case .failed(.controlUnreachable):
         RemoteSetupStep(
-            line: "Vetro cannot reach Tailscale. Check the internet connection.",
+            line: "Vetro can’t reach Tailscale. Check the internet connection.",
             action: .retry,
             showsProgress: false
         )
     case .failed(.stateUnreadable):
         RemoteSetupStep(
-            line: "Vetro cannot read its Tailscale sign-in. Sign in again.",
+            line: "Vetro can’t read its Tailscale sign-in. Sign in again.",
             action: .signInAgain,
             showsProgress: false
         )
@@ -93,7 +93,7 @@ func remoteSetupNextStep(
     case .awaitingApproval:
         "Approve this Mac in the admin console first."
     case .failed(.controlUnreachable), .failed(.library):
-        "Tailscale does not work now. Click Retry first."
+        "Tailscale doesn’t work now. Click Retry first."
     case .signedOut(.keyExpired), .awaitingLogin(_, reason: .keyExpired):
         "Renew the Tailscale sign-in first."
     case .stopped, .signedOut(.notSignedIn), .awaitingLogin(_, reason: .notSignedIn), .failed(.stateUnreadable):
@@ -157,7 +157,7 @@ extension TailnetPeerPath {
         case .idle:
             "Nothing moves now"
         case .offline:
-            "Tailscale does not see this device"
+            "Tailscale doesn’t see this device"
         }
     }
 }
@@ -289,7 +289,7 @@ struct TailnetSignOutConfirmation: Equatable, Sendable {
         let stay = "stay paired and still connect on the same Wi-Fi."
         switch remoteClientCount {
         case nil:
-            return "Vetro cannot read its devices. Each device can lose remote access to this Mac."
+            return "Vetro can’t read its devices. Each device can lose remote access to this Mac."
         case 0:
             return "No paired device uses remote access. Each device stays paired."
         case 1:
@@ -305,11 +305,11 @@ func tailnetSignOutFailureLine(_ failure: TailnetSignOutError) -> String {
     case .logoutFailed:
         "Vetro signed out on this Mac, but the admin console still lists it. Remove it there."
     case .stateFilesRemain:
-        "Vetro could not delete the Tailscale sign-in. Sign out again."
+        "Vetro couldn’t delete the Tailscale sign-in. Sign out again."
     case .nodeIDsRemain(SystemKeychainRecordBackend.savedByANewerVersion):
         HostErrorNotice.savedByANewerVersion.message
     case .nodeIDsRemain:
-        "Vetro could not update the paired devices. Sign out again."
+        "Vetro couldn’t update the paired devices. Sign out again."
     }
 }
 

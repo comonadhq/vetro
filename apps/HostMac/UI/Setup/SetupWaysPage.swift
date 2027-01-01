@@ -9,13 +9,13 @@ struct SetupWaysPage: View {
     var body: some View {
         SetupStage(title: HostSetupPage.homeAndAway.title, text: text) {
             if controller.sharing.wish == .off {
-                SetupCautionLine(text: "Sharing is off, so your phone cannot connect.", action: "Start Sharing") {
+                SetupCautionLine(text: "Sharing is off, so your phone can’t connect.", action: "Start Sharing") {
                     Task { await controller.performRemoteSetupAction(.startHosting) }
                 }
             }
             if controller.sharing.localNetwork == .refused {
                 SetupCautionLine(
-                    text: "Your phone cannot find this Mac on Wi-Fi. Allow Local Network for Vetro for Mac.",
+                    text: "Your phone can’t find this Mac on Wi-Fi. Allow Local Network for Vetro for Mac.",
                     action: "Open Local Network"
                 ) {
                     controller.takePermissionStep(.openLocalNetwork)

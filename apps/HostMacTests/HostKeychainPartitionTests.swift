@@ -250,6 +250,6 @@ struct HostKeychainPartitionTests {
         #expect(sheet.lacks("Scan this code"))
         #expect(sheet.lacks("Show Manual Details"))
         #expect(controller.remoteSetup.signOutConfirmation?.message
-            == "Vetro cannot read its devices. Each device can lose remote access to this Mac.")
+            == "Vetro can’t read its devices. Each device can lose remote access to this Mac.")
     }
 }

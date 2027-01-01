@@ -30,7 +30,7 @@ struct DesktopControlReview: View {
             }
             if case let .type(text) = action {
                 DesktopExactText(desktop: desktop, text: text)
-                Text("Vetro adds exactly this text and does not press Return.")
+                Text("Vetro adds exactly this text and doesn’t press Return.")
                     .font(.callout).foregroundStyle(palette.textSecondary.color)
             }
             if let retry = desktop.retrying {

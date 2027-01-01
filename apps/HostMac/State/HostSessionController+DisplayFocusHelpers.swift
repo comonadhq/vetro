@@ -406,7 +406,7 @@ extension HostSessionController {
         if isCurrentStream {
             lastError = HostErrorNotice(
                 area: .session,
-                message: "This Mac could not show its screen. Choose a display on the phone.",
+                message: "This Mac couldn’t show its screen. Choose a display on the phone.",
                 cause: error
             )
         }

@@ -31,7 +31,7 @@ extension HostSessionController {
         return switch permission {
         case .screenRecording: "A phone sees no screen. \(missingPermission?.detail ?? "")"
         case .accessibility: accessibilityGap.map { "\($0.limit) \($0.steps)" } ?? permission.function.sentence
-        case .localNetwork: "A phone cannot find this Mac on your Wi-Fi. Switch on Vetro for Mac in the list."
+        case .localNetwork: "A phone can’t find this Mac on your Wi-Fi. Switch on Vetro for Mac in the list."
         }
     }
 }
@@ -131,7 +131,7 @@ struct PermissionsPane: View {
                     KitRow(
                         glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
                         title: "Shortcuts Not Checked",
-                        subtitle: "Vetro could not read the shortcuts of this Mac."
+                        subtitle: "Vetro couldn’t read the shortcuts of this Mac."
                     ) {
                         Button("Show") {
                             controller.reopenGestureShortcutWarning()

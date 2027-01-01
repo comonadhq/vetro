@@ -37,7 +37,7 @@ struct HostRemoteSetupTests {
             (
                 .failed(.controlUnreachable),
                 RemoteSetupStep(
-                    line: "Vetro cannot reach Tailscale. Check the internet connection.",
+                    line: "Vetro can’t reach Tailscale. Check the internet connection.",
                     action: .retry,
                     showsProgress: false
                 )
@@ -45,7 +45,7 @@ struct HostRemoteSetupTests {
             (
                 .failed(.stateUnreadable),
                 RemoteSetupStep(
-                    line: "Vetro cannot read its Tailscale sign-in. Sign in again.",
+                    line: "Vetro can’t read its Tailscale sign-in. Sign in again.",
                     action: .signInAgain,
                     showsProgress: false
                 )
@@ -70,8 +70,8 @@ struct HostRemoteSetupTests {
             (.stopped, signIn),
             (.starting, "Vetro contacts Tailscale. Wait a moment."),
             (.awaitingApproval, "Approve this Mac in the admin console first."),
-            (.failed(.controlUnreachable), "Tailscale does not work now. Click Retry first."),
-            (.failed(.library(code: 7)), "Tailscale does not work now. Click Retry first."),
+            (.failed(.controlUnreachable), "Tailscale doesn’t work now. Click Retry first."),
+            (.failed(.library(code: 7)), "Tailscale doesn’t work now. Click Retry first."),
             (.signedOut(.keyExpired), "Renew the Tailscale sign-in first."),
             (.failed(.stateUnreadable), signIn),
             (.signedOut(.notSignedIn), signIn)
@@ -169,7 +169,7 @@ struct HostRemoteSetupTests {
         #expect(rows.map(\.pathWord) == ["Direct", "Offline", nil])
         #expect(rows.map(\.detail) == [
             "iphone-17-pro-vetro · Straight to this Mac, the fastest path",
-            "Tailscale does not see this device",
+            "Tailscale doesn’t see this device",
             nil
         ])
         #expect(rows.map { $0.line(isConnected: false, dateFormat: Self.pairingDay) }

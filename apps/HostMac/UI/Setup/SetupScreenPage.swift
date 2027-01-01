@@ -60,7 +60,7 @@ struct SetupScreenPage: View {
             "Choose Quit & Reopen. Vetro comes back to this window by itself."
         ])
         SetupWaitingLine(text: "Waiting for macOS")
-        Text("Vetro for Mac is not in the list? Click + below the first list, and choose it in Applications.")
+        Text("Vetro for Mac isn’t in the list? Click + below the first list, and choose it in Applications.")
             .foregroundStyle(palette.textSecondary.color)
             .fixedSize(horizontal: false, vertical: true)
         HStack(spacing: 6) {

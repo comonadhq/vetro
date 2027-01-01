@@ -63,7 +63,7 @@ This document gives the rules for the setup, the start, the sharing and the stat
 
 ## Status line
 
-- `HostConnectStatus` gives one line of at most 60 characters, at most one detail and at most one step (`apps/HostMac/State/HostConnectStatus.swift`). Only a line that starts with "A phone cannot connect" means no connection.
+- `HostConnectStatus` gives one line of at most 60 characters, at most one detail and at most one step (`apps/HostMac/State/HostConnectStatus.swift`). Only a line that starts with "A phone can’t connect" means no connection.
 - When a stored Tailscale sign-in ends in 14 days or less, ended, or does not work, the line is not green. A start of Tailscale that needs more than 20 seconds counts as no answer. It looks at each way: with a tunnel, a phone can still connect from anywhere. The menu bar icon then has a small mark.
 - The menu bar panel has at most one blue button. View-Only and Ask show when a phone is paired. Ask also shows when it is on.
 - The menu bar panel and the window show the line first (`apps/HostMac/UI/HostConnectStatusView.swift`). A screen that already has the button of the step does not show it again.

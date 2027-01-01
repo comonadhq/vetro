@@ -41,14 +41,14 @@ extension HostFunction {
         id: "viewOnly",
         pane: .remoteAccess,
         title: "View-Only",
-        sentence: "Phones can watch this Mac but cannot control it.",
+        sentence: "Phones can watch this Mac but can’t control it.",
         words: ["Control", "Input"]
     )
     static let stayAwake = HostFunction(
         id: "stayAwake",
         pane: .remoteAccess,
         title: "Stay Awake for Your Phone",
-        sentence: "While this Mac has power, it does not fall asleep by itself, so your phone can reach it. The screen "
+        sentence: "While this Mac has power, it doesn’t fall asleep by itself, so your phone can reach it. The screen "
             + "still turns off, and the lock still works. On a MacBook, leave the lid open.",
         words: ["Sleep", "Awake", "Power", "Energy"]
     )

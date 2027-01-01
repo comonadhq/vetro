@@ -405,7 +405,7 @@ extension HostSessionController {
                 clock: clock
             )
         } catch {
-            let message = "This Team Domain is not correct. Use a domain such as team.cloudflareaccess.com."
+            let message = "This Team Domain isn’t correct. Use a domain such as team.cloudflareaccess.com."
             lastError = HostErrorNotice(area: .tunnel, message: message)
             throw error
         }

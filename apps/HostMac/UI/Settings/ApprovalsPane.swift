@@ -25,10 +25,10 @@ private extension ApprovalOutcome {
         case .ended(.expired): "Nobody answered in time. This Mac did nothing."
         case .ended(.withdrawn): "The connection or the control of this Mac ended. This Mac did nothing."
         case .ended(.changed): "The request changed before the answer. This Mac did nothing."
-        case .ended(.failed): "This Mac could not finish the request. It did nothing."
+        case .ended(.failed): "This Mac couldn’t finish the request. It did nothing."
         case .notAsked(.noDevice): "No iPhone or iPad controls this Mac now. Open Vetro there and connect first."
         case .notAsked(.nobodyOpened):
-            "Your phone did not open Vetro in 1 minute. Check that Alerts From Your Macs is on there."
+            "Your phone didn’t open Vetro in 1 minute. Check that Alerts From Your Macs is on there."
         case .notAsked(.olderDevice): "Update Vetro on your iPhone or iPad first."
         case .notAsked(.viewOnly): "View-Only is on, or somebody stopped sharing. No device can approve now."
         case .notAsked(.refused(.busy)): "Another request waits for its answer."
@@ -118,7 +118,7 @@ extension AlertRoute {
         case .notInThisBuild:
             nil
         case .noAccount:
-            "This Mac is not signed in to iCloud. Alerts need the same Apple Account on the Mac and the phone."
+            "This Mac isn’t signed in to iCloud. Alerts need the same Apple Account on the Mac and the phone."
         }
     }
 }

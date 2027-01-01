@@ -36,7 +36,7 @@ struct DesktopSkillRows: View {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "exclamationmark.shield", tint: .caution),
                     title: "“\(id)” changed after you added it",
-                    subtitle: "Vetro does not use it."
+                    subtitle: "Vetro doesn’t use it."
                 ) {
                     Button("Remove") { skills.remove(id) }.buttonStyle(.kit())
                 }

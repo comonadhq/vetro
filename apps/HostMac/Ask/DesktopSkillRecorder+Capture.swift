@@ -446,7 +446,7 @@ extension DesktopAsk {
             return true
         case let .finish(name):
             guard talk.recorder.isRecording else {
-                talk.notice = .missed("Vetro is not currently recording a skill.")
+                talk.notice = .missed("Vetro isn’t currently recording a skill.")
                 return true
             }
             if await talk.recorder.finishForReview(named: name, on: mac) {

@@ -67,7 +67,7 @@ extension DesktopTarget.Block {
         case let .oneApp(name): "Vetro may not control \(name). Allow it in Accessibility."
         case .noWindow: "Click a window of the app that you want to use, then talk."
         case .question: "macOS has a question. Answer it, then talk."
-        case let .protected(name): "Vetro does not work in \(name). Click another window, then talk."
+        case let .protected(name): "Vetro doesn’t work in \(name). Click another window, then talk."
         case let .excluded(name): "You told Vetro to skip \(name)."
         }
     }

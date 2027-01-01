@@ -153,7 +153,7 @@ extension HostSessionController {
         }
         await beginSharingSetupWork(.remoteAccess)
         guard isHosting else {
-            throw NetworkAdapterError.connectionFailed("Sharing did not start")
+            throw NetworkAdapterError.connectionFailed("Sharing didn’t start")
         }
     }
 

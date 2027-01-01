@@ -101,7 +101,7 @@ extension DesktopAsk {
         }
         guard let move = talk.lastMove, refusal(for: front, on: mac, until: .now + .seconds(1)) == nil else {
             finish(.nothingFound)
-            talk.notice = .missed("That window cannot go back. Move it yourself.")
+            talk.notice = .missed("That window can’t go back. Move it yourself.")
             return
         }
         beginLinked(Request(front, words: words), on: mac, preservingVoiceOrigin: true)

@@ -36,8 +36,8 @@ struct DesktopVoiceGalleryTests {
                 #else
                     ["This Mac has no microphone. Your iPhone can be one", "Try Again"]
                 #endif
-            case .lost: ["Your iPhone is not here now", "Use Sample Microphone", "Try Again"]
-            case .terminal: ["Vetro does not work in Terminal"]
+            case .lost: ["Your iPhone isn’t here now", "Use Sample Microphone", "Try Again"]
+            case .terminal: ["Vetro doesn’t work in Terminal"]
             case .viewOnly: ["View-Only is on", "Change"]
             case .asking: ["macOS asks for the microphone. Click Allow"]
             case .listening: ["Listening", "Open Notes", "Some code editors", "stops everything"]

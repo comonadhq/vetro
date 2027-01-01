@@ -29,10 +29,10 @@ struct HostConnectStatusTests {
         },
         Row(
             testDescription: "update",
-            line: "A phone cannot connect while Vetro updates. Wait 2 minutes.",
+            line: "A phone can’t connect while Vetro updates. Wait 2 minutes.",
             step: nil
         ) { $0.isUpdating = true },
-        Row(testDescription: "no setup", line: "A phone cannot connect. Finish the setup.", step: .continueSetup) {
+        Row(testDescription: "no setup", line: "A phone can’t connect. Finish the setup.", step: .continueSetup) {
             $0.wish = .notSet
             $0.isListening = false
         },
@@ -43,7 +43,7 @@ struct HostConnectStatusTests {
         ) { $0.wish = .notSet },
         Row(
             testDescription: "the setup shows its code",
-            line: "A phone cannot connect yet. Finish the setup.",
+            line: "A phone can’t connect yet. Finish the setup.",
             step: .continueSetup
         ) {
             $0.isSetupOpen = true
@@ -60,7 +60,7 @@ struct HostConnectStatusTests {
         },
         Row(
             testDescription: "off, before each other fault",
-            line: "A phone cannot connect. Sharing is off.",
+            line: "A phone can’t connect. Sharing is off.",
             step: .startSharing
         ) {
             $0.wish = .off
@@ -71,7 +71,7 @@ struct HostConnectStatusTests {
         },
         Row(
             testDescription: "missing key",
-            line: "A phone cannot connect. The key of Vetro is missing.",
+            line: "A phone can’t connect. The key of Vetro is missing.",
             detail: "Restart this Mac. If this line stays, start again.",
             step: .startAgain
         ) {
@@ -80,7 +80,7 @@ struct HostConnectStatusTests {
         },
         Row(
             testDescription: "unreadable devices",
-            line: "A phone cannot connect. Vetro cannot read the Keychain.",
+            line: "A phone can’t connect. Vetro can’t read the Keychain.",
             step: .tryAgain
         ) {
             $0.devices = .unreadable
@@ -88,20 +88,20 @@ struct HostConnectStatusTests {
         },
         Row(
             testDescription: "devices of a newer version",
-            line: "A phone cannot connect. Update Vetro for Mac.",
+            line: "A phone can’t connect. Update Vetro for Mac.",
             detail: "A newer Vetro saved the keys of this Mac.",
             step: nil
         ) {
             $0.devices = .savedByANewerVersion
             $0.isListening = false
         },
-        Row(testDescription: "no device", line: "A phone cannot connect. No phone is paired.", step: .pairDevice) {
+        Row(testDescription: "no device", line: "A phone can’t connect. No phone is paired.", step: .pairDevice) {
             $0.devices = .loaded(count: 0)
             $0.isListening = false
         },
         Row(
             testDescription: "no device, Pair Device is open",
-            line: "A phone cannot connect yet. Scan the code in Pair Device.",
+            line: "A phone can’t connect yet. Scan the code in Pair Device.",
             step: nil
         ) {
             $0.devices = .loaded(count: 0)
@@ -109,14 +109,14 @@ struct HostConnectStatusTests {
         },
         Row(
             testDescription: "no network",
-            line: "A phone cannot connect. This Mac has no network.",
+            line: "A phone can’t connect. This Mac has no network.",
             step: .openNetworkSettings
         ) { $0.hasNetwork = false },
-        Row(testDescription: "starting", line: "A phone cannot connect yet. Wait 10 seconds.", step: nil) {
+        Row(testDescription: "starting", line: "A phone can’t connect yet. Wait 10 seconds.", step: nil) {
             $0.isListening = false
             $0.isStarting = true
         },
-        Row(testDescription: "failed start", line: "A phone cannot connect. Sharing did not start.", step: .tryAgain) {
+        Row(testDescription: "failed start", line: "A phone can’t connect. Sharing didn’t start.", step: .tryAgain) {
             $0.isListening = false
         }
     ]
@@ -190,7 +190,7 @@ struct HostConnectStatusTests {
         },
         Row(
             testDescription: "Local Network refused",
-            line: "A phone cannot find this Mac on Wi-Fi.",
+            line: "A phone can’t find this Mac on Wi-Fi.",
             detail: "Allow Local Network for Vetro for Mac.",
             step: .openLocalNetwork
         ) { $0.isLocalNetworkRefused = true },
@@ -242,9 +242,9 @@ struct HostConnectStatusTests {
             $0.hasTunnel = true
         },
         Row(
-            testDescription: "Tailscale does not answer",
+            testDescription: "Tailscale doesn’t answer",
             line: onlyHere,
-            detail: "Tailscale does not answer. Check the internet connection.",
+            detail: "Tailscale doesn’t answer. Check the internet connection.",
             step: .retryTailscale
         ) { $0.tailscale = .noAnswer },
         Row(
@@ -256,7 +256,7 @@ struct HostConnectStatusTests {
         Row(
             testDescription: "the sign-in is not readable",
             line: onlyHere,
-            detail: "Vetro cannot read its Tailscale sign-in.",
+            detail: "Vetro can’t read its Tailscale sign-in.",
             step: .signInToTailscaleAgain
         ) { $0.tailscale = .unreadable },
         Row(
@@ -284,7 +284,7 @@ struct HostConnectStatusTests {
         #expect(status.detail == row.detail)
         #expect(status.step == row.step)
         #expect(status.line.count <= 60)
-        #expect((status.tone == .blocked) == row.line.hasPrefix("A phone cannot connect"))
+        #expect((status.tone == .blocked) == row.line.hasPrefix("A phone can’t connect"))
     }
 
     @Test("Remote Access shows no step of the status line two times [control:host-status-once]")

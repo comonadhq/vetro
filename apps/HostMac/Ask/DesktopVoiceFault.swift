@@ -35,11 +35,11 @@ extension DesktopVoiceFault {
         case .unknownLanguage(true): Self.whisperFile(files.whisper)
         case .unknownLanguage(false):
             DesktopNoticeLine(
-                text: "Vetro does not know this speech language. Choose a different one.",
+                text: "Vetro doesn’t know this speech language. Choose a different one.",
                 ways: [.voiceSettings("Choose Language")]
             )
         case .speechNotReady:
-            DesktopNoticeLine(text: "Speech is not ready on this Mac. Wait a moment.", ways: [.talk("Try Again")])
+            DesktopNoticeLine(text: "Speech isn’t ready on this Mac. Wait a moment.", ways: [.talk("Try Again")])
         case .refused:
             DesktopNoticeLine(
                 text: "Vetro can’t use the microphone. Turn on Vetro for Mac in Privacy & Security, Microphone.",
@@ -52,7 +52,7 @@ extension DesktopVoiceFault {
                 ways: (instead.map { [.automaticMicrophone($0)] } ?? []) + [.talk("Try Again")]
             )
         case .microphoneFailed:
-            DesktopNoticeLine(text: "The microphone did not start. Check it in Sound settings.", ways: [.sound])
+            DesktopNoticeLine(text: "The microphone didn’t start. Check it in Sound settings.", ways: [.sound])
         case .broke:
             DesktopNoticeLine(text: "Vetro stopped listening because of a fault.", ways: [.talk("Talk Again")])
         }
@@ -83,7 +83,7 @@ extension DesktopVoiceFault {
         case .ready: DesktopNoticeLine(text: "Ready.", ways: [.talk("Talk")])
         case .failed:
             DesktopNoticeLine(
-                text: "The \(title) speech file did not arrive. Check the network.", ways: [.speechFile("Try Again")]
+                text: "The \(title) speech file didn’t arrive. Check the network.", ways: [.speechFile("Try Again")]
             )
         case .checking, .missing, .unavailable:
             DesktopNoticeLine(
@@ -97,7 +97,7 @@ extension DesktopVoiceFault {
         switch whisper {
         case .absent:
             DesktopNoticeLine(
-                text: "Apple Speech does not know this language. Whisper Base does. It is a download of "
+                text: "Apple Speech doesn’t know this language. Whisper Base does. It is a download of "
                     + "\(DesktopSpeech.size) from Hugging Face.",
                 ways: [.whisperFile("Download")]
             )

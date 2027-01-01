@@ -329,7 +329,7 @@ extension HostSessionController {
             await discardTailnetRelay(relayServer)
             lastError = HostErrorNotice(
                 area: .tailnet,
-                message: "Tailscale could not start on this Mac. Quit Vetro, then open it again."
+                message: "Tailscale couldn’t start on this Mac. Quit Vetro, then open it again."
             )
             return
         }

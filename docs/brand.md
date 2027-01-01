@@ -91,3 +91,15 @@ The line is Cobalt when the way works, dotted when it is not set up, and has a g
 - **Radii**. Web uses 20 px outer and 12 px inner. iOS and iPadOS use 26 pt outer, 18 pt for a tile, 12 pt inner and 8 pt small. macOS uses 12, 8 and 5 pt. A panel that floats over other content uses 23 pt. All corners are continuous.
 - **Motion**. 0.18 s for a press or a choice, and 0.52 s for a part of a page. Both use the curve `0.16, 1, 0.3, 1`. A part under a finger uses a spring of 0.3 s. Nothing moves with Reduce Motion.
 - **Icons**. The iOS icon and macOS tile use `#0a0a0a`. The favicon tile uses `#000`.
+
+## Words
+
+Vetro speaks to one person, in short and friendly sentences. The rules apply to the apps and the website.
+
+- **You and your**. The Mac says “your iPhone” or “your phone”. The iPhone and iPad app says “your Mac”. It calls the device in the hand “this device”, because the same words are on both.
+- **Short forms**. Use “can’t”, “isn’t”, “didn’t” and “once”. Do not use “cannot”, “did not” or “one time” on a screen.
+- **Headlines**. A moment is a sentence and ends with a full stop. A button, a row and the name of a page use title case and have no full stop.
+- **Dots**. Use the one character “…” when a button opens more questions or when work is in progress.
+- **A problem**. Say what happened first. Then give one step that helps, as a button when there is one.
+
+Formal documents keep simplified technical English. A document that quotes a screen uses the exact words of the screen.

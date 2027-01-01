@@ -249,7 +249,7 @@ extension DesktopAsk {
         guard await isFree(on: mac) else { return }
         if append(phrase, on: mac, speakerVerified: boundVerified, isTrusted: speechTrusted) { return }
         guard !isBusy && remaining.isEmpty || acceptsNewRequest(phrase, on: mac) else {
-            talk.notice = .missed("“\(phrase)” is not a request that Vetro knows. The step still waits.")
+            talk.notice = .missed("“\(phrase)” isn’t a request that Vetro knows. The step still waits.")
             return
         }
         let pending = pendingCall

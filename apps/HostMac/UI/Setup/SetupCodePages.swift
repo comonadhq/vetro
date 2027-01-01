@@ -81,7 +81,7 @@ struct SetupSkippedLines: View {
             let isOn = facts.screen.permission == .allowed
             SetupCautionLine(
                 text: isOn
-                    ? "Vetro did not see a picture of this screen yet."
+                    ? "Vetro didn’t see a picture of this screen yet."
                     : "Your phone will connect but show no picture.",
                 action: isOn ? "Check It Now" : "Allow It Now"
             ) {
@@ -107,7 +107,7 @@ struct SetupTryItPage: View {
     var body: some View {
         SetupStage(
             title: HostSetupPage.tryIt.title,
-            text: "Your Mac is on your phone now. Vetro does not keep this text."
+            text: "Your Mac is on your phone now. Vetro doesn’t keep this text."
         ) {
             PairingPracticeField()
         } quiet: {

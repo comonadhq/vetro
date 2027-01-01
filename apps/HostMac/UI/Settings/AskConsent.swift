@@ -214,11 +214,11 @@ private extension DesktopLanguageSetup.Status {
     var guideLine: String {
         switch self {
         case .checking: "Checking the speech file…"
-        case .unavailable: "Apple Speech does not know this language. Choose another one in Microphone and Language."
+        case .unavailable: "Apple Speech doesn’t know this language. Choose another one in Microphone and Language."
         case let .ready(name): "\(DictationLanguages.title(of: name)) is ready. Your speech stays on this Mac."
         case let .downloading(name, percent): "Getting \(DictationLanguages.title(of: name)) from Apple… \(percent)%"
         case let .missing(name): "\(DictationLanguages.title(of: name)) needs a file from Apple."
-        case let .failed(name): "\(DictationLanguages.title(of: name)) did not arrive. Check the network."
+        case let .failed(name): "\(DictationLanguages.title(of: name)) didn’t arrive. Check the network."
         }
     }
 }

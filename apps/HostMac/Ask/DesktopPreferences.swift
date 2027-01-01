@@ -184,7 +184,7 @@ final class MacAudioInput: Sendable {
 
     var silentMessage: String? {
         guard isSilent else { return nil }
-        return isPhone ? "Your iPhone is not sending sound yet. Keep it locked and still."
+        return isPhone ? "Your iPhone isn’t sending sound yet. Keep it locked and still."
             : "No sound from \(name) yet. Is it muted?"
     }
 
@@ -251,7 +251,7 @@ final class MacAudioInput: Sendable {
                 UInt32(MemoryLayout<AudioDeviceID>.size)
             )
         }
-        guard status == noErr else { throw DictationBackendError.audioEngineFailed("Cannot select microphone") }
+        guard status == noErr else { throw DictationBackendError.audioEngineFailed("Can’t select microphone") }
     }
 
     func prepareForSpeech(_ buffer: AVAudioPCMBuffer) {

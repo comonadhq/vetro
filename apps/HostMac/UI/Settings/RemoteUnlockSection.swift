@@ -33,7 +33,7 @@ struct RemoteUnlockSection: View {
             return RemoteUnlockStatusPresentation(
                 glyphSystemImage: "exclamationmark.triangle.fill",
                 isWarning: true,
-                subtitle: "On, but it cannot work, because Vetro can control only some apps. "
+                subtitle: "On, but it can’t work, because Vetro can control only some apps. "
                     + "Open Permissions and allow control of all apps.",
                 noticeMessage: state.lastErrorMessage,
                 showsRetryEraseAction: false
@@ -206,7 +206,7 @@ struct RemoteUnlockSetupSheet: View {
             Text(
                 "Enter the password that you use to sign in to this Mac. "
                     + "It stays in the Keychain of this Mac. Vetro never sends it to your iPhone, iPad, or iCloud. "
-                    + "When you turn this off or revoke a device, Vetro deletes the password."
+                    + "When you turn this off or remove a device, Vetro deletes the password."
             )
             .kitType(.detail)
             .foregroundStyle(palette.textSecondary.color)
@@ -223,7 +223,7 @@ struct RemoteUnlockSetupSheet: View {
                 .kitType(.detail)
 
             if !draft.confirmation.isEmpty, draft.password != draft.confirmation {
-                Text("The two passwords are not the same. Type them again.")
+                Text("The two passwords aren’t the same. Type them again.")
                     .kitType(.note)
                     .foregroundStyle(palette.textDestructive.color)
             }

@@ -75,7 +75,7 @@ struct DesktopVoiceEndTests {
     @Test("An iPhone with no signal gets the steps for an iPhone [control:desktop-end-iphone]")
     func silentPhone() {
         let line = DesktopVoiceEnd.silent(device: "Kitchen iPhone", isPhone: true).line
-        #expect(line.text == "Your iPhone is not sending sound. Lock it and keep it still.")
+        #expect(line.text == "Your iPhone isn’t sending sound. Lock it and keep it still.")
         #expect(line.ways == [.talk("Try Again")])
     }
 

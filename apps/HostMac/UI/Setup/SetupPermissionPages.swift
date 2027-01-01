@@ -13,7 +13,7 @@ struct SetupMovePage: View {
         SetupStage(title: HostSetupPage.move(move).title, text: text) {
             SetupMoveDrawing()
             if hasFailed {
-                KitErrorText(text: "Vetro could not move itself. Drag it to Applications in the Finder.")
+                KitErrorText(text: "Vetro couldn’t move itself. Drag it to Applications in the Finder.")
             }
         } quiet: {
             if hasFailed {

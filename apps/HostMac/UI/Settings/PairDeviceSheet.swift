@@ -61,13 +61,13 @@ struct PairDeviceSheet: View {
     private var instruction: String? {
         guard !isPaired else {
             return isInSession
-                ? "Your Mac is on your phone now. Vetro does not keep this text."
+                ? "Your Mac is on your phone now. Vetro doesn’t keep this text."
                 : "Finish on your phone. Your Mac opens there next."
         }
         guard controller.shownDevices.isReadable else {
             return controller.shownDevices == .unread
                 ? controller.emptyDevicesLine
-                : "This Mac cannot pair a device now."
+                : "This Mac can’t pair a device now."
         }
         return isInSession ? "This Mac shows no code while a device controls it." : nil
     }

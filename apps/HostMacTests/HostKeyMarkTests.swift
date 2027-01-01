@@ -37,7 +37,7 @@ struct HostKeyMarkTests {
         let controller = try keychain.makeController(wish: .on, mark: mark)
         await controller.readPairedDevices()
         controller.lastError = HostErrorNotice(area: .tunnel, message: "Another problem.")
-        let words = "does not have the key of Vetro now"
+        let words = "doesn’t have the key of Vetro now"
 
         let devices = try visibleText(
             of: DevicesPane(controller: controller) {},

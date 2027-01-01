@@ -72,7 +72,7 @@ struct MicrophoneChoices: Equatable {
         let name: String
         let isPhone: Bool
 
-        var title: String { "\(isPhone ? "Your iPhone" : name) is not here now" }
+        var title: String { "\(isPhone ? "Your iPhone" : name) isn’t here now" }
     }
 
     let automatic: String?

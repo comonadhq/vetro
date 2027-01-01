@@ -184,7 +184,7 @@ final class AskAssistant {
                 if !Task.isCancelled {
                     failure = ModelDownload().savedBytes > 0 || ModelDownload.updateBytes > 0
                         ? "The transfer stopped. Resume when the Mac is online."
-                        : "The download did not finish. Check the connection and try again."
+                        : "The download didn’t finish. Check the connection and try again."
                 }
             }
         }
@@ -241,7 +241,7 @@ final class AskAssistant {
             do {
                 try await local.remove()
             } catch {
-                failure = "The Mac could not remove the model."
+                failure = "The Mac couldn’t remove the model."
             }
             refreshFiles()
             transfer = nil
