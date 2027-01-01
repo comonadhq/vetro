@@ -41,6 +41,7 @@ When row X2 or X3 passes before the release, version 1.0 gets that function, and
 |---|---|---|
 | Each Mac app hears the iPhone as a microphone | #248 | It needs an audio plug-in on the Mac. [ADR 0029](adr/0029-phone-microphone.md) has the decision |
 | An alert when a followed job ends or asks while Vetro is closed, and the end of a job that shows no progress | #245 | Follow works while Vetro is open on the phone. The Mac must read a window with no Session first, and that needs a decision |
+| Codex and OpenCode ask on the phone before they run a command, as Claude Code does | none | The steps in Connect an Assistant are for Ask only. Codex asks mostly to leave its sandbox, and its request does not say so. The phone must show this first, and [ADR 0021](adr/0021-a-coding-agent-asks-on-the-phone.md) needs a new decision |
 | A Session goes on with a closed lid | #249 | Only [a probe](reference/b22-s3-dark-screen-and-lid-probe.md) exists |
 | A figure and a limit for the battery use of a long Session | #62 | Only [the method of the measurement](reference/b16-s1-energy-method.md) exists |
 | The secrets of the Mac app move to the Data Protection Keychain | #142 | No record moves. [ADR 0018](adr/0018-host-secrets-move-to-the-data-protection-keychain.md) has the plan |
