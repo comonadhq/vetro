@@ -24,7 +24,12 @@ struct OpeningMoment {
 @MainActor
 @Observable
 private final class UpperPage {
+    let store: WorkspaceStore
     var isOpen = false
+
+    init(store: WorkspaceStore) {
+        self.store = store
+    }
 }
 
 private struct PageUnderAnUpperPage: View {
@@ -32,7 +37,7 @@ private struct PageUnderAnUpperPage: View {
 
     var body: some View {
         Color.clear.sheet(isPresented: $upper.isOpen) {
-            GestureGuideSheetView { upper.isOpen = false }
+            GestureGuideSheetView(store: upper.store) { upper.isOpen = false }
         }
     }
 }
@@ -71,7 +76,7 @@ struct OpeningPageTests {
     func lockClosesAnUpperPage(at moment: OpeningMoment) async throws {
         try await withOpeningPage(.settings, at: OpeningMoment.settled(isPad: moment.isPad)) { store, root in
             let settings = try #require(root.presentedViewController)
-            let upper = UpperPage()
+            let upper = UpperPage(store: store)
             let host = UIHostingController(rootView: PageUnderAnUpperPage(upper: upper))
             settings.addChild(host)
             settings.view.addSubview(host.view)

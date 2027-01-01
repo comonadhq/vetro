@@ -353,6 +353,7 @@ extension WorkspaceRootView {
             onGoal: { store.moveKeyboard(isShown: true) }
         ))
         .opacity(strengthBesideThePull)
+        .modifier(PracticeEndPulse(isOn: store.visibleGuideCard == .practice(.finished)))
         .placed(.toolButton, in: places)
         .id(places.layout.keyboard?.arrangement)
         .transition(.opacity)

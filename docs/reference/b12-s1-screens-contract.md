@@ -39,6 +39,7 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `surface-notice` | W1 | The surface notice as rounded glass with a glyph, as many lines as the text needs and one action. |
 | Client | `workspace-blocked` | W1 | The banner names an open password field and the next step, and the button has an orange mark. |
 | Client | `workspace-simulator` | `#163` | The badge of Simulator Fingers over the Mac picture. |
+| Client | `workspace-practice-bigger` | `SE-6` | The practice step for a bigger picture, with the blue edge of the picture. |
 | Client | `workspace-gamepad` | `#247` | The gamepad on the Mac picture. Upright, the picture is above it. |
 | Client | `workspace-gamepad-places` | `#247` | The controls while a person moves them. |
 | Client | `workspace-gamepad-settings` | `#247` | The keys, the speed and the tilt of the gamepad. |

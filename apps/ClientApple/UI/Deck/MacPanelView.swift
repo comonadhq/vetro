@@ -196,6 +196,8 @@ struct MacPanelView: View {
             tile(VetroAction(.sendPhotos) { store.openPhotoPicker() }, facts: facts)
         case .sendFile:
             fileTile(facts: facts)
+        case .gestures:
+            tile("Gestures", systemImage: "hand.draw") { store.openPage = .gestures }
         case .macDetails:
             tile("Mac Details", systemImage: "info.circle") { actions.openMacDetails?() }
         case .settings:

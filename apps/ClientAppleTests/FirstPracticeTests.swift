@@ -41,7 +41,7 @@ private let strokes = [
     StrokeCase(
         testDescription: "a drag that returns to its start",
         events: [press(at: 0.5, isDown: true), move(to: 0.7), move(to: 0.5), press(at: 0.5, isDown: false)],
-        steps: [.drag]
+        steps: []
     ),
     StrokeCase(
         testDescription: "a press that slips",
@@ -51,7 +51,7 @@ private let strokes = [
     StrokeCase(
         testDescription: "the shortest drag of a finger",
         events: [press(at: 0.5, isDown: true), press(at: 0.51, isDown: false)],
-        steps: [.drag]
+        steps: []
     ),
     StrokeCase(testDescription: "a short and a long scroll", events: [scroll(-20), scroll(-25)], steps: [.scroll]),
     StrokeCase(testDescription: "a held Shift", events: [key(MacKeycodeMap.shift)], steps: []),
@@ -90,9 +90,9 @@ struct FirstPracticeTests {
         let scrolledFirst = FirstPractice().finishing(.scroll)
         #expect(scrolledFirst.card(for: .pointer) == .step(.move, number: 1, count: 5))
         let moved = scrolledFirst.finishing(.move).finishing(.click)
-        #expect(moved.card(for: .pointer) == .step(.type, number: 4, count: 5))
+        #expect(moved.card(for: .pointer) == .step(.bigger, number: 3, count: 5))
         #expect(FirstPractice().card(for: .touch) == .step(.click, number: 1, count: 4))
-        #expect(moved.finishing(.type).finishing(.drag).card(for: .touch) == .finished)
+        #expect(moved.finishing(.type).finishing(.bigger).card(for: .touch) == .finished)
     }
 
     @Test("The first Session practices until its end, and later Sessions do not [control:practice-ends-once]")
@@ -104,6 +104,8 @@ struct FirstPracticeTests {
         for event in strokes.flatMap(\.events) {
             await store.enqueueInputEvents([event])?.value
         }
+        #expect(store.visibleGuideCard == .practice(.step(.bigger, number: 3, count: 5)))
+        store.setZoomScale(2, centeredAt: nil)
         #expect(store.visibleGuideCard == .practice(.finished))
         await store.disconnect(reason: "done")
 
@@ -161,10 +163,10 @@ struct FirstPracticeTests {
         store.enqueueIndirectPointerBegan(location: start, in: picture, buttons: [.left])
         store.enqueueIndirectPointerMoved(location: end, in: picture, activeButtons: [.left])
         await store.enqueueIndirectPointerEnded(location: end, in: picture, remainingButtons: [])?.value
-        #expect(store.touchAndToolbar.practice?.done == [.click, .drag])
+        #expect(store.touchAndToolbar.practice?.done == [.click])
 
         await store.dispatchDictatedInput(.dictatedText("hello"), dictationEpoch: store.productivity.dictationEpoch)
-        #expect(store.touchAndToolbar.practice?.done == [.click, .drag, .type])
+        #expect(store.touchAndToolbar.practice?.done == [.click, .type])
         await store.disconnect(reason: "done")
 
         let withFingers = try await Self.connect(Defaults().values)
@@ -177,12 +179,12 @@ struct FirstPracticeTests {
         withFingers.enqueueInputEvents([press(at: 0.2, isDown: true), move(to: 0.5)])
         withFingers.enqueueButtonReleases([press(at: 0.5, isDown: false)], preferredSurfaceRevision: nil)
         await withFingers.sendQueueTail?.value
-        #expect(withFingers.touchAndToolbar.practice?.done == [.click, .move, .drag])
+        #expect(withFingers.touchAndToolbar.practice?.done == [.click, .move])
 
         let unsent = withFingers.enqueueInputEvents([key(MacKeycodeMap.keyA)])
         await withFingers.setModalPresented(true)
         await unsent?.value
-        #expect(withFingers.touchAndToolbar.practice?.done == [.click, .move, .drag])
+        #expect(withFingers.touchAndToolbar.practice?.done == [.click, .move])
         await withFingers.disconnect(reason: "done")
     }
 
@@ -212,6 +214,7 @@ struct FirstPracticeTests {
         for stroke in strokes where stroke.steps != [.move] {
             await store.enqueueInputEvents(stroke.events)?.value
         }
+        store.setZoomScale(2, centeredAt: nil)
         #expect(store.visibleGuideCard == .practice(.step(.move, number: 1, count: 5)))
         store.selectScreenTool(.touch)
         #expect(store.visibleGuideCard == .practice(.finished))
@@ -436,7 +439,7 @@ extension FirstPracticeTests {
     }
 
     @Test("The largest text shows in full and stays in the trackpad [control:practice-card-size]", arguments: [
-        GuideCard.practice(.step(.drag, number: 5, count: 5)), .practice(.step(.type, number: 3, count: 4)),
+        GuideCard.practice(.step(.bigger, number: 3, count: 5)), .practice(.step(.type, number: 3, count: 4)),
         .practice(.finished), .hint(.tool(.split))
     ])
     func largestTextStaysInTheTrackpad(card: GuideCard) async throws {

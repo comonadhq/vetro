@@ -23,7 +23,7 @@ struct MacTileTests {
         #expect(MacTile.allCases == [
             .sendClipboard, .sendPhotos, .sendFile,
             .lockMac, .sleepMac,
-            .trackingSpeed, .gamepad, .pencil, .simulatorFingers,
+            .trackingSpeed, .gestures, .gamepad, .pencil, .simulatorFingers,
             .macResources, .freeUpSpace, .removeApp,
             .macAppUpdate, .macDetails, .settings
         ])

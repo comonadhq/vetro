@@ -103,6 +103,14 @@ struct WorkspaceVideoRegionView: View {
             showsPointer: showsPointer && (store.pictureMode == nil || store.cursorState.pointerMover != .picture)
                 && store.screenSetup.showsPointer(movedBy: store.cursorState.pointerMover)
         )
+        .overlay {
+            if store.practicesThePicture {
+                RoundedRectangle(cornerRadius: KitRadius.inner, style: .continuous)
+                    .strokeBorder(KitTone.action.color, lineWidth: 3)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
         .overlay { dropLabel }
         .modifier(DragLockAnnouncer(cue: store.dragLock))
         .overlay {

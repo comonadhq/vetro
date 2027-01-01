@@ -726,7 +726,9 @@
     "apps/ClientAppleTests/FoldablePoseLayoutTests+Zoom.swift",
     "apps/ClientAppleTests/ClientZoomControlsTests.swift",
     "apps/ClientAppleTests/SessionPlacesTests+Pills.swift",
-    "apps/ClientAppleTests/TrackpadRestTests.swift"
+    "apps/ClientAppleTests/TrackpadRestTests.swift",
+    "apps/ClientAppleUITests/SessionMomentsUITests.swift",
+    "apps/ClientAppleTests/FirstPracticeTests+Again.swift"
   ],
   "links": [
     {
@@ -3221,7 +3223,9 @@
         "practice-any-order",
         "practice-each-input",
         "practice-keyboard",
-        "practice-card-size"
+        "practice-card-size",
+        "practice-bigger",
+        "practice-bigger-control"
       ]
     },
     {
@@ -3237,7 +3241,10 @@
       "controls": [
         "practice-ends-once",
         "practice-skip",
-        "practice-last-card"
+        "practice-last-card",
+        "practice-again",
+        "practice-again-row",
+        "practice-again-tile"
       ]
     },
     {

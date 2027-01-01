@@ -33,6 +33,7 @@
         case macPrompt = "mac-prompt"
         case workspacePractice = "workspace-practice"
         case workspacePracticeTouch = "workspace-practice-touch"
+        case workspacePracticeBigger = "workspace-practice-bigger"
         case workspaceHold = "workspace-hold"
         case workspaceHoldCorner = "workspace-hold-corner"
         case workspaceHint = "workspace-hint"
@@ -287,6 +288,7 @@
             case .macPrompt: WorkspaceFixture.macPrompt
             case .workspacePractice: WorkspaceFixture.practice
             case .workspacePracticeTouch: WorkspaceFixture.practiceTouch
+            case .workspacePracticeBigger: SessionMomentFixture.practiceBigger
             case .workspaceHold: WorkspaceFixture.hold
             case .workspaceHoldCorner: WorkspaceFixture.holdCorner
             case .workspaceHint: WorkspaceFixture.hint

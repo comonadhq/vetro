@@ -25,6 +25,10 @@ extension WorkspaceRootView {
         )
     }
 
+    var gesturesPage: some View {
+        GestureGuideSheetView(store: store) { store.openPage = nil }
+    }
+
     func functionFacts(in snapshot: FoldGeometrySnapshot) -> FunctionFacts {
         var facts = store.functionFacts
         facts.canSplit = FoldGeometryAdapter.canSplit(snapshot)

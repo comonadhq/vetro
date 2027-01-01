@@ -1,0 +1,60 @@
+#if DEBUG
+    import CoreProtocol
+    import SwiftUI
+
+    enum SessionMomentFixture: View {
+        case practiceBigger
+
+        var body: some View {
+            MadeOnce { SessionMomentScreen(fixture: self) }
+        }
+    }
+
+    private struct SessionMomentScreen: View {
+        @State private var store: WorkspaceStore
+
+        init(fixture: SessionMomentFixture) {
+            _store = State(initialValue: Self.makeStore(for: fixture))
+        }
+
+        var body: some View {
+            WorkspaceRootView(store: store)
+                .environment(\.noticeTimes, NoticeTimes(short: .seconds(600), long: .seconds(600)))
+        }
+
+        private static func makeStore(for fixture: SessionMomentFixture) -> WorkspaceStore {
+            let store = WorkspaceStore(
+                entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+                faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
+                enableBonjour: false,
+                networkPathMonitor: nil,
+                productivityConfig: ClientProductivityConfiguration(menuAnswerLimit: .seconds(3600))
+            )
+            store.connectionState = .connected(hostName: "Studio Mac", displays: [], hostInputEnabled: true)
+            store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
+            store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
+            store.applyScreenSetup(setup(for: fixture))
+            FixturePicture.present(
+                on: store.videoRenderer,
+                size: CGSize(width: 2560, height: 1600),
+                scene: .windows
+            )
+            show(fixture, in: store)
+            return store
+        }
+
+        private static func setup(for fixture: SessionMomentFixture) -> ScreenSetup {
+            switch fixture {
+            case .practiceBigger:
+                ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
+            }
+        }
+
+        private static func show(_ fixture: SessionMomentFixture, in store: WorkspaceStore) {
+            switch fixture {
+            case .practiceBigger:
+                store.touchAndToolbar.practice = FirstPractice().finishing(.move).finishing(.click)
+            }
+        }
+    }
+#endif

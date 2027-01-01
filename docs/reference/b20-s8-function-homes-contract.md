@@ -69,9 +69,10 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 - `MacTile` holds the one order of the tiles. It goes by how often a person needs a tile, and then by subject:
   1. Send Clipboard, Send Photos, Send File
   2. Lock Mac, Sleep Mac
-  3. Tracking Speed, Gamepad, Draw With Pencil, Simulator Fingers
+  3. Tracking Speed, Gestures, Gamepad, Draw With Pencil, Simulator Fingers
   4. Mac Resources, Free Up Space, Remove App
   5. Mac App Update, Mac Details, Settings
+- The tile Gestures is a link. Its home stays in Settings, and both open the same page.
 - A tile that this device or this Mac cannot have stays out. While a file is on its way, one tile cancels it in the place of Send File. The search has its own order.
 - When the page is higher than the screen, its lower edge cuts a row and never lies between two rows (`PageCut`). The cut is at least a quarter of the row or 24 points inside it. So a person sees that more follows. The page can then open fully with its grabber.
 - A message never makes the page lower.

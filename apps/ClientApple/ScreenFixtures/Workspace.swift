@@ -223,11 +223,9 @@
             case .practice, .practiceTouch:
                 store.startPracticeIfNeeded()
             case .hold:
-                store.touchAndToolbar.practice = FirstPractice().finishing(.click).finishing(.scroll)
-                    .finishing(.type)
                 store.showPictureHold(PictureHold(number: 2, point: CGPoint(x: 130, y: 430), selectsText: false))
             case .holdCorner:
-                store.touchAndToolbar.practice = FirstPractice().finishing(.click)
+                store.touchAndToolbar.practice = FirstPractice().finishing(.click).finishing(.bigger)
                 store.showPictureHold(PictureHold(number: 2, point: CGPoint(x: 14, y: 326), selectsText: true))
             case .hint:
                 store.touchAndToolbar.hasEndedPractice = true

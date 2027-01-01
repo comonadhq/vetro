@@ -79,7 +79,7 @@
                         Self.showWindows(for: fixture, in: store)
                     }
             case .gestureList:
-                GestureGuideSheetView {}
+                GestureGuideSheetView(store: store) {}
             case .toolbarEditor:
                 ToolbarEditorSheetView(store: store) {}
             case .cloudflareAccess:

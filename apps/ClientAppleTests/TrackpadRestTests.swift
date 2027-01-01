@@ -111,6 +111,9 @@ struct TrackpadRestTests {
             touch(store)
             #expect(!store.showsTrackpadWord, "\(session)")
             touch(store)
+            store.practiceAgain()
+            store.closeGuideCard()
+            #expect(!store.showsTrackpadWord, "\(session)")
             await store.disconnect(reason: "test complete")
         }
         #expect(defaults.integer(forKey: TrackpadWordPreference.storageKey) == 3)

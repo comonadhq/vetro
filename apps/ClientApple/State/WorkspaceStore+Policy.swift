@@ -275,6 +275,7 @@ extension WorkspaceStore {
         } else {
             cursorState.setZoomScale(scale)
         }
+        notePictureZoom()
     }
 
     func setZoomScale(

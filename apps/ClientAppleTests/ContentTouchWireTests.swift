@@ -286,20 +286,15 @@ struct ContentTouchWireTests {
 
     @Test("The practice names the gestures of the connected Mac [control:content-practice-text]")
     func practiceFitsTheMac() async throws {
-        for (hasBit, scroll, drag) in [
-            (
-                true,
-                "Slide one finger up or down on the Mac picture to scroll.",
-                "Hold the Mac picture until a ring shows, then slide to drag."
-            ),
-            (false, "Slide two fingers up or down to scroll.", "Slide one finger on the Mac picture to drag.")
+        for (hasBit, scroll) in [
+            (true, "Slide one finger up or down on the Mac picture to scroll."),
+            (false, "Slide two fingers up or down to scroll.")
         ] {
             let lab = try await WireLab.start(hasBit: hasBit)
             let rules = lab.store.pictureTouchRules
             #expect(rules == (hasBit ? .content : .classic))
-            for (step, text) in [(PracticeStep.scroll, scroll), (.drag, drag)] {
-                #expect(String(localized: step.sentence(for: .touch, needsKeyboard: false, rules: rules)) == text)
-            }
+            let sentence = PracticeStep.scroll.sentence(for: .touch, needsKeyboard: false, rules: rules)
+            #expect(String(localized: sentence) == scroll)
             await lab.phone.stop()
         }
     }

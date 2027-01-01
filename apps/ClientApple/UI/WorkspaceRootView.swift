@@ -126,6 +126,8 @@ struct WorkspaceRootView: View {
                     store: store,
                     initialDestination: store.shownFunction?.place.settingsDestination
                 ) { closePage(thenOpen: .planPage) }
+            case .gestures:
+                gesturesPage
             case let .macDetails(host):
                 MacDetailsSheetView(store: store, host: host) { closePage(thenOpen: .tailnetSignIn($0)) }
             case let .macDetailsPage(host, page):
