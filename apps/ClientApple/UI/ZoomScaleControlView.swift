@@ -42,15 +42,7 @@ struct ZoomScaleControlView: View {
         .minimumScaleFactor(0.7)
         .padding(.horizontal, 6)
         .frame(width: FoldGeometryAdapter.zoomPillWidth, height: FoldGeometryAdapter.pillHeight)
-        .background {
-            if !optics.glass {
-                Capsule().fill(fill)
-                    .overlay(Capsule().strokeBorder(palette.textBarGlyph.color, lineWidth: 1))
-            }
-        }
-        .glassEffect(optics.glass ? .regular.tint(fill).interactive() : .identity, in: .capsule)
-        .pillHighlight()
-        .contentShape(.capsule)
+        .kitPillSurface(fill)
         .opacity(isResting && isOverPicture && optics.glass ? 0.45 : 1)
         .task(id: Use(zoomScale: zoomScale, isTouched: gesturePhase.isPressed)) { await rest() }
         .gesture(

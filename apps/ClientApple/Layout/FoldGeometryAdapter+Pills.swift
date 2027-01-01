@@ -3,11 +3,13 @@ import CoreGraphics
 extension FoldGeometryAdapter {
     static let pillHeight: CGFloat = 44
     static let zoomPillWidth: CGFloat = 54
+    private static let shortestFitPill: CGFloat = 120
 
     static func pillRow(
         in layout: WorkspaceLayoutRects,
         snapshot: FoldGeometrySnapshot,
-        hasSwapButton: Bool
+        hasSwapButton: Bool,
+        hasFitPill: Bool = false
     ) -> CGRect? {
         guard !snapshot.hasGamepad else {
             return nil
@@ -34,8 +36,11 @@ extension FoldGeometryAdapter {
                 ? row.cut(from: panel.maxX + toolListGap, to: row.maxX)
                 : row.cut(from: row.minX, to: panel.minX - toolListGap)
         }
-        let pill = zoomPill(in: row, snapshot: snapshot)
-        let handles = handleFrames(in: layout, snapshot: snapshot).filter(pill.intersects)
+        let pills = [zoomPill(in: row, snapshot: snapshot), hasFitPill ? fitPill(in: row, snapshot: snapshot) : nil]
+            .compactMap(\.self)
+        let handles = handleFrames(in: layout, snapshot: snapshot).filter { handle in
+            pills.contains(where: handle.intersects)
+        }
         if let top = handles.map(\.minY).min() {
             row.origin.y = top - pillHeight
         }
@@ -55,6 +60,14 @@ extension FoldGeometryAdapter {
             height: row.height
         )
     }
+
+    static func fitPill(in row: CGRect, snapshot: FoldGeometrySnapshot) -> CGRect? {
+        let zoom = zoomPill(in: row, snapshot: snapshot)
+        let rest = snapshot.isLeftHanded
+            ? row.cut(from: zoom.maxX + toolListGap, to: row.maxX)
+            : row.cut(from: row.minX, to: zoom.minX - toolListGap)
+        return rest.width >= shortestFitPill ? rest : nil
+    }
 }
 
 extension SessionPlaces {
@@ -63,7 +76,12 @@ extension SessionPlaces {
 
     var pillRow: CGRect? {
         guard panel == nil, block == nil, !isSpeedCardOpen, !isComposing, !isPasswordBarOpen,
-              let row = FoldGeometryAdapter.pillRow(in: layout, snapshot: snapshot, hasSwapButton: hasSwapButton)
+              let row = FoldGeometryAdapter.pillRow(
+                  in: layout,
+                  snapshot: snapshot,
+                  hasSwapButton: hasSwapButton,
+                  hasFitPill: hasFitPill
+              )
         else {
             return nil
         }
@@ -75,6 +93,10 @@ extension SessionPlaces {
             return row
         }
         return nil
+    }
+
+    var fitPill: CGRect? {
+        hasFitPill ? pillRow.flatMap { FoldGeometryAdapter.fitPill(in: $0, snapshot: snapshot) } : nil
     }
 
     var zoomPill: CGRect? {

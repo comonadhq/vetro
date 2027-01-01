@@ -23,6 +23,7 @@ enum SessionOverlay: String, CaseIterable, Sendable {
     case keyboardSwap
     case toolButton
     case zoomPill
+    case fitPill
     case openTools
     case gamepad
     case microphoneBadge
@@ -45,6 +46,7 @@ struct SessionPlaces: Equatable, Sendable {
     var guideCardHeight: CGFloat?
     var messageHeight: CGFloat?
     var keepsPictureFree = false
+    var hasFitPill = false
 
     private var toolCenter: CGPoint {
         FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot)
@@ -125,7 +127,7 @@ struct SessionPlaces: Equatable, Sendable {
         case .firstHandle, .secondHandle: handles.dropFirst(overlay == .firstHandle ? 0 : 1).first
         case .keyboardSwap: keyboardSwap
         case .toolButton: .square(at: toolCenter, side: FoldGeometryAdapter.toolButtonSize)
-        case .zoomPill: zoomPill
+        case .zoomPill, .fitPill: overlay == .zoomPill ? zoomPill : fitPill
         case .openTools: toolList
         case .gamepad: gamepad?.area
         case .microphoneBadge: FoldGeometryAdapter.microphoneBadge(in: snapshot)

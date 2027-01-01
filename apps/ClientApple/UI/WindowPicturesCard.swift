@@ -33,7 +33,7 @@ struct WindowPicturesCard: View {
         let layout = kitRowLayout(for: dynamicTypeSize)
         return layout {
             WindowPictureTile(
-                title: "One",
+                title: "One Window",
                 names: shownBoard?.windows.first.map { WindowNames.text(for: [$0.window]) },
                 hint: "This window fills the display.",
                 isActive: shownBoard?.isOneActive == true,
@@ -49,7 +49,7 @@ struct WindowPicturesCard: View {
             .disabled(shownBoard?.windows.isEmpty != false)
             .accessibilityIdentifier("windows.one")
             WindowPictureTile(
-                title: "Two",
+                title: Self.titleOfTwo(split),
                 names: shownBoard.flatMap { $0.pair.count == 2 ? WindowNames.text(for: $0.pair) : nil },
                 hint: "These windows share the display.",
                 isActive: shownBoard?.isTwoActive == true,
@@ -66,6 +66,13 @@ struct WindowPicturesCard: View {
         .redacted(reason: isFirstLoad ? .placeholder : [])
         .padding(.horizontal, KitMetrics.rowInset)
         .padding(.vertical, 12)
+    }
+
+    static func titleOfTwo(_ split: TwoWindowSplit) -> LocalizedStringResource {
+        switch split {
+        case .sideBySide: "Side by Side"
+        case .stacked: "One Above the Other"
+        }
     }
 
     private var oldMacRow: some View {

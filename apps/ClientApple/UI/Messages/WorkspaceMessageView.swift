@@ -30,8 +30,8 @@ struct WorkspaceMessageView: View {
             stateMessage
         case .microphoneAsks, .controllerOffer, .pencilOffer, .pictureMode, .awayAccess:
             deviceMessage
-        case .surfaceNotice, .unlockNotice, .passwordFillNotice, .biometricReconfirm, .macPrompt, .menuNotice,
-             .clipboard, .hostClipboard, .power, .hostUpdate:
+        case .surfaceNotice, .displayFitted, .unlockNotice, .passwordFillNotice, .biometricReconfirm, .macPrompt,
+             .menuNotice, .clipboard, .hostClipboard, .power, .hostUpdate:
             notice
         }
     }
@@ -117,6 +117,8 @@ struct WorkspaceMessageView: View {
                 tint: .caution,
                 onDismiss: store.dismissSurfaceNotice
             )
+        case .displayFitted:
+            FitMessage(store: store)
         case .unlockNotice:
             biometricAwareStatusBanner(
                 store.macUnlockState.noticeMessage,

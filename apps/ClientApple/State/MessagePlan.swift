@@ -14,6 +14,7 @@ enum MessageKind: Int, CaseIterable, Comparable, Sendable {
     case macPrompt
     case passwordField
     case surfaceNotice
+    case displayFitted
     case approvalResult
     case askEnded
     case jobEnded

@@ -136,6 +136,10 @@ extension WorkspaceStore {
     }
 
     func surfaceRequestStarts(_ kind: PendingSurfaceRequestKind) {
+        switch kind {
+        case .selectDisplay, .focusWindow: advanceFit(.otherPicture)
+        case .configureVirtualDisplay, .onlyThisDisplay, .surfaceSync: break
+        }
         guard let wanted = firstScreen.wanted, kind != wanted.identity.map(PendingSurfaceRequestKind.focusWindow) else {
             return
         }
@@ -146,7 +150,8 @@ extension WorkspaceStore {
 
     func askForRecentWindows() async {
         guard !displayFocusState.isDisplayFocusSheetPresented, displayFocusState.pendingRequestID == nil,
-              firstScreen.wanted == nil, !Self.blocksWithNoList.contains(inputBlockReason)
+              firstScreen.wanted == nil, !Self.blocksWithNoList.contains(inputBlockReason),
+              !deviceDisplay.fitting.isWorking
         else {
             return
         }

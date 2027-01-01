@@ -21,9 +21,11 @@ struct MacTextSizePicker: View {
                     .font(.subheadline)
                     .foregroundStyle(palette.textSecondary.color)
             }
-            optionLayout {
-                ForEach(MacTextSize.allCases) { size in
-                    option(size)
+            if block == nil {
+                optionLayout {
+                    ForEach(MacTextSize.allCases) { size in
+                        option(size)
+                    }
                 }
             }
         }

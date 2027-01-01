@@ -129,6 +129,7 @@ final class ClientProductivityState {
     @ObservationIgnored var hasFrontmostAppReport = false
     var activeShortcutPreset: ShortcutPreset = .universal
     var isShortcutBarVisible = true
+    var fitOffer = FitOfferMemory()
     var devices = ClientDevices()
     @ObservationIgnored var deviceTouches = DeviceTouches()
     @ObservationIgnored let gamepadLook = GamepadLook()
@@ -200,6 +201,7 @@ final class ClientProductivityState {
         ) ?? false
         isShortcutBarVisible = config.toolbarDefaults?.object(forKey: Self.shortcutBarKey) as? Bool ?? true
         dictationLanguages = DictationLanguages.load(from: config.toolbarDefaults)
+        fitOffer = FitOfferMemory.load(from: config.toolbarDefaults)
         devices.pictureTool = PictureToolPreference.load(from: config.toolbarDefaults)
     }
 }

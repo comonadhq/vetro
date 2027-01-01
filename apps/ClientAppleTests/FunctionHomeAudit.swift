@@ -110,7 +110,7 @@ struct FunctionStart {
         Self("store.openShortcutEditor", in: "ShortcutBarView.swift", of: ["editShortcutBar"]),
         Self("store.swapKeyboard(", in: "WorkspaceRootView+PhoneKeyboard.swift", of: ["deviceKeyboard"]),
         Self("requestBiometricMacUnlock(", in: "BlockedPanelView.swift", of: ["unlockMac"]),
-        Self("setVetroDisplay(", in: "DisplayFocusSheetView.swift", of: ["vetroDisplay"]),
+        Self("setFit(", in: "DisplayFocusSheetView.swift", of: ["vetroDisplay"]),
         Self("chooseMacTextSize(", in: "DisplayFocusSheetView.swift", of: ["textSize"]),
         Self("setOnlyThisDisplay(", in: "DisplayFocusSheetView.swift", of: ["onlyThisDisplay"]),
         Self("setBlackScreens(", in: "DisplayFocusSheetView.swift", of: ["blackScreens"]),

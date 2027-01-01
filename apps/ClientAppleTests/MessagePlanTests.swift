@@ -12,7 +12,7 @@ struct MessagePlanTests {
     private static let order: [MessageKind] = [
         .approvalAsks, .fingerStep, .jobAsks, .microphoneAsks, .approvalWaits, .askRuns, .unlockNotice,
         .passwordFillNotice, .biometricReconfirm, .inputBlock, .macPrompt, .passwordField, .surfaceNotice,
-        .approvalResult, .askEnded, .jobEnded, .menuNotice, .fileTransfer, .openMicrophone,
+        .displayFitted, .approvalResult, .askEnded, .jobEnded, .menuNotice, .fileTransfer, .openMicrophone,
         .dictation, .clipboard, .hostClipboard, .power, .hostUpdate, .controllerOffer, .pencilOffer,
         .jobRuns, .awayAccess, .guide, .pictureMode
     ]

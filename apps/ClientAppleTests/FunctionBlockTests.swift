@@ -68,6 +68,14 @@ struct FunctionBlockTests {
     @Test("Each tool in Windows has its exact reason [control:display-blocks]", arguments: [
         BlockCase(.vetroDisplay, stopped, .macRefuses(.sharingStopped)),
         BlockCase(.vetroDisplay, locked, nil),
+        BlockCase(.vetroDisplay, facts { $0.textSizes = .none }, nil),
+        BlockCase(
+            .vetroDisplay,
+            facts { ($0.textSizes, $0.macBlock) = (.none, .screenLocked) },
+            .macRefuses(.screenLocked)
+        ),
+        BlockCase(.vetroDisplay, facts { ($0.textSizes, $0.canBringWindows) = (.none, false) }, .olderMacApp),
+        BlockCase(.vetroDisplay, facts { $0.canBringWindows = false }, nil),
         BlockCase(.arrangeWindows, stopped, .macRefuses(.sharingStopped)),
         BlockCase(.arrangeWindows, locked, .macRefuses(.screenLocked)),
         BlockCase(.arrangeWindows, viewOnly, nil),

@@ -64,6 +64,11 @@ extension SessionPlaces {
     }
 
     private var areaOnThePicture: CGRect {
-        FoldGeometryAdapter.bannerArea(in: layout, snapshot: snapshot, hasSwapButton: hasSwapButton)
+        FoldGeometryAdapter.bannerArea(
+            in: layout,
+            snapshot: snapshot,
+            hasSwapButton: hasSwapButton,
+            hasFitPill: hasFitPill
+        )
     }
 }

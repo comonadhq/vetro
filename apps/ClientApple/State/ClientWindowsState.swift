@@ -7,10 +7,12 @@ struct ClientWindowsState: Equatable {
         case two
         case row(UInt32)
         case half(Int)
+        case fit
     }
 
     enum Problem: Equatable {
         case noAnswer
+        case noWindow
         case arrangementNoAnswer
         case displayGone
         case windowGone

@@ -1,21 +1,23 @@
 # B20/S16 Arrange Windows Contract
 
-This document gives the rules of the Windows tool: One, Two, All Windows and Bring Here (`#250`).
+This document gives the rules of the Windows tool: One Window, two windows, All Windows and Bring Here (`#250`).
 `docs/reference/b20-s2-device-display-contract.md` holds the Vetro Display. ADR 0011 holds the bytes of tag 63.
 
 ## What a tap does
 
 | Tap | Result |
 |---|---|
-| One | The front window of any display fills the shown display |
-| Two | The last 2 windows of any display share the shown display |
-| A name in All Windows | The same as One, for that window |
+| One Window | The front window of any display fills the shown display |
+| Side by Side, or One Above the Other | The last 2 windows of any display share the shown display |
+| A name in All Windows | The same as One Window, for that window |
 | A name with Bring Here | The window comes to the shown display, in front. It keeps its size, or it gets smaller to fit |
-| A row of Two | A menu of all windows changes that half. A choice of the other half swaps the two |
+| A row of two windows | A menu of all windows changes that half. A choice of the other half swaps the two |
+
+- The messages call the two arrangements One and Two (`WindowArrangement.one`, `.two`). This document uses these names for the work of the Mac.
 
 - Each picture shows the result and the app names before the tap (`apps/ClientApple/UI/WindowPicturesCard.swift`).
 - The phone sends the windows that it shows. The Mac never selects a different one.
-- Two is left and right on a wide display, and top and bottom on a tall one. One rule in `CoreProtocol` decides it for both apps (`TwoWindowSplit`).
+- Two is left and right on a wide display, and top and bottom on a tall one. One rule in `CoreProtocol` decides it for both apps (`TwoWindowSplit`). The title of the picture follows the same rule.
 - After a success, the sheet closes, the picture fits the screen, and VoiceOver reads the app names. A choice in a row of Two keeps the sheet open.
 - When one window shows alone, the phone first shows the last display again. Then it sends the arrangement.
 
@@ -43,6 +45,8 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 | Accessibility for that app is off, or the app does not respond | The same | The same |
 | The window is larger than the display | The window shows alone | The same |
 | The window or the display is gone, or no answer comes in 10 seconds | A line in the sheet and a new list | The same |
+
+Fit to iPhone also sends One, but it never shows a refused window alone. The own display of the Mac returns with the reason (`docs/reference/b20-s2-device-display-contract.md`).
 
 ## The Mac
 
@@ -109,11 +113,11 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 | WIN-ONE-1 | `client-windows-tap`, `client-windows-from-window`, `client-windows-lost-display`, `client-windows-other-display`, `client-windows-old-answer`, `client-windows-free` | `apps/ClientAppleTests/ClientWindowsTests.swift` |
 | WIN-TWO-1 | `windows-two` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
 | WIN-TWO-1 | `host-windows-arrange`, `host-windows-again` | `apps/HostMacTests/HostWindowsTests.swift` |
-| WIN-TWO-1 | `client-windows-half` | `apps/ClientAppleTests/ClientWindowsTests.swift` |
+| WIN-TWO-1 | `client-windows-half`, `windows-titles` | `apps/ClientAppleTests/ClientWindowsTests.swift` |
 | WIN-ALL-1 | `windows-wire`, `windows-limits` | `Tests/CoreProtocolTests/WindowsProtocolTests.swift` |
 | WIN-ALL-1 | `windows-list` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
 | WIN-ALL-1 | `host-windows-list` | `apps/HostMacTests/HostWindowsTests.swift` |
-| WIN-ALL-1 | `client-windows-list`, `client-windows-old-mac`, `client-windows-unlock` | `apps/ClientAppleTests/ClientWindowsTests.swift` |
+| WIN-ALL-1 | `client-windows-list`, `client-windows-old-mac`, `client-windows-unlock`, `windows-display-line` | `apps/ClientAppleTests/ClientWindowsTests.swift` |
 | WIN-ALL-1 | `open-window-open-sheet` | `apps/ClientAppleTests/RecentWindowTests.swift` |
 | WIN-BRING-1 | `windows-bring` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
 | WIN-REFUSE-1 | `windows-refusal`, `windows-put-back` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
@@ -136,16 +140,16 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 
 | Step | Action | Expected |
 |---|---|---|
-| 1 | Open 5 different apps. Turn on Vetro Display on an iPhone. Tap One. | The front window fills the picture. |
-| 2 | Tap Two, then change each half in the sheet. | Two windows share the display with no gap. |
+| 1 | Open 5 different apps. Turn on Fit to iPhone. | The front window fills the picture. |
+| 2 | Tap One Above the Other, then change each half in the sheet. | Two windows share the display with no gap. |
 | 3 | Do step 2 with each Text Size. Write down each app that is too large. | The sheet names the app, and no window moves. |
 | 4 | Tap Bring Here for a window on the Mac display. | The window comes to the phone, in front. |
 | 5 | Move one of the windows on the Mac by hand. End the Session. | That window stays. The others go back to their old places. |
 | 6 | Lock the Mac, end the Session, then unlock the Mac. | The windows go back after the unlock. |
-| 7 | In System Settings, permit Accessibility only for some apps. Tap One for a different app. | The window shows alone, and a line names the app. |
+| 7 | In System Settings, permit Accessibility only for some apps. Tap One Window for a different app. | The window shows alone, and a line names the app. |
 | 8 | Do steps 1 to 5 with Stage Manager on. | Write down each window that does not move. |
 | 9 | Tap Bring Here for a window at the bottom of the Mac display. Rotate the phone at once. | The picture shows the full title bar of the window. |
-| 10 | Tap One for a window on an external monitor. Lock the Mac and end the Session. When the monitor is in standby, unlock the Mac. | The window goes back to its old place on the monitor. |
+| 10 | Tap One Window for a window on an external monitor. Lock the Mac and end the Session. When the monitor is in standby, unlock the Mac. | The window goes back to its old place on the monitor. |
 
 ## Formal model
 

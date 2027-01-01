@@ -19,7 +19,8 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Keep as Key | Commands |
 | Zoom | The zoom pill beside the V button (`b20-s1-screen-models-contract.md`) |
 | Edit Shortcut Bar, New Shortcut, Remove Key, Reset Keys | The last item of the Shortcut Bar |
-| Arrange Windows, Displays, Vetro Display, Text Size, Only This Display, Black Screens, Follow the Front Window | Windows |
+| Fit to iPhone or Fit to iPad (the Vetro Display) | Windows, the first card. One offer beside the V button also starts it (`b20-s2-device-display-contract.md`) |
+| Text Size, Arrange Windows, Displays, Tell Me When It Is Done, Only This Display, Black Screens | Windows |
 | Mac Sound, Copy From Mac, Shortcut Bar | This Mac, one switch each |
 | Gamepad | This Mac, one tile. A controller that connects gets one offer |
 | Draw With Pencil | This Mac on an iPad, one tile. A Pencil that touches the picture gets one offer |

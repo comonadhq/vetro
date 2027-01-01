@@ -16,6 +16,9 @@
         case workspaceZoomed = "workspace-zoomed"
         case workspaceZoomedTrackpad = "workspace-zoomed-trackpad"
         case workspaceTrackpadWord = "workspace-trackpad-word"
+        case workspaceFitOffer = "workspace-fit-offer"
+        case workspaceFitting = "workspace-fitting"
+        case workspaceFitted = "workspace-fitted"
         case workspaceFan = "workspace-fan"
         case workspaceMacPanel = "workspace-mac-panel"
         case workspaceMacPanelViewOnly = "workspace-mac-panel-view-only"
@@ -116,6 +119,7 @@
         case dictationQuestion = "dictation-question"
         case dictationDownload = "dictation-download"
         case displayFocus = "display-focus"
+        case displayFocusOff = "display-focus-off"
         case displayFocusTwo = "display-focus-two"
         case displayFocusRefused = "display-focus-refused"
         case displayFocusViewOnly = "display-focus-view-only"
@@ -285,6 +289,9 @@
             case .workspaceZoomed: PictureFixture.zoomed
             case .workspaceZoomedTrackpad: PictureFixture.zoomedTrackpad
             case .workspaceTrackpadWord: PictureFixture.trackpadWord
+            case .workspaceFitOffer: FitFixture.offer
+            case .workspaceFitting: FitFixture.working
+            case .workspaceFitted: FitFixture.fitted
             case .workspaceFan: WorkspaceFixture.fan
             case .workspaceMacPanel: WorkspaceFixture.macPanel
             case .workspaceMacPanelViewOnly: WorkspaceFixture.macPanelViewOnly
@@ -385,6 +392,7 @@
             case .dictationQuestion: MadeOnce { DictationFixture(step: .question) }
             case .dictationDownload: MadeOnce { DictationFixture(step: .download) }
             case .displayFocus: SheetFixture.displayFocus
+            case .displayFocusOff: SheetFixture.displayFocusOff
             case .displayFocusTwo: SheetFixture.displayFocusTwo
             case .displayFocusRefused: SheetFixture.displayFocusRefused
             case .displayFocusViewOnly: SheetFixture.displayFocusViewOnly

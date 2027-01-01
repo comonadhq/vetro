@@ -54,6 +54,11 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - The practice card comes first. The pill stays with the card when 76 points are free above it, and not at an accessibility text size.
 - The pill stays in View-Only while the panel leaves room for it, because the zoom sends nothing to the Mac. The panel of each other block has no pill.
 
+## Fit pill
+
+- The pill Fit to iPhone takes the rest of the row of the zoom pill, with 8 points between them (`FoldGeometryAdapter.fitPill`). It needs 120 points. `b20-s2-device-display-contract.md` says when it shows.
+- It goes away with the zoom pill. A message on the picture ends above both pills.
+
 ## Free place of the buttons
 
 - `SessionPlaces` is the only place that gives a frame to a part of the Session screen (`apps/ClientApple/Layout/SessionPlaces.swift`). A view asks for its place with `placed(_:in:)`. A new part needs a case of `SessionSurface` or `SessionOverlay`. `SessionPlacesTests` then needs a row for it.
@@ -64,7 +69,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - In Split with a trackpad, a message starts at the top of the trackpad, beside the V button (`SessionPlaces.messageSpot`). A message that needs more height grows up over the picture, only as far as it needs. On a fold, it does not cross the crease. The strip of a step for the finger never covers the picture.
 - The picture keeps the messages in Full, in the `Gamepad` form and with the phone keyboard. The same holds for the card of Tracking Speed and for a blocked Mac.
 - On the picture, a message uses the full width of its area. It ends above each control that lies over the picture, such as the trackpad of an open phone keyboard. When less than 70 points stay there, it lies in front of that control. When the V button stands in that area, the message ends above it, or beside it when the space above is lower than 160 points.
-- A message on the trackpad ends above the row of the zoom pill. When the row leaves too little room, the pill goes away until the message ends.
+- A message on the trackpad ends above the row of the pills. When the row leaves too little room, the pills go away until the message ends.
 - The answers of a message have the color of an action. At an accessibility text size, they stand 8 points below the message.
 - A message that is higher than its area scrolls there, and a message with a timer then stays for 20 seconds. The practice card never scrolls, because a touch on it must reach the picture. The open tools are in front of each message.
 - The V button, the round button, the open tools and the composed text stay on one side of a fold. In Full with a vertical fold, the V button goes to the side where its tools open.

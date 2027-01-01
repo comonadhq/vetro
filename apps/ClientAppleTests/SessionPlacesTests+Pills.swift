@@ -73,6 +73,40 @@ extension SessionPlacesTests {
         #expect(phone.places(.split, .none, .gamepad).pillRow == nil)
     }
 
+    @Test("The fit pill stands beside the zoom pill and clear of a message [control:session-places-fit-pill]")
+    func fitPillStandsFree() throws {
+        for screen in Self.screens {
+            for (plain, name) in setups(of: screen) {
+                #expect(plain.frame(of: .fitPill) == nil, "\(name)")
+                var places = plain
+                places.hasFitPill = true
+                guard let pill = places.frame(of: .fitPill) else {
+                    #expect(places.pillRow == plain.pillRow, "\(name)")
+                    #expect(places.pillRow.map { $0.width < 182 } ?? true, "\(screen) \(name)")
+                    continue
+                }
+                let zoom = try #require(places.frame(of: .zoomPill))
+                #expect(try #require(places.pillRow).contains(pill), "\(name): \(pill)")
+                #expect(pill.height == 44 && pill.width >= 120, "\(name): \(pill)")
+                let parts = parts(beside: places)
+                #expect(![pill, zoom].contains { parts.contains(where: $0.intersects) }, "\(name): \(pill), \(parts)")
+                let gap = places.snapshot.isLeftHanded ? pill.minX - zoom.maxX : zoom.minX - pill.maxX
+                #expect(abs(gap - FoldGeometryAdapter.toolListGap) < 0.01, "\(name): \(pill) and \(zoom)")
+                let message = try #require(places.frame(of: .message))
+                let shown = message.insetBy(dx: max(0, (message.width - FoldGeometryAdapter.widestBanner) / 2), dy: 0)
+                #expect(!shown.intersects(pill), "\(name): \(shown) and \(pill)")
+            }
+        }
+        let phone = try #require(Self.screens.first { $0.size == CGSize(width: 402, height: 874) })
+        for isLeftHanded in [false, true] {
+            let setup = Setup(hasBar: true, isLeftHanded: isLeftHanded, canSwap: true, isSpeedCardOpen: false)
+            var places = phone.places(.split, .mac, setup)
+            places.hasFitPill = true
+            #expect(places.frame(of: .fitPill)?.width == 256)
+            #expect(places.pillRow?.minY == 440)
+        }
+    }
+
     @Test("A guide card and the zoom pill share the trackpad only when both fit [control:zoom-pill-guide]")
     func guideCardHasItsRoom() throws {
         for screen in Self.screens {

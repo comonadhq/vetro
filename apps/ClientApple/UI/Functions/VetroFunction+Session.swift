@@ -96,10 +96,11 @@ extension VetroFunction {
     static let vetroDisplay = VetroFunction(
         id: "vetroDisplay",
         place: .windows,
-        title: "Vetro Display",
-        sentence: "Gives the Mac a display in the shape of this device.",
-        glyph: KitRowGlyph(systemImage: "rectangle.inset.filled.and.person.filled", tint: .teal),
-        need: .sharing
+        title: "Fit to \(ThisDevice.name)",
+        sentence: "Gives the Mac a screen in the shape of this \(ThisDevice.name), with text you can read.",
+        glyph: KitRowGlyph(systemImage: "rectangle.portrait.arrowtriangle.2.outward", tint: .teal),
+        words: ["Vetro Display"],
+        need: .fittedWindow
     )
     static let textSize = VetroFunction(
         id: "textSize",
@@ -121,7 +122,7 @@ extension VetroFunction {
         id: "blackScreens",
         place: .windows,
         title: "Black Screens",
-        sentence: "Their light stays on.",
+        sentence: "People near the Mac see black. The screens stay lit.",
         glyph: KitRowGlyph(systemImage: "eye.slash.fill", tint: .indigo),
         words: ["Privacy"],
         need: .blackScreens
@@ -145,10 +146,10 @@ extension VetroFunction {
     static let followWindow = VetroFunction(
         id: "followWindow",
         place: .windows,
-        title: "Follow the Front Window",
-        sentence: "Vetro tells you when it ends or asks, while Vetro is open here.",
+        title: "Tell Me When It Is Done",
+        sentence: "Watches the window in front and tells you when it ends or asks. Keep Vetro open.",
         glyph: KitRowGlyph(systemImage: "eye.fill", tint: .blue),
-        words: ["Progress", "Export"],
+        words: ["Follow the Front Window", "Progress", "Export"],
         need: .following
     )
 }

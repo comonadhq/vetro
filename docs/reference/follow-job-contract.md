@@ -52,7 +52,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 
 ## Phone
 
-- Follow the Front Window is in Windows. The search finds it too.
+- Tell Me When It Is Done is in Windows. The search finds it too, also with its old name, Follow the Front Window.
 - The start of Follow runs apart from the input of the phone, so a slow app holds no key and no Stop. Stop, a newer Follow and the end of the Session end a start that still reads. At most one start waits.
 - A strip shows the app, the title and the progress. It has Stop. The end shows its full sentence, also at the largest text. The end rests for 0.7 seconds, so a tap for Stop does not close it.
 - `phone-messages-contract.md` says when a question, the end and the progress show.

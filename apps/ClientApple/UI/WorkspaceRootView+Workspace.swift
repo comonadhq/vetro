@@ -98,7 +98,8 @@ extension WorkspaceRootView {
             gamepadMoves: store.gamepad.settings.moves,
             guideCardHeight: guideCardHeight,
             messageHeight: messageHeight,
-            keepsPictureFree: store.isFingerStepShown
+            keepsPictureFree: store.isFingerStepShown,
+            hasFitPill: store.fitPill != nil
         )
         return store.blockedPanel.map { places.blocked(by: $0.reason) } ?? places
     }
@@ -298,6 +299,7 @@ extension WorkspaceRootView {
                 .accessibilityHidden(isToolFanOpen)
             keyboardHandles(places: places)
             zoomPill(places: places)
+            fitPill(places: places)
             toolButton(places: places, hostName: hostName)
         }
         Color.clear

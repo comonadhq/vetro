@@ -19,15 +19,16 @@ The first open message of this list shows:
 10. A prompt of macOS
 11. An open password field
 12. A notice about the display
-13. The result of an approval
-14. The end of Ask
-15. The end of a followed window
-16. The notices of the menus and the files, then an open microphone, then the notices of the dictation, the clipboard, the power and the update
-17. The offer to use a controller, then the offer to draw with the Pencil
-18. A followed window that works
-19. The last step to use the Mac away from home
-20. The guide
-21. The badge of `Draw With Pencil` or `Simulator Fingers`
+13. The result of Fit to iPhone
+14. The result of an approval
+15. The end of Ask
+16. The end of a followed window
+17. The notices of the menus and the files, then an open microphone, then the notices of the dictation, the clipboard, the power and the update
+18. The offer to use a controller, then the offer to draw with the Pencil
+19. A followed window that works
+20. The last step to use the Mac away from home
+21. The guide
+22. The badge of `Draw With Pencil` or `Simulator Fingers`
 
 The first screen has its own card for a lost connection, and that card speaks. So the list has no message for it.
 
@@ -36,7 +37,7 @@ The first screen has its own card for a lost connection, and that card speaks. S
 - A message that needs an answer comes before each result. A result never covers a question.
 - The result of an unlock, Stop of a running Ask and the badge of a tool on the picture always stay in reach. The same holds for Stop of an open microphone. When another message shows, they stand below it.
 - Only a question holds back a result. In each other case, the results of an approval, of Ask and of a followed window stand below the first message. The end of Ask also stands below a question.
-- News has a life of 6 seconds: "Mac unlocked.", "Ready on the Mac.", a menu command that went to the Mac and a finished lock or sleep. A reason why the Mac refuses the front app, the offer to use a controller and the offer to draw have the same life. With VoiceOver, or when the message scrolls, the life is 20 seconds (`NoticeTimes`). The time runs only while the message is in view, and not behind a page.
+- News has a life of 6 seconds: "Mac unlocked.", "Ready on the Mac.", a menu command that went to the Mac and a finished lock or sleep. The result of Fit to iPhone has the same life. A reason why the Mac refuses the front app, the offer to use a controller and the offer to draw have the same life. With VoiceOver, or when the message scrolls, the life is 20 seconds (`NoticeTimes`). The time runs only while the message is in view, and not behind a page.
 - "Ready on the Mac." has the button Paste. It presses Command-V on the Mac one time (`WorkspaceStore.pasteOnTheMac`).
 - An unlock of the Mac also ends the message "Mac locked."
 - A failure, a refusal and the end of an update stay until Dismiss, because the person must read them.

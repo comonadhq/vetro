@@ -36,6 +36,7 @@ struct SessionPlacesTests {
         "keyboardSwap": Row(rule: .isAButton),
         "toolButton": Row(rule: .isAButton),
         "zoomPill": Row(rule: .leavesTheButtonsFree),
+        "fitPill": Row(rule: .leavesTheButtonsFree),
         "openTools": Row(rule: .opensFromTheButton),
         "gamepad": Row(rule: .leavesTheButtonsFree),
         "microphoneBadge": Row(rule: .leavesTheButtonsFree)

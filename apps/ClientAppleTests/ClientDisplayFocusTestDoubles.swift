@@ -15,6 +15,7 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
     private(set) var closed = false
 
     private var answersPings = true
+    private var windows = ScriptedWindows()
     private var inboundQueue: [WireFrame]
     private var failControlWritesRemaining = 0
     private var stallNextControlWrite = false
@@ -62,6 +63,20 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
 
     func stopAnsweringPings() {
         answersPings = false
+    }
+
+    func answerWindows(
+        moves: WindowArrangeOutcome? = .done,
+        with answer: @escaping @Sendable (UInt64) -> WindowBoardAnswer?
+    ) {
+        (windows.answer, windows.moves) = (answer, moves)
+        send(windows.answerOpenList())
+    }
+
+    private func send(_ message: WindowsMessage?) {
+        if let message, let frame = try? WireFrame.control(.windows(message)) {
+            enqueueInbound(frame)
+        }
     }
 
     func setFailNextControlWrites(_ count: Int) {
@@ -162,6 +177,9 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
             if answersPings, case let .ping(time) = message,
                let answer = try? WireFrame.control(.pong(timestampMs: time)) {
                 enqueueInbound(answer)
+            }
+            if case let .windows(message) = message {
+                send(windows.answer(to: message))
             }
         } else if frame.channel == .input, let surfaceInput = try? SurfaceInput.decode(frame.payload) {
             sentSurfaceInputs.append(surfaceInput)

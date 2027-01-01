@@ -66,7 +66,8 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `tailnet-sign-in` | P5, `PF-9` | The sheet asks the Mac by itself and names the one click there. |
 | Client | `tailnet-signed-in` | `RE-11` | The end of the sign-in for a ready way. |
 | Client | `away-access`, `away-access-here` | `PF-1` | The page with both ways, away from the Mac and at the Mac. |
-| Client | `display-focus` | P1, P3 | Grouped cards for Vetro Display, the displays and the Focus Window rows. |
+| Client | `display-focus` | P1, P3 | Windows with the fit on: Text Size, the pictures of the windows, the list and the displays. |
+| Client | `display-focus-off` | `SE-7` | Windows with the fit off. The switch is first, and Text Size is dim with no sizes. |
 | Client | `cloudflare-access` | P3 | Grouped cards with short titles and footnotes. |
 | Client | `privacy-lock` | P1 | The blurred screen with a small card: one title, one line and one button. |
 | Client | `settings` | P1 | Grouped Settings cards with glyph tiles, values, and close button. |
@@ -98,6 +99,9 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `workspace-full-display-keyboard` | none | The same picture with the Mac keys. It sits above the keys, because it leaves no room for a trackpad. |
 | Client | `workspace-zoomed` | none | The Mac picture at 2x with the Mac keys. The picture is higher, and the zoom pill shows 2x. |
 | Client | `workspace-zoomed-trackpad` | none | The Mac picture at 2x with no keyboard. It ends at the middle of the screen. |
+| Client | `workspace-fit-offer` | `SE-1` | An upright phone in Split with the pill Fit to iPhone beside the zoom pill. |
+| Client | `workspace-fitting` | `SE-1` | The same pill while the Mac makes the display. |
+| Client | `workspace-fitted` | `SE-1` | The fitted Mac picture in Full, with the message and Undo. |
 | Client | `workspace-trackpad-word` | none | The trackpad at rest, with its still dots and the word Trackpad. |
 | Client | `lobby-checking` | `#240` | Two paired Macs wait for Tailscale. Each row keeps its name and state. |
 | Client | `lobby-home` | `#262` | The first screen for the store pictures, with the local network only. |

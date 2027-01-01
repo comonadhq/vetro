@@ -29,7 +29,7 @@ extension WorkspaceStore {
 
     var isWindowTapPossible: Bool {
         !windows.isBusy && displayFocusState.pendingRequestID == nil
-            && displayFocusState.pendingWindowListRequestID == nil
+            && displayFocusState.pendingWindowListRequestID == nil && !deviceDisplay.fitting.isWorking
     }
 
     var arrangedDisplayID: UInt32? {
@@ -79,6 +79,7 @@ extension WorkspaceStore {
             self.productivity.windows.listID = nil
             self.productivity.windows.board = nil
             self.productivity.windows.problem = .noAnswer
+            self.advanceFit(.listFailed(.arrangementNoAnswer))
         }
     }
 
@@ -135,9 +136,11 @@ extension WorkspaceStore {
     }
 
     func closeWindows() {
-        productivity.windowListTask?.cancel()
-        productivity.windows.listID = nil
         productivity.windows.problem = nil
+        if !deviceDisplay.fitting.isWorking {
+            productivity.windowListTask?.cancel()
+            productivity.windows.listID = nil
+        }
     }
 
     func handleIncomingWindows(_ message: WindowsMessage) async {
@@ -156,10 +159,12 @@ extension WorkspaceStore {
                 productivity.windows.board = board
                 productivity.windows.blocked = nil
                 requestWindowIcons(board.windows.map(\.window))
+                advanceFit(.listed(board.windows.map(\.window.identity.key)))
             case let .blocked(reason):
                 windowIcons.pending = nil
                 productivity.windows.board = nil
                 productivity.windows.blocked = reason
+                advanceFit(.listFailed(.blocked(reason)))
             }
         case let .arranged(id, outcome):
             if let arranging = windows.arranging, arranging.id == id {
@@ -173,6 +178,7 @@ extension WorkspaceStore {
     }
 
     func continueArranging() async {
+        fitPictureChanged()
         guard let arranging = windows.arranging, arranging.waitsForDisplay,
               displayFocusState.pendingRequestID == nil
         else {
@@ -187,6 +193,7 @@ extension WorkspaceStore {
     }
 
     func endArrangingWithNoDisplay() async {
+        advanceFit(.displayMissing)
         if let arranging = windows.arranging, arranging.waitsForDisplay {
             await endArranging(arranging, outcome: nil)
         }
@@ -200,6 +207,7 @@ extension WorkspaceStore {
     }
 
     func hideWindowsForLock() {
+        advanceFit(.locked)
         forgetWindows()
         displayFocusState.isDisplayFocusSheetPresented = false
         displayFocusState.availableWindows = []
@@ -214,6 +222,14 @@ extension WorkspaceStore {
         guard canArrangeWindows, isWindowTapPossible, let displayID = arrangedDisplayID else {
             return
         }
+        startArranging(arrangement, on: displayID, as: work)
+    }
+
+    func startArranging(
+        _ arrangement: WindowArrangement,
+        on displayID: UInt32,
+        as work: ClientWindowsState.Work
+    ) {
         let arranging = ClientWindowsState.Arranging(
             id: UUID(),
             arrangement: arrangement,
@@ -262,28 +278,35 @@ extension WorkspaceStore {
     ) async {
         productivity.windowArrangeTask = nil
         productivity.windows.arranging = nil
-        switch outcome {
-        case .done:
+        let problem = problem(of: outcome)
+        guard arranging.work != .fit else {
+            fitWindowAnswered(arranging, problem: problem)
+            return
+        }
+        guard let problem else {
             finishArranging(arranging)
             return
-        case let .refused(refusal, windowID):
-            let app = windows.board?.app(of: windowID) ?? ""
-            if refusal != .windowGone, arranging.arrangement.windows.count == 1,
-               let window = arranging.arrangement.windows.first {
-                await showRefusedWindow(window, refusal: refusal, app: app)
-                return
-            }
-            showWindowsProblem(refusal == .windowGone ? .windowGone : .refused(refusal, app: app))
-        case .displayGone:
-            showWindowsProblem(.displayGone)
-        case let .blocked(reason):
-            showWindowsProblem(.blocked(reason))
-        case nil:
-            showWindowsProblem(.arrangementNoAnswer)
+        }
+        if case let .refused(refusal, app) = problem, arranging.arrangement.windows.count == 1,
+           let window = arranging.arrangement.windows.first {
+            await showRefusedWindow(window, refusal: refusal, app: app)
+            return
+        }
+        showWindowsProblem(problem)
+    }
+
+    private func problem(of outcome: WindowArrangeOutcome?) -> ClientWindowsState.Problem? {
+        switch outcome {
+        case .done: nil
+        case .refused(.windowGone, _): .windowGone
+        case let .refused(refusal, windowID): .refused(refusal, app: windows.board?.app(of: windowID) ?? "")
+        case .displayGone: .displayGone
+        case let .blocked(reason): .blocked(reason)
+        case nil: .arrangementNoAnswer
         }
     }
 
-    private func showWindowsProblem(_ problem: ClientWindowsState.Problem) {
+    func showWindowsProblem(_ problem: ClientWindowsState.Problem) {
         guard displayFocusState.isDisplayFocusSheetPresented else {
             displayFocusState.surfaceNoticeBanner = problem.message
             return
@@ -292,7 +315,7 @@ extension WorkspaceStore {
         loadWindows()
     }
 
-    private func finishArranging(_ arranging: ClientWindowsState.Arranging) {
+    func finishArranging(_ arranging: ClientWindowsState.Arranging) {
         productivity.windows.doneCount += 1
         setZoomScale(1)
         let ids = arranging.arrangement.windows.map(\.windowID)
@@ -341,6 +364,7 @@ extension ClientWindowsState.Problem {
     var message: LocalizedStringResource {
         switch self {
         case .noAnswer, .arrangementNoAnswer: "The Mac gave no answer."
+        case .noWindow: "The Mac shows no window now. Open one on the Mac."
         case .displayGone: "This display is not connected now. Choose another display in Windows."
         case .windowGone: "The Mac cannot show this window now. Choose another window in Windows."
         case let .blocked(reason): reason.title

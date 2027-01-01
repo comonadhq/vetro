@@ -259,7 +259,8 @@ final class VoiceOverUITests: XCTestCase {
 
         try show("display-focus", in: app)
         XCTAssertTrue(app.staticTexts["Windows"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.switches["function.vetroDisplay"].label, "Vetro Display")
+        let fit = UIDevice.current.userInterfaceIdiom == .pad ? "Fit to iPad" : "Fit to iPhone"
+        XCTAssertEqual(app.switches["function.vetroDisplay"].label, fit)
         for (size, name) in [("large", "Large"), ("standard", "Standard"), ("moreSpace", "More Space")] {
             let option = app.buttons["windows.textSize.\(size)"]
             XCTAssertEqual(option.label, name)

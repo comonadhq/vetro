@@ -737,7 +737,11 @@
     "apps/ClientAppleTests/BlockedPanelTests.swift",
     "apps/ClientAppleTests/SessionPlacesTests+Blocked.swift",
     "apps/ClientAppleTests/SessionPlacesTests+Messages.swift",
-    "apps/ClientAppleTests/ClientPasswordInputTests.swift"
+    "apps/ClientAppleTests/ClientPasswordInputTests.swift",
+    "apps/ClientAppleTests/FitStateTests.swift",
+    "apps/ClientAppleTests/ClientFitTests.swift",
+    "apps/ClientAppleTests/FitOfferTests.swift",
+    "apps/ClientAppleUITests/FitUITests.swift"
   ],
   "links": [
     {
@@ -1932,7 +1936,8 @@
         "windows-two",
         "host-windows-arrange",
         "host-windows-again",
-        "client-windows-half"
+        "client-windows-half",
+        "windows-titles"
       ]
     },
     {
@@ -1945,7 +1950,8 @@
         "host-windows-list",
         "client-windows-list",
         "client-windows-old-mac",
-        "client-windows-unlock"
+        "client-windows-unlock",
+        "windows-display-line"
       ]
     },
     {
@@ -3140,7 +3146,13 @@
       "controls": [
         "device-display-kept",
         "device-display-switch",
-        "device-display-gone"
+        "device-display-gone",
+        "client-fit-next-session",
+        "client-fit-next-session-empty",
+        "client-fit-next-session-refused",
+        "client-fit-return",
+        "client-fit-after-unlock",
+        "fit-steps-saved"
       ]
     },
     {
@@ -7531,6 +7543,48 @@
         "client-menu-start-page",
         "client-menu-sent",
         "commands-empty-keyboard"
+      ]
+    },
+    {
+      "criterion": "DISP-FIT-1",
+      "controls": [
+        "fit-steps",
+        "fit-total",
+        "fit-larger-display",
+        "client-fit-one-tap",
+        "client-fit-closed-page",
+        "client-fit-switch-off",
+        "client-fit-too-large",
+        "fit-device-name",
+        "windows-fit-first"
+      ]
+    },
+    {
+      "criterion": "DISP-FIT-2",
+      "controls": [
+        "fit-never-empty",
+        "fit-steps-back",
+        "fit-steps-none",
+        "client-fit-refused",
+        "client-fit-no-window",
+        "client-fit-locked"
+      ]
+    },
+    {
+      "criterion": "DISP-FIT-3",
+      "controls": [
+        "client-fit-undo",
+        "fit-message-undo"
+      ]
+    },
+    {
+      "criterion": "DISP-FIT-4",
+      "controls": [
+        "fit-offer-rule",
+        "fit-offer-sessions",
+        "fit-offer-key",
+        "session-places-fit-pill",
+        "fit-pill-hit"
       ]
     }
   ],

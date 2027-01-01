@@ -60,11 +60,19 @@ extension WorkspaceStore {
             case .clipboard: dismissClipboardPushStatus()
             case .power: clearPowerActionNotice()
             case .menuNotice: dismissMenuNotice()
-            case .controllerOffer: endControllerOffer()
-            case .pencilOffer: endPencilOffer()
+            case .controllerOffer, .pencilOffer, .displayFitted: endOffer(id.kind)
             case .dictation: dismissDictationBanner()
             default: break
             }
+        }
+    }
+
+    private func endOffer(_ kind: MessageKind) {
+        switch kind {
+        case .controllerOffer: endControllerOffer()
+        case .pencilOffer: endPencilOffer()
+        case .displayFitted: advanceFit(.messageEnded)
+        default: break
         }
     }
 
@@ -160,6 +168,7 @@ extension WorkspaceStore {
             displayFocusState.surfaceNoticeBanner.map {
                 Self.notice(.surfaceNotice, $0, number: displayFocusState.noticeCount)
             },
+            fitMessage,
             blockedPanel?.reason == .screenLocked ? nil : macUnlockState.noticeMessage.map {
                 Self.notice(
                     .unlockNotice,

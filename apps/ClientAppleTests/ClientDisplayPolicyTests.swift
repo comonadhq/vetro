@@ -76,8 +76,8 @@ struct ClientDisplayPolicyTests {
             lastConnectedAtUnixSeconds: 1_800_000_000
         )
         let primary = DisplayDescriptor(id: 1, name: "Built-in", width: 320, height: 180, scaleFactor: 2)
-        let firstTransport = try makeSessionTransport(hostName: "Studio Mac", display: primary)
-        let secondTransport = try makeSessionTransport(hostName: "Studio Mac", display: primary)
+        let firstTransport = try await makeSessionTransport(hostName: "Studio Mac", display: primary)
+        let secondTransport = try await makeSessionTransport(hostName: "Studio Mac", display: primary)
         let store = try await makeFailoverDisplayStore(
             record: record,
             transports: [firstTransport, secondTransport]
@@ -193,8 +193,8 @@ struct ClientDisplayPolicyTests {
             lastConnectedAtUnixSeconds: 1_800_000_000
         )
         let primary = DisplayDescriptor(id: 1, name: "Built-in", width: 320, height: 180, scaleFactor: 2)
-        let firstTransport = try makeSessionTransport(hostName: "Studio Mac", display: primary)
-        let secondTransport = try makeSessionTransport(hostName: "Studio Mac", display: primary)
+        let firstTransport = try await makeSessionTransport(hostName: "Studio Mac", display: primary)
+        let secondTransport = try await makeSessionTransport(hostName: "Studio Mac", display: primary)
         let store = try await makeFailoverDisplayStore(
             record: record,
             transports: [firstTransport, secondTransport]
@@ -220,7 +220,7 @@ struct ClientDisplayPolicyTests {
 private func makeSessionTransport(
     hostName: String,
     display: DisplayDescriptor
-) throws -> ScriptedDisplayFocusTransport {
+) async throws -> ScriptedDisplayFocusTransport {
     let frames = try [
         WireFrame(
             channel: .control,
@@ -229,7 +229,9 @@ private func makeSessionTransport(
             ).encode()
         )
     ] + TestVideoEncoderHelper.makeInitialSurfaceFrames(display: display, surfaceRevision: 1)
-    return ScriptedDisplayFocusTransport(initialInbound: frames)
+    let transport = ScriptedDisplayFocusTransport(initialInbound: frames)
+    await transport.answerWindows([11])
+    return transport
 }
 
 @MainActor
@@ -266,7 +268,8 @@ private func makeFailoverDisplayStore(
             sleeper: { _ in }
         ),
         productivityConfig: ClientProductivityConfiguration(
-            toolbarDefaults: UserDefaults(suiteName: "display-failover-\(record.publicKeyHex)")
+            toolbarDefaults: UserDefaults(suiteName: "display-failover-\(record.publicKeyHex)"),
+            displaySettleTime: .milliseconds(30)
         )
     )
     await store.loadPairedHosts()
