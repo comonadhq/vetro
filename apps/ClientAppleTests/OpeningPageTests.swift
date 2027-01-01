@@ -112,6 +112,75 @@ struct OpeningPageTests {
         }
     }
 
+    enum Absence: CaseIterable {
+        case background, longInterruption
+    }
+
+    @Test(
+        "After the unlock, Settings is open again at its place [control:lock-page-returns]",
+        arguments: Absence.allCases
+    )
+    func pageReturnsAfterTheUnlock(absence: Absence) async throws {
+        let clock = InterruptionClock()
+        let checks = ScriptedCheckPort([.cancelled, .authenticated, .cancelled, .authenticated])
+        let lock = privacyLock(port: checks, clock: clock, isOn: false)
+        let store = try await privacyStore(with: lock)
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            let root = UIHostingController(rootView: WorkspaceRootView(store: store, observesHardwareInput: false))
+            window.rootViewController = root
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+            store.shownFunction = .privacyLevel
+            store.openPage = .settings
+            try await waitForClientCondition(timeout: .seconds(8), label: "the Privacy page") {
+                root.presentedViewController?.isBeingPresented == false
+            }
+            store.leftPages.settings = .privacy
+
+            #expect(lock.enableLock())
+            try await leaveAndReturn(absence, store: store, clock: clock, root: root)
+            try await waitForClientCondition(timeout: .seconds(8), label: "the page again") {
+                root.presentedViewController?.isBeingPresented == false
+            }
+            #expect(store.openPage == .settings)
+            let page = try #require(root.presentedViewController)
+            try await Task.sleep(for: .milliseconds(300))
+            let text = try recognizedText(in: page.view)
+            #expect(text.contains("Privacy") && text.contains("Strict"), "\(text)")
+
+            store.openPage = nil
+            try await waitForClientCondition(timeout: .seconds(8), label: "the page closes") {
+                root.presentedViewController == nil && store.leftPages == LeftPages()
+            }
+            try await leaveAndReturn(absence, store: store, clock: clock, root: root)
+            try await expectNoPage(over: root)
+        }
+    }
+
+    private func leaveAndReturn(
+        _ absence: Absence,
+        store: WorkspaceStore,
+        clock: InterruptionClock,
+        root: UIViewController
+    ) async throws {
+        let locks = store.faceIDLockController.lockGeneration
+        await store.handleScenePhaseChange(.inactive)
+        switch absence {
+        case .background: await store.handleScenePhaseChange(.background)
+        case .longInterruption: clock.pass(.seconds(61))
+        }
+        let returning = store.applyScenePhaseChangeSynchronously(.active)
+        #expect(store.faceIDLockController.lockGeneration == locks + 1)
+        #expect(store.faceIDLockController.isLocked)
+        try await waitForClientCondition(timeout: .seconds(8), label: "no page behind the lock") {
+            root.presentedViewController == nil
+        }
+        await returning?.value
+        try await waitForClientCondition(label: "the unlock") {
+            if store.faceIDLockController.isLocked { await store.unlockWithFaceID() } else { true }
+        }
+    }
+
     private func expectNoPage(over root: UIViewController) async throws {
         try await Task.sleep(for: .milliseconds(1500))
         try await waitForClientCondition(timeout: .seconds(3), label: "no page over the first screen") {

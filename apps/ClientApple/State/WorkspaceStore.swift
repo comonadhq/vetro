@@ -199,6 +199,7 @@ final class WorkspaceStore {
     var pendingTailnetPairing: PendingTailnetPairing?
     var pairingEntry: PairingEntry?
     var openPage: WorkspacePage?
+    @ObservationIgnored var leftPages = LeftPages()
     var shownFunction: VetroFunction? {
         didSet {
             if shownFunction != nil {

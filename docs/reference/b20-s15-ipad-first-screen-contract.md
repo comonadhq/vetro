@@ -28,8 +28,8 @@ This document gives the first screen on an iPad and an open iPhone Duo (`#262`).
 - When the Mac needs Cloudflare, the button is Cloudflare Sign-In.
 - The last windows are large cards below the top. A tap opens the window, as on the iPhone.
 - The other parts are the same as in Mac Details, because both use `MacDetailsSections`. A wide page has two columns.
-- The ways to the Mac are on the page, and the check starts when the page shows. Cloudflare Sign-In and Use This Mac from Anywhere open as sheets over the page. `WorkspacePage` names them, so App Lock closes them.
-- Some pages open over another page, for example Gestures over Settings. App Lock closes them together with the lower page, also while they still open. So they keep the plain form of iOS.
+- The ways to the Mac are on the page, and the check starts when the page shows. Cloudflare Sign-In and Use This Mac from Anywhere open as sheets over the page. `WorkspacePage` names them, so App Lock closes them. After the unlock, the page opens again (`docs/reference/privacy-level-contract.md`).
+- Some pages open over another page, for example Gestures over Settings. App Lock closes them together with the lower page, also while they still open. So they keep the plain form of iOS. Only the lower page opens again after the unlock.
 - During a Session, Mac Details opens as a sheet, as on the iPhone.
 
 ## Cards

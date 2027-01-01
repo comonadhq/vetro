@@ -27,3 +27,15 @@ enum WorkspacePage: Equatable, Identifiable, Sendable {
         }
     }
 }
+
+struct PairingDraft: Equatable, Sendable {
+    var input = ManualPairingInput()
+    var showsValues = false
+}
+
+struct LeftPages: Equatable, Sendable {
+    var settings: SettingsDestination?
+    var macDetails: MacDetailsPage?
+    var pairing: PairingDraft?
+    var cloudflareClientIDs: [String: String] = [:]
+}

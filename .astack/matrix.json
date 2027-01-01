@@ -727,6 +727,7 @@
     "apps/ClientAppleTests/ClientZoomControlsTests.swift",
     "apps/ClientAppleTests/SessionPlacesTests+Pills.swift",
     "apps/ClientAppleTests/TrackpadRestTests.swift",
+    "apps/ClientAppleTests/PagesOverLockTests.swift",
     "apps/ClientAppleTests/ClientMenuCommandTests+Start.swift",
     "apps/ClientAppleUITests/SessionMomentsUITests.swift",
     "apps/ClientAppleTests/ClientClipboardPasteTests.swift",
@@ -3150,7 +3151,8 @@
         "client-pair-close-no-session",
         "client-pair-close-forgets",
         "client-pair-lock",
-        "client-pair-ends-session"
+        "client-pair-ends-session",
+        "client-pair-lock-typed"
       ]
     },
     {
@@ -7455,6 +7457,16 @@
         "split-zoom-answer",
         "session-places-pill-shown",
         "session-places-pill-hides"
+      ]
+    },
+    {
+      "criterion": "PRIV-LOCK-5",
+      "controls": [
+        "lock-page-returns",
+        "client-pair-lock-typed",
+        "client-pair-draft-ends",
+        "tailnet-lock-returns",
+        "cloudflare-lock-keeps-id"
       ]
     },
     {

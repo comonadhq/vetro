@@ -52,7 +52,7 @@ struct FunctionHomesTests {
             try await waitForClientCondition(label: "the page") { root.presentedViewController != nil }
             await phone.store.handleScenePhaseChange(.background)
             try await waitForClientCondition(label: "no page behind the lock") {
-                root.presentedViewController == nil && phone.store.openPage == nil
+                root.presentedViewController == nil
             }
         }
         await phone.store.disconnect(reason: "test complete")

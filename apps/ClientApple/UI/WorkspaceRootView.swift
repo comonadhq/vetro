@@ -124,7 +124,7 @@ struct WorkspaceRootView: View {
             case .settings:
                 SettingsSheetView(
                     store: store,
-                    initialDestination: store.shownFunction?.place.settingsDestination
+                    initialDestination: store.shownFunction?.place.settingsDestination ?? store.leftPages.settings
                 ) { closePage(thenOpen: .planPage) }
             case .gestures:
                 gesturesPage
@@ -137,6 +137,7 @@ struct WorkspaceRootView: View {
         .closingSheet(item: unlockedItemSheetBinding(pairingEntryBinding), onDismiss: pairingSheetDidClose) { entry in
             PairingSheetView(store: store, macName: entry.macName) { record in
                 pendingSheet = .connect(record)
+                store.leftPages.pairing = nil
                 store.pairingEntry = nil
             }
         }
@@ -184,7 +185,7 @@ struct WorkspaceRootView: View {
             isPresented: Binding(
                 get: { !isPrivacyLocked && store.tailnetSignInSheet != nil },
                 set: { presented in
-                    if !presented {
+                    if !presented, !isPrivacyLocked {
                         store.tailnetSignInSheet = nil
                     }
                 }
@@ -397,7 +398,7 @@ private extension WorkspaceRootView {
         Binding(
             get: { store.faceIDLockController.shouldBlockVideoFrames ? nil : item.wrappedValue },
             set: { next in
-                if next == nil {
+                if next == nil, !isPrivacyLocked {
                     item.wrappedValue = nil
                 }
             }
@@ -418,14 +419,25 @@ private extension WorkspaceRootView {
     }
 
     func dismissAllSheetsForLock() {
-        store.pairingEntry = nil
-        dismissSheetsExceptPairing(keepsPlanPage: false, keepsCleanup: true, keepsPhotos: true)
+        if store.leftPages.pairing == nil {
+            store.pairingEntry = nil
+        }
+        dismissSheetsExceptPairing(keepsPlanPage: false, keepsCleanup: true, keepsPhotos: true, keepsPages: true)
     }
 }
 
 extension WorkspaceRootView {
-    func dismissSheetsExceptPairing(keepsPlanPage: Bool, keepsCleanup: Bool = false, keepsPhotos: Bool = false) {
-        store.openPage = nil
+    func dismissSheetsExceptPairing(
+        keepsPlanPage: Bool,
+        keepsCleanup: Bool = false,
+        keepsPhotos: Bool = false,
+        keepsPages: Bool = false
+    ) {
+        if !keepsPages {
+            store.openPage = nil
+            store.tailnetSignInSheet = nil
+            store.leftPages = LeftPages()
+        }
         isToolFanOpen = false
         isMacPanelPresented = false
         store.closeMenuSearch()
@@ -436,7 +448,6 @@ extension WorkspaceRootView {
         }
         pendingSheet = nil
         showingFileImporter = false
-        store.tailnetSignInSheet = nil
         store.displayFocusState.isDisplayFocusSheetPresented = false
         Task { await store.closeResourceSheet() }
         store.closeHostUpdateSheet()
@@ -457,6 +468,9 @@ private extension WorkspaceRootView {
     }
 
     func presentPendingSheet() {
+        if !store.hasOpenPage {
+            store.leftPages = LeftPages()
+        }
         guard !store.faceIDLockController.shouldBlockVideoFrames, let next = pendingSheet else {
             pendingSheet = nil
             return
