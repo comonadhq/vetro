@@ -148,6 +148,9 @@ final class ClientProductivityState {
     }
 
     private(set) var isDictationActive = false
+    #if VETRO_WORD_LINE
+        let lentMicrophone = LentMicrophone()
+    #endif
     var isAskingForMicrophone = false
     var isMicrophoneQuestionOpen = false
     @ObservationIgnored var dictationEnd: DictationCancellationReason?

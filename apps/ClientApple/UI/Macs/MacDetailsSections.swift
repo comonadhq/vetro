@@ -23,6 +23,10 @@ struct MacDetailsPageView: View {
             CloudflareAuthSheetView(store: store, hostname: hostname, onCredentialsUpdated: {}, onBack: onBack)
         case .awayAccess:
             AwayAccessPageView(store: store, host: host, onBack: onBack)
+        #if VETRO_WORD_LINE
+            case .microphone:
+                MicrophonePageView(store: store, host: host, onBack: onBack)
+        #endif
         }
     }
 }

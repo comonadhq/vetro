@@ -95,7 +95,12 @@ struct FunctionStart {
             in: "WorkspaceLobbyView.swift",
             of: ["connect"]
         ),
-        Self("store.setKept(", in: "CommandsSheetView.swift", of: ["keepAsKey"])
+        Self("store.setKept(", in: "CommandsSheetView.swift", of: ["keepAsKey"]),
+        Self(
+            "store.openPage = .macDetailsPage(host, .microphone)",
+            in: "MicrophonePageView.swift",
+            of: ["useAsMicrophone"]
+        )
     ]
 
     private static let ofASession = [
@@ -209,7 +214,7 @@ private extension FunctionPlace {
         case .macKeyboard: ["MacKeyboardView.swift", "WorkspaceRootView+PhoneKeyboard.swift"]
         case .shortcutBar: ["ShortcutBarView.swift"]
         case .macPicture: ["WorkspaceMacUnlockBannerView.swift"]
-        case .firstScreen: ["WorkspaceLobbyView.swift"]
+        case .firstScreen: ["WorkspaceLobbyView.swift", "MicrophonePageView.swift"]
         case .macDetails: ["MacDetailsSections.swift", "MacStartSection.swift"]
         case .paymentPage: ["PersonalUpgradeSheetView.swift"]
         case let .settings(page): [page.file]

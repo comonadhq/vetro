@@ -67,6 +67,9 @@ struct LobbyMacCard: View {
                 .accessibilityIdentifier("lobby.window")
                 .disabled(store.isWaitingForNetwork(of: host))
             }
+            #if VETRO_WORD_LINE
+                LendMicrophoneRow(store: store, host: host)
+            #endif
             if isReconnecting {
                 ReconnectionCardView(store: store).cancel
             } else if store.offersAway(host) {

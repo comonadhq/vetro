@@ -3,7 +3,14 @@ import Foundation
 extension VetroFunction {
     static let ofOneMac = [
         connect, pairing, connectionCheck, cloudflareSignIn, wakeMac, macKind, startOfMac, deviceGroupOfMac, removeMac
-    ]
+    ] + microphoneOfMac
+
+    #if VETRO_WORD_LINE
+        static let microphoneOfMac = [useAsMicrophone]
+    #else
+        static let microphoneOfMac: [VetroFunction] = []
+    #endif
+
     static let settings = [
         remoteAccess, tailscaleAccount, deviceName, deviceGroups, appearance, startOpen, startFinger, startView,
         arrangeKeys, gestures, dictationLanguages, automaticKeyboard, leftHandedControls, keyFeedback,

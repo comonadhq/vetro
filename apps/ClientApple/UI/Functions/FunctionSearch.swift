@@ -90,8 +90,9 @@ private extension VetroFunction {
             return []
         }
         let needsMac = place.needsSession && !facts.isConnected
-        guard place == .macDetails || [.connect, .switchMac].contains(self) || needsMac,
-              !(needsMac && macs.isEmpty)
+        guard place == .macDetails || [.connect, .switchMac].contains(self) || Self.microphoneOfMac
+            .contains(self) || needsMac,
+            !(needsMac && macs.isEmpty)
         else {
             return [FunctionHit(function: self, mac: nil, block: block(facts))]
         }

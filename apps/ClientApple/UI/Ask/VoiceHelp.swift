@@ -56,7 +56,7 @@ struct VoiceHelp: View {
     }
 }
 
-private struct VoiceFileCard: View {
+struct VoiceFileCard: View {
     let store: WorkspaceStore
     let file: VoiceFile
 
