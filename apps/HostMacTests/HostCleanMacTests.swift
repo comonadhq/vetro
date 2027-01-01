@@ -61,24 +61,26 @@ struct HostCleanMacTests: CleanupScanReading {
     @Test("Only a closed simulator goes, and Apple's own tool removes it [control:clean-simulators]")
     func onlyClosedSimulatorsGo() async throws {
         let mac = try await CleanMacSession.start()
-        let scan = try await mac.scan()
         let path = "~/" + CleanMacFixture.devices + CleanMacFixture.shutDownSimulator.uuidString
-        let result = try await mac.clean(scan, [.simulators: [path]])
+        let scan = try await mac.scan()
+        setSimulator(CleanMacFixture.shutDownSimulator, isShutDown: false, in: mac.fixture)
+        let refused = try await mac.clean(scan, [.simulators: [path]])
+        #expect(refused.groups.first?.kept.map(\.reason) == [.inUse])
+        #expect(mac.fixture.system.deletedSimulators.isEmpty)
+
+        setSimulator(CleanMacFixture.shutDownSimulator, isShutDown: true, in: mac.fixture)
+        let result = try await mac.clean(mac.scan(), [.simulators: [path]])
         #expect(result.groups.first?.removedCount == 1)
         #expect(mac.fixture.system.deletedSimulators == [CleanMacFixture.shutDownSimulator])
+        await mac.end()
+    }
 
-        let second = try await CleanMacSession.start()
-        let secondScan = try await second.scan()
-        second.fixture.system.change { state in
+    private func setSimulator(_ id: UUID, isShutDown: Bool, in fixture: CleanMacFixture) {
+        fixture.system.change { state in
             state.simulators = state.simulators.map {
-                CleanupSimulator(id: $0.id, name: $0.name, isShutDown: false, lastUse: nil)
+                $0.id == id ? CleanupSimulator(id: id, name: $0.name, isShutDown: isShutDown, lastUse: nil) : $0
             }
         }
-        let refused = try await second.clean(secondScan, [.simulators: [path]])
-        #expect(refused.groups.first?.kept.map(\.reason) == [.inUse])
-        #expect(second.fixture.system.deletedSimulators.isEmpty)
-        await mac.end()
-        await second.end()
     }
 
     @Test("An app that opened after the scan keeps its cache")
@@ -159,9 +161,7 @@ struct HostCleanMacTests: CleanupScanReading {
     func lostAccessibilityStopsTheClean() async throws {
         let access = CountdownAccessibility()
         let mac = try await CleanMacSession.start(accessibility: access)
-        for index in 0 ..< 600 {
-            try mac.fixture.write("Library/Caches/com.example.tool/many/\(index)", bytes: 4096)
-        }
+        try mac.fixture.fill("Library/Caches/com.example.tool/many", count: 600) { _ in 1 }
         let scan = try await mac.scan()
         access.loseTrust(afterChecks: 8)
         let result = try await mac.clean(scan, [

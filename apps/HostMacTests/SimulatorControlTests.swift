@@ -52,7 +52,7 @@ struct SimulatorControlTests {
         }) == .failed)
         #expect(control.delete(uuid, inStep: { _ in false }) == .notAllowed)
         #expect(SimulatorControl(program: still).delete(uuid, inStep: { _ in true }) == .failed)
-        let slow = SimulatorControl(program: hangs, timeLimit: .milliseconds(200), isTrusted: { _ in true })
+        let slow = SimulatorControl(program: hangs, timeLimit: .milliseconds(50), isTrusted: { _ in true })
         #expect(slow.list() == nil)
     }
 

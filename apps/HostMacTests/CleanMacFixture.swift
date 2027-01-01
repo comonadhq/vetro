@@ -182,7 +182,8 @@ final class CleanMacFixture: Sendable {
     let trash: SampleTrash
     let auditDirectory: URL
 
-    init() throws {
+    /// With `only`, the home folder holds just these items of `offered`.
+    init(only wanted: Set<String>? = nil) throws {
         let raw = FileManager.default.temporaryDirectory.appendingPathComponent("vetro-home-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: raw, withIntermediateDirectories: true)
         home = URL(fileURLWithPath: CareFiles.canonicalRealPath(raw.path), isDirectory: true)
@@ -190,10 +191,10 @@ final class CleanMacFixture: Sendable {
         trash = SampleTrash(folder: home.appendingPathComponent(".Trash"))
         auditDirectory = home
             .appendingPathComponent("Library/Application Support/uk.co.comonad.vetro.host/care-audit")
-        for path in Self.neverOffered {
+        for path in Self.neverOffered where wanted == nil {
             try write(path, bytes: path.contains("large") ? 200_000 : 4096)
         }
-        for path in Self.offered.values.joined() {
+        for path in Self.offered.values.joined() where wanted?.contains(path) != false {
             let isFile = [".dmg", ".mov", ".plist"].contains(where: path.hasSuffix)
             try write(isFile ? path : path + "/deep/item.bin", bytes: path.hasSuffix(".mov") ? 200_000 : 8192)
         }
@@ -221,6 +222,13 @@ final class CleanMacFixture: Sendable {
         var data = Data(Self.secret.utf8)
         data.append(Data(repeating: 0x5A, count: max(0, bytes - data.count)))
         try data.write(to: file)
+    }
+
+    func fill(_ folder: String, count: Int, bytes: (Int) -> Int) throws {
+        try FileManager.default.createDirectory(at: url(folder), withIntermediateDirectories: true)
+        for index in 0 ..< count {
+            try Data(count: bytes(index)).write(to: url(folder + "/file-\(index)"))
+        }
     }
 
     func setChange(of path: String, to date: Date) throws {
@@ -264,7 +272,7 @@ final class CleanMacFixture: Sendable {
         clock: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
     ) throws -> HostSessionController {
         let display = DisplayDescriptor(id: 1, name: "Main", width: 1920, height: 1080, scaleFactor: 2)
-        return try HostSessionController(
+        let controller = try HostSessionController(
             hostStaticKey: NoisePrivateKey(),
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -285,11 +293,13 @@ final class CleanMacFixture: Sendable {
                 cleanupSystem: system,
                 cleanupLimits: Self.limits,
                 openAppsPort: openApps,
-                quitTimeLimit: .milliseconds(300),
+                quitTimeLimit: .milliseconds(50),
                 clock: clock,
                 today: Self.later
             )
         )
+        controller.waits.quitLook = .milliseconds(5)
+        return controller
     }
 
     deinit {
