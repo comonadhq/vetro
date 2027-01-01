@@ -147,6 +147,33 @@ struct HostMacPromptTests {
         #expect(approval == nil)
     }
 
+    @Test("A question of macOS about Vetro itself gives the phone no answer to send [control:mac-prompt-own]")
+    func questionAboutVetroStaysAtTheMac() throws {
+        let buttons = [
+            PromptButtonCandidate(title: "Don't Allow", frame: nil, isDefault: false, isCancel: true),
+            PromptButtonCandidate(title: "Allow", frame: nil, isDefault: true, isCancel: false)
+        ]
+        let screen = try #require(SystemMacPromptFinder.openPrompt(
+            among: [Self.system("CoreServices/UserNotificationCenter.app")]
+        ) { _ in true })
+        let permission = try #require(SystemMacPromptFinder.openPrompt(
+            among: [Self.system("CoreServices/AuthorizationPromptService.app")]
+        ) { _ in true })
+        #expect(permission.supportsRemoteDialogAction)
+        #expect(OwnNames.all.contains("Vetro for Mac"))
+        for text in ["“Vetro for Mac” would like to access the microphone.", "VETROHOST asks for the screen."] {
+            for open in [screen, permission] {
+                #expect(SystemMacPromptInspector.buildApproval(open: open, texts: [text], buttons: buttons) == nil)
+            }
+        }
+        let other = SystemMacPromptInspector.buildApproval(
+            open: permission,
+            texts: ["“Notes” would like to access your contacts."],
+            buttons: buttons
+        )
+        #expect(other != nil)
+    }
+
     @Test("Finder selects frontmost Z-order window across owners while keeping banner-only lower priority")
     func finderSelectsFrontmostZOrderWindow() {
         let front = ShownWindow(
@@ -305,5 +332,21 @@ private final class PromptBox: MacPromptFinding {
 
     func openPrompt() -> OpenMacPrompt? {
         state.withLock { state in state.prompt.map { OpenMacPrompt(prompt: $0, window: state.window) } }
+    }
+}
+
+extension HostMacPromptTests {
+    @Test("A password window in front does not hide a question about the screen [control:mac-prompt-screen-question]")
+    func passwordWindowHidesNoQuestion() {
+        func window(_ number: Int, _ program: String) -> ShownWindow {
+            ShownWindow(number: number, owner: 40, program: program, alpha: 1, size: CGSize(width: 300, height: 180))
+        }
+        let question = "/System/Library/CoreServices/UserNotificationCenter.app/Contents/MacOS/Program"
+        let password = "/System/Library/Frameworks/Security.framework/Versions/A/MachServices/SecurityAgent.bundle/x"
+        let windows = [window(3, password), window(4, question), window(5, question)]
+        #expect(SystemMacPromptFinder.openPrompt(among: windows) { _ in true }?.prompt == .password)
+        let open = SystemMacPromptFinder.prompts(among: windows) { _ in true }
+        #expect(open.filter(\.canAskAboutTheScreen).map(\.window) == [4, 5])
+        #expect(SystemMacPromptFinder.prompts(among: windows) { _ in false }.isEmpty)
     }
 }

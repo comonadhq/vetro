@@ -314,7 +314,9 @@ enum DesktopImageReader {
         _ frame: CGRect, front: FrontApp, limit: CGFloat, while allowed: @Sendable () -> Bool
     ) async -> CGImage? {
         guard allowed(), frame.width >= 20, frame.height >= 20,
-              let sources = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true),
+              let sources = try? await AskScreen.list({
+                  try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+              }),
               allowed(), sources.displays.contains(where: { $0.frame.contains(frame) }) else { return nil }
         let candidates = sources.windows.filter {
             $0.owningApplication?.processID == front.processID && $0.windowLayer == 0 && $0.frame == frame
@@ -327,9 +329,9 @@ enum DesktopImageReader {
         config.height = Int(frame.height * scale)
         config.showsCursor = false
         config.ignoreShadowsSingleWindow = true
-        guard allowed(), let image = try? await SCScreenshotManager.captureImage(
-            contentFilter: filter, configuration: config
-        ), allowed() else { return nil }
+        guard allowed(), let image = try? await AskScreen.picture({
+            try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+        }), allowed() else { return nil }
         return image
     }
 

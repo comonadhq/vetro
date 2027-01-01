@@ -6,4 +6,13 @@ VETRO_MULTICAST_ENTITLEMENT_ENABLED = NO
 VETRO_SPARKLE_FEED_URL = https:/$()/vetro.comonad.co.uk/appcast.xml
 VETRO_SPARKLE_PUBLIC_ED_KEY =
 
+VETRO_PARTS =
+VETRO_WORD_LINE_FILES = WordLine.xcstrings EarSentences.swift LongEar.swift LentMicrophone.swift MicrophonePageView.swift MicrophoneTexts.swift VetroFunction+Microphone.swift PhoneEar.swift PhoneTalk.swift PhoneAsksCard.swift
+VETRO_CALL_MICROPHONE_FILES = MicrophoneBannerView.swift MicrophoneBadgeWindow.swift WorkspaceStore+Microphone.swift
+VETRO_LEFT_OUT_ = $(VETRO_WORD_LINE_FILES) $(VETRO_CALL_MICROPHONE_FILES)
+VETRO_LEFT_OUT_VETRO_WORD_LINE = $(VETRO_CALL_MICROPHONE_FILES)
+VETRO_LEFT_OUT_VETRO_CALL_MICROPHONE = $(VETRO_WORD_LINE_FILES)
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) $(VETRO_PARTS)
+EXCLUDED_SOURCE_FILE_NAMES = $(inherited) $(VETRO_LEFT_OUT_$(VETRO_PARTS))
+
 #include? "XcodeCloud.xcconfig"

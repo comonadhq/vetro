@@ -248,6 +248,28 @@ struct HostRemoteUpdateSignatureTests {
         ) == nil)
     }
 
+    @Test(
+        "An installed app with the older file name accepts an update with the new one [control:host-update-renamed-app]"
+    )
+    func updateWithTheNewFileNameIsAccepted() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "vetro-renamed-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
+        let installed = root.appending(path: "VetroHost.app", directoryHint: .isDirectory)
+        try writeAppBundle(at: installed, id: "uk.co.comonad.vetro.host", version: "1.0.0", build: "10000999")
+        let folder = root.appending(path: "update", directoryHint: .isDirectory)
+        let renamed = folder.appending(path: HostAppFolders.appNames[0], directoryHint: .isDirectory)
+        try writeAppBundle(at: renamed, id: "uk.co.comonad.vetro.host", version: "1.0.2", build: "10001002")
+
+        let found = SystemHostUpdateSignatureVerifier.resolveUniqueSparkleAppBundle(
+            in: folder,
+            hostBundleURL: installed,
+            bundleIdentifier: "uk.co.comonad.vetro.host",
+            expectedVersion: target
+        )
+        #expect(found?.lastPathComponent == "Vetro for Mac.app")
+    }
+
     @Test("Staged verifier rejects extraction folders that also contain a package or extra app")
     func stagedVerifierRejectsAmbiguousExtractionDirectory() throws {
         let tempRoot = FileManager.default.temporaryDirectory

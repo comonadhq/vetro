@@ -6,7 +6,7 @@
         case macResources
 
         var body: some View {
-            ResourcesFixtureScreen()
+            MadeOnce { ResourcesFixtureScreen() }
         }
     }
 

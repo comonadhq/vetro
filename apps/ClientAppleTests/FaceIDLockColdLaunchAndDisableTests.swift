@@ -192,88 +192,98 @@ private final class ColdLaunchDisplaySink: VideoSampleDisplaySink {
 @MainActor
 @Suite("Client App Lock Cold Launch and Biometric Disable", .timeLimit(.minutes(1)))
 struct FaceIDLockColdLaunchAndDisableTests {
-    @Test("Cold launch with persisted App Lock starts locked and privacy-blanked [control:client-applock-cold-launch]")
-    func coldLaunchWithPersistedLockStartsLockedAndPrivacyBlanked() async throws {
+    @Test("A cold launch with App Lock on starts locked [control:client-applock-cold-launch]")
+    func coldLaunchWithPersistedLockStartsLocked() async throws {
         let preferences = RecordingPreferenceBackend(initialFlags: [FaceIDLockController.preferenceKey: true])
         let port = RecordingBiometricPort()
         port.setNextOutcome(.cancelled)
         let controller = FaceIDLockController(authPort: port, preferences: preferences)
-        #expect(controller.isLockEnabled && controller.isLocked && controller.isPrivacyBlanked)
+        #expect(controller.isLockEnabled && controller.isLocked)
         #expect(controller.shouldBlockVideoFrames)
 
         let sink = ColdLaunchDisplaySink()
         let renderer = HardwareVideoRenderer(sink: sink)
         let store = makeConnectedStore(renderer: renderer, lockController: controller)
         await store.handleScenePhaseChange(.active)
-        #expect(controller.isLocked && controller.isPrivacyBlanked && controller.shouldBlockVideoFrames)
+        #expect(controller.isLocked && controller.shouldBlockVideoFrames)
 
         let keyframe = try TestVideoEncoderHelper.encodeSamplePackets(codec: .h264).keyframe
         store.renderVideoPacket(keyframe)
         #expect(renderer.renderedFrameCount == 0 && sink.enqueuedCount == 0 && controller.blockedFrameCount == 1)
 
-        #expect(await store.disableAppLockWithFaceID() == false)
+        #expect(await store.setPrivacy(PrivacyLevel.relaxed.choice) == false)
         #expect(port.promptCount == 0 && controller.isLockEnabled && preferences
             .bool(forKey: FaceIDLockController.preferenceKey))
 
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
-            let host = UIHostingController(rootView: WorkspaceRootView(store: store))
-            window.rootViewController = host
+            window.rootViewController = UIHostingController(rootView: WorkspaceRootView(store: store))
             window.makeKeyAndVisible()
             window.layoutIfNeeded()
-            #expect(store.faceIDLockController.shouldBlockVideoFrames)
+            try await waitForClientCondition(label: "the check that starts by itself") {
+                port.promptCount == 1 && !controller.isAuthenticating
+            }
+            #expect(controller.isLocked && !controller.canUnlockByItself)
         }
 
         #expect(await store.unlockWithFaceID() == false)
-        #expect(port.promptCount == 1 && controller.isLocked && controller.isPrivacyBlanked)
+        #expect(port.promptCount == 2 && controller.isLocked)
 
         port.setNextOutcome(.authenticated)
         #expect(await store.unlockWithFaceID() == true)
-        #expect(port.promptCount == 2 && !controller.isLocked && !controller.isPrivacyBlanked)
+        #expect(port.promptCount == 3 && !controller.isLocked)
 
         store.renderVideoPacket(keyframe)
         #expect(renderer.renderedFrameCount == 1 && sink.enqueuedCount == 1)
     }
 
-    @Test("Disabling App Lock requires a fresh biometric check [control:client-applock-disable-biometry]")
-    func disablingAppLockRequiresFreshBiometricCheck() async {
+    @Test("App Lock goes off only after a fresh check [control:client-applock-disable-biometry]")
+    func turningAppLockOffNeedsAFreshCheck() async {
         let preferences = RecordingPreferenceBackend(initialFlags: [FaceIDLockController.preferenceKey: true])
         let port = RecordingBiometricPort()
         let controller = FaceIDLockController(authPort: port, preferences: preferences)
+        let store = makeConnectedStore(
+            renderer: HardwareVideoRenderer(sink: ColdLaunchDisplaySink()),
+            lockController: controller
+        )
+        let relaxed = PrivacyLevel.relaxed.choice
         #expect(await controller.unlockSession() == true)
         #expect(port.promptCount == 1 && !controller.isLocked)
 
         port.setNextOutcome(.cancelled)
-        #expect(await controller.disableLock() == false)
+        #expect(await store.setPrivacy(relaxed) == false)
         #expect(port.promptCount == 2 && controller.lastAuthOutcome == .cancelled)
         #expect(controller.isLockEnabled && preferences.bool(forKey: FaceIDLockController.preferenceKey))
 
         port.setNextOutcome(.failed("Biometry did not match."))
-        #expect(await controller.disableLock() == false)
+        #expect(await store.setPrivacy(relaxed) == false)
         #expect(port.promptCount == 3 && controller.lastAuthOutcome == .failed("Biometry did not match."))
         #expect(controller.isLockEnabled && preferences.bool(forKey: FaceIDLockController.preferenceKey))
 
         port.setAvailable(false)
-        #expect(await controller.disableLock() == false)
+        #expect(await store.setPrivacy(relaxed) == false)
         #expect(port.promptCount == 3 && controller.isLockEnabled)
         #expect(preferences.bool(forKey: FaceIDLockController.preferenceKey))
 
         port.setAvailable(true)
         port.setNextOutcome(.authenticated)
-        #expect(await controller.disableLock() == true)
+        #expect(await store.setPrivacy(relaxed) == true)
         #expect(port.promptCount == 4)
-        #expect(port.promptReasons.last == String(localized: "Turn off App Lock"))
-        #expect(!controller.isLockEnabled && !controller.isLocked && !controller.isPrivacyBlanked)
+        #expect(port.promptReasons.last == String(localized: "Change the Privacy setting"))
+        #expect(!controller.isLockEnabled && !controller.isLocked)
         #expect(preferences.bool(forKey: FaceIDLockController.preferenceKey) == false)
+        #expect(store.privacyChoice.level == .relaxed)
     }
 
-    @Test("In-flight disableLock respects scene races and cancel [control:client-applock-disable-lifecycle]")
-    func disableLockLifecycleRaces() async throws {
-        try await verifyPromptInactivityCommitsDisableOnActive()
-        try await verifyBackgroundDuringDisablePromptRejectsDisable()
-        try await verifyBackgroundBeforeActiveCancelsDeferredDisable()
-        try await verifySecondDeactivationDuringAuthInvalidatesDisable()
-        try await verifyCancelDuringPromptKeepsAppLockedAndEnabled()
-        try await verifyActiveBeforeDisableResolutionClearsLockAndResumesVideo()
+    @Test(
+        "A check for the setting survives an interruption, not a move away [control:client-applock-disable-lifecycle]"
+    )
+    func turnOffAgainstTheScene() async throws {
+        try await verifyTheChangeWaitsForTheScreen()
+        try await verifyBackgroundDuringTheCheckKeepsAppLock()
+        try await verifyBackgroundAfterTheCheckKeepsAppLock()
+        try await verifyASecondInterruptionKeepsTheCheck()
+        try await verifyACancelledCheckKeepsAppLock()
+        try await verifyTheChangeAfterTheCheckPlaysOn()
     }
 
     @Test(
@@ -288,14 +298,18 @@ struct FaceIDLockColdLaunchAndDisableTests {
         let port = RecordingBiometricPort(log: log)
         port.setQueuedOutcomes([.authenticated, .cancelled])
         let controller = FaceIDLockController(authPort: port, preferences: preferences)
+        let store = makeConnectedStore(
+            renderer: HardwareVideoRenderer(sink: ColdLaunchDisplaySink()),
+            lockController: controller
+        )
 
         #expect(await controller.unlockSession() == true)
-        #expect(await controller.disableLock() == false)
+        #expect(await store.setPrivacy(PrivacyLevel.relaxed.choice) == false)
         #expect(controller.isLockEnabled && !controller.isLocked)
         #expect(preferences.bool(forKey: FaceIDLockController.preferenceKey))
         #expect(log.effects == [
-            .biometricPrompt(String(localized: "Unlock Vetro session")),
-            .biometricPrompt(String(localized: "Turn off App Lock"))
+            .biometricPrompt(String(localized: "Unlock Vetro")),
+            .biometricPrompt(String(localized: "Change the Privacy setting"))
         ])
     }
 }
@@ -329,91 +343,90 @@ private extension FaceIDLockColdLaunchAndDisableTests {
         )
     }
 
-    func verifyPromptInactivityCommitsDisableOnActive() async throws {
+    func verifyTheChangeWaitsForTheScreen() async throws {
         let rig = makeGatedDisableHarness()
-        let disableTask = Task { @MainActor in await rig.store.disableAppLockWithFaceID() }
+        let change = Task { @MainActor in await rig.store.setPrivacy(PrivacyLevel.relaxed.choice) }
         #expect(await rig.port.waitForPromptStart())
         await rig.store.handleScenePhaseChange(.inactive)
-        #expect(rig.controller.isLocked && rig.controller.isPrivacyBlanked && rig.controller.isLockEnabled)
+        #expect(!rig.controller.isLocked && !rig.store.privacyCoverCoordinator.hasInstalledCover)
 
         rig.port.resolve(with: .authenticated)
-        #expect(await disableTask.value == false)
-        #expect(rig.controller.isLockEnabled && rig.controller.isLocked)
-        #expect(rig.prefs.bool(forKey: FaceIDLockController.preferenceKey))
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(rig.controller.isLockEnabled && rig.prefs.bool(forKey: FaceIDLockController.preferenceKey))
 
         await rig.store.handleScenePhaseChange(.active)
-        #expect(!rig.controller.isLockEnabled && !rig.controller.isLocked && !rig.controller.isPrivacyBlanked)
+        #expect(await change.value == true)
+        #expect(!rig.controller.isLockEnabled && !rig.controller.isLocked)
         #expect(rig.prefs.bool(forKey: FaceIDLockController.preferenceKey) == false)
     }
 
-    func verifyBackgroundDuringDisablePromptRejectsDisable() async throws {
+    func verifyBackgroundDuringTheCheckKeepsAppLock() async throws {
         let rig = makeGatedDisableHarness()
-        let disableTask = Task { @MainActor in await rig.store.disableAppLockWithFaceID() }
+        let change = Task { @MainActor in await rig.store.setPrivacy(PrivacyLevel.relaxed.choice) }
         #expect(await rig.port.waitForPromptStart())
         await rig.store.handleScenePhaseChange(.inactive)
         await rig.store.handleScenePhaseChange(.background)
         rig.port.resolve(with: .authenticated)
-        #expect(await disableTask.value == false)
+        #expect(await change.value == false)
 
         await rig.store.handleScenePhaseChange(.active)
-        #expect(rig.controller.isLockEnabled && rig.controller.isLocked && rig.controller.isPrivacyBlanked)
+        #expect(rig.controller.isLockEnabled && rig.controller.isLocked)
         #expect(rig.prefs.bool(forKey: FaceIDLockController.preferenceKey))
     }
 
-    func verifyBackgroundBeforeActiveCancelsDeferredDisable() async throws {
+    func verifyBackgroundAfterTheCheckKeepsAppLock() async throws {
         let rig = makeGatedDisableHarness()
-        let disableTask = Task { @MainActor in await rig.store.disableAppLockWithFaceID() }
+        let change = Task { @MainActor in await rig.store.setPrivacy(PrivacyLevel.relaxed.choice) }
         #expect(await rig.port.waitForPromptStart())
         await rig.store.handleScenePhaseChange(.inactive)
         rig.port.resolve(with: .authenticated)
-        #expect(await disableTask.value == false)
 
         await rig.store.handleScenePhaseChange(.background)
+        #expect(await change.value == false)
         await rig.store.handleScenePhaseChange(.active)
-        #expect(rig.controller.isLockEnabled && rig.controller.isLocked && rig.controller.isPrivacyBlanked)
+        #expect(rig.controller.isLockEnabled && rig.controller.isLocked)
         #expect(rig.prefs.bool(forKey: FaceIDLockController.preferenceKey))
     }
 
-    func verifySecondDeactivationDuringAuthInvalidatesDisable() async throws {
+    func verifyASecondInterruptionKeepsTheCheck() async throws {
         let rig = makeGatedDisableHarness()
-        let disableTask = Task { @MainActor in await rig.store.disableAppLockWithFaceID() }
+        let change = Task { @MainActor in await rig.store.setPrivacy(PrivacyLevel.relaxed.choice) }
         #expect(await rig.port.waitForPromptStart())
         await rig.store.handleScenePhaseChange(.inactive)
         await rig.store.handleScenePhaseChange(.active)
         await rig.store.handleScenePhaseChange(.inactive)
         rig.port.resolve(with: .authenticated)
-        #expect(await disableTask.value == false)
 
         await rig.store.handleScenePhaseChange(.active)
-        #expect(rig.controller.isLockEnabled && rig.controller.isLocked && rig.controller.isPrivacyBlanked)
-        #expect(rig.prefs.bool(forKey: FaceIDLockController.preferenceKey))
+        #expect(await change.value == true)
+        #expect(!rig.controller.isLockEnabled && !rig.controller.isLocked)
     }
 
-    func verifyCancelDuringPromptKeepsAppLockedAndEnabled() async throws {
+    func verifyACancelledCheckKeepsAppLock() async throws {
         let rig = makeGatedDisableHarness()
-        let disableTask = Task { @MainActor in await rig.store.disableAppLockWithFaceID() }
+        let change = Task { @MainActor in await rig.store.setPrivacy(PrivacyLevel.relaxed.choice) }
         #expect(await rig.port.waitForPromptStart())
         await rig.store.handleScenePhaseChange(.inactive)
         rig.port.resolve(with: .cancelled)
-        #expect(await disableTask.value == false)
+        #expect(await change.value == false)
 
         await rig.store.handleScenePhaseChange(.active)
-        #expect(rig.controller.isLockEnabled && rig.controller.isLocked && rig.controller.isPrivacyBlanked)
+        #expect(rig.controller.isLockEnabled && !rig.controller.isLocked)
         #expect(rig.controller.lastAuthOutcome == .cancelled)
         #expect(rig.prefs.bool(forKey: FaceIDLockController.preferenceKey))
     }
 
-    func verifyActiveBeforeDisableResolutionClearsLockAndResumesVideo() async throws {
+    func verifyTheChangeAfterTheCheckPlaysOn() async throws {
         let rig = makeGatedDisableHarness()
-        let disableTask = Task { @MainActor in await rig.store.disableAppLockWithFaceID() }
+        let change = Task { @MainActor in await rig.store.setPrivacy(PrivacyLevel.relaxed.choice) }
         #expect(await rig.port.waitForPromptStart())
         await rig.store.handleScenePhaseChange(.inactive)
         await rig.store.handleScenePhaseChange(.active)
-        #expect(rig.controller.isLocked && rig.controller.isPrivacyBlanked && rig.controller.isLockEnabled)
+        #expect(!rig.controller.isLocked && rig.controller.isLockEnabled)
 
         rig.port.resolve(with: .authenticated)
-        #expect(await disableTask.value == true)
-        #expect(!rig.controller.isLockEnabled && !rig.controller.isLocked && !rig.controller.isPrivacyBlanked)
+        #expect(await change.value == true)
+        #expect(!rig.controller.isLockEnabled && !rig.controller.isLocked)
         #expect(rig.prefs.bool(forKey: FaceIDLockController.preferenceKey) == false)
 
         let keyframe = try TestVideoEncoderHelper.encodeSamplePackets(codec: .h264).keyframe

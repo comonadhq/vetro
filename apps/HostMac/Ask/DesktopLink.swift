@@ -34,7 +34,7 @@ final class DesktopLink {
     var isPending: Bool { pending != nil }
     var connected: Bool { front != nil }
     var accessSummary: String {
-        let scope = readOnly ? "Read only" : "Review each action"
+        let scope = readOnly ? "Read only" : "Review each step"
         if let reportedClient { return "Reports \(reportedClient.rawValue) · \(scope)" }
         if peer != nil { return "Unknown app · \(scope)" }
         if let client = options.client { return "Waiting for \(client.rawValue) · \(scope)" }

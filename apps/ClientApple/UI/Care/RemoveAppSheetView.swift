@@ -129,7 +129,11 @@ struct RemoveAppSheetView: View {
     private var appListSection: some View {
         if let appList = store.careState.installedApps {
             let footer = appListFooter(for: appList)
-            KitSection(header: "Installed Apps", footer: footer) {
+            KitSection(
+                header: "Installed Apps",
+                note: "Choose an app. You confirm before it moves to the Trash.",
+                footer: footer
+            ) {
                 if appList.apps.isEmpty {
                     if appList.didHitTimeLimit {
                         KitRow(
@@ -163,7 +167,7 @@ struct RemoveAppSheetView: View {
         }
     }
 
-    private func appListFooter(for appList: CareAppList) -> LocalizedStringResource {
+    private func appListFooter(for appList: CareAppList) -> LocalizedStringResource? {
         let omitted = Int(appList.omittedAppCount)
         return switch (appList.didHitTimeLimit, omitted > 0) {
         case (true, true):
@@ -173,7 +177,7 @@ struct RemoveAppSheetView: View {
         case (false, true):
             "\(omitted) more apps omitted for size limit."
         case (false, false):
-            "Choose an app to see it before it moves to the Trash."
+            nil
         }
     }
 

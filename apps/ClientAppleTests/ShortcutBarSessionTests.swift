@@ -53,6 +53,54 @@ struct ShortcutBarSessionTests {
         }
     }
 
+    @Test("The bar is on for a person with no choice, and a saved choice stays [control:shortcut-bar-on-at-first]")
+    func barIsOnAtFirst() async throws {
+        let unsaved = ClientProductivityConfiguration(toolbarDefaults: nil)
+        #expect(ClientProductivityState(from: unsaved).isShortcutBarVisible)
+        try await withDefaults { defaults in
+            let configuration = ClientProductivityConfiguration(toolbarDefaults: defaults)
+            #expect(ClientProductivityState(from: configuration).isShortcutBarVisible)
+            for isOn in [false, true] {
+                defaults.set(isOn, forKey: ClientProductivityState.shortcutBarKey)
+                #expect(ClientProductivityState(from: configuration).isShortcutBarVisible == isOn)
+            }
+        }
+        try await withDefaults { defaults in
+            let first = try await KeyboardToolbarTests().makeConnectedToolbarStore(defaults: defaults)
+            #expect(first.store.isShortcutBarVisible)
+            first.store.toggleShortcutBar()
+            #expect(!first.store.isShortcutBarVisible)
+            await first.store.disconnect(reason: "test")
+            let next = try await KeyboardToolbarTests().makeConnectedToolbarStore(defaults: defaults)
+            #expect(!next.store.isShortcutBarVisible)
+            await next.store.disconnect(reason: "test complete")
+        }
+    }
+
+    @Test("Copy is the first key, and Passwords only while a password field asks [control:shortcut-bar-first-key]")
+    func copyIsTheFirstKey() async throws {
+        try await withPhone { phone in
+            #expect(phone.store.canOpenManualPasswordInput)
+            let words = try await words(in: phone.store)
+            let copy = try #require(words.range(of: "Copy"), "\(words)")
+            let passwords = try #require(words.range(of: "Passwords"), "\(words)")
+            #expect(copy.lowerBound < passwords.lowerBound, "\(words)")
+
+            phone.store.handleIncomingTextFocus(TextFocus(field: 7, isOneLine: true, isPassword: true, cursor: nil))
+            #expect(phone.store.isAutoPasswordInputWanted)
+            let asking = try await self.words(in: phone.store)
+            let first = try #require(asking.range(of: "Passwords"), "\(asking)")
+            let next = try #require(asking.range(of: "Copy"), "\(asking)")
+            #expect(first.lowerBound < next.lowerBound, "\(asking)")
+        }
+    }
+
+    private func words(in store: WorkspaceStore) async throws -> String {
+        let bar = ShortcutBarView(store: store, height: 36).frame(width: 1000, height: 48)
+        return try await recognizeRenderedLines(in: bar, size: CGSize(width: 1000, height: 120), style: .light)
+            .sorted { $0.midX < $1.midX }.map(\.text).joined(separator: " ")
+    }
+
     @Test("The editor stays with its app, and the Mac gets no key [control:shortcut-editor-over-session]")
     func editorOverASessionSendsNothing() async throws {
         try await withMountedPhone { phone, root, lock in

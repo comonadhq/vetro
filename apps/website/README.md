@@ -62,7 +62,9 @@ Create a Vercel project from this repository with:
 - Framework preset: Next.js
 - Production domain: `vetro.comonad.co.uk`
 
-The version, the download address, and the install command come from the update feed (`src/lib/mac-release.ts`). A new Mac release needs no change here, because the texts about the Mac app follow the release (`since27` and `whileBeta` in `src/lib/release-copy.ts`). A build of the site needs the network, because it reads that feed.
+The version, the download address, and the install command come from the update feed (`src/lib/mac-release.ts`). A new Mac release needs no change here, because the texts about the Mac app follow the release (`whileMacBeta` in `src/lib/release-copy.ts`). A build of the site needs the network, because it reads that feed.
+
+The texts about the iPhone and iPad app follow one constant, because the App Store has no feed. When the App Store page is public, set `phoneRelease` in `src/lib/phone-release.ts` to `"app-store"` and deploy. Do not change it when only the Mac app is public.
 
 ## Analytics
 

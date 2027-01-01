@@ -54,10 +54,15 @@ extension WorkspaceStore {
         failoverTask = nil
         failoverTargetHost = nil
         pendingHostUpdateReconnect = nil
+        productivity.droppedVisit = nil
+        if !connectionState.isConnected {
+            dropWantedPlace(of: activeSessionToken)
+        }
         failoverStatus = .idle
         if case .reconnecting = connectionState {
             connectionState = .disconnected
         }
+        releasePlace()
     }
 
     func handleNetworkPathChange(_ next: NetworkPathSnapshot) async {
@@ -367,6 +372,7 @@ extension WorkspaceStore {
         failoverStatus = .idle
 
         sessionStateMachine = nextMachine
+        moveWantedPlace(from: activeSessionToken, to: token)
         activeSessionToken = token
         activeTransport = session.transport
         activeConnectedHostPublicKeyHex = record.publicKeyHex
@@ -389,6 +395,9 @@ extension WorkspaceStore {
             displays: session.welcome.displays,
             hostInputEnabled: session.welcome.inputEnabled
         )
+        leaveEarlierMac()
+        let isSameVisit = returnToDroppedVisit()
+        settlePlace()
         recordWidgetHostPowerState(forHostPublicKeyHex: record.publicKeyHex, powerState: .awake)
         lastErrorMessage = nil
         supportDetail = nil
@@ -401,11 +410,17 @@ extension WorkspaceStore {
                 framesBeforeWelcome: session.framesBeforeWelcome
             )
         }
-        loadDeviceDisplayChoice()
-        Task { @MainActor [weak self] in
-            await self?.sendInitialProductivityStateOnWelcome()
-            await self?.askForOneResourceSample()
+        loadSetupOfTheMac(keepsView: isSameVisit)
+        Task { @MainActor [weak self] in await self?.sendFirstMessages(token: token) }
+    }
+
+    private func sendFirstMessages(token: UUID) async {
+        await sendInitialProductivityStateOnWelcome()
+        guard activeSessionToken == token else {
+            return
         }
+        await openWantedPlace(token: token)
+        await askForOneResourceSample()
     }
 
     func makeNegotiatedFailoverStateMachine(
@@ -444,6 +459,7 @@ extension WorkspaceStore {
         if !isSceneActive {
             forgetLeftOpenMac(record.publicKeyHex)
         }
+        releasePlace()
         connectionState = .failed(end.message(macName: record.hostName))
         showSessionEnd(end, of: record)
     }
@@ -457,6 +473,7 @@ extension WorkspaceStore {
         if !isSceneActive {
             forgetLeftOpenMac(record.publicKeyHex)
         }
+        releasePlace()
         connectionState = .failed(end.message(macName: record.hostName))
         showSessionEnd(end, of: record)
     }

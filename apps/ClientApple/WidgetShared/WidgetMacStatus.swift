@@ -65,7 +65,6 @@ enum WidgetMacState: Equatable, Sendable {
 struct WidgetMacStatus: Equatable, Sendable {
     enum Note: Equatable, Sendable {
         case none
-        case oldNumbers
         case noAnswer
     }
 
@@ -126,7 +125,7 @@ enum WidgetMacTimeline {
             kind: kind,
             reading: record.reading,
             isOld: isOld,
-            note: hasNoAnswer ? .noAnswer : isOld ? .oldNumbers : .none
+            note: hasNoAnswer ? .noAnswer : .none
         ))
     }
 
@@ -138,12 +137,7 @@ enum WidgetMacTimeline {
         let changes = [record.reading?.readAtUnixSeconds, record.noAnswerAtUnixSeconds]
             .compactMap(\.self)
             .map { Date(timeIntervalSince1970: TimeInterval($0 + freshSeconds)) }
-        let midnight = calendar.nextDate(
-            after: now,
-            matching: DateComponents(hour: 0, minute: 0, second: 0),
-            matchingPolicy: .nextTime
-        )
-        let later = Set(changes + [midnight].compactMap(\.self)).filter { $0 > now }
+        let later = Set(changes + [calendar.midnight(after: now)].compactMap(\.self)).filter { $0 > now }
         return [now] + later.sorted()
     }
 }

@@ -99,7 +99,7 @@ extension DictationSwitchTests {
             await phone.store.productivity.dictationDownloadTask?.value
             let sentence = try #require(phone.store.spokenDownloadEnd)
             #expect(sentence.key == (failure == nil
-                    ? "%@ is ready. Tap the microphone to dictate."
+                    ? "%@ is ready. Tap to speak."
                     : "%@ did not download. Check the network and try again."))
             #expect(phone.store.dictationBanner == .localized(sentence))
 

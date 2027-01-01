@@ -81,6 +81,32 @@ struct FirstAnswerConnectionTests {
         #expect(await transport.dialedTargets == ["bonjour", Self.lan, "cf-named"])
     }
 
+    @Test("The connecting page follows each address that Vetro dials [control:connecting-way-follows]")
+    func pageFollowsTheDialedAddress() async throws {
+        let transport = ScriptedFailoverTransport(behaviorByTarget: [
+            Self.lan: .fail(.requestTimedOut), Self.node: .succeed(welcomeHost: "Studio Mac")
+        ])
+        let dialer = dialer(transport: transport, local: .answers, tailscale: {
+            QuicDialEndpoint(host: "100.80.12.5", port: 47800)
+        })
+        let mac = Self.mac(hasTunnel: false)
+        let ways = Mutex<[MacWay]>([])
+        let context = try Self.connection(to: mac, over: transport) { route in
+            ways.withLock { $0.append(MacWay(route)) }
+        }
+        _ = try await dialer.dialInitialConnection(context: context)
+        #expect(ways.withLock { $0 } == [.wifi, .tailscale])
+
+        let store = try await phone(local: .answers, tailscale: .answers).store
+        let token = UUID()
+        store.startAttempt(to: mac, preferredRoute: nil, token: token)
+        let tailnet = try TransportRoute.parse(studioTailnetEndpoint)
+        store.noteDial(over: tailnet, token: UUID())
+        #expect(store.pendingConnectAttempt?.way == .wifi)
+        store.noteDial(over: tailnet, token: token)
+        #expect(store.pendingConnectAttempt?.way == .tailscale)
+    }
+
     @Test("A question that the phone cancelled gives no reason [control:first-answer-cancelled]", arguments: [
         "192.168.1.9", "slow.local"
     ])
@@ -351,7 +377,8 @@ private extension FirstAnswerConnectionTests {
     static func connection(
         to mac: PairedHostRecord,
         over transport: ScriptedFailoverTransport,
-        discovered: [DiscoveredLocalHost] = []
+        discovered: [DiscoveredLocalHost] = [],
+        onDial: @escaping @Sendable (TransportRoute) async -> Void = { _ in }
     ) throws -> InitialDialContext {
         try InitialDialContext(
             transport: transport,
@@ -361,7 +388,8 @@ private extension FirstAnswerConnectionTests {
             preferredRoute: nil,
             discoveredHosts: discovered,
             preferRemoteOverLocalNetwork: false,
-            isActive: { true }
+            isActive: { true },
+            onDial: onDial
         )
     }
 

@@ -1,6 +1,5 @@
 import CoreProtocol
 import Foundation
-import SwiftUI
 
 struct KeptCommandCheck: Equatable {
     let id: UUID
@@ -8,18 +7,43 @@ struct KeptCommandCheck: Equatable {
     let rest: [MenuCommandName]
 }
 
+struct MenuRun: Equatable {
+    let id: UUID
+    let command: MenuCommandName
+}
+
 struct ClientMenuState: Equatable {
+    private static let mostRecent = 5
+
     var isSheetPresented = false
     var word = ""
     var searchID: UUID?
     var outcome: MenuSearchOutcome?
     var hasNoAnswer = false
-    var runID: UUID?
-    var pressCount = 0
+    var run: MenuRun?
+    private(set) var pressCount = 0
+    private(set) var recent: [MenuCommandName] = []
+    var sent: MenuCommandName?
     var notice: LocalizedStringResource? { didSet { noticeCount += 1 } }
     private(set) var noticeCount = 0
     var keptRows: [MenuCommandName: MenuCommandMatch] = [:]
     var keptCheck: KeptCommandCheck?
+
+    var runID: UUID? {
+        run?.id
+    }
+
+    var sentText: LocalizedStringResource? {
+        sent.map { "Sent to the Mac: \($0.title)" }
+    }
+
+    mutating func ran(_ command: MenuCommandName) {
+        let others = recent.filter { $0 != command }
+        let kept = others.filter { $0.app == command.app }.prefix(Self.mostRecent - 1)
+        recent = [command] + others.filter { $0.app != command.app || kept.contains($0) }
+        sent = command
+        pressCount += 1
+    }
 
     var searchText: MenuSearchText? {
         try? MenuSearchText(word.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -52,6 +76,18 @@ extension WorkspaceStore {
         return shortcutKeys.keys(in: .app(app)).compactMap {
             if case let .command(command) = $0 { command } else { nil }
         }
+    }
+
+    var recentCommandsOfFrontApp: [MenuCommandName] {
+        guard let app = frontmostAppBundleID, isMenuSearchKnownToMac else {
+            return []
+        }
+        let kept = keptCommandsOfFrontApp
+        return menus.recent.filter { $0.app == app && !kept.contains($0) }
+    }
+
+    var startCommandsOfFrontApp: [MenuCommandName] {
+        keptCommandsOfFrontApp + recentCommandsOfFrontApp
     }
 
     func keptRow(_ command: MenuCommandName) -> MenuCommandMatch {
@@ -95,7 +131,7 @@ extension WorkspaceStore {
         productivity.menus.keptCheck = nil
         guard let text = menus.searchText, canUseMenuCommands else {
             forgetMenuAnswer()
-            checkKeptCommands(keptCommandsOfFrontApp)
+            checkKeptCommands(startCommandsOfFrontApp)
             return
         }
         let id = UUID()
@@ -166,8 +202,8 @@ extension WorkspaceStore {
         }
         let id = UUID()
         let blockCount = screenState.blockCount
-        productivity.menus.runID = id
-        productivity.menus.notice = nil
+        productivity.menus.run = MenuRun(id: id, command: command)
+        dismissMenuNotice()
         await endHoldBeforeACommand()
         let isSent = await sendControlMessage(
             .runMenuCommand(requestID: id, surfaceRevision: revision, command),
@@ -175,7 +211,7 @@ extension WorkspaceStore {
         )
         guard isSent else {
             if menus.runID == id {
-                productivity.menus.runID = nil
+                productivity.menus.run = nil
                 showMenuRefusal()
             }
             return
@@ -187,14 +223,13 @@ extension WorkspaceStore {
     }
 
     func handleIncomingMenuRunResult(requestID: UUID, outcome: MenuRunOutcome) {
-        guard menus.runID == requestID else {
+        guard let run = menus.run, run.id == requestID else {
             return
         }
-        productivity.menus.runID = nil
+        productivity.menus.run = nil
         switch outcome {
         case .pressed:
-            productivity.menus.pressCount += 1
-            AccessibilityNotification.Announcement(String(localized: "Command sent")).post()
+            productivity.menus.ran(run.command)
         case .inputBlocked where inputBlockReason != nil:
             showInputBlockNotice()
         default:
@@ -224,10 +259,12 @@ extension WorkspaceStore {
     }
 
     private func showMenuNotice(_ notice: LocalizedStringResource) {
+        productivity.menus.sent = nil
         productivity.menus.notice = notice
     }
 
     func dismissMenuNotice() {
+        productivity.menus.sent = nil
         productivity.menus.notice = nil
     }
 

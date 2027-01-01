@@ -95,7 +95,12 @@ struct FunctionStart {
             in: "WorkspaceLobbyView.swift",
             of: ["connect"]
         ),
-        Self("store.setKept(", in: "CommandsSheetView.swift", of: ["keepAsKey"])
+        Self("store.setKept(", in: "CommandsSheetView.swift", of: ["keepAsKey"]),
+        Self(
+            "store.openPage = .macDetailsPage(host, .microphone)",
+            in: "MicrophonePageView.swift",
+            of: ["useAsMicrophone"]
+        )
     ]
 
     private static let ofASession = [
@@ -104,11 +109,13 @@ struct FunctionStart {
             in: "WorkspaceRootView+Workspace.swift",
             of: ["pointer", "touch", "splitView", "keyboard", "commands"]
         ),
+        Self("store.disconnect(", in: "WorkspaceRootView+Tools.swift", of: ["endSession"]),
+        Self("ZoomScaleControlView(", in: "WorkspaceRootView+ZoomPill.swift", of: ["zoom"]),
         Self("MacKeyboardView(", in: "WorkspaceRootView+Workspace.swift", of: ["dictation"]),
         Self("store.openShortcutEditor", in: "ShortcutBarView.swift", of: ["editShortcutBar"]),
         Self("store.swapKeyboard(", in: "WorkspaceRootView+PhoneKeyboard.swift", of: ["deviceKeyboard"]),
-        Self("requestBiometricMacUnlock(", in: "WorkspaceMacUnlockBannerView.swift", of: ["unlockMac"]),
-        Self("setVetroDisplay(", in: "DisplayFocusSheetView.swift", of: ["vetroDisplay"]),
+        Self("requestBiometricMacUnlock(", in: "BlockedPanelView.swift", of: ["unlockMac"]),
+        Self("setFit(", in: "DisplayFocusSheetView.swift", of: ["vetroDisplay"]),
         Self("chooseMacTextSize(", in: "DisplayFocusSheetView.swift", of: ["textSize"]),
         Self("setOnlyThisDisplay(", in: "DisplayFocusSheetView.swift", of: ["onlyThisDisplay"]),
         Self("setBlackScreens(", in: "DisplayFocusSheetView.swift", of: ["blackScreens"]),
@@ -137,28 +144,25 @@ struct FunctionStart {
             "store.macAction(of:",
             in: "MacPanelView.swift",
             of: [
-                "sendClipboard", "lockMac", "sleepMac", "trackingSpeed", "gamepad", "pencil", "simulatorFingers",
-                "macResources", "freeUpSpace", "removeApp", "macAppUpdate"
+                "sendClipboard", "lockMac", "sleepMac", "trackingSpeed", "gamepad", "pencil", "simulatorFingers"
             ]
         ),
         Self("pushClipboardToHost(", in: "VetroAction.swift", of: ["sendClipboard"]),
         Self("showingFileImporter = true", in: "WorkspaceRootView+Workspace.swift", of: ["sendFile"]),
         Self("store.openPhotoPicker(", in: "MacPanelView.swift", of: ["sendPhotos"]),
-        Self("ZoomScaleControlView(", in: "MacPanelView.swift", of: ["zoom"]),
         Self("openSpeedCard(", in: "VetroAction.swift", of: ["trackingSpeed"]),
         Self("openResourceSheet(", in: "VetroAction.swift", of: ["macResources"]),
         Self("openFreeUpSpace(", in: "VetroAction.swift", of: ["freeUpSpace"]),
         Self("openRemoveAppSheet(", in: "VetroAction.swift", of: ["removeApp"]),
         Self("openHostUpdateSheet(", in: "VetroAction.swift", of: ["macAppUpdate"]),
         Self("requestLockMac(", in: "VetroAction.swift", of: ["lockMac"]),
-        Self("presentSleepConfirmation(", in: "VetroAction.swift", of: ["sleepMac"]),
-        Self("store.disconnect(", in: "MacPanelView.swift", of: ["endSession"])
+        Self("presentSleepConfirmation(", in: "VetroAction.swift", of: ["sleepMac"])
     ]
 
     private static let ofOneMac = [
         Self("onOpenPairing(nil)", in: "WorkspaceLobbyView.swift", of: ["pairing"]),
-        Self("ConnectionCheckSheetView(", in: "MacDetailsSections.swift", of: ["connectionCheck"]),
-        Self(".cloudflareSignIn(hostname:", in: "MacDetailsSections.swift", of: ["cloudflareSignIn"]),
+        Self("runConnectionCheck(", in: "WaysSection.swift", of: ["connectionCheck"]),
+        Self(".cloudflareSignIn(hostname:", in: "WaysSection.swift", of: ["cloudflareSignIn"]),
         Self("wakeHost(", in: "MacDetailsSections.swift", of: ["wakeMac"]),
         Self("changeIcon(", in: "MacDetailsSections.swift", of: ["macKind"]),
         Self("MacStartSection(", in: "MacDetailsSections.swift", of: ["startOfMac"]),
@@ -172,7 +176,7 @@ struct FunctionStart {
         Self("renameTailnetDevice(", in: "TailnetPageView.swift", of: ["deviceName"]),
         Self("createDeviceGroup(", in: "DeviceGroupsPageView.swift", of: ["deviceGroups"]),
         Self("deleteDeviceGroup(", in: "DeviceGroupsPageView.swift", of: ["deviceGroups"]),
-        Self("appearanceRawValue = option", in: "GeneralSettingsView.swift", of: ["appearance"]),
+        Self("Picker(selection: $appearanceRawValue", in: "SettingsSheetView.swift", of: ["appearance"]),
         Self("ToolbarEditorSheetView(", in: "KeyboardTrackpadSettingsView.swift", of: ["arrangeKeys"]),
         Self("$0.open = open", in: "StartSettingsView.swift", of: ["startOpen"]),
         Self("$0.setup.finger = finger", in: "StartSettingsView.swift", of: ["startFinger"]),
@@ -182,9 +186,13 @@ struct FunctionStart {
         Self("store.setAutomaticKeyboard(", in: "KeyboardTrackpadSettingsView.swift", of: ["automaticKeyboard"]),
         Self("store.setLeftHanded(", in: "KeyboardTrackpadSettingsView.swift", of: ["leftHandedControls"]),
         Self("store.setKeyFeedback(", in: "KeyboardTrackpadSettingsView.swift", of: ["keyFeedback"]),
-        Self("enableLock(", in: "SecuritySettingsView.swift", of: ["appLock"]),
-        Self("setWindowConfirmation(", in: "SecuritySettingsView.swift", of: ["confirmWindowButtons"]),
-        Self("setAlerts(", in: "SecuritySettingsView.swift", of: ["macAlerts"]),
+        Self(
+            "store.setPrivacy(",
+            in: "PrivacySettingsView.swift",
+            of: ["privacyLevel", "appLock", "confirmWindowButtons"]
+        ),
+        Self("setAlerts(", in: "AlertsSettingsView.swift", of: ["macAlerts"]),
+        Self("ClientLegalLinks.settingsHelpLinks", in: "HelpSettingsView.swift", of: ["getHelp"]),
         Self("store.purchasePersonal(", in: "PersonalUpgradeSheetView.swift", of: ["vetroPlan"]),
         Self("store.restorePurchases(", in: "PersonalUpgradeSheetView.swift", of: ["restorePurchases"]),
         Self("ClientLegalLinks.planSettingsLinks", in: "PlanSettingsView.swift", of: ["legalTexts"]),
@@ -199,14 +207,15 @@ private extension FunctionPlace {
     var files: Set<String> {
         switch self {
         case .controls: ["ToolFanView.swift"]
+        case .zoomPill: ["WorkspaceRootView+ZoomPill.swift"]
         case .commands: ["CommandsSheetView.swift"]
         case .windows: ["DisplayFocusSheetView.swift", "MacTextSizePicker.swift"]
         case .thisMac: ["MacPanelView.swift", "VetroAction.swift"]
         case .macKeyboard: ["MacKeyboardView.swift", "WorkspaceRootView+PhoneKeyboard.swift"]
         case .shortcutBar: ["ShortcutBarView.swift"]
-        case .macPicture: ["WorkspaceMacUnlockBannerView.swift"]
-        case .firstScreen: ["WorkspaceLobbyView.swift"]
-        case .macDetails: ["MacDetailsSections.swift", "MacStartSection.swift"]
+        case .macPicture: ["BlockedPanelView.swift"]
+        case .firstScreen: ["WorkspaceLobbyView.swift", "MicrophonePageView.swift"]
+        case .macDetails: ["MacDetailsSections.swift", "MacStartSection.swift", "WaysSection.swift"]
         case .paymentPage: ["PersonalUpgradeSheetView.swift"]
         case let .settings(page): [page.file]
         }
@@ -218,10 +227,12 @@ private extension SettingsDestination {
         switch self {
         case .tailscale: "TailnetPageView.swift"
         case .deviceGroups: "DeviceGroupsPageView.swift"
-        case .general: "GeneralSettingsView.swift"
-        case .start: "StartSettingsView.swift"
+        case .alerts: "AlertsSettingsView.swift"
+        case .appearance: "SettingsSheetView.swift"
+        case .help: "HelpSettingsView.swift"
+        case .start, .startScreen: "StartSettingsView.swift"
         case .keyboardTrackpad: "KeyboardTrackpadSettingsView.swift"
-        case .security: "SecuritySettingsView.swift"
+        case .privacy: "PrivacySettingsView.swift"
         case .plan: "PlanSettingsView.swift"
         case .diagnostics: "DiagnosticsSettingsView.swift"
         case .about: "AboutSettingsView.swift"

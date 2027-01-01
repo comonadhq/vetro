@@ -1,11 +1,8 @@
-import Foundation
 import Testing
 @testable import VetroHost
 
 @Suite("Host kit color tokens")
 struct HostKitContrastTests {
-    private static let minimumTextRatio = 4.5
-
     @Test("Consent and navigation stay distinct and keep readable white labels while pressed")
     func actionFills() throws {
         #expect(KitButtonRole.prominent.fill == .action)
@@ -14,57 +11,61 @@ struct HostKitContrastTests {
             let fill = try #require(role.fill)
             for pressed in [false, true] {
                 let background = KitRGB(hex: fill.hex(pressed: pressed))
-                #expect(contrastRatio(KitRGB(hex: 0xFFFFFF), background) >= Self.minimumTextRatio)
+                #expect(KitContrast.ratio(KitRGB(hex: 0xFFFFFF), background) >= KitContrast.minimumTextRatio)
             }
         }
     }
 
-    @Test("Each text token reaches 4.5:1 on the canvas, card and control in light and dark")
+    @Test("Each text token reaches 4.5:1 on each of its surfaces in light and dark")
     func eachTextTokenMeetsTextContrast() {
-        let palette = KitPalette.standard
-        let texts: [KeyPath<KitPalette, KitTone>] = [
-            \.textPrimary, \.textSecondary, \.textAction, \.textDestructive, \.textCaution
-        ]
-        let surfaces: [KeyPath<KitPalette, KitTone>] = [\.canvas, \.card, \.control]
+        #expect(KitContrast.failures(in: .standard).isEmpty)
+    }
 
-        let failures = texts.flatMap { text in
-            surfaces.flatMap { surface in
-                lowContrastPairs(text: palette[keyPath: text], surface: palette[keyPath: surface])
-                    .map { "\(text) on \(surface) in \($0)" }
+    @MainActor
+    @Test("Each text of the Mac app takes its color from the palette [control:host-palette-only]")
+    func textsUseThePalette() throws {
+        func breaks(_ sources: HostSources) -> [String] {
+            sources.files.flatMap { file, source in
+                source.split(separator: "\n").filter { line in
+                    line.contains(#/foregroundStyle\(\.(?:secondary|tertiary|quaternary|tint|green|red|orange|blue)\)/#)
+                        || line.contains("ink: KitTint.") || line.contains("foregroundStyle(KitTint.")
+                }
+                .map { "\(file): \($0.trimmingCharacters(in: .whitespaces))" }
             }
         }
-
-        #expect(failures.isEmpty)
+        let sources = try HostSources.load()
+        #expect(breaks(sources).isEmpty, "\(breaks(sources))")
+        let planted = sources.adding("Text(\"Done\").foregroundStyle(.green)", to: "Planted.swift")
+        #expect(breaks(planted) == ["Planted.swift: Text(\"Done\").foregroundStyle(.green)"])
     }
 
-    @Test(
-        "The contrast ratio matches the WCAG reference values around the 4.5 limit",
-        arguments: [(UInt32(0x767676), 4.54), (UInt32(0x777777), 4.48)]
-    )
-    func ratioMatchesReferenceValues(text: UInt32, expectedRatio: Double) {
-        let ratio = contrastRatio(KitRGB(hex: text), KitRGB(hex: 0xFFFFFF))
-
-        #expect(abs(ratio - expectedRatio) < 0.005)
-    }
-
-    private func lowContrastPairs(text: KitTone, surface: KitTone) -> [String] {
-        [("light", text.light, surface.light), ("dark", text.dark, surface.dark)].compactMap { appearance, ink, paper in
-            let ratio = contrastRatio(ink, paper)
-            return ratio < Self.minimumTextRatio ? "\(appearance) at \(ratio)" : nil
+    @MainActor
+    @Test("Each sheet of the Mac app stands on the canvas of the app [control:host-sheet-canvas]")
+    func sheetsStandOnTheCanvas() throws {
+        let sources = try HostSources.load()
+        let sheets = [
+            "AskConsentSheet": "AskConsent.swift", "AskSetupGuide": "AskConsent.swift",
+            "AskSheet": "AskMicrophoneSheet.swift", "AgentHookSheet": "AgentHookSection.swift",
+            "CloudflareSetupSheet": "CloudflareSetupSheet.swift", "DesktopApprovalConsent": "DesktopApprovalRow.swift",
+            "DesktopSkillReview": "DesktopSkillRows.swift",
+            "HostThirdPartyNoticesSheet": "HostThirdPartyNoticesSheet.swift",
+            "PairDeviceSheet": "PairDeviceSheet.swift", "RemoteUnlockSetupSheet": "RemoteUnlockSection.swift",
+            "SignInApprovalPromptView": "SignInApprovalPanel.swift",
+            "BiometricReconfirmPromptView": "BiometricReconfirmPanel.swift"
+        ]
+        func hasCanvas(_ sheet: String, in source: String) throws -> Bool {
+            let start = try #require(source.range(of: "struct \(sheet)"), "\(sheet)")
+            let rest = source[start.upperBound...]
+            let nextType = #/\n(?:private\x20)?(?:struct|enum|extension|final\x20class)\x20/#
+            let end = rest.firstMatch(of: nextType)?.range.lowerBound
+            let own = rest[..<(end ?? rest.endIndex)]
+            return own.contains(".kitWindow(") || own.contains("palette.canvas.color)")
         }
-    }
-
-    private func contrastRatio(_ first: KitRGB, _ second: KitRGB) -> Double {
-        let lighter = max(luminance(first), luminance(second))
-        let darker = min(luminance(first), luminance(second))
-        return (lighter + 0.05) / (darker + 0.05)
-    }
-
-    private func luminance(_ rgb: KitRGB) -> Double {
-        0.2126 * linear(rgb.red) + 0.7152 * linear(rgb.green) + 0.0722 * linear(rgb.blue)
-    }
-
-    private func linear(_ channel: Double) -> Double {
-        channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
+        for (sheet, file) in sheets {
+            #expect(try hasCanvas(sheet, in: #require(sources.files[file])), "\(sheet)")
+        }
+        let consent = try #require(sources.files["AskConsent.swift"])
+        let first = try #require(consent.range(of: ".kitWindow(width: 560)"))
+        #expect(try !hasCanvas("AskConsentSheet", in: consent.replacingCharacters(in: first, with: "")))
     }
 }

@@ -209,7 +209,10 @@ extension HostSessionController {
         guard isPermitted else {
             return .blocked
         }
-        return power.powerControlPort.isScreenLockedForInput() ? .screenLocked : .interactive(sessionID: sessionID)
+        guard !power.powerControlPort.isScreenLockedForInput() else {
+            return .screenLocked
+        }
+        return phoneHadPicture ? .interactive(sessionID: sessionID) : .blocked
     }
 
     func knowsLockedMac(sessionID: UUID, on host: HostSessionArbiter) async -> Bool {

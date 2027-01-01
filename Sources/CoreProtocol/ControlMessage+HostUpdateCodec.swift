@@ -27,7 +27,8 @@ extension ControlMessage {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens, .touch,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt, .leaveField, .passwordFill, .biometricReconfirm, .device:
+             .askRequest, .askState, .askReadiness, .macPrompt, .leaveField,
+             .passwordFill, .biometricReconfirm, .device:
             return false
         }
         return true
@@ -58,7 +59,8 @@ extension ControlMessage {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt, .leaveField, .passwordFill, .passwordTextFocus, .biometricReconfirm:
+             .askRequest, .askState, .askReadiness, .macPrompt, .leaveField,
+             .passwordFill, .passwordTextFocus, .biometricReconfirm:
             return nil
         }
     }

@@ -108,10 +108,12 @@ struct QRScannerAdapter: Sendable {
 
     func pairHost(
         request: PairingRequest,
+        isPasted: Bool = false,
         context: PairingExecutionContext,
         onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver? = nil
     ) async throws(ClientPairingError) -> PairedHostRecord {
-        let plan = try makePairingAttemptPlan(from: request)
+        var plan = try makePairingAttemptPlan(from: request)
+        plan.isPasted = isPasted
         let identity = try loadIdentity(from: context.identityStore)
 
         let connection = try await executePairingHandshake(
@@ -182,10 +184,11 @@ extension QRScannerAdapter {
         let signerLoginName: String?
         let wakeMACAddresses: [String]
         let isTyped: Bool
+        var isPasted = false
 
         func asksForCode(over route: TransportRoute) -> Bool {
             guard case .cloudflareQuickTunnel = route else {
-                return isTyped
+                return isTyped || isPasted
             }
             return true
         }

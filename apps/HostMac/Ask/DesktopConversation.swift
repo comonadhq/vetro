@@ -35,6 +35,7 @@ extension DesktopAsk {
         case let .words(steps, run):
             let plain = (try? DesktopPlan.make(said).steps.map(\.value)) ?? [said]
             let all = steps + keeping.map(\.words)
+            talk.rememberPhone(all, readFrom: said)
             if all != plain {
                 words = all.joined(separator: "; ")
                 talk.understood = all.map { CapabilityCall($0, apps: talk.apps)?.title ?? $0 }
@@ -94,9 +95,14 @@ extension DesktopAsk {
     }
 
     private func offerRestore(from front: FrontApp, on mac: HostSessionController) {
+        guard !mac.ask.services.assistant.showOnly else {
+            finish(.nothingFound)
+            talk.notice = .missed(DesktopPreferences.noWayBack)
+            return
+        }
         guard let move = talk.lastMove, refusal(for: front, on: mac, until: .now + .seconds(1)) == nil else {
             finish(.nothingFound)
-            talk.notice = .missed("That window cannot go back. Move it yourself.")
+            talk.notice = .missed("That window can’t go back. Move it yourself.")
             return
         }
         beginLinked(Request(front, words: words), on: mac, preservingVoiceOrigin: true)
@@ -222,6 +228,7 @@ extension DesktopAsk.Phase {
 extension DesktopAsk {
     func approveByHand(
         _ hand: DesktopHand,
+        shown card: ContinuousClock.Instant? = nil,
         on mac: HostSessionController,
         _ action: @MainActor (HostSessionController) async -> Void
     ) async {
@@ -229,9 +236,17 @@ extension DesktopAsk {
             talk.notice = .notByHand
             return
         }
-        guard talk.isRested(), !mac.ask.services.assistant.showOnly else { return }
+        guard card == nil || card == talk.changedAt, talk.isRested(),
+              !mac.ask.services.assistant.showOnly else { return }
         talk.notice = nil
         await action(mac)
+    }
+
+    func takeReturn(_ hand: DesktopHand, isHeld: Bool, on mac: HostSessionController) -> Bool {
+        guard awaitsApproval, !mac.ask.services.link.isPending else { return false }
+        let card = talk.changedAt
+        if !isHeld { Task { await approveByHand(hand, shown: card, on: mac, approveShown) } }
+        return true
     }
 
     var awaitsApproval: Bool {

@@ -17,15 +17,18 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 - `apps/HostMac/State/HostSessionController+BiometricUnlock.swift` and `HostSessionController+Session.swift` broadcast `.hostLockState`, handle tags `47` and `49`, and restart `SCStream` capture after `-3815`. Revoking any paired iPhone immediately erases the Keychain secret (`B18 D12`).
 - `apps/HostMac/State/HostCareState.swift` gives the unlock lines their own log in the folder `care-audit/unlock`. So the lines about the clean-up of the Mac cannot push them out.
 - `apps/HostMac/Care/HostAuditTypes.swift` records typed `biometric_unlock_attempt`, `biometric_unlock_opt_in`, and `biometric_unlock_erase` entries in `HostAuditLog` with 0 password bytes.
-- `apps/HostMac/UI/Settings/RemoteUnlockSection.swift` and `PermissionsPane.swift` provide an opt-in setup sheet (off by default) and a destructive `"Turn Off and Delete Password"` button.
+- `apps/HostMac/UI/Settings/RemoteUnlockSection.swift` is the card Unlock and Passwords in **Settings** → **Approvals**. It has an opt-in setup sheet (off by default) and a destructive `"Turn Off and Delete Password"` button.
+- The setup sheet says that the password stays in the Keychain of this Mac, and when Vetro deletes it. The card does not repeat this.
 
 ## Client iPhone-only biometrics, UI, and 9-language copy
 
 - `apps/ClientApple/Security/MacUnlockBiometricAuthenticator.swift` stays strictly separate from `FaceIDLockController`, requires iPhone idiom (`UIDevice.current.userInterfaceIdiom == .phone`), and evaluates a fresh `LAContext` with `.deviceOwnerAuthenticationWithBiometrics` and `touchIDAuthenticationAllowableReuseDuration = 0`.
 - `apps/ClientApple/State/WorkspaceStore+MacUnlock.swift` handles tags `46`, `48`, and `50` and reports cancelled or failed biometrics back to the Host. It cancels a pending unlock on disconnect, view-only, background, privacy lock, or the end of a plan.
 - `apps/ClientApple/Security/ClientKeychainStore.swift` saves the biometric state of the iPhone at each Pairing (ADR 0017). `WorkspaceStore+MacUnlock.swift` compares it with the present state before each unlock request.
-- `apps/ClientApple/Security/FaceIDLockController.swift` locks and hides Vetro when the unlock prompt ends while the app is not active. After a match, Vetro opens again as soon as the app is active. After each other end, App Lock asks for Face ID.
-- `apps/ClientApple/UI/WorkspaceMacUnlockBannerView.swift` and `WorkspaceRootView+Workspace.swift` show the locked-Mac banner and Unlock button on iPhone only and hide it on iPad or during privacy lock.
+- `apps/ClientApple/Security/SessionBiometricTrust.swift` decides if an unlock needs a check. One match is enough for a visit, and Strict asks each time. With the choice Never in Customize, one tap sends the approval with no check (ADR 0034). `README.md`, `SECURITY.md` and the website say this.
+- `apps/ClientApple/Security/FaceIDLockController.swift` keeps Vetro open when the unlock prompt ends while the app is not active. After a match the picture stays, and after each other end the cover shows. The background locks at once (ADR 0034).
+- `apps/ClientApple/UI/BlockedPanelView.swift` shows the locked Mac in the place of the controls. The button Unlock is there on an iPhone only. App Lock hides the panel, and an iPad says that the unlock needs an iPhone.
+- The panel also shows the result of a failed unlock. It adds no new way to unlock: the button calls `requestBiometricMacUnlock`, and the Host still decides.
 - `apps/ClientApple/Localizable.xcstrings` provides all new unlock strings across all 9 locales without forbidden App Store terms.
 
 - The setting has the name Unlock With iPhone on the Mac, and each text on the phone uses this name in nine languages.
@@ -39,8 +42,8 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 - Given the owner disables remote unlock or revokes any paired iPhone, then the Host deletes the Keychain password and clears active challenges [criterion:UNLOCK-5].
 - Given `B18/S4` lands, then `ADR 0013`, `SECURITY.md`, `AGENTS.md`, `HostAuditLog`, and iPhone-only Client biometry stay consistent [criterion:UNLOCK-6].
 
-- Given App Lock and an unlock prompt that ends while the app is not active, then Vetro locks and hides the picture at once. Only a match opens it again with no second prompt [criterion:UNLOCK-7].
-- Given other faces or fingers than at the Pairing, then an unlock request sends 0 messages and shows 0 prompts. The notice says to pair the Mac again [criterion:UNLOCK-8].
+- Given an unlock prompt that ends with no match while the app is not active, then the cover hides the picture at once. With App Lock on, the background locks Vetro [criterion:UNLOCK-7].
+- Given other faces or fingers than at the Pairing, then an unlock request sends 0 messages and shows 0 prompts. One notice names the Mac and the next step. It asks for a new Pairing only when the Mac cannot confirm the device. After an unlock at the Mac, the notice stays and offers Confirm on Mac [criterion:UNLOCK-8].
 - Given a plan that ends during an unlock prompt, then the Client stops the prompt and sends 0 authenticated approvals. An approval that waits behind another message goes away with the plan or the Session [criterion:UNLOCK-9].
 - Given a clock of the Mac that somebody changes, then an unlock request still lives 30 seconds. A window of 60 seconds still holds 3 attempts [criterion:UNLOCK-10].
 - Given a wrong answer, then the request ends and counts as an attempt. The Host writes a line before it types, and types 0 keys when it cannot write. Each of the 3 attempts writes its own lines, and all other requests write at most 10 lines each minute [criterion:UNLOCK-11].
@@ -67,8 +70,15 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 | UNLOCK-6 | `client-biometric-unlock` | `apps/ClientAppleTests/ClientBiometricUnlockTests.swift` | "iPad idiom hides and refuses Mac unlock with 0 biometric prompts and 0 wire requests" |
 | UNLOCK-6 | `client-localization-export` | `scripts/check-client-localizations.sh` | "VetroClient and VetroWidgets Release localizations verified" |
 | UNLOCK-6 | `client-release-archive` | `scripts/verify-client-release-archive.sh` | "VetroClient and VetroWidgets Release archive verified" |
-| UNLOCK-7 | `app-lock-after-prompt` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "An unlock prompt that ends in an inactive app locks Vetro at once" |
+| UNLOCK-6 | `unlock-check-choice` | `apps/website/src/lib/copy-contract.test.tsx` | "Each text that promises a check before an unlock names the choice that turns it off" |
+| UNLOCK-7 | `app-lock-after-prompt` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "A check that ends while Vetro is inactive does not lock it" |
 | UNLOCK-8 | `unlock-pairing-biometrics` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "An iPhone with other biometrics than at the Pairing asks for no unlock" |
+| UNLOCK-8 | `biometry-refusal-words` | `apps/ClientAppleTests/BiometryRefusalTests.swift` | "Only a set that changed says that it changed, and each way names its step" |
+| UNLOCK-8 | `biometry-refusal-way` | `apps/ClientAppleTests/BiometryRefusalTests.swift` | "A Mac that can confirm never sends the person to a new Pairing" |
+| UNLOCK-8 | `biometry-refusal-button` | `apps/ClientAppleTests/BiometryRefusalTests.swift` | "A stopped Ask and a stopped window tap offer the confirmation" |
+| UNLOCK-8 | `biometry-refusal-lock` | `apps/ClientAppleTests/BiometryRefusalTests.swift` | "An open request follows the lock of the Mac with its next step" |
+| UNLOCK-8 | `biometric-current-set`, `biometric-reconfirm` | `apps/ClientAppleTests/ClientBiometricReconfirmTests.swift` | "1-tap Confirm on Mac enrolls a fresh token on approval without re-pairing" |
+| UNLOCK-8 | `biometric-reconfirm-order` | `apps/ClientAppleTests/ClientBiometricReconfirmTests.swift` | "Confirm on Mac comes when the lock is over, in each order of its messages" |
 | UNLOCK-8 | `unlock-pairing-saves-biometrics` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "Each Pairing saves the biometrics of that moment" |
 | UNLOCK-9 | `unlock-plan-ends` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "A plan that ends stops an open unlock prompt" |
 | UNLOCK-9 | `unlock-waiting-approval` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "An approval that waits goes away with the plan or the Session" |
@@ -90,5 +100,5 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 - `formal/BiometricUnlockSafety.tla` and `formal/BiometricUnlockSafety.cfg` model opt-in, Keychain secret storage, screen lock, view-only, Accessibility, and peer revocation (`MaxAttempts = 3`). They also model iPhone idiom, Client App Lock, single-use challenges, expiry, and 3-attempt rate limiting.
 - TLC verifies `TypeOK` and `UnlockSafety`.
 - `formal/UnlockRequest.tla` models one request over two locks, a clock that somebody changes, and a log that can fail. Its five rules cover the 30 seconds of UNLOCK-10, UNLOCK-12, and the end of a request, the line before typing and the line limit of UNLOCK-11. The tests hold the 3 attempts in 60 seconds.
-- `formal/ClientAppLock.tla` models App Lock with the unlock prompt. An app that is not active is locked, unless the prompt is open.
+- `formal/ClientAppLock.tla` models App Lock, its cover and each prompt. An app that is not active is covered, unless a prompt or a question of Vetro is open. The background is locked.
 - Seven negative controls in `.astack/proof/b18-s4-biometric-unlock.json` verify that each injected defect breaks `UnlockSafety`.

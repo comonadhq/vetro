@@ -107,7 +107,7 @@ final class DesktopVoiceprint {
         let savedEnabled = defaults?.bool(forKey: Self.enabledKey) ?? false
         isEnabled = savedEnabled
         if savedEnabled, loaded == nil {
-            failure = "Vetro could not load your saved voiceprint. Reversible steps wait for a hand until you "
+            failure = "Vetro couldn’t load your saved voiceprint. Reversible steps wait for a hand until you "
                 + "re-enroll or turn verification off."
         }
     }
@@ -208,7 +208,7 @@ final class DesktopVoiceprint {
                     step: self.enrollment.completedLines + 1,
                     total: VoiceprintEnrollment.requiredLines,
                     prompt: self.enrollment.currentPrompt,
-                    error: "Could not access the microphone. Check permissions and try again."
+                    error: "Couldn’t access the microphone. Check permissions and try again."
                 )
             }
         }
@@ -235,7 +235,7 @@ final class DesktopVoiceprint {
                 failure = nil
                 enrollmentState = .idle
             } catch {
-                failure = "Vetro could not save the voiceprint to the Data Protection Keychain."
+                failure = "Vetro couldn’t save the voiceprint to the Data Protection Keychain."
                 enrollmentState = .idle
             }
         case .insufficientAudio:
@@ -265,7 +265,7 @@ final class DesktopVoiceprint {
         do {
             try store.delete()
         } catch {
-            failure = "Vetro could not remove the saved voiceprint."
+            failure = "Vetro couldn’t remove the saved voiceprint."
             return false
         }
         profile = nil
@@ -331,8 +331,56 @@ final class DesktopPhraseCalibration {
 
     private var session = PhraseCalibrationSession()
     private(set) var state = State.idle
+    private let ear = AskDraft()
+    @ObservationIgnored private var watch: Task<Void, Never>?
+
+    var longestLine = Duration.seconds(10)
+    var isListening: Bool { ear.isRecording }
+    var hasOpenMicrophone: Bool { ear.phase == .listening }
+    var heard: String { ear.partial }
+    var problem: LocalizedStringResource? { ear.problem }
+
+    func listen(on mac: HostSessionController, using input: (@MainActor (MacAudioInput) -> any DictationInput)? = nil) {
+        guard case .calibrating = state, !ear.isRecording, DesktopVoiceprint.canEnroll(on: mac) else { return }
+        mac.ask.services.desktop.endTalk()
+        mac.ask.services.desktop.draft.cancel()
+        closeEar()
+        let options = mac.ask.services.preferences
+        let audio = MacAudioInput(uid: options.input, echo: options.echo)
+        ear.start(
+            with: input?(audio) ?? options.speech.backend(audio),
+            locale: options.locale,
+            completed: { [weak self] in
+                guard let self else { return }
+                let words = self.ear.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                self.ear.clear()
+                if !words.isEmpty { self.recordHeard(words) }
+            },
+            while: { [weak mac] in mac.map(DesktopVoiceprint.canEnroll) ?? false }
+        )
+        watch = Task { [weak self, weak mac, longestLine] in
+            var opened: ContinuousClock.Instant?
+            while await (try? Task.sleep(for: .milliseconds(100))) != nil {
+                guard let self, self.isListening else { return }
+                guard let mac, DesktopVoiceprint.canEnroll(on: mac) else { return self.cancel() }
+                if opened == nil, self.ear.phase == .listening { opened = .now }
+                if let opened, opened.duration(to: .now) > longestLine { return await self.stopListening() }
+            }
+        }
+    }
+
+    func stopListening() async {
+        if ear.phase == .finishing { ear.cancel() } else { await ear.stop() }
+    }
+
+    private func closeEar() {
+        watch?.cancel()
+        watch = nil
+        ear.clear()
+    }
 
     func start(lines: [PhraseCalibrationLine] = PhraseCalibrationSession.defaultLines) {
+        closeEar()
         session = PhraseCalibrationSession(lines: lines)
         if let first = session.currentLine {
             state = .calibrating(step: 1, total: session.lines.count, prompt: first.prompt, error: nil)
@@ -340,6 +388,7 @@ final class DesktopPhraseCalibration {
     }
 
     func cancel() {
+        closeEar()
         session = PhraseCalibrationSession()
         state = .idle
     }

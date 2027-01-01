@@ -30,6 +30,8 @@ With no plan, the Client opens, pairs a Mac and runs Connection Check. It starts
 
 When a plan ends, each Pairing stays. The person can still see and remove each paired Mac, and buy again.
 
+> Amended 2026-12-31: with no plan, a person can also open the sample Mac. The Client draws it and keeps it in its own store. It is no Host. It has no Pairing, no key, no Transport Route and no transport, and it starts no Session. It uses none of the 3 free days. Its store refuses each start of a Session.
+
 ### D3. The self-build stays the free path, and the Host stays free
 
 The Host is free in each build and holds no payment check. `VETRO_DISABLE_BILLING` still unlocks each function of an own build. The App Store Client and its store text do not name or link the self-build guide, as ADR 0004 D2 says.

@@ -5,7 +5,7 @@ import TransportCore
 
 let unprovenTailnetChecksThatEndASession = 15
 
-private enum TailnetPeerVerdict {
+enum TailnetPeerVerdict {
     case allowed(TailscalePeerIdentity)
     case denied
     case unproven
@@ -38,6 +38,7 @@ public extension HostSessionArbiter {
         for whoisTask in inFlightWhois {
             whoisTask.cancel()
         }
+        await endWordLine { $0.route.transportKind == .tailscaleDirect }
         for session in sessionsToClose {
             await session.mediaSender?.closeMedia()
             await session.channel.close()
@@ -58,6 +59,7 @@ public extension HostSessionArbiter {
                 sessionsToClose.append(contentsOf: evictTrackedSessionSynchronously(connection.id))
             }
         }
+        await endWordLine { $0.route.transportKind == .tailscaleDirect }
         for session in sessionsToClose {
             await session.mediaSender?.closeMedia()
             await session.channel.close()
@@ -136,6 +138,7 @@ extension HostSessionArbiter {
                 reason: .statusRead
             )
         }
+        await recheckTailnetPeerOfWordLine()
     }
 
     func authorizeTailscalePeer(
@@ -363,7 +366,7 @@ extension HostSessionArbiter {
         }
     }
 
-    private func lookUpTailnetPeerAgain(
+    func lookUpTailnetPeerAgain(
         verifier: any TailnetPeerVerifier,
         remoteAddress: String
     ) async -> Result<TailscalePeerIdentity, any Error> {
@@ -381,7 +384,7 @@ extension HostSessionArbiter {
         return await whoisTask.result
     }
 
-    private func tailnetPeerVerdict(_ lookup: Result<TailscalePeerIdentity, any Error>) -> TailnetPeerVerdict {
+    func tailnetPeerVerdict(_ lookup: Result<TailscalePeerIdentity, any Error>) -> TailnetPeerVerdict {
         switch lookup {
         case let .success(peer):
             do {

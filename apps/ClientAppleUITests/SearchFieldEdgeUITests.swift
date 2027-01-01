@@ -75,18 +75,23 @@ final class SearchFieldEdgeUITests: XCTestCase {
         app.launch()
         let button = app.buttons["cleanup.main"]
         XCTAssertTrue(button.waitForExistence(timeout: 20))
-        let sentence = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'moves to the Trash'")).firstMatch
+        let sentence = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'goes to the Trash'")).firstMatch
         for step in 1 ... 3 {
             let page = app.frame
             let left = page.width * 0.05
-            let beside = CGRect(x: left, y: sentence.frame.midY - 8, width: page.width * 0.2, height: 16)
+            let between = CGRect(
+                x: left,
+                y: sentence.frame.maxY + 1,
+                width: page.width * 0.9,
+                height: button.frame.minY - sentence.frame.maxY - 2
+            )
             let below = CGRect(
                 x: left,
                 y: button.frame.maxY + 10,
                 width: page.width * 0.25,
                 height: page.maxY - button.frame.maxY - 12
             )
-            for (place, area) in [("beside", beside), ("below", below)] {
+            for (place, area) in [("between", between), ("below", below)] {
                 XCTAssertLessThan(try lightness(in: area).difference, Self.unreadable, "step \(step), \(place)")
             }
             scroll(app, at: page.midX, by: 30)
@@ -96,9 +101,8 @@ final class SearchFieldEdgeUITests: XCTestCase {
     // [control:lower-bar-edge]
     func testNoLetterShowsBelowTheOtherLowerBars() throws {
         let bars = [
-            ("lobby-empty", "lobby.scanButton"),
-            ("upgrade", "upgrade.buy"),
-            ("workspace-mac-panel", "workspace.disconnectButton")
+            ("lobby-empty", "lobby.trySampleMac"),
+            ("upgrade", "upgrade.buy")
         ]
         for (screen, name) in bars {
             let app = XCUIApplication()
@@ -109,10 +113,9 @@ final class SearchFieldEdgeUITests: XCTestCase {
             app.launch()
             let button = app.buttons[name]
             XCTAssertTrue(button.waitForExistence(timeout: 20), screen)
-            let panel = app.scrollViews["workspace.macPanel"]
             for step in 1 ... 3 {
                 let bar = button.frame
-                let gap = min(app.frame.maxY, panel.exists ? panel.frame.maxY : .infinity) - bar.maxY
+                let gap = app.frame.maxY - bar.maxY
                 // The home indicator can cover the lower half of the gap on a landscape iPad.
                 let below = CGRect(
                     x: bar.minX + 12,

@@ -10,11 +10,11 @@ struct ReconnectCauseTests {
     @Test("The last text of a reconnection is its cause [control:problem-reconnect]", arguments: [
         (
             NetworkAdapterError.cloudflareAccessUnauthorized("RAWMARKER"),
-            "Cloudflare needs a sign-in. Open Cloudflare Sign-In in Mac Details."
+            "Cloudflare needs a sign-in. Sign in to open this Mac."
         ),
         (
             .noise(.authenticationFailed),
-            "Another Mac answers at this address, or the two Vetro apps do not match. "
+            "Another Mac answers at this address, or the two Vetro apps don’t match. "
                 + "Update both apps, then open Devices in Vetro on the Mac and look for this device."
         ),
         (
@@ -31,17 +31,17 @@ struct ReconnectCauseTests {
         (
             ["ts://studio-vetro.tail1a2b3.ts.net"],
             true,
-            "Tailscale does not reach this Mac now. Open Settings, then Tailscale."
+            "The Mac didn’t answer in time. Make sure it’s awake and that Vetro is open there."
         ),
         (
             ["lan://192.168.1.20:47800", "ts://studio-vetro.tail1a2b3.ts.net"],
             true,
-            "Tailscale does not reach this Mac now. Open Settings, then Tailscale."
+            "The Mac didn’t answer in time. Make sure it’s awake and that Vetro is open there."
         ),
         (
             ["lan://192.168.1.20:47800", "ts://studio-vetro.tail1a2b3.ts.net"],
             false,
-            "The Mac did not answer in time. Make sure that it is awake."
+            "The Mac didn’t answer in time. Make sure it’s awake and that Vetro is open there."
         ),
         ([], true, "This Mac has no saved address. Pair it again.")
     ])

@@ -38,7 +38,7 @@ For commits after `8f669da2c` through `25382676c` (password input, biometric per
 ## Decisions of the repairs
 
 - App Lock is on when the Keychain or the preferences say so. A change goes to the Keychain first. If it fails, the switch keeps its old value and the person can try again. When the Keychain is closed at the start, the app starts locked and reads again when it becomes active (`apps/ClientApple/Security/FaceIDLockController.swift`).
-- A new install was the only way out for a person whose Face ID does not work. So a device with no saved face or finger now opens App Lock with its passcode. A person with a broken sensor removes the face in Settings first, and iOS protects that step. When iOS only refuses Face ID to Vetro, the passcode does not open it. The unlock of the Mac and each approval still need the biometrics of the Pairing.
+- A new install was the only way out for a person whose Face ID does not work. So the passcode of the device can open App Lock. Since ADR 0034, this needs a tap on Use Passcode after a missed check. Only a choice with one check for each visit has that button. The unlock of the Mac and each approval still need the biometrics of the Pairing.
 - The log of a removal keeps its folder `care-audit`. Refusals, cancels, lists, scans, previews and a Session end that changes nothing go to `care-audit/requests` (`apps/HostMac/State/HostCareState.swift`).
 - After a stop at the Mac, a choice of a display or a window on the phone starts everything again. `docs/reference/b20-s1-screen-models-contract.md` holds this rule.
 - A stop at the Mac does not end the steps that a person with control starts on the phone. A file, a copy to the Mac and a clean still work. One choice of a display gives the same person everything back, so a refusal protects nothing.
@@ -57,7 +57,8 @@ For commits after `8f669da2c` through `25382676c` (password input, biometric per
 
 ### Phone, secrets and App Lock
 
-- App Lock locks at each inactive moment, and the app switcher shows a cover with App Lock on and off (`apps/ClientApple/Security/WindowPrivacyCoverCoordinator.swift`).
+- At the time of the audit, App Lock locked at each inactive moment. Since ADR 0034 it locks in the background, and each inactive moment shows a cover with App Lock on and off (`apps/ClientApple/Security/WindowPrivacyCoverCoordinator.swift`).
+- After a lost Session, the phone keeps only the color cells of the last screen. It deletes them in the background, at a lock and at the end of the tries (`apps/ClientApple/State/HeldPlace.swift`).
 - All secrets of the phone need an unlocked device and never move to another device (`apps/ClientApple/Security/ClientKeychainStore.swift`).
 - An approval goes out only for the open request that the person read to its end, after a fresh match (`apps/ClientApple/State/WorkspaceStore+Approvals.swift`).
 - Each Siri action and each control needs an unlocked phone (`apps/ClientApple/WidgetShared/VetroControlIntents.swift`).
@@ -95,7 +96,7 @@ For commits after `8f669da2c` through `25382676c` (password input, biometric per
 
 ## Acceptance criteria
 
-- Given App Lock and a new install, then Vetro starts locked. Only a match opens it, or the passcode of a device with no saved face or finger [criterion:REL-LOCK-1].
+- Given App Lock and a new install, then Vetro starts locked. Only a match opens it, or on Private the passcode of the device after a missed check (ADR 0034) [criterion:REL-LOCK-1].
 - Given a link in the place of the run lock, then the Mac gets its own lock. The target keeps its bytes [criterion:REL-LOCK-2].
 - Given a View-Only phone that sends many requests, then the log lines of each removal stay [criterion:REL-LOG-1].
 - Given a lock of the Mac or a stop of the sharing during a scan or a list, then no more names go out. The Session stays open [criterion:REL-NAMES-1].

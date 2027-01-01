@@ -246,7 +246,7 @@ struct HostCloudflareSignInTests {
         )
 
         let signedOutText = try visibleText(
-            of: VStack(spacing: 8) { HostCloudflareSectionView(controller: controller) }.frame(width: 640),
+            of: CloudflareSetupSheet(controller: controller, page: .choose),
             expecting: ["Sign in to Cloudflare"]
         )
 

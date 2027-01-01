@@ -34,6 +34,7 @@ final class CloudAlertDelivery: NSObject, UNUserNotificationCenterDelegate {
         self.store = store
         super.init()
         store.alerts.receiver = receiver
+        receiver.isAsking = { [weak store] in store?.alerts.isAsking = $0 }
         store.sessionNotice = SessionNotice()
         let center = UNUserNotificationCenter.current()
         center.setNotificationCategories(Self.makeNotificationCategories())

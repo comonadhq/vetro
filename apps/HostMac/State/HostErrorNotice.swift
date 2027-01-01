@@ -10,14 +10,14 @@ enum HostErrorArea: Sendable {
 }
 
 enum HostKeychainProblem: String, CaseIterable, Sendable {
-    case ownKey = "Vetro cannot read its key in the Keychain."
-    case devices = "Vetro cannot read its devices in the Keychain."
-    case savedPassword = "This Mac could not save the password."
+    case ownKey = "Vetro can’t read its key in the Keychain."
+    case devices = "Vetro can’t read its devices in the Keychain."
+    case savedPassword = "This Mac couldn’t save the password."
     case passwordLeft = "Unlock With iPhone is off, but its password is still in the Keychain."
-    case protection = "This Mac could not save the protection."
-    case signInLeft = "This Mac could not delete the Cloudflare sign-in."
-    case tunnel = "This Mac could not save the tunnel."
-    case deviceLeft = "This Mac could not remove the device."
+    case protection = "This Mac couldn’t save the protection."
+    case signInLeft = "This Mac couldn’t delete the Cloudflare sign-in."
+    case tunnel = "This Mac couldn’t save the tunnel."
+    case deviceLeft = "This Mac couldn’t remove the device."
 
     var message: String {
         rawValue + " Restart this Mac and sign in, then try again."
@@ -37,7 +37,7 @@ struct HostErrorNotice: Equatable, Sendable {
 
     static let keyIsMissing = HostErrorNotice(
         area: .hosting,
-        message: "The Keychain of this Mac does not have the key of Vetro now. Restart this Mac and sign in. "
+        message: "The Keychain of this Mac doesn’t have the key of Vetro now. Restart this Mac and sign in. "
             + "If this text stays, click Start Again. Each device must then pair again."
     )
 
@@ -55,19 +55,19 @@ struct HostErrorNotice: Equatable, Sendable {
         }
         return HostErrorNotice(
             area: .hosting,
-            message: "Vetro could not start sharing. Wait 10 seconds, and Vetro tries again.",
+            message: "Vetro couldn’t start sharing. Wait 10 seconds, and Vetro tries again.",
             cause: cause
         )
     }
 
     static let careLogFailure = HostErrorNotice(
         area: .session,
-        message: "Vetro could not write its log of removed files. Free some disk space on this Mac."
+        message: "Vetro couldn’t write its log of removed files. Free some disk space on this Mac."
     )
 
     static let pointerChangeRefused = HostErrorNotice(
         area: .session,
-        message: "This Mac could not change the pointer in the picture. Choose a display on the phone."
+        message: "This Mac couldn’t change the pointer in the picture. Choose a display on the phone."
     )
 
     static func cloudflareStop(hadTypedToken: Bool, status: Int32) -> HostErrorNotice {
@@ -94,7 +94,7 @@ struct HostErrorNotice: Equatable, Sendable {
         default:
             HostErrorNotice(
                 area: .tunnel,
-                message: "Cloudflare did not start. Check the network, then try again.",
+                message: "Cloudflare didn’t start. Check the network, then try again.",
                 cause: cause
             )
         }

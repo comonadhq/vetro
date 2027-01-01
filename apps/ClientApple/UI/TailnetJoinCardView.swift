@@ -74,7 +74,7 @@ struct TailnetActionScope<Content: View>: View {
                     }
                 )
             ) {
-                TailnetSignInSheetView(store: store, hasStarted: isRenewing)
+                TailnetSignInSheetView(store: store, mac: retryHost, isRenewing: isRenewing)
             }
             .confirmationDialog(
                 confirmation?.title ?? LocalizedStringResource(""),
@@ -119,7 +119,7 @@ struct TailnetActionScope<Content: View>: View {
 
     private func showSignIn(renewing: Bool) {
         if let onOpenSignIn {
-            onOpenSignIn(renewing ? .renew : .signIn)
+            onOpenSignIn(renewing ? .renew : .signIn(mac: retryHost?.publicKeyHex))
             return
         }
         isRenewing = renewing
@@ -165,7 +165,7 @@ struct TailnetJoinCardContent: View {
             KitRow(
                 glyph: glyph,
                 title: card.title,
-                subtitle: card.line
+                verbatimSubtitle: String(localized: card.line)
             ) {
                 trailingIndicator
             }

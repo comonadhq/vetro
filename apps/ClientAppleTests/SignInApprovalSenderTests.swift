@@ -5,6 +5,13 @@ import Testing
 import TransportCore
 @testable import VetroClient
 
+private let studioKey = String(repeating: "a", count: 64)
+
+struct SheetCase: Sendable {
+    let chosenKey: String?
+    let asksByItself: Bool
+}
+
 @Suite("Sign-in approval sender")
 @MainActor
 struct SignInApprovalSenderTests {
@@ -49,6 +56,46 @@ struct SignInApprovalSenderTests {
         #expect(await transport.sentControlMessages == [.clientSignInRequest(url: signInText)])
     }
 
+    @Test(
+        "Only the Mac that the person chose gets the sign-in page by itself [control:tailnet-sheet-asks]",
+        arguments: [
+            SheetCase(chosenKey: studioKey, asksByItself: true),
+            SheetCase(chosenKey: String(repeating: "b", count: 64), asksByItself: false),
+            SheetCase(chosenKey: nil, asksByItself: false)
+        ]
+    )
+    func onlyTheChosenMacIsAsked(row: SheetCase) async throws {
+        let transport = ScriptedDisplayFocusTransport()
+        let store = try makeSignInStore(transport: transport)
+        let mac = row.chosenKey.map { SessionPhone.mac("Chosen Mac", key: $0) }
+        var end: ContinuousClock.Instant?
+        let words = try await recognizeRenderedLines(
+            in: TailnetSignInSheetView(store: store, mac: mac),
+            style: .light
+        ) {
+            let limit = end ?? .now + .milliseconds(800)
+            end = limit
+            return limit < .now
+        }.map(\.text).joined(separator: " ")
+
+        #expect(await transport.sentControlMessages
+            == (row.asksByItself ? [.clientSignInRequest(url: signInText)] : []))
+        #expect(words.contains("Now click Open Sign-In Page on Studio Mac") == row.asksByItself, "\(words)")
+        #expect(words.contains("Approve on Studio Mac") == !row.asksByItself, "\(words)")
+        #expect(words.contains("Sign In Here"), "\(words)")
+    }
+
+    @Test("A request for one Mac never goes to the next Mac")
+    func requestStaysWithItsMac() async throws {
+        let transport = ScriptedDisplayFocusTransport()
+        let store = try makeSignInStore(transport: transport)
+        let offer = try #require(store.signInApprovalOffer)
+        store.activeConnectedHostPublicKeyHex = String(repeating: "b", count: 64)
+
+        #expect(await store.sendSignInApproval(offer) == false)
+        #expect(await transport.sentControlMessages.isEmpty)
+    }
+
     @Test("A tap after the Session changes sends nothing")
     func tapAfterTheSessionChangesSendsNothing() async throws {
         let transport = ScriptedDisplayFocusTransport()
@@ -79,6 +126,7 @@ struct SignInApprovalSenderTests {
         for row in rows {
             let offer = SignInApprovalOffer.current(
                 connection: row.connection,
+                hostPublicKeyHex: studioKey,
                 route: row.route,
                 sessionToken: UUID(),
                 node: row.node
@@ -119,7 +167,7 @@ struct SignInApprovalSenderTests {
     func keyboardCaptureWaitsForTheRootSignInSheetThroughAReconnect() async throws {
         let store = try makeSignInStore(transport: ScriptedDisplayFocusTransport())
         await store.setWorkspaceFocused(true)
-        store.tailnetSignInSheet = .signIn
+        store.tailnetSignInSheet = .signIn(mac: nil)
         await store.setModalPresented(true)
         let isPausedWithSheet = store.keyboardForwarder.isForwardingPaused
 
@@ -132,7 +180,7 @@ struct SignInApprovalSenderTests {
         await store.setModalPresented(false)
 
         #expect(isPausedWithSheet)
-        #expect(sheetAfterReconnect == .signIn)
+        #expect(sheetAfterReconnect == .signIn(mac: nil))
         #expect(isPausedAfterReconnect)
         #expect(store.keyboardForwarder.isForwardingPaused == false)
     }
@@ -152,6 +200,7 @@ struct SignInApprovalSenderTests {
         store.activeTransport = transport
         store.connectionState = connected
         store.activeTransportRoute = lanRoute
+        store.activeConnectedHostPublicKeyHex = studioKey
         store.tailnetNodeState = try .awaitingLogin(#require(URL(string: signInText)), reason: .notSignedIn)
         return store
     }

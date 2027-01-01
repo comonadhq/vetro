@@ -9,9 +9,7 @@ import TransportCore
 import UIKit
 @testable import VetroClient
 
-private let unreached = """
-This device did not reach the Mac. Use the same Wi-Fi network, and allow Local Network for Vetro in the Settings app.
-"""
+private let unreached = "This device did not reach the Mac. Join the Wi-Fi network of the Mac, then try again."
 
 private let internalNames = [
     "noise", "base64url", "x25519", "lan", "quic", "handshake", "keychain", "host", "tailnet"
@@ -64,7 +62,8 @@ struct FirstRunPairingTests {
     @Test("The other setup texts are plain in each language [control:client-setup-plain-texts]")
     func setupTextsUsePlainWords() throws {
         for error in [
-            ClientPairingError.cameraPermissionDenied, .invalidQRCode("no endpoints in payload"), .expiredPayload,
+            ClientPairingError.cameraFailed, .localNetworkOff, .invalidQRCode("no endpoints in payload"),
+            .expiredPayload,
             .persistenceFailed("errSecInteractionNotAllowed"), .tailnetPeerDenied, .busyWithAnotherConnection
         ] {
             #expect(!String(localized: error.userMessage).contains("errSec"))
@@ -75,7 +74,13 @@ struct FirstRunPairingTests {
 
     @Test(
         "Each language names a control of the Mac app as the Mac shows it [control:client-mac-button-name]",
-        arguments: [("Pair Device", 7), ("Unlock With iPhone", 3), ("Mac Key", 2), ("One-Time Key", 4)]
+        arguments: [
+            ("Pair Device", 6), ("Unlock With iPhone", 5), ("Mac Key", 2), ("One-Time Key", 4), (
+                "Copy Pairing Link",
+                2
+            ),
+            ("Open Sign-In Page", 2)
+        ]
     )
     func eachLanguageNamesTheControlOfTheMac(name: String, count: Int) throws {
         let entries = try Self.loadTexts().strings.filter {
@@ -88,18 +93,6 @@ struct FirstRunPairingTests {
                 #expect(text.contains(name), "\(language): \(text)")
             }
         }
-    }
-
-    @Test("The Mac app has one name for the unlock from the iPhone [control:mac-unlock-one-name]")
-    func macHasOneNameForTheUnlock() throws {
-        let folder = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "HostMac")
-        let files = try #require(FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil))
-            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
-        let texts = try files.map { try String(contentsOf: $0, encoding: .utf8) }.joined()
-        #expect(texts.contains("title: \"Unlock With iPhone\""))
-        #expect(!texts.contains("Remote unlock"))
-        #expect(!texts.contains("Remote Lock Screen"))
     }
 
     @Test("The phone shows a code only on a route that asks [control:client-code-only-when-asked]", arguments: [
@@ -205,6 +198,11 @@ struct FirstRunPairingTests {
         attempt.scanned("https://example.com", in: store) { _ in }
         try await waitForClientCondition { !attempt.isRunning }
         #expect(attempt.errorMessage == ClientPairingError.invalidQRCode("").userMessage)
+
+        attempt.scanned("https://vetro.comonad.co.uk", in: store) { _ in }
+        try await waitForClientCondition { !attempt.isRunning }
+        #expect(attempt.errorMessage?.key == "This code opens the page of Vetro. On your Mac, click Back to the Code.")
+        #expect(attempt.scan == .looking)
 
         attempt.scanned("https://example.com", in: store) { _ in }
         #expect(!attempt.isRunning)
@@ -408,4 +406,18 @@ actor CodeWatchingTransport: ClientTransportSession {
     }
 
     func close() async {}
+}
+
+extension FirstRunPairingTests {
+    @Test("The Mac app has one name for the unlock from the iPhone [control:mac-unlock-one-name]")
+    func macHasOneNameForTheUnlock() throws {
+        let folder = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "HostMac")
+        let files = try #require(FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        let texts = try files.map { try String(contentsOf: $0, encoding: .utf8) }.joined()
+        #expect(texts.contains("title: \"Unlock With iPhone\""))
+        #expect(!texts.contains("Remote unlock"))
+        #expect(!texts.contains("Remote Lock Screen"))
+    }
 }

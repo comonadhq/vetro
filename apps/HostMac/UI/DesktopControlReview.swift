@@ -13,53 +13,28 @@ struct DesktopControlReview: View {
     @Binding var hovering: Bool
 
     var body: some View {
-        DesktopStepCard(symbol: control.symbol, title: control.name, detail: desktop.details(control))
-        if let label = desktop.request?.label {
-            Label { Text(verbatim: label.value.text) } icon: { Image(systemName: "rectangle.split.3x1") }
-        }
-        switch action {
-        case .press: Text("Press this control in \(desktop.appName ?? "the front app")?")
-        case .turnOn: Text("Turn this switch on?")
-        case .turnOff: Text("Turn this switch off?")
-        case let .type(text):
-            Text("Add exactly this text? Vetro does not press Return.")
-            DesktopExactText(desktop: desktop, text: text)
-        }
-        if let retry = desktop.retrying {
-            Text("If the list changes, look again for “\(retry)”.").foregroundStyle(palette.textSecondary.color)
-        }
-        if control.isInWebPage {
-            Text("This control belongs to a web page.").foregroundStyle(palette.textSecondary.color)
-        }
-        HStack {
-            DesktopApproveButton(
-                title: "Approve Step",
-                mac: mac,
-                desktop: desktop,
-                work: $work,
-                action: desktop.approve
-            )
-            .accessibilityIdentifier("desktopAsk.approve")
-            .onHover { hovering = $0 }
-            .onDisappear { hovering = false }
-            if !mac.ask.services.link.isPending {
-                Button("Edit") { desktop.revise(on: mac) }
-                    .buttonStyle(.kit())
-                    .accessibilityIdentifier("desktopAsk.revise")
+        DesktopReviewCard(
+            mac: mac,
+            desktop: desktop,
+            step: .init(
+                symbol: control.symbol,
+                title: desktop.stepTitle(action, on: control),
+                detail: control.isInWebPage ? "Part of a web page" : ""
+            ),
+            work: $work,
+            hovering: $hovering,
+            action: desktop.approve
+        ) {
+            if let label = desktop.request?.label {
+                Label { Text(verbatim: label.value.text) } icon: { Image(systemName: "rectangle.split.3x1") }
             }
-        }
-        if !desktop.remaining.isEmpty {
-            Divider()
-            Text("Up next")
-                .font(.callout.weight(.semibold))
-                .foregroundStyle(palette.textPrimary.color)
-                .accessibilityAddTraits(.isHeader)
-            ForEach(Array(desktop.remaining.enumerated()), id: \.offset) { offset, next in
-                Label {
-                    Text(verbatim: desktop.title(of: next)).lineLimit(2)
-                } icon: {
-                    Image(systemName: "\(desktop.number + offset + 1).circle")
-                }
+            if case let .type(text) = action {
+                DesktopExactText(desktop: desktop, text: text)
+                Text("Vetro adds exactly this text and doesn’t press Return.")
+                    .font(.callout).foregroundStyle(palette.textSecondary.color)
+            }
+            if let retry = desktop.retrying {
+                Text("If the list changes, look again for “\(retry)”.").foregroundStyle(palette.textSecondary.color)
             }
         }
     }
@@ -68,6 +43,7 @@ struct DesktopControlReview: View {
 struct DesktopExactText: View {
     let desktop: DesktopAsk
     let text: String
+    @FocusState private var isEditing: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -78,8 +54,11 @@ struct DesktopExactText: View {
             )
             .textFieldStyle(.plain).font(.title3).lineLimit(1 ... 6)
             .padding(12)
-            .background(palette.card.color, in: .rect(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(KitTone.copper.color.opacity(0.55)))
+            .background(palette.card.color, in: .rect(cornerRadius: KitRadius.inner))
+            .overlay(RoundedRectangle(cornerRadius: KitRadius.inner).strokeBorder(KitTone.copper.color.opacity(0.55)))
+            .focused($isEditing)
+            .onChange(of: isEditing) { desktop.isEditingText = isEditing }
+            .onDisappear { desktop.isEditingText = false }
             .accessibilityIdentifier("desktopAsk.exactText")
             HStack(spacing: 10) {
                 Text("\(text.count) characters").monospacedDigit()

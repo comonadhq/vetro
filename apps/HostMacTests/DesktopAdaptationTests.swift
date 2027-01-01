@@ -443,10 +443,11 @@ extension DesktopAskTests {
             Issue.record("Expected a choice")
             return
         }
-        #expect(ask.voiceEdge(hoveringApproval: true) == .listening)
+        #expect(ask.voiceEdge(hoveringApproval: true) == .unlit)
         let backend = FakeDictationBackend()
         ask.listenForCommands(on: mac, using: backend)
         try await waitUntil { ask.commands.phase == .listening }
+        #expect(ask.voiceEdge(hoveringApproval: true) == .listening)
         let session = try #require(backend.latestSession)
         session.emit(.volatile("Choose one"))
         session.emit(.finalized("Approve 1"))

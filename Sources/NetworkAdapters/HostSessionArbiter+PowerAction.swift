@@ -26,9 +26,12 @@ public struct ShortPowerActionRequest: Sendable {
     }
 }
 
-private struct ShortRequestContext {
+struct ShortExchange {
     let mode: ShortRequestMode
     let route: PeerRouteContext
+    let remoteKey: NoisePublicKey
+    let revocationGeneration: UInt64
+    var transport: TransportSession
 }
 
 extension HostSessionWireChannel {
@@ -86,15 +89,42 @@ extension HostSessionArbiter {
         guard localProtocolFeatures.contains(.shortNoisePowerAction) else {
             throw .invalidHandshakeHeader
         }
-        try await answerShortRequest(.power, noiseMessage1: noiseMessage1, routeContext: routeContext, on: channel)
+        try await answerShortRequest(
+            .power,
+            places: maxConcurrentPowerActions,
+            noiseMessage1: noiseMessage1,
+            routeContext: routeContext,
+            on: channel
+        )
     }
 
     func answerShortRequest(
         _ mode: ShortRequestMode,
+        places: Int,
         noiseMessage1: Data,
         routeContext: PeerRouteContext,
         on channel: any HostSessionWireChannel
     ) async throws(NetworkAdapterError) {
+        var exchange = try await openShortExchange(
+            mode,
+            noiseMessage1: noiseMessage1,
+            routeContext: routeContext,
+            on: channel
+        )
+        do throws(NetworkAdapterError) {
+            try await completeShortExchange(&exchange, places: places, on: channel)
+        } catch {
+            await channel.close()
+            throw error
+        }
+    }
+
+    func openShortExchange(
+        _ mode: ShortRequestMode,
+        noiseMessage1: Data,
+        routeContext: PeerRouteContext,
+        on channel: any HostSessionWireChannel
+    ) async throws(NetworkAdapterError) -> ShortExchange {
         guard noiseMessage1.count <= mode.maxNoiseMessage1Bytes else {
             throw .messageTooLarge(maxBytes: mode.maxNoiseMessage1Bytes, actual: noiseMessage1.count)
         }
@@ -105,46 +135,48 @@ extension HostSessionArbiter {
             deriveMediaSubsession: false
         )
         let remoteKey = responderResult.transport.remoteStaticPublicKey
-        let context = ShortRequestContext(mode: mode, route: routeContext)
-        let expectedRevocationGeneration = revocationGenerations[remoteKey] ?? 0
-        try await verifyPowerActionPeerPreConfirm(
-            responder: responderResult,
+        var exchange = ShortExchange(
+            mode: mode,
+            route: routeContext,
             remoteKey: remoteKey,
-            expectedRevocationGeneration: expectedRevocationGeneration,
-            context: context,
-            on: channel
+            revocationGeneration: revocationGenerations[remoteKey] ?? 0,
+            transport: responderResult.transport
         )
+        try await verifyShortPeerPreConfirm(exchange, responder: responderResult, on: channel)
 
         let message2Bytes = try HandshakeServerResponse.accepted(noiseMessage2: responderResult.message2).encode()
         try await sendHandshake(message2Bytes, on: channel)
-
-        var transport = responderResult.transport
         do throws(NetworkAdapterError) {
-            try await completeShortExchange(
-                transport: &transport,
+            let confirmationBytes = try await readBoundedHandshakeConfirmation(from: channel)
+            try verifyClientHandshakeConfirmationBytes(
+                confirmationBytes,
+                expectedTag: mode.clientTag,
+                transport: &exchange.transport
+            )
+            try await verifyPeerPostConfirm(
+                transport: &exchange.transport,
                 remoteKey: remoteKey,
-                expectedRevocationGeneration: expectedRevocationGeneration,
-                context: context,
+                expectedRevocationGeneration: exchange.revocationGeneration,
+                routeContext: routeContext,
                 on: channel
             )
         } catch {
             await channel.close()
             throw error
         }
+        return exchange
     }
 
-    private func verifyPowerActionPeerPreConfirm(
+    private func verifyShortPeerPreConfirm(
+        _ exchange: ShortExchange,
         responder: ResponderHandshakeOutput,
-        remoteKey: NoisePublicKey,
-        expectedRevocationGeneration: UInt64,
-        context: ShortRequestContext,
         on channel: any HostSessionWireChannel
     ) async throws(NetworkAdapterError) {
         do throws(NetworkAdapterError) {
             try await verifyPowerActionAuthorization(
-                remoteKey: remoteKey,
-                expectedRevocationGeneration: expectedRevocationGeneration,
-                routeContext: context.route,
+                remoteKey: exchange.remoteKey,
+                expectedRevocationGeneration: exchange.revocationGeneration,
+                routeContext: exchange.route,
                 responderTransport: responder.transport
             )
         } catch {
@@ -152,7 +184,7 @@ extension HostSessionArbiter {
                 await sendAuthenticatedPreConfirmRejection(
                     error.rejectionCode,
                     responder: responder,
-                    expectedClientTag: context.mode.clientTag,
+                    expectedClientTag: exchange.mode.clientTag,
                     on: channel
                 )
             }
@@ -161,73 +193,43 @@ extension HostSessionArbiter {
     }
 
     private func completeShortExchange(
-        transport: inout TransportSession,
-        remoteKey: NoisePublicKey,
-        expectedRevocationGeneration: UInt64,
-        context: ShortRequestContext,
+        _ exchange: inout ShortExchange,
+        places: Int,
         on channel: any HostSessionWireChannel
     ) async throws(NetworkAdapterError) {
-        let confirmationBytes = try await readBoundedHandshakeConfirmation(from: channel)
-        try verifyClientHandshakeConfirmationBytes(
-            confirmationBytes,
-            expectedTag: context.mode.clientTag,
-            transport: &transport
-        )
-        try await verifyPeerPostConfirm(
-            transport: &transport,
-            remoteKey: remoteKey,
-            expectedRevocationGeneration: expectedRevocationGeneration,
-            routeContext: context.route,
-            on: channel
-        )
-        try await takePlace(for: context.mode, transport: &transport, on: channel)
-        defer { openShortRequests[context.mode, default: 0] -= 1 }
-
-        let readyBytes = try encodeServerHandshakeReady(
-            tag: context.mode.readyTag,
-            transport: &transport
-        )
-        try await sendHandshake(readyBytes, on: channel)
-
-        let request = try await readShortRequest(context.mode, from: channel, transport: &transport)
-        try await verifyPowerActionAuthorization(
-            remoteKey: remoteKey,
-            expectedRevocationGeneration: expectedRevocationGeneration,
-            routeContext: context.route,
-            responderTransport: transport
-        )
-        let reply = await makeReply(
-            to: request,
-            remoteKey: remoteKey,
-            expectedRevocationGeneration: expectedRevocationGeneration,
-            routeContext: context.route
-        )
-        if context.mode == .status {
-            try await verifyPowerActionAuthorization(
-                remoteKey: remoteKey,
-                expectedRevocationGeneration: expectedRevocationGeneration,
-                routeContext: context.route,
-                responderTransport: transport
-            )
-        }
-        let replyCiphertext = try encodeShortReply(reply, transport: &transport)
-        await channel.closeWithFinalFrame(replyCiphertext)
-    }
-
-    private func takePlace(
-        for mode: ShortRequestMode,
-        transport: inout TransportSession,
-        on channel: any HostSessionWireChannel
-    ) async throws(NetworkAdapterError) {
-        let places = switch mode {
-        case .power: maxConcurrentPowerActions
-        case .status: Self.maxConcurrentStatusRequests
-        }
+        let mode = exchange.mode
         guard openShortRequests[mode, default: 0] < places else {
-            await sendAuthenticatedFinalRejection(.hostBusy, transport: &transport, on: channel)
+            await sendAuthenticatedFinalRejection(.hostBusy, transport: &exchange.transport, on: channel)
             throw .hostBusy
         }
         openShortRequests[mode, default: 0] += 1
+        defer { openShortRequests[mode, default: 0] -= 1 }
+
+        let readyBytes = try encodeServerHandshakeReady(tag: mode.readyTag, transport: &exchange.transport)
+        try await sendHandshake(readyBytes, on: channel)
+
+        let request = try await readShortRequest(mode, from: channel, transport: &exchange.transport)
+        try await verifyStillAuthorized(exchange)
+        let reply = await makeReply(
+            to: request,
+            remoteKey: exchange.remoteKey,
+            expectedRevocationGeneration: exchange.revocationGeneration,
+            routeContext: exchange.route
+        )
+        if mode == .status {
+            try await verifyStillAuthorized(exchange)
+        }
+        let replyCiphertext = try encodeShortReply(reply, transport: &exchange.transport)
+        await channel.closeWithFinalFrame(replyCiphertext)
+    }
+
+    private func verifyStillAuthorized(_ exchange: ShortExchange) async throws(NetworkAdapterError) {
+        try await verifyPowerActionAuthorization(
+            remoteKey: exchange.remoteKey,
+            expectedRevocationGeneration: exchange.revocationGeneration,
+            routeContext: exchange.route,
+            responderTransport: exchange.transport
+        )
     }
 
     private func makeReply(
@@ -324,7 +326,7 @@ extension HostSessionArbiter {
         return accepted ? .accepted : .rejected
     }
 
-    private func ensurePeerStillAllowed(
+    func ensurePeerStillAllowed(
         _ remoteKey: NoisePublicKey,
         since revocationGeneration: UInt64,
         routeContext: PeerRouteContext

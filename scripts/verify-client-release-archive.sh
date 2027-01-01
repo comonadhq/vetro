@@ -164,6 +164,7 @@ if check_legal_links == "1":
     required_legal_markers = (
         "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/",
         "https://vetro.comonad.co.uk/privacy",
+        "https://vetro.comonad.co.uk/support",
         "legal.termsOfUse",
         "legal.privacyPolicy",
         "upgrade.plansSection",
@@ -171,6 +172,8 @@ if check_legal_links == "1":
     for marker in required_legal_markers:
         if marker not in strings_out:
             sys.exit(f"missing required Release legal link marker: {marker}")
+    if "lobby.trySampleMac" not in strings_out:
+        sys.exit("missing the sample Mac of the first screen in the Release binary")
 
     isolation_corpus = "\n".join((strings_out, binary_all_symbols, dsym_strings, dsym_symbols))
     binary_and_symbol_corpus = "\n".join((strings_out, binary_all_symbols, dsym_symbols))
@@ -178,10 +181,7 @@ if check_legal_links == "1":
 
     forbidden_debug_markers = (
         "vetro.uiTest.lastOpenedURL",
-        "--vetro-ui-test-capture-urls",
-        "--vetro-ui-test-privacy-snapshot",
-        "--vetro-ui-test-lock-disabled",
-        "--vetro-ui-test-cold-launch-locked",
+        "--vetro-ui-test-",
         "ui-test-screen",
     )
     for marker in forbidden_debug_markers:
@@ -220,6 +220,19 @@ if check_legal_links == "1":
     for marker in forbidden_self_build_markers:
         if marker in binary_and_symbol_corpus:
             isolation_errors.append(f"archived Release artifact embeds forbidden self-build token: {marker}")
+
+    left_out_markers = (
+        "MicrophonePageView",
+        "LentMicrophone",
+        "LongEar",
+        "MicrophoneBannerView",
+    )
+    for marker in left_out_markers:
+        if marker in binary_and_symbol_corpus:
+            isolation_errors.append(f"archived Release artifact embeds a part that is not ready: {marker}")
+    for folder, _, names in os.walk(app_dir):
+        if any(os.path.splitext(name)[0] == "WordLine" for name in names):
+            isolation_errors.append(f"archived Release artifact embeds the texts of a part that is not ready: {folder}")
 
     if isolation_errors:
         sys.exit("\n".join(isolation_errors))
@@ -593,7 +606,6 @@ for name, expected_discoverable, expected_mode, expected_auth in (
     ("LaunchVetroControlIntent", False, 2, 1),
     ("LockHostIntent", True, 1, 1),
     ("SleepHostIntent", True, 1, 1),
-    ("WakeHostIntent", True, 1, 1),
     ("RunHostPowerControlIntent", False, 2, 1),
 ):
     action = app_actions.get(name)
@@ -608,6 +620,9 @@ for name, expected_discoverable, expected_mode, expected_auth in (
         sys.exit(f"VetroClient App Intent {name} must require authentication, got: {action.get('authenticationPolicy')}")
     if action.get("isDiscoverable") is not expected_discoverable:
         sys.exit(f"VetroClient App Intent {name} unexpected isDiscoverable: {action.get('isDiscoverable')}")
+
+if "WakeHostIntent" in app_actions:
+    sys.exit("VetroClient must not offer Wake Computer without the multicast entitlement: WakeHostIntent")
 
 for name, expected_auth in (
     ("LaunchVetroControlIntent", 1),
@@ -864,9 +879,6 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
             "SleepHostIntent": {
                 "Sleep ${host} in ${applicationName}",
             },
-            "WakeHostIntent": {
-                "Wake ${host} in ${applicationName}",
-            },
         }
         for expected_action, expected_phrases in sorted(expected_auto_shortcuts.items()):
             if expected_action not in observed_shortcuts:
@@ -1038,7 +1050,6 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
                 ("ConnectToGroupIntent", 2),
                 ("LockHostIntent", 1),
                 ("SleepHostIntent", 1),
-                ("WakeHostIntent", 1),
             ):
                 matched_locales: dict[str, list[str]] = {}
                 for intent_name, locale_map in ssu_intents.items():
@@ -1080,7 +1091,6 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
                 "ConnectToGroupIntent",
                 "LockHostIntent",
                 "SleepHostIntent",
-                "WakeHostIntent",
             ):
                 if not any(s == required_intent or s.startswith(f"{required_intent}_") for s in fb_strings):
                     errors.append(
@@ -1359,6 +1369,7 @@ OBJC
     local extra_marker=$1
     local extra_symbol=${2:-}
     local strip_binary=${3:-0}
+    local sample_marker=${4:-lobby.trySampleMac}
     local probe_src="$TMP_ROOT/release_probe.m"
     local probe_obj="$TMP_ROOT/release_probe.o"
     cat > "$probe_src" <<OBJC
@@ -1372,8 +1383,10 @@ ${extra_symbol}
 static const char *const kMarkers[] = {
     "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/",
     "https://vetro.comonad.co.uk/privacy",
+    "https://vetro.comonad.co.uk/support",
     "legal.termsOfUse",
     "legal.privacyPolicy",
+    "${sample_marker}",
     "upgrade.plansSection"${extra_marker}
 };
 int main(void) {
@@ -1398,6 +1411,28 @@ OBJC
 
   build_synthetic_release_probe "" "" 1
   audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 "$synthetic_dsym"
+
+  build_synthetic_release_probe "" "" 1 "no sample here"
+  local missing_sample_err=""
+  if missing_sample_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 "$synthetic_dsym" 2>&1); then
+    echo "Expected missing sample Mac negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$missing_sample_err" != *"missing the sample Mac"* ]]; then
+    echo "Expected missing sample Mac error, got: $missing_sample_err" >&2
+    exit 1
+  fi
+
+  build_synthetic_release_probe ', "--vetro-ui-test-black-picture"' "" 0
+  local picture_leak_err=""
+  if picture_leak_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 "$synthetic_dsym" 2>&1); then
+    echo "Expected leaked test picture negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$picture_leak_err" != *"forbidden DEBUG test marker"* ]]; then
+    echo "Expected forbidden DEBUG test marker error, got: $picture_leak_err" >&2
+    exit 1
+  fi
 
   build_synthetic_release_probe ', "vetro.uiTest.lastOpenedURL"' "" 0
   local debug_leak_err=""
@@ -1442,6 +1477,33 @@ OBJC
     echo "Expected forbidden self-build token error, got: $self_build_leak_err" >&2
     exit 1
   fi
+
+  local part=""
+  local part_leak_err=""
+  for part in MicrophonePageView LentMicrophone LongEar MicrophoneBannerView; do
+    build_synthetic_release_probe "" "static __attribute__((used, noinline)) int ${part}(void) { return 5; }" 1
+    if part_leak_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 "$synthetic_dsym" 2>&1); then
+      echo "Expected leaked part ${part} negative control to fail" >&2
+      exit 1
+    fi
+    if [[ "$part_leak_err" != *"embeds a part that is not ready: ${part}"* ]]; then
+      echo "Expected an unfinished part error for ${part}, got: $part_leak_err" >&2
+      exit 1
+    fi
+  done
+  build_synthetic_release_probe "" "" 1
+  mkdir -p "$synthetic_app/de.lproj"
+  touch "$synthetic_app/de.lproj/WordLine.strings"
+  if part_leak_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 "$synthetic_dsym" 2>&1); then
+    echo "Expected leaked part texts negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$part_leak_err" != *"texts of a part that is not ready"* ]]; then
+    echo "Expected an unfinished part text error, got: $part_leak_err" >&2
+    exit 1
+  fi
+  rm "$synthetic_app/de.lproj/WordLine.strings"
+  rmdir "$synthetic_app/de.lproj"
 
   # Widget extension negative controls
   local synthetic_widget="$TMP_ROOT/synthetic.appex"
@@ -1685,19 +1747,6 @@ app_doc = {
             },
             "parameters": [{"name": "host", "title": {"key": "Computer", "alternatives": []}}],
         },
-        "WakeHostIntent": {
-            "identifier": "WakeHostIntent",
-            "fullyQualifiedTypeName": "VetroClient.WakeHostIntent",
-            "supportedModes": 1,
-            "authenticationPolicy": 1,
-            "isDiscoverable": True,
-            "title": {"key": "Wake Computer", "alternatives": []},
-            "descriptionMetadata": {
-                "descriptionText": {"key": "Wakes a computer on your network.", "alternatives": []},
-                "searchKeywords": [],
-            },
-            "parameters": [{"name": "host", "title": {"key": "Computer", "alternatives": []}}],
-        },
         "RunHostPowerControlIntent": {
             "identifier": "RunHostPowerControlIntent",
             "fullyQualifiedTypeName": "VetroClient.RunHostPowerControlIntent",
@@ -1744,13 +1793,6 @@ app_doc = {
             "shortTitle": {"key": "Sleep Computer", "alternatives": []},
             "phraseTemplates": [
                 {"key": "Sleep ${host} in ${applicationName}", "alternatives": []},
-            ],
-        },
-        {
-            "actionIdentifier": "WakeHostIntent",
-            "shortTitle": {"key": "Wake Computer", "alternatives": []},
-            "phraseTemplates": [
-                {"key": "Wake ${host} in ${applicationName}", "alternatives": []},
             ],
         },
     ],
@@ -1881,14 +1923,12 @@ base_loc = {
     "Power Action": "Power Action",
     "Sleep": "Sleep",
     "Sleep Computer": "Sleep Computer",
-    "Wake Computer": "Wake Computer",
     "Opens Vetro with the screen of a computer.": "Opens Vetro with the screen of a computer.",
     "Locks a computer and does not open Vetro.": "Locks a computer and does not open Vetro.",
     "Opens Vetro, then locks a computer or puts it to sleep.": "Opens Vetro, then locks a computer or puts it to sleep.",
     "Opens Vetro with the screen of a computer.": "Opens Vetro with the screen of a computer.",
     "Opens the computers of a group in Vetro.": "Opens the computers of a group in Vetro.",
     "Puts a computer to sleep and does not open Vetro.": "Puts a computer to sleep and does not open Vetro.",
-    "Wakes a computer on your network.": "Wakes a computer on your network.",
     "Paired Computer": "Paired Computer",
     "Choose the computer that this widget opens.": "Choose the computer that this widget opens.",
     "Choose a paired computer, then Lock or Sleep.": "Choose a paired computer, then Lock or Sleep.",
@@ -1902,7 +1942,6 @@ base_shortcuts = {
     "Open ${group} with ${applicationName}": "Open ${group} with ${applicationName}",
     "Lock ${host} in ${applicationName}": "Lock ${host} in ${applicationName}",
     "Sleep ${host} in ${applicationName}": "Sleep ${host} in ${applicationName}",
-    "Wake ${host} in ${applicationName}": "Wake ${host} in ${applicationName}",
 }
 for lang in langs:
     app_lproj = os.path.join(meta_app, f"{lang}.lproj")
@@ -1928,7 +1967,6 @@ for intent_name, title, entity in (
     ("ConnectToGroupIntent_1", "Connect to Device Group", "WidgetGroupEntity"),
     ("LockHostIntent_2", "Lock Computer", "WidgetHostEntity"),
     ("SleepHostIntent_3", "Sleep Computer", "WidgetHostEntity"),
-    ("WakeHostIntent_4", "Wake Computer", "WidgetHostEntity"),
 ):
     ssu_lines.extend([
         "    - metadata:",
@@ -1986,6 +2024,26 @@ PY
   fi
   if [[ "$open_widget_err" != *"LaunchVetroControlIntent must require authentication"* ]]; then
     echo "Expected missing unlock error, got: $open_widget_err" >&2
+    exit 1
+  fi
+
+  local wake_app="$TMP_ROOT/meta_app_wake"
+  cp -R "$meta_app" "$wake_app"
+  python3 - "$wake_app/Metadata.appintents/extract.actionsdata" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+doc["actions"]["WakeHostIntent"] = {**doc["actions"]["SleepHostIntent"], "identifier": "WakeHostIntent"}
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
+PY
+  local wake_err=""
+  if wake_err=$(audit_app_intents_metadata "$wake_app" "$meta_widget" 2>&1); then
+    echo "Expected Wake Computer negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$wake_err" != *"must not offer Wake Computer without the multicast entitlement"* ]]; then
+    echo "Expected Wake Computer error, got: $wake_err" >&2
     exit 1
   fi
 
@@ -2334,7 +2392,6 @@ for lang in langs:
         "WidgetGroupEntity",
         "LockHostIntent_2",
         "SleepHostIntent_3",
-        "WakeHostIntent_4",
         lang,
         "Open Host with Vetro",
     ]
@@ -2378,7 +2435,7 @@ PY
   cp -R "$itms_nlu_app" "$itms_nlu_mac"
   python3 - "$itms_nlu_mac/ja.lproj/nlu.appintents/nlu.lzfse" <<'PY'
 import struct, subprocess, sys
-items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "LockHostIntent_2", "SleepHostIntent_3", "WakeHostIntent_4", "ja", "ペアリング済みのMacに接続"]
+items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "LockHostIntent_2", "SleepHostIntent_3", "ja", "ペアリング済みのMacに接続"]
 payload = b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
 subprocess.run(
     ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", sys.argv[1]],
@@ -2400,7 +2457,7 @@ PY
   cp -R "$itms_nlu_app" "$itms_nlu_siri"
   python3 - "$itms_nlu_siri/en-GB.lproj/nlu.appintents/nlu.lzfse" <<'PY'
 import struct, subprocess, sys
-items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "LockHostIntent_2", "SleepHostIntent_3", "WakeHostIntent_4", "en-GB", "Open Siri with Vetro"]
+items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "LockHostIntent_2", "SleepHostIntent_3", "en-GB", "Open Siri with Vetro"]
 payload = b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
 subprocess.run(
     ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", sys.argv[1]],
@@ -2422,7 +2479,7 @@ PY
   cp -R "$itms_nlu_app" "$itms_nlu_facetime"
   python3 - "$itms_nlu_facetime/ja.lproj/nlu.appintents/nlu.lzfse" <<'PY'
 import struct, subprocess, sys
-items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "LockHostIntent_2", "SleepHostIntent_3", "WakeHostIntent_4", "ja", "Open FaceTime with Vetro"]
+items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "LockHostIntent_2", "SleepHostIntent_3", "ja", "Open FaceTime with Vetro"]
 payload = b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
 subprocess.run(
     ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", sys.argv[1]],
@@ -2444,7 +2501,7 @@ PY
   cp -R "$itms_nlu_app" "$itms_nlu_nbsp"
   python3 - "$itms_nlu_nbsp/en-GB.lproj/nlu.appintents/nlu.lzfse" <<'PY'
 import struct, subprocess, sys
-items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "LockHostIntent_2", "SleepHostIntent_3", "WakeHostIntent_4", "en-GB", "Open Mac\u00a0via Vetro"]
+items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "LockHostIntent_2", "SleepHostIntent_3", "en-GB", "Open Mac\u00a0via Vetro"]
 payload = b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
 subprocess.run(
     ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", sys.argv[1]],

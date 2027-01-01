@@ -3,12 +3,19 @@ import Foundation
 extension VetroFunction {
     static let ofOneMac = [
         connect, pairing, connectionCheck, cloudflareSignIn, wakeMac, macKind, startOfMac, deviceGroupOfMac, removeMac
-    ]
+    ] + microphoneOfMac
+
+    #if VETRO_WORD_LINE
+        static let microphoneOfMac = [useAsMicrophone]
+    #else
+        static let microphoneOfMac: [VetroFunction] = []
+    #endif
+
     static let settings = [
         remoteAccess, tailscaleAccount, deviceName, deviceGroups, appearance, startOpen, startFinger, startView,
         arrangeKeys, gestures, dictationLanguages, automaticKeyboard, leftHandedControls, keyFeedback,
-        appLock, confirmWindowButtons, macAlerts, vetroPlan, restorePurchases, legalTexts, inputCheck, recordTiming,
-        licenses
+        privacyLevel, appLock, confirmWindowButtons, macAlerts, vetroPlan, restorePurchases, legalTexts,
+        getHelp, inputCheck, recordTiming, licenses
     ]
 
     static let connect = VetroFunction(
@@ -88,10 +95,10 @@ extension VetroFunction {
     static let remoteAccess = VetroFunction(
         id: "remoteAccess",
         place: .settings(.tailscale),
-        title: "Remote Access",
+        title: "Use Tailscale",
         sentence: "Connects to your Macs from anywhere through Tailscale.",
         glyph: KitRowGlyph(systemImage: "antenna.radiowaves.left.and.right", tint: .blue),
-        words: ["Tailscale", "VPN"]
+        words: ["Remote Access"]
     )
     static let tailscaleAccount = VetroFunction(
         id: "tailscaleAccount",
@@ -117,7 +124,7 @@ extension VetroFunction {
     )
     static let appearance = VetroFunction(
         id: "appearance",
-        place: .settings(.general),
+        place: .settings(.appearance),
         title: "Appearance",
         sentence: "Makes Vetro light or dark.",
         glyph: KitRowGlyph(systemImage: "circle.lefthalf.filled", tint: .gray),
@@ -133,7 +140,7 @@ extension VetroFunction {
     )
     static let startFinger = VetroFunction(
         id: "startFinger",
-        place: .settings(.start),
+        place: .settings(.startScreen),
         title: "Pointer or Touch",
         sentence: "Chooses how your finger works when a Mac opens.",
         glyph: KitRowGlyph(systemImage: "hand.point.up.left.fill", tint: .blue),
@@ -141,7 +148,7 @@ extension VetroFunction {
     )
     static let startView = VetroFunction(
         id: "startView",
-        place: .settings(.start),
+        place: .settings(.startScreen),
         title: "View",
         sentence: "Chooses Split View or the full picture when a Mac opens.",
         glyph: KitRowGlyph(systemImage: "rectangle.split.1x2.fill", tint: .blue),
@@ -161,14 +168,14 @@ extension VetroFunction {
         title: "Gestures",
         sentence: "Lists what each finger gesture does.",
         glyph: KitRowGlyph(systemImage: "hand.draw", tint: .blue),
-        words: ["Trackpad", "Scroll"]
+        words: ["Trackpad", "Scroll", "Practice"]
     )
     static let dictationLanguages = VetroFunction(
         id: "dictationLanguages",
         place: .settings(.keyboardTrackpad),
         title: "Dictation Languages",
         sentence: "Choose one or two languages for the microphone key.",
-        glyph: KitRowGlyph(systemImage: "mic", tint: .red),
+        glyph: KitRowGlyph(systemImage: "mic", tint: .blue),
         words: ["Microphone"]
     )
     static let automaticKeyboard = VetroFunction(
@@ -194,30 +201,38 @@ extension VetroFunction {
         glyph: KitRowGlyph(systemImage: "speaker.wave.2.fill", tint: .indigo),
         words: ["Sound", "Haptics"]
     )
+    static let privacyLevel = VetroFunction(
+        id: "privacyLevel",
+        place: .settings(.privacy),
+        title: "Privacy",
+        sentence: "Sets how much Vetro hides and how often it asks for Face ID or Touch ID.",
+        glyph: KitRowGlyph(systemImage: "hand.raised.fill", tint: .green),
+        words: ["Face ID", "Touch ID", "Optic ID", "Security", "Blur"]
+    )
     static let appLock = VetroFunction(
         id: "appLock",
-        place: .settings(.security),
+        place: .settings(.privacy),
         title: "App Lock",
         sentence: "Asks for Face ID or Touch ID when you open Vetro.",
         glyph: KitRowGlyph(systemImage: "lock.fill", tint: .green),
-        words: ["Face ID", "Touch ID", "Optic ID", "Security"],
+        words: ["Face ID", "Touch ID", "Optic ID"],
         need: .biometry
     )
     static let confirmWindowButtons = VetroFunction(
         id: "confirmWindowButtons",
-        place: .settings(.security),
+        place: .settings(.privacy),
         title: "Confirm Window Buttons",
-        sentence: "Use biometrics before pressing a button in a window you follow.",
+        sentence: "Includes the buttons of a window you follow.",
         glyph: KitRowGlyph(systemImage: "checkmark.shield", tint: .green),
         words: ["Follow"],
         need: .biometry
     )
     static let macAlerts = VetroFunction(
         id: "macAlerts",
-        place: .settings(.security),
+        place: .settings(.alerts),
         title: "Alerts From Your Macs",
         sentence: "Tells you when a Mac needs an answer and Vetro is closed.",
-        glyph: KitRowGlyph(systemImage: "bell.badge.fill", tint: .red),
+        glyph: KitRowGlyph(systemImage: "bell.badge.fill", tint: .blue),
         words: ["Notifications"],
         need: .alerts
     )
@@ -245,6 +260,14 @@ extension VetroFunction {
         sentence: "Opens the Terms of Use and the Privacy Policy.",
         glyph: KitRowGlyph(systemImage: "doc.text.fill", tint: .gray),
         words: ["Terms of Use", "Privacy Policy"]
+    )
+    static let getHelp = VetroFunction(
+        id: "getHelp",
+        place: .settings(.help),
+        title: "Get Help",
+        sentence: "Opens the help page of Vetro and says how to write to us.",
+        glyph: KitRowGlyph(systemImage: "questionmark", tint: .blue),
+        words: ["Support", "Contact"]
     )
     static let inputCheck = VetroFunction(
         id: "inputCheck",

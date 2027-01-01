@@ -115,7 +115,8 @@ enum ClientCareCopy {
 
     static func refusalMessage(for reason: CareDenialReason?) -> LocalizedStringResource {
         switch reason {
-        case .permissionDenied: "The Mac refused this. Check the permissions in Vetro on the Mac."
+        case .permissionDenied:
+            "The Mac refused this. On the Mac, open Vetro, Settings, Permissions and allow App Management."
         case .walkTimedOut: "The Mac needed too much time. Try again."
         case .disappeared, .notAppBundle, .outsideAllowlist: "This app is not on the Mac now. Refresh the list."
         default: "The Mac cannot remove this app. Remove it on the Mac."

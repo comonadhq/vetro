@@ -12,7 +12,7 @@ struct PaymentPageLayoutTests {
         let yearly = try height(of: "$24.99 a year", in: lines)
         let once = try height(of: "$49.99 once", in: lines)
         let others = try [
-            "You need the Vetro plan", "free days first", "One payment", "First payment", "Start 3 Free Days"
+            "Your Mac, wherever", "free days first", "One payment", "First payment", "Start 3 Free Days"
         ].map { try height(of: $0, in: lines) }
 
         #expect(others.allSatisfy { $0 < min(yearly, once) }, "\(others) \(yearly) \(once)")

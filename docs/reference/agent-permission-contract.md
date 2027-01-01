@@ -14,6 +14,7 @@ This document gives the rules for a coding agent on the Mac that asks for the pe
 
 - The function is off at first. The setup shows the exact text and the file before it writes. The owner can choose another folder.
 - The editor changes only its own entry, byte for byte. When it takes the entry out, it also takes out a list or an object that is then empty. A file that Vetro made stays as an empty object. It refuses a file that is not plain JSON, and a file with a repeated key.
+- The entry has an empty `args` list. With `args`, Claude Code starts the helper with no shell, so a path with spaces needs no quotes. Quotes would be a part of the path, and the start would fail.
 - The own hook can be in one group with a hook of the person. Vetro then takes out only its own hook, and the group stays.
 - When the usual file is not plain JSON, the page has the button for another folder.
 - The write keeps the mode of the file and follows a link. It stops when the file changed after the preview.
@@ -67,7 +68,7 @@ This document gives the rules for a coding agent on the Mac that asks for the pe
 | AGENT-2 | `agent-request-fields`, `agent-request-rights`, `agent-answer-output` | `Tests/AgentHookTests/AgentHookRequestTests.swift` |
 | AGENT-3 | `agent-link-answer`, `agent-link-closed`, `agent-link-gone`, `agent-link-place`, `agent-link-private`, `agent-link-places`, `agent-link-stop`, `agent-link-taken` | `Tests/AgentHookTests/AgentHookServerTests.swift` |
 | AGENT-4 | `agent-settings-undo`, `agent-settings-empty`, `agent-settings-own-text`, `agent-settings-tools`, `agent-settings-add`, `agent-settings-moved`, `agent-settings-foreign`, `agent-settings-refused` | `Tests/AgentHookTests/AgentHookSettingsTests.swift` |
-| AGENT-4 | `host-agent-change`, `host-agent-replace`, `host-agent-old-problem`, `host-agent-entry-left`, `host-agent-mixed-group`, `host-agent-other-folder`, `host-agent-file`, `host-agent-stale`, `host-agent-restart`, `host-agent-no-folder` | `apps/HostMacTests/HostAgentHookSettingsTests.swift` |
+| AGENT-4 | `host-agent-change`, `host-agent-replace`, `host-agent-old-problem`, `host-agent-entry-left`, `host-agent-mixed-group`, `host-agent-other-folder`, `host-agent-alerts`, `host-agent-file`, `host-agent-stale`, `host-agent-restart`, `host-agent-no-folder` | `apps/HostMacTests/HostAgentHookSettingsTests.swift` |
 | AGENT-5 | `host-agent-allow`, `host-agent-deny`, `host-agent-no-decision`, `host-agent-gone`, `host-agent-off`, `host-agent-quit` | `apps/HostMacTests/HostAgentHookTests.swift` |
 | AGENT-6 | `host-agent-pause` | `apps/HostMacTests/HostAgentHookTests.swift` |
 | AGENT-6 | `host-agent-pause-time` | `apps/HostMacTests/HostAgentHookSettingsTests.swift` |

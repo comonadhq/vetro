@@ -5,8 +5,9 @@ import Synchronization
 import Testing
 @testable import VetroClient
 
-private let pairAgain = "Pair this Mac again to unlock it from this iPhone. "
-    + "This is necessary after a change to Face ID or Touch ID."
+private let otherSet = BiometryRepair.confirmAfterUnlock.text(after: .changed, macName: "")?.key ?? ""
+private let noSavedSet = BiometryRepair.confirmAfterUnlock.text(after: .neverSaved, macName: "")?.key ?? ""
+let faceIDNotReady = "Face ID is not ready on this device. Turn it on in the Settings app."
 
 struct OtherBiometrics: Sendable {
     let paired: Data?
@@ -16,10 +17,10 @@ struct OtherBiometrics: Sendable {
 
 extension ClientBiometricUnlockTests {
     @Test(
-        "Unlock prompt ending while inactive stays visible until backgrounded [control:app-lock-after-prompt]",
+        "A check that ends while Vetro is inactive does not lock it [control:app-lock-after-prompt]",
         arguments: [BiometricUnlockClientOutcome.authenticated, .cancelled]
     )
-    func promptThatEndsInactiveLocksTheApp(outcome: BiometricUnlockClientOutcome) async throws {
+    func promptThatEndsInactiveKeepsVetroOpen(outcome: BiometricUnlockClientOutcome) async throws {
         let lock = FaceIDLockController(
             authPort: CountingPrivacyAuthPort(),
             preferences: InMemoryClientPreferenceBackend()
@@ -43,7 +44,6 @@ extension ClientBiometricUnlockTests {
         await store.awaitPendingMacUnlockTaskForTesting()
 
         #expect(!lock.isLocked)
-        #expect(!lock.isPrivacyBlanked)
         #expect(lock.lockGeneration == generation)
         #expect(store.privacyCoverCoordinator.hasInstalledCover == (outcome != .authenticated))
         #expect(await sentOutcomes(on: transport) == [outcome])
@@ -54,7 +54,6 @@ extension ClientBiometricUnlockTests {
 
         await store.handleScenePhaseChange(.background)
         #expect(lock.isLocked)
-        #expect(lock.isPrivacyBlanked)
         #expect(lock.lockGeneration == generation + 1)
         #expect(store.privacyCoverCoordinator.hasInstalledCover)
         await store.disconnect(reason: "test complete")
@@ -63,14 +62,10 @@ extension ClientBiometricUnlockTests {
     @Test(
         "An iPhone with other biometrics than at the Pairing asks for no unlock [control:unlock-pairing-biometrics]",
         arguments: [
-            OtherBiometrics(paired: pairedBiometrics, current: Data("one more face".utf8), notice: pairAgain),
-            OtherBiometrics(paired: nil, current: pairedBiometrics, notice: pairAgain),
-            OtherBiometrics(paired: nil, current: nil, notice: pairAgain),
-            OtherBiometrics(
-                paired: pairedBiometrics,
-                current: nil,
-                notice: "Face ID is not ready on this device. Turn it on in the Settings app."
-            )
+            OtherBiometrics(paired: pairedBiometrics, current: Data("one more face".utf8), notice: otherSet),
+            OtherBiometrics(paired: nil, current: pairedBiometrics, notice: noSavedSet),
+            OtherBiometrics(paired: nil, current: nil, notice: faceIDNotReady),
+            OtherBiometrics(paired: pairedBiometrics, current: nil, notice: faceIDNotReady)
         ]
     )
     func otherBiometricsAskForNoUnlock(biometrics: OtherBiometrics) async throws {

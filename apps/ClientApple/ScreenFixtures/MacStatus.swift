@@ -41,13 +41,13 @@
         private var numbers: some View {
             HStack(spacing: 16) {
                 tile(.systemSmall, status(note: .none))
-                tile(.systemSmall, status(isOld: true, note: .oldNumbers))
+                tile(.systemSmall, status(isOld: true, note: .none))
             }
             tile(.systemMedium, status(note: .none))
             tile(.systemMedium, status(isOld: true, note: .noAnswer, kind: .laptop))
             HStack(spacing: 16) {
                 tile(.accessoryRectangular, status(note: .none))
-                tile(.accessoryRectangular, status(isOld: true, note: .oldNumbers, kind: .mini))
+                tile(.accessoryRectangular, status(isOld: true, note: .none, kind: .mini))
             }
         }
 

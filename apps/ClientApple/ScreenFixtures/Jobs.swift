@@ -12,7 +12,7 @@
         case inWindows
 
         var body: some View {
-            JobFixtureScreen(fixture: self)
+            MadeOnce { JobFixtureScreen(fixture: self) }
         }
 
         static let dialogID = UUID()

@@ -95,6 +95,7 @@ extension HostSessionArbiter {
         for task in inFlightWhois {
             task.cancel()
         }
+        await endWordLine { $0.route.listenerID == listenerID && shouldEvict($0.route.acceptedEpoch) }
         for channel in unauthChannels {
             await channel.close()
         }
@@ -216,6 +217,7 @@ extension HostSessionArbiter {
             return .rejected
         }
         isRejectingNewSessionsForUpdate = true
+        await endWordLine { _ in true }
         let unauthChannels = Array(acceptedChannels.values.map(\.channel))
         acceptedChannels.removeAll()
         var pendingToClose: [PendingHandshake] = []
@@ -437,7 +439,8 @@ extension HostSessionArbiter {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens, .touch,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt, .leaveField, .passwordFill, .biometricReconfirm, .device:
+             .askRequest, .askState, .askReadiness, .macPrompt, .leaveField,
+             .passwordFill, .biometricReconfirm, .device:
             false
         }
     }

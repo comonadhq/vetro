@@ -105,6 +105,27 @@ extension DesktopAskTests {
         }
     }
 
+    @Test("The preview of files gets its rest, so an early click moves nothing [control:desktop-files-rest]")
+    func filesRest() async throws {
+        let root = try filingSample()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let mac = try makeMac()
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        desktop.words = "Put the Q3 receipts in a folder named Finance"
+        await desktop.find(on: mac)
+        let job = try #require(desktop.filing)
+        desktop.talk.changedAt = .now - DesktopTalk.rest
+        await job.inspect(root, on: mac)
+        let plan = try #require(job.selection)
+        await desktop.approveByHand(DesktopHand(.hardware), on: mac, job.approve)
+        #expect(job.selection == plan && !FileManager.default.fileExists(atPath: plan.destination.path))
+        try await waitUntil { desktop.talk.isRested() }
+        await desktop.approveByHand(DesktopHand(.hardware), on: mac, job.approve)
+        #expect(FileManager.default.fileExists(atPath: plan.destination.path))
+    }
+
     @Test("Only confirmed matches move, and Undo restores their names without touching other files")
     func organizeAndUndo() async throws {
         let root = try filingSample()

@@ -43,6 +43,35 @@ extension WorkspaceStore {
         setPencil(isOn: !wantsPencil)
     }
 
+    var canOfferPencil: Bool {
+        isPencilKnown && !wantsPencil && isEffectiveInputEnabled && blockOfThePointer == nil
+            && !screenSetup.hasGamepad && touchAndToolbar.practice == nil
+    }
+
+    func offerPencil() {
+        guard canOfferPencil, !productivity.deviceTouches.hasOfferedPencil,
+              !touchAndToolbar.shownHints.contains(.mode(.pencil))
+        else {
+            return
+        }
+        productivity.deviceTouches.hasOfferedPencil = true
+        productivity.devices.offersPencil = true
+    }
+
+    func acceptPencilOffer() {
+        endPencilOffer()
+        setPencil(isOn: true)
+    }
+
+    func endPencilOffer() {
+        productivity.devices.offersPencil = false
+    }
+
+    func forgetPencilOffer() {
+        endPencilOffer()
+        productivity.deviceTouches.hasOfferedPencil = false
+    }
+
     func usePencil(_ change: (inout PencilStrokeEngine) -> [InputEvent]) {
         cancelScrollMomentum(emitEndedIfDispatched: true)
         pausePictureMotion()

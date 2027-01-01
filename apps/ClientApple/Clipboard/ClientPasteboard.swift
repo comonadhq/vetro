@@ -27,7 +27,7 @@ enum ClientClipboardPushStatus: Equatable, Sendable {
         case .sending:
             "Sending clipboard to Mac…"
         case .applied:
-            "Sent clipboard to Mac."
+            "Ready on the Mac."
         case .blockedViewOnly:
             ControlRefusal.text
         case .macIsLocked:

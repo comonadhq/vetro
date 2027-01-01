@@ -7,7 +7,9 @@ This document gives the rules of the `Gamepad` form (`#247`). Sticks and buttons
 
 - The tile is in This Mac, and the page closes with the tap. The fan of tools has no Gamepad, because most people never play.
 - When a controller connects during a Session, one message asks `Use this controller for the Mac?`. It has one button and shows one time in each Session. `phone-messages-contract.md` has its place and its life. During App Lock, View-Only, a locked Mac or a password field, the message waits until the Mac takes inputs again.
-- In the form, the V button is in the middle of the bottom edge. Each tool of the fan ends the form and lifts everything.
+- In the form, the V button is in the middle of the bottom edge. It opens a short list: Leave Gamepad, Touch the Mac Picture, Gamepad Settings, Windows, This Mac and End Session (`GamepadTool`).
+- Windows and This Mac open over the form. The form stays below the page and comes back when the page closes.
+- No control of Vetro is between the controls of the game. Only while a person moves the controls, a bar shows Original Places and Done.
 
 ## Three layouts
 
@@ -51,12 +53,13 @@ A script measured three layouts on an iPhone 18 Pro on its side. The rest point 
 
 ## Other states
 
-- While a panel for an answer is open, it covers the form and lifts everything. No button on the screen and no button of a controller presses then. App Lock and the end of the Session do the same.
-- A part of a controller that a person holds through the panel, App Lock or View-Only does nothing until its own lift. A part that goes up in that time presses again at once. A slow lift gives no press. The right stick turns the camera again only after it went back to its middle. The end of a Session forgets each held part.
-- `Touch the Mac Picture` hides the controls, and each finger touches the Mac as before. This is the way through the menus of a game.
+- Gamepad Settings opens also while the Mac takes no input. Move the Controls waits until the form shows again.
+- While a panel for an answer is open, it covers the form and lifts everything. No button on the screen and no button of a controller presses then. Windows, This Mac, Gamepad Settings, App Lock and the end of the Session do the same.
+- A part of a controller that a person holds through a panel, a page, App Lock or View-Only does nothing until its own lift. A part that goes up in that time presses again at once. A slow lift gives no press. The right stick turns the camera again only after it went back to its middle. The end of a Session forgets each held part.
+- `Touch the Mac Picture` in the list of the V button hides the controls, and each finger touches the Mac as before. This is the way through the menus of a game.
 - A start of the form ends `Draw With Pencil` and `Simulator Fingers`, so no finger on the picture goes to another mode.
-- During a locked drag, a trigger or a button for the mouse does not press. It presses after the drop and after its own lift. When a controller connects or goes away during the drag, the controls change only with the button for the picture. The tools of the V button ask for the drop first.
-- No keyboard and no Tracking Speed card shows in the form. A start sends an open word of the phone keyboard first. The keyboard of before comes back after the form, unless it opened by itself and its field lost the focus. The Keyboard tool ends the form.
+- During a locked drag, a trigger or a button for the mouse does not press. It presses after the drop and after its own lift. When a controller connects or goes away during the drag, the controls change only with the button for the picture. Leave Gamepad and `Touch the Mac Picture` ask for the drop first.
+- No keyboard and no Tracking Speed card shows in the form. A start sends an open word of the phone keyboard first. The keyboard of before comes back after the form, unless it opened by itself and its field lost the focus. Tracking Speed in This Mac ends the form, because its card needs the trackpad.
 - When the Mac ends a hold, a part of a controller that is still down does nothing until its own lift. A stick must go back to its middle first.
 - With a paired controller, the controls do not show. The Client reads it only in this form, so a controller with a weak stick never types in a document.
 - The Home button of a controller stays with iOS. A mouse or a trackpad of the iPad still moves the Mac pointer.
@@ -97,10 +100,11 @@ A script measured three layouts on an iPhone 18 Pro on its side. The rest point 
 |---|---|---|
 | PAD-FORM-1 | `gamepad-layout`, `gamepad-reach`, `gamepad-move`, `gamepad-hit` | `apps/ClientAppleTests/GamepadLayoutTests.swift` |
 | PAD-FORM-1 | `gamepad-screens` | `apps/ClientAppleTests/GamepadPlaceTests.swift` |
-| PAD-FORM-1 | `device-forms-voiceover` | `apps/ClientAppleUITests/DeviceFormsUITests.swift` |
+| PAD-FORM-1 | `device-forms-voiceover`, `gamepad-page-returns` | `apps/ClientAppleUITests/DeviceFormsUITests.swift` |
 | PAD-FORM-1 | `client-gamepad-app`, `client-gamepad-tap` | `apps/ClientAppleTests/GamepadTests.swift` |
 | PAD-KEYS-1 | `client-gamepad-upright` | `apps/ClientAppleTests/GamepadTests+States.swift` |
-| PAD-FORM-1 | `client-gamepad-other-app`, `client-gamepad-again`, `client-gamepad-sheet` | `apps/ClientAppleTests/GamepadTests+States.swift` |
+| PAD-FORM-1 | `client-gamepad-other-app`, `client-gamepad-again`, `client-gamepad-sheet`, `client-gamepad-speed-card` | `apps/ClientAppleTests/GamepadTests+States.swift` |
+| PAD-FORM-1 | `client-gamepad-sheet-block` | `apps/ClientAppleTests/ReturnToTheMacTests.swift` |
 | PAD-CONTROLLER-1 | `client-gamepad-late-offer`, `client-gamepad-ended` | `apps/ClientAppleTests/GamepadTests+States.swift` |
 | PAD-CONTROLLER-1 | `client-controller-reader` | `apps/ClientAppleTests/GamepadTests+Answers.swift` |
 | PAD-KEYS-1 | `gamepad-left-stick`, `gamepad-right-stick`, `gamepad-aim`, `gamepad-many`, `gamepad-keys`, `gamepad-turn`, `gamepad-tilt`, `gamepad-feel`, `gamepad-key-file` | `apps/ClientAppleTests/GamepadEngineTests.swift` |
@@ -109,6 +113,8 @@ A script measured three layouts on an iPhone 18 Pro on its side. The rest point 
 | PAD-MAC-1 | `game-turn`, `game-turn-event`, `game-place`, `game-gate` | `Tests/InputEngineTests/GameMouseTests.swift` |
 | PAD-MAC-1 | `gamepad-report` | `Tests/InputEngineTests/GamepadReportTests.swift` |
 | PAD-END-1 | `client-gamepad-covered`, `client-gamepad-after`, `client-gamepad-turn-waits`, `client-gamepad-turn-covered`, `client-gamepad-next-session` | `apps/ClientAppleTests/GamepadTests+Answers.swift` |
+| PAD-END-1 | `client-gamepad-pages` | `apps/ClientAppleTests/GamepadTests+States.swift` |
+| PAD-END-1 | `client-gamepad-leave` | `apps/ClientAppleTests/DragLockSessionTests+Tools.swift` |
 | PAD-END-1 | `game-lift` | `Tests/InputEngineTests/GameMouseTests.swift` |
 | PAD-END-1 | `gamepad-port` | `Tests/InputEngineTests/GamepadReportTests.swift` |
 | PAD-END-1 | `client-gamepad-release`, `client-gamepad-fault`, `client-gamepad-shared-key` | `apps/ClientAppleTests/GamepadTests.swift` |

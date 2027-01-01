@@ -105,7 +105,7 @@ extension WorkspaceStore {
              .biometricReconfirm, .approvalRequest, .approvalEnded:
             await applyMacAccessControl(message, token: token)
         case .menuSearchAnswer, .menuRunResult, .windows, .clipboard, .touch, .device, .pong,
-             .jobState, .jobSign, .jobAnswerResult, .askState, .macPrompt, .leaveField:
+             .jobState, .jobSign, .jobAnswerResult, .askState, .askReadiness, .macPrompt, .leaveField:
             await applyToolControl(message)
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
@@ -146,6 +146,9 @@ extension WorkspaceStore {
             }
         case let .surfaceChanged(outcome):
             applySurfaceChanged(outcome)
+            if outcome.surface == .unavailable(.screenRecordingDenied), firstScreen.wanted?.window != nil {
+                wantedWindowDidNotOpen()
+            }
             await continueArranging()
         case let .onlyThisDisplayState(isOn):
             deviceDisplay.isOnly = isOn
@@ -171,8 +174,12 @@ extension WorkspaceStore {
             handleIncomingHostLockState(state, token: token)
             await askAgainForWantedWindow()
         case let .inputBlock(reason):
+            let hadNoPicture = screenState.reportedBlock == .screenRecordingMissing
             handleIncomingInputBlock(reason)
             await askAgainForWantedWindow()
+            if hadNoPicture, reason == nil {
+                askForRecentWindowsSoon()
+            }
         case let .textFocus(focus):
             handleIncomingTextFocus(focus)
         case let .unlockChallenge(challenge):
@@ -242,11 +249,7 @@ extension WorkspaceStore {
             }
         }
         clearInFlightSurfaceLaunchToken(ifMatching: token)
-        productivity.returnMac = nil
-        if let hostKey = activeConnectedHostPublicKeyHex {
-            firstScreen.refusals.remove(hostKey)
-        }
-        forgetSavedFileOfAnotherMac()
+        leaveEarlierMac()
         connectionState = .connected(
             hostName: welcome.hostName.isEmpty ? fallbackHostName : welcome.hostName,
             displays: welcome.displays,
@@ -261,17 +264,38 @@ extension WorkspaceStore {
             cancelDictationSynchronously(reason: .viewOnly)
             await releaseHeldInputsWithoutPause()
         }
-        startScreen()
-        loadShortcutKeys()
-        loadDeviceDisplayChoice()
-        startPracticeIfNeeded()
+        loadSetupOfTheMac()
         await sendInitialProductivityStateOnWelcome()
         await migrateLegacyBiometricBindingIfNeeded()
+        guard activeSessionToken == token else {
+            return
+        }
         await openWantedPlace(token: token)
         askForRecentWindowsSoon()
         await askForOneResourceSample()
         await openRequestedCleanup()
         await requestMacIcon(token: token)
+    }
+
+    func leaveEarlierMac() {
+        productivity.returnMac = nil
+        if let hostKey = activeConnectedHostPublicKeyHex {
+            firstScreen.refusals.remove(hostKey)
+        }
+        forgetSavedFileOfAnotherMac()
+    }
+
+    func loadSetupOfTheMac(keepsView: Bool = false) {
+        guard !keepsView else {
+            loadDeviceDisplayChoice()
+            return
+        }
+        keyboardFollow.follow = KeyboardFollow()
+        startScreen()
+        loadShortcutKeys()
+        loadDeviceDisplayChoice()
+        startPracticeIfNeeded()
+        nameTrackpadIfNew()
     }
 
     private func validateWelcomeActivation(token: UUID) async -> Bool {

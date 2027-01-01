@@ -7,7 +7,7 @@ readonly SESSION_SCREENS=(workspace-split-touch workspace-split-touch-keyboard w
   approval-command-strip approval-command)
 readonly PLAIN_SCREENS=(lobby workspace-commands privacy-lock mac-status-home free-up-space-home)
 readonly STORE_SCREENS=(workspace-full-display workspace-split workspace-split-touch-keyboard workspace-full-touch
-  workspace-tabletop approval-command display-focus-two workspace-gamepad workspace-pencil settings-security lobby-home)
+  workspace-tabletop approval-command display-focus-two workspace-gamepad workspace-pencil settings-privacy lobby-home)
 readonly CLIPS=(wide-light wide-dark narrow-light narrow-dark)
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -56,14 +56,14 @@ if [ "$MUST_CAPTURE" -eq 1 ]; then
     [ -n "${VETRO_DUO_SIMULATOR:-}" ] || fail "set VETRO_DUO_SIMULATOR to the id of an open iPhone Duo simulator"
     names+=("${STORE_SCREENS[@]}")
   fi
-  VETRO_SCREENS_ROOT="$SCREENS" VETRO_IPAD_TYPE_NAME="iPad Pro 11-inch (M5)" VETRO_IPAD_TURNED=1 \
+  VETRO_RELEASE_PARTS_ONLY=1 VETRO_SCREENS_ROOT="$SCREENS" VETRO_IPAD_TYPE_NAME="iPad Pro 11-inch (M5)" VETRO_IPAD_TURNED=1 \
     "$SCRIPT_DIR/export-screens.sh" client "${names[@]}"
 fi
 
-fixtures="$REPO_ROOT/apps/ClientApple/ScreenFixtures"
+sample="$REPO_ROOT/apps/ClientApple/Sample"
 interface="$REPO_ROOT/apps/ClientApple/UI"
 xcrun swiftc -O -swift-version 6 -warnings-as-errors -D DEBUG -o "$OUT/release-media" \
-  "$SCRIPT_DIR"/release-media/*.swift "$fixtures/SampleDesktop.swift" "$fixtures/SampleScenes.swift" "$fixtures/DesktopCanvas.swift" \
+  "$SCRIPT_DIR"/release-media/*.swift "$sample/SampleDesktop.swift" "$sample/SampleWords.swift" "$sample/DesktopCanvas.swift" \
   "$interface/TrackpadDotField.swift" "$interface/TrackpadDotField+Simulation.swift"
 
 rm -f "$OUT"/gallery-*.png "$OUT/thumbnail.png" "$OUT/social-card.png" "$OUT"/clip-*

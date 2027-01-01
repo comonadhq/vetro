@@ -42,25 +42,25 @@ struct MacChoiceTests {
         #expect(reached.canSwitch)
 
         let saved = MacChoice(host: mac(endpoints: [Self.lan, Self.tunnel]), facts: .init(reach: .offline))
-        #expect(words(saved) == ["Cloudflare Tunnel", "Saved"])
+        #expect(words(saved) == ["Cloudflare", "Saved"])
         #expect(saved.canSwitch)
 
         let offline = MacChoice(host: mac(), facts: .init(reach: .offline))
-        #expect(words(offline) == ["Studio is offline in Tailscale. Make sure that it is awake.", "Offline"])
+        #expect(words(offline) == ["Studio is offline in Tailscale. Make sure it’s awake.", "Offline"])
         #expect(!offline.canSwitch)
 
         let answered = MacChoice(host: mac(), facts: .init(reach: .offline, hasAnswered: true))
-        #expect(words(answered) == ["Local Network", "Awake"])
+        #expect(words(answered) == ["Wi-Fi", "Ready"])
         #expect(answered.canSwitch)
 
         let unreachable = MacChoice(host: mac(), facts: .init(reach: .lanOnly))
-        #expect(words(unreachable) == ["Studio does not answer on this network.", "No Answer"])
+        #expect(words(unreachable) == ["Studio doesn’t answer on this network.", "No Answer"])
         #expect(!unreachable.canSwitch)
 
         let search = MacChoice(host: mac(), facts: .init(reach: .findingRoute))
         #expect(words(search).last == "Finding a route")
         #expect(words(search.afterStall) == [
-            "Studio did not answer through Tailscale. Make sure that Vetro runs on it.", "No Answer"
+            "Studio didn’t answer through Tailscale. Make sure Vetro runs on it.", "No Answer"
         ])
         #expect(words(offline.afterStall) == words(offline))
 
@@ -73,7 +73,7 @@ struct MacChoiceTests {
                 reach: .ready
             )
         )
-        #expect(words(present) == ["Local Network", "Connected"])
+        #expect(words(present) == ["Connected on this network", "Connected"])
         #expect(present.isPresent)
         #expect(!present.canSwitch)
     }
@@ -89,7 +89,7 @@ struct MacChoiceTests {
         #expect(try words(choice()) == ["Studio went to sleep.", "Asleep"])
         #expect(try !choice().canSwitch)
         store.firstScreen.now = 1000 + 1800
-        #expect(try words(choice()) == ["Cloudflare Tunnel", "Saved"])
+        #expect(try words(choice()) == ["Cloudflare", "Saved"])
 
         func miss(_ reason: MissedMac) {
             store.firstScreen.missedChecks[studio.publicKeyHex] = MissedMacChecks(
@@ -103,13 +103,13 @@ struct MacChoiceTests {
         #expect(try !choice().canSwitch)
         for reason in [MissedMac.refused, .noAnswer, .outOfReach] {
             miss(reason)
-            #expect(try words(choice()) == ["Cloudflare Tunnel", "Saved"])
+            #expect(try words(choice()) == ["Cloudflare", "Saved"])
             #expect(try choice().canSwitch)
         }
 
         for known in [MacState.known(.asleep, battery: nil), .missed(.needsSignIn)] {
             let nearby = MacChoice(host: studio, facts: .init(isNearby: true, reach: .lanOnly, known: known))
-            #expect(words(nearby) == ["Local Network", "Ready"])
+            #expect(words(nearby) == ["Wi-Fi", "Ready"])
             #expect(nearby.canSwitch)
             let reached = MacChoice(host: studio, facts: .init(reach: .ready, known: known))
             #expect(words(reached) == ["Tailscale", "Ready"])
@@ -128,7 +128,7 @@ struct MacChoiceTests {
             endpoint: .hostPort(host: "127.0.0.1", port: 47800)
         )])
         let nearby = try #require(store.macChoices.first { $0.host.hostName == "Work" })
-        #expect(words(nearby) == ["Local Network", "Ready"])
+        #expect(words(nearby) == ["Wi-Fi", "Ready"])
         var facts = store.functionFacts
         facts.isConnected = true
         let result = try #require(switchResults(of: store, facts: facts).first)
@@ -138,7 +138,7 @@ struct MacChoiceTests {
         #expect(result.hits.map(\.block) == [.macDoesNotAnswer, nil])
         facts.silentMacs = Set(store.pairedHosts.map(\.publicKeyHex))
         #expect(switchResults(of: store, facts: facts).map(\.line) == [
-            "Studio and Work · This Mac does not answer now. Open This Mac to see the reason."
+            "Studio and Work · This Mac doesn’t answer now. Open This Mac to see the reason."
         ])
         facts = store.functionFacts
         facts.isConnected = true
@@ -236,21 +236,23 @@ struct MacChoiceTests {
     }
 
     @Test(
-        "End Session stays in view with five Macs [control:switch-mac-end-visible]",
-        arguments: [DynamicTypeSize.large, .accessibility5]
+        "The closed list is one row with the names of the other Macs [control:mac-choice-closed]",
+        arguments: [false, true]
     )
-    func endSessionStaysInView(size: DynamicTypeSize) async throws {
-        let store = try await store(with: ["A", "B", "C", "D", "E"].map { mac("Mac \($0)") })
-        let panel = MacPanelView(
-            store: store,
-            hostName: "Mac A",
-            actions: MacPanelActions(openFileImporter: {}, openMacDetails: {}, openSettings: {}),
-            closeThen: { $0() }
-        ).environment(\.dynamicTypeSize, size)
-        let lines = try await recognizeRenderedLines(in: panel, size: CGSize(width: 375, height: 600), style: .light)
-        let end = lines.filter { $0.text.contains("End Session") }
-        #expect(!end.isEmpty, "\(lines.map(\.text))")
-        #expect(end.allSatisfy { $0.midYFromTop > 0.8 }, "\(end)")
+    func closedListNamesTheOtherMacs(isOpen: Bool) async throws {
+        let store = try await store(with: [mac("Studio"), mac("Work")])
+        store.connectionState = .connected(hostName: "Studio", displays: [], hostInputEnabled: true)
+        store.activeConnectedHostPublicKeyHex = mac("Studio").publicKeyHex
+        #expect(store.macChoices.filter(\.isPresent).map(\.name) == ["Studio"])
+
+        let list = MacChoiceList(store: store, isOpen: isOpen) { _ in }.frame(width: 366)
+        let text = try await recognizeRenderedLines(in: list, size: CGSize(width: 402, height: 400), style: .light)
+            .map(\.text).joined(separator: " ")
+
+        #expect(text.contains("Switch Mac"), "\(text)")
+        #expect(text.contains("Work"), "\(text)")
+        #expect(text.contains("Studio") == isOpen, "\(text)")
+        #expect(text.contains("No Answer") == isOpen, "\(text)")
     }
 
     @Test("The largest text size keeps each state word whole [control:mac-choice-large-text]")

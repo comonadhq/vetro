@@ -12,7 +12,7 @@ extension WorkspaceStore {
     }
 
     func showMac(_ mac: PairedHostRecord) {
-        guard firstScreen.hasSidebar, !connectionState.isConnected else {
+        guard firstScreen.hasSidebar, sessionPage == .macs else {
             openPage = .macDetails(mac)
             return
         }

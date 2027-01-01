@@ -323,7 +323,7 @@ extension HostSessionController {
         if promptFillCoordinator.hasLogFailure {
             lastError = HostErrorNotice(
                 area: .session,
-                message: "Vetro did not fill the password, because it could not write its log. Free some disk space."
+                message: "Vetro didn’t fill the password, because it couldn’t write its log. Free some disk space."
             )
         }
         if result.status == .refusedAccessibilityDenied {

@@ -39,7 +39,7 @@ enum FunctionBlock: Equatable, Sendable {
         case .noCloudAccount: "This device is not signed in to iCloud."
         case .noWakeAddress: "This device does not know how to wake this Mac yet."
         case .noGroups: "There is no group yet."
-        case .noVetroDisplay: "This works only with Vetro Display."
+        case .noVetroDisplay: "This works only with Fit to \(ThisDevice.name)."
         case .vetroDisplayNotShown: "The screen does not show Vetro Display now."
         case .oneTextSize: "This screen shape has one text size."
         case .noBiometry: "Face ID or Touch ID is not ready on this device."
@@ -61,7 +61,7 @@ enum FunctionBlock: Equatable, Sendable {
     var nextStep: LocalizedStringResource {
         switch self {
         case .needsSession: "Tap a Mac on the first screen."
-        case .needsNoSession: "End the Session in This Mac."
+        case .needsNoSession: "Tap the V button, then End Session."
         case .needsPlan: "Open Settings, then Plan."
         case let .macRefuses(reason, lockedMac): reason.nextStep(lockedMac: lockedMac)
         case .olderMacApp: "Update Vetro on the Mac."
@@ -69,7 +69,7 @@ enum FunctionBlock: Equatable, Sendable {
         case .noCloudAccount: "Sign in with the Apple Account of the Mac."
         case .noWakeAddress: "Connect to it one time on the same network."
         case .noGroups: "Add a group in Settings, Device Groups."
-        case .noVetroDisplay: "Turn on Vetro Display first."
+        case .noVetroDisplay: "Turn on Fit to \(ThisDevice.name) first."
         case .vetroDisplayNotShown: "Choose Vetro Display under Displays."
         case .oneTextSize: "Turn the device to get more sizes."
         case .noBiometry: "Turn it on in the Settings app."
@@ -123,6 +123,16 @@ struct FunctionNeed: Sendable {
     static let openMac = Self { facts, _ in facts.controlBlock ?? facts.pictureBlock(for: [.screenLocked]) }
     static let noOtherFile = Self { facts, mac in openMac.block(facts, mac) ?? facts.transferBlock }
     static let sharing = Self { facts, _ in facts.controlBlock ?? facts.pictureBlock(for: [.sharingStopped]) }
+    static let fittedWindow = Self { facts, mac in
+        guard facts.textSizes == .none else {
+            return sharing.block(facts, mac)
+        }
+        guard facts.canBringWindows else {
+            return .olderMacApp
+        }
+        return sharing.block(facts, mac) ?? facts.pictureBlock(for: [.screenLocked])
+    }
+
     static let textSizes = Self { facts, _ in
         facts.controlBlock ?? facts.pictureBlock(for: [.sharingStopped, .screenLocked]) ?? facts.textSizes.block
     }
@@ -208,6 +218,7 @@ struct FunctionFacts: Equatable, Sendable {
     var alertBlock: FunctionBlock?
     var hasGroups = true
     var textSizes = MacTextSizes.many
+    var canBringWindows = true
     var isOnlyThisDisplayOffered = true
     var isOnlyThisDisplayOn = false
     var isBlackScreensOffered = true
@@ -316,6 +327,7 @@ extension WorkspaceStore {
             alertBlock: alerts.block,
             hasGroups: !deviceGroups.isEmpty,
             textSizes: macTextSizes,
+            canBringWindows: isWindowArrangementKnownToMac,
             isOnlyThisDisplayOffered: offersOnlyThisDisplay,
             isOnlyThisDisplayOn: deviceDisplay.isOnly,
             isBlackScreensOffered: offersBlackScreens,

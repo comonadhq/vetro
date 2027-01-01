@@ -4,6 +4,7 @@ private let palette = KitPalette.standard
 
 extension EnvironmentValues {
     @Entry var isKitRowDimmed = false
+    @Entry var kitTileColumn: CGFloat?
 }
 
 struct KitRowGlyph: Sendable {
@@ -32,6 +33,7 @@ struct KitRow<Trailing: View>: View {
     @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 52
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.isKitRowDimmed) private var isDimmed
+    @Environment(\.kitTileColumn) private var tileColumn
 
     init(
         glyph: KitRowGlyph? = nil,
@@ -103,7 +105,7 @@ struct KitRow<Trailing: View>: View {
         .containerValue(
             \.kitDividerLeading,
             glyph == nil || dynamicTypeSize.isAccessibilitySize
-                ? KitMetrics.rowInset : KitMetrics.rowInset + tileSize + KitMetrics.tileGap
+                ? KitMetrics.rowInset : KitMetrics.rowInset + (tileColumn ?? tileSize) + KitMetrics.tileGap
         )
     }
 
@@ -122,7 +124,7 @@ struct KitRow<Trailing: View>: View {
                 }
             } else {
                 HStack(spacing: KitMetrics.tileGap) {
-                    tile(size: tileSize)
+                    tile(size: tileSize).frame(width: tileColumn)
                     texts
                     trailing
                 }
@@ -149,7 +151,7 @@ struct KitRow<Trailing: View>: View {
                 .foregroundStyle(isDimmed ? palette.textSecondary.color : palette.textPrimary.color)
             if let subtitleText {
                 subtitleText
-                    .font(.subheadline)
+                    .kitType(.detail)
                     .foregroundStyle(palette.textSecondary.color)
             }
         }

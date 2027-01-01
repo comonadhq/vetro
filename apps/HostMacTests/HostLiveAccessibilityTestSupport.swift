@@ -152,7 +152,7 @@ struct LiveAccessibilityRig {
             supportsHEVC: true
         )
         #expect(welcomeInputEnabled)
-        try await waitUntilMain { controller.activeSessionWelcomeSent }
+        try await showFirstPicture(on: controller)
         return client
     }
 

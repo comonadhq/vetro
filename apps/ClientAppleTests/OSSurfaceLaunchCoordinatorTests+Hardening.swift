@@ -32,7 +32,7 @@ extension OSSurfaceLaunchCoordinatorTests {
         let transport = try #require(dialHarness.lastTransport)
         await transport.waitUntilDialStarted()
 
-        await dialHarness.store.handleScenePhaseChange(.inactive)
+        await dialHarness.store.handleScenePhaseChange(.background)
         await transport.resumePausedDial()
         let outcome = await dialTask.value
         #expect(outcome == .cancelled)
@@ -145,7 +145,7 @@ extension OSSurfaceLaunchCoordinatorTests {
         #expect(harness.store.inFlightSurfaceLaunchToken != nil)
         #expect(!harness.store.connectionState.isConnected)
 
-        await harness.store.handleScenePhaseChange(.inactive)
+        await harness.store.handleScenePhaseChange(.background)
         let welcomePayload = try ControlMessage.welcome(
             WelcomePayload(
                 protocolVersion: ControlMessage.currentProtocolVersion,
@@ -175,6 +175,32 @@ extension OSSurfaceLaunchCoordinatorTests {
         #expect(harness.store.connectionState.isConnected)
         #expect(harness.store.activeConnectToken == nil)
         #expect(harness.store.inFlightSurfaceLaunchToken == nil)
+        await harness.store.disconnect(reason: "test cleanup")
+    }
+
+    @Test("A tap that ends a long interruption waits for the unlock [control:os-surface-after-interruption]")
+    func launchAfterALongInterruptionWaits() async throws {
+        let keychain = SwitchableKeychainBackend()
+        let host = makeHost(name: "Studio Mac", keyByte: "e")
+        try await PairedHostStore(backend: keychain).saveHost(host)
+        let hostID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: host.publicKeyHex)
+        let clock = InterruptionClock()
+        let harness = makeHarness(lockEnabled: true, keychain: keychain, clock: clock)
+        await harness.biometrics.configure(outcome: .authenticated, pause: false)
+        await harness.store.startDiscoveryAndLoad()
+        #expect(await harness.store.unlockWithFaceID())
+
+        await harness.store.handleScenePhaseChange(.inactive)
+        clock.pass(.seconds(61))
+        _ = harness.store.submitSurfaceLaunchNonBlocking(target: .host(hostID), source: .appIntent)
+        await harness.store.handleScenePhaseChange(.active)
+        #expect(harness.store.faceIDLockController.isLocked)
+        #expect(harness.store.surfaceLaunchCoordinator.pendingRequest?.target == .host(hostID))
+        #expect(harness.dialedHostKeys.isEmpty)
+
+        #expect(await harness.store.unlockWithFaceID())
+        await harness.store.surfaceLaunchDrainTask?.value
+        #expect(harness.dialedHostKeys == [host.publicKeyHex])
         await harness.store.disconnect(reason: "test cleanup")
     }
 
@@ -302,7 +328,7 @@ extension OSSurfaceLaunchCoordinatorTests {
         }
 
         try await hostStore.saveHost(hostB)
-        await harness.store.handleScenePhaseChange(.inactive)
+        await harness.store.handleScenePhaseChange(.background)
         releaseBlocker?.resume()
         await blocker.value
         #expect(await staleSuccessTask.value == .cancelled)

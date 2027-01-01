@@ -206,7 +206,7 @@ extension ClientCareTests {
         await Task.yield()
 
         lockController.enableLock()
-        let lockTask = Task { await store.handleScenePhaseChange(.inactive) }
+        let lockTask = Task { await store.handleScenePhaseChange(.background) }
         try await ClientCareTestSupport.waitUntilCareCondition {
             lockController.shouldBlockVideoFrames && store.activeCareSheet == nil
         }
@@ -287,7 +287,7 @@ extension ClientCareTests {
         )
         #expect(uninstallText.contains("Sketch"))
         #expect(uninstallText.contains("Move Sketch to Trash"))
-        #expect(uninstallText.contains("The Mac did not get the request. Try again."))
+        #expect(uninstallText.contains("The Mac didn’t get the request. Try again."))
 
         await store.disconnect(reason: "test complete")
     }

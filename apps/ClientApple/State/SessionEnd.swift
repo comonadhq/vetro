@@ -1,6 +1,7 @@
 import CoreProtocol
 import Foundation
 import NetworkAdapters
+import TransportCore
 
 enum WakeReach: Equatable, Sendable {
     case fromHere
@@ -11,13 +12,25 @@ enum WakeReach: Equatable, Sendable {
 enum SessionEndAction: Equatable, Sendable {
     case wake
     case connect
+    case scanCode
+    case signInToCloudflare
+    case tailscale(TailnetJoinAction)
 
     var title: LocalizedStringResource {
         switch self {
         case .wake: "Wake Mac"
         case .connect: "Connect Again"
+        case .scanCode: "Scan the Code"
+        case .signInToCloudflare: "Cloudflare Sign-In"
+        case let .tailscale(step): step.title
         }
     }
+}
+
+struct EndCard: Equatable, Sendable {
+    let title: LocalizedStringResource?
+    let line: LocalizedStringResource
+    let action: SessionEndAction?
 }
 
 struct EndedSession: Equatable, Sendable {
@@ -36,35 +49,26 @@ struct EndedSession: Equatable, Sendable {
 }
 
 struct FailedConnection: Equatable, Sendable {
-    static let noAddress = Self(text: ConnectionProblem.noAddress, canTryAgain: false)
+    enum Reply: Equatable, Sendable {
+        case ofTheMac
+        case silence
+        case other
+    }
+
+    static let noAddress = Self(text: ConnectionProblem.noAddress, action: .scanCode, reply: .other)
 
     let text: LocalizedStringResource
-    let canTryAgain: Bool
-    let isAnswerOfTheMac: Bool
+    let action: SessionEndAction?
+    let reply: Reply
 
-    private init(text: LocalizedStringResource, canTryAgain: Bool, isAnswerOfTheMac: Bool = false) {
+    private init(text: LocalizedStringResource, action: SessionEndAction?, reply: Reply) {
         self.text = text
-        self.canTryAgain = canTryAgain
-        self.isAnswerOfTheMac = isAnswerOfTheMac
+        self.action = action
+        self.reply = reply
     }
 
     init(_ status: RouteDiagnosticStatus) {
-        self.init(
-            text: status.localizedDetail ?? ConnectionProblem.network,
-            canTryAgain: Self.canTryAgain(after: status),
-            isAnswerOfTheMac: MacAnswer(status) == .awake
-        )
-    }
-
-    private static func canTryAgain(after status: RouteDiagnosticStatus) -> Bool {
-        switch status {
-        case .authFailed(.hostRejectedClientKey), .authFailed(.hostIdentityMismatch),
-             .authFailed(.cloudflareAccessSignInRequired), .authFailed(.cloudflareAccessDenied),
-             .peerDeniedByHost, .unreachable(.differentAppVersion), .unreachable(.quickTunnelExpired):
-            false
-        case .reachable, .authFailed(.quickTunnelApprovalDenied), .unreachable:
-            true
-        }
+        self.init(text: Self.text(of: status), action: Self.action(after: status), reply: Self.reply(to: status))
     }
 
     init?(_ error: any Error) {
@@ -74,9 +78,39 @@ struct FailedConnection: Equatable, Sendable {
         case ClientPairingError.transportFailed(ConnectionProblem.noAddress):
             self = .noAddress
         case ClientPairingError.transportFailed, ClientPairingError.unreached:
-            self.init(text: ConnectionProblem.text(of: error), canTryAgain: true)
+            self.init(.unreachable(.timedOut))
         default:
             return nil
+        }
+    }
+
+    private static func text(of status: RouteDiagnosticStatus) -> LocalizedStringResource {
+        status == .authFailed(.cloudflareAccessSignInRequired)
+            ? "Cloudflare needs a sign-in. Sign in to open this Mac."
+            : status.localizedDetail ?? ConnectionProblem.network
+    }
+
+    private static func action(after status: RouteDiagnosticStatus) -> SessionEndAction? {
+        switch status {
+        case .authFailed(.hostRejectedClientKey): .scanCode
+        case .authFailed(.cloudflareAccessSignInRequired), .authFailed(.cloudflareAccessDenied): .signInToCloudflare
+        case .peerDeniedByHost: .tailscale(.useAnotherAccount)
+        case .authFailed(.hostIdentityMismatch), .unreachable(.quickTunnelExpired): nil
+        case .reachable, .authFailed(.quickTunnelApprovalDenied), .unreachable: .connect
+        }
+    }
+
+    private static func reply(to status: RouteDiagnosticStatus) -> Reply {
+        guard MacAnswer(status) != .awake else {
+            return .ofTheMac
+        }
+        return switch status {
+        case .unreachable(.timedOut), .unreachable(.connectionFailed), .unreachable(.transportError),
+             .unreachable(.hostResolutionFailed), .unreachable(.tailnetNodeNotRunning),
+             .unreachable(.dualWSSProberNotConfigured):
+            .silence
+        case .reachable, .authFailed, .peerDeniedByHost, .unreachable:
+            .other
         }
     }
 }
@@ -147,16 +181,32 @@ enum SessionEnd: Equatable, Sendable {
         switch wake {
         case .fromHere: "Wake it from here. This works on the network of the Mac."
         case .onTheSameNetwork: "Join the network of the Mac to wake it from here."
-        case .atTheMac: "Wake it at the Mac."
+        case .atTheMac:
+            """
+            Press a key on the Mac to wake it. To keep it awake, turn on Stay Awake for Your Phone in Vetro there.
+            """
         }
     }
 
     func action(wake: WakeReach) -> SessionEndAction? {
         switch self {
-        case .macSlept: wake == .fromHere ? .wake : nil
-        case .macAppUpdates, .updateNotFinished, .deviceDataUnavailable: .connect
-        case .macAppClosed, .sharingOff, .accessRefused: nil
-        case let .notConnected(failure): failure.canTryAgain ? .connect : nil
+        case .macSlept: wake == .fromHere ? .wake : .connect
+        case .macAppClosed, .sharingOff, .accessRefused, .macAppUpdates, .updateNotFinished, .deviceDataUnavailable:
+            .connect
+        case let .notConnected(failure): failure.action
+        }
+    }
+
+    func card(macName: String, wake: WakeReach, reach: TailnetReach) -> EndCard {
+        let own = EndCard(title: title(macName: macName), line: nextStep(wake: wake), action: action(wake: wake))
+        guard case let .notConnected(failure) = self, failure.reply == .silence else {
+            return own
+        }
+        let way = TailnetReachSummary(reach: reach, hostName: macName)
+        return switch way.action {
+        case nil: own
+        case .retry?: EndCard(title: nil, line: way.line, action: .connect)
+        case let step?: EndCard(title: nil, line: way.line, action: .tailscale(step))
         }
     }
 
@@ -165,7 +215,7 @@ enum SessionEnd: Equatable, Sendable {
         case .macSlept: .macSleeps
         case .macAppUpdates, .updateNotFinished, .deviceDataUnavailable: .lost
         case .macAppClosed, .sharingOff, .accessRefused: .closed
-        case let .notConnected(failure): failure.isAnswerOfTheMac ? .closed : .lost
+        case let .notConnected(failure): failure.reply == .ofTheMac ? .closed : .lost
         }
     }
 
@@ -177,7 +227,7 @@ enum SessionEnd: Equatable, Sendable {
         switch self {
         case .macSlept, .macAppClosed, .sharingOff, .macAppUpdates, .updateNotFinished, .deviceDataUnavailable: true
         case .accessRefused: false
-        case let .notConnected(failure): !failure.isAnswerOfTheMac
+        case let .notConnected(failure): failure.reply != .ofTheMac
         }
     }
 
@@ -208,6 +258,10 @@ extension WorkspaceStore {
             recordWidgetHostPowerState(forHostPublicKeyHex: record.publicKeyHex, powerState: .asleep)
         }
         lastErrorMessage = nil
+        if case .notConnected = end, macState(of: record) == .missed(.awayFromItsWiFi) {
+            away.askedNow.insert(record.publicKeyHex)
+            return
+        }
         let ended = EndedSession(end: end, macName: record.hostName, hostPublicKeyHex: record.publicKeyHex)
         noteRefusal(ended)
         endedSession = ended
@@ -278,17 +332,50 @@ extension WorkspaceStore {
         return currentHasLocalNetworkForWake() ? .fromHere : .onTheSameNetwork
     }
 
-    func run(_ action: SessionEndAction, for ended: EndedSession) async {
+    func endCard(of ended: EndedSession) -> EndCard {
+        ended.end.card(macName: ended.macName, wake: wakeReach(of: ended), reach: reachOfASilentMac(ended))
+    }
+
+    var hasTailscaleStepInEndCard: Bool {
+        guard let endedSession, case .tailscale = endCard(of: endedSession).action else {
+            return false
+        }
+        return true
+    }
+
+    private func reachOfASilentMac(_ ended: EndedSession) -> TailnetReach {
+        guard let host = pairedHost(of: ended), host.cloudflareNamedRoute == nil, macState(of: host).isOutOfTouch else {
+            return .lanOnly
+        }
+        return tailnetReach(for: host)
+    }
+
+    func run(
+        _ action: SessionEndAction,
+        for ended: EndedSession,
+        onTailscale: (TailnetJoinAction) -> Void = { _ in }
+    ) async {
         guard let host = pairedHost(of: ended) else {
             return
         }
         switch action {
         case .wake: _ = await wakeHost(host)
         case .connect: openMac(host)
+        case .scanCode: pairingEntry = PairingEntry(macName: host.hostName)
+        case .signInToCloudflare: openCloudflareSignIn(of: host)
+        case let .tailscale(step): onTailscale(step)
         }
     }
 
-    private func pairedHost(of ended: EndedSession) -> PairedHostRecord? {
+    func openCloudflareSignIn(of host: PairedHostRecord) {
+        guard let page = MacDetailsPage.signIn(to: host) else {
+            showMac(host)
+            return
+        }
+        openPage = .macDetailsPage(host, page)
+    }
+
+    func pairedHost(of ended: EndedSession) -> PairedHostRecord? {
         pairedHosts.first { $0.publicKeyHex == ended.hostPublicKeyHex }
     }
 }

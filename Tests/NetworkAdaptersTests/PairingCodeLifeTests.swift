@@ -90,6 +90,40 @@ struct PairingCodeLifeTests {
     }
 
     @Test(
+        "The ticket decides if the Mac asks, also when the phone shows the digits [control:pairing-ticket-asks]",
+        .loopbackNetwork,
+        arguments: [(PairingChannelMode.qrCode, 0), (.manualDetails, 1)]
+    )
+    func ticketDecidesIfTheMacAsks(mode: PairingChannelMode, questions: Int) async throws {
+        let hostKey = NoisePrivateKey()
+        let asked = Mutex<[String]>([])
+        let server = HostQuicServer(
+            hostStaticKey: hostKey,
+            peerStore: InMemoryPeerStore(),
+            manualSASVerifier: { request in
+                asked.withLock { $0.append(request.shortAuthenticationString) }
+                return true
+            }
+        )
+        let port = try await server.listen(port: 0)
+        defer { Task { await server.stop() } }
+        let ticket = await server.beginPairing(mode: mode)
+        let shown = Mutex<[String]>([])
+        let phone = ClientQuicTransport()
+        let digits = try await phone.pair(
+            host: "127.0.0.1",
+            port: port,
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: ticket.preSharedKey,
+            onProvisionalSAS: { code in shown.withLock { $0.append(code) } }
+        )
+
+        #expect(shown.withLock { $0 } == [digits])
+        #expect(asked.withLock { $0 } == Array(repeating: digits, count: questions))
+        await phone.close()
+    }
+
+    @Test(
         "Only the phone that knows the secret of a code uses it up [control:pairing-code-needs-proof]",
         .loopbackNetwork,
         arguments: [true, false]

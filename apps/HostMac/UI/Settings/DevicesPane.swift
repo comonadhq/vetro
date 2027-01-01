@@ -1,15 +1,14 @@
 import NetworkAdapters
 import SwiftUI
 
-private let palette = KitPalette.standard
-
 struct DevicesPane: View {
     let controller: HostSessionController
     let pairDevice: () -> Void
-    @State private var pendingRevoke: PairedPeer?
+    @State private var pendingRemoval: PairedPeer?
 
     var body: some View {
         let rows = controller.remoteSetupPairedClients
+        let connectedID = controller.activeSessionWelcomeSent ? controller.activePeerPublicKey?.hexString : nil
         KitPage {
             KitCard {
                 KitRow(
@@ -37,53 +36,44 @@ struct DevicesPane: View {
                 }
                 ForEach(rows) { row in
                     KitRow(
-                        glyph: KitRowGlyph(systemImage: "iphone", tint: .indigo),
+                        glyph: KitRowGlyph(systemImage: row.symbol, tint: .indigo),
                         title: row.deviceName,
-                        subtitle: row.nameLine,
-                        isSubtitleMonospaced: row.nodeName != nil
+                        subtitle: row.line(isConnected: row.id == connectedID)
                     ) {
-                        HStack(spacing: 12) {
-                            if let pathWord = row.pathWord {
-                                Text(pathWord)
-                                    .foregroundStyle(palette.textSecondary.color)
-                            }
-                            Button("Revoke", role: .destructive) {
-                                pendingRevoke = controller.pairedPeers.first { $0.publicKeyHex == row.id }
-                            }
-                            .buttonStyle(.kit(.destructive))
+                        Button("Remove…") {
+                            pendingRemoval = controller.pairedPeers.first { $0.publicKeyHex == row.id }
                         }
+                        .buttonStyle(.kit())
+                        .accessibilityLabel("Remove \(row.deviceName)")
                     }
+                    .help(row.detail ?? "")
                 }
             }
             .home(.revokeDevice)
-            KitFooter(
-                text: "A revoked device cannot connect until it pairs again. Direct is the fastest path. "
-                    + "Peer relay means that another of your devices helps. Relay means that a server of Tailscale "
-                    + "helps. Idle means that nothing moves now. Offline means that Tailscale does not see the device."
-            )
+            KitFooter(text: "A removed device must pair again.")
         }
         .task {
             await controller.followPairedClientPaths()
         }
         .confirmationDialog(
-            "Revoke \(pendingRevoke?.name ?? "this device")?",
+            "Remove \(pendingRemoval?.name ?? "this device")?",
             isPresented: Binding(
-                get: { pendingRevoke != nil },
+                get: { pendingRemoval != nil },
                 set: { isPresented in
                     if !isPresented {
-                        pendingRevoke = nil
+                        pendingRemoval = nil
                     }
                 }
             ),
             titleVisibility: .visible,
-            presenting: pendingRevoke
+            presenting: pendingRemoval
         ) { peer in
-            Button("Revoke", role: .destructive) {
+            Button("Remove", role: .destructive) {
                 Task { try? await controller.revokePeer(peer) }
             }
             Button("Cancel", role: .cancel) {}
         } message: { peer in
-            Text("\(peer.name) can no longer connect to this Mac. It must pair again.")
+            Text("\(peer.name) can no longer connect to this Mac. To use it again, pair it again.")
         }
     }
 }

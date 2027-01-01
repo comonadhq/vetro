@@ -57,9 +57,19 @@ extension ScreenTool {
 }
 
 enum SessionToolGroup {
-    static let input: [ScreenTool] = [.pointer, .touch]
-    static let layout: [ScreenTool] = [.split, .keyboard]
     static let pages: [ScreenTool] = [.commands, .windows, .mac]
+    static let overTheGamepad: [ScreenTool] = [.windows, .mac]
+}
+
+extension ScreenTool {
+    var detail: LocalizedStringResource? {
+        switch self {
+        case .commands: "Find any menu command"
+        case .windows: "Fit, move and switch windows"
+        case .mac: "Sound, files, lock and care"
+        case .pointer, .touch, .split, .keyboard: nil
+        }
+    }
 }
 
 extension FunctionFacts {
@@ -72,11 +82,13 @@ struct ToolFanView: View {
     let setup: ScreenSetup
     let isOverPicture: Bool
     let facts: FunctionFacts
-    let blockedReason: LocalizedStringResource?
+    let blocked: BlockNotice?
+    let macLine: String
     let listFrame: CGRect
     var isLeftHanded = false
     @Binding var isOpen: Bool
     let onSelect: (ScreenTool) -> Void
+    let onEnd: () -> Void
 
     @Environment(\.vetroOptics) private var optics
     private var reduceMotion: Bool { optics.motion != .full }
@@ -84,12 +96,21 @@ struct ToolFanView: View {
     @ScaledMetric(relativeTo: .body) private var preferredWidth: CGFloat = 314
     @State private var isResting = false
     private static let restDelay: Duration = .seconds(3)
+    private static let inset: CGFloat = 10
+    private static let columnWidths: ClosedRange<CGFloat> = 248 ... 276
 
     var displays: DisplayShortcuts?
     var keyboardChoice: KeyboardChoice?
+    var speak: (() -> Void)?
+    var gamepad: GamepadTools?
 
     private var width: CGFloat {
         min(listFrame.width, max(288, preferredWidth))
+    }
+
+    private var columnWidth: CGFloat? {
+        let room = (listFrame.width - 4 * Self.inset - 1) / 2
+        return room < Self.columnWidths.lowerBound ? nil : min(room, Self.columnWidths.upperBound)
     }
 
     private var stacksRows: Bool {
@@ -116,7 +137,7 @@ struct ToolFanView: View {
                 guard !Task.isCancelled else {
                     return
                 }
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.6)) {
+                withAnimation(KitMotion.settle.animation(reduceMotion: reduceMotion)) {
                     isResting = true
                 }
             }
@@ -151,7 +172,7 @@ struct ToolFanView: View {
         }
         .glassEffect(optics.glass ? .regular.tint(palette.barButton.color).interactive() : .identity, in: .circle)
         .overlay(alignment: .topTrailing) {
-            if blockedReason != nil, !isOpen {
+            if blocked != nil, !isOpen {
                 Image(systemName: "exclamationmark.circle.fill")
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(.white, KitTint.caution.color)
@@ -159,36 +180,105 @@ struct ToolFanView: View {
                     .accessibilityHidden(true)
             }
         }
-        .opacity(isResting && optics.glass && blockedReason == nil && isOverPicture ? 0.45 : 1)
+        .opacity(isResting && optics.glass && blocked == nil && isOverPicture ? 0.45 : 1)
         .accessibilityLabel("Vetro Controls")
         .accessibilityInputLabels(["Vetro Controls", "V"])
-        .accessibilityValue(Text(blockedReason ?? (setup.model == .pointer ? "Pointer" : "Touch")))
+        .accessibilityValue(Text(blocked?.title ?? (setup.model == .pointer ? "Pointer" : "Touch")))
         .accessibilityHint(isOpen ? "Closes the controls" : "Changes how you control the Mac")
         .accessibilityIdentifier("workspace.toolButton")
     }
 
-    private var panel: some View {
-        let beside = listFrame.maxY > 0
-        let alignment: Alignment = beside ? .center : .bottom
-        let x = isLeftHanded ? listFrame.minX + width / 2 : listFrame.maxX - width / 2
-        return ViewThatFits(in: .vertical) {
-            rows.fixedSize(horizontal: false, vertical: true)
-            ScrollView { rows }
-                .scrollIndicatorsFlash(onAppear: true)
+    private var alignment: Alignment {
+        if gamepad != nil {
+            return .bottom
         }
-        .frame(width: width)
+        let isBeside = listFrame.maxY > 0
+        return switch (isBeside, isLeftHanded) {
+        case (true, true): .leading
+        case (true, false): .trailing
+        case (false, true): .bottomLeading
+        case (false, false): .bottomTrailing
+        }
+    }
+
+    private var panel: some View {
+        ViewThatFits {
+            column
+            if let columnWidth {
+                columns(width: columnWidth)
+            }
+            scrollingColumn
+        }
         .background(palette.card.color)
-        .clipShape(.rect(cornerRadius: 22, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(.primary.opacity(0.08)) }
+        .clipShape(.rect(cornerRadius: KitRadius.panel, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: KitRadius.panel).strokeBorder(.primary.opacity(0.08)) }
         .shadow(color: .black.opacity(0.22), radius: 18, y: 8)
-        .frame(height: listFrame.height, alignment: alignment)
-        .offset(x: x, y: listFrame.midY)
+        .frame(width: listFrame.width, height: listFrame.height, alignment: alignment)
+        .offset(x: listFrame.midX, y: listFrame.midY)
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape, toggle)
     }
 
-    private var rows: some View {
+    private var column: some View {
         VStack(spacing: 6) {
+            choices
+            Divider()
+            pages
+            Divider()
+            endRow
+        }
+        .padding(Self.inset)
+        .frame(width: width)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func columns(width: CGFloat) -> some View {
+        HStack(alignment: .top, spacing: Self.inset) {
+            VStack(spacing: 6) { choices }
+                .frame(width: width)
+                .accessibilityElement(children: .contain)
+            Divider()
+            VStack(spacing: 6) {
+                pages
+                Divider()
+                endRow
+            }
+            .frame(width: width)
+            .accessibilityElement(children: .contain)
+        }
+        .padding(Self.inset)
+        .fixedSize()
+    }
+
+    private var scrollingColumn: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(spacing: 6) {
+                    choices
+                    Divider()
+                    pages
+                }
+                .padding(Self.inset)
+            }
+            .scrollIndicatorsFlash(onAppear: true)
+            Divider()
+            endRow
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                .padding(Self.inset)
+        }
+        .frame(width: width)
+    }
+
+    @ViewBuilder private var choices: some View {
+        if let blocked {
+            FanReason(notice: blocked, stacks: stacksRows)
+            Divider()
+        }
+        if let gamepad {
+            ForEach(GamepadTool.allCases) { tool in
+                gamepadRow(tool, of: gamepad)
+            }
+        } else {
             if let displays {
                 DisplayShortcuts(
                     choices: displays.choices,
@@ -198,139 +288,176 @@ struct ToolFanView: View {
                 )
                 Divider()
             }
-            pair(SessionToolGroup.input)
-            pair(SessionToolGroup.layout)
+            FanSegments(options: facts.fingerOptions(in: setup), stacks: stacksRows, select: choose)
+            FanNote(text: (setup.model == .pointer ? VetroFunction.pointer : .touch).sentence)
+            FanSegments(options: facts.viewOptions(in: setup), stacks: stacksRows, select: choose)
+            if !facts.canSplit {
+                FanNote(text: FunctionBlock.noRoomToSplit.nextStep)
+            }
+            keyboardSwitch
             if let keyboardChoice {
                 Button(action: keyboardChoice.perform) {
-                    row(
-                        keyboardChoice.target.title(isPad: keyboardChoice.isPad),
-                        symbol: keyboardChoice.target.symbol,
-                        accessory: "arrow.left.arrow.right"
+                    FanRow(
+                        title: keyboardChoice.target.title(isPad: keyboardChoice.isPad),
+                        systemImage: keyboardChoice.target.symbol,
+                        accessory: "arrow.left.arrow.right",
+                        stacks: stacksRows
                     )
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("workspace.deviceKeyboard")
             }
-            Divider()
-            VStack(spacing: 0) {
-                ForEach(SessionToolGroup.pages) { tool in
-                    toolButton(tool, opensPage: true)
-                }
-            }
-        }
-        .padding(10)
-    }
-
-    private func pair(_ tools: [ScreenTool]) -> some View {
-        let layout = stacksRows ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
-        return layout {
-            ForEach(tools) { tool in
-                toolButton(tool, opensPage: false)
-            }
         }
     }
 
-    private func toolButton(_ tool: ScreenTool, opensPage: Bool) -> some View {
-        let active = facts.isSelected(tool, in: setup)
-        let block = tool.function?.block(facts)
-        let title = if tool == .keyboard, !setup.isKeyboardShown, let keyboardChoice {
-            setup.keyboard.title(isPad: keyboardChoice.isPad)
-        } else {
-            tool.title
-        }
-        return Button {
-            toggle()
-            onSelect(tool)
-        } label: {
-            if opensPage {
-                row(title, symbol: tool.systemImage, accessory: "chevron.forward")
-            } else {
-                let ink = active ? palette.textAction.color : palette.textPrimary.color
-                Group {
-                    if stacksRows {
-                        stackedLabel(title, symbol: tool.systemImage, accessory: active ? "checkmark" : nil)
-                    } else {
-                        HStack(spacing: 6) {
-                            Image(systemName: tool.systemImage).frame(width: 21)
-                            Text(title).fixedSize(horizontal: false, vertical: true)
-                            if active {
-                                Image(systemName: "checkmark").font(.caption.weight(.bold))
-                            }
-                        }
-                    }
-                }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(block == nil ? ink : palette.textSecondary.color)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 6)
-                .frame(maxWidth: .infinity, minHeight: 48)
-                .background(ink.opacity(active ? 0.13 : 0.055), in: .rect(cornerRadius: 13))
-                .contentShape(.rect)
+    private var pages: some View {
+        VStack(spacing: 0) {
+            if let speak {
+                dictationRow(speak: speak)
+            }
+            ForEach(gamepad == nil ? SessionToolGroup.pages : SessionToolGroup.overTheGamepad) { tool in
+                pageRow(tool)
             }
         }
-        .buttonStyle(.plain)
-        .disabled(block != nil)
-        .accessibilityLabel(Text(title))
-        .accessibilityHint(block.map { Text(verbatim: $0.text) } ?? Text(tool.hint))
-        .accessibilityAddTraits(active ? [.isSelected] : [])
-        .accessibilityIdentifier("workspace.tool.\(tool.rawValue)")
-        .home(ofTool: tool, shape: .rect(cornerRadius: 12), tint: KitTint.blue.color)
-    }
-
-    private func stackedLabel(_ title: LocalizedStringResource, symbol: String, accessory: String?) -> some View {
-        HStack(spacing: 8) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) {
-                    Image(systemName: symbol)
-                        .font(.system(size: 18, weight: .medium))
-                        .frame(width: 26)
-                    Text(title).fixedSize()
-                }
-                Text(title).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-            if let accessory {
-                Image(systemName: accessory)
-                    .font(.system(size: 17, weight: .semibold))
-            }
-        }
-        .multilineTextAlignment(.leading)
-        .font(.subheadline.weight(.semibold))
-    }
-
-    private func row(_ title: LocalizedStringResource, symbol: String, accessory: String) -> some View {
-        Group {
-            if stacksRows {
-                stackedLabel(title, symbol: symbol, accessory: accessory)
-            } else {
-                HStack(spacing: 12) {
-                    Image(systemName: symbol)
-                        .foregroundStyle(palette.textAction.color)
-                        .frame(width: 26)
-                    Text(title)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                    Image(systemName: accessory)
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(palette.textSecondary.color)
-                        .accessibilityHidden(true)
-                }
-            }
-        }
-        .font(.body.weight(.medium))
-        .foregroundStyle(palette.textPrimary.color)
-        .padding(.horizontal, stacksRows ? 6 : 12)
-        .padding(.vertical, 5)
-        .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
-        .contentShape(.rect)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(title))
     }
 
     private func toggle() {
         withAnimation(reduceMotion ? .easeOut(duration: 0.12) : .spring(duration: 0.3, bounce: 0.12)) {
             isOpen.toggle()
         }
+    }
+}
+
+private extension ToolFanView {
+    var keyboardSwitch: some View {
+        let isOn = facts.isSelected(.keyboard, in: setup)
+        let title = keyboardChoice.flatMap { setup.isKeyboardShown ? nil : setup.keyboard.title(isPad: $0.isPad) }
+            ?? ScreenTool.keyboard.title
+        let ink = isOn ? palette.textAction.color : palette.textPrimary.color
+        return Button {
+            select(.keyboard)
+        } label: {
+            Group {
+                if stacksRows {
+                    FanStackedLabel(
+                        title: title,
+                        systemImage: ScreenTool.keyboard.systemImage,
+                        accessory: isOn ? "checkmark" : nil
+                    )
+                } else {
+                    HStack(spacing: 6) {
+                        Image(systemName: ScreenTool.keyboard.systemImage).frame(width: 21)
+                        Text(title).fixedSize(horizontal: false, vertical: true)
+                        if isOn {
+                            Image(systemName: "checkmark").font(.caption.weight(.bold))
+                        }
+                    }
+                }
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(ink)
+            .padding(6)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background(ink.opacity(isOn ? 0.13 : 0.055), in: .rect(cornerRadius: KitRadius.inner))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
+        .accessibilityHint(Text(ScreenTool.keyboard.hint))
+        .accessibilityAddTraits(isOn ? [.isSelected] : [])
+        .fanTool(.keyboard)
+    }
+
+    func pageRow(_ tool: ScreenTool) -> some View {
+        Button {
+            select(tool)
+        } label: {
+            FanRow(
+                title: tool.title,
+                detail: tool.detail.map { Text($0) },
+                systemImage: tool.systemImage,
+                accessory: "chevron.forward",
+                stacks: stacksRows
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(tool.title))
+        .accessibilityHint(Text(tool.hint))
+        .fanTool(tool)
+    }
+
+    func dictationRow(speak: @escaping () -> Void) -> some View {
+        let dictation = VetroFunction.dictation
+        let block = dictation.block(facts)
+        return Button {
+            toggle()
+            speak()
+        } label: {
+            FanRow(
+                title: dictation.title,
+                detail: Text(dictation.sentence),
+                systemImage: dictation.glyph.systemImage,
+                stacks: stacksRows
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(block != nil)
+        .accessibilityLabel(Text(dictation.title))
+        .accessibilityHint(block.map { Text(verbatim: $0.text) } ?? Text(dictation.sentence))
+        .accessibilityIdentifier("workspace.dictate")
+    }
+
+    func gamepadRow(_ tool: GamepadTool, of gamepad: GamepadTools) -> some View {
+        Button {
+            toggle()
+            gamepad.perform(tool)
+        } label: {
+            FanRow(
+                title: tool.title(touchesPicture: gamepad.touchesPicture),
+                systemImage: tool.systemImage(touchesPicture: gamepad.touchesPicture),
+                stacks: stacksRows
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("workspace.gamepad.\(tool.rawValue)")
+    }
+
+    var endRow: some View {
+        let end = VetroFunction.endSession
+        return Button {
+            toggle()
+            onEnd()
+        } label: {
+            FanRow(
+                title: end.title,
+                detail: Text(verbatim: macLine),
+                systemImage: end.glyph.systemImage,
+                symbolInk: palette.textPrimary.color,
+                stacks: stacksRows
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(end.title))
+        .accessibilityValue(Text(verbatim: macLine))
+        .accessibilityHint(Text(end.sentence))
+        .accessibilityIdentifier("workspace.disconnectButton")
+        .home(.endSession)
+    }
+
+    func choose(_ option: FanOption) {
+        toggle()
+        option.tool.map(onSelect)
+    }
+
+    func select(_ tool: ScreenTool) {
+        toggle()
+        onSelect(tool)
+    }
+}
+
+private extension View {
+    func fanTool(_ tool: ScreenTool) -> some View {
+        accessibilityIdentifier("workspace.tool.\(tool.rawValue)")
+            .home(of: tool.function, shape: .rect(cornerRadius: KitRadius.inner), tint: KitTint.blue.color)
     }
 }

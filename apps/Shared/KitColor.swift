@@ -22,7 +22,7 @@ enum KitButtonFill: CaseIterable, Sendable {
 
     func hex(pressed: Bool = false) -> UInt32 {
         switch self {
-        case .action: pressed ? 0x2055B6 : 0x2F6FE4
+        case .action: pressed ? 0x1B46C8 : 0x2F6FE4
         case .consent: pressed ? 0x8F3C09 : 0xB9500F
         }
     }
@@ -35,6 +35,7 @@ enum KitButtonFill: CaseIterable, Sendable {
 enum KitTint: CaseIterable, Sendable {
     case gray
     case blue
+    case copper
     case indigo
     case green
     case caution
@@ -46,6 +47,7 @@ enum KitTint: CaseIterable, Sendable {
         let rgb = switch self {
         case .gray: KitRGB(hex: 0x7C818C)
         case .blue: KitRGB(hex: KitButtonFill.action.hex())
+        case .copper: KitRGB(hex: KitButtonFill.consent.hex())
         case .indigo: KitRGB(hex: 0x5856D6)
         case .green: KitRGB(hex: 0x2E9E57)
         case .caution: KitRGB(hex: 0x966000)
@@ -59,11 +61,4 @@ enum KitTint: CaseIterable, Sendable {
     var solid: Color {
         color.mix(with: .black, by: 0.2)
     }
-}
-
-extension KitTone {
-    static let cobalt = KitTone(light: KitButtonFill.action.hex(), dark: 0x8AAEFF)
-    static let copper = KitTone(light: KitButtonFill.consent.hex(), dark: 0xFFA95E)
-    static let action = KitTone(light: 0x1F5FD1, dark: 0x6FA8FF)
-    static let caution = KitTone(light: 0x835200, dark: 0xFEC85A)
 }

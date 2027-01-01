@@ -15,7 +15,7 @@ struct HostPermissionsPaneTests: CleanupScanReading {
     func uncheckedPermissionIsNotAllowed() throws {
         let controller = try makeDeniedHost()
 
-        #expect(HostPermission.allCases.map(controller.permissionStateWord) == ["Not Checked", "Not Checked"])
+        #expect(HostPermission.allCases.allSatisfy { controller.permissionStateWord($0) == "Not Checked" })
     }
 
     @Test("Opening the Permissions pane reads each permission from macOS")
@@ -33,43 +33,98 @@ struct HostPermissionsPaneTests: CleanupScanReading {
         defer { window.orderOut(nil) }
 
         try await waitUntilMain {
-            HostPermission.allCases.map(controller.permissionStateWord) == ["Not Allowed", "Not Allowed"]
+            HostPermission.allCases.map(controller.permissionStateWord)
+                == ["Not Allowed", "Not Allowed", "Not Checked"]
         }
 
-        #expect(HostPermission.allCases.map(controller.permissionStateWord) == ["Not Allowed", "Not Allowed"])
+        #expect(controller.permissionLine(.screenRecording).hasPrefix("A phone sees no screen."))
+        #expect(controller.permissionLine(.accessibility).hasPrefix("A phone can only watch."))
+        #expect(controller.permissionLine(.localNetwork) == HostFunction.localNetwork.sentence)
     }
 
-    @Test("Permissions pane shows App Management row with Privacy and Security button")
-    func permissionsPaneShowsAppManagementRowAndPrivacyButton() throws {
-        let controller = try makeDeniedHost()
+    @Test(
+        "The screen row gives the time of the last picture and Check Now [control:host-permissions-check]",
+        arguments: [
+            (HostScreenAccess.works(.sample), HostScreenCheck.idle, ["Checked today", "Check Now"]),
+            (.works(.sample), .failed, ["No picture. Try again.", "Check Now"]),
+            (.refused, .idle, ["Not Allowed", "Ask Again"]),
+            (.refused, .failed, ["No picture. Try again.", "Ask Again"]),
+            (.refused, .running, ["Checking", "Ask Again"])
+        ]
+    )
+    func screenRowSaysWhatIsProven(access: HostScreenAccess, check: HostScreenCheck, words: [String]) throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        controller.sharing.screenServices.now = { ScreenProof.sample.takenAt }
+        controller.sharing.screen = access
+        controller.sharing.screenCheck = check
         let text = try visibleText(
             of: PermissionsPane(controller: controller).frame(width: 640, height: 560),
             size: CGSize(width: 640, height: 560),
-            expecting: ["App Management", "Open Privacy & Security"]
+            expecting: words
         )
-        #expect(text.contains("App Management"))
-        #expect(text.contains("Open Privacy & Security"))
+        #expect(text.showsAll, "\(text)")
+        #expect(text.lacks(check == .running ? "Not Allowed" : "Checking"))
+    }
+
+    @Test("App Management and Full Disk Access are optional, and the unlock has left [control:permissions-optional]")
+    func optionalRowsComeLast() throws {
+        let words = ["Optional", "App Management", "Full Disk Access", "Open Settings", "Gesture Shortcuts"]
+        let text = try visibleText(
+            of: PermissionsPane(controller: makeDeniedHost()), size: CGSize(width: 640, height: 720), expecting: words
+        )
+        #expect(text.showsAll, "\(text)")
+        for gone in ["Unlock With iPhone", "Password"] {
+            #expect(text.lacks(gone), "\(gone)")
+        }
         #expect(
             PermissionsPane.appManagementSettingsURL?.absoluteString
                 == "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles"
         )
-    }
-
-    @Test("The Permissions pane names Full Disk Access as optional and opens its page")
-    func permissionsPaneNamesFullDiskAccess() throws {
-        let text = try visibleText(
-            of: PermissionsPane(controller: makeDeniedHost()).frame(width: 640, height: 640),
-            size: CGSize(width: 640, height: 640),
-            expecting: ["Full Disk Access", "Open Full Disk Access"]
-        )
-        #expect(text.contains("Full Disk Access"))
-        #expect(text.contains("Open Full Disk Access"))
-        #expect(HostFunction.fullDiskAccess.sentence
-            == "Optional. Free Up Space then also finds the Trash, old installers and large files.")
         #expect(
             PermissionsPane.fullDiskAccessSettingsURL?.absoluteString
                 == "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles"
         )
+    }
+
+    @Test("Approvals has Unlock and Passwords as its second card, also before the setup [control:unlock-second-card]")
+    func unlockIsTheSecondCard() throws {
+        let host = makeRemoteSetupHost(hostTailnet: nil)
+        let words = [
+            "Ask on Your Phone", "Unlock and Passwords", "Unlock With iPhone", "This Mac stores no login password",
+            "Fill Mac Password Prompts", "Turn on Unlock With iPhone first"
+        ]
+        let text = try visibleText(
+            of: ApprovalsPane(controller: host), size: CGSize(width: 640, height: 760), expecting: words
+        )
+        #expect(text.showsAll, "\(text)")
+        #expect(!host.biometricUnlock.isPromptFillEnabled)
+        let lines = [(true, true), (true, false), (false, false)].map(RemoteUnlockSection.promptFillLine)
+        #expect(lines[0].contains("also turns off the unlock and deletes the saved password"))
+        #expect(lines[1] == "Set up Unlock With iPhone again first.")
+        #expect(lines[2].hasPrefix("Turn on Unlock With iPhone first."))
+    }
+
+    @Test("The status line gives its steps one time on the pane that has them [control:status-steps-once]")
+    func statusGivesTheStepsOnce() throws {
+        let host = makeRemoteSetupHost(
+            hostTailnet: nil,
+            accessibilityChecker: MutableAccessibilityChecker(trusted: true, chosenApps: ["com.apple.finder"])
+        )
+        host.sharing.screen = .works(.sample)
+        host.accessibilityPermission = .someApps
+        _ = host.listeningForScreens().sharingForScreens()
+        let steps = "Then add it again"
+        for pane in [HostSettingsPane.permissions, .general] {
+            let view = HostConnectStatusView(
+                controller: host,
+                lifecycleStore: makeTestLifecycleStore(),
+                stepsOnThisScreen: pane.connectSteps,
+                explainsStepsHere: pane.explainsConnectSteps
+            ) { _ in }
+            let text = try visibleText(of: view, size: CGSize(width: 230, height: 320), expecting: ["control only"])
+            #expect(text.showsAll, "\(text)")
+            #expect(text.lacks(steps) == (pane == .permissions), "\(pane) \(text)")
+        }
     }
 
     @Test("The Permissions pane counts the groups that a scan skips [control:permissions-skipped-groups]")
@@ -81,8 +136,8 @@ struct HostPermissionsPaneTests: CleanupScanReading {
 
         #expect(!skipped.isEmpty)
         #expect(skipped.map(\.kind) == CleanupAccess.ownFolders.skippedKinds)
-        #expect(PermissionsPane.limitsWithNoPermission.hasSuffix(
-            "Without Full Disk Access, Free Up Space skips \(skipped.count) of \(groups.count) groups."
+        #expect(PermissionsPane.diskAccessLine.hasSuffix(
+            "Without it, Free Up Space skips \(skipped.count) of \(groups.count) groups."
         ))
     }
 

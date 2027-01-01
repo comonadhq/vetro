@@ -199,7 +199,7 @@ actor ScriptedHostUpdateTransport: ClientTransportSession {
 @MainActor
 @Suite("Client Remote Mac Update Sheet, Feature Gate, and Auto-Reconnect", .serialized)
 struct ClientHostUpdateTests {
-    @Test("Mac App Update entry is gated on negotiated hostRemoteUpdate bit")
+    @Test("The update of the Mac app is gated on negotiated hostRemoteUpdate bit")
     func macUpdateGatedOnNegotiatedFeatureBit() async throws {
         let olderFeatures = ProtocolFeatureSet.v1Baseline.subtracting(.hostRemoteUpdate)
         let (legacyStore, _) = try await makeConnectedStore(features: olderFeatures)
@@ -342,6 +342,17 @@ struct ClientHostUpdateTests {
         #expect(store.lastErrorMessage == nil)
 
         await store.disconnect(reason: "test complete")
+    }
+
+    @Test("A build number shows only between two builds of one version [control:mac-update-version]")
+    func buildNumberShowsOnlyWhenItHelps() throws {
+        let old = try HostUpdateVersionInfo(version: "1.0.0", build: "10000999")
+        let same = try HostUpdateVersionInfo(version: "1.0.0", build: "10001000")
+        let next = try HostUpdateVersionInfo(version: "1.0.1", build: "10001001")
+        #expect(ClientHostUpdateCopy.versionDisplay(old, beside: nil) == "1.0.0")
+        #expect(ClientHostUpdateCopy.versionDisplay(old, beside: old) == "1.0.0")
+        #expect(ClientHostUpdateCopy.versionDisplay(old, beside: next) == "1.0.0")
+        #expect(ClientHostUpdateCopy.versionDisplay(same, beside: old) == "1.0.0 (10001000)")
     }
 
     @Test("A Mac that cannot run the newest version says so, and does not ask for another try")

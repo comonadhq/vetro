@@ -7,13 +7,16 @@ import TransportCore
 import UIKit
 
 #if DEBUG
-    private struct UITestBiometricAuthPort: BiometricAuthPort {
-        func canEvaluateBiometrics() -> Bool {
+    private actor UITestBiometricAuthPort: BiometricAuthPort {
+        private var isFirstPrompt = true
+
+        nonisolated func canEvaluateBiometrics() -> Bool {
             true
         }
 
         func authenticate(reason _: String) async -> BiometricAuthOutcome {
-            .authenticated
+            defer { isFirstPrompt = false }
+            return isFirstPrompt ? .cancelled : .authenticated
         }
     }
 #endif
@@ -70,7 +73,7 @@ enum ClientAppBootstrap {
                     preferences: InMemoryClientPreferenceBackend()
                 )
                 if !arguments.contains(privacySnapshotLockDisabledArgument) {
-                    lockController.enableLock()
+                    lockController.saveLockEnabled(true)
                 }
                 if arguments.contains(pairedMacUITestArgument) {
                     savePairedMac(named: "Snapshot Mac", in: memoryBackend)

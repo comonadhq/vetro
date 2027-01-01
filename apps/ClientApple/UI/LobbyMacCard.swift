@@ -12,30 +12,37 @@ struct LobbyMacCard: View {
     let onOpenTailnetSignIn: (TailnetSignInSheet) -> Void
 
     var body: some View {
-        let reach = store.tailnetReach(for: host)
-        TailnetStallScope(phase: reach) { isStalled, onRetry in
-            VStack(spacing: 12) {
-                macAndWindows
-                if let card = TailnetJoinCard(reach: reach, hostName: host.hostName, isStalled: isStalled),
-                   card.action != nil {
-                    TailnetActionScope(
+        TailnetStallScope(phase: store.tailnetReach(for: host)) { isStalled, onRetry in
+            TailnetActionScope(
+                store: store,
+                retryHost: host,
+                onRetry: onRetry,
+                onOpenSignIn: onOpenTailnetSignIn
+            ) { perform in
+                let notices = store.noticesInCard(of: host)
+                VStack(spacing: 12) {
+                    macAndWindows(with: notices, onTailscale: perform)
+                    AwayCardView(
                         store: store,
-                        retryHost: host,
+                        host: host,
+                        showsHelp: !notices.contains(.ended),
+                        isStalled: isStalled,
                         onRetry: onRetry,
                         onOpenSignIn: onOpenTailnetSignIn
-                    ) { perform in
-                        TailnetJoinCardContent(card: card, onAction: perform)
-                    }
+                    )
                 }
             }
         }
     }
 
-    private var macAndWindows: some View {
+    private func macAndWindows(
+        with notices: [FirstScreenNotice],
+        onTailscale: @escaping (TailnetJoinAction) -> Void
+    ) -> some View {
         let icon = store.macGlyph(for: host)
         let macSize = KitMetrics.largestTile
         let state = store.macState(of: host)
-        let windows = store.recentWindows(of: host)?.shown ?? []
+        let windows = store.windowsInReach(of: host)
         return KitCard {
             if isReconnecting {
                 ReconnectionCardView(store: store).progress.padding(.trailing, 44)
@@ -53,12 +60,17 @@ struct LobbyMacCard: View {
                     icon: icon,
                     state: state,
                     isNetworkCardShown: store.failoverStatus.isWaitingForNetwork,
-                    canConnect: !store.isWaitingForNetwork(of: host),
+                    activity: store.activity(of: host),
+                    canConnect: store.canConnect(to: host),
                     onConnect: { onOpen(.desktop) },
+                    onSignIn: { store.openCloudflareSignIn(of: host) },
                     onOpenDetails: onOpenDetails,
                     headingIconSize: macSize,
                     guide: store.lobbyGuide(for: host)
                 )
+            }
+            ForEach(notices, id: \.self) { notice in
+                rows(of: notice, onTailscale: onTailscale)
             }
             ForEach(windows) { window in
                 MacWindowRow(
@@ -72,32 +84,53 @@ struct LobbyMacCard: View {
                 .accessibilityIdentifier("lobby.window")
                 .disabled(store.isWaitingForNetwork(of: host))
             }
-            if isReconnecting { ReconnectionCardView(store: store).cancel }
-        }
-        .overlay(alignment: .leading) {
-            if case .known = state, !isReconnecting {
-                Capsule()
-                    .fill(LinearGradient(
-                        colors: [.clear, state.tint.color, .clear],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ))
-                    .frame(width: 1)
-                    .padding(.vertical, 10)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+            #if VETRO_WORD_LINE
+                LendMicrophoneRow(store: store, host: host)
+            #endif
+            if isReconnecting {
+                ReconnectionCardView(store: store).cancel
+            } else if store.offersAway(host) {
+                AwayLine(store: store, host: host)
             }
+        }
+        .environment(\.kitTileColumn, macSize)
+    }
+
+    @ViewBuilder
+    private func rows(
+        of notice: FirstScreenNotice,
+        onTailscale: @escaping (TailnetJoinAction) -> Void
+    ) -> some View {
+        switch notice {
+        case .waking:
+            KitActionRow(title: "Cancel", role: .refusal) { store.cancelPendingWake() }
+        case .connecting:
+            if let attempt = store.pendingConnectAttempt {
+                KitActionRow(title: "Cancel", role: .refusal) {
+                    Task { await store.cancelPendingConnect(token: attempt.token) }
+                }
+            }
+        case .ended:
+            if let ended = store.endedSession {
+                SessionEndCardView(store: store, ended: ended).rows(namesTheMac: false, onTailscale: onTailscale)
+            }
+        case .reconnection, .planWait, .localNetworkOff, .problem, .unfinishedFile, .returnToMac:
+            EmptyView()
         }
     }
 }
 
 struct LobbyMacRow: View {
+    nonisolated static let asleepLine: LocalizedStringResource = "Asleep · Tap to try"
+
     let host: PairedHostRecord
     let icon: KitRowGlyph
     let state: MacState
     let isNetworkCardShown: Bool
+    let activity: LocalizedStringResource?
     let canConnect: Bool
     let onConnect: () -> Void
+    let onSignIn: () -> Void
     let onOpenDetails: () -> Void
     var headingIconSize: CGFloat?
     var guide: RouteGuide?
@@ -139,6 +172,8 @@ struct LobbyMacRow: View {
             name: host.hostName,
             state: state,
             isNetworkCardShown: isNetworkCardShown,
+            activity: activity,
+            asleepLine: Self.asleepLine,
             isHeading: headingIconSize != nil,
             guide: guide
         )
@@ -151,7 +186,7 @@ struct LobbyMacRow: View {
     }
 
     private func openButton(@ViewBuilder label: () -> some View) -> some View {
-        Button(action: state.needsCloudflare ? onOpenDetails : onConnect) {
+        Button(action: state.needsCloudflare ? onSignIn : onConnect) {
             label()
                 .padding(.vertical, 12)
                 .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
@@ -161,7 +196,7 @@ struct LobbyMacRow: View {
         .disabled(!canConnect)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(headingIconSize == nil ? .isButton : [.isButton, .isHeader])
-        .accessibilityLabel(Text(verbatim: "\(host.hostName), \(state.spokenLine)"))
+        .accessibilityLabel(Text(verbatim: "\(host.hostName), \(state.spokenLine(during: activity))"))
         .modifier(SpokenRoute(guide: guide))
         .accessibilityHint(Text((state.needsCloudflare ? VetroFunction.cloudflareSignIn : .connect).sentence))
         .accessibilityIdentifier("lobby.mac")
@@ -186,6 +221,7 @@ struct MacNameAndState: View {
     let state: MacState
     let isNetworkCardShown: Bool
     var activity: LocalizedStringResource?
+    var asleepLine: LocalizedStringResource?
     var isHeading = false
     var guide: RouteGuide?
 
@@ -194,7 +230,12 @@ struct MacNameAndState: View {
             Text(verbatim: name)
                 .font(isHeading ? .title3.weight(.semibold) : .body.weight(.medium))
                 .foregroundStyle(palette.textPrimary.color)
-            MacStateLine(state: state, isNetworkCardShown: isNetworkCardShown, activity: activity)
+            MacStateLine(
+                state: state,
+                isNetworkCardShown: isNetworkCardShown,
+                activity: activity,
+                asleepLine: asleepLine
+            )
             if let guide { RouteGuideView(guide: guide) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -205,6 +246,7 @@ struct MacStateLine: View {
     let state: MacState
     let isNetworkCardShown: Bool
     var activity: LocalizedStringResource?
+    var asleepLine: LocalizedStringResource?
     @ScaledMetric(relativeTo: .subheadline) private var middleOfTheLetters: CGFloat = 5
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -231,7 +273,7 @@ struct MacStateLine: View {
                 .alignmentGuide(.firstTextBaseline) { [middleOfTheLetters] dot in
                     dot[VerticalAlignment.center] + middleOfTheLetters
                 }
-                Text(activity ?? state.shortLine(isNetworkCardShown: isNetworkCardShown))
+                Text(activity ?? line)
             }
             if activity == nil, let battery = state.battery {
                 HStack(spacing: 4) {
@@ -242,6 +284,11 @@ struct MacStateLine: View {
         }
         .font(.subheadline)
         .foregroundStyle(palette.textSecondary.color)
+    }
+
+    private var line: LocalizedStringResource {
+        if case .known(.asleep, _) = state, let asleepLine { return asleepLine }
+        return state.shortLine(isNetworkCardShown: isNetworkCardShown)
     }
 }
 
@@ -256,11 +303,13 @@ extension MacState {
 
     var line: LocalizedStringResource {
         switch self {
-        case .known(.awake, _): "Awake"
+        case .known(.awake, _): "Ready"
         case .known(.locked, _): "Locked"
         case .known(.asleep, _): "Asleep"
         case .checking: "Checking"
         case .missed(.noAnswer): "No answer. It possibly sleeps."
+        case .missed(.noAnswerHere): "No answer. It sleeps, or this is not its Wi-Fi."
+        case .missed(.awayFromItsWiFi): "Away from its Wi-Fi"
         case .missed(.outOfReach): "Out of reach from here."
         case .missed(.noNetwork): "This device has no network."
         case .missed(.refused): "Cloudflare refuses this device."

@@ -19,6 +19,7 @@ export const site = {
   advisoriesUrl: "https://github.com/comonadhq/vetro/security/advisories/new",
   comonadUrl: "https://comonad.co.uk",
   securityEmail: "security@comonad.co.uk",
+  supportEmail: "security@comonad.co.uk",
   homeUpdated: "2026-12-25",
   appStoreName: "Vetro: Open-Source Mac Remote",
   minimumIOS: 27,

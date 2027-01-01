@@ -54,7 +54,7 @@ struct SplitDividerView: View {
                     drag.finish()
                 }
             }
-            .animation(.easeOut(duration: 0.15), value: drag.start == nil)
+            .kitAnimation(.quick, value: drag.start == nil)
             .hoverEffect(.highlight)
             .accessibilityElement()
             .accessibilityLabel("Mac Picture Size")

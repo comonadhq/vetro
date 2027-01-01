@@ -106,14 +106,14 @@ struct SignInApprovalPromptView: View {
         }
         .padding(20)
         .frame(width: 360, alignment: .leading)
-        .background(Self.palette.card.color)
+        .background(Self.palette.canvas.color)
     }
 
     private var destination: some View {
         HStack(spacing: 8) {
             Image(systemName: "lock.fill")
                 .font(.caption)
-                .foregroundStyle(KitTint.green.color)
+                .foregroundStyle(Self.palette.textReady.color)
             Text(verbatim: "login.tailscale.com")
                 .font(.callout.monospaced())
                 .foregroundStyle(Self.palette.textPrimary.color)
@@ -122,7 +122,7 @@ struct SignInApprovalPromptView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
-        .background(Self.palette.canvas.color, in: .rect(cornerRadius: 8, style: .continuous))
+        .background(Self.palette.card.color, in: .rect(cornerRadius: KitRadius.inner, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Opens login.tailscale.com")
     }

@@ -225,8 +225,7 @@ extension HostSessionController {
     }
 
     func applyExplicitPermissionCheck(releaseHeldInputsOnLoss: Bool) async {
-        let screenGranted = screenRecordingChecker.isScreenRecordingGranted()
-        screenRecordingPermission = screenGranted ? .allowed : .notAllowed
+        readScreenSwitch()
         await applyAccessibilityStatusCheck(releaseHeldInputsOnLoss: releaseHeldInputsOnLoss)
     }
 

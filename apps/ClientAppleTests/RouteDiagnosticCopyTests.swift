@@ -61,7 +61,7 @@ struct RouteDiagnosticCopyTests {
     @Test("For a Mac that did not answer, a quick action names the Local Network setting [control:quick-nearby-text]")
     func silentMacNamesTheSetting() {
         let text = OSSurfacePowerDialogCopy.message(for: .failed(.unreachable), action: .lock, hostName: "Studio Mac")
-        #expect(String(localized: text) == "Studio Mac did not answer. Make sure that it is awake and on the network, "
+        #expect(String(localized: text) == "Studio Mac didn’t answer. Make sure it’s awake and on the network, "
             + "and allow Local Network for Vetro in the Settings app.")
     }
 
@@ -114,18 +114,20 @@ struct RouteDiagnosticCopyTests {
             .macSlept, .macAppClosed, .sharingOff, .macAppUpdates, .updateNotFinished, .accessRefused
         ]
         let titles = ownTitles.compactMap { $0.title(macName: "Studio Mac")?.key }
-        let steps = (ownTitles + [.deviceDataUnavailable, .networkFailed]).flatMap { end in
+        let steps = (ownTitles + [.deviceDataUnavailable, .networkFailed, .signInNeeded]).flatMap { end in
             [WakeReach.fromHere, .onTheSameNetwork, .atTheMac].map { end.nextStep(wake: $0).key }
         }
         let waiting = FailoverStatus.waitingForNetwork(hostName: "Studio Mac")
         let lockedSteps = LockedMacStep.allCases.map(\.sentence.key)
+        let actions: [SessionEndAction] = [
+            .wake, .connect, .scanCode, .signInToCloudflare, .tailscale(.turnOn), .tailscale(.useAnotherAccount)
+        ]
         let others: [String] = [
             waiting.titleText.key,
             waiting.detailText.key,
             SessionEndCardView.nextTry.key,
-            SessionEndAction.wake.title.key,
-            SessionEndAction.connect.title.key
-        ]
+            LobbyMacRow.asleepLine.key
+        ] + actions.map(\.title.key)
 
         #expect(Set(titles).count == ownTitles.count)
         for key in [titles, steps, lockedSteps, others].flatMap(\.self) {

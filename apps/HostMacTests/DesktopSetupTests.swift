@@ -66,7 +66,7 @@ extension DesktopAskTests {
         let files = FileManager.default
         try files.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? files.removeItem(at: home) }
-        let setup = DesktopToolSetup(bundle: "/Applications/VetroHost.app")
+        let setup = DesktopToolSetup(bundle: "/Applications/Vetro for Mac.app")
         for client in DesktopClient.allCases {
             let destination = home.appending(path: client.location)
             let file = DesktopClientFile(client: client, home: home, helper: setup.path)
@@ -105,7 +105,7 @@ extension DesktopAskTests {
         try files.createDirectory(at: other, withIntermediateDirectories: true)
         defer { try? files.removeItem(at: home) }
         let file = DesktopClientFile(
-            client: .cursor, home: home, helper: DesktopToolSetup(bundle: "/Applications/VetroHost.app").path
+            client: .cursor, home: home, helper: DesktopToolSetup(bundle: "/Applications/Vetro for Mac.app").path
         )
         let add = try await file.preview()
         try files.createSymbolicLink(at: parent, withDestinationURL: other)
@@ -121,23 +121,6 @@ extension DesktopAskTests {
         try files.linkItem(at: source, to: destination)
         await #expect(throws: DesktopClient.Problem.unsupported) { try await file.preview() }
         #expect(try Data(contentsOf: source) == Data("{}".utf8))
-    }
-
-    @Test("Early preparation persists but never starts a sample when Ask is off or set to exact names")
-    func prepareAtStartup() throws {
-        let name = "Vetro.EarlyPrepare.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
-        let assistant = AskAssistant(defaults: defaults)
-        #expect(!assistant.preparesOnStart)
-        assistant.setPreparingOnStart(true)
-        #expect(assistant.sample == .idle)
-        let next = AskAssistant(defaults: defaults)
-        #expect(next.preparesOnStart)
-        next.setActive(true)
-        #expect(next.sample == .idle)
-        next.setActive(false)
-        #expect(next.sample == .idle)
     }
 
     @Test("Automatic checks respect opt-in and stop when Ask is off")
@@ -170,12 +153,13 @@ extension DesktopAskTests {
         options.speech.select(.whisper)
         #expect(options.speech.selected == .apple)
         try setupScreen(
-            DesktopPreferencesView(mac: mac, options: options),
+            AskMicrophoneSheet(mac: mac, options: options),
             "speech",
-            ["Listen", "Microphone", "Dictation language"]
+            ["Microphone and Language", "System language", "Use Your iPhone as the Microphone", "Done"]
         )
-        let view = KitCard { DesktopModelRows(assistant: mac.ask.services.assistant) }.padding(18).frame(width: 520)
-        try setupScreen(view, "updates", ["Check Now", "Model Updates"])
+        let view = KitCard { DesktopModelUpdateRow(updates: mac.ask.services.assistant.updates) }
+            .padding(18).frame(width: 520)
+        try setupScreen(view, "updates", ["Check Now", "Check for Model Updates Daily"])
         #expect(!mac.ask.services.desktop.draft.isRecording)
         #expect(!mac.ask.services.desktop.commands.isRecording)
         #expect(!mac.ask.services.link.connected)
@@ -221,8 +205,6 @@ extension DesktopAskTests {
         #expect(DictationMicrophone.isPhone(kAudioDeviceTransportTypeContinuityCaptureWireless))
         #expect(DictationMicrophone.isPhone(kAudioDeviceTransportTypeContinuityCaptureWired))
         #expect(!DictationMicrophone.isPhone(kAudioDeviceTransportTypeBuiltIn) && !DictationMicrophone.isPhone(nil))
-        let phone = DictationMicrophone(id: "a", name: "Pocket", device: 0, isPhone: true)
-        #expect(phone.title == "Pocket · iPhone microphone")
     }
 
     @Test("Offline speech reads the words early in a pause, one time")

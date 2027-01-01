@@ -33,9 +33,9 @@ struct VetroFunctionTests {
         let noTiles = audit.replacing("store.macAction(of:", with: "find(", in: "MacPanelView.swift")
         #expect(noTiles.problems == ["store.macAction(of: starts in []"])
         let otherPage = audit
-            .replacing(".home(.appearance)", with: "", in: "GeneralSettingsView.swift")
-            .adding("list.home(.appearance)", to: "SecuritySettingsView.swift")
-        #expect(otherPage.problems == ["appearance is in SecuritySettingsView.swift, not in settings(\(Self.general))"])
+            .replacing(".home(.appearance)", with: "", in: "SettingsSheetView.swift")
+            .adding("list.home(.appearance)", to: "PrivacySettingsView.swift")
+        #expect(otherPage.problems == ["appearance is in PrivacySettingsView.swift, not in \(Self.appearance)"])
     }
 
     @Test(
@@ -51,7 +51,7 @@ struct VetroFunctionTests {
             #expect(found(String(localized: function.title)).first == function.id)
         }
         #expect(found("switch mac").contains("switchMac") == facts.isConnected)
-        #expect(found("face") == ["appLock"])
+        #expect(found("face") == ["privacyLevel", "appLock"])
         #expect(Set(found("  LOCK mac ")) == ["lockMac", "unlockMac"])
         #expect(found("privacy policy") == ["legalTexts"])
         #expect(found("terms of use") == ["legalTexts"])
@@ -62,22 +62,32 @@ struct VetroFunctionTests {
         #expect(found("   ").isEmpty)
     }
 
+    @Test("A search with an old name still finds the clipboard functions [control:clipboard-old-names]")
+    func oldNamesFindTheClipboard() {
+        func found(_ query: String) -> [String] {
+            FunctionResults(query: query, macs: [], facts: FunctionFacts(isConnected: true)).all.map(\.id)
+        }
+        #expect(found("Clipboard Sync").contains("clipboardSync"))
+        #expect(found("Send Clipboard").contains("sendClipboard"))
+        #expect(Set(found("clipboard")) == ["clipboardSync", "sendClipboard"])
+    }
+
     @Test("The results have three parts, and a full name comes first [control:function-search-order]")
     func resultsHaveThreeParts() {
         func parts(_ query: String, macs: [PairedHostRecord] = [Self.laptop]) -> [[String]] {
             let found = FunctionResults(query: query, macs: macs, facts: FunctionFacts())
             return [found.now, found.inSession, found.blocked].map { $0.map(\.id) }
         }
-        #expect(parts("touch") == [["touch", "startFinger", "startOfMac", "appLock"], [], []])
-        #expect(parts("touc") == [["startFinger", "startOfMac", "appLock"], ["touch"], []])
-        #expect(parts("touc", macs: []) == [["startFinger", "appLock"], [], ["touch"]])
+        #expect(parts("touch") == [["touch", "startFinger", "startOfMac", "privacyLevel", "appLock"], [], []])
+        #expect(parts("touc") == [["startFinger", "startOfMac", "privacyLevel", "appLock"], ["touch"], []])
+        #expect(parts("touc", macs: []) == [["startFinger", "privacyLevel", "appLock"], [], ["touch"]])
         #expect(parts("wake") == [[], [], ["wakeMac"]])
 
         let mac = FunctionResults(query: "mac", macs: [Self.laptop], facts: FunctionFacts())
         #expect(mac.now.last?.function == .removeMac)
-        #expect(parts("app")[1] == ["macUpdate", "resources", "removeApp"])
+        #expect(parts("app")[1] == ["resources", "macUpdate", "removeApp"])
         let noPlan = FunctionResults(query: "app", macs: [Self.laptop], facts: FunctionFacts(hasPlan: false))
-        #expect(noPlan.blocked.suffix(4).map(\.id) == ["macUpdate", "pencil", "resources", "removeApp"])
+        #expect(noPlan.blocked.suffix(4).map(\.id) == ["pencil", "resources", "macUpdate", "removeApp"])
     }
 
     @Test("Each language gives each function its own name [control:function-names]")
@@ -189,10 +199,12 @@ struct VetroFunctionTests {
                 setup: phone.store.screenSetup,
                 isOverPicture: true,
                 facts: FunctionFacts(isConnected: true),
-                blockedReason: nil,
+                blocked: nil,
+                macLine: "Studio Mac",
                 listFrame: CGRect(x: -150, y: -300, width: compact ? 240 : 300, height: 600),
                 isOpen: .constant(true),
-                onSelect: { _ in }
+                onSelect: { _ in },
+                onEnd: {}
             ).environment(phone.store))
             window.makeKeyAndVisible()
             phone.store.shownFunction = .splitView
@@ -207,7 +219,7 @@ struct VetroFunctionTests {
         FirstScreenSearch(query: query, macs: [Self.studio, Self.laptop], facts: facts)
     }
 
-    private static let general = "VetroClient.SettingsDestination.general"
+    private static let appearance = "settings(VetroClient.SettingsDestination.appearance)"
 
     private static func folder(_ path: String) -> URL {
         URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: path)

@@ -3,7 +3,7 @@
 | Workflow | File | Trigger | Filter |
 | --- | --- | --- | --- |
 | CI | `ci.yml` | Pull request (`opened`, `synchronize`, `reopened`, `labeled`, `unlabeled`), each night on `main`, and `workflow_dispatch` | App steps run by touched scope (`go`, `packages`, `host`, `client`, `release_packaging`). Website-only diffs and owner-labeled same-repo pull requests with `ci:local-verified` skip the Mac job after Linux steps pass. `paths-ignore` is not used. A skipped job reports success, so a required check does not stay pending. |
-| Website | `website.yml` | Push to `main` and pull requests that touch `apps/website/**` or `.github/workflows/**` | Lint, type-check, test, and build in `apps/website`. |
+| Website | `website.yml` | Push to `main` and pull requests that touch `apps/website/**`, `.github/workflows/**`, `docs/brand.md` or `apps/Shared/KitPalette.swift` | Lint, type-check, test, and build in `apps/website`. |
 | Relay Perf | `relay-perf.yml` | Each night on `main`, `workflow_dispatch`, and pull requests that touch `Packages/VetroTailnet/go/relay/**`, the Go module files, `build-tags` or this workflow | The path list is the filter. |
 | Release VetroHost | `release-host-dmg.yml` | Push of a `v*` tag, and `workflow_dispatch` | None. Appcast generation and the Homebrew cask step stay in this workflow. |
 

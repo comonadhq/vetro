@@ -17,9 +17,15 @@ struct ClientDeviceDisplay: Equatable, Sendable {
     var isWaitingForDrop = false
     var isOnly = false
     var blackScreens = ClientBlackScreens()
+    var fitting = FitState.idle
+    var roomierSize: MacTextSize?
+
+    var textSize: MacTextSize {
+        roomierSize ?? choice.textSize
+    }
 
     var wantedRequest: VirtualDisplayRequest? {
-        fit?.request(for: choice.textSize)
+        fit?.request(for: textSize)
     }
 
     func automaticRequest(isShown: Bool) -> VirtualDisplayRequest? {
@@ -32,6 +38,11 @@ struct ClientDeviceDisplay: Equatable, Sendable {
 
 extension WorkspaceStore {
     var isVetroDisplayOn: Bool {
+        switch deviceDisplay.fitting {
+        case .findingWindow, .makingDisplay, .bringingWindow: return true
+        case .goingBack: return false
+        case .idle, .fitted: break
+        }
         if case let .configureVirtualDisplay(request) = displayFocusState.pendingRequestKind {
             return request != nil
         }
@@ -43,6 +54,10 @@ extension WorkspaceStore {
             return false
         }
         return displays.contains { $0.id == deviceDisplay.vetroDisplayID }
+    }
+
+    var mayHaveVetroDisplay: Bool {
+        deviceDisplay.sent != nil || isVirtualDisplayActive || hasVetroDisplay
     }
 
     var isOnlyThisDisplayOn: Bool {
@@ -109,7 +124,10 @@ extension WorkspaceStore {
     func setVetroDisplay(isOn: Bool) async {
         guard isOn else {
             saveDeviceDisplayChoice { $0.isOn = false }
-            await requestVetroDisplay(nil)
+            deviceDisplay.isFirstRequestDue = false
+            if mayHaveVetroDisplay {
+                await requestVetroDisplay(nil)
+            }
             return
         }
         if let request = deviceDisplay.wantedRequest {
@@ -118,6 +136,7 @@ extension WorkspaceStore {
     }
 
     func chooseMacTextSize(_ size: MacTextSize) async {
+        deviceDisplay.roomierSize = nil
         saveDeviceDisplayChoice { $0.textSize = size }
         await requestDeviceDisplayIfNeeded()
     }
@@ -141,16 +160,23 @@ extension WorkspaceStore {
     }
 
     private func restoreAcceptedTextSize() {
-        guard let accepted = deviceDisplay.accepted, accepted.textSize != deviceDisplay.choice.textSize else {
+        guard let accepted = deviceDisplay.accepted, accepted.textSize != deviceDisplay.textSize else {
             return
         }
-        saveDeviceDisplayChoice { $0.textSize = accepted.textSize }
+        if deviceDisplay.roomierSize == nil {
+            saveDeviceDisplayChoice { $0.textSize = accepted.textSize }
+        } else {
+            deviceDisplay.roomierSize = accepted.textSize
+        }
         deviceDisplay.sent = accepted
     }
 
     func resetDeviceDisplayForSessionEnd() {
         deviceDisplayTask?.cancel()
         deviceDisplayTask = nil
+        if let plan = deviceDisplay.fitting.planWithTemporaryView {
+            restoreView(of: plan)
+        }
         deviceDisplay = ClientDeviceDisplay(choice: deviceDisplay.choice, fit: deviceDisplay.fit)
     }
 
@@ -165,14 +191,21 @@ extension WorkspaceStore {
             deviceDisplay.isWaitingForDrop = true
             return
         }
+        if !isVirtualDisplayActive {
+            switch deviceDisplay.fitting {
+            case .makingDisplay: break
+            case .idle, .fitted: return bringWindowToSavedDisplay()
+            case .findingWindow, .bringingWindow, .goingBack: return
+            }
+        }
         await requestVetroDisplay(request, keepsNotice: true)
     }
 
-    private func requestVetroDisplay(_ request: VirtualDisplayRequest?, keepsNotice: Bool = false) async {
+    func requestVetroDisplay(_ request: VirtualDisplayRequest?, keepsNotice: Bool = false) async {
         guard connectionState.isConnected else {
             return
         }
-        deviceDisplay.sent = request.map { SentDeviceDisplay(request: $0, textSize: deviceDisplay.choice.textSize) }
+        deviceDisplay.sent = request.map { SentDeviceDisplay(request: $0, textSize: deviceDisplay.textSize) }
         let requestID = UUID()
         await sendSurfaceRequest(
             .configureVirtualDisplay(requestID: requestID, request: request),

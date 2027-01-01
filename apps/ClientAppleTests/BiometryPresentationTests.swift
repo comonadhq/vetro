@@ -51,7 +51,7 @@ struct BiometryPresentationTests {
 
     @Test("Lock controller reads Touch ID labels and unavailable messages from biometryPresentation")
     @MainActor
-    func lockControllerReadsTouchIDPresentation() {
+    func lockControllerReadsTouchIDPresentation() async {
         let port = TouchIDUnavailablePort()
         let controller = FaceIDLockController(
             authPort: port,
@@ -60,22 +60,22 @@ struct BiometryPresentationTests {
 
         #expect(controller.lockPresentation.displayName == "Touch ID")
         #expect(controller.lockPresentation.systemImage == "touchid")
-        #expect(controller.enableLock() == false)
+        #expect(await controller.confirmPerson(reason: "Change the Privacy setting") == false)
         #expect(controller
-            .lastAuthOutcome == .unavailable("Touch ID is not ready on this device. Turn it on in the Settings app."))
+            .lastAuthOutcome == .unavailable("Touch ID isn’t ready on this device. Turn it on in the Settings app."))
     }
 
     @Test("After too many attempts, App Lock asks for the passcode of the device [control:biometry-lockout]")
     @MainActor
-    func lockoutAsksForThePasscode() {
+    func lockoutAsksForThePasscode() async {
         let controller = FaceIDLockController(
             authPort: LockedOutPort(),
             preferences: InMemoryClientPreferenceBackend()
         )
-        #expect(controller.enableLock() == false)
-        #expect(controller.lastAuthOutcome == .unavailable(
-            "Face ID is locked after too many attempts. Unlock this device with its passcode, then try again."
-        ))
+        #expect(await controller.confirmPerson(reason: "Change the Privacy setting") == false)
+        #expect(controller.lastAuthOutcome == .lockedOut)
+        #expect(String(localized: controller.lockPresentation.lockoutMessage)
+            == "Face ID is locked after too many attempts. Unlock this device with its passcode, then try again.")
     }
 
     private func localizedTexts(of presentation: BiometryPresentation) -> [String] {
@@ -83,7 +83,6 @@ struct BiometryPresentationTests {
             presentation.displayName,
             presentation.unlockButtonTitle,
             presentation.verifyingButtonTitle,
-            presentation.cancelledMessage,
             presentation.unavailableMessage,
             presentation.failedMessage,
             presentation.lockoutMessage
@@ -119,6 +118,6 @@ private struct TouchIDUnavailablePort: BiometricAuthPort {
     }
 
     func authenticate(reason _: String) async -> BiometricAuthOutcome {
-        .unavailable("Touch ID is not ready on this device. Turn it on in the Settings app.")
+        .unavailable("Touch ID isn’t ready on this device. Turn it on in the Settings app.")
     }
 }

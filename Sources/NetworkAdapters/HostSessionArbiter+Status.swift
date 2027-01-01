@@ -15,7 +15,13 @@ public extension HostSessionArbiter {
         routeContext: PeerRouteContext,
         on channel: any HostSessionWireChannel
     ) async throws(NetworkAdapterError) {
-        try await answerShortRequest(.status, noiseMessage1: noiseMessage1, routeContext: routeContext, on: channel)
+        try await answerShortRequest(
+            .status,
+            places: Self.maxConcurrentStatusRequests,
+            noiseMessage1: noiseMessage1,
+            routeContext: routeContext,
+            on: channel
+        )
     }
 
     internal func readStatus(requestID: UUID) async -> HostStatusMessage {

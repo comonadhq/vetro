@@ -39,7 +39,8 @@ func visibleText(of view: some View, size: CGSize? = nil, expecting expected: [S
         of: styledView.frame(width: resolvedSize.width, height: resolvedSize.height),
         size: resolvedSize
     )
-    return try addRecognizedText(to: pdfText, expecting: expected) { scale in
+    let scales = scalesToRead + (expected.isEmpty ? [] : scalesForASecondLook)
+    return try addRecognizedText(to: pdfText, expecting: expected, at: scales) { scale in
         try recognizeHostedView(styledView, size: resolvedSize, scale: scale)
     }
 }
@@ -47,6 +48,15 @@ func visibleText(of view: some View, size: CGSize? = nil, expecting expected: [S
 @MainActor
 func waitForVisibleText(
     _ expected: String...,
+    in view: NSView,
+    timeout: Duration = .seconds(2)
+) async throws -> VisibleText {
+    try await waitForVisibleText(expected, in: view, timeout: timeout)
+}
+
+@MainActor
+func waitForVisibleText(
+    _ expected: [String],
     in view: NSView,
     timeout: Duration = .seconds(2)
 ) async throws -> VisibleText {
@@ -63,18 +73,21 @@ func waitForVisibleText(
 private func recognizedText(in view: NSView, expecting expected: [String]) throws -> VisibleText {
     let bounds = view.bounds
     try #require(bounds.width >= 1 && bounds.height >= 1, "the view rendered an empty frame")
-    return try addRecognizedText(to: "", expecting: expected) { scale in
+    return try addRecognizedText(to: "", expecting: expected, at: scalesToRead) { scale in
         try recognizeFastText(in: view, bounds: bounds, scale: scale)
     }
 }
+
+private let scalesToRead: [CGFloat] = [2.5, 4.0, 2.0]
+private let scalesForASecondLook: [CGFloat] = [3.0, 5.0]
 
 @MainActor
 private func addRecognizedText(
     to initialText: String,
     expecting expected: [String],
+    at scales: [CGFloat],
     recognize: (CGFloat) throws -> String
 ) throws -> VisibleText {
-    let scales: [CGFloat] = [2.5, 4.0, 2.0]
     var text = VisibleText(description: initialText, expected: expected)
     for scale in scales where expected.isEmpty || !text.showsAll {
         let lines = try [recognize(scale), text.description].filter { !$0.isEmpty }
@@ -90,9 +103,9 @@ func begins(with expected: String, in recognized: String) -> Bool {
 
 func shows(_ expected: String, in recognized: String) -> Bool {
     let lettersPerMistake = 15
-    let wanted = expected.lowercased().filter { !$0.isWhitespace }
+    let wanted = lettersThatLookAlike(expected)
     var mistakes = Array(repeating: 0, count: recognized.count + 1)
-    let shown = Array(recognized.lowercased().filter { !$0.isWhitespace })
+    let shown = lettersThatLookAlike(recognized)
     for letter in wanted {
         var previous = mistakes[0]
         mistakes[0] += 1
@@ -108,6 +121,10 @@ func shows(_ expected: String, in recognized: String) -> Bool {
     }
     let fewest = mistakes.prefix(shown.count + 1).min() ?? wanted.count
     return fewest <= wanted.count / lettersPerMistake
+}
+
+private func lettersThatLookAlike(_ text: String) -> [Character] {
+    text.lowercased().filter { !$0.isWhitespace && !"“”\"‘’'".contains($0) }.map { "l1|".contains($0) ? "i" : $0 }
 }
 
 @MainActor

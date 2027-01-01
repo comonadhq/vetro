@@ -14,7 +14,7 @@ export const narrowClipQuery = "(max-width: 767.98px)";
 export const lessMotionQuery = "(prefers-reduced-motion: reduce)";
 
 export const clipDescription =
-  "Mac mini asks on an iPhone to approve a command with Face ID. Next, the local Mac list opens Mac mini, one finger glides the dot-matrix trackpad, an iPad types on the Mac keyboard, and the Home Screen status widget opens Free Up Space to preview disk cleanup.";
+  "An iPhone opens Studio Mac from its list of Macs. One finger on the trackpad moves the Mac pointer, and a Mac keyboard adds a line to a list. Studio Mac asks to run a command, with the buttons Approve and Deny. A Home Screen widget shows the free space of the Mac and opens Free Up Space.";
 
 export const clipNote = "The clip shows an example Mac desktop.";
 

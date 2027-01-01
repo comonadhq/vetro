@@ -65,7 +65,7 @@ final class LegalLinksUITests: XCTestCase {
     }
 
     func testSecurityAndPlanSettingsOpenLegalLinks() {
-        let securityApp = launch("settings-security", appearance: "light", captureURLs: true)
+        let securityApp = launch("settings-privacy", appearance: "light", captureURLs: true)
         let securityPrivacy = securityApp.links["legal.privacyPolicy"]
         XCTAssertTrue(securityPrivacy.waitForExistence(timeout: 10))
         XCTAssertEqual(securityPrivacy.label, "Privacy Policy")

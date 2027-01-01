@@ -42,7 +42,8 @@ extension ClientBiometricUnlockTests {
         try await phone.transport.enqueueControl(cause.start)
         try await waitForClientCondition(label: "the block") { store.blockOfThePointer == cause.reason }
         store.showInputBlockNotice()
-        #expect(store.shownKinds == [cause.message])
+        #expect(store.shownKinds == (cause == .passwordField ? [.passwordField] : []))
+        #expect(store.blockedPanel?.reason == (cause == .passwordField ? nil : cause.reason))
         #expect(store.askTargets.isEmpty)
         store.closeFingerStep(after: [.pointerButton(button: .left, isDown: false, normalizedX: 0.5, normalizedY: 0.5)])
 
@@ -65,10 +66,6 @@ enum RefusedClick: CaseIterable {
         case .screenLocked: .screenLocked
         case .passwordField: .passwordField
         }
-    }
-
-    var message: MessageKind {
-        self == .passwordField ? .passwordField : .inputBlock
     }
 
     var start: ControlMessage {

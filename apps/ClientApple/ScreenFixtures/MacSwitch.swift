@@ -8,6 +8,7 @@
         enum Step {
             case choices
             case connecting
+            case slow
         }
 
         let step: Step
@@ -32,13 +33,23 @@
         }
 
         var body: some View {
-            WorkspaceRootView(store: store, observesHardwareInput: false, isMacPanelPresented: step == .choices)
-                .task {
-                    for mac in macs {
-                        _ = try? await hostStore.saveHost(mac)
-                    }
-                    await store.loadPairedHosts()
+            Group {
+                if step == .slow, let attempt = store.pendingConnectAttempt {
+                    ConnectingView(store: store, attempt: attempt, helpTime: .zero)
+                } else {
+                    WorkspaceRootView(
+                        store: store,
+                        observesHardwareInput: false,
+                        isMacPanelPresented: step == .choices
+                    )
                 }
+            }
+            .task {
+                for mac in macs {
+                    _ = try? await hostStore.saveHost(mac)
+                }
+                await store.loadPairedHosts()
+            }
         }
 
         private static func makeStore(
@@ -57,12 +68,13 @@
                 networkPathMonitor: nil
             )
             guard step == .choices else {
-                store.productivity.returnMac = macs[0]
+                store.productivity.returnMac = step == .slow ? nil : macs[0]
                 store.pendingConnectAttempt = PendingConnectAttempt(
                     token: UUID(),
                     hostPublicKeyHex: macs[1].publicKeyHex,
                     hostName: macs[1].hostName,
                     macSeenAtUnixSeconds: nil,
+                    way: .tailscale,
                     hasPlan: true
                 )
                 return store
@@ -82,6 +94,7 @@
                 endpoint: .service(name: macs[1].hostName, type: "_vetro._udp", domain: "local.", interface: nil)
             )])
             FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2560, height: 1600))
+            store.shownFunction = .switchMac
             return store
         }
     }

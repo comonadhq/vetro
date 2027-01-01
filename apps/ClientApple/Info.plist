@@ -63,13 +63,13 @@
 		<string>_vetro._udp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Vetro uses the camera to scan pairing QR codes from your Mac.</string>
+	<string>Vetro uses the camera to scan the code that your Mac shows when you pair it.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Vetro uses Face ID to hide your Macs, to unlock a Mac and to approve what a Mac asks.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Vetro discovers and connects to paired Macs on your local network.</string>
+	<string>Vetro finds your Mac on this network and connects to it, for example to show its screen here.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Vetro uses the microphone for on-device voice dictation to your Mac.</string>
+	<string>After you tap the microphone, Vetro turns your speech into text on this device, to type it on your Mac or to ask your Mac for a step, such as “press Save”.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
@@ -80,7 +80,10 @@
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchScreen</key>
-	<dict/>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchCanvas</string>
+	</dict>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

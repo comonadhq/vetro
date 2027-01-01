@@ -113,11 +113,11 @@ extension MacSwitchTests {
             (.unconfirmed(fileName: "a.pdf"), "a.pdf sent to Work Mac. Check Downloads on that Mac."),
             (
                 .failed(fileName: "a.pdf", failure: .storage),
-                "a.pdf for Work Mac: The Mac could not save the file. Check its free space."
+                "a.pdf for Work Mac: The Mac couldn’t save the file. Check its free space."
             ),
             (
                 .unsent(fileName: "a.pdf", reason: .unreadable),
-                "a.pdf for Work Mac: Vetro cannot read this file, or the file is empty. Choose another file."
+                "a.pdf for Work Mac: Vetro can’t read this file, or the file is empty. Choose another file."
             )
         ]
         for message in messages {

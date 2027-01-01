@@ -67,7 +67,7 @@ extension WorkspaceStore {
         lastDispatchedSurfaceRevision ?? displayFocusState.lastNonZeroRevision ?? 1
     }
 
-    func selectDisplay(_ displayID: UInt32) async {
+    func selectDisplay(_ displayID: UInt32, keepsNotice: Bool = false) async {
         guard connectionState.isConnected else {
             return
         }
@@ -76,7 +76,8 @@ extension WorkspaceStore {
             .selectDisplay(requestID: requestID, displayID: displayID),
             requestID: requestID,
             kind: .selectDisplay(displayID),
-            releaseHeldInputs: true
+            releaseHeldInputs: true,
+            keepsNotice: keepsNotice
         )
     }
 
@@ -167,12 +168,13 @@ extension WorkspaceStore {
         var answersDisplayRequest = false
         var refusesWantedWindow = false
         var wasOnlyThisDisplayRefused = false
-        if let requestID = outcome.requestID {
-            guard !retiredSurfaceRequestIDs.contains(requestID),
-                  displayFocusState.pendingRequestID == requestID
+        if let requestID = outcome.requestID, !answersPendingRequest(requestID) {
+            guard displayFocusState.pendingRequestID == nil,
+                  outcome.surfaceRevision > displayFocusState.lastNonZeroRevision ?? 0
             else {
                 return
             }
+        } else if outcome.requestID != nil {
             if case .configureVirtualDisplay(.some) = displayFocusState.pendingRequestKind {
                 answersDisplayRequest = true
             }
@@ -215,6 +217,10 @@ extension WorkspaceStore {
         }
         settleDeviceDisplay()
         performPendingAlertActionIfReady()
+    }
+
+    private func answersPendingRequest(_ requestID: UUID) -> Bool {
+        !retiredSurfaceRequestIDs.contains(requestID) && displayFocusState.pendingRequestID == requestID
     }
 
     func handleUnreadableAnswer(_ error: ProtocolError, token: UUID) async {

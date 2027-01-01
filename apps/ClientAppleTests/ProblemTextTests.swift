@@ -8,6 +8,16 @@ import Testing
 import TransportCore
 @testable import VetroClient
 
+private let careRefusals = [
+    (
+        CareDenialReason.permissionDenied,
+        "The Mac refused this. On the Mac, open Vetro, Settings, Permissions and allow App Management."
+    ),
+    (.disappeared, "This app isn’t on the Mac now. Refresh the list."),
+    (.walkTimedOut, "The Mac needed too much time. Try again."),
+    (.symlink, "The Mac can’t remove this app. Remove it on the Mac.")
+]
+
 @MainActor
 @Suite("Each error says what happened and one next step", .serialized)
 struct ProblemTextTests {
@@ -27,7 +37,7 @@ struct ProblemTextTests {
         }
         let busy = try #require(RouteDiagnosticStatus.unreachable(.hostBusy).localizedDetail)
         #expect(String(localized: busy) == "Another device controls this Mac. Try again when it is free.")
-        #expect(String(localized: ControlRefusal.text) == "The Mac does not let this device control it. "
+        #expect(String(localized: ControlRefusal.text) == "The Mac doesn’t let this device control it. "
             + "In Vetro on the Mac, turn off View-Only and allow Accessibility.")
     }
 
@@ -38,8 +48,8 @@ struct ProblemTextTests {
         }
         let phone = try await SessionPhone.start()
         let store = phone.store
-        store.showProblem("The check did not start. Try again.", causedBy: RawError(text: Self.marker))
-        #expect(store.lastErrorMessage.map { String(localized: $0) } == "The check did not start. Try again.")
+        store.showProblem("The check didn’t start. Try again.", causedBy: RawError(text: Self.marker))
+        #expect(store.lastErrorMessage.map { String(localized: $0) } == "The check didn’t start. Try again.")
         let detail = try #require(store.supportDetail)
         #expect(detail.text.contains(Self.marker))
 
@@ -56,7 +66,7 @@ struct ProblemTextTests {
 
     @Test("A connection that fails names the answer of the Mac [control:problem-connection]", arguments: [
         (NetworkAdapterError.hostBusy, "Another device controls this Mac. Try again when it is free."),
-        (.unauthorizedPeer, "The Mac does not know this device. Pair it again."),
+        (.unauthorizedPeer, "The Mac doesn’t know this device. Pair it again."),
         (
             .unverifiedHandshakeRejection(.unauthorizedPeer),
             "The connection failed. Check the network, then try again."
@@ -64,7 +74,7 @@ struct ProblemTextTests {
         (.unverifiedHandshakeRejection(.hostBusy), "The connection failed. Check the network, then try again."),
         (
             .protocolViolation(.unsupportedProtocolVersion(1)),
-            "The two Vetro apps do not match. Update Vetro on this device and on the Mac."
+            "The two Vetro apps don’t match. Update Vetro on this device and on the Mac."
         ),
         (.connectionFailed("RAWMARKER"), "The connection failed. Check the network, then try again.")
     ])
@@ -75,10 +85,10 @@ struct ProblemTextTests {
     @Test("A route with no answer gives a step that works from here [control:problem-no-answer]")
     func routeWithNoAnswerGivesAStep() throws {
         let routes: [(TransportRoute, String)] = try [
-            (studioTailnetRoute(), "Tailscale does not reach this Mac now. Open Settings, then Tailscale."),
+            (studioTailnetRoute(), "Tailscale doesn’t reach this Mac now. Open Settings, then Tailscale."),
             (
                 .localNetwork(host: "192.168.1.24", port: 47800),
-                "No Mac answers at 192.168.1.24. Make sure that the Mac is awake and on the same network."
+                "No Mac answers at 192.168.1.24. Make sure the Mac is awake and on the same network."
             ),
             (
                 .cloudflareNamedTunnel(hostname: "mac.example.com"),
@@ -213,12 +223,7 @@ struct ProblemTextTests {
             == "This stopped before the Mac got the request. Try again.")
     }
 
-    @Test("Remove App names the cause that the Mac gives [control:problem-remove-app]", arguments: [
-        (CareDenialReason.permissionDenied, "The Mac refused this. Check the permissions in Vetro on the Mac."),
-        (.disappeared, "This app is not on the Mac now. Refresh the list."),
-        (.walkTimedOut, "The Mac needed too much time. Try again."),
-        (.symlink, "The Mac cannot remove this app. Remove it on the Mac.")
-    ])
+    @Test("Remove App names the cause that the Mac gives [control:problem-remove-app]", arguments: careRefusals)
     func removeAppNamesTheCause(reason: CareDenialReason, text: String) throws {
         let result = try CareActionResult(
             requestID: UUID(),
@@ -355,8 +360,7 @@ enum InternalWords {
     static let allowedTexts: Set = [
         "Client ID", "Service Token", "Save Service Token", "CF-Access-Client-Id", "CF-Access-Client-Secret",
         "Recommended. This device keeps the Service Token safe.", "The Service Token is saved on this device.",
-        "This device could not save the Service Token. Unlock this device, then try again.",
-        "Sign in to your tailnet"
+        "This device could not save the Service Token. Unlock this device, then try again."
     ]
 
     static func found(in text: String, language: String = "en") -> String? {

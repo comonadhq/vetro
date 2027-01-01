@@ -2,6 +2,7 @@ import Foundation
 
 enum FunctionPlace: Equatable, Sendable {
     case controls
+    case zoomPill
     case commands
     case windows
     case thisMac
@@ -19,7 +20,7 @@ enum FunctionPlace: Equatable, Sendable {
 
     var needsSession: Bool {
         switch self {
-        case .controls, .commands, .windows, .thisMac, .macKeyboard, .shortcutBar, .macPicture: true
+        case .controls, .zoomPill, .commands, .windows, .thisMac, .macKeyboard, .shortcutBar, .macPicture: true
         case .firstScreen, .macDetails, .settings, .paymentPage: false
         }
     }

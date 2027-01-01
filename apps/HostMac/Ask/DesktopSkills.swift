@@ -79,7 +79,7 @@ final class DesktopSkills {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try data.write(to: Self.file(skill.id, in: folder), options: .atomic)
         } catch {
-            failure = "Vetro could not save this skill."
+            failure = "Vetro couldn’t save this skill."
             return
         }
         changed.removeAll { $0 == skill.id }

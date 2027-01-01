@@ -61,6 +61,7 @@ struct FoldGeometrySnapshot: Equatable, Sendable {
     var isLeftHanded = false
     var hasGamepad = false
     var badgeRow: CGFloat = 0
+    var zoom: CGFloat = 1
 }
 
 enum SplitPictureShare {
@@ -85,7 +86,7 @@ enum WorkspacePose: Equatable, Sendable {
 
 struct WorkspaceLayoutRects: Equatable, Sendable {
     let pose: WorkspacePose
-    let videoFrame: CGRect
+    var videoFrame: CGRect
     var keyboard: KeyboardPlacement?
     var trackpadFrame: CGRect?
     var shortcutBarFrame: CGRect?

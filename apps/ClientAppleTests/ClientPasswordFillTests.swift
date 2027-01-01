@@ -106,7 +106,8 @@ struct ClientPasswordFillTests {
 
         #expect(await store.requestBiometricPasswordFill(target: .systemPrompt) == nil)
         #expect(store.passwordFillState.isFailureNotice)
-        #expect(store.passwordFillState.noticeMessage == WorkspaceStore.pairMacAgainForPasswordFillNotice)
+        #expect(store.passwordFillState.noticeMessage != nil)
+        #expect(store.passwordFillState.noticeMessage == store.biometryRefusal)
         let sent = await transport.sentControlMessages
         #expect(!sent.contains {
             if case .passwordFill(.requestChallenge) = $0 { true } else { false }
@@ -123,6 +124,8 @@ struct ClientPasswordFillTests {
             )
         )
         defer { Task { await store.disconnect(reason: "test complete") } }
+        try await transport.enqueueControl(.askReadiness(isOn: true))
+        try await waitForCondition { store.canAsk }
 
         store.handleIncomingTextFocus(TextFocus(field: 4, isOneLine: true, isPassword: true, cursor: nil))
         #expect(!store.blocksManualInputOnMac)

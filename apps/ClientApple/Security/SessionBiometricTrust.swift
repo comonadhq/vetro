@@ -1,30 +1,5 @@
 import Foundation
 
-enum MacActionBiometricPolicy: String, CaseIterable, Equatable, Sendable {
-    case oncePerSession
-    case off
-    case everyAction
-
-    var title: LocalizedStringResource {
-        switch self {
-        case .oncePerSession: "Once per Session"
-        case .off: "Off"
-        case .everyAction: "Every Action"
-        }
-    }
-
-    var summary: LocalizedStringResource {
-        switch self {
-        case .oncePerSession:
-            "Unlocking Vetro counts. Otherwise Face ID or Touch ID asks once until you leave Vetro."
-        case .off:
-            "One tap fills Mac passwords, approves dialogs, and unlocks your Mac while Vetro is open."
-        case .everyAction:
-            "Ask for Face ID or Touch ID before each Mac password fill, approval, or unlock."
-        }
-    }
-}
-
 enum SessionBiometricDecision: Equatable, Sendable {
     case proceedWithoutPrompt
     case requireFreshPrompt
@@ -124,6 +99,5 @@ extension WorkspaceStore {
 
     func revokeForegroundBiometricTrust() {
         sessionBiometricTrust.revoke()
-        ask.checkedAt = nil
     }
 }

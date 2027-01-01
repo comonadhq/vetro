@@ -32,6 +32,10 @@ final class WelcomeFrameGate: Sendable {
 
     private let state = Mutex<GateState>(GateState())
 
+    var hasSentPicture: Bool {
+        state.withLock { !$0.waitingForKeyframe }
+    }
+
     func shouldForwardPacket(isKeyframe: Bool) -> Bool {
         state.withLock { current in
             guard !current.isClosed else {
@@ -165,7 +169,8 @@ extension HostSessionController {
 
     func evaluateInteractiveAccess(
         forSession sessionID: UUID,
-        requireWelcomeSent: Bool = true
+        requireWelcomeSent: Bool = true,
+        needsPicture: Bool = true
     ) async -> InteractiveAccessDecision {
         guard isHosting, activeSessionID == sessionID, !requireWelcomeSent || activeSessionWelcomeSent else {
             return .sessionUnavailable
@@ -180,7 +185,7 @@ extension HostSessionController {
         guard isHosting, activeSessionID == sessionID, !requireWelcomeSent || activeSessionWelcomeSent else {
             return .sessionUnavailable
         }
-        guard trusted, !isRemoteControlBlocked else {
+        guard trusted, !isRemoteControlBlocked, !needsPicture || advertisedInputPolicyEnabled else {
             return .refusedViewOnly
         }
         return .allowed
@@ -220,7 +225,7 @@ extension HostSessionController {
 
     func sendAuthorizedWelcomeAndSurface(
         displays: [DisplayDescriptor],
-        initialOutcome: SurfaceOutcome,
+        initialOutcome: SurfaceOutcome?,
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async -> Bool? {
@@ -263,8 +268,10 @@ extension HostSessionController {
                 )
                 try await host.sendFrame(disabledFrame, forSession: sessionID)
             }
-            let surfacePayload = try ControlMessage.surfaceChanged(initialOutcome).encode()
-            try await host.sendFrame(WireFrame(channel: .control, payload: surfacePayload), forSession: sessionID)
+            if let initialOutcome {
+                let surfacePayload = try ControlMessage.surfaceChanged(initialOutcome).encode()
+                try await host.sendFrame(WireFrame(channel: .control, payload: surfacePayload), forSession: sessionID)
+            }
             return welcomeInputEnabled
         } catch {
             await handleWelcomeFailure(error, for: sessionID, on: host)

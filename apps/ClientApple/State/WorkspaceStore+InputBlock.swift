@@ -64,6 +64,8 @@ extension WorkspaceStore {
     func handleIncomingInputBlock(_ reason: InputBlockReason?) {
         let question = sessionQuestion
         let wasStopped = blockOfThePointer != nil
+        let wasLocked = isMacLocked
+        if reason != screenState.reportedBlock { screenState.isBlockNoticeVisible = false }
         screenState.reportedBlock = reason
         if inputBlockReason == .screenLocked {
             screenState.passwordPromptNoticeID = nil
@@ -78,7 +80,7 @@ extension WorkspaceStore {
         if reason != nil {
             screenState.blockCount += 1
             discardLaterSteps()
-            voiceRemote.stopForBoundary()
+            closeMicrophoneIfBlocked()
             closeManualPasswordInput()
         }
         if blockOfThePointer != nil {
@@ -88,6 +90,10 @@ extension WorkspaceStore {
             displayFocusState.surfaceNoticeBanner = nil
         }
         endCoveredGuideCard()
+        readApprovalBiometrics()
+        if wasLocked, !isMacLocked {
+            settleUnlockProblem()
+        }
         if inputBlockReason == nil {
             performPendingAlertActionIfReady()
         }
@@ -166,10 +172,13 @@ extension WorkspaceStore {
         inputBlockReason == .passwordField
     }
 
+    var isPasswordFieldOnMac: Bool {
+        textFocus?.isPassword == true || passwordFillState.hostState?.isSecureInputActive == true
+    }
+
     var needsActionOnMac: Bool {
         blocksManualInputOnMac
-            || textFocus?.isPassword == true
-            || passwordFillState.hostState?.isSecureInputActive == true
+            || isPasswordFieldOnMac
             || screenState.macPrompt?.pausesHostClipboardSync == true
     }
 
@@ -177,6 +186,7 @@ extension WorkspaceStore {
         screenState.handoff = MacHandoff()
         screenState.reportedBlock = nil
         screenState.macPrompt = nil
+        screenState.isAskOnMac = nil
         screenState.passwordPromptNoticeID = nil
         screenState.isMacPromptNoticeVisible = false
         screenState.isBlockNoticeVisible = false
@@ -191,7 +201,7 @@ extension WorkspaceStore {
             updateSessionNotice(after: question)
             return
         }
-        history.record(event, reference: screenState.handoff.id ?? previous)
+        history.record(event, of: activeConnectedHostPublicKeyHex, reference: screenState.handoff.id ?? previous)
         if event == .needsMac {
             productivity.clipboardHandoffGeneration &+= 1
             pauseJobForMac()

@@ -129,6 +129,10 @@ final class HostSessionController {
     @ObservationIgnored var sharingRetryDelay: Duration = .seconds(10)
     @ObservationIgnored var addressCheckDelay: Duration = .seconds(5)
     @ObservationIgnored var sharingNetworkTask: Task<Void, Never>?
+    @ObservationIgnored var localNetworkAnswerTask: Task<Void, Never>?
+    @ObservationIgnored var tailscaleWaitTask: Task<Void, Never>?
+    @ObservationIgnored var firstPictureTime: Duration = .seconds(2)
+    @ObservationIgnored var pairingLinkClipboard = PairingLinkClipboard()
 
     var sharing: HostSharingState
     var isHosting = false
@@ -163,11 +167,13 @@ final class HostSessionController {
     var keyProblem: HostErrorNotice?
     @ObservationIgnored var answers = SessionAnswers()
     var accessibilityPermission: HostPermissionStatus = .unchecked
-    var screenRecordingPermission: HostPermissionStatus = .unchecked
     var gestureShortcutCheckResult: HostGestureShortcutCheckResult = .unchecked
     var isGestureShortcutWarningDismissed = false
     var activeSessionID: UUID? {
         didSet {
+            #if VETRO_WORD_LINE
+                if activeSessionID != nil { ask.services.phones.ear?.end(.controlled) }
+            #endif
             if activeSessionID != nil { ask.services.closeDesktop() }
             ask.services.shortcut.update(on: self)
         }
@@ -177,7 +183,8 @@ final class HostSessionController {
     var activeSessionWelcomeSent = false {
         didSet {
             if oldValue != activeSessionWelcomeSent {
-                history.record(activeSessionWelcomeSent ? .connected : .disconnected)
+                let event: SessionEvent = activeSessionWelcomeSent ? .connected : .disconnected
+                history.record(event, of: activePeerPublicKey?.hexString)
             }
         }
     }
@@ -187,7 +194,10 @@ final class HostSessionController {
     var activePeerName: String?
     var activeShortAuthenticationString: String?
     var pairedPeers: [PairedPeer] = []
-    var activePairingOffer: ActivePairingOffer?
+    var activePairingOffer: ActivePairingOffer? {
+        didSet { clearOldPairingLink(after: oldValue) }
+    }
+
     var pairingOfferRenewalCount: UInt64 = 0
     var hasPairedNewDevice = false
     var lastError: HostErrorNotice?
@@ -220,7 +230,7 @@ final class HostSessionController {
         virtualDisplayManager: any VirtualDisplayProviding = PhysicalDisplayOnly(),
         windowGeometryChecker: (any LiveWindowGeometryChecking)? = SystemWindowGeometryChecker(),
         lanAddressResolver: @escaping @Sendable ()
-            -> String? = { HostNetworkAddressResolver.preferredLANIPv4Address() },
+            -> String? = { HostNetworkAddressResolver.preferredLANAddress() },
         wakeMACResolver: (@Sendable () -> [MACAddress])? = nil,
         tailnetPeerVerifier: (any TailnetPeerVerifier)? = nil,
         hostTailnet: HostTailnet? = nil,
@@ -362,6 +372,7 @@ extension HostSessionController {
         }
         listeningPort = boundPort
         isHosting = true
+        followTailscaleWait()
         guard await startHostingObservers(expectedEpoch: startedEpoch) else { return }
         await readPairedDevices()
         guard hostingEpoch == startedEpoch else { return }

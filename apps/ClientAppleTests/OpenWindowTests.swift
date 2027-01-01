@@ -31,6 +31,7 @@ struct OpenWindowTests {
         let notes = try phone.window(501, "Notes", app: "Editor", revision: 9)
         phone.store.openMac(phone.studio, at: .window(RecentWindow(notes)))
         try await phone.waitForList()
+        await phone.shelf.last?.answerWindows([11])
         phone.store.displayFitChanged(to: DisplayFit(
             region: CGSize(width: 402, height: 500),
             isPad: false
@@ -134,6 +135,28 @@ struct OpenWindowTests {
         await phone.stop()
     }
 
+    @Test("A Mac that still waits for its first picture opens the window [control:open-window-no-picture]")
+    func waitForThePictureKeepsTheWish() async throws {
+        let phone = try await SessionPhone.start()
+        let notes = try phone.window(501, "Notes", app: "Editor", revision: 9)
+        let welcome = WelcomePayload(hostName: "Mac", displays: [], inputEnabled: false, features: .v1Baseline)
+        try phone.shelf.answerNext(with: [WireFrame(
+            channel: .control,
+            payload: ControlMessage.welcome(welcome).encode()
+        )])
+        phone.store.openMac(phone.studio, at: .window(RecentWindow(notes)))
+        try await phone.wait("the request for the windows") {
+            phone.store.displayFocusState.pendingWindowListRequestID != nil
+        }
+        try await phone.receive(.inputBlock(.screenRecordingMissing))
+        try await phone.wait("the reason") { phone.store.inputBlockReason == .screenRecordingMissing }
+
+        try await phone.answerList([notes], revision: 9)
+        try await phone.wait("the window") { await phone.focused() == [notes.identity] }
+        #expect(await phone.lists().count == 1)
+        await phone.stop()
+    }
+
     @Test("A cancelled tap has no effect on the next Session [control:open-window-token]")
     func cancelledTapHasNoEffect() async throws {
         let phone = try await SessionPhone.start()
@@ -179,9 +202,10 @@ struct OpenWindowTests {
         try await phone.receive(.inputBlock(.screenLocked))
         try await phone.wait("the lock of the Mac") { store.inputBlockReason == .screenLocked }
 
-        let prompt = try #require(store.faceIDLockController.beginExternalBiometricPrompt())
+        store.macUnlockState.isAuthenticating = true
         _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [])
-        store.endBiometricPrompt(prompt, ownerApproved: true)
+        store.macUnlockState.isAuthenticating = false
+        store.endBiometricPrompt(ownerApproved: true)
         #expect(!store.faceIDLockController.shouldBlockVideoFrames)
         try await phone.receive(phone.lockState(isLocked: false))
         try await phone.receive(.inputBlock(nil))
@@ -202,7 +226,7 @@ struct OpenWindowTests {
         phone.store.openMac(phone.studio, at: .window(RecentWindow(notes)))
         try await phone.waitForList()
         #expect(!phone.store.deviceDisplay.isFirstRequestDue)
-        _ = phone.store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [])
+        _ = phone.store.applyScenePhaseChangeSynchronously(.background, targetWindows: [])
         #expect(phone.store.firstScreen.wanted == nil)
         #expect(phone.store.deviceDisplay.isFirstRequestDue)
         await phone.stop()
@@ -223,7 +247,7 @@ struct OpenWindowTests {
         }
         #expect(await store.unlockWithFaceID())
         store.firstScreen.wanted = WantedPlace(connectToken: UUID(), target: .menus(word: "save"))
-        _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [])
+        _ = store.applyScenePhaseChangeSynchronously(.background, targetWindows: [])
         #expect(store.firstScreen.wanted == nil)
     }
 
@@ -280,5 +304,119 @@ struct OpenWindowTests {
             #expect(store.firstScreen.arrived == nil)
             #expect(!store.menus.isSheetPresented)
         }
+    }
+}
+
+extension OpenWindowTests {
+    @Test("A lost link before the unlock of the Mac keeps the tapped window [control:open-window-lost-link]")
+    func lostLinkKeepsTheWindow() async throws {
+        let phone = try await SessionPhone.start(reconnects: true)
+        let notes = try phone.window(501, "Notes", app: "Editor", revision: 9)
+        phone.store.openMac(phone.studio, at: .window(RecentWindow(notes)))
+        try await phone.waitForList()
+        try await phone.receive(phone.lockState(isLocked: true))
+        try await phone.receive(.inputBlock(.screenLocked))
+        try await phone.wait("the lock") { phone.store.inputBlockReason == .screenLocked }
+        await phone.shelf.last?.simulateDrop()
+        try await phone.wait("the next Session") {
+            phone.shelf.count == 2 && phone.store.connectionState.isConnected
+        }
+
+        try await phone.receive(phone.lockState(isLocked: true))
+        try await phone.receive(.inputBlock(.screenLocked))
+        try await phone.wait("the lock after the return") { phone.store.inputBlockReason == .screenLocked }
+        try await phone.wait("the list after the return") { await !phone.lists().isEmpty }
+        try await phone.answerList([], revision: 1)
+        try await phone.wait("the empty list") { phone.store.displayFocusState.windowCatalogRevision == 1 }
+        let asked = await phone.lists().count
+        try await phone.receive(phone.lockState(isLocked: false))
+        try await phone.receive(.inputBlock(nil))
+        try await phone.wait("the list after the unlock") { await phone.lists().count > asked }
+        let present = try phone.window(501, "Notes", app: "Editor", revision: 2)
+        try await phone.answerList([present], revision: 2)
+        try await phone.wait("the window") { await phone.focused() == [present.identity] }
+        await phone.stop()
+    }
+
+    @Test("A second drop during the first messages keeps the tapped window [control:open-window-second-drop]")
+    func secondDropKeepsTheWindow() async throws {
+        let phone = try await SessionPhone.start(reconnects: true)
+        let notes = try phone.window(501, "Notes", app: "Editor", revision: 9)
+        phone.store.openMac(phone.studio, at: .window(RecentWindow(notes)))
+        try await phone.waitForList()
+        phone.shelf.holdNext()
+        await phone.shelf.last?.simulateDrop()
+        try await phone.wait("the second dial") { phone.shelf.count == 2 }
+        let second = try #require(phone.shelf.last)
+        await second.armStall { if case .clientActivity = $0 { true } else { false } }
+        await second.openGate()
+        try await phone.wait("the first messages") { await second.isWriteStalled }
+        #expect(phone.store.connectionState.isConnected)
+        await second.simulateDrop()
+        try await phone.wait("the third Session") {
+            phone.shelf.count == 3 && phone.store.connectionState.isConnected
+        }
+        try await phone.wait("the list of the third Session") { await !phone.lists().isEmpty }
+        let present = try phone.window(501, "Notes", app: "Editor", revision: 2)
+        try await phone.answerList([present], revision: 2)
+        try await phone.wait("the window") { await phone.focused() == [present.identity] }
+        await phone.stop()
+    }
+
+    @Test("An end with no reconnection forgets the tapped window [control:open-window-real-end]", arguments: [
+        false, true
+    ])
+    func realEndForgetsTheWindow(stopsTheTries: Bool) async throws {
+        let phone = try await SessionPhone.start(reconnects: true)
+        let notes = try phone.window(501, "Notes", app: "Editor", revision: 9)
+        phone.store.openMac(phone.studio, at: .window(RecentWindow(notes)))
+        try await phone.waitForList()
+        if stopsTheTries {
+            phone.shelf.holdNext()
+            await phone.shelf.last?.simulateDrop()
+            try await phone.wait("the tries") { phone.store.failoverStatus.isReconnecting }
+            #expect(phone.store.firstScreen.wanted?.window == RecentWindow(notes))
+            phone.store.stopReconnecting()
+            #expect(phone.store.firstScreen.wanted == nil)
+            await phone.shelf.last?.openGate()
+        } else {
+            try await phone.receive(.revokeSession(reason: .hostStopped))
+            try await phone.wait("the end") { phone.store.endedSession != nil }
+            try await phone.wait("the end of the wish") { phone.store.firstScreen.wanted == nil }
+        }
+        await phone.stop()
+    }
+
+    @Test("A Mac that refuses its first picture ends the wait for a window [control:open-window-refused-picture]")
+    func refusedPictureEndsTheWish() async throws {
+        let phone = try await SessionPhone.start()
+        let notes = try phone.window(501, "Notes", app: "Editor", revision: 9)
+        let welcome = WelcomePayload(hostName: "Mac", displays: [], inputEnabled: false, features: .v1Baseline)
+        try phone.shelf.answerNext(with: [WireFrame(
+            channel: .control,
+            payload: ControlMessage.welcome(welcome).encode()
+        )])
+        phone.store.openMac(phone.studio, at: .window(RecentWindow(notes)))
+        try await phone.wait("the request for the windows") {
+            phone.store.displayFocusState.pendingWindowListRequestID != nil
+        }
+        try await phone.receive(.inputBlock(.screenRecordingMissing))
+        try await phone.receive(.surfaceChanged(.unavailable(.screenRecordingDenied)))
+        try await phone.wait("the end of the wish") { phone.store.firstScreen.wanted == nil }
+        await phone.stop()
+    }
+
+    @Test("After a late first picture, the phone reads the windows again [control:open-window-late-picture]")
+    func latePictureReadsTheWindows() async throws {
+        let phone = try await SessionPhone.start()
+        phone.store.openMac(phone.studio)
+        try await phone.waitForList()
+        try await phone.answerList([], revision: 1)
+        let lists = await phone.lists().count
+        try await phone.receive(.inputBlock(.screenRecordingMissing))
+        try await phone.wait("the reason") { phone.store.inputBlockReason == .screenRecordingMissing }
+        try await phone.receive(.inputBlock(nil))
+        try await phone.wait("the next list") { await phone.lists().count == lists + 1 }
+        await phone.stop()
     }
 }

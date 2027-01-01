@@ -26,6 +26,18 @@ extension WorkspaceStore {
         }
     }
 
+    func listedName(of display: DisplayDescriptor) -> String {
+        displayShortcuts.first { $0.id == display.id }?.title ?? shownName(of: display)
+    }
+
+    func line(of display: DisplayDescriptor) -> String {
+        if activeDisplayID == display.id, focusedWindowInfo == nil {
+            return String(localized: "Shown now")
+        }
+        return display.id == deviceDisplay.vetroDisplayID
+            ? String(localized: "In the shape of this \(ThisDevice.name)") : "\(display.width) x \(display.height)"
+    }
+
     var canSwitchDisplay: Bool {
         isSceneActive && !isPalmOnControls && !faceIDLockController.shouldBlockVideoFrames
             && displayFocusState.pendingRequestID == nil && windows.arranging == nil

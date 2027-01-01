@@ -13,13 +13,17 @@ struct AskStripView: View {
         dynamicTypeSize.isAccessibilitySize && ask.fingerStep != nil
     }
 
+    private var offersConfirmation: Bool {
+        ask.problem != nil && store.canOfferBiometricReconfirm
+    }
+
     var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize && !isShort
+        let layout = dynamicTypeSize.isAccessibilitySize && !isShort || offersConfirmation
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
         layout {
             HStack(spacing: 12) {
                 if ask.isRunning {
-                    ProgressView().frame(width: 30, height: 30)
+                    ProgressView().frame(width: 30, height: 30).accessibilityHidden(true)
                 } else if !isShort {
                     KitGlyphTile(systemImage: "sparkle.magnifyingglass", tint: .blue, size: 30)
                 }
@@ -42,29 +46,7 @@ struct AskStripView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityHint(ask.fingerStep == nil ? Text(verbatim: "") : Text(ClientAsk.fingerReason))
             }
-            if ask.nextStep != nil {
-                KitTap {
-                    store.continueAsk(after: ask.id)
-                } label: {
-                    Text("Continue")
-                        .fontWeight(.semibold)
-                        .foregroundStyle(palette.textAction.color)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(.rect)
-                }
-                .accessibilityIdentifier("ask.continue")
-            }
-            KitTap {
-                Task { await store.stopAsk() }
-            } label: {
-                Text(ask.isRunning ? "Stop" : "Close")
-                    .fontWeight(.semibold)
-                    .foregroundStyle(palette.textAction.color)
-                    .padding(.horizontal, 10)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(.rect)
-            }
-            .accessibilityIdentifier("ask.stop")
+            HStack(spacing: 6) { buttons }
         }
         .font(.footnote)
         .padding(.leading, 14)
@@ -73,7 +55,7 @@ struct AskStripView: View {
         .frame(maxWidth: 560)
         .glassEffect(
             .regular.tint(palette.barButton.color),
-            in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous)
+            in: .rect(cornerRadius: KitRadius.outer, style: .continuous)
         )
         .contentShape(.rect)
         .onTapGesture {}
@@ -82,5 +64,34 @@ struct AskStripView: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ask.strip")
+    }
+
+    @ViewBuilder private var buttons: some View {
+        if ask.nextStep != nil {
+            button("Continue") { store.continueAsk(after: ask.id) }
+                .accessibilityIdentifier("ask.continue")
+        }
+        if offersConfirmation {
+            button("Confirm on Mac") {
+                Task {
+                    await store.stopAsk()
+                    await store.requestBiometricReconfirm()
+                }
+            }
+            .accessibilityIdentifier("ask.confirmOnMac")
+        }
+        button(ask.isRunning ? "Stop" : "Close") { Task { await store.stopAsk() } }
+            .accessibilityIdentifier("ask.stop")
+    }
+
+    private func button(_ title: LocalizedStringResource, action: @escaping () -> Void) -> some View {
+        KitTap(action: action) {
+            Text(title)
+                .fontWeight(.semibold)
+                .foregroundStyle(palette.textAction.color)
+                .padding(.horizontal, 10)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
+        }
     }
 }

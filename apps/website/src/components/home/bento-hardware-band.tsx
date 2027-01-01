@@ -6,9 +6,11 @@ import { PhoneFrame, ThemeScreen, WidgetFrame } from "@/components/theme-screen"
 import { Button } from "@/components/ui/button";
 import { Reveal } from "@/components/ui/reveal";
 import { landingScreens } from "@/lib/landing-screens";
+import type { MacRelease } from "@/lib/mac-release";
 import { workspaceScreenNote } from "@/lib/page-copy";
+import { releaseText, whilePhoneBeta } from "@/lib/release-copy";
 
-export function BentoHardwareBand() {
+export function BentoHardwareBand({ release }: { readonly release: MacRelease }) {
   const [windowView, setWindowView] = useState<"one" | "two">("one");
   const [careView, setCareView] = useState<"resources" | "cleanup">("resources");
   const [panelView, setPanelView] = useState<"panel" | "photos">("panel");
@@ -49,7 +51,7 @@ export function BentoHardwareBand() {
                       type="button"
                       variant={windowView === "one" ? "default" : "outline"}
                     >
-                      One
+                      One window
                     </Button>
                     <Button
                       aria-pressed={windowView === "two"}
@@ -59,7 +61,7 @@ export function BentoHardwareBand() {
                       type="button"
                       variant={windowView === "two" ? "default" : "outline"}
                     >
-                      Two
+                      Two windows
                     </Button>
                   </div>
                 </div>
@@ -91,7 +93,7 @@ export function BentoHardwareBand() {
             <article className="flex h-full flex-col justify-between overflow-hidden rounded-[20px] border border-border bg-surface-elevated p-6 sm:p-7">
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-mono text-xs font-medium text-action">Mac Care</p>
+                  <p className="font-mono text-xs font-medium text-action">Care</p>
                   <div className="inline-flex gap-1">
                     <Button
                       aria-pressed={careView === "resources"}
@@ -142,7 +144,7 @@ export function BentoHardwareBand() {
           <Reveal className="lg:col-span-5">
             <article className="flex h-full flex-col justify-between overflow-hidden rounded-[20px] border border-border bg-surface-elevated p-6 sm:p-7">
               <div>
-                <p className="font-mono text-xs font-medium text-caution">Widgets &amp; Unlock</p>
+                <p className="font-mono text-xs font-medium text-action">Widgets &amp; Unlock</p>
                 <h3 className="mt-2.5 text-2xl leading-tight font-semibold tracking-[-0.02em]">
                   Check, lock or sleep from your Home Screen.
                 </h3>
@@ -199,9 +201,11 @@ export function BentoHardwareBand() {
                   Sound, clipboard and files up to 2 GB.
                 </h3>
                 <p className="mt-3 text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
-                  Hear your Mac and send photos to Downloads. Clipboard Sync is off until you turn it on (and pauses
-                  when locked or backgrounded); Send Clipboard goes from phone to Mac. On-device dictation lives on the
-                  Mac keyboard.
+                  Hear your Mac and send photos to Downloads.{" "}
+                  {releaseText(whilePhoneBeta("Clipboard Sync", "Copy From Mac"), release)} is off until you turn it on (and
+                  pauses when locked or backgrounded);{" "}
+                  {releaseText(whilePhoneBeta("Send Clipboard", "Paste to Mac"), release)} sends what you copied on your
+                  phone. On-device dictation lives on the Mac keyboard.
                 </p>
               </div>
               <div className="flex justify-center">
@@ -223,13 +227,20 @@ export function BentoHardwareBand() {
           <Reveal className="lg:col-span-12">
             <article className="grid gap-6 overflow-hidden rounded-[20px] border border-border bg-surface-elevated p-6 sm:grid-cols-[1.25fr_0.75fr] sm:items-center sm:p-8">
               <div>
-                <p className="font-mono text-xs font-medium text-action">App Lock</p>
+                <p className="font-mono text-xs font-medium text-action">Privacy</p>
                 <h3 className="mt-2.5 text-2xl leading-tight font-semibold tracking-[-0.02em] sm:text-3xl">
                   Private on your phone. Visible on your Mac.
                 </h3>
                 <p className="mt-3 max-w-[60ch] text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
-                  App Lock hides the preview behind Face ID. A Sharing indicator shows during every session. Use
-                  View-Only, or revoke a device to end its session. In nine languages.
+                  {releaseText(
+                    whilePhoneBeta(
+                      "App Lock hides the preview behind Face ID.",
+                      "Choose Relaxed, Private or Strict in Settings. Vetro hides your Mac when you leave the app, and Private and Strict ask for Face ID each time you open it.",
+                    ),
+                    release,
+                  )}{" "}
+                  A Sharing indicator shows during every session. Use View-Only, or remove a device to end its session.
+                  In nine languages.
                 </p>
               </div>
               <div className="flex justify-center">

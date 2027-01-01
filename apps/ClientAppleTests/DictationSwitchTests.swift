@@ -212,6 +212,7 @@ struct DictationSwitchTests {
     func withDictation(
         languages: [String] = ["en-US", "de-DE"],
         lockController: FaceIDLockController? = nil,
+        voiceClock: any Clock<Duration> = ContinuousClock(),
         _ body: @MainActor (Phone) async throws -> Void
     ) async throws {
         let suite = "vetro.test.dictation-switch.\(UUID().uuidString)"
@@ -221,7 +222,8 @@ struct DictationSwitchTests {
         let fixture = try await KeyboardToolbarTests().makeConnectedToolbarStore(
             defaults: defaults,
             lockController: lockController,
-            dictationBackend: backend
+            dictationBackend: backend,
+            voiceClock: voiceClock
         )
         fixture.store.setDictationLanguages(DictationLanguages(languages))
         try await body(Phone(store: fixture.store, transport: fixture.transport, backend: backend))

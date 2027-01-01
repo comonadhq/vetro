@@ -26,35 +26,38 @@ struct DesktopInspectionView: View {
                 results(reading)
             }
         case let .site(site):
-            DesktopStepCard(
-                symbol: "globe",
-                title: site.browserName + "  →  " + (site.url.host() ?? "Website"),
-                detail: site.browser,
-                appPath: site.browser
-            )
-            Text(verbatim: site.url.absoluteString).textSelection(.enabled).font(.body.monospaced())
-            Text("Opening this address shares it with the browser and website. Check the full address first.")
-                .foregroundStyle(palette.textSecondary.color)
-            DesktopApproveButton(
-                title: "Open in \(site.browserName)",
+            DesktopReviewCard(
                 mac: mac,
                 desktop: desktop,
+                step: .init(
+                    symbol: "globe",
+                    title: "Open \(site.url.host() ?? "this website")",
+                    detail: "In \(site.browserName)",
+                    appPath: site.browser
+                ),
                 work: $work,
                 action: desktop.approveSite
-            )
-        case let .scroll(start, target):
-            DesktopStepCard(
-                symbol: target > start ? "arrow.down.circle" : "arrow.up.circle",
-                title: target > start ? "Scroll down" : "Scroll up",
-                detail: "Move from \(start.formatted(.percent)) to \(target.formatted(.percent)) of the window."
-            )
-            if let name = desktop.request?.scroll?.near {
-                Label("In the area containing “\(name)”", systemImage: "rectangle.split.2x1")
+            ) {
+                Text(verbatim: site.url.absoluteString).textSelection(.enabled).font(.body.monospaced())
+                Text("The browser and the website get this address. Check all of it first.")
+                    .foregroundStyle(palette.textSecondary.color)
             }
-            ProgressView(value: target)
-            DesktopApproveButton(
-                title: "Scroll Once", mac: mac, desktop: desktop, work: $work, action: desktop.approveScroll
-            )
+        case let .scroll(start, target):
+            DesktopReviewCard(
+                mac: mac,
+                desktop: desktop,
+                step: .init(
+                    symbol: target > start ? "arrow.down.circle" : "arrow.up.circle",
+                    title: desktop.pendingCall?.title ?? (target > start ? "Scroll down" : "Scroll up"),
+                    detail: "From \(start.formatted(.percent)) to \(target.formatted(.percent)) of the window"
+                ),
+                work: $work,
+                action: desktop.approveScroll
+            ) {
+                if let name = desktop.request?.scroll?.near {
+                    Label("In the area containing “\(name)”", systemImage: "rectangle.split.2x1")
+                }
+            }
         case let .suggestion(route):
             if let layout = desktop.layout {
                 DesktopLayoutView(layout: layout)
@@ -67,7 +70,7 @@ struct DesktopInspectionView: View {
                     )
                 }
             }
-            Text("Vetro checks the window again before each step. \(mac.ask.services.preferences.approval.promise)")
+            Text("Vetro checks the window again before each step. \(desktop.promise(on: mac))")
                 .font(.callout).foregroundStyle(palette.textSecondary.color)
             HStack {
                 Button(desktop.layout == nil ? "Review Suggestion" : "Review First Step") {
@@ -112,7 +115,7 @@ private extension DesktopInspectionView {
                 VStack(alignment: .leading, spacing: 4) {
                     Label("Colors & Shapes", systemImage: "eyedropper")
                         .font(.headline).foregroundStyle(palette.textAction.color)
-                    Text(verbatim: colors.answer(desktop.words).title).font(.title3.weight(.semibold))
+                    Text(verbatim: colors.answer(desktop.words).title).kitType(.question)
                 }
                 Spacer()
                 ReadAloudButton(mac: mac, desktop: desktop).labelStyle(.titleOnly)
@@ -149,12 +152,13 @@ private extension DesktopInspectionView {
                         }
                         Spacer()
                         Text(verbatim: mark.hex).font(.body.monospaced())
-                        Image(systemName: "scope").foregroundStyle(.secondary)
+                        Image(systemName: "scope").foregroundStyle(palette.textSecondary.color)
                     }
                     .padding(10)
                     .background(
-                        selected == mark.id ? Color.accentColor.opacity(0.14) : .secondary.opacity(0.08),
-                        in: .rect(cornerRadius: 10)
+                        selected == mark.id ? palette.textAction.color.opacity(0.14) : palette.textSecondary.color
+                            .opacity(0.08),
+                        in: .rect(cornerRadius: KitRadius.inner)
                     )
                 }.buttonStyle(.plain)
                     .accessibilityHint("Highlight without clicking")
@@ -211,12 +215,13 @@ private extension DesktopInspectionView {
                             .frame(minWidth: 20)
                         rowContents(row, value: answer.value)
                             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                        Image(systemName: "scope").foregroundStyle(.secondary)
+                        Image(systemName: "scope").foregroundStyle(palette.textSecondary.color)
                     }
                     .padding(10)
                     .background(
-                        selected == row.id ? Color.accentColor.opacity(0.14) : .secondary.opacity(0.08),
-                        in: .rect(cornerRadius: 10)
+                        selected == row.id ? palette.textAction.color.opacity(0.14) : palette.textSecondary.color
+                            .opacity(0.08),
+                        in: .rect(cornerRadius: KitRadius.inner)
                     )
                 }
                 .buttonStyle(.plain)
@@ -233,7 +238,7 @@ private extension DesktopInspectionView {
                         .font(.callout.weight(.medium)).foregroundStyle(palette.textSecondary.color)
                     Text(verbatim: value.cell.text).font(.title.weight(.semibold)).textSelection(.enabled)
                 } else {
-                    Text(verbatim: answer.title).font(.title3.weight(.semibold))
+                    Text(verbatim: answer.title).kitType(.question)
                 }
                 Text(reading.isImage ? "Window image · Check the recognized text" : "Visible text · Last reading")
                     .font(.callout).foregroundStyle(palette.textSecondary.color)
@@ -260,7 +265,10 @@ private extension DesktopInspectionView {
                         if cell == value.cell {
                             Text(verbatim: cell.text).fontWeight(.semibold)
                                 .padding(.horizontal, 7).padding(.vertical, 3)
-                                .background(.tint.opacity(0.15), in: .rect(cornerRadius: 5))
+                                .background(
+                                    palette.textAction.color.opacity(0.15),
+                                    in: .rect(cornerRadius: KitRadius.small)
+                                )
                         } else {
                             Text(verbatim: cell.text).foregroundStyle(palette.textSecondary.color)
                         }
@@ -320,7 +328,7 @@ private struct DesktopExplanationView: View {
                     .fixedSize(horizontal: false, vertical: true)
             case let .location(name, frame):
                 if let frame {
-                    Label("Possible match · " + name, systemImage: "scope").font(.title3.weight(.semibold))
+                    Label("Possible match · " + name, systemImage: "scope").kitType(.question)
                     if let place = desktop.request?.inspection?.imageArea {
                         VisionLocator(box: frame, window: place)
                     }
@@ -340,7 +348,7 @@ private struct DesktopExplanationView: View {
             }
         }
         .padding(14)
-        .background(.tint.opacity(0.07), in: .rect(cornerRadius: 14))
+        .background(palette.textAction.color.opacity(0.07), in: .rect(cornerRadius: KitRadius.outer))
         .accessibilityIdentifier("desktopAsk.explanation")
         HStack {
             if case .location(_, .some) = explanation {
@@ -365,10 +373,13 @@ private struct DesktopExplanationView: View {
                         HStack {
                             Text(verbatim: row.text).multilineTextAlignment(.leading)
                             Spacer()
-                            Image(systemName: "scope").foregroundStyle(.secondary)
+                            Image(systemName: "scope").foregroundStyle(palette.textSecondary.color)
                         }
                         .padding(8)
-                        .background(.tint.opacity(selected == row.id ? 0.12 : 0), in: .rect(cornerRadius: 8))
+                        .background(
+                            palette.textAction.color.opacity(selected == row.id ? 0.12 : 0),
+                            in: .rect(cornerRadius: KitRadius.inner)
+                        )
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint("Highlight this row in the app")
@@ -389,17 +400,21 @@ private struct VisionLocator: View {
             + (x < 0.33 ? " left" : x > 0.67 ? " right" : " center")
         HStack(spacing: 12) {
             GeometryReader { area in
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(.tint.opacity(0.27))
-                    .overlay { RoundedRectangle(cornerRadius: 4).stroke(.tint, lineWidth: 2) }
+                RoundedRectangle(cornerRadius: KitRadius.small)
+                    .fill(palette.textAction.color.opacity(0.27))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: KitRadius.small)
+                            .stroke(palette.textAction.color, lineWidth: 2)
+                    }
                     .frame(
                         width: max(5, area.size.width * box.width / window.width),
                         height: max(5, area.size.height * box.height / window.height)
                     )
                     .position(x: x * area.size.width, y: y * area.size.height)
             }
-            .background(.background, in: .rect(cornerRadius: 5))
-            .overlay { RoundedRectangle(cornerRadius: 5).stroke(.secondary.opacity(0.4)) }
+            .background(.background, in: .rect(cornerRadius: KitRadius.small))
+            .overlay { RoundedRectangle(cornerRadius: KitRadius.small).stroke(palette.textSecondary.color.opacity(0.4))
+            }
             .aspectRatio(window.width / window.height, contentMode: .fit)
             .frame(width: 112, height: 70)
             .accessibilityHidden(true)

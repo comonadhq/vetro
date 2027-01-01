@@ -29,3 +29,7 @@
 | [0029](0029-phone-microphone.md) | The Mac apps get the phone microphone only through an optional audio plug-in | Accepted |
 | [0032](0032-the-phone-asks-what-is-under-the-finger.md) | The phone asks what is under the finger, and only the phone presses | Accepted |
 | [0033](0033-a-conversation-on-the-mac.md) | A conversation on the Mac keeps its subject, and a skill names its steps | Accepted |
+| [0034](0034-a-privacy-level-decides-what-vetro-hides.md) | A privacy level decides what Vetro hides and when it asks for Face ID | Accepted |
+| [0035](0035-one-guided-setup-on-the-mac.md) | One guided setup on the Mac asks macOS for one thing at a time | Accepted |
+| [0036](0036-the-mac-stays-awake-for-the-phone.md) | The Mac stays awake for the phone only after a yes and only on power | Accepted |
+| [0037](0037-a-lent-iphone-sends-only-words.md) | A lent iPhone sends only words, on a line that is not a Session | Accepted |

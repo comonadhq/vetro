@@ -1,5 +1,5 @@
 import type { MacRelease } from "@/lib/mac-release";
-import { fact, releaseText, since27 } from "@/lib/release-copy";
+import { fact, releaseText, whileMacBeta, whilePhoneBeta } from "@/lib/release-copy";
 import type {
   ClientDevice,
   MacHardware,
@@ -90,7 +90,7 @@ const routeTitles: Record<NetworkRoute, string> = {
 const workflowTitles: Record<WorkflowFocus, string> = {
   agents: "approvals, Mac voice & Commands",
   workspace: "Pointer, Touch & Vetro Display",
-  care: "Mac Care, Widgets & Unlock With iPhone",
+  care: "Care, Widgets & Unlock With iPhone",
 };
 
 export function plateCode(choices: PlateChoices): string {
@@ -137,7 +137,7 @@ function buildPermissions(choices: PlateChoices): readonly PermissionRow[] {
       reason:
         choices.workflow === "care"
           ? "Required for control (View-Only works without it). Selected-app access covers chosen apps; all-app access is needed for Unlock With iPhone."
-          : "Required for control (View-Only works without it). Grant selected apps or all apps to send clicks, typing, Menu Commands, and exact-name Ask.",
+          : "Required for control (View-Only works without it). Allow all apps. With only selected apps, clicks, typing, Menu Commands and Ask do nothing in the others.",
     },
     {
       name: "Local Network",
@@ -150,7 +150,7 @@ function buildPermissions(choices: PlateChoices): readonly PermissionRow[] {
       {
         name: "App Management",
         required: "Optional",
-        reason: "Moves an app to the Trash after you review the Care Preview.",
+        reason: "Moves an app to the Trash after you check its preview.",
       },
       {
         name: "Full Disk Access",
@@ -165,9 +165,9 @@ function buildPermissions(choices: PlateChoices): readonly PermissionRow[] {
 function buildSteps(choices: PlateChoices, release: MacRelease): readonly PlateStep[] {
   const brewCommand = releaseText(fact.brewCommand, release);
   const setupMac = releaseText(
-    since27(
+    whileMacBeta(
       "Confirm the short setup in Vetro for Mac, then allow Screen Recording, Local Network, and Accessibility for the apps you want to control.",
-      "Allow Screen Recording, Local Network, and Accessibility in Vetro for Mac, then click Start Hosting.",
+      "Follow the setup in Vetro for Mac. It explains Screen Recording, Accessibility, and Local Network, and it ends with a code for your phone.",
     ),
     release,
   );
@@ -195,10 +195,10 @@ function buildSteps(choices: PlateChoices, release: MacRelease): readonly PlateS
 
   if (choices.mac === "mac-mini") {
     rawSteps.push({
-      title: "Turn on Vetro Display for headless use",
+      title: "Use Vetro Display with no monitor",
       detail:
-        "No display dongle needed. Enable Vetro Display for a Retina virtual screen shaped to your " +
-        `${deviceTitles[choices.device]}, pick One, Two (stacked on tall screens), or All Windows, and Vetro restores moved windows when the session ends while keeping manual changes on remaining displays.`,
+        `No display dongle needed. ${releaseText(whilePhoneBeta("Turn on Vetro Display in Windows", "Open a window on the Mac, then turn on Fit to iPhone or Fit to iPad in Windows"), release)} for a Retina virtual screen shaped to your ` +
+        `${deviceTitles[choices.device]}. Show one window or two (stacked on tall screens), or pick from All Windows. Vetro restores moved windows when the session ends while keeping manual changes on remaining displays.`,
     });
   }
 
@@ -206,8 +206,8 @@ function buildSteps(choices: PlateChoices, release: MacRelease): readonly PlateS
     rawSteps.push({
       title: "Sign in to Tailscale on both devices",
       detail:
-        "Open Settings → Remote Access in Vetro for Mac and click Sign in to your tailnet. On your " +
-        `${deviceTitles[choices.device]}, open Tailscale in Vetro and tap Sign in to your tailnet (or Sign In Here when a connected local Mac offers sign-in approval). Neither device needs the Tailscale app.`,
+        `Open Settings → Remote Access in Vetro for Mac and click ${releaseText(whileMacBeta("Sign in to your tailnet", "Sign In to Tailscale"), release)}. On your ` +
+        `${deviceTitles[choices.device]}, open Tailscale in Vetro and tap ${releaseText(whilePhoneBeta("Sign in to your tailnet", "Sign In to Tailscale"), release)} (or Sign In Here when a connected local Mac offers sign-in approval). Neither device needs the Tailscale app.`,
     });
   } else if (choices.route === "cloudflare") {
     rawSteps.push({
@@ -228,25 +228,25 @@ function buildSteps(choices: PlateChoices, release: MacRelease): readonly PlateS
       {
         title: "Enable Claude Code command approvals",
         detail:
-          "In Vetro for Mac Settings, enable the official Claude Code PermissionRequest hook. While your session is connected, review each Bash command and folder on your phone, scroll to the end, and approve once with fresh Face ID or Touch ID. No answer in two minutes denies the command.",
+          "In Vetro for Mac, open Settings → Approvals, click Set Up beside Commands of Claude Code, then Turn On. While your session is connected, review each Bash command and folder on your phone, scroll to the end, and approve it with Face ID or Touch ID. No answer in two minutes denies the command.",
       },
       {
         title: "Turn on Mac voice (Vetro 1.0)",
         detail:
-          "Turn on Find a Step on the Screen in Settings → Approvals, then open Ask Vetro on This Mac in the menu bar. Dictate locally with Apple Speech or optional Whisper Base (148 MB) and confirm each step with a click.",
+          `${releaseText(whileMacBeta("Turn on Find a Step on the Screen in Settings → Approvals", "Turn on Ask Vetro in Settings → Ask"), release)}, then open Ask Vetro on This Mac in the menu bar. Dictate locally with Apple Speech or optional Whisper Base (148 MB) and confirm each step with a click.`,
       },
     );
   } else if (choices.workflow === "care") {
     rawSteps.push({
       title: "Add Widgets, Lock, Sleep, and Unlock With iPhone",
       detail:
-        "Add the dedicated Mac health widget plus Lock and Sleep controls (Lock and Sleep work without opening a session). To unlock the Lock Screen from a paired iPhone in session, turn on Settings → Permissions → Unlock With iPhone at the Mac with all-app Accessibility; your password stays in the local Mac Keychain.",
+        `Add the dedicated Mac health widget plus Lock and Sleep controls (Lock and Sleep work without opening a session). To unlock the Lock Screen from a paired iPhone in session, turn on Settings → ${releaseText(whileMacBeta("Permissions", "Approvals"), release)} → Unlock With iPhone at the Mac with all-app Accessibility; your password stays in the local Mac Keychain.`,
     });
   } else {
     rawSteps.push({
       title: "Switch between Pointer and Touch edge to edge",
       detail:
-        "Use Pointer for the reactive dot-matrix trackpad (Space turns copper as the mouse button while your other thumb moves) or Touch for direct one-finger scrolling and window dragging. Turn on Clipboard Sync in This Mac for Mac-to-phone updates while active, and use Send Clipboard manually back to Mac.",
+        `Use Pointer for the reactive dot-matrix trackpad (Space turns copper as the mouse button while your other thumb moves) or Touch for direct one-finger scrolling and window dragging. Turn on ${releaseText(whilePhoneBeta("Clipboard Sync", "Copy From Mac"), release)} in This Mac for Mac-to-phone updates while active, and use ${releaseText(whilePhoneBeta("Send Clipboard", "Paste to Mac"), release)} for the other direction.`,
     });
   }
 
@@ -267,8 +267,8 @@ export function buildPlate(choices: PlateChoices, release: MacRelease): SetupPla
   const steps = buildSteps(choices, release);
   const finalCheck =
     choices.workflow === "agents"
-      ? "Run Connection Check in Vetro before buying. Once you start the 3-day yearly trial (or plan) and connect with control, send a Test Request from Vetro for Mac Settings to verify Face ID approval."
-      : "Run Connection Check in Vetro before buying. Start the 3-day yearly trial ($24.99 a year, or $49.99 once) to test full control and Input Check.";
+      ? "Before you buy, open the details of your Mac in Vetro and check that a route to it works. Once you start the 3-day yearly trial (or plan) and connect with control, send a Test Request from Settings → Approvals in Vetro for Mac to verify Face ID approval."
+      : "Before you buy, open the details of your Mac in Vetro and check that a route to it works. Start the 3-day yearly trial ($24.99 a year, or $49.99 once) to test full control and Input Check.";
 
   const lines = [
     `VETRO SETUP GUIDE // ${code}`,

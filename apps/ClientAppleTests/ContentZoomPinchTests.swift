@@ -79,7 +79,7 @@ struct ContentZoomPinchTests {
 
         await store.setWorkspaceFocused(true)
         #expect(store.faceIDLockController.enableLock())
-        await store.handleScenePhaseChange(.inactive)
+        await store.handleScenePhaseChange(.background)
         #expect(store.faceIDLockController.shouldBlockVideoFrames)
 
         trackpadView.handleContentPinch(state: .began, scale: 1.0)

@@ -68,6 +68,7 @@ struct TransportSeparationTests {
         case .probe: .probe(noiseMessage1: noiseMessage1)
         case .powerAction: .powerAction(noiseMessage1: noiseMessage1)
         case .status: .status(noiseMessage1: noiseMessage1)
+        case .wordLine: .wordLine(noiseMessage1: noiseMessage1)
         }
         do throws(NetworkAdapterError) {
             _ = try await arbiter.authenticateClientMessage(

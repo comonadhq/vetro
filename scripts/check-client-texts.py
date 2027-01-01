@@ -10,9 +10,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 APP = Path(__file__).resolve().parent.parent / "apps/ClientApple"
+SHARED = APP.parent / "Shared"
 APP_CATALOG = "Localizable.xcstrings"
 WIDGET_CATALOG = "Widgets/Localizable.xcstrings"
 PHRASE_CATALOG = "AppShortcuts.xcstrings"
+WORD_LINE_CATALOG = "Microphone/WordLine.xcstrings"
+WORD_LINE_TEXTS = "MicrophoneTexts.swift"
 SKIPPED_FOLDERS = {"ScreenFixtures": "The sample screens are only in a Debug build."}
 EXCEPTIONS = {"V": "Voice Control: the short name of the controls is the same letter in each language."}
 
@@ -178,7 +181,7 @@ def release_code(source: str) -> str:
     for row in source.split("\n"):
         word = row.strip()
         if word.startswith("#if "):
-            open_blocks.append(word == "#if DEBUG")
+            open_blocks.append(word in {"#if DEBUG", "#if os(macOS)"})
         elif word == "#endif":
             open_blocks.pop()
         elif word.startswith("#else"):
@@ -374,6 +377,8 @@ def has_key(text: str, keys: set[str]) -> bool:
 def catalogs_of(path: Path, is_phrase: bool) -> list[str]:
     if is_phrase:
         return [PHRASE_CATALOG]
+    if path.name == WORD_LINE_TEXTS:
+        return [WORD_LINE_CATALOG]
     folders = {"Widgets": [WIDGET_CATALOG], "WidgetShared": [APP_CATALOG, WIDGET_CATALOG]}
     return folders.get(path.parts[0], [APP_CATALOG])
 
@@ -432,7 +437,10 @@ def blind_spots(catalogs: dict[str, set[str]], found: list[Found], literals: set
 def main() -> int:
     paths = [path.relative_to(APP) for path in APP.rglob("*.swift")]
     sources = {path: (APP / path).read_text(encoding="utf-8") for path in paths if path.parts[0] not in SKIPPED_FOLDERS}
-    catalogs = {name: catalog_keys(name) for name in (APP_CATALOG, WIDGET_CATALOG, PHRASE_CATALOG)}
+    sources |= {
+        Path("Shared") / path.relative_to(SHARED): path.read_text(encoding="utf-8") for path in SHARED.rglob("*.swift")
+    }
+    catalogs = {name: catalog_keys(name) for name in (APP_CATALOG, WIDGET_CATALOG, PHRASE_CATALOG, WORD_LINE_CATALOG)}
     found, literals = read_code(sources)
     problems = blind_spots(catalogs, found, literals) + missing_keys(found, catalogs)
     print("\n".join(problems) or f"Each of the {len(found)} texts in {len(sources)} files has its key.")

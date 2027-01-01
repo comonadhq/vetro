@@ -1,5 +1,6 @@
 import CoreGraphics
 import UIKit
+import Vision
 import XCTest
 
 @MainActor
@@ -29,6 +30,7 @@ final class PrivacySnapshotUITests: XCTestCase {
             8,
             "Positive control expected red sentinel pixels in App Switcher snapshot with no paired Mac and no lock"
         )
+        XCTAssertTrue(try readsThePIN(in: unprotectedCard.screenshot().image))
         unprotectedApp.terminate()
 
         let protectedApp = XCUIApplication()
@@ -55,6 +57,7 @@ final class PrivacySnapshotUITests: XCTestCase {
             0,
             "Protected App Switcher snapshot leaked \(protectedRedSamples) red sentinel pixels"
         )
+        XCTAssertFalse(try readsThePIN(in: protectedCard.screenshot().image))
 
         protectedApp.activate()
         let unlockButton = protectedApp.buttons["Unlock with Face ID"]
@@ -88,6 +91,7 @@ final class PrivacySnapshotUITests: XCTestCase {
         XCTAssertTrue(waitForBackground(app))
         let card = try openAppSwitcherAndLocateVetroCard(in: springboard)
         XCTAssertEqual(countRedSentinelSamples(in: card.screenshot().image), 0)
+        XCTAssertFalse(try readsThePIN(in: card.screenshot().image))
 
         app.activate()
         XCTAssertTrue(picture.waitForExistence(timeout: 10))
@@ -119,7 +123,8 @@ final class PrivacySnapshotUITests: XCTestCase {
             .elementDetection
         ]
         try app.performAccessibilityAudit(for: auditTypes) { issue in
-            auditIssues.append("\(issue.auditType.rawValue): \(issue.compactDescription)")
+            let element = issue.element?.debugDescription.prefix(200) ?? "no element"
+            auditIssues.append("\(issue.auditType.rawValue): \(issue.compactDescription) \(element)")
             return true
         }
         XCTAssertTrue(
@@ -157,6 +162,15 @@ final class PrivacySnapshotUITests: XCTestCase {
         let debugHierarchy = springboard.debugDescription
         XCTFail("Could not locate \(Self.cardIdentifierPrefix) card in App Switcher:\n\(debugHierarchy)")
         throw NSError(domain: "PrivacySnapshotUITests", code: 1)
+    }
+
+    private func readsThePIN(in image: UIImage) throws -> Bool {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        try VNImageRequestHandler(cgImage: XCTUnwrap(image.cgImage)).perform([request])
+        let digits = (request.results ?? []).flatMap { $0.topCandidates(3) }.map { $0.string.filter(\.isNumber) }
+        return digits.contains { $0.contains("48") || $0.contains("821") }
     }
 
     private struct SamplePixel {

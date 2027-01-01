@@ -89,7 +89,7 @@ struct HostLiveAccessibilityEdgeTests {
             clientName: "Trusted iPhone"
         )
         #expect(try await sendHelloAndAwaitWelcome(on: client, deviceName: "Trusted iPhone", supportsHEVC: true))
-        try await waitUntilMain { controller.activeSessionWelcomeSent }
+        try await showFirstPicture(on: controller)
         let sessionID = try #require(controller.activeSessionID)
         let arbiter = try #require(controller.sessionArbiter)
 

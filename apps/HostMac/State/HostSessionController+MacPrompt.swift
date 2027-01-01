@@ -100,7 +100,7 @@ extension HostSessionController {
         let prompt = surfaceState.lastSentMacPrompt?.prompt
         let previous = surfaceState.handoff.id
         if let event = surfaceState.handoff.update(block: block, prompt: prompt) {
-            history.record(event, reference: surfaceState.handoff.id ?? previous)
+            history.record(event, of: activePeerPublicKey?.hexString, reference: surfaceState.handoff.id ?? previous)
         }
         if previous != surfaceState.handoff.id {
             productivity.clipboardEchoGuard.baseline(changeCount: hostPasteboard.changeCount)
@@ -155,7 +155,7 @@ extension HostSessionController {
                     return await self.executeMacPromptDecision(.approved, inspected: inspected, isInTime: isInTime)
                 }
             )
-            if Self.marksMacPromptDelivered(outcome) {
+            if !Task.isCancelled, Self.marksMacPromptDelivered(outcome) {
                 self.deliveredMacPromptWindow = open.window
             }
         }
@@ -184,7 +184,8 @@ extension HostSessionController {
         switch outcome {
         case .ended, .notAsked(.olderDevice), .notAsked(.tooManyAlerts):
             true
-        case .notAsked(.noDevice), .notAsked(.viewOnly), .notAsked(.refused):
+        case .notAsked(.noDevice), .notAsked(.alertNotSent), .notAsked(.nobodyConnected), .notAsked(.viewOnly),
+             .notAsked(.refused):
             false
         }
     }

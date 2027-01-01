@@ -28,6 +28,7 @@ struct HostLiveAccessibilityRaceTests {
         defer { Task { await client.close()
             await controller.stopHosting()
         } }
+        try await showFirstPicture(on: controller)
 
         let transferID = FileTransferID(UUID())
         let body = Data(repeating: 0x42, count: 4096)

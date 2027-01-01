@@ -63,7 +63,7 @@ struct ClientAudioAndFileDropTests {
 
         let bgPolicy = ClientAudioPolicy(
             isAudioEnabled: true,
-            isSceneActive: false,
+            isOnScreen: false,
             isPrivacyLocked: false,
             isConnected: true
         )
@@ -72,7 +72,7 @@ struct ClientAudioAndFileDropTests {
 
         let lockPolicy = ClientAudioPolicy(
             isAudioEnabled: true,
-            isSceneActive: true,
+            isOnScreen: true,
             isPrivacyLocked: true,
             isConnected: true
         )

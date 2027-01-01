@@ -87,6 +87,22 @@ struct ApprovalPlacementTests {
         }
     }
 
+    @Test("An open foldable gives a short command enough height to approve it at once [control:approval-open-foldable]")
+    func openFoldableShowsTheWholeCommand() {
+        for top in [CGFloat(0), 52] {
+            let snapshot = FoldGeometrySnapshot(
+                containerSize: CGSize(width: 669, height: 951),
+                safeArea: EdgeInsets(top: top, leading: 0, bottom: 21, trailing: 0)
+            )
+            let layout = FoldGeometryAdapter.computeLayout(for: snapshot)
+            let place = FoldGeometryAdapter.approvalPlacement(for: layout, snapshot: snapshot, isLargeText: false)
+
+            #expect(!place.coversPicture && place.panel.height >= 520)
+            #expect(place.picture.minY == layout.videoFrame.minY && place.picture.height >= 300)
+            #expect(place.picture.maxY == place.panel.minY)
+        }
+    }
+
     @Test("At the largest text sizes, the panel takes the whole screen below the top [control:approval-large-text]")
     func largeTextTakesTheScreen() {
         for snapshot in Self.snapshots {

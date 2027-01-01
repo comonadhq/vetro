@@ -5,6 +5,7 @@ Date: 2026-12-18
 Ticket: #169
 Supersedes: none
 Amends: 0011
+Amended by: 0037
 
 ## Context
 
@@ -69,6 +70,8 @@ Sleep serializes with in-Session sleep, returns `PowerActionResult(.done)` over 
 >
 > The first Noise message has no proof of time. So a copy of it passed the check of the Pairing and held a place until the handshake limit of 5 seconds.
 > A copy cannot give the confirmation, so it takes no place now. When no place is free, the Host sends `hostBusy` as an authenticated final rejection.
+
+> Amended 2026-12-31: ADR 0037 adds `HandshakeWireMode.wordLine` (`0x06`). It has the framing and the checks of the short modes, but it is not a single request. It stays open and has its own allowlist: the closed messages of `PhoneWords` and `MacEar`. It never takes a `ControlMessage`, and a tunnel gets no line.
 
 ## Domain and effects
 

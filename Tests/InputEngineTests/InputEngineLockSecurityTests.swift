@@ -44,6 +44,24 @@ struct InputEngineLockSecurityTests {
         try await assertAllEventsRejected(on: rig, expected: .screenLocked)
     }
 
+    @Test("Secure Input refuses spoken words, and typed text still passes [control:input-dictation-secure]")
+    func secureInputRefusesSpokenWords() async throws {
+        let rig = try await makeReadyEngineRig()
+        func send(_ event: InputEvent) async throws {
+            let input = try SurfaceInput(surfaceRevision: rig.token.revision, event: event)
+            try await rig.engine.handleSurfaceInput(input, sessionID: rig.sessionID, sessionPhase: rig.phase)
+        }
+        try await send(.dictatedText("hello"))
+        rig.security.setSecureInput(true)
+        rig.injector.clear()
+        await #expect(throws: InputEngineError.secureEventInputActive) {
+            try await send(.dictatedText("a secret"))
+        }
+        #expect(rig.injector.recordedActions().isEmpty)
+        try await send(.typedText("a secret"))
+        #expect(rig.injector.recordedActions() == [.unicodeText("a secret")])
+    }
+
     @Test("Secure Input allows manual input while blocking automated actions [control:input-gate-split]")
     func secureInputAllowsManualAndBlocksAutomated() async throws {
         let rig = try await makeReadyEngineRig()

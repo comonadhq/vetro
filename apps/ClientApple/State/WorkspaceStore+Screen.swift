@@ -20,6 +20,7 @@ struct ClientScreenState {
     var fieldLeave = ClientFieldLeave()
     var handoff = MacHandoff()
     var macPrompt: MacPrompt?
+    var isAskOnMac: Bool?
     var passwordPromptNoticeID: UUID?
     var isMacPromptNoticeVisible = false
     var macPromptCount = 0
@@ -46,6 +47,7 @@ struct ClientScreenState {
     var isLeftHanded = false
     var keyFeedback = KeyFeedback.systemClick
     var topRow: CGFloat = 0
+    var settledZoom: CGFloat = 1
     var waitingHardwareInput: Bool?
 }
 

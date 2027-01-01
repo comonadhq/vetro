@@ -68,8 +68,8 @@ struct TailnetPageMappingTests {
     func eachNodeStateGivesOnePageAction() throws {
         #expect(Self.rendered(TailnetPageStatus(isRemoteAccessOn: false, node: .stopped)) == Self.page(
             "Off",
-            "Remote access is off",
-            "Turn on remote access to reach your Macs from anywhere.",
+            "Tailscale is off",
+            "Turn on Tailscale to reach your Macs from anywhere.",
             .turnOn
         ))
         for (node, expected) in try Self.pageRows() {
@@ -86,14 +86,14 @@ struct TailnetPageMappingTests {
                 true,
                 summary(
                     "Finding a route",
-                    "Studio Mac did not answer through Tailscale. Make sure that Vetro runs on it.",
+                    "Studio Mac didn’t answer through Tailscale. Make sure Vetro runs on it.",
                     .retry
                 )
             ),
             (
                 .contactingTailscale,
                 true,
-                summary("Finding a route", "Tailscale did not answer. Check the network.", .retry)
+                summary("Finding a route", "Tailscale didn’t answer. Check the network.", .retry)
             ),
             (.ready, true, summary("Ready", "Ready on Wi-Fi and cellular"))
         ]
@@ -108,7 +108,7 @@ struct TailnetPageMappingTests {
         arguments: [
             (
                 TailnetNodeState.starting,
-                page("Connecting", "Contacting Tailscale", "Tailscale did not answer. Check the network.", .retry)
+                page("Connecting", "Contacting Tailscale", "Tailscale didn’t answer. Check the network.", .retry)
             ),
             (
                 .awaitingApproval,
@@ -190,7 +190,7 @@ struct TailnetPageMappingTests {
 }
 
 private extension TailnetPageMappingTests {
-    static let renewLine = "Renew sign-in to keep remote access. This device keeps its name and its pairings."
+    static let renewLine = "Renew sign-in to keep Tailscale. This device keeps its name and its pairings."
 
     static func reachRows() throws -> [(TailnetReach, ExpectedReachSummary)] {
         let signInURL = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
@@ -198,17 +198,17 @@ private extension TailnetPageMappingTests {
             (
                 .lanOnly,
                 summary(
-                    "Local Network Only",
+                    "Not Set Up",
                     "Studio Mac has no Tailscale address yet. Sign in to Tailscale in Vetro on the Mac, "
                         + "then connect on the same network or scan a new code in Pair Device."
                 )
             ),
-            (.turnOn, summary("Turn On", "Remote access is off on this device.", .turnOn)),
+            (.turnOn, summary("Turn On", "Tailscale is off on this device.", .turnOn)),
             (
                 .signIn,
                 summary(
                     "Sign in",
-                    "Sign in one time on this device to use the Tailscale network of Studio Mac.",
+                    "Sign in to Tailscale to reach Studio Mac from here.",
                     .signIn
                 )
             ),
@@ -227,18 +227,18 @@ private extension TailnetPageMappingTests {
             ),
             (.contactingTailscale, summary("Finding a route", "Contacting Tailscale")),
             (.findingRoute, summary("Finding a route", "Finding a route")),
-            (.offline, summary("Offline", "Studio Mac is offline in Tailscale. Make sure that it is awake.", .retry)),
+            (.offline, summary("Offline", "Studio Mac is offline in Tailscale. Make sure it’s awake.", .retry)),
             (
                 .failed(.route(reason: "The Mac did not answer in time. Make sure that it is awake.")),
                 summary("Route failed", "The Mac did not answer in time. Make sure that it is awake.", .retry)
             ),
             (
                 .failed(.node(.controlUnreachable)),
-                summary("Offline", "Tailscale did not answer. Check the network.", .retry)
+                summary("Offline", "Tailscale didn’t answer. Check the network.", .retry)
             ),
             (
                 .failed(.node(.stateUnreadable)),
-                summary("Offline", "This device cannot read its Tailscale sign-in. Sign in again.", .signInAgain)
+                summary("Offline", "This device can’t read its Tailscale sign-in. Sign in again.", .signInAgain)
             ),
             (
                 .failed(.node(.library(code: 7))),
@@ -261,8 +261,7 @@ private extension TailnetPageMappingTests {
                 .wrongAccount(mismatch),
                 summary(
                     "Sign in",
-                    "This device uses sam@example.com on tail9z9z9.ts.net. "
-                        + "Studio Mac uses alex@example.com on tail1a2b3.ts.net.",
+                    "This device uses sam@example.com. Studio Mac uses alex@example.com.",
                     .useAnotherAccount
                 )
             ),
@@ -275,7 +274,7 @@ private extension TailnetPageMappingTests {
                 )),
                 summary(
                     "Sign in",
-                    "This device uses sam@example.com on tail9z9z9.ts.net. Studio Mac is on tail1a2b3.ts.net.",
+                    "This device uses sam@example.com. Studio Mac uses another Tailscale network.",
                     .useAnotherAccount
                 )
             )
@@ -290,7 +289,7 @@ private extension TailnetPageMappingTests {
         let signInURL = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
         let signIn = page(
             "Signed out",
-            "Sign in to your tailnet",
+            "Sign In to Tailscale",
             "Sign in once on this device. Vetro then reaches your paired Macs from anywhere.",
             .signIn
         )
@@ -337,8 +336,8 @@ private extension TailnetPageMappingTests {
                 .failed(.controlUnreachable),
                 page(
                     "Offline",
-                    "Remote access stopped",
-                    "Tailscale did not answer. Check the network.",
+                    "Tailscale stopped",
+                    "Tailscale didn’t answer. Check the network.",
                     .retry,
                     tone: .attention
                 )
@@ -347,8 +346,8 @@ private extension TailnetPageMappingTests {
                 .failed(.stateUnreadable),
                 page(
                     "Offline",
-                    "Remote access stopped",
-                    "This device cannot read its Tailscale sign-in. Sign in again.",
+                    "Tailscale stopped",
+                    "This device can’t read its Tailscale sign-in. Sign in again.",
                     .signInAgain,
                     tone: .attention
                 )
@@ -357,7 +356,7 @@ private extension TailnetPageMappingTests {
                 .failed(.library(code: 7)),
                 page(
                     "Offline",
-                    "Remote access stopped",
+                    "Tailscale stopped",
                     "Tailscale stopped on this device. Try again.",
                     .retry,
                     tone: .attention

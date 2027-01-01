@@ -13,6 +13,7 @@ struct WorkspaceLobbyView: View {
     let onOpenHome: (FunctionHit) -> Void
 
     @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.verticalSizeClass) private var height
     @Environment(\.dynamicTypeSize) private var textSize
 
     private var isSearching: Bool {
@@ -27,8 +28,7 @@ struct WorkspaceLobbyView: View {
                 division: FoldGeometryAdapter.activeDivisionRegion(in: proxy),
                 isPad: isPad,
                 isRegular: width == .regular,
-                largeText: textSize.isAccessibilitySize,
-                leftHanded: store.isLeftHanded
+                largeText: textSize.isAccessibilitySize
             )
             Group {
                 if let navigation, !store.pairedHosts.isEmpty {
@@ -56,9 +56,20 @@ struct WorkspaceLobbyView: View {
             .onChange(of: navigation != nil && !store.pairedHosts.isEmpty, initial: true) { store.useSidebar($1) }
         }
         .kitSpeaking(store.isWaitingForPlan ? [PlanWait.text] : [])
+        .kitAnnouncing(tryInTheList)
+        .onChange(of: store.isSceneActive, initial: true) { _, isActive in
+            if isActive { store.searchAgainAfterRefusal() }
+        }
         .task(id: store.macCheckReason) {
             await store.followMacs()
         }
+    }
+
+    private var tryInTheList: LocalizedStringResource? {
+        guard let attempt = store.pendingConnectAttempt, attempt.staysInList else {
+            return nil
+        }
+        return "Connecting to \(attempt.hostName)..."
     }
 
     private func bar(vertical: Bool = false) -> FirstScreenBar {
@@ -73,7 +84,11 @@ struct WorkspaceLobbyView: View {
     private var list: some View {
         Group {
             if store.pairedHosts.isEmpty {
-                page.safeAreaBar(edge: .bottom, spacing: 0) { scanButton }
+                let isWide = isPad && width == .regular && !textSize.isAccessibilitySize
+                FirstMacPage(store: store, isWide: isWide, onScan: onOpenPairing)
+                    .safeAreaBar(edge: .bottom, spacing: 0) {
+                        if !isWide { scanButton }
+                    }
             } else {
                 page.modifier(FirstScreenSearchBar(query: $query))
             }
@@ -92,7 +107,11 @@ struct WorkspaceLobbyView: View {
 
     private var page: some View {
         KitScrollPage {
-            FirstScreenNotices(store: store, showsReconnection: reconnectingInList == nil)
+            FirstScreenNotices(
+                store: store,
+                macsInList: isSearching ? [] : store.orderedMacs(inGroupID: store.selectedGroupID),
+                showsReconnection: reconnectingInList == nil
+            )
             if isSearching {
                 FirstScreenResults(store: store, query: query, onOpen: open, onOpenHome: onOpenHome)
             } else {
@@ -105,10 +124,15 @@ struct WorkspaceLobbyView: View {
     }
 
     private var scanButton: some View {
-        KitPrimaryButton(title: "Scan the Code", systemImage: "qrcode.viewfinder") {
-            onOpenPairing(nil)
+        let layout = height == .compact
+            ? AnyLayout(HStackLayout(spacing: 12))
+            : AnyLayout(VStackLayout(spacing: 6))
+        return layout {
+            FirstMacScanButton(onScan: onOpenPairing)
+            if !textSize.isAccessibilitySize {
+                SampleMacButton(store: store)
+            }
         }
-        .accessibilityIdentifier("lobby.scanButton")
         .frame(maxWidth: KitMetrics.sheetWidth)
         .padding(.horizontal, KitMetrics.rowInset)
         .padding(.vertical, 12)
@@ -118,19 +142,12 @@ struct WorkspaceLobbyView: View {
 
     @ViewBuilder
     private var macs: some View {
-        if store.pairedHosts.isEmpty {
-            FirstMacView()
-        } else {
-            if !store.deviceGroups.isEmpty {
-                DeviceGroupFilter(store: store)
-            }
-            pairedMacsCard
+        if !store.deviceGroups.isEmpty {
+            DeviceGroupFilter(store: store)
         }
+        pairedMacsCard
         if !store.newNearbyMacs.isEmpty {
             NearbyMacsSection(macs: store.newNearbyMacs, onPair: onOpenPairing)
-        }
-        if store.pairedHosts.isEmpty {
-            MacSetupCard()
         }
     }
 
@@ -156,6 +173,8 @@ struct WorkspaceLobbyView: View {
                         onOpenTailnetSignIn: onOpenTailnetSignIn
                     )
                 }
+                DeviceReachCard(store: store, onOpenSignIn: onOpenTailnetSignIn)
+                AlertOfferCard(store: store)
             }
         }
     }
@@ -192,7 +211,7 @@ struct FirstScreenBar: View {
                 .glassEffect(.regular.interactive(), in: .capsule)
                 .frame(maxWidth: vertical ? nil : .infinity, alignment: .trailing)
             } else {
-                Spacer(minLength: 44)
+                Color.clear.frame(maxWidth: vertical ? nil : .infinity, maxHeight: 44)
             }
         }
         .buttonStyle(.plain)

@@ -11,6 +11,10 @@ extension WorkspaceStore {
         lastErrorMessage = message
     }
 
+    func dismissProblem() {
+        lastErrorMessage = nil
+    }
+
     func noteSupportDetail(_ cause: some Any) {
         supportDetail = SupportDetail(text: String(describing: cause), atUnixSeconds: clock())
     }

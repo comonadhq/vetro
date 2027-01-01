@@ -7,11 +7,15 @@ extension DesktopAsk {
     func runsUnasked(on mac: HostSessionController) -> Bool {
         let services = mac.ask.services
         guard services.preferences.approval == .destructive, !services.link.isPending,
-              !services.assistant.showOnly, talk.isTrusted else { return false }
+              !services.assistant.showOnly, talk.isTrusted, !talk.isHeardByPhone else { return false }
         if services.voiceprint.isEnabled, talk.isFromVoice {
             return talk.isSpeakerVerified
         }
         return true
+    }
+
+    func promise(on mac: HostSessionController) -> String {
+        (runsUnasked(on: mac) ? mac.ask.services.preferences.approval : .every).promise
     }
 
     func check(_ hand: DesktopHand) {

@@ -90,6 +90,7 @@ extension DesktopAsk {
     }
 
     func beginSpeaking(_ text: String, using voice: any AnswerSpeech) {
+        guard talk.phone == nil else { return }
         speech = voice
         talk.lastSpeechEndedAt = nil
         talk.suppressedEchoReply = nil
@@ -124,14 +125,18 @@ extension DesktopAsk {
         speech = nil
     }
 
-    func emergencyHalt() {
+    func stopEverything() {
         stopSpeaking()
         endTalk()
         talk.recorder.cancel()
         draft.cancel()
         commands.clear()
         if filing?.stopAfterCurrentFile() != true { cancel(.stopped) }
-        talk.notice = .missed("Stopped by double Escape.")
+    }
+
+    func emergencyHalt() {
+        stopEverything()
+        talk.notice = .ended(.halted)
     }
 
     @discardableResult
@@ -196,7 +201,7 @@ extension DesktopAsk {
         if let end = refusal(for: planFront, on: mac, until: deadline) { return finish(end) }
         guard !replacement.allSatisfy(\.isWhitespace), (try? DesktopPlan.make(replacement)) != nil else { return }
         reopen(at: planFront)
-        words = replacement
+        replaceWords(replacement)
         await find(on: mac, trusted: trusted)
     }
 
@@ -211,6 +216,7 @@ extension DesktopAsk {
             await undoLastAction(on: mac, trusted: trusted)
             return
         }
+        talk.repeatStep()
         await start(words, on: mac)
     }
 }
@@ -302,6 +308,7 @@ extension DesktopAsk {
             phase = .text(control, method)
             return
         case .review, .choose(_, .model), .show(_, .model): break
+        case .menuReview, .bringForward, .focus, .scroll, .site, .window(_, false): guard canChange else { return }
         case .choose where current.browsingControls: break
         default: return
         }
@@ -326,7 +333,9 @@ extension DesktopAsk {
     }
 
     func reopen(at front: FrontApp) {
+        let isFromPhone = talk.isHeardByPhone
         reset()
+        talk.phoneDraft = isFromPhone ? .returning(except: talk.handWords) : .none
         draftFront = front
         talk.drafted = talk.planned
     }

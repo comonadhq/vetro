@@ -39,8 +39,10 @@ struct PairingApprovalRow: View {
         case let .manualCode(prompt):
             row(
                 glyph: KitRowGlyph(systemImage: "checkmark.shield.fill", tint: .blue),
-                title: "Match code \(prompt.code)?",
-                subtitle: "Approve only if your iPhone or iPad shows this code."
+                title: "Does your phone show \(prompt.code)?",
+                subtitle: "Pair it only if both numbers are the same.",
+                refuse: "No",
+                accept: "Yes, Pair It"
             )
         case let .quickTunnel(prompt):
             row(
@@ -51,14 +53,20 @@ struct PairingApprovalRow: View {
         }
     }
 
-    private func row(glyph: KitRowGlyph, title: String, subtitle: String) -> some View {
+    private func row(
+        glyph: KitRowGlyph,
+        title: String,
+        subtitle: String,
+        refuse: String = "Deny",
+        accept: String = "Approve"
+    ) -> some View {
         KitRow(glyph: glyph, title: title, subtitle: subtitle) {
             HStack(spacing: 8) {
-                Button("Deny") {
+                Button(refuse) {
                     controller.resolve(approval, approved: false)
                 }
                 .buttonStyle(.kit())
-                Button("Approve") {
+                Button(accept) {
                     controller.resolve(approval, approved: true)
                 }
                 .buttonStyle(.kit(.consent))

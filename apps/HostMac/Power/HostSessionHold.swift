@@ -72,6 +72,7 @@ struct HostPowerServices {
     let sleepObserver: (any HostSystemSleepObserving)?
     let sleepNoticeLife: Duration
     let statusReading: StatusReading?
+    let powerSource: (any HostPowerSourceObserving)?
 
     init(
         assertionPort: (any PowerAssertionPort)? = nil,
@@ -86,7 +87,8 @@ struct HostPowerServices {
         resourceClock: any Clock<Duration> = ContinuousClock(),
         sleepObserver: (any HostSystemSleepObserving)? = nil,
         sleepNoticeLife: Duration = .seconds(30),
-        statusReading: StatusReading? = nil
+        statusReading: StatusReading? = nil,
+        powerSource: (any HostPowerSourceObserving)? = nil
     ) {
         self.assertionPort = assertionPort
         self.powerControlPort = powerControlPort
@@ -101,6 +103,7 @@ struct HostPowerServices {
         self.sleepObserver = sleepObserver
         self.sleepNoticeLife = sleepNoticeLife
         self.statusReading = statusReading
+        self.powerSource = powerSource
     }
 }
 

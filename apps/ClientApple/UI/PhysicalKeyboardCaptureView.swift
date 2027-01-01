@@ -242,7 +242,9 @@ extension WorkspaceStore {
             let usage = UInt16(truncatingIfNeeded: key.keyCode.rawValue)
             let modifiers = PhysicalKeyboardResponderView.mapModifiers(key.modifierFlags)
             if isDown {
-                enqueuePhysicalKeyDown(hidUsageCode: usage, modifiers: modifiers)
+                if !typeInSample(key.characters, modifiers: modifiers) {
+                    enqueuePhysicalKeyDown(hidUsageCode: usage, modifiers: modifiers)
+                }
             } else {
                 enqueuePhysicalKeyUp(hidUsageCode: usage, modifiers: modifiers)
             }

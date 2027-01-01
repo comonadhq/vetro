@@ -6,11 +6,16 @@ final class SilentRelay: @unchecked Sendable {
     private var macSide: LoopbackUDPSocket?
     private var phonePort: UInt16?
     private var isSilent = false
+    private let admitsOnePhone: Bool
+
+    init(admitsOnePhone: Bool = false) {
+        self.admitsOnePhone = admitsOnePhone
+    }
 
     func start(to macPort: UInt16) throws -> UInt16 {
         try queue.sync {
             let toPhone = try LoopbackUDPSocket(queue: queue) { [weak self] data, phonePort in
-                guard let self, !isSilent else {
+                guard let self, !isSilent, !admitsOnePhone || [nil, phonePort].contains(self.phonePort) else {
                     return
                 }
                 self.phonePort = phonePort

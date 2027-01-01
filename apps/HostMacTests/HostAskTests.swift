@@ -190,12 +190,9 @@ extension HostAskTests {
         let host = makeRemoteSetupHost(hostTailnet: nil)
         host.turnAsk(true)
         #expect(!host.ask.services.assistant.readsButtons)
-        let labels = ["Command Model", "Show Only", "Download", "Read Button Labels", "Hugging Face"]
-        let text = try visibleText(
-            of: VStack { AskSection(controller: host) }.padding(16),
-            size: CGSize(width: 630, height: 580),
-            expecting: labels
-        )
+        let labels = ["Exact names only", "Only Point, Never Press", "Download", "Read Button Labels", "Hugging Face"]
+        let view = VStack { AskUnderstandingPage(mac: host, options: host.ask.services.preferences) }.padding(16)
+        let text = try visibleText(of: view, size: CGSize(width: 630, height: 760), expecting: labels)
         for label in labels { #expect(text.contains(label)) }
     }
 

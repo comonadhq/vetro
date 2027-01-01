@@ -7,443 +7,329 @@ VARIABLES
     persistedEnabled,
     lockEnabled,
     locked,
-    blanked,
+    covered,
     scene,
     gen,
+    timed,
+    overdue,
     authKind,
     authGen,
-    consumedPromptDeactivation,
+    authIsAutomatic,
     pendingKind,
     pendingGen,
+    automaticPrompts,
+    interruptions,
+    asking,
+    settling,
     biometryAvailable,
     coldLaunchUnlocked,
     disabledWithoutFreshBiometry,
-    unlockedWithStaleAuth,
-    secondDeactivationUnfenced,
-    promptOpen,
-    promptDeactivated
+    unlockedWithStaleAuth
 
-lockVars == <<
-    persistedEnabled,
-    lockEnabled,
-    locked,
-    blanked,
-    scene,
-    gen,
-    authKind,
-    authGen,
-    consumedPromptDeactivation,
-    pendingKind,
-    pendingGen,
-    biometryAvailable,
-    coldLaunchUnlocked,
-    disabledWithoutFreshBiometry,
-    unlockedWithStaleAuth,
-    secondDeactivationUnfenced
->>
+lockVars == <<persistedEnabled, lockEnabled, locked, gen>>
+authVars == <<authKind, authGen, authIsAutomatic, pendingKind, pendingGen>>
+promptVars == <<automaticPrompts, interruptions>>
+coverVars == <<covered, asking, settling, timed, overdue>>
+seenVars == <<coldLaunchUnlocked, disabledWithoutFreshBiometry, unlockedWithStaleAuth>>
 
-promptVars == <<promptOpen, promptDeactivated>>
-
-vars == <<lockVars, promptVars>>
+vars == <<lockVars, authVars, promptVars, coverVars, seenVars, scene, biometryAvailable>>
 
 Init ==
     /\ persistedEnabled \in BOOLEAN
     /\ lockEnabled = persistedEnabled
     /\ locked = persistedEnabled
-    /\ blanked = persistedEnabled
+    /\ covered = FALSE
     /\ scene = "active"
     /\ gen = 0
+    /\ timed = FALSE
+    /\ overdue = FALSE
     /\ authKind = "none"
     /\ authGen = 0
-    /\ consumedPromptDeactivation = FALSE
+    /\ authIsAutomatic = FALSE
     /\ pendingKind = "none"
     /\ pendingGen = 0
+    /\ automaticPrompts = 0
+    /\ interruptions = 0
+    /\ asking = "nothing"
+    /\ settling = FALSE
     /\ biometryAvailable \in BOOLEAN
     /\ coldLaunchUnlocked = FALSE
     /\ disabledWithoutFreshBiometry = FALSE
     /\ unlockedWithStaleAuth = FALSE
-    /\ secondDeactivationUnfenced = FALSE
-    /\ promptOpen = FALSE
-    /\ promptDeactivated = FALSE
+
+StartAgain(enabled, firstScene) ==
+    /\ lockEnabled' = enabled
+    /\ locked' = enabled
+    /\ covered' = (firstScene # "active")
+    /\ scene' = firstScene
+    /\ gen' = 0
+    /\ timed' = FALSE
+    /\ overdue' = FALSE
+    /\ authKind' = "none"
+    /\ authGen' = 0
+    /\ authIsAutomatic' = FALSE
+    /\ pendingKind' = "none"
+    /\ pendingGen' = 0
+    /\ automaticPrompts' = 0
+    /\ interruptions' = 0
+    /\ asking' = "nothing"
+    /\ settling' = FALSE
+    /\ UNCHANGED <<persistedEnabled, biometryAvailable, disabledWithoutFreshBiometry, unlockedWithStaleAuth>>
 
 ColdLaunch ==
-    /\ lockEnabled' = persistedEnabled
-    /\ locked' = persistedEnabled
-    /\ blanked' = persistedEnabled
-    /\ scene' = "active"
-    /\ gen' = 0
-    /\ authKind' = "none"
-    /\ authGen' = 0
-    /\ consumedPromptDeactivation' = FALSE
-    /\ pendingKind' = "none"
-    /\ pendingGen' = 0
-    /\ coldLaunchUnlocked' = (coldLaunchUnlocked \/ (persistedEnabled /\ (~locked' \/ ~blanked')))
-    /\ UNCHANGED <<
-        persistedEnabled, biometryAvailable, disabledWithoutFreshBiometry,
-        unlockedWithStaleAuth, secondDeactivationUnfenced
-       >>
+    /\ StartAgain(persistedEnabled, "active")
+    /\ coldLaunchUnlocked' = (coldLaunchUnlocked \/ (persistedEnabled /\ ~locked'))
 
 ColdLaunchWithClosedKeychain ==
-    /\ lockEnabled' = TRUE
-    /\ locked' = TRUE
-    /\ blanked' = TRUE
-    /\ scene' = "inactive"
-    /\ gen' = 0
-    /\ authKind' = "none"
-    /\ authGen' = 0
-    /\ consumedPromptDeactivation' = FALSE
-    /\ pendingKind' = "none"
-    /\ pendingGen' = 0
-    /\ UNCHANGED <<
-        persistedEnabled, biometryAvailable, coldLaunchUnlocked, disabledWithoutFreshBiometry,
-        unlockedWithStaleAuth, secondDeactivationUnfenced
-       >>
+    /\ StartAgain(TRUE, "inactive")
+    /\ UNCHANGED coldLaunchUnlocked
 
 ToggleBiometryAvailability ==
     /\ authKind = "none"
     /\ biometryAvailable' = ~biometryAvailable
-    /\ UNCHANGED <<
-        persistedEnabled, lockEnabled, locked, blanked, scene, gen,
-        authKind, authGen, consumedPromptDeactivation, pendingKind, pendingGen,
-        coldLaunchUnlocked, disabledWithoutFreshBiometry, unlockedWithStaleAuth,
-        secondDeactivationUnfenced
-       >>
+    /\ UNCHANGED <<lockVars, authVars, promptVars, coverVars, seenVars, scene>>
 
-EnableLock ==
-    /\ ~locked
-    /\ scene = "active"
-    /\ authKind = "none"
+CanStartCheck == scene = "active" /\ authKind = "none" /\ asking = "nothing"
+
+BeginEnable ==
+    /\ CanStartCheck
     /\ ~lockEnabled
     /\ biometryAvailable
-    /\ lockEnabled' = TRUE
-    /\ persistedEnabled' = TRUE
-    /\ UNCHANGED <<
-        locked, blanked, scene, gen, authKind, authGen, consumedPromptDeactivation,
-        pendingKind, pendingGen, biometryAvailable, coldLaunchUnlocked,
-        disabledWithoutFreshBiometry, unlockedWithStaleAuth, secondDeactivationUnfenced
-       >>
+    /\ authKind' = "enable"
+    /\ authGen' = gen
+    /\ authIsAutomatic' = FALSE
+    /\ UNCHANGED <<lockVars, pendingKind, pendingGen, promptVars, coverVars, seenVars, scene, biometryAvailable>>
 
 BeginUnlock ==
+    /\ CanStartCheck
     /\ lockEnabled
     /\ locked
-    /\ authKind = "none"
-    /\ scene = "active"
     /\ authKind' = "unlock"
     /\ authGen' = gen
-    /\ consumedPromptDeactivation' = FALSE
-    /\ UNCHANGED <<
-        persistedEnabled, lockEnabled, locked, blanked, scene, gen,
-        pendingKind, pendingGen, biometryAvailable, coldLaunchUnlocked,
-        disabledWithoutFreshBiometry, unlockedWithStaleAuth, secondDeactivationUnfenced
-       >>
+    /\ authIsAutomatic' = FALSE
+    /\ UNCHANGED <<lockVars, pendingKind, pendingGen, promptVars, coverVars, seenVars, scene, biometryAvailable>>
 
-BeginDisableLock ==
+BeginAutomaticUnlock ==
+    /\ CanStartCheck
+    /\ lockEnabled
+    /\ locked
+    /\ automaticPrompts <= interruptions
+    /\ automaticPrompts < 2
+    /\ automaticPrompts' = automaticPrompts + 1
+    /\ authKind' = "unlock"
+    /\ authGen' = gen
+    /\ authIsAutomatic' = TRUE
+    /\ UNCHANGED <<lockVars, pendingKind, pendingGen, interruptions, coverVars, seenVars, scene, biometryAvailable>>
+
+BeginDisable ==
+    /\ CanStartCheck
     /\ lockEnabled
     /\ ~locked
-    /\ authKind = "none"
-    /\ scene = "active"
     /\ biometryAvailable
     /\ authKind' = "disable"
     /\ authGen' = gen
-    /\ consumedPromptDeactivation' = FALSE
-    /\ UNCHANGED <<
-        persistedEnabled, lockEnabled, locked, blanked, scene, gen,
-        pendingKind, pendingGen, biometryAvailable, coldLaunchUnlocked,
-        disabledWithoutFreshBiometry, unlockedWithStaleAuth, secondDeactivationUnfenced
-       >>
+    /\ authIsAutomatic' = FALSE
+    /\ UNCHANGED <<lockVars, pendingKind, pendingGen, promptVars, coverVars, seenVars, scene, biometryAvailable>>
+
+BeginMacCheck ==
+    /\ CanStartCheck
+    /\ ~locked
+    /\ asking' = "macCheck"
+    /\ UNCHANGED <<lockVars, authVars, promptVars, covered, settling, timed, overdue, seenVars, scene, biometryAvailable>>
+
+BeginOwnQuestion ==
+    /\ CanStartCheck
+    /\ ~locked
+    /\ asking' = "ownQuestion"
+    /\ UNCHANGED <<lockVars, authVars, promptVars, covered, settling, timed, overdue, seenVars, scene, biometryAvailable>>
+
+OpenPasswordField ==
+    /\ CanStartCheck
+    /\ ~locked
+    /\ asking' = "passwordField"
+    /\ UNCHANGED <<lockVars, authVars, promptVars, covered, settling, timed, overdue, seenVars, scene, biometryAvailable>>
+
+ClosePasswordField ==
+    /\ asking = "passwordField"
+    /\ asking' = "nothing"
+    /\ settling' = (settling \/ (scene = "inactive" /\ ~covered))
+    /\ UNCHANGED <<lockVars, authVars, promptVars, covered, timed, overdue, seenVars, scene, biometryAvailable>>
+
+EndMacCheck(isApproved) ==
+    /\ asking = "macCheck"
+    /\ asking' = "nothing"
+    /\ settling' = (isApproved /\ scene = "inactive")
+    /\ covered' = (covered \/ (scene # "active" /\ ~isApproved))
+    /\ timed' = (scene = "inactive")
+    /\ UNCHANGED <<lockVars, authVars, promptVars, overdue, seenVars, scene, biometryAvailable>>
+
+EndOwnQuestion ==
+    /\ asking = "ownQuestion"
+    /\ asking' = "nothing"
+    /\ settling' = (scene = "inactive" /\ ~covered)
+    /\ timed' = (scene = "inactive")
+    /\ UNCHANGED <<lockVars, authVars, promptVars, covered, overdue, seenVars, scene, biometryAvailable>>
+
+SettledCover ==
+    /\ settling
+    /\ scene = "inactive"
+    /\ settling' = FALSE
+    /\ covered' = TRUE
+    /\ UNCHANGED <<lockVars, authVars, promptVars, asking, timed, overdue, seenVars, scene, biometryAvailable>>
+
+QuestionIsOpen ==
+    /\ ~locked
+    /\ \/ asking \in {"macCheck", "ownQuestion"}
+       \/ (authKind \in {"enable", "disable"} /\ authGen = gen)
+
+StaysSharp == QuestionIsOpen \/ (~locked /\ asking = "passwordField")
 
 SceneWillDeactivate ==
-    /\ scene # "background"
-    /\ IF ~lockEnabled THEN
-        /\ scene' = "inactive"
-        /\ UNCHANGED <<
-            persistedEnabled, lockEnabled, locked, blanked, gen,
-            authKind, authGen, consumedPromptDeactivation, pendingKind, pendingGen,
-            biometryAvailable, coldLaunchUnlocked, disabledWithoutFreshBiometry,
-            unlockedWithStaleAuth, secondDeactivationUnfenced
-           >>
-       ELSE IF scene = "active" /\ authKind # "none" /\ ~consumedPromptDeactivation THEN
-        /\ scene' = "inactive"
-        /\ locked' = TRUE
-        /\ blanked' = TRUE
-        /\ consumedPromptDeactivation' = TRUE
-        /\ secondDeactivationUnfenced' = (secondDeactivationUnfenced \/ consumedPromptDeactivation)
-        /\ UNCHANGED <<
-            persistedEnabled, lockEnabled, gen, authKind, authGen,
-            pendingKind, pendingGen, biometryAvailable, coldLaunchUnlocked,
-            disabledWithoutFreshBiometry, unlockedWithStaleAuth
-           >>
-       ELSE IF scene = "active" THEN
-        /\ gen < MaxGen
-        /\ scene' = "inactive"
-        /\ locked' = TRUE
-        /\ blanked' = TRUE
-        /\ gen' = gen + 1
-        /\ pendingKind' = "none"
-        /\ pendingGen' = 0
-        /\ UNCHANGED <<
-            persistedEnabled, lockEnabled, authKind, authGen, consumedPromptDeactivation,
-            biometryAvailable, coldLaunchUnlocked, disabledWithoutFreshBiometry,
-            unlockedWithStaleAuth, secondDeactivationUnfenced
-           >>
-       ELSE
-        /\ scene' = "inactive"
-        /\ locked' = TRUE
-        /\ blanked' = TRUE
-        /\ UNCHANGED <<
-            persistedEnabled, lockEnabled, gen, authKind, authGen, consumedPromptDeactivation,
-            pendingKind, pendingGen, biometryAvailable, coldLaunchUnlocked,
-            disabledWithoutFreshBiometry, unlockedWithStaleAuth, secondDeactivationUnfenced
-           >>
+    /\ scene = "active"
+    /\ scene' = "inactive"
+    /\ covered' = ~StaysSharp
+    /\ timed' = ~QuestionIsOpen
+    /\ overdue' = FALSE
+    /\ UNCHANGED <<lockVars, authVars, promptVars, asking, settling, seenVars, biometryAvailable>>
+
+TimePassesWhileInactive ==
+    /\ scene = "inactive"
+    /\ timed
+    /\ overdue' = TRUE
+    /\ covered' = (covered \/ settling)
+    /\ settling' = FALSE
+    /\ pendingKind' = IF pendingKind = "unlock" THEN pendingKind ELSE "none"
+    /\ pendingGen' = IF pendingKind = "unlock" THEN pendingGen ELSE 0
+    /\ UNCHANGED <<lockVars, authKind, authGen, authIsAutomatic, promptVars, asking, timed, seenVars, scene, biometryAvailable>>
+
+SettingMatchExpires ==
+    /\ pendingKind \in {"enable", "disable"}
+    /\ pendingKind' = "none"
+    /\ pendingGen' = 0
+    /\ UNCHANGED <<lockVars, authKind, authGen, authIsAutomatic, promptVars, coverVars, seenVars, scene, biometryAvailable>>
 
 SceneDidEnterBackground ==
-    /\ IF ~lockEnabled THEN
-        /\ scene' = "background"
-        /\ UNCHANGED <<
-            persistedEnabled, lockEnabled, locked, blanked, gen,
-            authKind, authGen, consumedPromptDeactivation, pendingKind, pendingGen,
-            biometryAvailable, coldLaunchUnlocked, disabledWithoutFreshBiometry,
-            unlockedWithStaleAuth, secondDeactivationUnfenced
-           >>
-       ELSE
-        /\ gen < MaxGen
-        /\ scene' = "background"
-        /\ locked' = TRUE
-        /\ blanked' = TRUE
-        /\ gen' = gen + 1
-        /\ pendingKind' = "none"
-        /\ pendingGen' = 0
-        /\ UNCHANGED <<
-            persistedEnabled, lockEnabled, authKind, authGen, consumedPromptDeactivation,
-            biometryAvailable, coldLaunchUnlocked, disabledWithoutFreshBiometry,
-            unlockedWithStaleAuth, secondDeactivationUnfenced
-           >>
+    /\ scene # "background"
+    /\ gen < MaxGen
+    /\ scene' = "background"
+    /\ covered' = TRUE
+    /\ timed' = FALSE
+    /\ overdue' = FALSE
+    /\ settling' = FALSE
+    /\ asking' = IF asking = "ownQuestion" THEN asking ELSE "nothing"
+    /\ locked' = lockEnabled
+    /\ gen' = gen + 1
+    /\ pendingKind' = "none"
+    /\ pendingGen' = 0
+    /\ automaticPrompts' = 0
+    /\ interruptions' = 0
+    /\ UNCHANGED <<persistedEnabled, lockEnabled, authKind, authGen, authIsAutomatic, seenVars, biometryAvailable>>
+
+ForgetAway ==
+    /\ covered' = FALSE
+    /\ timed' = FALSE
+    /\ overdue' = FALSE
+    /\ settling' = FALSE
+    /\ pendingKind' = "none"
+    /\ pendingGen' = 0
 
 SceneDidBecomeActive ==
     /\ scene # "active"
     /\ scene' = "active"
-    /\ IF ~lockEnabled \/ ~persistedEnabled THEN
+    /\ ForgetAway
+    /\ UNCHANGED <<authKind, authGen, authIsAutomatic, biometryAvailable, coldLaunchUnlocked>>
+    /\ asking' = IF asking = "passwordField" /\ overdue THEN "nothing" ELSE asking
+    /\ IF locked /\ ~persistedEnabled THEN
         /\ lockEnabled' = FALSE
         /\ locked' = FALSE
-        /\ blanked' = FALSE
-        /\ pendingKind' = "none"
-        /\ pendingGen' = 0
-        /\ UNCHANGED <<
-            persistedEnabled, gen, authKind, authGen, consumedPromptDeactivation,
-            biometryAvailable, coldLaunchUnlocked, disabledWithoutFreshBiometry,
-            unlockedWithStaleAuth, secondDeactivationUnfenced
-           >>
-       ELSE IF pendingKind = "unlock" /\ pendingGen = gen THEN
+        /\ UNCHANGED <<persistedEnabled, gen, promptVars, disabledWithoutFreshBiometry, unlockedWithStaleAuth>>
+       ELSE IF pendingKind = "unlock" /\ ~overdue THEN
         /\ locked' = FALSE
-        /\ blanked' = FALSE
-        /\ pendingKind' = "none"
-        /\ pendingGen' = 0
-        /\ unlockedWithStaleAuth' = (
-            unlockedWithStaleAuth \/ ~(pendingKind = "unlock" /\ pendingGen = gen)
-           )
-        /\ UNCHANGED <<
-            persistedEnabled, lockEnabled, gen, authKind, authGen, consumedPromptDeactivation,
-            biometryAvailable, coldLaunchUnlocked, disabledWithoutFreshBiometry,
-            secondDeactivationUnfenced
-           >>
-       ELSE IF pendingKind = "disable" /\ pendingGen = gen THEN
-        /\ lockEnabled' = FALSE
+        /\ unlockedWithStaleAuth' = (unlockedWithStaleAuth \/ pendingGen # gen)
+        /\ UNCHANGED <<persistedEnabled, lockEnabled, gen, promptVars, disabledWithoutFreshBiometry>>
+       ELSE IF pendingKind = "disable" THEN
         /\ persistedEnabled' = FALSE
+        /\ lockEnabled' = FALSE
         /\ locked' = FALSE
-        /\ blanked' = FALSE
-        /\ pendingKind' = "none"
-        /\ pendingGen' = 0
-        /\ disabledWithoutFreshBiometry' = (
-            disabledWithoutFreshBiometry \/ ~(pendingKind = "disable" /\ pendingGen = gen)
-           )
-        /\ UNCHANGED <<
-            gen, authKind, authGen, consumedPromptDeactivation, biometryAvailable,
-            coldLaunchUnlocked, unlockedWithStaleAuth, secondDeactivationUnfenced
-           >>
-       ELSE
-        /\ UNCHANGED <<
-            persistedEnabled, lockEnabled, locked, blanked, gen, authKind, authGen,
-            consumedPromptDeactivation, pendingKind, pendingGen, biometryAvailable,
-            coldLaunchUnlocked, disabledWithoutFreshBiometry, unlockedWithStaleAuth,
-            secondDeactivationUnfenced
-           >>
-
-FinishUnlockSuccess ==
-    /\ authKind = "unlock"
-    /\ authKind' = "none"
-    /\ authGen' = 0
-    /\ consumedPromptDeactivation' = FALSE
-    /\ LET staleUnlock == ~lockEnabled \/ authGen # gen \/ scene = "background"
-       IN IF staleUnlock THEN
-           /\ locked' = lockEnabled
-           /\ blanked' = lockEnabled
-           /\ UNCHANGED <<
-               persistedEnabled, lockEnabled, scene, gen, pendingKind, pendingGen,
-               biometryAvailable, coldLaunchUnlocked, disabledWithoutFreshBiometry,
-               unlockedWithStaleAuth, secondDeactivationUnfenced
-              >>
-          ELSE IF scene = "active" THEN
-           /\ locked' = FALSE
-           /\ blanked' = FALSE
-           /\ pendingKind' = "none"
-           /\ pendingGen' = 0
-           /\ unlockedWithStaleAuth' = (unlockedWithStaleAuth \/ authGen # gen \/ scene = "background")
-           /\ UNCHANGED <<
-               persistedEnabled, lockEnabled, scene, gen, biometryAvailable,
-               coldLaunchUnlocked, disabledWithoutFreshBiometry, secondDeactivationUnfenced
-              >>
-          ELSE
-           /\ pendingKind' = "unlock"
-           /\ pendingGen' = authGen
-           /\ locked' = TRUE
-           /\ blanked' = TRUE
-           /\ UNCHANGED <<
-               persistedEnabled, lockEnabled, scene, gen, biometryAvailable,
-               coldLaunchUnlocked, disabledWithoutFreshBiometry, unlockedWithStaleAuth,
-               secondDeactivationUnfenced
-              >>
-
-FinishUnlockFail ==
-    /\ authKind = "unlock"
-    /\ authKind' = "none"
-    /\ authGen' = 0
-    /\ consumedPromptDeactivation' = FALSE
-    /\ locked' = lockEnabled
-    /\ blanked' = lockEnabled
-    /\ UNCHANGED <<
-        persistedEnabled, lockEnabled, scene, gen, pendingKind, pendingGen,
-        biometryAvailable, coldLaunchUnlocked, disabledWithoutFreshBiometry,
-        unlockedWithStaleAuth, secondDeactivationUnfenced
-       >>
-
-FinishDisableSuccess ==
-    /\ authKind = "disable"
-    /\ authKind' = "none"
-    /\ authGen' = 0
-    /\ consumedPromptDeactivation' = FALSE
-    /\ LET staleDisable == ~lockEnabled \/ authGen # gen \/ scene = "background"
-       IN IF staleDisable THEN
-           /\ locked' = lockEnabled
-           /\ blanked' = lockEnabled
-           /\ UNCHANGED <<
-               persistedEnabled, lockEnabled, scene, gen, pendingKind, pendingGen,
-               biometryAvailable, coldLaunchUnlocked, disabledWithoutFreshBiometry,
-               unlockedWithStaleAuth, secondDeactivationUnfenced
-              >>
-          ELSE IF scene = "active" THEN
-           /\ lockEnabled' = FALSE
-           /\ persistedEnabled' = FALSE
-           /\ locked' = FALSE
-           /\ blanked' = FALSE
-           /\ pendingKind' = "none"
-           /\ pendingGen' = 0
-           /\ disabledWithoutFreshBiometry' = (
-               disabledWithoutFreshBiometry \/ authKind # "disable"
-              )
-           /\ unlockedWithStaleAuth' = (unlockedWithStaleAuth \/ authGen # gen \/ scene = "background")
-           /\ UNCHANGED <<
-               scene, gen, biometryAvailable, coldLaunchUnlocked, secondDeactivationUnfenced
-              >>
-          ELSE
-           /\ pendingKind' = "disable"
-           /\ pendingGen' = authGen
-           /\ locked' = TRUE
-           /\ blanked' = TRUE
-           /\ UNCHANGED <<
-               persistedEnabled, lockEnabled, scene, gen, biometryAvailable,
-               coldLaunchUnlocked, disabledWithoutFreshBiometry, unlockedWithStaleAuth,
-               secondDeactivationUnfenced
-              >>
-
-FinishDisableFail ==
-    /\ authKind = "disable"
-    /\ authKind' = "none"
-    /\ authGen' = 0
-    /\ consumedPromptDeactivation' = FALSE
-    /\ lockEnabled' = lockEnabled
-    /\ persistedEnabled' = persistedEnabled
-    /\ disabledWithoutFreshBiometry' = (disabledWithoutFreshBiometry \/ (lockEnabled /\ (~lockEnabled' \/ ~persistedEnabled')))
-    /\ IF scene # "active" /\ lockEnabled THEN
-        /\ locked' = TRUE
-        /\ blanked' = TRUE
-       ELSE
-        /\ UNCHANGED <<locked, blanked>>
-    /\ UNCHANGED <<
-        scene, gen, pendingKind, pendingGen, biometryAvailable,
-        coldLaunchUnlocked, unlockedWithStaleAuth, secondDeactivationUnfenced
-       >>
-
-BeginMacUnlockPrompt ==
-    /\ lockEnabled
-    /\ ~locked
-    /\ scene = "active"
-    /\ authKind = "none"
-    /\ ~promptOpen
-    /\ promptOpen' = TRUE
-    /\ promptDeactivated' = FALSE
-    /\ UNCHANGED lockVars
-
-PromptDeactivatesScene ==
-    /\ promptOpen
-    /\ ~promptDeactivated
-    /\ lockEnabled
-    /\ ~locked
-    /\ scene = "active"
-    /\ scene' = "inactive"
-    /\ promptDeactivated' = TRUE
-    /\ UNCHANGED <<
-        persistedEnabled, lockEnabled, locked, blanked, gen, authKind, authGen,
-        consumedPromptDeactivation, pendingKind, pendingGen, biometryAvailable,
-        coldLaunchUnlocked, disabledWithoutFreshBiometry, unlockedWithStaleAuth,
-        secondDeactivationUnfenced, promptOpen
-       >>
-
-EndMacUnlockPrompt(ownerApproved) ==
-    /\ promptOpen
-    /\ promptOpen' = FALSE
-    /\ promptDeactivated' = FALSE
-    /\ IF scene = "active" \/ ~lockEnabled THEN
-        /\ UNCHANGED lockVars
-       ELSE
+        /\ disabledWithoutFreshBiometry' = (disabledWithoutFreshBiometry \/ pendingGen # gen)
+        /\ UNCHANGED <<gen, promptVars, unlockedWithStaleAuth>>
+       ELSE IF pendingKind = "enable" THEN
+        /\ persistedEnabled' = TRUE
+        /\ lockEnabled' = TRUE
+        /\ UNCHANGED <<locked, gen, promptVars, disabledWithoutFreshBiometry, unlockedWithStaleAuth>>
+       ELSE IF lockEnabled /\ ~locked /\ overdue THEN
         /\ gen < MaxGen
         /\ locked' = TRUE
-        /\ blanked' = TRUE
         /\ gen' = gen + 1
-        /\ pendingKind' = IF ownerApproved THEN "unlock" ELSE "none"
-        /\ pendingGen' = IF ownerApproved THEN gen + 1 ELSE 0
-        /\ UNCHANGED <<
-            persistedEnabled, lockEnabled, scene, authKind, authGen,
-            consumedPromptDeactivation, biometryAvailable, coldLaunchUnlocked,
-            disabledWithoutFreshBiometry, unlockedWithStaleAuth, secondDeactivationUnfenced
-           >>
+        /\ automaticPrompts' = 0
+        /\ interruptions' = 0
+        /\ UNCHANGED <<persistedEnabled, lockEnabled, disabledWithoutFreshBiometry, unlockedWithStaleAuth>>
+       ELSE
+        UNCHANGED <<lockVars, promptVars, disabledWithoutFreshBiometry, unlockedWithStaleAuth>>
 
-LockSceneEndsPrompt ==
-    /\ \/ ColdLaunch
-       \/ ColdLaunchWithClosedKeychain
-       \/ SceneDidEnterBackground
-       \/ /\ SceneWillDeactivate
-          /\ ~(promptOpen /\ ~locked /\ (scene = "inactive" \/ ~promptDeactivated))
-    /\ promptOpen' = FALSE
-    /\ promptDeactivated' = FALSE
+EndAuth ==
+    /\ authKind' = "none"
+    /\ authGen' = 0
+    /\ authIsAutomatic' = FALSE
 
-LockStepKeepsPrompt ==
-    /\ \/ ToggleBiometryAvailability
-       \/ EnableLock
-       \/ BeginUnlock
-       \/ BeginDisableLock
-       \/ SceneDidBecomeActive
-       \/ FinishUnlockSuccess
-       \/ FinishUnlockFail
-       \/ FinishDisableSuccess
-       \/ FinishDisableFail
-    /\ UNCHANGED promptVars
+FinishWithMatch ==
+    /\ authKind # "none"
+    /\ EndAuth
+    /\ UNCHANGED <<promptVars, covered, asking, scene, biometryAvailable, coldLaunchUnlocked>>
+    /\ IF authGen # gen \/ scene = "background" THEN
+        UNCHANGED <<lockVars, pendingKind, pendingGen, settling, timed, overdue, disabledWithoutFreshBiometry, unlockedWithStaleAuth>>
+       ELSE IF scene = "inactive" THEN
+        /\ pendingKind' = authKind
+        /\ pendingGen' = authGen
+        /\ settling' = (settling \/ ~covered)
+        /\ timed' = TRUE
+        /\ overdue' = FALSE
+        /\ UNCHANGED <<lockVars, disabledWithoutFreshBiometry, unlockedWithStaleAuth>>
+       ELSE
+        /\ UNCHANGED <<settling, timed, overdue>>
+        /\ UNCHANGED <<pendingKind, pendingGen, gen, disabledWithoutFreshBiometry, unlockedWithStaleAuth>>
+        /\ CASE authKind = "unlock" -> locked' = FALSE /\ UNCHANGED <<persistedEnabled, lockEnabled>>
+             [] authKind = "disable" -> locked' = FALSE /\ persistedEnabled' = FALSE /\ lockEnabled' = FALSE
+             [] authKind = "enable" -> persistedEnabled' = TRUE /\ lockEnabled' = TRUE /\ UNCHANGED locked
+
+FinishWithNoMatch ==
+    /\ authKind # "none"
+    /\ EndAuth
+    /\ covered' = (covered \/ (scene # "active" /\ authKind # "unlock"))
+    /\ timed' = (scene = "inactive")
+    /\ UNCHANGED <<lockVars, pendingKind, pendingGen, promptVars, asking, settling, overdue, seenVars, scene, biometryAvailable>>
+
+FinishInterrupted ==
+    /\ authKind # "none"
+    /\ EndAuth
+    /\ covered' = (covered \/ (scene # "active" /\ authKind # "unlock"))
+    /\ interruptions' = IF authIsAutomatic /\ authGen = gen THEN interruptions + 1 ELSE interruptions
+    /\ timed' = (scene = "inactive")
+    /\ UNCHANGED <<lockVars, pendingKind, pendingGen, automaticPrompts, asking, settling, overdue, seenVars, scene, biometryAvailable>>
 
 Next ==
-    \/ LockSceneEndsPrompt
-    \/ LockStepKeepsPrompt
-    \/ BeginMacUnlockPrompt
-    \/ PromptDeactivatesScene
-    \/ \E ownerApproved \in BOOLEAN : EndMacUnlockPrompt(ownerApproved)
+    \/ ColdLaunch
+    \/ ColdLaunchWithClosedKeychain
+    \/ ToggleBiometryAvailability
+    \/ BeginEnable
+    \/ BeginUnlock
+    \/ BeginAutomaticUnlock
+    \/ BeginDisable
+    \/ BeginMacCheck
+    \/ BeginOwnQuestion
+    \/ OpenPasswordField
+    \/ ClosePasswordField
+    \/ \E isApproved \in BOOLEAN : EndMacCheck(isApproved)
+    \/ EndOwnQuestion
+    \/ SettledCover
+    \/ SceneWillDeactivate
+    \/ TimePassesWhileInactive
+    \/ SettingMatchExpires
+    \/ SceneDidEnterBackground
+    \/ SceneDidBecomeActive
+    \/ FinishWithMatch
+    \/ FinishWithNoMatch
+    \/ FinishInterrupted
     \/ UNCHANGED vars
 
 Spec == Init /\ [][Next]_vars
@@ -452,21 +338,24 @@ TypeOK ==
     /\ persistedEnabled \in BOOLEAN
     /\ lockEnabled \in BOOLEAN
     /\ locked \in BOOLEAN
-    /\ blanked \in BOOLEAN
+    /\ covered \in BOOLEAN
     /\ scene \in {"active", "inactive", "background"}
     /\ gen \in 0..MaxGen
-    /\ authKind \in {"none", "unlock", "disable"}
+    /\ timed \in BOOLEAN
+    /\ overdue \in BOOLEAN
+    /\ authKind \in {"none", "unlock", "enable", "disable"}
     /\ authGen \in 0..MaxGen
-    /\ consumedPromptDeactivation \in BOOLEAN
-    /\ pendingKind \in {"none", "unlock", "disable"}
+    /\ authIsAutomatic \in BOOLEAN
+    /\ pendingKind \in {"none", "unlock", "enable", "disable"}
     /\ pendingGen \in 0..MaxGen
+    /\ automaticPrompts \in 0..2
+    /\ interruptions \in 0..2
+    /\ asking \in {"nothing", "macCheck", "ownQuestion", "passwordField"}
+    /\ settling \in BOOLEAN
     /\ biometryAvailable \in BOOLEAN
     /\ coldLaunchUnlocked \in BOOLEAN
     /\ disabledWithoutFreshBiometry \in BOOLEAN
     /\ unlockedWithStaleAuth \in BOOLEAN
-    /\ secondDeactivationUnfenced \in BOOLEAN
-    /\ promptOpen \in BOOLEAN
-    /\ promptDeactivated \in BOOLEAN
 
 ColdLaunchStartsLocked == ~coldLaunchUnlocked
 
@@ -474,20 +363,31 @@ NoDisableWithoutFreshBiometry == ~disabledWithoutFreshBiometry
 
 NoStaleAuthAfterBackground == ~unlockedWithStaleAuth
 
-SecondDeactivationInvalidatesAuth == ~secondDeactivationUnfenced
+AwayIsCoveredUnlessAPromptIsOpen ==
+    /\ scene = "background" => covered
+    /\ scene = "inactive" => (covered \/ StaysSharp \/ settling)
 
-LockAndBlankConsistent ==
-    /\ locked = blanked
-    /\ (locked => lockEnabled)
+BackgroundIsLocked == (lockEnabled /\ scene = "background") => locked
 
-InactiveIsLockedUnlessAPromptIsOpen ==
-    (lockEnabled /\ scene # "active" /\ ~promptOpen) => (locked /\ blanked)
+AtMostOneAutomaticPromptForEachLock ==
+    automaticPrompts <= interruptions + 1
 
 PreferenceMatchesLockState ==
+    /\ locked => lockEnabled
     /\ persistedEnabled => lockEnabled
-    /\ scene = "active" => lockEnabled = persistedEnabled
 
 PendingActionValid ==
-    pendingKind # "none" => (lockEnabled /\ locked /\ blanked /\ scene = "inactive" /\ pendingGen = gen)
+    pendingKind # "none" => (scene = "inactive" /\ pendingGen = gen)
+
+ALongInactiveMomentLocks ==
+    [][(overdue /\ scene = "inactive" /\ scene' = "active" /\ lockEnabled /\ persistedEnabled
+        /\ ~ColdLaunch) => locked']_vars
+
+TheClockRunsUnlessAQuestionIsOpen ==
+    (scene = "inactive" /\ ~locked) => (timed \/ QuestionIsOpen)
+
+AnInterruptionKeepsTheLockOpen ==
+    [][(scene = "active" /\ scene' = "inactive" /\ ~ColdLaunchWithClosedKeychain)
+        => (locked' = locked /\ gen' = gen)]_vars
 
 ====

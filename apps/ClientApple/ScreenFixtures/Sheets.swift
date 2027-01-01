@@ -5,9 +5,15 @@
 
     enum SheetFixture: View {
         case pairMac
+        case pairMacFound
+        case pairMacDigits
+        case pairMacPaired
+        case pairMacCameraOff
+        case pairMacNoCamera
         case pairMacManual
         case tailnetSignIn
         case displayFocus
+        case displayFocusOff
         case displayFocusTwo
         case displayFocusRefused
         case displayFocusViewOnly
@@ -16,19 +22,31 @@
         case gestureList
         case toolbarEditor
         case cloudflareAccess
-        case privacyLock
 
         var body: some View {
-            SheetFixtureScreen(fixture: self)
+            MadeOnce { SheetFixtureScreen(fixture: self) }
         }
     }
 
     private struct SheetFixtureScreen: View {
         private static let displays = [
-            DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2),
-            DisplayDescriptor(id: 2, name: "Built-in Display", width: 1512, height: 982, scaleFactor: 2),
+            DisplayDescriptor(id: 1, name: "Display 1", width: 2560, height: 1440, scaleFactor: 2),
+            DisplayDescriptor(id: 2, name: "Display 2", width: 1512, height: 982, scaleFactor: 2),
             DisplayDescriptor(id: 3, name: "Display 3", width: 960, height: 514, scaleFactor: 2)
         ]
+
+        private static func displays(for fixture: SheetFixture) -> [DisplayDescriptor] {
+            fixture == .displayFocusOff ? Array(displays.prefix(2)) : displays
+        }
+
+        private static let studio = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: String(repeating: "a", count: 64),
+            endpoints: ["lan://192.168.1.24:47800", "ts://studio-vetro.tail1a2b3.ts.net"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: 2000,
+            signerLoginName: "alex@example.com"
+        )
 
         let fixture: SheetFixture
         @State private var store: WorkspaceStore
@@ -41,40 +59,46 @@
         var body: some View {
             switch fixture {
             case .pairMac:
-                PairingSheetView(store: store) { _ in }
+                PairingSheetView(store: store, camera: .ready) { _ in }
+            case .pairMacFound, .pairMacDigits:
+                PairingSheetView(
+                    store: store, camera: .ready, attempt: PairingAttempt(foundMac: "Studio Mac")
+                ) { _ in }
+            case .pairMacPaired:
+                PairingSheetView(
+                    store: store, camera: .ready, attempt: PairingAttempt(foundMac: "Studio Mac", isPaired: true)
+                ) { _ in }
+            case .pairMacCameraOff:
+                PairingSheetView(store: store, camera: .off) { _ in }
+            case .pairMacNoCamera:
+                PairingSheetView(store: store, camera: .missing) { _ in }
             case .pairMacManual:
                 PairingSheetView(store: store, startPage: .manual) { _ in }
             case .tailnetSignIn:
-                TailnetSignInSheetView(store: store, hasStarted: true)
-            case .displayFocus, .displayFocusTwo, .displayFocusRefused, .displayFocusViewOnly, .displayFocusOldMac,
-                 .displayFocusBlackScreens:
-                DisplayFocusSheetView(store: store, displays: Self.displays) {}
+                TailnetSignInSheetView(store: store, mac: Self.studio)
+            case .displayFocus, .displayFocusOff, .displayFocusTwo, .displayFocusRefused, .displayFocusViewOnly,
+                 .displayFocusOldMac, .displayFocusBlackScreens:
+                DisplayFocusSheetView(store: store, displays: Self.displays(for: fixture)) {}
                     .onAppear {
                         store.closeWindows()
                         Self.showWindows(for: fixture, in: store)
                     }
             case .gestureList:
-                GestureGuideSheetView {}
+                GestureGuideSheetView(store: store) {}
             case .toolbarEditor:
                 ToolbarEditorSheetView(store: store) {}
             case .cloudflareAccess:
                 CloudflareAuthSheetView(store: store, hostname: "mac.example.com") {}
-            case .privacyLock:
-                PrivacyLockOverlayView(store: store)
             }
         }
 
         private static func makeStore(for fixture: SheetFixture) -> WorkspaceStore {
             let backend = InMemoryClientKeychainBackend()
             let preferences = InMemoryClientPreferenceBackend()
-            preferences.set(fixture == .privacyLock, forKey: FaceIDLockController.preferenceKey)
             let lock = FaceIDLockController(
                 authPort: FixedBiometryFixturePort(biometry: .faceID),
                 preferences: preferences
             )
-            if fixture == .privacyLock {
-                lock.handleSceneWillDeactivateOrBackground(isBackground: true)
-            }
             let store = WorkspaceStore(
                 hostStore: PairedHostStore(backend: backend),
                 identityStore: ClientIdentityStore(backend: backend),
@@ -87,9 +111,15 @@
             switch fixture {
             case .tailnetSignIn:
                 connect(store)
+                store.activeTransport = QuietTransport()
+                store.activeConnectedHostPublicKeyHex = studio.publicKeyHex
                 if let signInURL = URL(string: "https://login.tailscale.com/a/1a2b3c4d5e") {
                     store.tailnetNodeState = .awaitingLogin(signInURL, reason: .notSignedIn)
                 }
+            case .displayFocusOff:
+                connect(store, displays: displays(for: fixture))
+                store.activeDisplayID = 1
+                showWindows(for: fixture, in: store)
             case .displayFocus, .displayFocusTwo, .displayFocusRefused, .displayFocusViewOnly, .displayFocusOldMac,
                  .displayFocusBlackScreens:
                 connect(store, isInputEnabled: fixture != .displayFocusViewOnly)
@@ -98,13 +128,22 @@
             case .toolbarEditor:
                 store.setToolbarHoldAction(.systemAction(.spotlight), forKeyID: "esc")
                 store.setToolbarHoldAction(.shortcut(.copy), forKeyID: "system-\(SystemAction.missionControl.rawValue)")
-            case .pairMac, .pairMacManual, .gestureList, .cloudflareAccess, .privacyLock:
+            case .pairMacFound:
+                store.connectionState = .pairing(provisionalSAS: nil)
+            case .pairMacDigits:
+                store.connectionState = .pairing(provisionalSAS: "482913")
+            case .pairMac, .pairMacPaired, .pairMacCameraOff, .pairMacNoCamera, .pairMacManual, .gestureList,
+                 .cloudflareAccess:
                 break
             }
             return store
         }
 
-        private static func connect(_ store: WorkspaceStore, isInputEnabled: Bool = true) {
+        private static func connect(
+            _ store: WorkspaceStore,
+            displays: [DisplayDescriptor] = displays,
+            isInputEnabled: Bool = true
+        ) {
             store.connectionState = .connected(
                 hostName: "Studio Mac",
                 displays: displays,
@@ -127,7 +166,12 @@
         }
 
         private static func showWindows(for fixture: SheetFixture, in store: WorkspaceStore) {
-            let layout: WindowLayout = fixture == .displayFocusTwo ? .two(11, 12) : .one(11)
+            let layout: WindowLayout = switch fixture {
+            case .displayFocusTwo: .two(11, 12)
+            case .displayFocusOff: .none
+            default: .one(11)
+            }
+            let windows = windows(on: fixture == .displayFocusOff ? 1 : 3)
             guard fixture != .displayFocusOldMac else {
                 store.displayFocusState.availableWindows = windows.map(\.window)
                 return
@@ -153,10 +197,10 @@
             }
         }
 
-        private static var windows: [BoardWindow] {
+        private static func windows(on display: UInt32) -> [BoardWindow] {
             [
-                (UInt32(11), "Shopping List", "Notes", UInt32(3)),
-                (UInt32(12), "Inbox", "Mail", UInt32(3)),
+                (UInt32(11), "Shopping List", "Notes", display),
+                (UInt32(12), "Inbox", "Mail", display),
                 (UInt32(13), "Downloads", "Finder", UInt32(1)),
                 (UInt32(14), "Calendar", "Calendar", UInt32(1))
             ].compactMap { window in

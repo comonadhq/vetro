@@ -188,6 +188,7 @@ extension HostPasswordFillTests {
             FocusedPasswordRecipient(processID: 500, window: .synthetic("w500"), field: .synthetic("f500"))
         }
         _ = try await harness.awaitNextSurfaceOutcome()
+        try await showFirstPicture(on: harness.controller)
         try await harness.controller.enableRemoteUnlock(password: "Secret-3!", enablePromptFill: true)
         try await harness.send(.clientActivity(.foreground))
         try await harness.send(.setClipboardSync(enabled: true, generation: 1))

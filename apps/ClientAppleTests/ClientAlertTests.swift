@@ -183,9 +183,9 @@ struct ClientAlertTests {
                 #expect(found.all.contains { $0.function == .macAlerts } == isShown, "\(query) \(route)")
             }
             let text = try await recognizeRenderedLines(
-                in: SecuritySettingsView(store: phone.store), size: CGSize(width: 402, height: 874), style: .light
+                in: SettingsSheetView(store: phone.store), size: CGSize(width: 402, height: 1000), style: .light
             ).map(\.text).joined(separator: " ")
-            #expect(text.contains("App Lock"), "\(text)")
+            #expect(text.contains("Privacy"), "\(text)")
             #expect(text.localizedStandardContains("alert") == isShown, "\(route) \(text)")
         }
         #expect(NoAlertReceiver().route == .notInThisBuild)

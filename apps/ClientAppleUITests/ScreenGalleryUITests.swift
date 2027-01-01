@@ -24,7 +24,6 @@ final class ScreenGalleryUITests: XCTestCase {
         let output = URL(filePath: outputPath, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         let isTurned = ["VETRO_SCREENS_TURNED", "VETRO_SCREENS_LANDSCAPE"].contains { environment[$0] != nil }
-        XCUIDevice.shared.orientation = isTurned ? .landscapeLeft : .portrait
         let app = XCUIApplication()
         let textSize = environment["VETRO_SCREENS_TEXT_SIZE"].map { [Self.textSizeArgument, $0] } ?? []
 
@@ -35,6 +34,7 @@ final class ScreenGalleryUITests: XCTestCase {
             for scheme in Self.schemes {
                 app.launchArguments = [Self.screenArgument, screen, Self.appearanceArgument, scheme] + options
                 app.launch()
+                XCUIDevice.shared.orientation = isTurned ? .landscapeLeft : .portrait
                 let marker = app.otherElements["vetro.screen.\(screen)"]
                 XCTAssertTrue(marker.waitForExistence(timeout: 20), "\(name) did not show its gallery marker")
                 let rendered = XCTNSPredicateExpectation(

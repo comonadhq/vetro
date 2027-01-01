@@ -5,10 +5,20 @@ on:
     branches: [main]
     paths:
       - "apps/website/**"
+      - "apps/Shared/KitPalette.swift"
+      - "apps/ClientApple/UI/Settings/PlanSettingsView.swift"
+      - "docs/brand.md"
+      - "README.md"
+      - "SECURITY.md"
       - ".github/workflows/**"
   pull_request:
     paths:
       - "apps/website/**"
+      - "apps/Shared/KitPalette.swift"
+      - "apps/ClientApple/UI/Settings/PlanSettingsView.swift"
+      - "docs/brand.md"
+      - "README.md"
+      - "SECURITY.md"
       - ".github/workflows/**"
 
 permissions:

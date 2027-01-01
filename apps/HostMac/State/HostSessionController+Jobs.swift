@@ -184,7 +184,7 @@ extension HostSessionController {
         guard next != productivity.job?.sent, let full = jobFrame(next), let fallback = jobFrame(quiet) else {
             return
         }
-        history.recordJob(next)
+        history.recordJob(next, of: activePeerPublicKey?.hexString)
         productivity.job?.sent = next
         let wentOutInFull = try? await host.sendSelectedFrame(
             primary: full,

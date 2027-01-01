@@ -128,3 +128,20 @@ custom_rules:
     excluded_match_kinds: [comment, string]
     message: 'Read the value first. In an @Observable class this line reads the value during its own write, and it ends the app. The compiler does not see it.'
     severity: error
+  color_of_the_system:
+    included: 'apps/(ClientApple|HostMac|Shared)/.*\.swift'
+    excluded: 'apps/ClientApple/Widgets/.*'
+    regex: 'accentColor|(\bColor|foregroundStyle\(|fill\(|background\(|stroke\(|strokeBorder\()\.(red|green|blue|orange|yellow)\b|: Color = [^\n]*[?:] \.(red|green|blue|orange|yellow)\b|(->|:)\s*Color\s*\{[^}]*:\s*\.(red|green|blue|orange|yellow)\b'
+    message: 'Take the color of a text from KitPalette. KitTint and KitTone are for symbols and fills, because no contrast test measures them as text.'
+    severity: error
+  sample_mac_stays_a_drawing:
+    included: 'apps/ClientApple/Sample/(SampleMac|SampleDesktop|DesktopCanvas|SampleWords)\.swift'
+    regex: '\b(WorkspaceStore|UserDefaults|URLSession|UIKit|NetworkAdapters|ClientTransportSession)\b'
+    message: 'The drawn Mac knows no store, no network and no saved value, so that a visit leaves nothing behind.'
+    severity: error
+  literal_corner_radius:
+    included: 'apps/(ClientApple|HostMac)/UI/.*\.swift'
+    excluded: 'apps/ClientApple/UI/(Deck/MacKeyboardKeyFace|PasswordInputBarView)\.swift'
+    regex: 'cornerRadius: \d'
+    message: 'Take a corner size from KitRadius, so that the apps have one scale.'
+    severity: error

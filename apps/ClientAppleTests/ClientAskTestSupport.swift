@@ -5,7 +5,7 @@ import Testing
 @testable import VetroClient
 
 extension ClientBiometricUnlockTests {
-    func askPhone(_ lock: AppLock = .off) async throws -> AskPhone {
+    func askPhone(_ lock: AppLock = .off, macTellsIfAskIsOn: Bool = true) async throws -> AskPhone {
         let gate = BiometricContinuationGate()
         let counter = CheckCount()
         let (store, transport) = try await makeConnectedStore(
@@ -20,7 +20,11 @@ extension ClientBiometricUnlockTests {
             ),
             biometricState: pairedBiometrics
         )
-        return AskPhone(store: store, transport: transport, gate: gate, counter: counter)
+        let phone = AskPhone(store: store, transport: transport, gate: gate, counter: counter)
+        if macTellsIfAskIsOn {
+            try await phone.receiveReadiness(true)
+        }
+        return phone
     }
 }
 
@@ -62,8 +66,19 @@ struct AskPhone {
     }
 
     @MainActor
+    func receiveReadiness(_ isOn: Bool) async throws {
+        try await transport.enqueueControl(.askReadiness(isOn: isOn))
+        try await waitForClientCondition { store.screenState.isAskOnMac == isOn }
+    }
+
+    @MainActor
     func finishCheck(_ outcome: BiometricUnlockClientOutcome) async throws {
         try await gate.finish(outcome, on: store) { store.ask.checkTask == nil }
+    }
+
+    @MainActor
+    func finishStepCheck(_ outcome: BiometricUnlockClientOutcome) async throws {
+        try await gate.finish(outcome, on: store) { !store.isApprovalPromptOpen }
     }
 
     @MainActor

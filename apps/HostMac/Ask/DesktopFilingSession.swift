@@ -74,7 +74,7 @@ final class DesktopFilingSession {
         do {
             let plan = try await FilingPlan.inspect(request, in: source)
             guard current(mac) else { return }
-            stage = .preview(plan)
+            show(plan, on: mac)
         } catch {
             if current(mac) { stage = .failed(error as? FilingProblem ?? .access) }
         }
@@ -87,10 +87,15 @@ final class DesktopFilingSession {
         do {
             let plan = try await FilingPlan.inspectSelected(request, urls: urls)
             guard current(mac) else { return }
-            stage = .preview(plan)
+            show(plan, on: mac)
         } catch {
             if current(mac) { stage = .failed(error as? FilingProblem ?? .changed) }
         }
+    }
+
+    private func show(_ plan: FilingPlan, on mac: HostSessionController) {
+        stage = .preview(plan)
+        mac.ask.services.desktop.talk.changedAt = .now
     }
 
     func approve(on mac: HostSessionController) async {

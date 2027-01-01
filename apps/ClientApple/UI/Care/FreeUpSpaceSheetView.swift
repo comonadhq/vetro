@@ -12,6 +12,8 @@ struct FreeUpSpaceSheetView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var question: CleanupQuestion?
+    @State private var asksWhy = 0
+    @AccessibilityFocusState private var isReasonFocused: Bool
 
     private var model: CleanupModel {
         store.cleanup.model
@@ -41,7 +43,16 @@ struct FreeUpSpaceSheetView: View {
                     }
                 }
             } else {
-                page
+                ScrollViewReader { reader in
+                    page.task(id: asksWhy) {
+                        guard asksWhy > 0 else {
+                            return
+                        }
+                        withAnimation { reader.scrollTo(CleanupGroupSections.notScannedID, anchor: .center) }
+                        try? await Task.sleep(for: .milliseconds(700))
+                        isReasonFocused = !Task.isCancelled
+                    }
+                }
             }
         }
         .sensoryFeedback(.selection, trigger: model.chosen)
@@ -105,7 +116,20 @@ struct FreeUpSpaceSheetView: View {
     }
 
     private var headline: some View {
-        CleanupHeadline(model: model)
+        VStack(spacing: 4) {
+            CleanupHeadline(model: model)
+            if model.canChoose, !model.kindsWithNoAccess.isEmpty {
+                KitTap { asksWhy += 1 } label: {
+                    Text("Some files were not checked. See why")
+                        .font(.subheadline)
+                        .foregroundStyle(palette.textAction.color)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .accessibilityIdentifier("cleanup.notScanned")
+            }
+        }
     }
 
     @ViewBuilder
@@ -116,7 +140,8 @@ struct FreeUpSpaceSheetView: View {
             CleanupGroupSections(
                 model: model,
                 toggle: store.toggleCleanupGroup,
-                open: { store.openCleanupGroup($0) }
+                open: { store.openCleanupGroup($0) },
+                isReasonFocused: $isReasonFocused
             )
             .disabled(store.cleanup.confirmed != nil)
         }
@@ -158,7 +183,7 @@ struct FreeUpSpaceSheetView: View {
     @ViewBuilder
     private var movedLine: some View {
         if model.canChoose, model.movedSize.bytes > 0 {
-            Text("\(CleanupCopy.bytes(model.movedSize.bytes)) moves to the Trash.")
+            Text(CleanupCopy.movedLine(model))
                 .font(.subheadline)
                 .foregroundStyle(palette.textPrimary.color)
                 .multilineTextAlignment(.center)
@@ -208,7 +233,7 @@ struct FreeUpSpaceSheetView: View {
                 OlderMacRow()
             }
             if store.supportsHostRemoteUpdate {
-                KitPrimaryButton(title: "Mac App Update", action: onOpenMacUpdate)
+                KitPrimaryButton(title: "Check for Updates", action: onOpenMacUpdate)
             }
         }
     }
@@ -251,7 +276,7 @@ struct CleanupHeadline: View {
                     .font(.headline)
                     .foregroundStyle(palette.textSecondary.color)
                     .contentTransition(.opacity)
-                    .animation(.easeInOut(duration: 0.4), value: model.presentKind)
+                    .kitAnimation(.settle, value: model.presentKind)
             }
             ForEach(CleanupSpeech.notes(for: model), id: \.self) { note in
                 Text(verbatim: note)
@@ -280,12 +305,12 @@ struct CleanupHeadline: View {
                     .foregroundStyle(palette.textPrimary.color)
                     .monospacedDigit()
                     .contentTransition(reduceMotion ? .identity : .numericText())
-                    .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: text)
+                    .animation(KitMotion.quick.animation(reduceMotion: reduceMotion), value: text)
             }
-            .font(.largeTitle.bold())
+            .kitType(.moment)
         } else if model.phase == .scanning {
             Text(verbatim: "00.0 GB")
-                .font(.largeTitle.bold())
+                .kitType(.moment)
                 .redacted(reason: .placeholder)
                 .accessibilityHidden(true)
         }

@@ -22,6 +22,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - An answer to a request that is not open gets the end `expired` for its own ID. The open request does not change.
 - The handler of the message takes the answer and returns. The wait and the action run in the task of the caller, so an approval does not hold the input.
 - The log lines are in the folder `care-audit/approvals`. `makeCareAuditEntry` gives each line the time.
+- Notifications of the Mac keep the request and its end with the phone that got the request. This holds also when another phone has the Session at the end.
 - Settings, Approvals sends a test request. The test does nothing on the Mac.
 
 ## Phone
@@ -29,7 +30,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - `ApprovalInbox` holds the request that shows. A new request waits behind an open panel. It takes the place of a result that shows only in the strip.
 - The phone counts from the arrival of the request, and it stops 2 seconds earlier than the seconds in the request. A request that needed longer on its way shows too much time.
 - The Mac decides. When it ends the request first, the phone shows that end at once.
-- Approve starts `MacUnlockBiometricAuthenticator.checkPerson(reason:)`. Only a match sends `approved`.
+- The first Approve of a visit starts `MacUnlockBiometricAuthenticator.checkPerson(reason:)`, and only a match sends `approved`. The next ones in the same visit send it with one tap. With Strict, each Approve starts a check. With Never, a tap sends it while the biometrics of the Pairing are the same (ADR 0034).
 - The phone changes to "waits for the Mac" just before the send. From then on, only the Mac or a lost Session ends the request.
 - One Face ID prompt runs at a time. An approval does not start during an unlock of the Mac, and an unlock does not start during an approval.
 - The prompt makes the app inactive. Vetro does not cover the request or lock itself in that time, as for the unlock of the Mac.
@@ -47,6 +48,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - The red badge of the microphone stays above the panel. The panel starts below it.
 - At the accessibility text sizes, the panel covers the picture.
 - Approve works after the end of the text was on the screen, for each kind of request. A jump past the end counts too, for example a page scroll with VoiceOver. When all of the text fits, that is at once. Deny works at once. At the accessibility text sizes, the hint about Approve stands above the note, so the note is the end of the text.
+- On an open foldable iPhone in portrait, the picture gives some of its height to the panel. So a short command fits, and Approve is on at once.
 - Both answers stay on the screen when the panel is 500 points high or more. On a lower screen with a larger text than usual, the person scrolls to them.
 - After the Mac ended the request, Approved and Denied close the panel after 2 seconds and the strip after 6 seconds. Each other result stays until the person closes it.
 - The strip drops a request that the Mac withdrew before anybody opened it, with no message. A request that a person opened keeps its end in the strip, also after a lost Session.
@@ -62,7 +64,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - A request reaches a phone only in an open Session. `#199` adds the alert for a closed app.
 - The Mac cannot prove that Face ID ran (ADR 0020 D7).
 - An action that started can end after the time of the request. The Mac then gives its real result.
-- An iPad from an earlier Pairing must pair again before its first approval.
+- An iPad from an earlier Pairing confirms on the Mac before its first approval, or pairs again with an older Mac.
 
 ## Acceptance criteria
 
@@ -71,7 +73,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - Given a denial, a wrong answer or no answer, then the Mac acts 0 times and tells the phone the end [criterion:APPROVE-3].
 - Given that the time, the Session, the Pairing or the right ends before the action, then the Mac acts 0 times [criterion:APPROVE-4].
 - Given an action, then the log has a line before it. Each line holds the kind, the result and the phone, and no other text [criterion:APPROVE-5].
-- Given a tap on Approve, then only a fresh match with the biometrics of the Pairing sends it, on iPhone and iPad [criterion:APPROVE-6].
+- Given a tap on Approve, then only a match of this visit with the biometrics of the Pairing sends it, on iPhone and iPad. With Strict, only a fresh match does [criterion:APPROVE-6].
 - Given a request on the screen, then no other request takes its place. The phone never says more than it knows about the result [criterion:APPROVE-7].
 - Given the settings of the Mac, then the owner sends a test and reads its result, or reads why no phone can answer [criterion:APPROVE-8].
 - Given a request on the phone, then an answer is possible only in the panel that Review opens, beside the picture [criterion:APPROVE-9].
@@ -93,6 +95,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 | APPROVE-4 | `host-approval-view-only`, `host-approval-removed`, `host-approval-removing`, `host-approval-stopped`, `host-approval-disconnect` | `apps/HostMacTests/HostApprovalTests.swift` |
 | APPROVE-4 | `client-approval-ends-check` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
 | APPROVE-5 | `host-approval-log-first`, `host-approval-log` | `apps/HostMacTests/HostApprovalDeskTests.swift` |
+| APPROVE-5 | `host-approval-history` | `apps/HostMacTests/HostApprovalHistoryTests.swift` |
 | APPROVE-6 | `approval-needs-check`, `approval-try-again` | `Tests/CoreProtocolTests/ApprovalInboxTests.swift` |
 | APPROVE-6 | `client-approval-no-match`, `client-approval-deny`, `client-approval-policy`, `client-approval-pairing`, `client-approval-ipad` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
 | APPROVE-6 | `client-approval-app-lock`, `client-approval-prompt-visible`, `client-approval-background`, `client-approval-one-prompt`, `client-approval-lock-message` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
@@ -110,6 +113,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 | APPROVE-9 | `approval-panel-input`, `approval-panel-held-key`, `approval-short-result`, `approval-large-answers`, `approval-large-reason`, `approval-strip-no-answer` | `apps/ClientAppleTests/ApprovalPanelTests.swift` |
 | APPROVE-9 | `approval-panel-race` | `apps/ClientAppleUITests/AnswerPanelUITests.swift` |
 | APPROVE-10 | `approval-end-of-text`, `approval-end-clear`, `approval-long-line` | `apps/ClientAppleTests/ApprovalReadTests.swift` |
+| APPROVE-10 | `approval-open-foldable` | `apps/ClientAppleTests/ApprovalPlacementTests.swift` |
 
 ## Formal model
 

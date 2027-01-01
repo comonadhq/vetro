@@ -368,7 +368,7 @@ extension DesktopAskTests {
                 mac,
                 name: "recovery",
                 height: 334,
-                expected: ["Load More", "Find in Window", "Edit Request"]
+                expected: ["Load More", "Read This Window", "Edit Request"]
             )
             windows.state.withLock { state in
                 state.afterPress = { [windows] in

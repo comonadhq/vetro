@@ -201,14 +201,14 @@ struct CleanupModelTests {
     @Test("Each group says what goes or what the person loses [control:client-clean-loss]")
     func losses() {
         #expect(CleanupGroupKind.allCases.map { String(localized: CleanupCopy.loss(of: $0)) } == [
-            "Apps can open slower one time. Old logs go away.",
+            "Apps may open more slowly the next time. Old logs are deleted.",
             "The next build takes longer. Old build logs and test results go away.",
             "Developer tools download them again. This needs the internet.",
             "Xcode copies them again when a device with the same version connects.",
             "You lose each simulator, with its apps and data.",
-            "You cannot get these items back. Items from iCloud and other disks stay.",
+            "You can’t get these items back. Items from iCloud and other disks stay.",
             "Disk images and packages in Downloads, older than 30 days.",
-            "Settings and files of apps that are not on this Mac.",
+            "Settings and files of apps that aren’t on this Mac.",
             "Some tools keep their only copy of files here. You select each folder.",
             "Other files of 250 MB or more. You select each file."
         ])

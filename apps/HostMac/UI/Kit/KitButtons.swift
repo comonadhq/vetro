@@ -67,6 +67,6 @@ private struct KitButtonLabel<Label: View>: View {
         if role == .destructive {
             return KitTint.red.color.opacity(isPressed ? 0.23 : 0.12)
         }
-        return isPressed ? palette.divider.color : palette.control.color
+        return isPressed ? palette.divider.color : palette.badge.color
     }
 }

@@ -47,9 +47,10 @@ public actor HostQuicServer {
 
     private let listenerID = UUID()
     private let ownsArbiter: Bool
-    private var listener: NWListener?
+    var listener: NWListener?
     var releases = ListenerReleases()
-    private var listeningPort: UInt16?
+    var listeningPort: UInt16?
+    var localNetworkHandler: (@Sendable (LocalNetworkNews) -> Void)?
     var isStopped = false
     var serverEpoch: UInt64 = 0
     private var nextServerEpoch: UInt64 = 0
@@ -357,14 +358,21 @@ extension HostQuicServer {
         ) else {
             return
         }
-        await arbiter.runActiveSessionLoop(session: authenticated.session, on: authenticated.channel)
+        switch authenticated.peer {
+        case let .session(session):
+            await arbiter.runActiveSessionLoop(session: session, on: authenticated.channel)
+        case let .wordLine(id):
+            await arbiter.runWordLine(id)
+        case .answered:
+            await authenticated.channel.close()
+        }
     }
 
     private func authenticateAdmittedConnection(
         _ connection: NWConnection,
         connectionID: UUID,
         acceptedEpoch: UInt64
-    ) async -> (channel: QuicStreamChannel, session: AuthenticatedPeerSession)? {
+    ) async -> (channel: QuicStreamChannel, peer: AuthenticatedPeer)? {
         defer { unauthenticatedConnectionIDs.remove(connectionID) }
         guard let channel = await prepareIncomingChannel(
             connection,
@@ -373,7 +381,7 @@ extension HostQuicServer {
         ) else {
             return nil
         }
-        guard let session = await authenticateOrRejectIncoming(
+        guard let peer = await authenticateOrRejectIncoming(
             connection,
             on: channel,
             acceptedEpoch: acceptedEpoch
@@ -381,14 +389,14 @@ extension HostQuicServer {
             await channel.close()
             return nil
         }
-        return (channel, session)
+        return (channel, peer)
     }
 
     private func authenticateOrRejectIncoming(
         _ connection: NWConnection,
         on channel: QuicStreamChannel,
         acceptedEpoch: UInt64
-    ) async -> AuthenticatedPeerSession? {
+    ) async -> AuthenticatedPeer? {
         let source = ingress.source(of: connection)
         do throws(IncomingRejection) {
             return try await authenticatePeer(
@@ -409,17 +417,17 @@ extension HostQuicServer {
         on channel: QuicStreamChannel,
         remoteAddress: String?,
         acceptedEpoch: UInt64
-    ) async throws(IncomingRejection) -> AuthenticatedPeerSession? {
+    ) async throws(IncomingRejection) -> AuthenticatedPeer {
         let channelID = await arbiter.trackAcceptedChannel(channel, listenerID: listenerID)
         do throws(IncomingRejection) {
-            let session = try await admitAndAuthenticatePeer(
+            let peer = try await admitAndAuthenticatePeer(
                 on: channel,
                 remoteAddress: remoteAddress,
                 acceptedEpoch: acceptedEpoch,
                 channelID: channelID
             )
             await arbiter.untrackAcceptedChannel(channelID)
-            return session
+            return peer
         } catch {
             await arbiter.untrackAcceptedChannel(channelID)
             throw error
@@ -431,7 +439,7 @@ extension HostQuicServer {
         remoteAddress: String?,
         acceptedEpoch: UInt64,
         channelID: UUID
-    ) async throws(IncomingRejection) -> AuthenticatedPeerSession? {
+    ) async throws(IncomingRejection) -> AuthenticatedPeer {
         let clientMessage: HandshakeClientMessage
         do throws(NetworkAdapterError) {
             try await arbiter.ensureListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch)

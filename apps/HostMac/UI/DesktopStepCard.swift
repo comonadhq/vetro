@@ -8,6 +8,7 @@ struct DesktopStepCard: View {
     let title: String
     let detail: String
     var appPath: String?
+    var tone = palette.textAction
 
     var body: some View {
         HStack(spacing: 12) {
@@ -17,12 +18,12 @@ struct DesktopStepCard: View {
             } else {
                 Image(systemName: symbol)
                     .font(.title2.weight(.medium))
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(tone.color)
                     .frame(width: 38, height: 38)
-                    .background(.tint.opacity(0.1), in: .rect(cornerRadius: 10))
+                    .background(tone.color.opacity(0.1), in: .rect(cornerRadius: KitRadius.inner))
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: title).font(.title3.weight(.semibold)).textSelection(.enabled)
+                Text(verbatim: title).kitType(.question).textSelection(.enabled)
                 if !detail.isEmpty {
                     Text(verbatim: detail).font(.callout).foregroundStyle(palette.textSecondary.color)
                 }
@@ -30,7 +31,7 @@ struct DesktopStepCard: View {
             Spacer(minLength: 0)
         }
         .padding(13)
-        .background(.quaternary.opacity(0.55), in: .rect(cornerRadius: 14))
+        .background(palette.badge.color.opacity(0.55), in: .rect(cornerRadius: KitRadius.outer))
         .accessibilityElement(children: .combine)
     }
 }
@@ -44,7 +45,7 @@ struct DesktopPlanProgress: View {
             Text("Step \(number) of \(total)").font(.callout.weight(.medium)).monospacedDigit()
             HStack(spacing: 4) {
                 ForEach(1 ... total, id: \.self) { index in
-                    Capsule().fill(index <= number ? KitTint.blue.color : .secondary.opacity(0.2))
+                    Capsule().fill(index <= number ? KitTint.blue.color : palette.textSecondary.color.opacity(0.2))
                         .frame(height: 4)
                 }
             }
@@ -107,11 +108,11 @@ struct ControlPlaceMap: View {
     let place: ControlPlace
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 4)
-            .strokeBorder(.secondary.opacity(0.55), lineWidth: 1)
+        RoundedRectangle(cornerRadius: KitRadius.small)
+            .strokeBorder(palette.textSecondary.color.opacity(0.55), lineWidth: 1)
             .frame(width: 36, height: 24)
             .overlay(alignment: .topLeading) {
-                Circle().fill(.tint).frame(width: 6, height: 6)
+                Circle().fill(palette.textAction.color).frame(width: 6, height: 6)
                     .offset(x: 3 + 24 * place.horizontal, y: 3 + 12 * place.vertical)
             }
             .accessibilityHidden(true)
@@ -126,7 +127,7 @@ struct DesktopTargetTitle: View {
         let name = desktop.appName ?? frontName ?? "Ask Vetro"
         HStack(spacing: 6) {
             Text(verbatim: desktop.filing == nil ? name : "Organize Files")
-                .font(.title3.weight(.semibold)).layoutPriority(1)
+                .kitType(.question).layoutPriority(1)
             if let title = desktop.request?.look?.windowTitle, title != name {
                 Text("·").foregroundStyle(palette.textSecondary.color)
                 Text(verbatim: title).foregroundStyle(palette.textSecondary.color).truncationMode(.middle).help(title)

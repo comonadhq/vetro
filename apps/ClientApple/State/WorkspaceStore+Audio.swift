@@ -21,8 +21,8 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
     let cleanupLifetime: Duration
     let quitAnswerLimit: Duration
     let displaySettleTime: Duration
-    let voiceCapture: (any VoiceCapturing)?
-    let microphoneBadge: any MicrophoneBadgeShowing
+    let voiceClock: any Clock<Duration>
+    let callMicrophone: CallMicrophone
 
     init(
         audioLeaseInterval: Duration = .milliseconds(1500),
@@ -43,8 +43,8 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         cleanupLifetime: Duration = .seconds(10 * 60),
         quitAnswerLimit: Duration = .seconds(15),
         displaySettleTime: Duration = .milliseconds(300),
-        voiceCapture: (any VoiceCapturing)? = nil,
-        microphoneBadge: any MicrophoneBadgeShowing = MicrophoneBadgeWindow()
+        voiceClock: any Clock<Duration> = ContinuousClock(),
+        callMicrophone: CallMicrophone = CallMicrophone()
     ) {
         self.audioLeaseInterval = audioLeaseInterval
         self.audioClock = audioClock
@@ -64,8 +64,8 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         self.cleanupLifetime = cleanupLifetime
         self.quitAnswerLimit = quitAnswerLimit
         self.displaySettleTime = displaySettleTime
-        self.voiceCapture = voiceCapture
-        self.microphoneBadge = microphoneBadge
+        self.voiceClock = voiceClock
+        self.callMicrophone = callMicrophone
     }
 }
 
@@ -125,7 +125,8 @@ final class ClientProductivityState {
     var frontmostAppBundleID: FrontmostAppBundleID?
     @ObservationIgnored var hasFrontmostAppReport = false
     var activeShortcutPreset: ShortcutPreset = .universal
-    var isShortcutBarVisible = false
+    var isShortcutBarVisible = true
+    var fitOffer = FitOfferMemory()
     var devices = ClientDevices()
     @ObservationIgnored var deviceTouches = DeviceTouches()
     @ObservationIgnored let gamepadLook = GamepadLook()
@@ -134,6 +135,7 @@ final class ClientProductivityState {
     @ObservationIgnored var shortcutKeysHost: String?
     var shortcutEditor: ShortcutEditorState?
     var returnMac: PairedHostRecord?
+    @ObservationIgnored var droppedVisit: DroppedVisit?
     @ObservationIgnored var menuSearchTask: Task<Void, Never>?
     var windows = ClientWindowsState()
     @ObservationIgnored var windowListTask: Task<Void, Never>?
@@ -148,6 +150,14 @@ final class ClientProductivityState {
     }
 
     private(set) var isDictationActive = false
+    #if VETRO_WORD_LINE
+        let lentMicrophone = LentMicrophone()
+    #endif
+    var isAskingForMicrophone = false
+    var isMicrophoneQuestionOpen = false
+    @ObservationIgnored var dictationEnd: DictationCancellationReason?
+    @ObservationIgnored var dictationQuiet: Task<Void, Never>?
+    @ObservationIgnored var hasDictatedWords = false
     @ObservationIgnored var dictationEpoch: UInt64 = 0
     @ObservationIgnored var activeDictationSession: (any DictationTranscribingSession)?
     @ObservationIgnored var dictationStartTask: Task<Void, Never>?
@@ -191,8 +201,9 @@ final class ClientProductivityState {
         isClipboardSyncEnabled = config.clipboardDefaults?.bool(
             forKey: ClientClipboardPreference.storageKey
         ) ?? false
-        isShortcutBarVisible = config.toolbarDefaults?.bool(forKey: Self.shortcutBarKey) ?? false
+        isShortcutBarVisible = config.toolbarDefaults?.object(forKey: Self.shortcutBarKey) as? Bool ?? true
         dictationLanguages = DictationLanguages.load(from: config.toolbarDefaults)
+        fitOffer = FitOfferMemory.load(from: config.toolbarDefaults)
         devices.pictureTool = PictureToolPreference.load(from: config.toolbarDefaults)
     }
 }
@@ -222,10 +233,14 @@ extension WorkspaceStore {
     var currentAudioPolicy: ClientAudioPolicy {
         ClientAudioPolicy(
             isAudioEnabled: productivity.isAudioEnabled,
-            isSceneActive: isSceneActive,
+            isOnScreen: faceIDLockController.sceneState != .background,
             isPrivacyLocked: faceIDLockController.shouldBlockVideoFrames,
             isConnected: connectionState.isConnected
         )
+    }
+
+    private var activityForTheMac: ClientActivity {
+        currentAudioPolicy.shouldPlayAudio ? .foreground : currentClipboardPolicy.effectiveActivity
     }
 
     func setAudioEnabled(_ enabled: Bool) async {
@@ -289,28 +304,14 @@ extension WorkspaceStore {
         if !policy.shouldPlayAudio {
             stopAudioLeaseRenewal()
         }
-        if faceIDLockController.shouldBlockVideoFrames {
-            cancelDictationSynchronously(reason: .privacyLocked)
-            if isDictationQuestionOpen {
-                dismissDictationDownload()
-            }
-            clearClipboardPush()
-            productivity.activeClipboardSyncGeneration = 0
-        } else if !isSceneActive {
-            cancelDictationSynchronously(reason: .backgrounded)
-            productivity.activeClipboardSyncGeneration = 0
-        }
+        let clipboardPause = stopWhatNeedsAnActivePhone(keepsSound: policy.shouldPlayAudio)
         guard connectionState.isConnected, let transport = activeTransport else {
             return nil
         }
-        let activity = policy.effectiveActivity
         let shouldRenew = policy.shouldPlayAudio
-        var entries: [OutboundFrameEntry] = []
-        if let payload = try? ControlMessage.clientActivity(activity).encode(),
-           let frame = try? WireFrame(channel: .control, payload: payload) {
-            entries.append(.control(frame, onResult: nil))
-        }
-        if activity == .foreground,
+        var entries = [.clientActivity(activityForTheMac), clipboardPause].compactMap(\.self)
+            .compactMap(makeControlEntry)
+        if currentClipboardPolicy.effectiveActivity == .foreground,
            productivity.isClipboardSyncEnabled,
            productivity.activeClipboardSyncGeneration == 0 {
             let generation = nextClipboardSyncGeneration(activate: true)
@@ -334,12 +335,42 @@ extension WorkspaceStore {
         }
     }
 
+    private func stopWhatNeedsAnActivePhone(keepsSound: Bool) -> ControlMessage? {
+        let hasClipboard = productivity.activeClipboardSyncGeneration != 0
+        if faceIDLockController.shouldBlockVideoFrames {
+            cancelDictationSynchronously(reason: .privacyLocked)
+            if isDictationQuestionOpen {
+                dismissDictationDownload()
+            }
+            clearClipboardPush()
+            productivity.activeClipboardSyncGeneration = 0
+        } else if !isSceneActive {
+            if !isAskingForMicrophone {
+                cancelDictationSynchronously(reason: .backgrounded)
+            }
+            productivity.activeClipboardSyncGeneration = 0
+            if keepsSound, hasClipboard {
+                return .setClipboardSync(enabled: false, generation: nextClipboardSyncGeneration(activate: false))
+            }
+        }
+        return nil
+    }
+
+    private func makeControlEntry(_ message: ControlMessage) -> OutboundFrameEntry? {
+        guard let payload = try? message.encode(),
+              let frame = try? WireFrame(channel: .control, payload: payload)
+        else {
+            return nil
+        }
+        return .control(frame, onResult: nil)
+    }
+
     func sendInitialProductivityStateOnWelcome() async {
         sendMacCursorChoice()
         let sessionToken = activeSessionToken
         let policy = currentAudioPolicy
         audioController.setPlaybackAllowed(policy.shouldPlayAudio)
-        await sendControlMessage(.clientActivity(policy.effectiveActivity))
+        await sendControlMessage(.clientActivity(activityForTheMac))
         guard activeSessionToken == sessionToken, connectionState.isConnected else {
             return
         }
@@ -378,6 +409,7 @@ extension WorkspaceStore {
         productivity.hasFrontmostAppReport = false
         productivity.devices.simulator = .notInFront
         endGamepadForSessionEnd()
+        forgetPencilOffer()
         endMicrophoneForSessionEnd()
         productivity.activeShortcutPreset = .universal
         productivity.isSleepConfirmationPresented = false

@@ -124,14 +124,14 @@ struct HostBiometricReconfirmTests {
         )
         defer { Task { await harness.stop() } }
         let surface = try await harness.awaitNextSurfaceOutcome()
+        try await showFirstPicture(on: harness.controller)
         try await harness.controller.enableRemoteUnlock(password: secret, enablePromptFill: true)
 
         let requestID = UUID()
         try await harness.send(.biometricReconfirm(.request(requestID: requestID)))
         try await waitUntil { harness.controller.biometricReconfirm.prompt?.requestID == requestID }
         #expect(harness.controller.isRemoteInputPausedForLocalConfirmation)
-        #expect(!harness.controller.isApprovalAllowed)
-        #expect(harness.controller.hostClipboardSyncPausedForMac)
+        #expect(!harness.controller.isApprovalAllowed && harness.controller.hostClipboardSyncPausedForMac)
 
         let beforeInputCount = harness.injector.count()
         let click = try SurfaceInput(

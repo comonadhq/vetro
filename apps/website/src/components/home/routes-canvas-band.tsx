@@ -42,7 +42,7 @@ const ROUTE_BY_ID: Readonly<Record<RouteId, RouteMeta>> = {
     summary: "At home or in the studio",
     detail: "Your phone finds the Mac and connects directly. No router ports to open.",
     screenKey: "connectionCheck",
-    screenCaption: "Connection Check lists every route your iPhone or iPad can reach right now.",
+    screenCaption: "Vetro checks every route and shows which ones reach your Mac right now.",
   },
   tailscale: {
     id: "tailscale",

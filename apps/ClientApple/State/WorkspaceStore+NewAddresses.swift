@@ -47,5 +47,8 @@ extension WorkspaceStore {
         if let index = pairedHosts.firstIndex(where: { $0.publicKeyHex == key }) {
             pairedHosts[index] = next
         }
+        if earlier.tailscaleRoute == nil, next.tailscaleRoute != nil {
+            away.newInSession = key
+        }
     }
 }

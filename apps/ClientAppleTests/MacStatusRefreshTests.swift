@@ -220,22 +220,16 @@ struct MacStatusRefreshTests {
                 onMeasuredFramesChange: { frames = $0 }
             ))
             window.makeKeyAndVisible()
-            try await waitForClientCondition(timeout: .seconds(10), label: "the first banner") {
-                frames.statusBannerFrame.height > 20
-            }
-            store.dismissInputBlockNotice()
-            try await waitForClientCondition(timeout: .seconds(10), label: "no banner") {
-                frames.statusBannerFrame.isEmpty
+            try await waitForClientCondition(timeout: .seconds(10), label: "the panel") {
+                frames.panelFrame.height > 100
             }
 
             store.rememberRequestedCleanup(.freeUpSpace(hostID))
             await store.openRequestedCleanup()
-            let reason = try #require(store.visibleInputBlock)
-            #expect(String(localized: reason.title) == "View-Only is on.")
-            #expect(String(localized: store.nextStep(for: reason)) == "Turn it off in Vetro on the Mac.")
-            try await waitForClientCondition(timeout: .seconds(10), label: "the banner of the tap") {
-                frames.statusBannerFrame.height > 20
-            }
+            #expect(store.visibleInputBlock == .viewOnly)
+            #expect(store.blockedPanel?.words
+                == "You can only watch. View-Only is on. Turn it off in Vetro on the Mac.")
+            #expect(frames.panelFrame.height > 100 && frames.statusBannerFrame.isEmpty)
         }
         #expect(store.activeCareSheet == nil)
         await store.disconnect(reason: "test complete")

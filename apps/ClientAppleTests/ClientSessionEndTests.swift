@@ -32,19 +32,19 @@ struct ClientSessionEndTests {
             reason: .hostQuit,
             title: "Vetro closed on Studio Mac.",
             nextStep: "Open Vetro on the Mac to connect again.",
-            action: nil
+            action: .connect
         ),
         Row(
             reason: .hostStopped,
             title: "Sharing is off on Studio Mac.",
             nextStep: "Turn it on in Vetro on the Mac.",
-            action: nil
+            action: .connect
         ),
         Row(
             reason: .peerRevoked,
             title: nil,
-            nextStep: "The Mac does not know this device. Pair it again.",
-            action: nil
+            nextStep: "The Mac doesn’t know this device. Pair it again.",
+            action: .scanCode
         ),
         Row(
             reason: .sessionPreempted,
@@ -56,7 +56,7 @@ struct ClientSessionEndTests {
             reason: .policyDenied,
             title: "Studio Mac refused the connection.",
             nextStep: "Check who can connect in Vetro on the Mac.",
-            action: nil
+            action: .connect
         )
     ])
     func eachReasonNamesTheCause(row: Row) async throws {
@@ -90,7 +90,7 @@ struct ClientSessionEndTests {
         #expect([endBeforeTheTries, endDuringTheTries] == [nil, nil])
         #expect(
             String(localized: ended.end.nextStep(wake: .atTheMac))
-                == "The Mac did not answer in time. Make sure that it is awake."
+                == "The Mac didn’t answer in time. Make sure it’s awake and that Vetro is open there."
         )
         #expect(ended.end.action(wake: .atTheMac) == .connect)
         #expect(harness.store.lastErrorMessage == nil)
@@ -150,10 +150,10 @@ struct ClientSessionEndTests {
 
         let ended = try #require(harness.store.endedSession)
         #expect(ended.end == .unreadableAnswer)
-        #expect(ended.end.action(wake: .atTheMac) == nil)
+        #expect(ended.end.action(wake: .atTheMac) == .connect)
         #expect(
             String(localized: ended.end.nextStep(wake: .atTheMac))
-                == "The two Vetro apps do not match. Update Vetro on this device and on the Mac."
+                == "The two Vetro apps don’t match. Update Vetro on this device and on the Mac."
         )
         #expect(harness.store.lastErrorMessage == nil)
         #expect(harness.store.supportDetail != nil)

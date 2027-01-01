@@ -36,6 +36,9 @@ struct HostAskServices {
     let link = DesktopLink()
     let desktop = DesktopAsk()
     let panel = DesktopAskWindow()
+    #if VETRO_WORD_LINE
+        let phones = PhoneEars()
+    #endif
     private let testModel: (any AskModel)?
 
     init(
@@ -63,11 +66,24 @@ struct HostAskServices {
 
     var model: (any AskModel)? { testModel ?? assistant.model }
 
+    var isListening: Bool { desktop.isListening || calibration.isListening || voiceprint.isCapturingLine }
+    var hasOpenMicrophone: Bool {
+        desktop.microphone == .open || calibration.hasOpenMicrophone
+            || voiceprint.isCapturingLine && preferences.microphones.access() == .allowed
+    }
+
+    func stopListening() {
+        desktop.stopEverything()
+        calibration.cancel()
+        voiceprint.cancelEnrollment()
+    }
+
     func closeDesktop() {
         link.disconnect()
         desktop.endTalk()
         desktop.reset()
         desktop.talk.forgetAll()
+        desktop.talk.notice = nil
         panel.close()
     }
 

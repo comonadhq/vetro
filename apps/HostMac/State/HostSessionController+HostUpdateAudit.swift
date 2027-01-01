@@ -429,7 +429,7 @@ extension HostSessionController {
         if !ok {
             lastError = HostErrorNotice(
                 area: .session,
-                message: "Vetro could not write its log of updates. Free some disk space on this Mac."
+                message: "Vetro couldn’t write its log of updates. Free some disk space on this Mac."
             )
         }
         return ok

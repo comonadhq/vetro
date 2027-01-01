@@ -213,6 +213,7 @@ struct HostSessionControllerTests {
 
         await controller.recheckPermissions()
 
-        #expect(HostPermission.allCases.map(controller.permissionStateWord) == ["Allowed", "Not Allowed"])
+        let words = HostPermission.allCases.map(controller.permissionStateWord)
+        #expect(words == ["Allowed", "Not Allowed", "Not Checked"])
     }
 }

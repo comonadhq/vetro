@@ -1,4 +1,4 @@
-import { fact, since27 } from "@/lib/release-copy";
+import { fact, whileMacBeta, whilePhoneBeta } from "@/lib/release-copy";
 import { link, text, type Availability, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 
@@ -10,7 +10,10 @@ export const heroLead: readonly TextRun[] = [
   ),
 ];
 
-export const heroBeta = `The iPhone and iPad app will be listed as ${site.appStoreName}. It isn't on the App Store yet.`;
+export const heroBeta = whilePhoneBeta(
+  `The iPhone and iPad app will be listed as ${site.appStoreName}. It isn't on the App Store yet.`,
+  `The iPhone and iPad app is on the App Store as ${site.appStoreName}.`,
+);
 
 export const heroFinePrint = `Vetro for Mac ${fact.macRelease} is free and needs ${fact.macNeeds}. You can use voice control without a phone.`;
 
@@ -106,7 +109,7 @@ export const routeCards: readonly CopyBlock[] = [
 ];
 
 export const routesClosing =
-  "Connection Check lists the routes you can reach and lets you connect on one. Tailscale and Cloudflare carry the encrypted traffic, but they can't read it.";
+  "Vetro checks each route to your Mac and lets you connect on the one you choose. Tailscale and Cloudflare carry the encrypted traffic, but they can't read it.";
 
 export const abilitiesHeading = "What your phone can do";
 
@@ -147,7 +150,7 @@ export const abilityBlocks: readonly CopyBlock[] = [
     title: "Lock Vetro itself.",
     body: [
       text(
-        "App Lock hides the Mac preview behind Face ID until you unlock the app. It locks Vetro. It doesn't unlock your Mac.",
+        "Turn on App Lock, and Vetro asks for Face ID before it shows your Mac. App Lock locks only Vetro. It doesn't unlock your Mac.",
       ),
     ],
   },
@@ -212,39 +215,39 @@ export const macAppTabs: readonly MacTab[] = [
     darkSrc: "/screens/host-approvals-dark.webp",
     width: 1200,
     height: 764,
-    alt: "Vetro for Mac Approvals settings showing Approve With Face ID or Touch ID, Test Request, Ask, and Claude Code setup",
+    alt: "Vetro for Mac Approvals settings showing Approve With Face ID or Touch ID, Test Request, Unlock With iPhone, and Commands of Claude Code",
   },
   {
     id: "remote-access",
     label: "Remote Access",
     caption:
-      "Turn sharing or View-Only on or off, sign in to your tailnet inside Vetro for Mac, or attach your own Cloudflare Tunnel.",
+      "Turn sharing or View-Only on or off, sign in to Tailscale inside Vetro for Mac, or attach your own Cloudflare Tunnel.",
     lightSrc: "/screens/host-remote-access-signed-out-light.webp",
     darkSrc: "/screens/host-remote-access-signed-out-dark.webp",
     width: 1200,
     height: 764,
-    alt: "Vetro for Mac Remote Access settings showing Sharing, View-Only, Sign in to your tailnet, and Cloudflare Tunnel",
+    alt: "Vetro for Mac Remote Access settings showing Sharing, View-Only, the Tailscale sign-in, and Cloudflare Tunnel",
   },
   {
     id: "devices",
-    label: "Paired Devices",
-    caption: "See each paired iPhone and iPad, check whether its link is direct or relayed, and revoke one in a click.",
+    label: "Devices",
+    caption: "See each paired iPhone and iPad, and take its access away at any time. Its session ends at once.",
     lightSrc: "/screens/host-devices-light.webp",
     darkSrc: "/screens/host-devices-dark.webp",
     width: 1200,
     height: 764,
-    alt: "Vetro for Mac Paired Devices settings listing paired iPhones and iPads with Revoke buttons",
+    alt: "Vetro for Mac Devices settings listing paired iPhones and iPads with Remove buttons",
   },
   {
     id: "permissions",
     label: "Permissions",
     caption:
-      "Inspect Screen Recording, Accessibility, optional App Management and Full Disk Access, and opt-in Unlock With iPhone.",
+      "See what macOS allows: Screen Recording and Accessibility, and the optional App Management and Full Disk Access.",
     lightSrc: "/screens/host-permissions-light.webp",
     darkSrc: "/screens/host-permissions-dark.webp",
     width: 1200,
     height: 764,
-    alt: "Vetro for Mac Permissions settings showing Screen Recording, Accessibility, App Management, Full Disk Access, and Unlock With iPhone",
+    alt: "Vetro for Mac Permissions settings showing Screen & System Audio Recording, Accessibility, Local Network, Microphone, App Management, and Full Disk Access",
   },
 ];
 
@@ -265,9 +268,9 @@ export const steps: readonly Step[] = [
     id: "host",
     runs: [
       text(
-        since27(
+        whileMacBeta(
           "Confirm the short setup, then allow Screen Recording, Accessibility and Local Network access.",
-          "Allow Screen Recording, Accessibility and Local Network access, then click Start Hosting.",
+          "Follow the setup. It explains Screen Recording, Accessibility and Local Network, one step at a time.",
         ),
       ),
     ],
@@ -352,10 +355,10 @@ export const downloadHeading = "Be ready when your Mac asks.";
 export const downloadSubheading = "Vetro for Mac is free to download now.";
 
 export const downloadBody =
-  "The iPhone and iPad app isn't on the App Store yet. It will cost $24.99 a year with 3 free days, or $49.99 once. One plan covers all your Macs.";
+  `${whilePhoneBeta("The iPhone and iPad app isn't on the App Store yet. It will cost", "The iPhone and iPad app is on the App Store. It costs")} $24.99 a year with 3 free days, or $49.99 once. One plan covers all your Macs.`;
 
 export const downloadMacNeeds = `Version ${fact.macRelease}. It needs ${fact.macNeeds}.`;
 
-export const downloadPhoneNeeds = `It needs ${fact.phoneNeeds}. Listed at launch as ${site.appStoreName}.`;
+export const downloadPhoneNeeds = `It needs ${fact.phoneNeeds}. ${whilePhoneBeta("Listed at launch", "On the App Store")} as ${site.appStoreName}.`;
 
 export const guidesLead = "Set up Vetro, choose a route to your Mac, and fix a connection.";

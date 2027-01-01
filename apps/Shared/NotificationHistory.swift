@@ -37,6 +37,24 @@ enum SessionEvent: String, Codable, Sendable {
         }
     }
 
+    var titleWithNoEnd: LocalizedStringResource {
+        switch self {
+        case .requested: "Request ended with no result"
+        case .question: "A window asked a question"
+        case .needsMac: "Action was needed on the Mac"
+        case .connected, .disconnected, .alert, .approved, .denied, .expired, .withdrawn, .changed, .failed,
+             .jobFinished, .jobEnded, .promptClosed: title
+        }
+    }
+
+    var asks: Bool {
+        switch self {
+        case .alert, .requested, .question, .needsMac: true
+        case .connected, .disconnected, .approved, .denied, .expired, .withdrawn, .changed, .failed,
+             .jobFinished, .jobEnded, .promptClosed: false
+        }
+    }
+
     var icon: String {
         switch self {
         case .connected: "display"
@@ -79,7 +97,9 @@ struct HistoryEntry: Codable, Identifiable, Equatable {
     let id: UUID
     let event: SessionEvent
     let reference: UUID?
+    let peer: String?
     let date: Date
+    let endsAt: Date?
     var unread: Bool
 }
 
@@ -106,32 +126,46 @@ final class NotificationHistory {
     var hasUnread: Bool { entries.contains(where: \.unread) }
 
     @discardableResult
-    func record(_ event: SessionEvent, reference: UUID? = nil, at date: Date = .now) -> Bool {
+    func record(
+        _ event: SessionEvent,
+        of peer: String?,
+        reference: UUID? = nil,
+        at date: Date = .now,
+        until endsAt: Date? = nil
+    ) -> Bool {
         if event == .alert, let clearedAt, date <= clearedAt { return false }
         if let reference, entries.contains(where: { $0.reference == reference && $0.event == event }) {
             return false
         }
         let unread = event != .connected && event != .disconnected && event != .promptClosed
-        let entry = HistoryEntry(id: UUID(), event: event, reference: reference, date: date, unread: unread)
+        let entry = HistoryEntry(
+            id: UUID(),
+            event: event,
+            reference: reference,
+            peer: peer ?? reference.flatMap(knownPeer),
+            date: date,
+            endsAt: endsAt,
+            unread: unread
+        )
         entries.insert(entry, at: entries.firstIndex(where: { $0.date <= date }) ?? entries.endIndex)
         if entries.count > Self.capacity { entries.removeLast() }
         persist()
         return entries.contains { $0.id == entry.id }
     }
 
-    func recordApproval(_ message: ControlMessage) {
+    func recordApproval(_ message: ControlMessage, of peer: String?) {
         switch message {
-        case let .approvalRequest(request): record(.requested, reference: request.id)
-        case let .approvalEnded(id, end): record(SessionEvent(end), reference: id)
+        case let .approvalRequest(request): record(.requested, of: peer, reference: request.id)
+        case let .approvalEnded(id, end): record(SessionEvent(end), of: peer, reference: id)
         default: break
         }
     }
 
-    func recordJob(_ state: JobState) {
+    func recordJob(_ state: JobState, of peer: String?) {
         switch state.phase {
         case .running: break
-        case let .asks(dialog): record(.question, reference: dialog.id)
-        case let .ended(reason): record(reason == .finished ? .jobFinished : .jobEnded, reference: state.id)
+        case let .asks(dialog): record(.question, of: peer, reference: dialog.id)
+        case let .ended(reason): record(reason == .finished ? .jobFinished : .jobEnded, of: peer, reference: state.id)
         }
     }
 
@@ -141,11 +175,20 @@ final class NotificationHistory {
         persist()
     }
 
+    func forget(_ peer: String) {
+        entries.removeAll { $0.peer == peer || $0.peer == nil }
+        persist()
+    }
+
     func clear() {
         clearedAt = .now
         defaults?.set(clearedAt, forKey: Self.clearedKey)
         entries.removeAll()
         defaults?.removeObject(forKey: Self.key)
+    }
+
+    private func knownPeer(of reference: UUID) -> String? {
+        entries.first { $0.reference == reference && $0.peer != nil }?.peer
     }
 
     private func persist() {

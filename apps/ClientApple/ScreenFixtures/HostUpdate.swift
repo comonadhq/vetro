@@ -6,7 +6,7 @@
         case macUpdate
 
         var body: some View {
-            HostUpdateFixtureScreen()
+            MadeOnce { HostUpdateFixtureScreen() }
         }
     }
 

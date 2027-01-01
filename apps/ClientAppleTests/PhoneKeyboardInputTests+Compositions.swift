@@ -130,8 +130,10 @@ extension PhoneKeyboardInputTests {
         try await withPhone(lockController: lock) { phone in
             phone.input.compose("ni")
             phone.store.applyScenePhaseChangeSynchronously(.inactive)
-            #expect(phone.store.faceIDLockController.isLocked)
             #expect(await phone.typedText() == "ni")
+            phone.store.applyScenePhaseChangeSynchronously(.background)
+            #expect(phone.store.faceIDLockController.isLocked)
+            #expect(phone.input.text == PhoneKeyboardText.neutralStart)
         }
     }
 

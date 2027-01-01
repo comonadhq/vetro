@@ -4,50 +4,34 @@ import SwiftUI
 
 private let palette = KitPalette.standard
 
-enum HostPermission: CaseIterable, Identifiable, Sendable {
-    case screenRecording
-    case accessibility
-
-    var id: Self {
-        self
-    }
-
+extension HostPermission {
     var function: HostFunction {
         switch self {
         case .screenRecording: .screenRecording
         case .accessibility: .accessibility
+        case .localNetwork: .localNetwork
         }
     }
 
     var glyph: KitRowGlyph {
         switch self {
-        case .screenRecording: KitRowGlyph(systemImage: "rectangle.dashed.badge.record", tint: .red)
+        case .screenRecording: KitRowGlyph(systemImage: "rectangle.dashed.badge.record", tint: .indigo)
         case .accessibility: KitRowGlyph(systemImage: "accessibility", tint: .blue)
-        }
-    }
-
-    var connectStep: HostConnectStep {
-        switch self {
-        case .screenRecording: .openScreenRecording
-        case .accessibility: .openAccessibility
+        case .localNetwork: KitRowGlyph(systemImage: "wifi", tint: .blue)
         }
     }
 }
 
 extension HostSessionController {
-    func permissionStatus(_ permission: HostPermission) -> HostPermissionStatus {
-        switch permission {
-        case .screenRecording: screenRecordingPermission
-        case .accessibility: accessibilityPermission
+    func permissionLine(_ permission: HostPermission) -> String {
+        let status = permissionStatus(permission)
+        guard [.notAllowed, .someApps].contains(status) else {
+            return permission.function.sentence
         }
-    }
-
-    func permissionStateWord(_ permission: HostPermission) -> String {
-        switch permissionStatus(permission) {
-        case .unchecked: "Not Checked"
-        case .allowed: "Allowed"
-        case .someApps: "Some Apps"
-        case .notAllowed: "Not Allowed"
+        return switch permission {
+        case .screenRecording: "A phone sees no screen. \(missingPermission?.detail ?? "")"
+        case .accessibility: accessibilityGap.map { "\($0.limit) \($0.steps)" } ?? permission.function.sentence
+        case .localNetwork: "A phone can’t find this Mac on your Wi-Fi. Switch on Vetro for Mac in the list."
         }
     }
 }
@@ -60,11 +44,8 @@ struct PermissionsPane: View {
         string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles"
     )
 
-    static let limitsWithNoPermission = "Without Screen Recording, a phone sees no screen. "
-        + "Without Accessibility, a phone can only watch. "
-        + "Without App Management, Remove App on the phone cannot move other apps to the Trash. "
-        + "Without Full Disk Access, Free Up Space skips \(CleanupAccess.ownFolders.skippedKinds.count) "
-        + "of \(CleanupGroupKind.allCases.count) groups."
+    static let diskAccessLine = "\(HostFunction.fullDiskAccess.sentence) Without it, Free Up Space skips "
+        + "\(CleanupAccess.ownFolders.skippedKinds.count) of \(CleanupGroupKind.allCases.count) groups."
 
     let controller: HostSessionController
 
@@ -76,32 +57,22 @@ struct PermissionsPane: View {
                     KitRow(
                         glyph: permission.glyph,
                         title: permission.function.title,
-                        subtitle: permission.function.sentence
+                        subtitle: controller.permissionLine(permission)
                     ) {
                         stateAccessory(for: permission)
                     }
                     .home(permission.function)
                 }
+                MicrophoneAccessRow(mac: controller)
+            }
+            KitSectionHeader(title: "Optional")
+            KitCard {
                 appManagementRow
                 fullDiskAccessRow
             }
-            if let gap = controller.accessibilityGap, controller.accessibilityChecker.asksPerApp {
-                KitFooter(text: gap.steps)
-            }
-            KitFooter(text: Self.limitsWithNoPermission)
-            RemoteUnlockSection(controller: controller)
             gestureShortcutsSection
-            HStack {
-                Spacer()
-                Button("Recheck") {
-                    Task { await controller.recheckPermissions() }
-                }
-                .buttonStyle(.kit())
-            }
         }
-        .task {
-            await controller.recheckPermissions()
-        }
+        .watchesPermissions(of: controller)
     }
 
     @ViewBuilder
@@ -160,7 +131,7 @@ struct PermissionsPane: View {
                     KitRow(
                         glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
                         title: "Shortcuts Not Checked",
-                        subtitle: "Vetro could not read the shortcuts of this Mac."
+                        subtitle: "Vetro couldn’t read the shortcuts of this Mac."
                     ) {
                         Button("Show") {
                             controller.reopenGestureShortcutWarning()
@@ -209,10 +180,11 @@ struct PermissionsPane: View {
             subtitle: HostFunction.appManagement.sentence
         ) {
             if let url = Self.appManagementSettingsURL {
-                Button("Open Privacy & Security") {
+                Button("Open Settings") {
                     NSWorkspace.shared.open(url)
                 }
                 .buttonStyle(.kit())
+                .accessibilityLabel("Open Settings for App Management")
             }
         }
         .home(.appManagement)
@@ -222,13 +194,14 @@ struct PermissionsPane: View {
         KitRow(
             glyph: KitRowGlyph(systemImage: "internaldrive", tint: .gray),
             title: HostFunction.fullDiskAccess.title,
-            subtitle: HostFunction.fullDiskAccess.sentence
+            subtitle: Self.diskAccessLine
         ) {
             if let url = Self.fullDiskAccessSettingsURL {
-                Button("Open Full Disk Access") {
+                Button("Open Settings") {
                     NSWorkspace.shared.open(url)
                 }
                 .buttonStyle(.kit())
+                .accessibilityLabel("Open Settings for Full Disk Access")
             }
         }
         .home(.fullDiskAccess)
@@ -236,14 +209,23 @@ struct PermissionsPane: View {
 
     private func stateAccessory(for permission: HostPermission) -> some View {
         let isIncomplete = [.notAllowed, .someApps].contains(controller.permissionStatus(permission))
+        let isScreen = permission == .screenRecording
+        let isChecking = isScreen && controller.sharing.screenCheck == .running
+        let hasFailed = controller.sharing.screen == .refused && controller.sharing.screenCheck == .failed
+        let saysCheck = isScreen && (isChecking || hasFailed || !isIncomplete)
         return HStack(spacing: 10) {
-            Text(controller.permissionStateWord(permission))
-                .foregroundStyle(isIncomplete ? palette.textDestructive.color : palette.textSecondary.color)
-            if isIncomplete {
-                Button("Open System Settings") {
-                    controller.openSystemSettings(for: permission.connectStep)
+            Text(saysCheck ? controller.screenCheckLine : controller.permissionStateWord(permission))
+                .foregroundStyle(
+                    isIncomplete && !isChecking
+                        ? palette.textDestructive.color
+                        : palette.textSecondary.color
+                )
+            if isIncomplete || isScreen {
+                Button(controller.permissionStep(permission).title) {
+                    controller.openSystemSettings(for: permission)
                 }
                 .buttonStyle(.kit())
+                .disabled(isChecking)
             }
         }
     }

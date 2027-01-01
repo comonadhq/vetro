@@ -37,7 +37,7 @@ struct HostRemoteSetupTests {
             (
                 .failed(.controlUnreachable),
                 RemoteSetupStep(
-                    line: "Vetro cannot reach Tailscale. Check the internet connection.",
+                    line: "Vetro can’t reach Tailscale. Check the internet connection.",
                     action: .retry,
                     showsProgress: false
                 )
@@ -45,7 +45,7 @@ struct HostRemoteSetupTests {
             (
                 .failed(.stateUnreadable),
                 RemoteSetupStep(
-                    line: "Vetro cannot read its Tailscale sign-in. Sign in again.",
+                    line: "Vetro can’t read its Tailscale sign-in. Sign in again.",
                     action: .signInAgain,
                     showsProgress: false
                 )
@@ -70,8 +70,8 @@ struct HostRemoteSetupTests {
             (.stopped, signIn),
             (.starting, "Vetro contacts Tailscale. Wait a moment."),
             (.awaitingApproval, "Approve this Mac in the admin console first."),
-            (.failed(.controlUnreachable), "Tailscale does not work now. Click Retry first."),
-            (.failed(.library(code: 7)), "Tailscale does not work now. Click Retry first."),
+            (.failed(.controlUnreachable), "Tailscale doesn’t work now. Click Retry first."),
+            (.failed(.library(code: 7)), "Tailscale doesn’t work now. Click Retry first."),
             (.signedOut(.keyExpired), "Renew the Tailscale sign-in first."),
             (.failed(.stateUnreadable), signIn),
             (.signedOut(.notSignedIn), signIn)
@@ -102,11 +102,11 @@ struct HostRemoteSetupTests {
         let text = try visibleText(
             of: RemoteAccessPane(controller: controller),
             size: CGSize(width: 700, height: 1100),
-            expecting: ["Start sharing first."]
+            expecting: ["Sharing is off."]
         )
 
-        #expect(text.contains("Start sharing first."))
-        #expect(text.lacks("Sign in to"), "\(text)")
+        #expect(text.contains("Sharing is off."))
+        #expect(text.lacks("Sign In to"), "\(text)")
     }
 
     @Test(
@@ -135,7 +135,7 @@ struct HostRemoteSetupTests {
         ])
     }
 
-    @Test("A paired Client shows its node name and path word from the peer status [control:host-device-names]")
+    @Test("The node name and the path of a paired Client come from the peer status [control:host-device-names]")
     func pairedClientRowsShowNodeNameAndPath() throws {
         let direct = try TailnetStableNodeID(validating: "CLIENTA1")
         let missing = try TailnetStableNodeID(validating: "CLIENTB2")
@@ -167,11 +167,13 @@ struct HostRemoteSetupTests {
         #expect(rows.map(\.deviceName) == ["iPhone 17 Pro", "iPad Air", "Office iPhone"])
         #expect(rows.map(\.nodeName) == ["iphone-17-pro-vetro", nil, nil])
         #expect(rows.map(\.pathWord) == ["Direct", "Offline", nil])
-        #expect(rows.map(\.nameLine) == [
-            "iphone-17-pro-vetro",
-            "No Tailscale name to show now",
-            "No Tailscale name to show now"
+        #expect(rows.map(\.detail) == [
+            "iphone-17-pro-vetro · Straight to this Mac, the fastest path",
+            "Tailscale doesn’t see this device",
+            nil
         ])
+        #expect(rows.map { $0.line(isConnected: false, dateFormat: Self.pairingDay) }
+            == ["Ready with Tailscale", "Paired 1 January 1970", "Paired 1 January 1970"])
     }
 
     @Test("Hosting starts no Tailnet Node before Sign In, and after the node runs once the next launch starts it")
@@ -373,6 +375,43 @@ extension HostRemoteSetupTests {
         #expect(made.bitCount == 256)
         #expect(readBack == made)
     }
+
+    @Test("The line of a device says if it works and has no word of a path [control:host-device-line]", arguments: [
+        (.direct, "Ready with Tailscale"),
+        (.peerRelay, "Ready with Tailscale"),
+        (.relay, "Ready with Tailscale"),
+        (.idle, "Ready with Tailscale"),
+        (.offline, "Paired 3 December 2026"),
+        (nil, "Paired 3 December 2026")
+    ] as [(TailnetPeerPath?, String)])
+    func deviceLine(path: TailnetPeerPath?, line: String) {
+        let row = Self.pairedRow("iPhone 17 Pro", path: path)
+        let lines = [false, true].map { row.line(isConnected: $0, dateFormat: Self.pairingDay) }
+        #expect(lines == [line, "Connected now"])
+        for word in ["Direct", "Relay", "Idle", "Offline"] {
+            #expect(!lines.contains { $0.localizedCaseInsensitiveContains(word) }, "\(word)")
+        }
+    }
+
+    @Test("The symbol of a device comes from its name [control:host-device-symbol]", arguments: [
+        ("iPad Air", "ipad"), ("ipad", "ipad"), ("Office iPhone", "iphone"), ("Desk", "iphone")
+    ])
+    func deviceSymbol(name: String, symbol: String) {
+        #expect(Self.pairedRow(name, path: nil).symbol == symbol)
+    }
+
+    static let pairingDay = Date.FormatStyle(locale: Locale(identifier: "en_GB"), timeZone: .gmt)
+        .day().month(.wide).year()
+
+    private static func pairedRow(_ name: String, path: TailnetPeerPath?) -> RemoteSetupPairedClientRow {
+        RemoteSetupPairedClientRow(
+            id: "a",
+            deviceName: name,
+            nodeName: nil,
+            path: path,
+            pairedAt: Date(timeIntervalSince1970: 1_796_256_000)
+        )
+    }
 }
 
 @MainActor
@@ -395,7 +434,8 @@ func makeRemoteSetupHost(
     cloudflareConfigStore: HostCloudflareConfigStore? = nil,
     accessibilityChecker: any AccessibilityPermissionChecking = StubAccessibilityChecker(trusted: true),
     screenRecordingChecker: any ScreenRecordingPermissionChecking = StubScreenRecordingChecker(granted: true),
-    agentHookServices: HostAgentHookServices = .temporary()
+    agentHookServices: HostAgentHookServices = .temporary(),
+    lanAddressResolver: @escaping @Sendable () -> String? = { "192.168.1.42" }
 ) -> HostSessionController {
     HostSessionController(
         hostStaticKey: NoisePrivateKey(),
@@ -404,7 +444,7 @@ func makeRemoteSetupHost(
         peerStore: peerStore,
         accessibilityChecker: accessibilityChecker,
         screenRecordingChecker: screenRecordingChecker,
-        lanAddressResolver: { "192.168.1.42" },
+        lanAddressResolver: lanAddressResolver,
         hostTailnet: hostTailnet,
         tailnetSettings: tailnetSettings,
         sharingSettings: sharingSettings,

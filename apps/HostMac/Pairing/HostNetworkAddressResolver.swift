@@ -18,10 +18,6 @@ struct InterfaceLinkAddress: Equatable, Sendable {
 }
 
 enum HostNetworkAddressResolver {
-    static func preferredLANIPv4Address() -> String? {
-        selectPreferredIPv4(from: enumerateActiveIPv4Interfaces())
-    }
-
     static func preferredWakeMACAddresses() -> [MACAddress] {
         selectWakeMACAddresses(
             ipv4Candidates: enumerateActiveIPv4Interfaces(),
@@ -91,7 +87,7 @@ enum HostNetworkAddressResolver {
         return HostWakeInfo.firstUniqueAddresses(in: rankedLinks.map(\.macAddress))
     }
 
-    private static func isLinkLocalAddress(_ address: String) -> Bool {
+    static func isLinkLocalAddress(_ address: String) -> Bool {
         address.hasPrefix("169.254.")
     }
 
@@ -128,7 +124,7 @@ enum HostNetworkAddressResolver {
         return octets[0] == 192 && octets[1] == 168
     }
 
-    private static func enumerateActiveIPv4Interfaces() -> [InterfaceAddress] {
+    static func enumerateActiveIPv4Interfaces() -> [InterfaceAddress] {
         var interfaceList: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&interfaceList) == 0, let first = interfaceList else {
             return []

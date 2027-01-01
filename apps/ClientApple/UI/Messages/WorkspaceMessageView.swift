@@ -3,13 +3,19 @@ import SwiftUI
 
 struct MessageValues {
     let guideCard: GuideCard?
-    let microphoneQuestion: MicrophoneQuestion?
     let pictureTool: PictureTool?
+    #if VETRO_CALL_MICROPHONE
+        let microphoneQuestion: MicrophoneQuestion?
+    #endif
 }
 
 extension WorkspaceStore {
     var messageValues: MessageValues {
-        MessageValues(guideCard: visibleGuideCard, microphoneQuestion: microphoneQuestion, pictureTool: pictureTool)
+        #if VETRO_CALL_MICROPHONE
+            MessageValues(guideCard: visibleGuideCard, pictureTool: pictureTool, microphoneQuestion: microphoneQuestion)
+        #else
+            MessageValues(guideCard: visibleGuideCard, pictureTool: pictureTool)
+        #endif
     }
 }
 
@@ -19,18 +25,19 @@ struct WorkspaceMessageView: View {
     let values: MessageValues
     var closesPage = false
     var sideInset: CGFloat = 12
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         switch kind {
         case .approvalAsks, .approvalWaits, .approvalResult, .fingerStep, .askRuns, .askEnded, .jobAsks, .jobEnded,
              .jobRuns:
             strip
-        case .unlock, .inputBlock, .passwordField, .fileTransfer, .dictation, .guide:
+        case .inputBlock, .passwordField, .fileTransfer, .openMicrophone, .dictation, .guide:
             stateMessage
-        case .microphoneAsks, .controllerOffer, .pictureMode:
+        case .microphoneAsks, .controllerOffer, .pencilOffer, .pictureMode, .awayAccess:
             deviceMessage
-        case .surfaceNotice, .unlockNotice, .passwordFillNotice, .biometricReconfirm, .macPrompt, .menuNotice,
-             .clipboard, .hostClipboard, .power, .hostUpdate:
+        case .surfaceNotice, .displayFitted, .unlockNotice, .passwordFillNotice, .biometricReconfirm, .macPrompt,
+             .menuNotice, .clipboard, .hostClipboard, .power, .hostUpdate:
             notice
         }
     }
@@ -55,11 +62,17 @@ struct WorkspaceMessageView: View {
     @ViewBuilder private var deviceMessage: some View {
         switch kind {
         case .microphoneAsks:
-            if let question = values.microphoneQuestion {
-                MicrophoneBannerView(store: store, question: question)
-            }
+            #if VETRO_CALL_MICROPHONE
+                if let question = values.microphoneQuestion {
+                    MicrophoneBannerView(store: store, question: question)
+                }
+            #endif
         case .controllerOffer:
             GamepadOffer(store: store)
+        case .pencilOffer:
+            PencilOffer(store: store)
+        case .awayAccess:
+            AwayMessage(store: store)
         default:
             switch values.pictureTool {
             case .pencil:
@@ -78,13 +91,11 @@ struct WorkspaceMessageView: View {
 
     @ViewBuilder private var stateMessage: some View {
         switch kind {
-        case .unlock:
-            WorkspaceMacUnlockBannerView(store: store)
         case .fileTransfer:
             if let text = store.fileTransferText {
                 fileTransferBanner(text)
             }
-        case .dictation:
+        case .openMicrophone, .dictation:
             if let banner = store.dictationBanner {
                 dictationBannerView(banner)
             }
@@ -110,10 +121,12 @@ struct WorkspaceMessageView: View {
         case .surfaceNotice:
             dismissibleStatusBanner(
                 store.displayFocusState.surfaceNoticeBanner,
-                systemImage: "display.trianglebadge.exclamationmark",
-                tint: .caution,
+                systemImage: store.isSample ? "desktopcomputer" : "display.trianglebadge.exclamationmark",
+                tint: store.isSample ? .blue : .caution,
                 onDismiss: store.dismissSurfaceNotice
             )
+        case .displayFitted:
+            FitMessage(store: store)
         case .unlockNotice:
             biometricAwareStatusBanner(
                 store.macUnlockState.noticeMessage,
@@ -138,7 +151,13 @@ struct WorkspaceMessageView: View {
                 macPromptBanner(prompt)
             }
         case .menuNotice:
-            dismissibleStatusBanner(store.menus.notice, systemImage: "command", onDismiss: store.dismissMenuNotice)
+            let isSent = store.menus.notice == nil
+            dismissibleStatusBanner(
+                isSent ? store.menus.sentText : store.menus.notice,
+                systemImage: isSent ? "checkmark.circle.fill" : "command",
+                tint: isSent ? .green : .blue,
+                onDismiss: store.dismissMenuNotice
+            )
         case .clipboard:
             if let text = store.clipboardPushStatus.noticeText {
                 clipboardBanner(text)
@@ -187,7 +206,7 @@ struct WorkspaceMessageView: View {
                     .frame(width: 44, height: 44)
             } else {
                 if offersBiometricFill {
-                    KitBannerButton(title: fillTitle) {
+                    KitBannerButton(title: fillTitle, tint: KitPalette.standard.textConsent.color) {
                         Task { _ = await store.requestBiometricPasswordFill(target: .systemPrompt) }
                     }
                     .accessibilityIdentifier("workspace.fillMacPasswordButton")
@@ -230,13 +249,17 @@ struct WorkspaceMessageView: View {
                     Task { await store.sendLargeClipboardImageAsFile() }
                 }
             }
+            if store.clipboardPushStatus == .applied {
+                KitBannerButton(title: "Paste") { Task { await store.pasteOnTheMac() } }
+                    .accessibilityIdentifier("workspace.pasteOnTheMac")
+            }
             KitBannerButton(title: "Dismiss", action: store.dismissClipboardPushStatus)
         }
     }
 
     private var dictationGlyph: (name: String, tint: KitTint) {
         guard !store.dictationState.isActive else {
-            return ("mic.fill", .blue)
+            return ("mic.fill", store.dictationState.microphoneTint)
         }
         guard !store.hasDictationFailed else {
             return ("mic.slash", .caution)
@@ -266,6 +289,12 @@ struct WorkspaceMessageView: View {
                     Task { await store.stopDictationBanner() }
                 }
             } else {
+                if store.canGoOnDictating {
+                    KitBannerButton(title: "Speak") { Task { await store.toggleDictation() } }
+                }
+                if store.isMicrophoneRefused {
+                    KitBannerButton(title: "Open Settings") { AppSettings.url.map { openURL($0) } }
+                }
                 KitBannerButton(title: "Dismiss", action: store.dismissDictationBanner)
             }
         }
@@ -299,8 +328,13 @@ private extension WorkspaceMessageView {
                     .controlSize(.small)
                     .frame(width: 24, height: 24)
             } message: {
-                Text("Confirm on your Mac to re-enable Face ID or Touch ID.")
+                Text(store.biometryQuestionOnMac)
             } actions: {
+                if let endsAt = store.biometricReconfirmState.endsAt {
+                    ApprovalTimeText(endsAt: endsAt)
+                        .font(.footnote)
+                        .foregroundStyle(KitPalette.standard.textSecondary.color)
+                }
                 KitBannerButton(title: "Cancel") {
                     Task { await store.cancelBiometricReconfirm() }
                 }

@@ -1,5 +1,7 @@
 # Vetro interface review, 28 December 2026
 
+This review describes the build of 28 December 2026. Some names changed after it. `ask-contract.md` and `b20-s14-mac-homes-contract.md` hold the present names and places.
+
 ## What to ship first
 
 A person who opens Vetro needs to know which Mac and display they control, what a request will change and how to stop it. Keep those answers visible during a session. The first successful use of Ask should be to find a control in a familiar app. A person can then try an action with a separate approval.
@@ -105,9 +107,9 @@ With **Read Button Labels** on and Screen Recording allowed, Vetro can also chec
 
 ## Prepare Ask on this Mac
 
-Choose **Show Guide** in Ask settings. The Access page shows the Mac permissions. Allow Accessibility for the apps you want to use. Screen Recording enables picture search and window previews. Start dictation from the microphone when you want to use speech. You can leave the microphone off and type every request.
+Choose **Show Guide** in Ask settings. The page has three rows: Accessibility, the speech file and a key to talk. Allow Accessibility for the apps you want to use. The key stays off until you click it. You can leave the microphone off and type every request.
 
-On **Local model**, keep exact names, choose Apple Intelligence or download the optional model. The Mac checks the file before loading it. **Try Sample** uses a made-up calendar and looks for Today. It reads no real window.
+In Ask settings, keep exact names, choose Apple Intelligence or download the optional model. The Mac checks the file before loading it. **Try Sample** uses a made-up calendar and looks for Today. It reads no real window.
 
 For pictures, choose **Qwen Vision** in Ask settings or download it when you ask for an object in a picture. The two files need 2.28 GB. You can pause, resume or remove the download. You can use it with any choice of text model. Downloading the files takes no picture.
 
@@ -117,7 +119,7 @@ Choose **Check Now** for a model update. You can turn on a daily check in Ask se
 
 Review the date and size before you download. Vetro keeps the current model available until the new one passes the file check and the Calendar exercise. You can pause, resume or discard an update.
 
-In **Try it**, open the bar and bring a familiar app to the front. Choose **Try Explore**. Select a name to highlight it. Then ask for a step in Review & Act. Click Stop to end it.
+Open the bar and bring a familiar app to the front. Open **Examples & Modes** and choose **Try Explore**. Select a name to highlight it. Then ask for a step in Review & Act. Click Stop to end it.
 
 ## Work through a request
 

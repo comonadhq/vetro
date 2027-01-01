@@ -14,7 +14,7 @@ enum SymbolicHotKeyReadError: Error, Equatable, Sendable {
     case invalidFormat(String)
 
     var userMessage: String {
-        "Vetro could not read the shortcuts of this Mac. Look at them in Keyboard Shortcuts."
+        "Vetro couldn’t read the shortcuts of this Mac. Look at them in Keyboard Shortcuts."
     }
 }
 
@@ -50,7 +50,7 @@ struct HostGestureShortcutWarning: Equatable, Identifiable, Sendable {
             "\(gestureName) uses \(actual.displayDescription) on this Mac, but Vetro sends \(shortcut). "
                 + "Set it to \(shortcut) in Keyboard Shortcuts."
         case .unverified:
-            "Vetro cannot read the shortcut of \(gestureName) on this Mac. "
+            "Vetro can’t read the shortcut of \(gestureName) on this Mac. "
                 + "Set it to \(shortcut) in Keyboard Shortcuts."
         }
     }

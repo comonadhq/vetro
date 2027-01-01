@@ -18,6 +18,7 @@ struct ClientKitTokensTests {
             }
         }
         #expect(KitButtonFill.action.hex() == 0x2F6FE4)
+        #expect(KitButtonFill.action.hex(pressed: true) == 0x1B46C8)
         #expect(KitButtonFill.consent.hex() == 0xB9500F)
         #expect(KitButtonFill.consent.hex(pressed: true) == 0x8F3C09)
     }

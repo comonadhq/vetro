@@ -13,6 +13,8 @@ struct ApprovingPhone {
 
 enum ApprovalNotAsked: Equatable, Sendable {
     case noDevice
+    case alertNotSent
+    case nobodyConnected
     case olderDevice
     case viewOnly
     case refused(ApprovalRefusal)

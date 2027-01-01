@@ -85,13 +85,15 @@ private extension VetroFunction {
               self != .blackScreens || facts.isBlackScreensOffered,
               self != .macAlerts || facts.hasAlerts,
               self != .wakeMac || facts.canWake,
+              ![.deviceGroups, .deviceGroupOfMac].contains(self) || facts.hasGroups || macs.count > 1,
               self != .switchMac || (facts.isConnected && macs.count > 1)
         else {
             return []
         }
         let needsMac = place.needsSession && !facts.isConnected
-        guard place == .macDetails || [.connect, .switchMac].contains(self) || needsMac,
-              !(needsMac && macs.isEmpty)
+        guard place == .macDetails || [.connect, .switchMac].contains(self) || Self.microphoneOfMac
+            .contains(self) || needsMac,
+            !(needsMac && macs.isEmpty)
         else {
             return [FunctionHit(function: self, mac: nil, block: block(facts))]
         }

@@ -15,16 +15,19 @@ extension HostFunction: Equatable {
 }
 
 extension HostFunction {
-    static let all = remoteAccess + devices + approvals + general + permissions
+    static let all = remoteAccess + devices + ask + approvals + general + permissions
 
     private static let remoteAccess = [
-        sharing, viewOnly, copyAddress, tailscaleAccount, macName, allowOthers, cloudflareTunnel, quickTunnel
+        sharing, viewOnly, stayAwake, copyAddress, tailscaleAccount, macName, allowOthers, cloudflareTunnel, quickTunnel
     ]
     private static let devices = [pairDevice, revokeDevice]
-    private static let approvals = [phoneApproval, phoneAlerts, screenSteps, agentCommands]
+    private static let ask = [
+        screenSteps, askApproval, askMicrophone, askShortcut, askSkippedApps, askAdvanced
+    ]
+    private static let approvals = [phoneApproval, phoneAlerts, unlockWithIPhone, agentCommands]
     private static let general = [macAppUpdate, updateChannel, startWithMac, blackScreens, sessionEnd, licenses]
     private static let permissions = [
-        screenRecording, accessibility, appManagement, fullDiskAccess, unlockWithIPhone, gestureShortcuts
+        screenRecording, accessibility, localNetwork, microphone, appManagement, fullDiskAccess, gestureShortcuts
     ]
 
     static let sharing = HostFunction(
@@ -38,8 +41,16 @@ extension HostFunction {
         id: "viewOnly",
         pane: .remoteAccess,
         title: "View-Only",
-        sentence: "Phones can watch this Mac but cannot control it.",
+        sentence: "Phones can watch this Mac but can’t control it.",
         words: ["Control", "Input"]
+    )
+    static let stayAwake = HostFunction(
+        id: "stayAwake",
+        pane: .remoteAccess,
+        title: "Stay Awake for Your Phone",
+        sentence: "While this Mac has power, it doesn’t fall asleep by itself, so your phone can reach it. The screen "
+            + "still turns off, and the lock still works. On a MacBook, leave the lid open.",
+        words: ["Sleep", "Awake", "Power", "Energy"]
     )
     static let copyAddress = HostFunction(
         id: "copyAddress",
@@ -94,7 +105,7 @@ extension HostFunction {
         id: "revokeDevice",
         pane: .devices,
         title: "Paired Devices",
-        sentence: "Lists each paired device. A revoked device cannot connect until it pairs again.",
+        sentence: "Lists each paired device. A removed device must pair again.",
         words: ["Revoke", "Remove", "iPhone", "iPad"]
     )
     static let phoneApproval = HostFunction(
@@ -111,12 +122,15 @@ extension HostFunction {
         sentence: "Your phone tells you that this Mac needs an answer, also when Vetro is closed there.",
         words: ["Notifications", "iCloud"]
     )
-    static let screenSteps = HostFunction(
-        id: "screenSteps",
+    static let unlockWithIPhone = HostFunction(
+        id: "unlockWithIPhone",
         pane: .approvals,
-        title: "Find a Step on the Screen",
-        sentence: "You write the name of a button, a tab or a switch on your phone, and this Mac finds it.",
-        words: ["Ask", "Button", "Assistant"]
+        title: "Unlock With iPhone",
+        sentence: "Unlocks this Mac after Face ID or Touch ID on your iPhone.",
+        words: [
+            "Lock Screen", "Password", "Biometrics", "Face ID", "Touch ID", "Lock Screen and Passwords",
+            "Fill Mac Password Prompts"
+        ]
     )
     static let agentCommands = HostFunction(
         id: "agentCommands",
@@ -172,9 +186,9 @@ extension HostFunction {
     static let screenRecording = HostFunction(
         id: "screenRecording",
         pane: .permissions,
-        title: "Screen Recording",
-        sentence: "Shows this Mac on your iPhone or iPad.",
-        words: ["Privacy"]
+        title: "Screen & System Audio Recording",
+        sentence: "Shows this Mac on your iPhone or iPad. macOS can ask about it again from time to time.",
+        words: ["Privacy", "Screen Recording"]
     )
     static let accessibility = HostFunction(
         id: "accessibility",
@@ -183,26 +197,33 @@ extension HostFunction {
         sentence: "Sends your taps and keys to this Mac, and finds the menu commands that you search.",
         words: ["Privacy", "Control"]
     )
+    static let localNetwork = HostFunction(
+        id: "localNetwork",
+        pane: .permissions,
+        title: "Local Network",
+        sentence: "Lets your phone find this Mac on your Wi-Fi.",
+        words: ["Privacy", "Wi-Fi", "Bonjour"]
+    )
+    static let microphone = HostFunction(
+        id: "microphone",
+        pane: .permissions,
+        title: "Microphone",
+        sentence: "Lets you talk to Ask on this Mac. It is on only after your click, and your speech stays here.",
+        words: ["Privacy", "Voice", "Talk", "Dictation"]
+    )
     static let appManagement = HostFunction(
         id: "appManagement",
         pane: .permissions,
         title: "App Management",
-        sentence: "Optional. Lets your phone move a Mac app to the Trash.",
+        sentence: "Lets your phone move a Mac app to the Trash.",
         words: ["Privacy", "Remove App"]
     )
     static let fullDiskAccess = HostFunction(
         id: "fullDiskAccess",
         pane: .permissions,
         title: "Full Disk Access",
-        sentence: "Optional. Free Up Space then also finds the Trash, old installers and large files.",
+        sentence: "Free Up Space then also finds the Trash, old installers and large files.",
         words: ["Privacy", "Free Up Space", "Trash"]
-    )
-    static let unlockWithIPhone = HostFunction(
-        id: "unlockWithIPhone",
-        pane: .permissions,
-        title: "Unlock With iPhone",
-        sentence: "Unlocks this Mac after Face ID or Touch ID on your iPhone.",
-        words: ["Lock Screen", "Password", "Biometrics", "Face ID", "Touch ID"]
     )
     static let gestureShortcuts = HostFunction(
         id: "gestureShortcuts",
@@ -210,6 +231,70 @@ extension HostFunction {
         title: "Gesture Shortcuts",
         sentence: "Checks that the Mac shortcuts match your finger swipes.",
         words: ["Gestures", "Swipes", "Mission Control", "Spaces", "App Exposé", "Show Desktop"]
+    )
+}
+
+extension HostFunction {
+    static let screenSteps = HostFunction(
+        id: "screenSteps",
+        pane: .ask,
+        title: "Ask Vetro",
+        sentence: "You say or type what you want, and this Mac finds the step.",
+        words: ["Find a Step on the Screen", "Set Up Ask on This Mac", "Button", "Assistant", "Request"]
+    )
+    static let askApproval = HostFunction(
+        id: "askApproval",
+        pane: .ask,
+        title: "Ask for Approval",
+        sentence: "Says when Vetro asks before a step.",
+        words: ["Every Step", "Destructive Steps Only"]
+    )
+    static let askMicrophone = HostFunction(
+        id: "askMicrophone",
+        pane: .ask,
+        title: "Microphone and Language",
+        sentence: "Chooses what Vetro hears you with, and the language that you speak.",
+        words: ["Voice, Pointer & Privacy", "Customize", "Dictation Language", "iPhone as the Microphone"]
+    )
+    static let askShortcut = HostFunction(
+        id: "askShortcut",
+        pane: .ask,
+        title: "Shortcut",
+        sentence: "Opens Ask from any app with one key.",
+        words: ["Ask Vetro Shortcut", "Key", "Pause and Type"]
+    )
+    static let askSkippedApps = HostFunction(
+        id: "askSkippedApps",
+        pane: .ask,
+        title: "Apps That Ask Skips",
+        sentence: "Lists the apps where Ask reads nothing, and the apps where it only points.",
+        words: [
+            "Excluded Apps", "Exclude an App", "App Access", "Show Me Only", "Use Show Me in an App",
+            "Skip These Apps", "Only Point in These Apps"
+        ]
+    )
+    static let askAdvanced = HostFunction(
+        id: "askAdvanced",
+        pane: .ask,
+        title: "Advanced",
+        sentence: "Holds the models, the voice, the highlight, local tools, skills and history of Ask.",
+        words: [
+            "Understanding", "Look for the Next Step", "After 30 Quiet Seconds", "Setup Guide", "Style",
+            "Offer a Review for More Buttons", "Use the Pointer With the Shortcut", "Your Corrections",
+            "Find Corrections With 3 Phrases", "Words That Vetro Hears Wrong", "Your Voice", "Manage MCP Apps",
+            "Command Model", "Exact Names Only", "Apple Intelligence", "Qwen 3", "Qwen Vision", "Download",
+            "Check for Model Updates Daily", "Read Button Labels in the Picture", "Show Only",
+            "Only Point, Never Press",
+            "Suggestion Threshold", "Prepare the Model at Startup", "Test on This Mac", "Measure Response Time",
+            "Offer a Review for More Native Buttons", "Action Review", "Preview the Next Step Automatically",
+            "After 30 Seconds of Inactivity", "Speech Engine", "Dictate With", "Whisper Base", "Listen",
+            "Have a Conversation", "Hold to Talk", "Hey Vetro", "Preview Requests After Dictation",
+            "Use Names in the Front Window", "Reduce Echo With Voice Processing", "Speak Answers", "Spoken Replies",
+            "Voice of the Answers", "Speed", "Speech Corrections", "Phrase Calibration", "Speaker Verification",
+            "Voiceprint", "Highlight", "Color", "Line Width", "Glide Between Controls",
+            "Use Pointer Position With the Ask Shortcut", "Local MCP Apps", "Local Tools", "Skills",
+            "Record a Skill", "Built In", "Added by You", "Add Skill", "History", "Keep Local Activity"
+        ]
     )
 }
 
@@ -227,8 +312,12 @@ extension HostFunction {
             let names = [function.title] + function.words
             return words.allSatisfy { word in names.contains { $0.localizedStandardContains(word) } }
         }
-        let first = found.filter { $0.title.localizedStandardContains(phrase) }
-        return first + found.filter { !first.contains($0) }
+        let rank = { (function: Self) in
+            if function.title.localizedCaseInsensitiveCompare(phrase) == .orderedSame { return 0 }
+            if function.title.localizedStandardContains(phrase) { return 1 }
+            return function.words.contains { $0.localizedStandardContains(phrase) } ? 2 : 3
+        }
+        return (0 ... 3).flatMap { place in found.filter { rank($0) == place } }
     }
 }
 
@@ -253,7 +342,7 @@ private struct HostFunctionHome: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay {
-                RoundedRectangle(cornerRadius: KitMetrics.cardRadius)
+                RoundedRectangle(cornerRadius: KitRadius.outer)
                     .fill(KitTint.blue.color.opacity(isMarked ? 0.18 : 0))
                     .allowsHitTesting(false)
             }
@@ -275,7 +364,7 @@ private struct HostFunctionHome: ViewModifier {
     }
 
     private func mark(_ isOn: Bool) {
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
+        withAnimation(KitMotion.quick.animation(reduceMotion: reduceMotion)) {
             isMarked = isOn
         }
     }

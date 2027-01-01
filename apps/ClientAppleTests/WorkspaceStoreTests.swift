@@ -196,7 +196,7 @@ struct WorkspaceStoreTests {
             let trackpadView = try #require(Self.firstSubview(ofType: TrackpadControlUIView.self, in: window))
             #expect(trackpadView.canBecomeFirstResponder == false)
 
-            store.applyScreenSetup(ScreenSetup(model: .pointer, view: .full, isKeyboardShown: true))
+            store.applyScreenSetup(ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false))
             try await waitUntilMainActor {
                 window.layoutIfNeeded()
                 return Self.firstSubview(ofType: TrackpadControlUIView.self, in: window) == nil

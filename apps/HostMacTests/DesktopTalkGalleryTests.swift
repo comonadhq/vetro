@@ -23,8 +23,8 @@ extension DesktopAskTests {
         let options = mac.ask.services.preferences
         let size = CGSize(width: 560, height: 96)
         for (approval, words) in [
-            (DesktopPreferences.Approval.every, ["Ask for Approval", "Nothing runs", "Every step"]),
-            (.destructive, ["Ask for Approval", "still ask", "Destructive steps only"])
+            (DesktopPreferences.Approval.every, ["Ask for Approval", "You approve each step", "Every step"]),
+            (.destructive, ["Ask for Approval", "run at once", "Destructive steps only"])
         ] {
             options.approval = approval
             let row = KitCard { DesktopApprovalRow(mac: mac, options: options) }.padding(12)
@@ -52,7 +52,7 @@ extension DesktopAskTests {
             mac,
             name: "talk-ideas",
             height: 372,
-            expected: ["Listen", "Think", "Review", "Act", "Try saying"]
+            expected: ["Say, for example", "Open Notes"]
         )
         await desktop.take(utterance: "Click Next Page", on: mac)
         await desktop.approve(on: mac)
@@ -60,7 +60,7 @@ extension DesktopAskTests {
         await desktop.take(utterance: "No, Preview", on: mac)
         await desktop.take(utterance: "yes", on: mac)
         try requestImage(mac, name: "talk-review", height: 546, expected: [
-            "No, Preview", "Press Preview", "Approve Step", "A voice cannot approve", "Stop"
+            "Press Preview", "You said “No, Preview”", "Do It", "Vetro needs your hand", "Stop"
         ])
         desktop.reset()
         await desktop.take(utterance: "Fill the quantity field with free.", on: mac)
@@ -68,7 +68,7 @@ extension DesktopAskTests {
             mac,
             name: "talk-text",
             height: 546,
-            expected: ["Quantity", "free", "Approve Step", "Add Full Stop"]
+            expected: ["Quantity", "free", "Do It", "Add Full Stop"]
         )
         desktop.retype("3")
         await desktop.approve(on: mac)
@@ -83,8 +83,8 @@ extension DesktopAskTests {
         let mac = try makeMac()
         let skills = mac.ask.services.skills
         let size = CGSize(width: 520, height: 620)
-        let page = Form { DesktopSkillRows(mac: mac, skills: skills) }.formStyle(.grouped)
-        try gallery(page, "skills", size, ["Built in", "Notes", "Finder", "Add Skill"])
+        let page = KitPage { DesktopSkillRows(mac: mac, skills: skills) }
+        try gallery(page, "skills", size, ["Built In", "Notes", "Finder"])
         let mail = try #require(SkillBook.builtIn.first { $0.id == "mail" })
         try gallery(
             DesktopSkillReview(skill: mail, add: {}, cancel: {}),

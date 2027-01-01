@@ -231,6 +231,17 @@ func withPrivateTestDefaults<T>(
     return try body(defaults)
 }
 
+@MainActor
+func withPrivateTestDefaults<T>(
+    prefix: String,
+    _ body: @MainActor (UserDefaults) async throws -> T
+) async throws -> T {
+    let suiteName = "\(prefix)-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suiteName))
+    defer { removePrivateTestDefaults(defaults, suiteName: suiteName) }
+    return try await body(defaults)
+}
+
 func removePrivateTestDefaults(_ defaults: UserDefaults, suiteName: String) {
     defaults.removePersistentDomain(forName: suiteName)
     CFPreferencesAppSynchronize(suiteName as CFString)
@@ -270,13 +281,13 @@ func makeRunningTailnetStatus(
     )
 }
 
-func makePairedPeer(name: String, tailnetNodeID: TailnetStableNodeID?) -> PairedPeer {
+func makePairedPeer(name: String, tailnetNodeID: TailnetStableNodeID?, pairedAt: Int64 = 1) -> PairedPeer {
     let publicKey = NoisePrivateKey().publicKey
     return PairedPeer(
         id: String(publicKey.hexString.prefix(16)),
         name: name,
         publicKey: publicKey,
-        pairedAtUnixSeconds: 1,
+        pairedAtUnixSeconds: pairedAt,
         tailnetNodeID: tailnetNodeID
     )
 }

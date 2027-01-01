@@ -17,9 +17,12 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
     private weak var preferences: DesktopPreferences?
     private weak var desktop: DesktopAsk?
 
-    func show(_ mac: HostSessionController) {
+    func show(_ mac: HostSessionController, takesKeys: Bool = true) {
+        let talk = mac.ask.services.desktop.talk
+        if !talk.isOn, talk.notice?.isAboutVoice == true { talk.notice = nil }
+        mac.ask.services.assistant.prepare()
         if let panel {
-            expand()
+            if takesKeys { expand() } else { bar.expand() }
             panel.orderFrontRegardless()
             return
         }
@@ -40,6 +43,10 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
             guard let self else { return true }
             return !self.bar.folded && desktop?.talk.recorder.isRecording != true
         }
+        shown.takesReturn = { [weak desktop, weak mac] hand, isHeld in
+            guard let desktop, let mac else { return false }
+            return desktop.takeReturn(hand, isHeld: isHeld, on: mac)
+        }
         shown.isReleasedWhenClosed = false
         shown.hidesOnDeactivate = false
         shown.isMovableByWindowBackground = true
@@ -54,7 +61,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         let view = NSHostingView(rootView: DesktopAskPanel(mac: mac, desktop: mac.ask.services.desktop))
         view.sizingOptions = []
         shown.contentView = view
-        if shouldAutoFocus {
+        if takesKeys, shouldAutoFocus {
             shown.makeKeyAndOrderFront(nil)
         } else {
             shown.orderFrontRegardless()
@@ -124,6 +131,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         desktop.talk.recorder.cancel()
         desktop.reset()
         desktop.talk.clearUndoHistory()
+        desktop.talk.notice = nil
         bar.fold()
         yieldKeyFocus()
     }
@@ -208,8 +216,12 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         bar.isVisible = panel?.occlusionState.contains(.visible) == true
     }
 
+    func windowDidBecomeKey(_: Notification) { bar.isKey = true }
+
+    func windowDidResignKey(_: Notification) { bar.isKey = false }
+
     func windowWillClose(_: Notification) {
-        bar.isVisible = false
+        (bar.isVisible, bar.isKey) = (false, false)
         spaces?.cancel()
         observeTakeover(nil)
         observeEscape(nil)
@@ -220,7 +232,8 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         desktop?.cancel()
         desktop?.reset()
         desktop?.talk.forgetAll()
-        bar.options = false
+        desktop?.talk.notice = nil
+        (bar.options, bar.page) = (false, nil)
         mark(nil)
         panel?.contentView = nil
         panel = nil
@@ -239,7 +252,6 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
             visible: screenArea?.visibleFrame ?? screen.visibleFrame,
             style: preferences?.pointer ?? .outline,
             tint: preferences?.tint ?? .blue,
-            thickness: preferences?.thickness ?? 3,
             label: desktop?.highlightLabel ?? "Here"
         )
         if let marker, preferences?.glide == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
@@ -291,8 +303,9 @@ struct DesktopHighlight: View {
     let visible: CGRect
     let style: DesktopPreferences.Pointer
     let tint: DesktopPreferences.Tint
-    let thickness: CGFloat
     let label: String
+
+    private static let lineWidth: CGFloat = 3
 
     private var tagHeight: CGFloat { style == .tag ? 24 : 0 }
     var below: Bool { target.maxY + 5 + tagHeight > visible.maxY }
@@ -318,7 +331,7 @@ struct DesktopHighlight: View {
     var body: some View {
         VStack(spacing: 0) {
             if style == .tag, !below { tag }
-            RoundedRectangle(cornerRadius: 7).strokeBorder(color, lineWidth: thickness)
+            RoundedRectangle(cornerRadius: KitRadius.inner).strokeBorder(color, lineWidth: Self.lineWidth)
                 .shadow(color: color.opacity(style == .glow ? 1 : 0), radius: 5)
                 .frame(width: target.width + 10, height: target.height + 10)
             if style == .tag, below { tag }

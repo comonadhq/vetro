@@ -98,6 +98,9 @@ public extension InputEngine {
         sessionPhase: SessionPhase
     ) throws(InputEngineError) {
         let secureInputActive = try validateManualInputGate(sessionID: sessionID, sessionPhase: sessionPhase)
+        if secureInputActive, case .dictatedText = input.event {
+            throw .secureEventInputActive
+        }
         let geometry = try readySurface(revision: input.surfaceRevision, sessionID: sessionID)
         if case let .device(device) = input.event {
             try injectDevice(device, geometry: geometry)

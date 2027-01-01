@@ -43,6 +43,20 @@ One ordered network path (`LAN`, `Tailscale`, `Cloudflare Tunnel`, or `Relay`) u
 _Avoid_: Raw endpoint, socket route
 _Code_: `TransportRoute`
 
+**Way**:
+The name that a person sees for a Transport Route. The Client and the Host take the order and the words from one type. In the apps, no way has the name LAN, Local Network or Cloudflare Tunnel. The row Cloudflare Tunnel in the Mac settings names the setup.
+_Avoid_: Raw route name in UI text
+_Code_: `MacWay`
+
+| Order | Way | One line | It holds |
+|---|---|---|---|
+| 1 | Wi-Fi | At home, on the same Wi-Fi or cable network | `LAN`. The Mac or the phone can use a cable |
+| 2 | Tailscale | From anywhere, with your own account | `Tailscale`, straight or through a relay |
+| 3 | Cloudflare | From anywhere, on your own web address | `Cloudflare Tunnel`, and the Quick Tunnel for a short use |
+
+A line about a live connection says "Connected on this network" for the first way, because the name Wi-Fi is not true for a cable.
+iOS and macOS use the name Local Network for their permission, so a text about that permission says it one time.
+
 **Dual-WSS**:
 Two loopback WebSocket lanes (`/v1/ws/control` and `/v1/ws/media`) that isolate input and control traffic from video congestion on TCP tunnels.
 _Avoid_: Single socket, HTTP tunnel stream
@@ -70,8 +84,13 @@ The pointer that macOS draws on the Mac screen. The Host can leave it out of the
 _Avoid_: Host cursor, system cursor
 _Code_: `ControlMessage.setMacCursorShown`
 
+**Sample Mac**:
+A drawn Mac inside the Client that answers input with no Host and no Session.
+_Avoid_: Demo Mode, sample Host
+_Code_: `SampleMac`
+
 **Vetro Display**:
-A software display on the Host in the shape of the Client device, with a Mac text size that the person selects.
+A software display on the Host in the shape of the Client device, with a Mac text size that the person selects. The Client calls it Fit to iPhone or Fit to iPad, and the list of displays calls it Vetro Display.
 _Avoid_: Dummy screen, fake monitor
 
 **Only This Display**:
@@ -90,7 +109,7 @@ _Avoid_: App stream, single-app mode
 _Code_: `WindowIdentity`
 
 **Window Arrangement**:
-One, Two or Bring Here. The Host moves real Mac windows on the shown display and puts them back at the end of the Session.
+One window, two windows or Bring Here. The Host moves real Mac windows on the shown display and puts them back at the end of the Session.
 _Avoid_: Tiling, window manager
 _Code_: `WindowArrangement`
 
@@ -114,9 +133,14 @@ _Avoid_: License key, DRM, paywall flag
 _Code_: `EntitlementMode`
 
 **Session Hold**:
-The Host power assertions that keep the Mac and its display awake while one authenticated Session is active, and release on every Session end path.
+The Host power assertions that keep the Mac and its display awake while one authenticated Session is active. Each end of the Session releases them.
 _Avoid_: Global wake lock, sleep timer toggle
 _Code_: `HostSessionHold`
+
+**Awake Hold**:
+The choice of the owner that keeps the Mac awake between Sessions while it has power. It needs Sharing and a paired Client.
+_Avoid_: Caffeinate, no-sleep mode
+_Code_: `HostAwakeHold`
 
 **Care Preview**:
 The Session-scoped cleanup or app-removal snapshot issued by the Host before confirmation. Only the newest preview can be confirmed, and only its listed items can be removed.
@@ -129,7 +153,7 @@ _Avoid_: Junk category, cleaning module
 _Code_: `CleanupGroupKind`
 
 **Approval**:
-The answer of a person on a paired Client that lets the Host do one exact thing one time. It needs a fresh Face ID or Touch ID.
+The answer of a person on a paired Client that lets the Host do one exact thing one time. It needs Face ID or Touch ID one time for each visit, or each time with the Strict level. The choice Never in Customize asks for none.
 _Avoid_: Consent, permission, confirmation
 _Code_: `ApprovalLedger`
 
@@ -162,3 +186,13 @@ _Code_: `Skill`
 The optional model on the Mac that selects steps for the words of a person from a list that the Host makes. It is separate from speech recognition.
 _Avoid_: Agent brain, assistant model
 _Code_: `ModelCommander`
+
+**Lent Microphone**:
+A paired Client whose open page turns speech into text for Ask on the Mac. Only the text leaves the Client.
+_Avoid_: Remote microphone, audio source
+_Code_: `LentMicrophone`
+
+**Word Line**:
+The encrypted connection of a Lent Microphone. It carries only words and a short state, and it is not a Session.
+_Avoid_: Microphone session, audio channel
+_Code_: `WordLineLink`

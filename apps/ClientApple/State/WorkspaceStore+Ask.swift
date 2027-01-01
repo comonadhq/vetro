@@ -19,14 +19,12 @@ struct ClientAsk {
     var attempt = 0
     var macName = ""
     var state: AskState?
-    var checkedAt: ContinuousClock.Instant?
     var isPanelOpen = false
     var problem: LocalizedStringResource?
     var typed = ""
     var signTask: Task<Void, Never>?
     var checkTask: Task<Void, Never>?
     var isCheckingPerson = false
-    var promptToken: UUID?
     var pictureRevision: UInt64?
     var isStepApproved = false
     var rest = TapRest()
@@ -60,15 +58,45 @@ struct ClientAsk {
     }
 }
 
+enum AskAccess {
+    case closed
+    case waitsForTheMac
+    case open
+}
+
 extension WorkspaceStore {
     private static let askSignInterval = Duration.milliseconds(500)
-    private static let longestAskCheck = Duration.seconds(120)
     private static let macNotReady: LocalizedStringResource =
         "Ask did not start, because the Mac was not ready. Try again."
 
+    var askAccess: AskAccess {
+        guard let features = negotiatedProtocolFeatures, features.contains(.ask), isEffectiveInputEnabled,
+              inputBlockReason == nil, !needsActionOnMac
+        else {
+            return .closed
+        }
+        return switch screenState.isAskOnMac {
+        case true?: .open
+        case false?: .closed
+        case nil: features.contains(.askReadiness) ? .waitsForTheMac : .open
+        }
+    }
+
     var canAsk: Bool {
-        negotiatedProtocolFeatures?.contains(.ask) == true && isEffectiveInputEnabled
-            && inputBlockReason == nil && !needsActionOnMac
+        askAccess == .open
+    }
+
+    var nameOfTheFrontApp: String? {
+        guard !hidesWindowNames, let bundle = frontmostAppBundleID?.value else {
+            return nil
+        }
+        let recent = activeConnectedHostPublicKeyHex.flatMap { firstScreen.windows[$0] }
+        return recent?.all.first { $0.bundleID == bundle }?.appName
+            ?? shownWindows.first { $0.window.bundleID == bundle }?.window.applicationName
+    }
+
+    var hasOpenAskWork: Bool {
+        ask.isRunning || ask.checkTask != nil || ask.nextStep != nil
     }
 
     var visibleAsk: ClientAsk? {
@@ -106,16 +134,16 @@ extension WorkspaceStore {
     }
 
     private var reasonForNoAsk: LocalizedStringResource? {
+        if let askOffLine {
+            return askOffLine
+        }
         if !canAsk {
             return Self.macNotReady
         }
         if isApprovalPromptOpen || macUnlockState.isInProgress || isCheckingWindowButton {
             return "Finish the open Face ID or Touch ID check first. Then ask again."
         }
-        if case let .refused(state) = biometricDecisionForMacAction {
-            return state.askRefusal
-        }
-        return nil
+        return biometryRefusal
     }
 
     var supportsGuidance: Bool {
@@ -147,7 +175,7 @@ extension WorkspaceStore {
         let macName = macDisplayName
         switch biometricDecisionForMacAction {
         case let .refused(state):
-            ask.problem = state.askRefusal
+            ask.problem = biometryRefusal(for: state)
             return
         case .proceedWithoutPrompt:
             startTrustedAskSteps(steps, text: text, guidance: guidance, context: context, macName: macName)
@@ -158,7 +186,6 @@ extension WorkspaceStore {
         let hostPublicKeyHex = activeConnectedHostPublicKeyHex
         let binding = activePairingBiometricBinding
         ask.isCheckingPerson = true
-        ask.promptToken = faceIDLockController.beginExternalBiometricPrompt()
         ask.checkTask = Task { @MainActor [weak self] in
             let reason = String(localized: "Let Vetro look at the screen of \(macName)")
             guard let outcome = await self?.macUnlockAuthenticator.checkPerson(
@@ -185,7 +212,7 @@ extension WorkspaceStore {
             self.ask.isGuidance = guidance
             self.ask.remaining = steps.dropFirst()
             self.ask.context = self.askContext
-            await self.sendAskStart(text, macName: macName, checkedAt: .now)
+            await self.sendAskStart(text, macName: macName)
         }
     }
 
@@ -209,18 +236,18 @@ extension WorkspaceStore {
                 return
             }
             guard self.canAsk, self.askContext == context else {
-                self.ask.problem = Self.macNotReady
+                self.ask.problem = self.askOffLine ?? Self.macNotReady
                 return
             }
-            await self.sendAskStart(text, macName: macName, checkedAt: nil)
+            await self.sendAskStart(text, macName: macName)
         }
     }
 
     private func askCheckFailureMessage(isOwner: Bool) -> LocalizedStringResource {
         if isOwner {
-            return Self.macNotReady
+            return askOffLine ?? Self.macNotReady
         }
-        if case let .refused(state) = biometricDecisionForMacAction, let refusal = state.askRefusal {
+        if let refusal = biometryRefusal {
             return refusal
         }
         return "Ask did not start, because the check did not finish."
@@ -264,6 +291,16 @@ extension WorkspaceStore {
         ask = ClientAsk(attempt: ask.attempt)
     }
 
+    func applyAskReadiness(_ isOn: Bool) {
+        screenState.isAskOnMac = isOn
+        guard !isOn, ask.nextStep != nil else {
+            return
+        }
+        closeAsk()
+        ask.attempt += 1
+        ask.problem = askOffLine
+    }
+
     func applyAskControl(_ message: ControlMessage) {
         guard case let .askState(id, state) = message, ask.id == id, ask.isRunning else {
             return
@@ -300,31 +337,26 @@ extension WorkspaceStore {
 
     func openAskedStep(_ request: ApprovalRequest) {
         if case .askStep = request.subject, ask.isRunning {
-            voiceRemote.pauseForApproval()
             openApproval(request.id, closingPages: true)
         }
     }
 
-    func isAskCheckFresh(for request: ApprovalRequest) -> Bool {
-        guard case .askStep = request.subject, ask.isRunning, let checkedAt = ask.checkedAt else {
-            return false
-        }
-        return .now - checkedAt < Self.longestAskCheck
-    }
-
     func handleConnectionStateDidSet(wasConnected: Bool) {
         pauseMicrophoneIfHidden()
-        if !connectionState.isConnected || !connectionState.isHostInputEnabled {
-            voiceRemote.stopForBoundary()
+        if !connectionState.isConnected {
+            voiceRemote.forget()
+        } else if !connectionState.isHostInputEnabled {
+            voiceRemote.closeMicrophone()
         }
         refreshConnectionActivity()
         if wasConnected != connectionState.isConnected {
-            history.record(connectionState.isConnected ? .connected : .disconnected)
+            let event: SessionEvent = connectionState.isConnected ? .connected : .disconnected
+            history.record(event, of: activeConnectedHostPublicKeyHex)
         }
     }
 
     func endAskOfSession() {
-        voiceRemote.stopForBoundary()
+        voiceRemote.forget()
         discardLaterSteps()
         if let check = ask.checkTask {
             check.cancel()
@@ -354,20 +386,17 @@ extension WorkspaceStore {
     }
 
     private func endAskCheck(ownerApproved: Bool) {
-        let token = ask.promptToken
-        ask.promptToken = nil
         ask.checkTask = nil
         ask.isCheckingPerson = false
-        endBiometricPrompt(token, ownerApproved: ownerApproved)
+        endBiometricPrompt(ownerApproved: ownerApproved)
     }
 
-    private func sendAskStart(_ text: AskText, macName: String, checkedAt: ContinuousClock.Instant?) async {
+    private func sendAskStart(_ text: AskText, macName: String) async {
         let id = UUID()
         ask.id = id
         ask.request = text.value
         ask.macName = macName
         ask.state = .looking
-        ask.checkedAt = checkedAt
         ask.signTask = Task { @MainActor [weak self] in
             while await (try? Task.sleep(for: Self.askSignInterval)) != nil {
                 guard let self, self.ask.id == id, self.ask.isRunning else {
@@ -405,19 +434,6 @@ private extension InputEvent {
             true
         default:
             false
-        }
-    }
-}
-
-private extension PairingBiometrics {
-    var askRefusal: LocalizedStringResource? {
-        switch self {
-        case .same, .needsTokenVerification:
-            nil
-        case .changed:
-            "Pair this Mac again to use Ask. Vetro needs the Face ID or Touch ID of that pairing."
-        case .unavailable, .neverSaved:
-            "Face ID or Touch ID does not work now. Unlock this device with its passcode, or look in the Settings app."
         }
     }
 }

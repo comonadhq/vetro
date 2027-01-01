@@ -64,7 +64,7 @@ struct ClientLegalLinksTests {
     )
     func securityAndPlanSettingsRenderLegalLinks() async throws {
         let store = makeStore(entitlementMode: .storeKitManaged)
-        let securityLines = try await recognizeRenderedLines(in: SecuritySettingsView(store: store), style: .light)
+        let securityLines = try await recognizeRenderedLines(in: PrivacySettingsView(store: store), style: .light)
         #expect(firstLine(containing: "Legal", in: securityLines) != nil)
         #expect(firstLine(containing: "Privacy Policy", in: securityLines) != nil)
 
@@ -80,6 +80,19 @@ struct ClientLegalLinksTests {
             let results = FunctionResults(query: word, macs: [], facts: FunctionFacts()).all
             #expect(results.map(\.function.place) == [.settings(.plan)])
         }
+    }
+
+    @Test("The Help page of Settings leads to the support page [control:client-help-link]")
+    func settingsLeadsToHelp() async throws {
+        let store = makeStore()
+        let lines = try await recognizeRenderedLines(
+            in: SettingsSheetView(store: store, initialDestination: .help),
+            size: CGSize(width: 402, height: 1000),
+            style: .light
+        )
+        #expect(firstLine(containing: "Get Help", in: lines) != nil)
+        #expect(SettingsIndex.rows.contains { $0.destination == .help })
+        #expect(ClientLegalLinks.settingsHelpLinks.map(\.url.absoluteString) == ["https://vetro.comonad.co.uk/support"])
     }
 
     @Test("Legal links stay unconditional in Release builds and obey resolver laws [control:client-legal-links-laws]")
@@ -106,7 +119,7 @@ struct ClientLegalLinksTests {
         for relativePath in [
             "apps/ClientApple/UI/ClientLegalLinks.swift",
             "apps/ClientApple/UI/PersonalUpgradeSheetView.swift",
-            "apps/ClientApple/UI/Settings/SecuritySettingsView.swift",
+            "apps/ClientApple/UI/Settings/PrivacySettingsView.swift",
             "apps/ClientApple/UI/Settings/PlanSettingsView.swift"
         ] {
             let source = try String(contentsOf: repoRoot.appendingPathComponent(relativePath), encoding: .utf8)

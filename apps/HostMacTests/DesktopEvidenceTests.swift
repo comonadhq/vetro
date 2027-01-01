@@ -104,7 +104,7 @@ extension DesktopAskTests {
         #expect(desktop.phase == .review(body, .type("Book train tickets then call Kim"), .exactName))
         #expect(windows.state.withLock { $0.typed.isEmpty })
         if changed { windows.edit("AXTextArea") { $0.title = "Private" } } else {
-            try requestImage(mac, name: "draft", height: 404, expected: ["Body", "Book train", "Approve Step", "Edit"])
+            try requestImage(mac, name: "draft", height: 404, expected: ["Body", "Book train", "Do It", "Change"])
         }
         await desktop.approve(on: mac)
         await desktop.approve(on: mac)
@@ -403,7 +403,7 @@ extension DesktopAskTests {
         let mac = try makeMac()
         mac.turnAsk(true)
         await saved.speech.language.check(saved.locale) { .missing($0.identifier(.bcp47)) }
-        let view = DesktopPreferencesView(mac: mac, options: saved)
+        let view = AskAdvancedSheet(mac: mac, options: saved)
         for (style, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             try hostPNG(of: view, in: appearance).write(to: root.appending(path: "mac-preferences-\(style).png"))
         }

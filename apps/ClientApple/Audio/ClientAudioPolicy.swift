@@ -7,7 +7,7 @@ enum ClientAudioPreference {
 
 struct ClientAudioPolicy: Equatable, Sendable {
     let isAudioEnabled: Bool
-    let isSceneActive: Bool
+    let isOnScreen: Bool
     let isPrivacyLocked: Bool
     let isConnected: Bool
 
@@ -15,7 +15,7 @@ struct ClientAudioPolicy: Equatable, Sendable {
         if isPrivacyLocked {
             return .privacyLocked
         }
-        return isSceneActive ? .foreground : .background
+        return isOnScreen ? .foreground : .background
     }
 
     var shouldPlayAudio: Bool {

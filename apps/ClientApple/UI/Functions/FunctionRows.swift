@@ -4,12 +4,16 @@ private let palette = KitPalette.standard
 
 extension View {
     func home(_ function: VetroFunction) -> some View {
-        modifier(FunctionHome(function: function, shape: AnyShape(.rect(cornerRadius: 18)), tint: KitTint.blue.color))
+        modifier(FunctionHome(
+            function: function,
+            shape: AnyShape(.rect(cornerRadius: KitRadius.tile)),
+            tint: KitTint.blue.color
+        ))
     }
 
     @ViewBuilder
-    func home(ofTool tool: ScreenTool, shape: some Shape, tint: Color) -> some View {
-        if let function = tool.function {
+    func home(of function: VetroFunction?, shape: some Shape, tint: Color) -> some View {
+        if let function {
             modifier(FunctionHome(function: function, shape: AnyShape(shape), tint: tint))
         } else {
             self
@@ -64,7 +68,7 @@ private struct FunctionHome: ViewModifier {
     }
 
     private func mark(_ isOn: Bool) {
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) {
+        withAnimation(KitMotion.settle.animation(reduceMotion: reduceMotion)) {
             isMarked = isOn
         }
     }

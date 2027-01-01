@@ -17,8 +17,27 @@ final class TrackpadDotFieldRenderer {
         return layer
     }()
 
+    private let restLayer: CAShapeLayer = {
+        let layer = CAShapeLayer()
+        layer.fillColor = UIColor.white.cgColor
+        layer.opacity = 0
+        return layer
+    }()
+
     private var layerPool: [CALayer] = []
     private(set) var visibleDotLayerCount = 0
+    private(set) var restingDotCount = 0
+    var restOpacity: Float {
+        get { restLayer.opacity }
+        set {
+            guard newValue != restLayer.opacity else { return }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            restLayer.opacity = newValue
+            CATransaction.commit()
+        }
+    }
+
     private var activePinchTouchCount = 0
     private var displayLink: CADisplayLink?
     private var lastTimestamp: CFTimeInterval?
@@ -65,6 +84,7 @@ final class TrackpadDotFieldRenderer {
 
     func attach(to view: UIView) {
         if containerLayer.superlayer !== view.layer {
+            view.layer.addSublayer(restLayer)
             view.layer.addSublayer(containerLayer)
         }
         containerLayer.frame = view.bounds
@@ -81,11 +101,17 @@ final class TrackpadDotFieldRenderer {
 
     func updateLayout(bounds: CGRect, previewPoint: CGPoint?) {
         field.isReducedMotion = optics.motion != .full || isReduceMotionEnabled()
+        let hasNewSize = field.bounds != bounds.size
+        field.resize(to: bounds.size)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         containerLayer.frame = bounds
+        if hasNewSize {
+            restLayer.frame = bounds
+            restLayer.path = TrackpadRest.path(of: field.dots)
+            restingDotCount = field.dots.count
+        }
         CATransaction.commit()
-        field.resize(to: bounds.size)
         field.previewTouch = optics.suspended ? nil : previewPoint
         renderCurrentDots()
         syncDisplayLink()

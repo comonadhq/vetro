@@ -23,8 +23,8 @@ struct HostAlertRowTests {
         }
         #expect(missing.contains(.phoneAlerts) != isShown)
 
-        let always = ["Test Request", "only while Vetro is open there and connected"]
-        let rowName = "Alert My Phone When Vetro Is Closed There"
+        let always = ["Test Request", "only while Vetro is open and connected on your phone"]
+        let rowName = "Alert My Phone"
         let noAccount = "not signed in to iCloud"
         let wanted = always + (isShown ? [rowName] : []) + (route == .noAccount ? [noAccount] : [])
         let text = try visibleText(

@@ -33,8 +33,8 @@ struct RemoteUnlockSection: View {
             return RemoteUnlockStatusPresentation(
                 glyphSystemImage: "exclamationmark.triangle.fill",
                 isWarning: true,
-                subtitle: "On, but it cannot work, because Vetro can control only some apps. "
-                    + "Follow the steps above to allow control of all apps.",
+                subtitle: "On, but it can’t work, because Vetro can control only some apps. "
+                    + "Open Permissions and allow control of all apps.",
                 noticeMessage: state.lastErrorMessage,
                 showsRetryEraseAction: false
             )
@@ -63,7 +63,8 @@ struct RemoteUnlockSection: View {
         return RemoteUnlockStatusPresentation(
             glyphSystemImage: "lock.fill",
             isWarning: false,
-            subtitle: "Off. This Mac stores no login password.",
+            subtitle: "Off. Your iPhone can open the Lock Screen with Face ID or Touch ID. "
+                + "This Mac stores no login password.",
             noticeMessage: state.lastErrorMessage,
             showsRetryEraseAction: false
         )
@@ -74,7 +75,7 @@ struct RemoteUnlockSection: View {
             for: controller.biometricUnlock,
             permission: controller.accessibilityPermission
         )
-        KitSectionHeader(title: "Lock Screen and Passwords")
+        KitSectionHeader(title: "Unlock and Passwords")
         KitCard {
             KitRow(
                 glyph: KitRowGlyph(
@@ -87,22 +88,7 @@ struct RemoteUnlockSection: View {
                 actionControl(presentation: presentation)
             }
             .home(.unlockWithIPhone)
-            if controller.biometricUnlock.isReady {
-                KitRow(
-                    glyph: KitRowGlyph(
-                        systemImage: "key.fill",
-                        tint: controller.biometricUnlock.isPromptFillEnabled ? .green : .gray
-                    ),
-                    title: "Fill Mac Password Prompts",
-                    subtitle: "Let Face ID or Touch ID on your iPhone or iPad fill macOS admin and password prompts. "
-                        + "Turning this off deletes the saved password."
-                ) {
-                    Toggle("Fill Mac Password Prompts", isOn: promptFillBinding)
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                        .disabled(isWorking)
-                }
-            }
+            promptFillRow
             if let noticeMessage = presentation.noticeMessage {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
@@ -111,20 +97,39 @@ struct RemoteUnlockSection: View {
                 )
             }
         }
-        KitFooter(
-            text: HostFunction.unlockWithIPhone.sentence
-                + " Your login password stays in the Keychain of this Mac and never leaves this Mac."
-                + " When you turn this off or revoke a device, Vetro deletes the password."
-        )
         .sheet(isPresented: $isShowingSetupSheet) {
             RemoteUnlockSetupSheet(controller: controller)
                 .presentationPreventsAppTermination(false)
         }
     }
 
+    private var promptFillRow: some View {
+        let unlock = controller.biometricUnlock
+        return KitRow(
+            glyph: KitRowGlyph(systemImage: "key.fill", tint: unlock.isPromptFillReady ? .green : .gray),
+            title: "Fill Mac Password Prompts",
+            subtitle: Self.promptFillLine(isEnabled: unlock.isEnabled, isReady: unlock.isReady)
+        ) {
+            Toggle("Fill Mac Password Prompts", isOn: promptFillBinding)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .disabled(isWorking || !unlock.isReady)
+        }
+    }
+
+    static func promptFillLine(isEnabled: Bool, isReady: Bool) -> String {
+        switch (isEnabled, isReady) {
+        case (_, true):
+            "Face ID or Touch ID on your iPhone or iPad fills admin and password prompts of macOS. "
+                + "Turning this off also turns off the unlock and deletes the saved password."
+        case (true, false): "Set up Unlock With iPhone again first."
+        case (false, false): "Turn on Unlock With iPhone first. An iPad can then fill the prompts too."
+        }
+    }
+
     private var promptFillBinding: Binding<Bool> {
         Binding(
-            get: { controller.biometricUnlock.isPromptFillEnabled },
+            get: { controller.biometricUnlock.isPromptFillReady },
             set: { enabled in
                 isWorking = true
                 Task {
@@ -201,9 +206,9 @@ struct RemoteUnlockSetupSheet: View {
             Text(
                 "Enter the password that you use to sign in to this Mac. "
                     + "It stays in the Keychain of this Mac. Vetro never sends it to your iPhone, iPad, or iCloud. "
-                    + "When you turn this off or revoke a device, Vetro deletes the password."
+                    + "When you turn this off or remove a device, Vetro deletes the password."
             )
-            .font(.subheadline)
+            .kitType(.detail)
             .foregroundStyle(palette.textSecondary.color)
             .fixedSize(horizontal: false, vertical: true)
 
@@ -215,16 +220,16 @@ struct RemoteUnlockSetupSheet: View {
             }
 
             Toggle("Also fill Mac password prompts with Face ID or Touch ID", isOn: $draft.enablePromptFill)
-                .font(.subheadline)
+                .kitType(.detail)
 
             if !draft.confirmation.isEmpty, draft.password != draft.confirmation {
-                Text("The two passwords are not the same. Type them again.")
-                    .font(.footnote)
+                Text("The two passwords aren’t the same. Type them again.")
+                    .kitType(.note)
                     .foregroundStyle(palette.textDestructive.color)
             }
             if let errorMessage {
                 Text(errorMessage)
-                    .font(.footnote)
+                    .kitType(.note)
                     .foregroundStyle(palette.textDestructive.color)
             }
 
@@ -239,12 +244,11 @@ struct RemoteUnlockSetupSheet: View {
                 Button("Save Password") {
                     savePassword()
                 }
-                .buttonStyle(.kit(.prominent))
+                .buttonStyle(.kit(.consent))
                 .disabled(!draft.isComplete || isSaving)
             }
         }
-        .padding(20)
-        .frame(width: 440)
+        .kitWindow(width: 440)
         .onDisappear {
             draft.clear()
         }

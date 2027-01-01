@@ -4,7 +4,6 @@ import Foundation
 struct ClientMacUnlockRuntime {
     var promptTask: Task<Void, Never>?
     var timeoutTask: Task<Void, Never>?
-    var externalPromptToken: UUID?
 }
 
 struct ClientMacUnlockState: Equatable, Sendable {
@@ -44,6 +43,17 @@ extension WorkspaceStore {
         macUnlockState.isFailureNotice = false
     }
 
+    func settleUnlockProblem() {
+        guard macUnlockState.isFailureNotice else {
+            return
+        }
+        let repair = needsBiometricReconfirm ? biometryRefusal : nil
+        if macUnlockState.noticeMessage != repair {
+            macUnlockState.noticeMessage = repair
+            macUnlockState.isFailureNotice = repair != nil
+        }
+    }
+
     @discardableResult
     func requestBiometricMacUnlock() async -> UUID? {
         guard canOfferBiometricMacUnlock,
@@ -54,7 +64,7 @@ extension WorkspaceStore {
         else {
             return nil
         }
-        if let refusal = biometricStateRefusal {
+        if let refusal = biometryRefusal {
             macUnlockState.noticeMessage = refusal
             macUnlockState.isFailureNotice = true
             return nil
@@ -72,24 +82,6 @@ extension WorkspaceStore {
         return requestID
     }
 
-    private var biometricStateRefusal: LocalizedStringResource? {
-        guard case let .refused(state) = biometricDecisionForMacAction else {
-            return nil
-        }
-        return Self.macUnlockRefusalNotice(for: state, unavailable: faceIDLockController.biometryProblem)
-    }
-
-    private static func macUnlockRefusalNotice(
-        for state: PairingBiometrics,
-        unavailable: LocalizedStringResource
-    ) -> LocalizedStringResource? {
-        switch state {
-        case .same, .needsTokenVerification: nil
-        case .unavailable: unavailable
-        case .changed, .neverSaved: pairMacAgainNotice
-        }
-    }
-
     func handleIncomingHostLockState(_ state: HostLockStatePayload, token: UUID) {
         guard activeSessionToken == token else {
             return
@@ -97,6 +89,7 @@ extension WorkspaceStore {
         let wasLocked = macUnlockState.hostLockState?.isScreenLocked == true
         macUnlockState.hostLockState = state
         if state.isScreenLocked {
+            closeMicrophoneIfBlocked()
             cancelWindowCheck()
             cancelPendingPasswordFillFlow(clearNotice: false)
             clearPendingBiometricReconfirm(clearNotice: false)
@@ -117,17 +110,16 @@ extension WorkspaceStore {
                 powerState: state.isScreenLocked ? .locked : .awake
             )
         }
-        let preserveReconfirmNotice = macUnlockState.noticeMessage?.key == Self.pairMacAgainNotice.key
-            && canOfferBiometricReconfirm
-        if (wasLocked && !state.isScreenLocked && macUnlockState.isFailureNotice && !preserveReconfirmNotice)
-            || (!wasLocked && state.isScreenLocked && macUnlockState.noticeMessage != nil) {
-            macUnlockState.noticeMessage = nil
-            macUnlockState.isFailureNotice = false
+        if wasLocked, !state.isScreenLocked {
+            settleUnlockProblem()
+        } else if !wasLocked, state.isScreenLocked, macUnlockState.noticeMessage != nil {
+            dismissMacUnlockNotice()
         }
         if !state.isScreenLocked || !state.isRemoteUnlockEnabled || !state.isRemoteUnlockConfigured {
             cancelPendingMacUnlockFlow(clearNotice: false)
         }
         endCoveredGuideCard()
+        readApprovalBiometrics()
     }
 
     func handleIncomingUnlockChallenge(_ challenge: UnlockChallengePayload, token: UUID) async {
@@ -151,10 +143,7 @@ extension WorkspaceStore {
             return
         case let .refused(state):
             cancelPendingMacUnlockFlow(clearNotice: false)
-            macUnlockState.noticeMessage = Self.macUnlockRefusalNotice(
-                for: state,
-                unavailable: faceIDLockController.biometryProblem
-            )
+            macUnlockState.noticeMessage = biometryRefusal(for: state)
             macUnlockState.isFailureNotice = true
             if let cancelled = Self.refusal(of: challenge, outcome: .cancelled) {
                 await sendControlMessage(.submitUnlockApproval(cancelled))
@@ -169,17 +158,14 @@ extension WorkspaceStore {
         macUnlockRuntime.timeoutTask?.cancel()
         macUnlockRuntime.timeoutTask = nil
         (macUnlockState.isAwaitingChallenge, macUnlockState.isAuthenticating) = (false, true)
-        let promptToken = faceIDLockController.beginExternalBiometricPrompt()
         macUnlockRuntime.promptTask?.cancel()
-        macUnlockRuntime.externalPromptToken = promptToken
         let request = MacUnlockPromptRequest(
             challenge: challenge,
             hostName: hostName,
             hostPublicKeyHex: hostPublicKeyHex,
             binding: binding,
             token: token,
-            startLockGeneration: startLockGeneration,
-            promptToken: promptToken
+            startLockGeneration: startLockGeneration
         )
         macUnlockRuntime.promptTask = Task<Void, Never> { @MainActor [weak self] in
             await self?.runBiometricMacUnlockPrompt(request)
@@ -193,7 +179,6 @@ extension WorkspaceStore {
         let binding: PairingBiometricBinding
         let token: UUID
         let startLockGeneration: UInt64
-        let promptToken: UUID?
     }
 
     private func runBiometricMacUnlockPrompt(_ request: MacUnlockPromptRequest) async {
@@ -212,13 +197,10 @@ extension WorkspaceStore {
             token: request.token,
             startLockGeneration: request.startLockGeneration
         )
-        endBiometricPrompt(request.promptToken, ownerApproved: answer?.biometricOutcome == .authenticated)
-        if macUnlockRuntime.externalPromptToken == request.promptToken {
-            macUnlockRuntime.externalPromptToken = nil
-        }
+        endBiometricPrompt(ownerApproved: answer?.biometricOutcome == .authenticated)
         if result.outcome == .biometricsChanged, activeSessionToken == request.token {
             cancelPendingMacUnlockFlow(clearNotice: false)
-            macUnlockState.noticeMessage = Self.pairMacAgainNotice
+            macUnlockState.noticeMessage = biometryRefusal(for: .changed)
             macUnlockState.isFailureNotice = true
         }
         if let answer {
@@ -337,17 +319,13 @@ extension WorkspaceStore {
         macUnlockRuntime.timeoutTask?.cancel()
         macUnlockRuntime.timeoutTask = nil
         let wasAuthenticating = macUnlockState.isAuthenticating
-        let promptToken = macUnlockRuntime.externalPromptToken
-        if wasAuthenticating {
-            macUnlockRuntime.externalPromptToken = nil
-        }
         macUnlockState.activeRequestID = nil
         macUnlockState.activeRequestSessionToken = nil
         macUnlockState.isAwaitingChallenge = false
         macUnlockState.isAuthenticating = false
         macUnlockState.isAwaitingHostResult = false
         if wasAuthenticating {
-            endBiometricPrompt(promptToken, ownerApproved: false)
+            endBiometricPrompt(ownerApproved: false)
         }
         if clearNotice {
             macUnlockState.noticeMessage = nil
@@ -382,9 +360,6 @@ extension WorkspaceStore {
         cancelPendingMacUnlockFlow(clearNotice: true)
         macUnlockState.hostLockState = nil
     }
-
-    static let pairMacAgainNotice: LocalizedStringResource =
-        "Pair this Mac again to unlock it from this iPhone. This is necessary after a change to Face ID or Touch ID."
 
     static func macUnlockNotice(for status: UnlockActionStatus) -> LocalizedStringResource {
         switch status {

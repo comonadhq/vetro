@@ -27,7 +27,7 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 - While a quick Sleep runs, no reconnect dials that Mac (`QuickSleepHold` in `apps/ClientApple/State/WorkspaceStore+Power.swift`). A dial that runs stops first. A Session that drops in this time also waits.
 - When the Mac may sleep, the reconnect ends. When the Mac refuses the Sleep, or the phone does not reach the Mac, the reconnect starts again.
 - The first screen does not check that Mac while a quick Sleep runs. When its Session drops and the Mac may sleep, the row and the widget say Asleep.
-- When the Mac refuses a quick action, or this phone itself, inside the encryption, it is awake. A row and a widget that say Asleep then say Awake, also when Siri starts the app with no window. Locked stays.
+- When the Mac refuses a quick action, or this phone itself, inside the encryption, it is awake. A row and a widget that say Asleep then say Ready, also when Siri starts the app with no window. Locked stays.
 - The answer "not ready" to a Sleep is different, because the Mac also gives it while another Sleep runs. The state then stays. A refusal also changes no state that is newer than its request.
 - After a refused Sleep, a later loss of the Session then starts a reconnect, also after an earlier Sleep with no answer.
 - Two quick Sleeps for one Mac share this rule. The reconnect starts again only after the last one, and only when none of them may have reached the Mac.
@@ -67,7 +67,7 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 - Given two wake requests for one Mac, then only the second one sends. A wake sends to at most 4 addresses, and none is of a port with only a 169.254 address [criterion:PHONE-REQ-5].
 - Given an action that opens a Mac, then it asks for an unlocked device [criterion:PHONE-REQ-6].
 - Given a first message that names its kind, when a relay changes the kind outside, then the Host refuses it [criterion:PHONE-REQ-7].
-- Given another Mac at the saved address, then a quick action uses the next route, a wake waits, and 0 texts ask for a new pairing [criterion:PHONE-REQ-8].
+- Given another Mac at the saved address, then a quick action uses the next route and a wake waits. 0 texts ask for a new pairing [criterion:PHONE-REQ-8].
 
 ## Tests
 

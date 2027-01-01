@@ -7,55 +7,55 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro verwendet die Kamera, um Kopplungs-QR-Codes von deinem Mac zu scannen."
+            "value" : "Vetro verwendet die Kamera, um den Code zu scannen, den dein Mac beim Koppeln zeigt."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro uses the camera to scan pairing QR codes from your Mac."
+            "value" : "Vetro uses the camera to scan the code that your Mac shows when you pair it."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro usa la cámara para escanear códigos QR de enlace desde tu Mac."
+            "value" : "Vetro usa la cámara para escanear el código que tu Mac muestra cuando lo enlazas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro utilise l’appareil photo pour scanner les codes QR de jumelage depuis votre Mac."
+            "value" : "Vetro utilise l’appareil photo pour scanner le code que votre Mac affiche lors du jumelage."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro usa la fotocamera per scansionare i codici QR di abbinamento dal tuo Mac."
+            "value" : "Vetro usa la fotocamera per scansionare il codice che il tuo Mac mostra durante l’abbinamento."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VetroはMacのペアリングQRコードをスキャンするためにカメラを使用します。"
+            "value" : "Vetroは、ペアリングのときにMacに表示されるコードをスキャンするためにカメラを使用します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro는 Mac의 페어링 QR 코드를 스캔하기 위해 카메라를 사용합니다."
+            "value" : "Vetro는 페어링할 때 Mac에 표시되는 코드를 스캔하기 위해 카메라를 사용합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Vetro usa a câmera para ler códigos QR de emparelhamento do seu Mac."
+            "value" : "O Vetro usa a câmera para ler o código que o seu Mac mostra ao emparelhar."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro 使用相机扫描 Mac 上的配对二维码。"
+            "value" : "Vetro 使用相机扫描配对时 Mac 显示的二维码。"
           }
         }
       }
@@ -125,55 +125,55 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro sucht nach gekoppelten Macs in deinem lokalen Netzwerk und verbindet sich mit ihnen."
+            "value" : "Vetro findet deinen Mac in diesem Netzwerk und verbindet sich mit ihm, zum Beispiel um seinen Bildschirm hier zu zeigen."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro discovers and connects to paired Macs on your local network."
+            "value" : "Vetro finds your Mac on this network and connects to it, for example to show its screen here."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro descubre y se conecta a Macs enlazados en tu red local."
+            "value" : "Vetro encuentra tu Mac en esta red y se conecta a él, por ejemplo para mostrar aquí su pantalla."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro détecte les Mac jumelés sur votre réseau local et s’y connecte."
+            "value" : "Vetro trouve votre Mac sur ce réseau et s’y connecte, par exemple pour afficher son écran ici."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro rileva e si connette ai Mac abbinati sulla tua rete locale."
+            "value" : "Vetro trova il tuo Mac su questa rete e si collega, per esempio per mostrarne qui lo schermo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetroはローカルネットワーク上のペアリング済みMacを検出して接続します。"
+            "value" : "Vetroはこのネットワーク上のMacを見つけて接続します。たとえば、Macの画面をここに表示するためです。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro는 로컬 네트워크에서 페어링된 Mac을 찾고 연결합니다."
+            "value" : "Vetro는 이 네트워크에서 Mac을 찾아 연결합니다. 예를 들어 Mac 화면을 여기에 표시합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Vetro descobre e se conecta a Macs emparelhados na sua rede local."
+            "value" : "O Vetro encontra o seu Mac nesta rede e se conecta a ele, por exemplo para mostrar a tela dele aqui."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro 用于发现并连接本地网络中已配对的 Mac。"
+            "value" : "Vetro 会在此网络上查找你的 Mac 并与其连接，例如在这里显示 Mac 的屏幕。"
           }
         }
       }
@@ -184,55 +184,55 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro verwendet das Mikrofon für geräteinterne Sprachdiktate an deinen Mac."
+            "value" : "Wenn du auf das Mikrofon tippst, wandelt Vetro deine Sprache auf diesem Gerät in Text um. So tippt es ihn auf deinem Mac oder bittet deinen Mac um einen Schritt, zum Beispiel „Sichern drücken“."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro uses the microphone for on-device voice dictation to your Mac."
+            "value" : "After you tap the microphone, Vetro turns your speech into text on this device, to type it on your Mac or to ask your Mac for a step, such as “press Save”."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro usa el micrófono para el dictado por voz en el dispositivo hacia tu Mac."
+            "value" : "Cuando tocas el micrófono, Vetro convierte tu voz en texto en este dispositivo para escribirlo en tu Mac o pedirle un paso, por ejemplo, «pulsa Guardar»."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro utilise le micro pour la dictée vocale sur l’appareil vers votre Mac."
+            "value" : "Quand vous touchez le micro, Vetro convertit votre voix en texte sur cet appareil, pour l’écrire sur votre Mac ou demander une étape à votre Mac, par exemple « appuie sur Enregistrer »."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro usa il microfono per la dettatura vocale sul dispositivo verso il tuo Mac."
+            "value" : "Quando tocchi il microfono, Vetro trasforma la tua voce in testo su questo dispositivo, per scriverlo sul Mac o chiedere al Mac un passaggio, ad esempio “premi Salva”."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VetroはMacへのオンデバイス音声入力のためにマイクを使用します。"
+            "value" : "マイクをタップすると、Vetroはこのデバイス上で音声をテキストに変換し、Macに入力するか、「保存を押す」のような操作をMacに依頼します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro는 Mac으로의 온디바이스 음성 받아쓰기를 위해 마이크를 사용합니다."
+            "value" : "마이크를 탭하면 Vetro가 이 기기에서 음성을 텍스트로 바꿔 Mac에 입력하거나 ‘저장 누르기’ 같은 단계를 Mac에 요청합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Vetro usa o microfone para ditado de voz no dispositivo para o seu Mac."
+            "value" : "Quando você toca no microfone, o Vetro transforma sua fala em texto neste dispositivo, para digitá-lo no Mac ou pedir uma etapa ao Mac, como “pressione Salvar”."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro 使用麦克风进行设备端语音听写并输入到你的 Mac。"
+            "value" : "轻点麦克风后，Vetro 会在此设备上将你的语音转换为文本，用于在 Mac 上输入，或请求 Mac 执行一个步骤，例如“按下存储”。"
           }
         }
       }

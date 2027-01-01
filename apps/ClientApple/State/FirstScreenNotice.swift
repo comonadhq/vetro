@@ -6,9 +6,17 @@ enum FirstScreenNotice: CaseIterable, Sendable {
     case reconnection
     case ended
     case planWait
+    case localNetworkOff
     case problem
     case unfinishedFile
     case returnToMac
+
+    var isOfOneMac: Bool {
+        switch self {
+        case .waking, .connecting, .ended: true
+        case .reconnection, .planWait, .localNetworkOff, .problem, .unfinishedFile, .returnToMac: false
+        }
+    }
 }
 
 enum FirstScreenNoticePlace: Equatable, Sendable {
@@ -28,6 +36,22 @@ extension WorkspaceStore {
         }
     }
 
+    func noticesAboveTheList(of macs: [PairedHostRecord]) -> [FirstScreenNotice] {
+        FirstScreenNotice.allCases.filter { notice in
+            switch place(of: notice) {
+            case .nowhere: false
+            case .anyPage: true
+            case let .page(key): !notice.isOfOneMac || !macs.contains { $0.publicKeyHex == key }
+            }
+        }
+    }
+
+    func noticesInCard(of mac: PairedHostRecord) -> [FirstScreenNotice] {
+        FirstScreenNotice.allCases.filter { notice in
+            notice.isOfOneMac && place(of: notice) == .page(publicKeyHex: mac.publicKeyHex)
+        }
+    }
+
     func hasNoticeOnAnotherPage(_ mac: PairedHostRecord) -> Bool {
         hasNotice(mac) && activity(of: mac) == nil && mac.publicKeyHex != shownMac?.publicKeyHex
     }
@@ -39,6 +63,10 @@ extension WorkspaceStore {
 
     func isWaitingForNetwork(of mac: PairedHostRecord) -> Bool {
         failoverStatus.isWaitingForNetwork && failoverTargetHost?.publicKeyHex == mac.publicKeyHex
+    }
+
+    func canConnect(to mac: PairedHostRecord) -> Bool {
+        !isWaitingForNetwork(of: mac) && pendingConnectAttempt?.hostPublicKeyHex != mac.publicKeyHex
     }
 
     func isReconnecting(to mac: PairedHostRecord) -> Bool {
@@ -74,9 +102,11 @@ extension WorkspaceStore {
         case .reconnection:
             failoverStatus.isVisible ? page(of: failoverTargetHost?.publicKeyHex) : .nowhere
         case .ended:
-            endedSession.map { page(of: $0.hostPublicKeyHex) } ?? .nowhere
+            endedSession.map { isToldByAwayCard($0) ? .nowhere : page(of: $0.hostPublicKeyHex) } ?? .nowhere
         case .planWait:
             isWaitingForPlan ? .anyPage : .nowhere
+        case .localNetworkOff:
+            missesLocalNetwork ? .anyPage : .nowhere
         case .problem:
             lastErrorMessage == nil ? .nowhere : .anyPage
         case .unfinishedFile:
@@ -84,6 +114,15 @@ extension WorkspaceStore {
         case .returnToMac:
             returnMac == nil ? .nowhere : .anyPage
         }
+    }
+
+    func isToldByAwayCard(_ ended: EndedSession) -> Bool {
+        guard case .notConnected = ended.end,
+              let mac = pairedHosts.first(where: { $0.publicKeyHex == ended.hostPublicKeyHex })
+        else {
+            return false
+        }
+        return awayCard(of: mac) == .away
     }
 
     private func page(of publicKeyHex: String?) -> FirstScreenNoticePlace {

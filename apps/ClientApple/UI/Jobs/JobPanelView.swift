@@ -112,7 +112,7 @@ struct JobPanelView: View {
                 .fixedSize(horizontal: false, vertical: true)
         } else {
             Text(
-                store.jobs.confirmation.isOn
+                store.jobs.confirmation.isOn && store.biometricDecisionForMacAction != .proceedWithoutPrompt
                     ? "Confirm your choice with Face ID or Touch ID."
                     : "These are the buttons of the window on \(store.jobs.macName). A tap presses one button."
             )
@@ -126,6 +126,9 @@ struct JobPanelView: View {
                 .foregroundStyle(palette.textPrimary.color)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("job.line")
+        }
+        if store.jobs.confirmation.problem != nil || store.biometricReconfirmState.isWaitingForMac {
+            ConfirmOnMacView(store: store) { store.jobs.confirmation.problem = nil }
         }
     }
 

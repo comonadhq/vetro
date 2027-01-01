@@ -62,7 +62,7 @@ final class SessionPainter {
 
     private func desktop(_ desktop: SampleDesktop, size: CGSize) throws -> CGImage {
         let pixels = CGSize(width: size.width.rounded(), height: size.height.rounded())
-        let key = "\(desktop.order) \(desktop.doneTasks) \(desktop.typed) \(pixels)"
+        let key = "\(desktop.order) \(desktop.done.sorted()) \(desktop.typed) \(pixels)"
         if let kept = desktops[key] {
             return kept
         }

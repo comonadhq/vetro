@@ -19,17 +19,17 @@ struct ClientSessionEndEdgeTests {
 
         #expect(ends.map { end in end.title(macName: "Studio Mac").map { String(localized: $0) } } == [
             "Vetro restarts on Studio Mac for an update.",
-            "Vetro on Studio Mac did not return after the update.",
+            "Vetro on Studio Mac didn’t return after the update.",
             nil,
             nil
         ])
         #expect(ends.map { String(localized: $0.nextStep(wake: .atTheMac)) } == [
             "Connect again in a minute.",
             "Connect again. The Mac can need more time.",
-            "Cloudflare needs a sign-in. Open Cloudflare Sign-In in Mac Details.",
-            "This device could not read its saved data. Unlock it, then try again."
+            "Cloudflare needs a sign-in. Sign in to open this Mac.",
+            "This device couldn’t read its saved data. Unlock it, then try again."
         ])
-        #expect(ends.map { $0.action(wake: .atTheMac) } == [.connect, .connect, nil, .connect])
+        #expect(ends.map { $0.action(wake: .atTheMac) } == [.connect, .connect, .signInToCloudflare, .connect])
         let others: [SessionEnd] = [.macSlept, .macAppClosed, .sharingOff, .accessRefused]
         #expect((ends + others).allSatisfy { UIImage(systemName: $0.systemImage) != nil })
     }
@@ -46,8 +46,7 @@ struct ClientSessionEndEdgeTests {
             .authFailed(.cloudflareAccessSignInRequired),
             .authFailed(.cloudflareAccessDenied),
             .peerDeniedByHost(detail: "raw"),
-            .unreachable(.quickTunnelExpired),
-            .unreachable(.differentAppVersion)
+            .unreachable(.quickTunnelExpired)
         ])
     }
 
@@ -74,7 +73,7 @@ struct ClientSessionEndEdgeTests {
         #expect([noAddress, onlyTunnel, SessionEndHarness.makeHost()].map { store.wakeReach(of: slept($0)) }
             == [.atTheMac, .atTheMac, .atTheMac])
         #expect([WakeReach.fromHere, .onTheSameNetwork, .atTheMac].map { SessionEnd.macSlept.action(wake: $0) }
-            == [.wake, nil, nil])
+            == [.wake, .connect, .connect])
     }
 
     @Test("The Wake step follows the network of the phone [control:client-end-wake-live]")
@@ -139,7 +138,7 @@ struct ClientSessionEndEdgeTests {
 
         #expect(harness.store.endedSession?.end == (failure == .hostBusy ? .macBusy : Self.noAnswerInTime))
         #expect(harness.store.macState(of: harness.host)
-            == (failure == .hostBusy ? .known(.awake, battery: nil) : .missed(.noAnswer)))
+            == (failure == .hostBusy ? .known(.awake, battery: nil) : .missed(.noAnswerHere)))
         #expect(harness.store.lastErrorMessage == nil)
         #expect(!harness.store.connectionState.isConnected)
     }
@@ -163,6 +162,9 @@ struct ClientSessionEndEdgeTests {
 
         await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: false, kind: .unsatisfied))
         try await harness.tapRow(failingWith: .requestTimedOut)
+        #expect(store.failoverStatus == .waitingForNetwork(hostName: "Studio Mac"))
+        #expect(store.endedSession == nil)
+        store.stopReconnecting()
         #expect(store.endedSession?.end == .networkFailed)
 
         await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
@@ -173,7 +175,7 @@ struct ClientSessionEndEdgeTests {
         store.firstScreen.facts = [:]
         try await harness.tapRow(failingWith: .tailscalePeerDenied("another Mac"))
         #expect(store.endedSession?.end == .networkFailed)
-        #expect(store.macState(of: host) == .missed(.noAnswer))
+        #expect(store.macState(of: host) == .missed(.noAnswerHere))
         #expect(store.endOfFailedConnection(refusal, to: host) == SessionEnd(.peerDeniedByHost(detail: "")))
         #expect(store.macState(of: host) == .missed(.outOfReach))
     }

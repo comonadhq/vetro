@@ -49,7 +49,7 @@ struct HostAgentHookServices {
     static func temporary() -> Self {
         let folder = URL(fileURLWithPath: "/tmp/vetro-agent-\(UUID().uuidString.prefix(8))")
         return Self(
-            files: HostAgentHookFiles(helper: "/Applications/VetroHost.app" + AgentHookSettings.helperPath),
+            files: HostAgentHookFiles(helper: "/Applications/Vetro for Mac.app" + AgentHookSettings.helperPath),
             settings: HostAgentHookSettings(),
             usualFile: AgentHookPlace.settings(home: folder),
             socketPath: folder.appending(path: "ask.sock").path(percentEncoded: false)

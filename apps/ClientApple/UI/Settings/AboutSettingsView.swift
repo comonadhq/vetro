@@ -18,7 +18,7 @@ struct AboutSettingsView: View {
                     .foregroundStyle(palette.textPrimary.color)
                     .accessibilityHidden(true)
                 Text("Vetro")
-                    .font(.title2.bold())
+                    .kitType(.question)
                     .foregroundStyle(palette.textPrimary.color)
                 Text("Version \(content.version) (\(content.build))")
                     .font(.subheadline)
@@ -26,12 +26,6 @@ struct AboutSettingsView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
-
-            KitSection(header: "Build") {
-                KitValueRow(title: "Version", verbatimValue: content.version)
-                KitValueRow(title: "Build", verbatimValue: content.build)
-                KitValueRow(title: "Mode", verbatimValue: content.buildMode)
-            }
 
             KitSection(header: "Open-Source Licenses") {
                 ForEach(content.primaryLicenses) { entry in

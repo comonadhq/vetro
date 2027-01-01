@@ -101,7 +101,7 @@ extension ClientBiometricUnlockTests {
         phone.store.voiceRemote.startListening(on: phone.store, backend: deniedBackend)
         try await waitForClientCondition { phone.store.voiceRemote.phase == .idle }
         #expect(!phone.store.voiceRemote.isActive)
-        #expect(phone.store.voiceRemote.notice != nil)
+        #expect(phone.store.voiceRemote.draft.failure == .permissionDenied)
 
         // S9: Frontmost-app bundle change mid-dictation cancels remote without dispatching.
         let backend = FakeDictationBackend()

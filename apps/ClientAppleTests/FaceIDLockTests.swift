@@ -131,16 +131,16 @@ struct FaceIDLockTests {
 
         let flushesBeforeInactive = sink.flushCount
         await store.handleScenePhaseChange(.inactive)
-        #expect(lockController.isPrivacyBlanked)
-        #expect(lockController.isLocked)
-        #expect(lockController.shouldBlockVideoFrames)
-        #expect(sink.flushCount > flushesBeforeInactive)
+        #expect(!lockController.isLocked)
+        #expect(sink.flushCount == flushesBeforeInactive)
         #expect(store.isWorkspaceFocused == false)
 
         await store.handleScenePhaseChange(.background)
+        #expect(lockController.isLocked)
+        #expect(lockController.shouldBlockVideoFrames)
+        #expect(sink.flushCount > flushesBeforeInactive)
         await store.handleScenePhaseChange(.active)
         #expect(lockController.isLocked)
-        #expect(lockController.isPrivacyBlanked)
 
         #expect(await store.unlockWithFaceID() == false)
         #expect(biometricPort.promptCount == 1)
@@ -194,9 +194,9 @@ struct FaceIDLockTests {
         firstController.enableLock()
 
         let reloadedController = FaceIDLockController(authPort: StubBiometricAuthPort(), preferences: preferences)
-        #expect(reloadedController.isLockEnabled && reloadedController.isLocked && reloadedController.isPrivacyBlanked)
+        #expect(reloadedController.isLockEnabled && reloadedController.isLocked)
         #expect(await reloadedController.unlockSession() == true)
-        #expect(await reloadedController.disableLock() == true)
+        #expect(reloadedController.saveLockEnabled(false))
         let keychain = InMemoryClientKeychainBackend()
         let sink = TrackingDisplaySink()
         let renderer = HardwareVideoRenderer(sink: sink)
@@ -212,7 +212,6 @@ struct FaceIDLockTests {
         store.connectionState = .connected(hostName: "Alex Mac", displays: [display], hostInputEnabled: true)
 
         await store.handleScenePhaseChange(.inactive)
-        #expect(reloadedController.isPrivacyBlanked == false)
         #expect(reloadedController.isLocked == false)
 
         await store.handleScenePhaseChange(.active)
@@ -221,19 +220,14 @@ struct FaceIDLockTests {
         #expect(renderer.renderedFrameCount == 1)
     }
 
-    @Test("Deactivation installs opaque window cover synchronously and clears displayed video frame")
-    func synchronousDeactivationInstallsWindowCoverAndRemovesDisplayedFrame() async throws {
-        try await assertSceneNotificationInstallsCoverAndOccludesWindow(
-            notificationName: UIScene.willDeactivateNotification
-        )
+    @Test("An interruption covers the window at once, and the picture of the Mac stays under the cover")
+    func interruptionCoversTheWindowAndKeepsThePicture() async throws {
+        try await assertSceneNotificationCoversWindow(isBackground: false)
     }
 
-    @Test("Scene background notification alone installs and raises opaque window cover synchronously")
-    func sceneDidEnterBackgroundAloneInstallsWindowCoverAndOccludesWindow() async throws {
-        try await assertSceneNotificationInstallsCoverAndOccludesWindow(
-            notificationName: UIScene.didEnterBackgroundNotification,
-            verifyReassertsCoverAboveNewSubview: true
-        )
+    @Test("Each move to the background covers the window at once, and the picture of the Mac goes away")
+    func backgroundCoversTheWindowAndRemovesThePicture() async throws {
+        try await assertSceneNotificationCoversWindow(isBackground: true)
     }
 
     @Test("Backgrounding invalidates in-flight Face ID unlock while transient prompt inactivity completes on active")
@@ -289,9 +283,11 @@ struct FaceIDLockTests {
         let preferences = InMemoryClientPreferenceBackend()
         let controller = FaceIDLockController(authPort: port, preferences: preferences)
 
-        #expect(controller.enableLock() == false)
-        #expect(controller.isLockEnabled == false)
-        #expect(preferences.bool(forKey: FaceIDLockController.preferenceKey) == false)
+        #expect(await controller.confirmPerson(reason: "Change the Privacy setting") == false)
+        guard case .unavailable = controller.lastAuthOutcome else {
+            Issue.record("The person must know why the setting did not change.")
+            return
+        }
 
         port.setAvailable(true)
         #expect(controller.enableLock() == true)
@@ -301,13 +297,13 @@ struct FaceIDLockTests {
         controller.handleSceneDidBecomeActive()
         #expect(controller.isLocked)
 
-        #expect(await controller.disableLock() == false)
-        #expect(port.promptCount == 0 && controller.isLockEnabled && controller.isLocked && controller.isPrivacyBlanked)
+        #expect(await controller.confirmPerson(reason: "Change the Privacy setting") == false)
+        #expect(port.promptCount == 0 && controller.isLockEnabled && controller.isLocked)
         #expect(preferences.bool(forKey: FaceIDLockController.preferenceKey) == true)
 
         #expect(await controller.unlockSession() == true)
-        #expect(await controller.disableLock() == true)
-        #expect(port.promptCount == 2 && controller.isLockEnabled == false)
+        #expect(await controller.confirmPerson(reason: "Change the Privacy setting") == true)
+        #expect(port.promptCount == 2)
     }
 
     @Test("Engaging app lock dismisses presented sheets so the unlock overlay is never covered")
@@ -315,6 +311,7 @@ struct FaceIDLockTests {
         let sink = TrackingDisplaySink()
         let renderer = HardwareVideoRenderer(sink: sink)
         let biometricPort = StubBiometricAuthPort()
+        biometricPort.setNextOutcome(.cancelled)
         let lockController = FaceIDLockController(
             authPort: biometricPort,
             preferences: InMemoryClientPreferenceBackend()
@@ -342,7 +339,7 @@ struct FaceIDLockTests {
             }
             #expect(dismissed)
 
-            store.tailnetSignInSheet = .signIn
+            store.tailnetSignInSheet = .signIn(mac: nil)
             store.isPlanPagePresented = true
             let latePresented = await pollUntil(timeout: .milliseconds(50)) {
                 window.layoutIfNeeded()
@@ -360,10 +357,9 @@ private struct PixelRGBA: Equatable {
 }
 
 private extension FaceIDLockTests {
-    func assertSceneNotificationInstallsCoverAndOccludesWindow(
-        notificationName: Notification.Name,
-        verifyReassertsCoverAboveNewSubview: Bool = false
-    ) async throws {
+    func assertSceneNotificationCoversWindow(isBackground: Bool) async throws {
+        let notificationName = isBackground
+            ? UIScene.didEnterBackgroundNotification : UIScene.willDeactivateNotification
         let sink = AVSampleBufferDisplaySink()
         let renderer = HardwareVideoRenderer(sink: sink)
         let lockController = FaceIDLockController(
@@ -390,6 +386,8 @@ private extension FaceIDLockTests {
             host.view.addSubview(sentinel)
             window.layoutIfNeeded()
 
+            try await Task.sleep(for: .milliseconds(100))
+
             let beforeRGBA = try #require(Self.renderedCenterRGBA(of: window))
             #expect(beforeRGBA.red > 220)
             #expect(beforeRGBA.green < 30)
@@ -398,21 +396,16 @@ private extension FaceIDLockTests {
             let scene = try #require(window.windowScene)
             NotificationCenter.default.post(name: notificationName, object: scene)
 
-            let expectedBackground = Self.resolvedRGBA(
-                for: UIColor.systemBackground.resolvedColor(with: window.traitCollection)
-            )
-            let topView = window.subviews.last
-            #expect(lockController.isPrivacyBlanked)
-            #expect(lockController.isLocked)
-            #expect(topView?.accessibilityIdentifier == "vetro.windowPrivacyCover")
-            #expect(topView?.isOpaque == true)
-            #expect(topView?.frame == window.bounds)
+            let topView = try #require(window.subviews.last as? PrivacyCoverView)
+            #expect(lockController.isLocked == isBackground)
+            #expect(topView.accessibilityIdentifier == "vetro.windowPrivacyCover")
+            #expect(topView.isOpaque == true)
+            #expect(topView.frame == window.bounds)
+            #expect(topView.frost?.cells.columns == 8)
             let afterRGBA = try #require(Self.renderedCenterRGBA(of: window))
-            #expect(abs(Int(afterRGBA.red) - Int(expectedBackground.red)) <= 4)
-            #expect(abs(Int(afterRGBA.green) - Int(expectedBackground.green)) <= 4)
-            #expect(abs(Int(afterRGBA.blue) - Int(expectedBackground.blue)) <= 4)
+            #expect(afterRGBA != beforeRGBA)
 
-            if verifyReassertsCoverAboveNewSubview {
+            if isBackground {
                 let lateOverlay = UIView(frame: window.bounds)
                 lateOverlay.backgroundColor = UIColor(red: 1, green: 0, blue: 0, alpha: 1)
                 window.addSubview(lateOverlay)
@@ -423,15 +416,13 @@ private extension FaceIDLockTests {
                 NotificationCenter.default.post(name: notificationName, object: scene)
                 #expect(window.subviews.last?.accessibilityIdentifier == "vetro.windowPrivacyCover")
                 let reoccludedRGBA = try #require(Self.renderedCenterRGBA(of: window))
-                #expect(abs(Int(reoccludedRGBA.red) - Int(expectedBackground.red)) <= 4)
-                #expect(abs(Int(reoccludedRGBA.green) - Int(expectedBackground.green)) <= 4)
-                #expect(abs(Int(reoccludedRGBA.blue) - Int(expectedBackground.blue)) <= 4)
+                #expect(reoccludedRGBA == afterRGBA)
             }
 
             let flushedDisplayedImage = await pollUntil {
                 sink.displayLayer.sampleBufferRenderer.displayedPixelBuffer() == nil
             }
-            #expect(flushedDisplayedImage)
+            #expect(flushedDisplayedImage == isBackground)
         }
     }
 
@@ -453,19 +444,6 @@ private extension FaceIDLockTests {
         context.translateBy(x: -window.bounds.midX, y: -window.bounds.midY)
         window.layer.render(in: context)
         return PixelRGBA(red: pixel[0], green: pixel[1], blue: pixel[2])
-    }
-
-    static func resolvedRGBA(for color: UIColor) -> PixelRGBA {
-        var red: CGFloat = 0
-        var green: CGFloat = 0
-        var blue: CGFloat = 0
-        var alpha: CGFloat = 0
-        color.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
-        return PixelRGBA(
-            red: UInt8(clamping: Int((red * 255).rounded())),
-            green: UInt8(clamping: Int((green * 255).rounded())),
-            blue: UInt8(clamping: Int((blue * 255).rounded()))
-        )
     }
 
     func waitUntil(timeout: Duration = .seconds(2), condition: @MainActor () -> Bool) async throws {

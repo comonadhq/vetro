@@ -25,7 +25,7 @@ extension HostSessionController {
         agentHook.problem = nil
     }
 
-    func turnOnAgentHook(_ change: AgentHookChange) {
+    func turnOnAgentHook(_ change: AgentHookChange, alertsPhone: Bool? = nil) {
         leaveAgentHookSetup()
         do {
             try agentHook.services.files.write(change)
@@ -35,6 +35,9 @@ extension HostSessionController {
         }
         agentHook.services.settings.save(change.file)
         startAgentHookIfOn()
+        if let alertsPhone, alertsPhone != alerts.isOn {
+            turnAlerts(alertsPhone)
+        }
     }
 
     func turnOffAgentHook() {

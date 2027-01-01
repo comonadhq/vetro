@@ -4,11 +4,6 @@ import Foundation
 import NetworkAdapters
 import TransportCore
 
-func nextPlanRead(before endsAt: Date, now: Date) -> Date {
-    let minuteBefore = endsAt.addingTimeInterval(-60)
-    return minuteBefore > now ? minuteBefore : endsAt
-}
-
 extension WorkspaceStore {
     func loadDeviceGroups() async {
         do {
@@ -23,6 +18,9 @@ extension WorkspaceStore {
     }
 
     func hasPlanToStart(isStillWanted: () -> Bool = { !Task.isCancelled }) async -> Bool {
+        guard !isSample else {
+            return false
+        }
         if planAccess == .needsPlan {
             await refreshEntitlement()
         }
@@ -65,7 +63,11 @@ extension WorkspaceStore {
             isPlanPagePresented = false
         }
         startRenewalCheck()
+        #if VETRO_WORD_LINE
+            endLendingWithoutPlan()
+        #endif
         await endSessionWithoutPlan()
+        openMacAfterPlan()
     }
 
     private func endSessionWithoutPlan() async {
@@ -74,6 +76,7 @@ extension WorkspaceStore {
         else {
             return
         }
+        rememberMacWithoutPlan()
         clearCareStateForLockOrPolicy()
         lastErrorMessage = nil
         openPlanPage()
@@ -146,7 +149,10 @@ extension WorkspaceStore {
         }
     }
 
-    func performPairing(request: PairingRequest) async throws(ClientPairingError) -> PairedHostRecord {
+    func performPairing(
+        request: PairingRequest,
+        isPasted: Bool = false
+    ) async throws(ClientPairingError) -> PairedHostRecord {
         guard operationState == .idle else {
             throw .busyWithAnotherConnection
         }
@@ -167,6 +173,7 @@ extension WorkspaceStore {
         do {
             let record = try await pairingAdapter.pairHost(
                 request: request,
+                isPasted: isPasted,
                 context: context,
                 onProvisionalSAS: { [weak self] sas in
                     Task { @MainActor in
@@ -175,18 +182,20 @@ extension WorkspaceStore {
                 }
             )
             await dials.end()
+            noteAddressSent(false)
             await loadPairedHosts()
             await syncWidgetSnapshotsSerialized()
             connectionState = .disconnected
             return record
         } catch {
             await dials.end()
-            if Task.isCancelled {
+            let failure = error.named(for: request, with: nearby.access)
+            guard !Task.isCancelled, failure != .localNetworkOff else {
                 connectionState = .disconnected
-                throw error
+                throw failure
             }
-            showPairingFailure(error.sentence(forTypedDetails: request.isTyped))
-            throw error
+            showPairingFailure(isPasted ? failure.linkSentence : failure.sentence(forTypedDetails: request.isTyped))
+            throw failure
         }
     }
 
@@ -268,6 +277,7 @@ extension WorkspaceStore {
         } else {
             cursorState.setZoomScale(scale)
         }
+        notePictureZoom()
     }
 
     func setZoomScale(

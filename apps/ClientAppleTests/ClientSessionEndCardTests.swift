@@ -170,6 +170,56 @@ struct ClientSessionEndCardTests {
         await harness.disconnect()
     }
 
+    @Test("A Mac that this phone cannot wake gives the key to press and a new try [control:client-end-asleep-no-wake]")
+    func sleepWithNoWakeGivesATry() async throws {
+        let harness = try await SessionEndHarness.make()
+        let store = harness.store
+        await harness.disconnect()
+        store.wakeEntitlementStatusProvider = { .missing }
+        store.showSessionEnd(.macSlept, of: harness.host)
+
+        let card = try await recognizeRenderedLines(in: lobby(of: store)).map(\.text).joined(separator: " ")
+
+        for part in ["went to sleep", "Press a key on the Mac", "Stay Awake for Your Phone", "Connect Again"] {
+            #expect(card.contains(part), "\(part) in \(card)")
+        }
+        #expect(!card.contains("Wake Mac"), "\(card)")
+    }
+
+    @Test("A tap with no network waits, and the next network starts one try [control:client-end-offline-tap]")
+    func tapWithNoNetworkWaits() async throws {
+        let harness = try await SessionEndHarness.make()
+        let store = harness.store
+        await harness.disconnect()
+        await store.handleNetworkPathChange(Self.noNetwork)
+
+        try await harness.tapRow(failingWith: .requestTimedOut)
+
+        #expect(store.failoverStatus == .waitingForNetwork(hostName: "Studio Mac"))
+        #expect(store.notices(onPageOf: nil) == [.reconnection])
+        #expect(store.endedSession == nil && store.lastErrorMessage == nil)
+        #expect(store.supportDetail != nil)
+
+        harness.connectFailure.set(nil)
+        let dials = harness.transports.get().count
+        await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
+        try await waitUntilFailoverCondition { store.connectionState.isConnected }
+        #expect(harness.transports.get().count == dials + 1)
+        await harness.disconnect()
+    }
+
+    private func lobby(of store: WorkspaceStore) -> WorkspaceLobbyView {
+        WorkspaceLobbyView(
+            store: store,
+            isPad: false,
+            query: .constant(""),
+            onOpenSettings: {},
+            onOpenPairing: { _ in },
+            onOpenTailnetSignIn: { _ in },
+            onOpenHome: { _ in }
+        )
+    }
+
     private func exhaustedHarness() async throws -> SessionEndHarness {
         let harness = try await SessionEndHarness.make()
         harness.probeFailure.set(.requestTimedOut)

@@ -22,6 +22,28 @@ private func waitUntilHeld(_ lockURL: URL) async {
     }
 }
 
+private func reopen(_ bundle: URL, after app: pid_t, lockURL: URL) async -> Bool {
+    let deadline = ContinuousClock.now + startTime
+    while true {
+        let answer = hostReopenAnswer(
+            isOldAppGone: getppid() != app,
+            isLockHeld: HostRunLock.isHeld(at: lockURL),
+            isLate: ContinuousClock.now > deadline
+        )
+        switch answer {
+        case .wait:
+            try? await Task.sleep(for: .milliseconds(100))
+        case .leave:
+            return false
+        case .open:
+            HostRunLock.clearQuitMark(at: lockURL)
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.activates = true
+            return await (try? NSWorkspace.shared.openApplication(at: bundle, configuration: configuration)) != nil
+        }
+    }
+}
+
 if let helper = BlackScreensHelper(arguments: CommandLine.arguments) {
     await helper.run()
 }
@@ -30,11 +52,33 @@ if let helper = OnlyThisDisplayHelper(arguments: CommandLine.arguments) {
     await helper.run()
 }
 
+private let job = HostKeeperJob(arguments: CommandLine.arguments)
+
+if job == .readScreenAccess {
+    exit(CGPreflightScreenCaptureAccess() ? EXIT_SUCCESS : EXIT_FAILURE)
+}
+
+if case let .clearCopy(copy, life) = job {
+    try? await Task.sleep(for: .seconds(life))
+    copy.clear()
+    exit(EXIT_SUCCESS)
+}
+
 guard let hostIdentifier = Bundle(url: hostURL)?.bundleIdentifier else {
     exit(EXIT_SUCCESS)
 }
 
 private let lockURL = HostRunLock.defaultURL(bundleIdentifier: hostIdentifier)
+
+if case let .reopen(bundle, app) = job {
+    guard Bundle(url: bundle)?.bundleIdentifier == hostIdentifier,
+          await reopen(bundle, after: app, lockURL: lockURL)
+    else {
+        exit(EXIT_FAILURE)
+    }
+    exit(EXIT_SUCCESS)
+}
+
 private var policy = HostKeeperPolicy(isHostRunning: HostRunLock.isHeld(at: lockURL))
 
 while let end = HostRunLock.waitForEnd(at: lockURL) {

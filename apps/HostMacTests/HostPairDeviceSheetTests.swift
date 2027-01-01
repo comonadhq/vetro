@@ -24,8 +24,9 @@ struct HostPairDeviceSheetTests {
         let phone = NoisePrivateKey()
         try await pair(phone, with: first, on: controller)
         try await waitUntilMain { controller.hasPairedNewDevice }
-        let text = try await waitForVisibleText("Your Device Is Paired", "Pair Another Device", in: sheet)
-        #expect(text.contains("Your Device Is Paired"))
+        try await waitUntilMain { controller.activeSessionID == nil }
+        let text = try await waitForVisibleText("Owner iPhone Is Paired", "Pair Another Device", in: sheet)
+        #expect(text.contains("Owner iPhone Is Paired"))
         #expect(text.contains("Pair Another Device"))
         try await Task.sleep(for: .milliseconds(300))
         #expect(controller.activePairingOffer == nil)
@@ -65,9 +66,9 @@ struct HostPairDeviceSheetTests {
         #expect(try await waitForVisibleText(line, in: sheet).contains(line))
 
         controller.hasPairedNewDevice = true
-        let paired = try await waitForVisibleText(line, "Pair Another Device", in: sheet)
-        #expect(paired.contains(line))
-        #expect(paired.contains("Pair Another Device"))
+        let paired = try await waitForVisibleText("Try it from your phone", in: sheet)
+        #expect(paired.contains("Try it from your phone"))
+        #expect(paired.lacks("Pair Another Device"))
     }
 
     @Test("From its first use, a code is hidden and stays until the pairing ends [control:host-pair-used-code]")
@@ -80,13 +81,13 @@ struct HostPairDeviceSheetTests {
         defer { window.orderOut(nil) }
         try await waitUntilMain { controller.activePairingOffer != nil }
         let used = try #require(controller.activePairingOffer)
-        #expect(try await waitForVisibleText("Show Manual Details", in: sheet).contains("Show Manual Details"))
+        #expect(try await waitForVisibleText("No camera?", in: sheet).contains("No camera?"))
 
         await controller.handleSessionEvent(.pairingStarted(offerID: used.ticket.offerID))
-        let line = "A device is pairing with this Mac."
+        let line = "Your phone is pairing"
         let text = try await waitForVisibleText(line, in: sheet)
         #expect(text.contains(line))
-        #expect(text.lacks("Show Manual Details"))
+        #expect(text.lacks("No camera?"))
         seconds.withLock { $0 += 600 }
         await controller.renewStaleQRCodeOffer()
         #expect(controller.activePairingOffer?.ticket == used.ticket)
@@ -126,7 +127,8 @@ struct HostPairDeviceSheetTests {
         defer { Task { await controller.shutdownForTermination() } }
         let offer = try await controller.beginPairing(mode: .qrCode)
         let line = { controller.connectStatus(needsLoginItemApproval: false).line }
-        #expect(line() == "A phone cannot connect yet. Scan the code in Pair Device.")
+        #expect(line() == "A phone can’t connect yet. Scan the code in Pair Device.")
+        #expect(!controller.sharing.setup.isOpen)
 
         try await pair(NoisePrivateKey(), with: offer, on: controller)
         try await waitUntilMain { controller.hasPairedNewDevice && controller.activeSessionID == nil }
@@ -160,12 +162,23 @@ struct HostPairDeviceSheetTests {
     @Test(
         "The sheet names a missing permission, and its button asks macOS first [control:host-pair-permission-ask]",
         arguments: [
-            PermissionCase(line: "Allow Screen Recording", permission: .screenRecording, list: "Privacy_ScreenCapture"),
-            PermissionCase(line: "Allow Accessibility", permission: .accessibility, list: "Privacy_Accessibility"),
             PermissionCase(
-                line: "if it is there",
+                line: "macOS asks you first",
+                button: "Allow Screen Recording",
+                permission: .screenRecording,
+                steps: [.asked(.screenRecording)]
+            ),
+            PermissionCase(
+                line: "in the Accessibility list",
+                button: "Open System Settings",
                 permission: .accessibility,
-                list: "Privacy_Accessibility",
+                steps: [.asked(.accessibility), .opened("Privacy_Accessibility")]
+            ),
+            PermissionCase(
+                line: "add Vetro for Mac",
+                button: "Open System Settings",
+                permission: .accessibility,
+                steps: [.asked(.accessibility), .opened("Privacy_Accessibility")],
                 asksPerApp: true
             )
         ]
@@ -185,41 +198,47 @@ struct HostPairDeviceSheetTests {
         defer { Task { await controller.stopHosting() } }
         let (sheet, window) = show(controller)
         defer { window.orderOut(nil) }
-        let text = try await waitForVisibleText(missing.line, "Open System Settings", in: sheet)
+        let text = try await waitForVisibleText(missing.line, missing.button, in: sheet)
         #expect(text.contains(missing.line))
-        #expect(text.contains("Open System Settings"))
-        #expect(controller.missingPermission?.step == missing.permission.connectStep)
+        #expect(text.contains(missing.button))
+        #expect(controller.missingPermission?.step == controller.permissionStep(missing.permission))
         #expect(asked.steps.isEmpty)
 
-        controller.openSystemSettings(for: missing.permission.connectStep)
-        #expect(asked.steps == [.asked(missing.permission), .opened(missing.list)])
+        controller.openSystemSettings(for: missing.permission)
+        #expect(asked.steps == missing.steps)
     }
 
-    @Test("Pair Device comes back after the restart for Screen Recording [control:host-pair-return]")
-    func pairDeviceComesBackAfterTheRestart() async throws {
+    @Test("The page that asked for the screen comes back one time after the restart [control:host-pair-return]")
+    func pageComesBackAfterTheRestart() async throws {
         let settings = HostSharingSettings.inMemory(wish: .on)
         let controller = makeRemoteSetupHost(
             hostTailnet: nil,
             sharingSettings: settings,
             screenRecordingChecker: StubScreenRecordingChecker(granted: false)
         )
-        #expect(HostAppBootstrap.takeRouteAtLaunch(from: settings) == nil)
-        controller.openSystemSettings(for: .openScreenRecording)
-        #expect(HostAppBootstrap.takeRouteAtLaunch(from: settings) == nil)
+        func route(hasScreen: Bool = true) -> HostSettingsRoute? {
+            HostAppBootstrap.takeRouteAtLaunch(from: settings, hasScreen: hasScreen)
+        }
+        #expect(route() == nil)
+        controller.openSystemSettings(for: .accessibility)
+        #expect(route() == nil)
+        controller.openSystemSettings(for: .screenRecording)
+        #expect(route() == HostSettingsRoute(.screenRecording))
+        #expect(route() == nil)
+        controller.openSystemSettings(for: .screenRecording)
+        #expect(route(hasScreen: false) == nil)
 
         await controller.beginSharingSetupWork(.pairing)
-        controller.openSystemSettings(for: .openAccessibility)
-        #expect(HostAppBootstrap.takeRouteAtLaunch(from: settings) == nil)
-        controller.openSystemSettings(for: .openScreenRecording)
-        #expect(HostAppBootstrap.takeRouteAtLaunch(from: settings) == .pairDevice)
-        #expect(HostAppBootstrap.takeRouteAtLaunch(from: settings) == nil)
+        controller.openSystemSettings(for: .screenRecording)
+        #expect(route(hasScreen: false) == .pairDevice)
+        #expect(route() == nil)
 
-        controller.openSystemSettings(for: .openScreenRecording)
+        controller.openSystemSettings(for: .screenRecording)
         await controller.pairDeviceDidClose()
-        #expect(HostAppBootstrap.takeRouteAtLaunch(from: settings) == .pairDevice)
+        #expect(route() == .pairDevice)
 
         await controller.beginSharingSetupWork(.pairing)
-        controller.openSystemSettings(for: .openScreenRecording)
+        controller.openSystemSettings(for: .screenRecording)
         controller.pairedPeers = [PairedPeer(
             id: "phone",
             name: "Alex iPhone",
@@ -227,25 +246,13 @@ struct HostPairDeviceSheetTests {
             pairedAtUnixSeconds: 100
         )]
         await controller.pairDeviceDidClose()
-        #expect(HostAppBootstrap.takeRouteAtLaunch(from: settings) == nil)
+        #expect(route() == nil)
 
         try await controller.startHosting(port: 0)
         defer { Task { await controller.stopHosting() } }
-        settings.setReturnsToPairDevice(true)
+        settings.setReturnPlace(.pairDevice)
         await controller.handleSessionEvent(.connected(Self.newSession()))
-        #expect(HostAppBootstrap.takeRouteAtLaunch(from: settings) == nil)
-
-        await controller.beginSharingSetupWork(.pairing)
-        controller.hasPairedNewDevice = true
-        controller.openSystemSettings(for: .openScreenRecording)
-        #expect(HostAppBootstrap.takeRouteAtLaunch(from: settings) == nil)
-        #expect(HostAppBootstrap.takeRouteAtLaunch(from: .inMemory(wish: .notSet)) == .remoteAccess)
-
-        await controller.recheckPermissions()
-        let restart = "quit Vetro and open it again"
-        let card = MissingPermissionCard(controller: controller)
-        let text = try visibleText(of: card, size: CGSize(width: 420, height: 120), expecting: [restart])
-        #expect(text.contains(restart))
+        #expect(route() == nil)
     }
 
     @Test("The open sheet lets macOS quit and restart the app [control:host-pair-quit]")
@@ -274,16 +281,11 @@ struct HostPairDeviceSheetTests {
     @Test("The wish to come back is in the saved settings")
     func wishToComeBackIsSaved() throws {
         try withPrivateTestDefaults(prefix: "pair-device") { defaults in
-            HostSharingSettings(defaults: defaults).setReturnsToPairDevice(true)
-            #expect(HostSharingSettings(defaults: defaults).returnsToPairDevice)
+            HostSharingSettings(defaults: defaults).setReturnPlace(.pairDevice)
+            #expect(HostSharingSettings(defaults: defaults).returnPlace == .pairDevice)
+            HostSharingSettings(defaults: defaults).setReturnPlace(nil)
+            #expect(HostSharingSettings(defaults: defaults).returnPlace == nil)
         }
-    }
-
-    @Test("A Mac with both permissions shows no line [control:host-pair-permission]")
-    func completeMacShowsNoLine() async {
-        let controller = makeRemoteSetupHost(hostTailnet: nil)
-        await controller.recheckPermissions()
-        #expect(controller.missingPermission == nil)
     }
 
     private static func newSession(wasNewlyPaired: Bool = true) -> AuthenticatedPeerSession {
@@ -300,7 +302,7 @@ struct HostPairDeviceSheetTests {
     private func show(_ controller: HostSessionController) -> (NSView, NSWindow) {
         let sheet = NSHostingView(rootView: PairDeviceSheet(controller: controller))
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 460, height: 640),
+            contentRect: NSRect(x: 0, y: 0, width: PairDeviceSheet.width, height: 640),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -337,6 +339,13 @@ struct HostPairDeviceSheetTests {
 }
 
 extension HostPairDeviceSheetTests {
+    @Test("A Mac with both permissions shows no line [control:host-pair-permission]")
+    func completeMacShowsNoLine() async {
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        await controller.recheckPermissions()
+        #expect(controller.missingPermission == nil)
+    }
+
     @Test("In a Session no code exists, and End Session brings the next one [control:host-pair-no-code-in-session]")
     func openSessionHasNoCode() async throws {
         let controller = makeRemoteSetupHost(hostTailnet: nil)
@@ -355,7 +364,7 @@ extension HostPairDeviceSheetTests {
         let text = try await waitForVisibleText("End Session", "controls this Mac.", in: sheet)
         #expect(text.contains("End Session"))
         #expect(text.contains("controls this Mac."))
-        #expect(text.lacks("Show Manual Details") && text.lacks("Scan this code"))
+        #expect(text.lacks("No camera?") && text.lacks("Point the camera"))
         for mode in [PairingChannelMode.qrCode, .manualDetails] {
             await #expect(throws: NetworkAdapterError.hostBusy) { try await controller.beginPairing(mode: mode) }
         }
@@ -402,7 +411,7 @@ extension HostPairDeviceSheetTests {
         }
     }
 
-    @Test("After a pairing, the sheet has a text field for the practice [control:host-pair-practice]")
+    @Test("In the first Session, the sheet has a text field for the practice [control:host-pair-practice]")
     func pairedSheetHasAPracticeField() async throws {
         let controller = makeRemoteSetupHost(hostTailnet: nil)
         try await controller.startHosting(port: 0)
@@ -411,7 +420,9 @@ extension HostPairDeviceSheetTests {
         defer { window.orderOut(nil) }
         controller.activePairingOffer = nil
         controller.hasPairedNewDevice = true
-        let line = "Click here, then type."
+        #expect(Self.textView(in: sheet) == nil)
+        controller.activeSessionID = UUID()
+        let line = PairingPracticeField.firstLine
         #expect(try await waitForVisibleText(line, in: sheet).contains(line))
         let field = try #require(Self.textView(in: sheet))
         #expect(field.isEditable)
@@ -431,12 +442,13 @@ enum PermissionStep: Equatable, Sendable {
 
 struct PermissionCase: Sendable {
     let line: String
+    let button: String
     let permission: HostPermission
-    let list: String
+    let steps: [PermissionStep]
     var asksPerApp = false
 }
 
-private final class PermissionRecorder: AccessibilityPermissionChecking, ScreenRecordingPermissionChecking {
+final class PermissionRecorder: AccessibilityPermissionChecking, ScreenRecordingPermissionChecking {
     let asksPerApp: Bool
     private let hasScreen: Bool
     private let recorded = Mutex<[PermissionStep]>([])

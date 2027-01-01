@@ -5,11 +5,13 @@ import Foundation
 enum ShortRequestMode: Sendable {
     case power
     case status
+    case words
 
     var wireMode: HandshakeWireMode {
         switch self {
         case .power: .powerAction
         case .status: .status
+        case .words: .wordLine
         }
     }
 
@@ -17,6 +19,7 @@ enum ShortRequestMode: Sendable {
         switch self {
         case .power: HandshakeConfirmation.powerActionClientTag
         case .status: HandshakeConfirmation.statusClientTag
+        case .words: HandshakeConfirmation.wordLineClientTag
         }
     }
 
@@ -24,6 +27,7 @@ enum ShortRequestMode: Sendable {
         switch self {
         case .power: HandshakeConfirmation.powerActionReadyTag
         case .status: HandshakeConfirmation.statusReadyTag
+        case .words: HandshakeConfirmation.wordLineReadyTag
         }
     }
 
@@ -31,6 +35,7 @@ enum ShortRequestMode: Sendable {
         switch self {
         case .power: HandshakeConfirmation.powerActionReadyPrefix
         case .status: HandshakeConfirmation.statusReadyPrefix
+        case .words: HandshakeConfirmation.wordLineReadyPrefix
         }
     }
 
@@ -38,6 +43,7 @@ enum ShortRequestMode: Sendable {
         switch self {
         case .power: HandshakeClientMessage.maxPowerActionNoiseMessage1Bytes
         case .status: HandshakeClientMessage.maxStatusNoiseMessage1Bytes
+        case .words: HandshakeClientMessage.maxWordLineNoiseMessage1Bytes
         }
     }
 
@@ -45,6 +51,7 @@ enum ShortRequestMode: Sendable {
         switch self {
         case .power: .powerAction(noiseMessage1: noiseMessage1)
         case .status: .status(noiseMessage1: noiseMessage1)
+        case .words: .wordLine(noiseMessage1: noiseMessage1)
         }
     }
 }

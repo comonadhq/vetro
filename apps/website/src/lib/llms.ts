@@ -10,7 +10,8 @@ import {
 import { guideStep } from "@/lib/guide-types";
 import type { MacRelease } from "@/lib/mac-release";
 import { websiteAnalyticsNote } from "@/lib/page-copy";
-import { fact, releaseText } from "@/lib/release-copy";
+import { phoneRelease, type PhoneRelease } from "@/lib/phone-release";
+import { fact, releaseGuide, releaseText, whilePhoneBeta } from "@/lib/release-copy";
 import { plainText } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 import { lockScreenRule } from "@/lib/technical-copy";
@@ -55,7 +56,7 @@ function blockHeading(guide: Guide, block: GuideBlock): string | undefined {
   }
 }
 
-export function llmsTxt(release: MacRelease): string {
+export function llmsTxt(release: MacRelease, phone: PhoneRelease = phoneRelease): string {
   const guideLines = guides.map(
     (guide) => `- [${guide.title}](${site.url}${guidePath(guide.slug)}): ${guide.description}`,
   );
@@ -65,7 +66,7 @@ export function llmsTxt(release: MacRelease): string {
     `> ${site.entityDefinition}`,
     "",
     "Key facts:",
-    `- Name: Vetro for Mac on the Mac. The iPhone and iPad app will be listed as ${site.appStoreName}. Subtitle: ${site.appStoreSubtitle}. It isn't on the App Store yet.`,
+    `- Name: Vetro for Mac on the Mac. The iPhone and iPad app ${whilePhoneBeta("will be listed", "is on the App Store")} as ${site.appStoreName}. Subtitle: ${site.appStoreSubtitle}.${whilePhoneBeta(" It isn't on the App Store yet.", "")}`,
     "- Maker: Comonad Limited. Licence: MIT.",
     `- Source: ${site.githubUrl}`,
     `- Price: Vetro for Mac is free. The iPhone and iPad app has one plan for all your Macs. $24.99 a year with 3 free days, or $49.99 once, in US dollars. No Vetro account.`,
@@ -85,6 +86,7 @@ export function llmsTxt(release: MacRelease): string {
     `- [What's new in each version](${site.url}/changelog)`,
     `- [Releases](${site.releasesUrl})`,
     `- [Security policy](${site.securityUrl})`,
+    `- [Help and contact](${site.url}/support)`,
     `- [Privacy policy](${site.url}/privacy)`,
     `- [Licence (MIT)](${site.licenseUrl})`,
     "",
@@ -93,11 +95,12 @@ export function llmsTxt(release: MacRelease): string {
     `- [Full text for language models](${site.url}/llms-full.txt)`,
     "",
   ];
-  return releaseText(lines.join("\n"), release);
+  return releaseText(lines.join("\n"), release, phone);
 }
 
-export function llmsFullTxt(release: MacRelease): string {
-  const guideSections = guides.map((guide) => {
+export function llmsFullTxt(release: MacRelease, phone: PhoneRelease = phoneRelease): string {
+  const guideSections = guides.map((source) => {
+    const guide = releaseGuide(source, release, phone);
     const blocks = guide.blocks.map((block) => {
       const heading = blockHeading(guide, block);
       const body = blockText(block);
@@ -106,6 +109,6 @@ export function llmsFullTxt(release: MacRelease): string {
     return [`# ${guide.title}`, "", guide.description, "", ...blocks].join("\n\n");
   });
   const faqSection = faqs.map((item) => `## ${item.question}\n\n${faqAnswerText(item)}`).join("\n\n");
-  const parts = [llmsTxt(release), "", "# Full guide text", "", ...guideSections, "", "# FAQ", "", faqSection, ""];
-  return releaseText(parts.join("\n"), release);
+  const parts = [llmsTxt(release, phone), "", "# Full guide text", "", ...guideSections, "", "# FAQ", "", faqSection, ""];
+  return releaseText(parts.join("\n"), release, phone);
 }

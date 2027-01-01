@@ -6,15 +6,15 @@ extension AgentHookProblem {
     var line: String {
         switch self {
         case .settingsNotReadable:
-            "Vetro cannot read the settings file of Claude Code exactly, so it changed nothing."
+            "Vetro can’t read the settings file of Claude Code exactly, so it changed nothing."
         case .settingsNotWritten:
-            "Vetro could not write the settings file of Claude Code."
+            "Vetro couldn’t write the settings file of Claude Code."
         case .settingsChanged:
             "The settings file changed in the meantime. Set this up again."
         case .entryMissing:
-            "The settings file of Claude Code does not name this copy of Vetro. Turn this off and set it up again."
+            "The settings file of Claude Code doesn’t name this copy of Vetro. Turn this off and set it up again."
         case .entryLeft:
-            "Vetro could not take its entry out of the settings file. Repair the file, and then turn this off again."
+            "Vetro couldn’t take its entry out of the settings file. Repair the file, and then turn this off again."
         case .socketNotOpen:
             "Another copy of Vetro answers Claude Code, or this Mac refused the connection. Quit the other copy."
         case .appNotInstalled:
@@ -35,7 +35,7 @@ struct AgentHookSection: View {
         case let .answers(file):
             "On, in \(file.abbreviatedPath). Your phone shows the complete command and its folder."
         case let .doesNotAnswer(file):
-            "Set up in \(file.abbreviatedPath), but this copy of Vetro does not answer."
+            "Set up in \(file.abbreviatedPath), but this copy of Vetro doesn’t answer."
         case let .entryLeft(file):
             "Off, but the entry of Vetro is still in \(file.abbreviatedPath)."
         }
@@ -49,7 +49,7 @@ struct AgentHookSection: View {
                 subtitle: line
             ) {
                 if controller.agentHook.status == .off {
-                    Button("Set Up...") { controller.previewAgentHook() }
+                    Button("Set Up…") { controller.previewAgentHook() }
                         .buttonStyle(.kit(.prominent))
                 } else {
                     Button("Turn Off") { controller.turnOffAgentHook() }
@@ -66,7 +66,7 @@ struct AgentHookSection: View {
                         Button("Try Again") { controller.startAgentHookIfOn() }
                             .buttonStyle(.kit())
                     } else if controller.agentHook.needsOtherFolder {
-                        Button("Other Folder...") { isChoosingFolder = true }
+                        Button("Other Folder…") { isChoosingFolder = true }
                             .buttonStyle(.kit())
                     }
                 }
@@ -93,7 +93,8 @@ struct AgentHookSection: View {
             card
         }
         KitFooter(
-            text: "An approved command runs with all your rights on this Mac. No answer in 2 minutes means no. "
+            text: "An approved command runs with all your rights on this Mac. "
+                + "If your phone doesn’t answer, Claude Code asks on this Mac or gets a no. "
                 + "Vetro sends the command and its folder only to your phone, encrypted, and saves neither."
         )
         .sheet(isPresented: Binding(
@@ -117,6 +118,13 @@ struct AgentHookSheet: View {
     let change: AgentHookChange
 
     @State private var isChoosingFolder = false
+    @State private var sendsAlerts: Bool
+
+    init(controller: HostSessionController, change: AgentHookChange) {
+        self.controller = controller
+        self.change = change
+        _sendsAlerts = State(initialValue: controller.alerts.isOn)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -126,16 +134,16 @@ struct AgentHookSheet: View {
                 "When Claude Code needs a permission for a command, it asks this helper of Vetro. "
                     + "Vetro changes only these lines in its settings file. Turn Off takes them out again."
             )
-            .font(.subheadline)
+            .kitType(.detail)
             .foregroundStyle(palette.textSecondary.color)
             .fixedSize(horizontal: false, vertical: true)
 
             HStack(alignment: .firstTextBaseline) {
                 Text(change.file.abbreviatedPath)
-                    .font(.system(.callout, design: .monospaced))
+                    .kitType(.data)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button("Other Folder...") { isChoosingFolder = true }
+                Button("Other Folder…") { isChoosingFolder = true }
                     .buttonStyle(.kit())
             }
             if !change.removedText.isEmpty, !change.isInTheFile {
@@ -144,31 +152,35 @@ struct AgentHookSheet: View {
             block(title: change.addedTitle, text: change.addedText)
             if let problem = controller.agentHook.problem {
                 Text(problem.line)
-                    .font(.footnote)
+                    .kitType(.note)
                     .foregroundStyle(palette.textDestructive.color)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if controller.alerts.services.sender.route == .ready {
+                Toggle("Alert my phone when Vetro is closed there", isOn: $sendsAlerts)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+            }
             Text("Start a new session of Claude Code after this change.")
-                .font(.footnote)
+                .kitType(.note)
                 .foregroundStyle(palette.textSecondary.color)
             HStack {
                 Spacer()
                 Button("Cancel") { controller.leaveAgentHookSetup() }
                     .buttonStyle(.kit())
                     .keyboardShortcut(.cancelAction)
-                Button("Turn On") { controller.turnOnAgentHook(change) }
-                    .buttonStyle(.kit(.prominent))
+                Button("Turn On") { controller.turnOnAgentHook(change, alertsPhone: sendsAlerts) }
+                    .buttonStyle(.kit(.consent))
             }
         }
-        .padding(20)
-        .frame(width: 520)
+        .kitWindow(width: 520)
         .agentFolderImporter(isPresented: $isChoosingFolder, controller: controller)
     }
 
     private func block(title: String, text: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.footnote)
+                .kitType(.note)
                 .foregroundStyle(palette.textSecondary.color)
             ScrollView {
                 Text(text)
@@ -180,7 +192,7 @@ struct AgentHookSheet: View {
             .frame(maxHeight: 180)
             .fixedSize(horizontal: false, vertical: true)
             .padding(10)
-            .background(palette.card.color, in: .rect(cornerRadius: 8, style: .continuous))
+            .background(palette.card.color, in: .rect(cornerRadius: KitRadius.inner, style: .continuous))
         }
     }
 }

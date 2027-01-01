@@ -344,7 +344,7 @@ private extension HostSessionConcurrencyTests {
 }
 
 @MainActor
-private func pairInteractiveClient(
+func pairInteractiveClient(
     controller: HostSessionController,
     hostKey: NoisePrivateKey,
     clientName: String

@@ -86,7 +86,14 @@ public struct DiscoveredLocalHost: Equatable, Hashable, Sendable {
     }
 }
 
+public enum NearbyMacEvent: Equatable, Sendable {
+    case macs([DiscoveredLocalHost])
+    case access(isAllowed: Bool)
+}
+
 public final class BonjourDiscoveryBrowser: @unchecked Sendable {
+    private static let policyDenied: DNSServiceErrorType = -65570
+
     private let browser: NWBrowser
     private let queue: DispatchQueue
 
@@ -101,7 +108,23 @@ public final class BonjourDiscoveryBrowser: @unchecked Sendable {
         queue = DispatchQueue(label: queueLabel)
     }
 
-    public func start(onUpdate: @escaping @Sendable ([DiscoveredLocalHost]) -> Void) {
+    static func isAllowed(in state: NWBrowser.State) -> Bool? {
+        switch state {
+        case .ready: true
+        case .waiting(.dns(policyDenied)), .failed(.dns(policyDenied)): false
+        default: nil
+        }
+    }
+
+    public func start(
+        onAccess: (@Sendable (Bool) -> Void)? = nil,
+        onUpdate: @escaping @Sendable ([DiscoveredLocalHost]) -> Void
+    ) {
+        browser.stateUpdateHandler = { state in
+            if let isAllowed = Self.isAllowed(in: state) {
+                onAccess?(isAllowed)
+            }
+        }
         browser.browseResultsChangedHandler = { results, _ in
             let hosts = results.compactMap { result -> DiscoveredLocalHost? in
                 guard case let .bonjour(txtRecord) = result.metadata else {
@@ -116,6 +139,17 @@ public final class BonjourDiscoveryBrowser: @unchecked Sendable {
 
     public func stop() {
         browser.cancel()
+    }
+
+    public static func events() -> AsyncStream<NearbyMacEvent> {
+        AsyncStream { continuation in
+            let browser = BonjourDiscoveryBrowser()
+            continuation.onTermination = { _ in browser.stop() }
+            browser.start(
+                onAccess: { continuation.yield(.access(isAllowed: $0)) },
+                onUpdate: { continuation.yield(.macs($0)) }
+            )
+        }
     }
 
     public static func updates() -> AsyncStream<[DiscoveredLocalHost]> {

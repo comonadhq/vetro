@@ -23,7 +23,7 @@ final class DesktopPreferences {
         var promise: String {
             switch self {
             case .every: "You approve each step."
-            case .destructive: "Vetro asks before destructive steps."
+            case .destructive: "Steps that you can take back run at once. Vetro asks before the others."
             }
         }
     }
@@ -43,19 +43,22 @@ final class DesktopPreferences {
         }
     }
 
+    static let onlyPointTitle = "Only Point, Never Press"
+    static let noWayBack = "\(onlyPointTitle) is on, so Vetro takes nothing back."
     private let defaults: UserDefaults?
     private static let prefix = "uk.co.comonad.vetro.host.desktop."
     var language: String { didSet { save(language, "language") } }
     var voice: String { didSet { save(voice, "voice") } }
     var speed: Double { didSet { save(speed, "speed") } }
     var input: String { didSet { save(input, "input") } }
+    var inputName: String { didSet { save(inputName, "inputName") } }
+    var inputIsPhone: Bool { didSet { save(inputIsPhone, "inputIsPhone") } }
     var echo: Bool { didSet { save(echo, "echo") } }
     var listening: Listening { didSet { save(listening.rawValue, "listening") } }
     var hearNames: Bool { didSet { save(hearNames, "hearNames") } }
     var approval: Approval { didSet { save(approval.rawValue, "approval") } }
     var pointer: Pointer { didSet { save(pointer.rawValue, "pointer") } }
     var tint: Tint { didSet { save(tint.rawValue, "tint") } }
-    var thickness: Double { didSet { save(thickness, "thickness") } }
     var pointing: Bool { didSet { save(pointing, "pointing") } }
     enum IdleBar: String, CaseIterable { case open, fold, hide }
     var idleBar: IdleBar { didSet { save(idleBar.rawValue, "idleBar") } }
@@ -68,14 +71,7 @@ final class DesktopPreferences {
     var continuePlan: Bool { didSet { save(continuePlan, "continue") } }
     let speech: DesktopSpeech
     let activity: DesktopActivity
-    var recordTimings: Bool {
-        didSet {
-            save(recordTimings, "timings")
-            if !recordTimings { timings = [] }
-        }
-    }
-
-    private(set) var timings: [Int] = []
+    @ObservationIgnored var microphones: DesktopMicrophones
     var advanced: Bool { didSet { save(advanced, "advanced") } }
     var locale: Locale { language.isEmpty ? .current : Locale(identifier: language) }
 
@@ -85,10 +81,13 @@ final class DesktopPreferences {
         func key(_ name: String) -> String { defaults?.string(forKey: base + name) ?? "" }
         speech = DesktopSpeech(defaults)
         activity = DesktopActivity(defaults)
+        microphones = defaults == nil ? .sample : .live
         idleBar = IdleBar(rawValue: key("idleBar")) ?? .open
         language = key("language")
         voice = key("voice")
         input = key("input")
+        inputName = key("inputName")
+        inputIsPhone = defaults?.bool(forKey: base + "inputIsPhone") ?? false
         echo = defaults?.bool(forKey: base + "echo") ?? false
         listening = Listening(rawValue: key("listening")) ?? .conversation
         hearNames = defaults?.bool(forKey: base + "hearNames") ?? false
@@ -96,7 +95,6 @@ final class DesktopPreferences {
         speed = min(1.5, max(0.6, defaults?.object(forKey: base + "speed") as? Double ?? 1))
         pointer = Pointer(rawValue: key("pointer")) ?? .outline
         tint = Tint(rawValue: key("tint")) ?? .blue
-        thickness = min(6, max(2, defaults?.object(forKey: base + "thickness") as? Double ?? 3))
         pointing = defaults?.bool(forKey: base + "pointing") ?? false
         glide = defaults?.object(forKey: base + "glide") as? Bool ?? true
         guided = defaults?.dictionary(forKey: base + "guided") as? [String: String] ?? [:]
@@ -108,22 +106,8 @@ final class DesktopPreferences {
         previewSpeech = defaults?.bool(forKey: base + "previewSpeech") ?? false
         speakReplies = defaults?.bool(forKey: base + "speakReplies") ?? false
         continuePlan = defaults?.bool(forKey: base + "continue") ?? false
-        recordTimings = defaults?.bool(forKey: base + "timings") ?? false
         advanced = defaults?.bool(forKey: base + "advanced") ?? false
     }
-
-    func record(_ duration: Duration) {
-        guard recordTimings, duration >= .zero, duration < .seconds(120) else { return }
-        timings = Array(timings.suffix(19)) + [Int((duration / .milliseconds(1)).rounded())]
-    }
-
-    var median: Int? {
-        guard !timings.isEmpty else { return nil }
-        let values = timings.sorted()
-        return (values[(values.count - 1) / 2] + values[values.count / 2]) / 2
-    }
-
-    func clearTimings() { timings = [] }
 
     private func save(_ value: Any, _ name: String) { defaults?.set(value, forKey: Self.prefix + name) }
 
@@ -144,30 +128,6 @@ final class DesktopPreferences {
     }
 }
 
-struct DictationMicrophone: Identifiable, Sendable {
-    let id: String
-    let name: String
-    let device: AudioDeviceID
-    var isPhone = false
-
-    var title: String { isPhone ? "\(name) · iPhone microphone" : name }
-
-    static func isPhone(_ transport: UInt32?) -> Bool {
-        transport == kAudioDeviceTransportTypeContinuityCaptureWired
-            || transport == kAudioDeviceTransportTypeContinuityCaptureWireless
-    }
-
-    static var available: [Self] {
-        guard let devices = try? AudioHardwareSystem.shared.devices else { return [] }
-        return devices.compactMap { device in
-            guard let channels = try? device.inputStreamConfiguration,
-                  channels.contains(where: { $0.mNumberChannels > 0 }),
-                  let uid = try? device.uid, let name = try? device.name else { return nil }
-            return Self(id: uid, name: name, device: device.id, isPhone: isPhone(try? device.transportType))
-        }
-    }
-}
-
 final class MacAudioInput: Sendable {
     enum Health: Equatable, Sendable {
         case active
@@ -181,6 +141,7 @@ final class MacAudioInput: Sendable {
     let hints: [String]
     let names: [String]
     let name: String
+    let isPhone: Bool
     let captureAudio: Bool
     private struct Signal {
         var channel = 0
@@ -222,24 +183,33 @@ final class MacAudioInput: Sendable {
     }
 
     var silentMessage: String? {
-        switch health {
-        case let .silentHardware(device):
-            "No signal from \(device). Check mute and System Settings → Sound → Input."
-        case let .disconnected(device):
-            "\(device) stopped sending audio. Check System Settings → Sound → Input."
-        case .active, .quietRoom:
-            nil
+        guard isSilent else { return nil }
+        return isPhone ? "Your iPhone isn’t sending sound yet. Keep it locked and still."
+            : "No sound from \(name) yet. Is it muted?"
+    }
+
+    func isDead(for limit: Duration, at now: ContinuousClock.Instant = .now) -> Bool {
+        signal.withLock { state in
+            if .seconds(state.silence) >= limit { return true }
+            guard let last = state.lastFrameAt ?? state.configuredAt else { return false }
+            return last.duration(to: now) >= limit
         }
     }
 
     init(uid: String, echo: Bool, hints: [String] = [], names: [String] = [], captureAudio: Bool = false) {
-        name = uid.isEmpty ? "System input" :
-            DictationMicrophone.available.first(where: { $0.id == uid })?.name ?? "Selected microphone"
+        let device = uid.isEmpty ? DictationMicrophone.automatic : DictationMicrophone.available.first { $0.id == uid }
+        name = device?.name ?? "the microphone"
+        isPhone = device?.isPhone ?? false
         self.hints = hints + names
         self.names = names
         self.uid = uid
         self.echo = echo
         self.captureAudio = captureAudio
+    }
+
+    init(phone name: String) {
+        (self.name, isPhone, uid, echo, captureAudio) = (name, true, "", false, false)
+        (hints, names) = ([], [])
     }
 
     func snapshotSpeechSamples() -> (samples: [Float], sampleRate: Double) {
@@ -281,7 +251,7 @@ final class MacAudioInput: Sendable {
                 UInt32(MemoryLayout<AudioDeviceID>.size)
             )
         }
-        guard status == noErr else { throw DictationBackendError.audioEngineFailed("Cannot select microphone") }
+        guard status == noErr else { throw DictationBackendError.audioEngineFailed("Can’t select microphone") }
     }
 
     func prepareForSpeech(_ buffer: AVAudioPCMBuffer) {

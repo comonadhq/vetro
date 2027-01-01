@@ -7,7 +7,7 @@
         case hardwareKeyboard
 
         var body: some View {
-            IPadWorkspaceFixtureScreen()
+            MadeOnce { IPadWorkspaceFixtureScreen() }
         }
     }
 

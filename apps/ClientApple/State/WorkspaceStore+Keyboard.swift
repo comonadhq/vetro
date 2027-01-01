@@ -4,7 +4,7 @@ import Foundation
 extension WorkspaceStore {
     var canUseOnScreenKeys: Bool {
         connectionState.isConnected
-            && activeTransport != nil
+            && canSendInput
             && isWorkspaceFocused
             && isEffectiveInputEnabled
             && readyInputSurfaceRevision != nil

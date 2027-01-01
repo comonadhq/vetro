@@ -23,10 +23,10 @@ This document gives the windows on the first screen (`#240`). It also gives the 
 - The target holds the token of its own connection. A cancelled tap has no effect on the next Session.
 - A second connection replaces the connection that waits.
 - A window opens in the new list of the Mac by its window number and its process number.
-- With no such window, the person sees the desktop with its saved Vetro Display. A message says that the Mac does not show the window now, because it can be closed, minimized or in another Space. VoiceOver speaks the message.
-- When the Mac shares nothing or has no permission for the screen, the wait ends, and the message of the Mac gives the reason.
-- On a locked Mac, the window opens one time after the unlock. This holds also for an unlock from the phone with App Lock on.
-- Another request of the person for a display or a window ends the wait. App Lock ends it also, and nothing opens behind the lock page. The saved Vetro Display then returns.
+- With no such window, the person sees the desktop. The saved Vetro Display returns with the front window (`b20-s2-device-display-contract.md`). A message says that the Mac does not show the window now, because it can be closed, minimized or in another Space. VoiceOver speaks the message.
+- When the Mac shares nothing or has no permission for the screen, the wait ends, and the message of the Mac gives the reason. While the Mac still waits for its first picture, the tap stays, and the window opens from the first list.
+- On a locked Mac, the window opens one time after the unlock. This holds also for an unlock from the phone with App Lock on. When the link drops before that, the tap stays for the Session after the reconnection. An end with no reconnection also ends the wait.
+- Another request of the person for a display or a window ends the wait. App Lock ends it also, and nothing opens behind the lock page. The saved Vetro Display then returns when the Mac has a window for it.
 - A function of the Session opens its place after the connection. It starts nothing. A page that the person opens during the connection wins. With more than one Mac, the row asks which Mac.
 - Search the Mac menus opens Commands with the same word. It also asks which Mac.
 
@@ -55,9 +55,9 @@ This document gives the windows on the first screen (`#240`). It also gives the 
 | WINDOW-1 | `recent-windows-four`, `recent-windows-requests`, `first-screen-search-windows` | `apps/ClientAppleTests/RecentWindowTests.swift` |
 | WINDOW-1 | `first-screen-windows` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | WINDOW-2 | `open-window-exact`, `open-window-two-lists`, `open-function-after-connect` | `apps/ClientAppleTests/OpenWindowTests.swift` |
-| WINDOW-3 | `open-window-closed`, `open-window-blocked` | `apps/ClientAppleTests/OpenWindowTests.swift` |
-| WINDOW-4 | `open-window-locked`, `open-window-phone-unlock` | `apps/ClientAppleTests/OpenWindowTests.swift` |
-| WINDOW-5 | `open-window-token`, `connect-tap-replaces`, `open-window-other-request`, `open-window-app-lock`, `open-window-lock-display`, `open-function-one-page` | `apps/ClientAppleTests/OpenWindowTests.swift` |
+| WINDOW-3 | `open-window-closed`, `open-window-blocked`, `open-window-no-picture`, `open-window-refused-picture`, `open-window-late-picture` | `apps/ClientAppleTests/OpenWindowTests.swift` |
+| WINDOW-4 | `open-window-locked`, `open-window-phone-unlock`, `open-window-lost-link`, `open-window-second-drop` | `apps/ClientAppleTests/OpenWindowTests.swift` |
+| WINDOW-5 | `open-window-token`, `connect-tap-replaces`, `open-window-other-request`, `open-window-app-lock`, `open-window-lock-display`, `open-window-real-end`, `open-function-one-page` | `apps/ClientAppleTests/OpenWindowTests.swift` |
 | WINDOW-6 | `recent-windows-expire`, `recent-windows-other-mac`, `recent-windows-forget`, `recent-windows-other-wait` | `apps/ClientAppleTests/RecentWindowTests.swift` |
 | WINDOW-7 | `windows-icons-wire` | `Tests/CoreProtocolTests/WindowsProtocolTests.swift` |
 | WINDOW-7 | `host-window-icon` | `apps/HostMacTests/WindowIconTests.swift` |

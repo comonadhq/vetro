@@ -18,6 +18,7 @@ final class DesktopAsk {
     var filing: DesktopFilingSession?
     var watch: Task<Void, Never>?
     var replacement: String?
+    var isEditingText = false
     var confirmingStep = false
     var phase = Phase.idle {
         didSet {
@@ -29,6 +30,7 @@ final class DesktopAsk {
             explanation = nil
             stopSpeaking()
             picture.clear()
+            if phase == .idle { mode = .review }
             if !isBusy || hasResult { commands.clear() }
             talk.changedAt = .now
             if case let .show(control, _) = phase { talk.conversation.finish(.locate(control.name)) }
@@ -73,10 +75,11 @@ final class DesktopAsk {
         on mac: HostSessionController,
         pending: CapabilityCall? = nil,
         keeping: [DesktopTalk.Planned] = [],
-        trusted: Bool = false
+        trusted: Bool = false,
+        isTyped: Bool = true
     ) async {
         guard !isBusy, remaining.isEmpty, !draft.isRecording else { return }
-        talk.isTrusted = trusted
+        let trusted = noteHand(trusted, isTyped: isTyped)
         if mode == .review, await handleWatchLearn(words, on: mac, trusted: trusted) { return }
         if mode == .review, !talk.isUndoing, isSingleSessionUndo(words) {
             await undoLastAction(on: mac, trusted: trusted, spoken: words)
@@ -98,6 +101,7 @@ final class DesktopAsk {
             guard understand(on: mac, pending: pending, keeping: keeping) else { return await takeBack(on: mac) }
         } else {
             talk.forgetRequest()
+            talk.notice = nil
         }
         await run(on: mac)
     }
@@ -174,6 +178,7 @@ final class DesktopAsk {
     }
 
     func start(_ text: String, on mac: HostSessionController, requiring expected: FrontApp? = nil) async {
+        talk.beginStep()
         guard mac.ask.isOn else { return finish(.turnedOff) }
         guard let front = mac.frontmostAppObserver.frontApp() else { return finish(.noWindow) }
         guard expected == nil || expected == front else { return finish(.changed) }
@@ -181,7 +186,6 @@ final class DesktopAsk {
         feedback = nil
         words = text
         if isOutOfScope(text, in: front.app.bundleID.value) { return stopOutsideSkill() }
-        let began = ContinuousClock.now
         let next = Request(front, words: text)
         request = next
         phase = .looking
@@ -196,7 +200,6 @@ final class DesktopAsk {
         await route(next, on: mac)
         guard request === next || request == nil else { return }
         keepsSkillLimits()
-        if request === next { mac.ask.services.preferences.record(began.duration(to: .now)) }
         await proceed(on: mac)
     }
 
@@ -214,7 +217,7 @@ final class DesktopAsk {
             audioInput = nil
         }
         pointingAt = nil
-        draft.clear()
+        dropDraft()
         draftFront = nil
         talk.drafted = []
         talk.clearGrounding()
@@ -228,6 +231,7 @@ final class DesktopAsk {
 
     func reset() {
         clear(.stopped)
+        talk.forgetPicture()
         talk.isFromVoice = false
         talk.isSpeakerVerified = false
         talk.pendingFileChoices = []
@@ -244,15 +248,6 @@ final class DesktopAsk {
         retryCount = 0
         total = 0
         phase = .idle
-    }
-
-    func canContinue(_ current: Request, on mac: HostSessionController) -> Bool {
-        guard request === current else { return false }
-        if let end = refusal(for: current.front, on: mac, until: current.deadline) {
-            finish(end)
-            return false
-        }
-        return keepsSkillLimits()
     }
 
     func refusal(
@@ -286,9 +281,10 @@ final class DesktopAsk {
         talk.pendingUndoCommit = false
         talk.isUndoing = false
         if let retrying, end == .nothingFound { words = retrying }
-        let pendingMenu = currentMode == .review && !remaining.isEmpty && explicitMenuName != nil
+        let missedMenu = (currentMode == .review || currentMode == .show) && explicitMenuName != nil
         let hasContext = request?.look != nil || currentMode == .menus || currentMode == .plan
-        canEdit = (hasContext || retrying != nil || pendingMenu)
+            || currentMode == .review && DestinationGoal(words) != nil
+        canEdit = (hasContext || retrying != nil || missedMenu)
             && currentMode != .explore
             && [.nothingFound, .unclear, .modelRefused, .modelNotReady, .otherLanguage].contains(end)
         revealTitle = canLookFurther ? request?.look?.revealButton?.name : nil
@@ -318,12 +314,21 @@ final class DesktopAsk {
         request = nil
         if remaining.isEmpty, !canEdit { appIcon = nil }
         typed = ""
-        if !canEdit { words = "" }
+        if !canEdit { forgetWords() }
         phase = .ended(end)
     }
 }
 
 extension DesktopAsk {
+    func canContinue(_ current: Request, on mac: HostSessionController) -> Bool {
+        guard request === current else { return false }
+        if let end = refusal(for: current.front, on: mac, until: current.deadline) {
+            finish(end)
+            return false
+        }
+        return keepsSkillLimits()
+    }
+
     func take(_ finding: AskFinding, on mac: HostSessionController) {
         let show = currentMode != .review || mac.ask.services.assistant.showOnly
         switch finding {
@@ -354,7 +359,8 @@ extension DesktopAsk {
             await readControls(next, on: mac)
             return
         }
-        if currentMode == .read || (currentMode == .review && isReadingRequest(next.words)) {
+        let isFreeRequest = currentMode == .review || onlyPoints(next, on: mac)
+        if currentMode == .read || (isFreeRequest && isReadingRequest(next.words)) {
             currentMode = .read
             phase = .readConsent
             return
@@ -362,11 +368,11 @@ extension DesktopAsk {
         if currentMode == .review, await checkNamedFileRequest(next, on: mac) {
             return
         }
-        if currentMode == .review, WindowAnswer.recognizes(next.words) {
+        if isFreeRequest, WindowAnswer.recognizes(next.words) {
             currentMode = .explore
         }
-        if currentMode == .menus || (currentMode == .review && explicitMenuName != nil) {
-            await searchMenus(next, on: mac, direct: currentMode == .review)
+        if currentMode == .menus || (isFreeRequest && explicitMenuName != nil) {
+            await searchMenus(next, on: mac, direct: currentMode != .menus)
             return
         }
         guard currentMode == .review else { return await readControls(next, on: mac) }
@@ -389,7 +395,7 @@ extension DesktopAsk {
             if talk.pendingUndoCommit {
                 talk.commitUndoEntry()
             } else if case let .windowMove(top)? = talk.peekUndoTarget()?.target, top == move {
-                talk.discardUndoEntry()
+                talk.commitUndoEntry()
             }
             remaining = []
             finish(.done)

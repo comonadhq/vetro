@@ -1,11 +1,19 @@
-import NetworkAdapters
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct PairingCodeTile: View {
-    private static let codeSide: CGFloat = 248
+    static let outerSide = codeSide + 2 * inset
+    private static let codeSide: CGFloat = 268
+    private static let inset: CGFloat = 16
     private static let markSide = codeSide * 0.24
 
     let qrURI: String
+    var label = "Pairing code"
+
+    private var outline: RoundedRectangle {
+        RoundedRectangle(cornerRadius: KitRadius.panel, style: .continuous)
+    }
 
     static func codeImage(for qrURI: String) -> CGImage? {
         QRCodeRenderer.renderCGImage(from: qrURI, correctionLevel: .high)
@@ -25,41 +33,11 @@ struct PairingCodeTile: View {
                 .background(Color.white, in: .rect(cornerRadius: Self.markSide * 0.22, style: .continuous))
         }
         .frame(width: Self.codeSide, height: Self.codeSide)
-        .padding(20)
-        .background(Color.white, in: .rect(cornerRadius: 20, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.black.opacity(0.08))
-        )
+        .padding(Self.inset)
+        .background(Color.white, in: outline)
+        .overlay(outline.strokeBorder(Color.black.opacity(0.08)))
+        .overlay(alignment: .top) { VetroPrismEdge(outline: outline) }
         .accessibilityElement()
-        .accessibilityLabel("Pairing code")
-    }
-}
-
-struct PairingTicketRing: View {
-    let ticket: PairingTicket
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let secondsLeft = ticket.secondsLeft(nowUnixSeconds: Int64(context.date.timeIntervalSince1970))
-            HStack(spacing: 8) {
-                ZStack {
-                    Circle()
-                        .stroke(.quaternary, lineWidth: 3)
-                    Circle()
-                        .trim(
-                            from: 0,
-                            to: pairingTicketFractionRemaining(secondsLeft: secondsLeft)
-                        )
-                        .stroke(.tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                }
-                .frame(width: 16, height: 16)
-                Text("New code in \(secondsLeft) s")
-                    .font(.callout)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-        }
+        .accessibilityLabel(label)
     }
 }

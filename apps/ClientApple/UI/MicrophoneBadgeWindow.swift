@@ -41,14 +41,6 @@ final class MicrophoneBadgeWindow: MicrophoneBadgeShowing {
     }
 }
 
-final class BadgeWindow: UIWindow {
-    var badgeFrame = CGRect.zero
-
-    override func point(inside point: CGPoint, with _: UIEvent?) -> Bool {
-        badgeFrame.contains(point)
-    }
-}
-
 private final class BadgeController: UIHostingController<MicrophoneBadge> {
     weak var below: UIViewController?
 
@@ -70,8 +62,8 @@ private final class BadgeController: UIHostingController<MicrophoneBadge> {
 }
 
 struct MicrophoneBadge: View {
-    nonisolated static let height: CGFloat = 50
-    nonisolated static let widest: CGFloat = 400
+    nonisolated static let height = FoldGeometryAdapter.badgeSize.height
+    nonisolated static let widest = FoldGeometryAdapter.badgeSize.width
 
     let store: WorkspaceStore
     let onFrame: (CGRect) -> Void

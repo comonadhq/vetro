@@ -32,7 +32,7 @@ extension WorkspaceStore {
         }
     }
 
-    private func answeredHere(_ host: PairedHostRecord) -> Bool {
+    func answeredHere(_ host: PairedHostRecord) -> Bool {
         guard let answer = firstScreen.localAnswers[host.publicKeyHex] else {
             return false
         }

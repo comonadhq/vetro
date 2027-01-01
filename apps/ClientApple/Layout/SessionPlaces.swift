@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreProtocol
 import SwiftUI
 
 enum SessionSurface: String, CaseIterable, Sendable {
@@ -8,6 +9,7 @@ enum SessionSurface: String, CaseIterable, Sendable {
     case shortcutBar
     case splitDivider
     case answerPanel
+    case blockedPanel
 }
 
 enum SessionOverlay: String, CaseIterable, Sendable {
@@ -20,6 +22,8 @@ enum SessionOverlay: String, CaseIterable, Sendable {
     case secondHandle
     case keyboardSwap
     case toolButton
+    case zoomPill
+    case fitPill
     case openTools
     case gamepad
     case microphoneBadge
@@ -29,6 +33,7 @@ struct SessionPlaces: Equatable, Sendable {
     let layout: WorkspaceLayoutRects
     let snapshot: FoldGeometrySnapshot
     var panel: ApprovalPlacement?
+    var block: InputBlockReason?
     var panelKeepsMessages = false
     var canSwapKeyboard = false
     var pulledKeys: KeyboardPlacement?
@@ -38,12 +43,16 @@ struct SessionPlaces: Equatable, Sendable {
     var isPasswordBarExpanded = false
     var hasSpeedSentence = false
     var gamepadMoves: GamepadLayout.Moves = [:]
+    var guideCardHeight: CGFloat?
+    var messageHeight: CGFloat?
+    var keepsPictureFree = false
+    var hasFitPill = false
 
     private var toolCenter: CGPoint {
         FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot)
     }
 
-    private var hasSwapButton: Bool {
+    var hasSwapButton: Bool {
         canSwapKeyboard && layout.keyboard != nil && !isSpeedCardOpen && panel == nil
     }
 
@@ -58,7 +67,7 @@ struct SessionPlaces: Equatable, Sendable {
     }
 
     private var message: CGRect {
-        FoldGeometryAdapter.bannerArea(in: layout, snapshot: snapshot, hasSwapButton: hasSwapButton)
+        messageSpot.area
     }
 
     private func message(over picture: CGRect) -> CGRect {
@@ -82,16 +91,17 @@ struct SessionPlaces: Equatable, Sendable {
             return switch surface {
             case .picture: panel.picture
             case .answerPanel: panel.panel
-            case .trackpad, .keys, .shortcutBar, .splitDivider: nil
+            case .trackpad, .keys, .shortcutBar, .splitDivider, .blockedPanel: nil
             }
         }
         return switch surface {
         case .picture: layout.videoFrame
-        case .trackpad: layout.trackpadFrame
+        case .trackpad: block == nil ? layout.trackpadFrame : nil
         case .keys: keys?.frame
         case .shortcutBar: layout.shortcutBarFrame
         case .splitDivider: layout.dividerFrame
         case .answerPanel: nil
+        case .blockedPanel: blockedPlace?.frame
         }
     }
 
@@ -114,10 +124,10 @@ struct SessionPlaces: Equatable, Sendable {
         case .speedCard: speedCard
         case .composition: composition
         case .passwordBar: passwordBar
-        case .firstHandle: handles.first
-        case .secondHandle: handles.count > 1 ? handles[1] : nil
+        case .firstHandle, .secondHandle: handles.dropFirst(overlay == .firstHandle ? 0 : 1).first
         case .keyboardSwap: keyboardSwap
         case .toolButton: .square(at: toolCenter, side: FoldGeometryAdapter.toolButtonSize)
+        case .zoomPill, .fitPill: overlay == .zoomPill ? zoomPill : fitPill
         case .openTools: toolList
         case .gamepad: gamepad?.area
         case .microphoneBadge: FoldGeometryAdapter.microphoneBadge(in: snapshot)
@@ -140,13 +150,15 @@ struct SessionPlaces: Equatable, Sendable {
     }
 
     private var guideCard: CGRect? {
-        layout.trackpadFrame.flatMap { snapshot.hasGamepad ? nil : $0 }.map { trackpad in
+        layout.trackpadFrame.flatMap { snapshot.hasGamepad || block != nil ? nil : $0 }.map { trackpad in
             let insets = FoldGeometryAdapter.guideCardInsets(
                 in: layout,
                 snapshot: snapshot,
                 hasSwapButton: hasSwapButton
             )
-            let bottom = handles.filter(trackpad.intersects).map(\.minY).min() ?? trackpad.maxY
+            let row = guideCardHeight == nil ? nil : pillRow
+            let below = (handles + [row].compactMap(\.self)).filter(trackpad.intersects)
+            let bottom = below.map(\.minY).min() ?? trackpad.maxY
             return CGRect(
                 x: trackpad.minX + insets.leading,
                 y: trackpad.minY,
@@ -260,7 +272,7 @@ struct SessionPlaces: Equatable, Sendable {
     }
 }
 
-private extension CGRect {
+extension CGRect {
     func cut(from left: CGFloat, to right: CGFloat) -> CGRect {
         CGRect(x: left, y: minY, width: max(0, right - left), height: height)
     }

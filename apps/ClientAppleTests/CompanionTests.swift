@@ -47,7 +47,8 @@ struct CompanionTests {
         #expect(store.companionField == 7)
         let page = CompanionSheet(store: store, onBack: {})
         let text = try await recognizeRenderedLines(in: page, style: .light).map(\.text).joined(separator: " ")
-        #expect(text.contains("Skydive") && text.contains("Start Dictation"), "\(text)")
+        #expect(text.contains("Dictate to a Mac App") && text.contains("Type It on the Mac"), "\(text)")
+        #expect(text.contains("Vetro isn’t made by OpenAI."), "\(text)")
         let draft = AskDraft()
         let backend = FakeDictationBackend()
         draft.start(with: backend, locale: .current) { store.companionField == 7 }
@@ -69,6 +70,116 @@ struct CompanionTests {
         store.handleIncomingFrontmostApp(nil)
         #expect(store.companionField == nil)
         await store.disconnect(reason: "test complete")
+    }
+
+    @Test("Only another field, Session or lock clears the words [control:voice-words-companion]")
+    func wordsStayWithTheirField() {
+        let words = CompanionWords()
+        let session = UUID()
+        func context(_ session: UUID, revision: UInt64 = 1, lock: UInt64 = 0) -> AskContext {
+            AskContext(session: session, revision: revision, lock: lock, blocks: 0)
+        }
+        func write() {
+            words.contextChanged(to: context(session))
+            words.fieldChanged(to: 7)
+            words.draft.text = "Show my calendar"
+        }
+        write()
+        words.fieldChanged(to: nil)
+        words.fieldChanged(to: 7)
+        words.contextChanged(to: context(session, revision: 2))
+        #expect(words.draft.text == "Show my calendar")
+        words.fieldChanged(to: 8)
+        #expect(words.draft.text.isEmpty)
+        write()
+        words.contextChanged(to: context(UUID()))
+        #expect(words.draft.text.isEmpty)
+        write()
+        words.contextChanged(to: context(session, lock: 1))
+        #expect(words.draft.text.isEmpty)
+    }
+
+    @Test("Allow starts the microphone of this page only in an active Vetro [control:voice-question-companion]")
+    func allowStartsThePage() async throws {
+        for goesAway in [false, true] {
+            let backend = FakeDictationBackend()
+            let (store, words) = try await listeningPage(backend) { backend in
+                backend.holdMicrophoneQuestion()
+            }
+            try await waitForClientCondition(label: "the question") { backend.isMicrophoneQuestionShown }
+            await store.handleScenePhaseChange(.inactive)
+            #expect(words.canListen(on: store))
+            if goesAway { await store.handleScenePhaseChange(.background) }
+            backend.answerMicrophoneQuestion(.granted)
+            try await Task.sleep(for: .milliseconds(60))
+            #expect(backend.openedMicrophoneCount == 0)
+            await store.handleScenePhaseChange(.active)
+            if goesAway {
+                try await Task.sleep(for: .milliseconds(60))
+            } else {
+                try await waitForClientCondition(label: "the microphone") { words.draft.phase == .listening }
+            }
+            #expect(backend.openedMicrophoneCount == (goesAway ? 0 : 1))
+            await store.disconnect(reason: "test complete")
+        }
+    }
+
+    @Test("An inactive moment keeps the tentative words and says why [control:voice-companion-left]")
+    func inactiveMomentKeepsTheTentativeWords() async throws {
+        let backend = FakeDictationBackend()
+        let (store, words) = try await listeningPage(backend)
+        try await waitForClientCondition { words.draft.phase == .listening }
+        let session = try #require(backend.latestSession)
+        session.emit(.finalized("Show my calendar"))
+        session.emit(.volatile("for Friday"))
+        try await waitForClientCondition { !words.draft.partial.isEmpty }
+        await store.handleScenePhaseChange(.inactive)
+        #expect(!words.canListen(on: store))
+        words.stopListening(on: store)
+        #expect(words.draft.text == "Show my calendar for Friday")
+        #expect(words.draft.problem?.key == "You left Vetro, so it stopped listening.")
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("A password field gets no microphone and no words from this page [control:voice-companion-password]")
+    func passwordFieldGetsNothing() async throws {
+        let backend = FakeDictationBackend()
+        let (store, words) = try await listeningPage(backend)
+        try await waitForClientCondition { words.draft.phase == .listening }
+        store.handleIncomingTextFocus(TextFocus(field: 8, isOneLine: true, isPassword: true, cursor: nil))
+        #expect(store.companionField == nil && !store.canUseCompanion && !words.canListen(on: store))
+        store.insertCompanionDraft("Show my calendar", field: 8)
+        #expect(store.companion.pending == nil)
+        await store.disconnect(reason: "test complete")
+    }
+
+    private func listeningPage(
+        _ backend: FakeDictationBackend,
+        prepare: (FakeDictationBackend) -> Void = { _ in }
+    ) async throws -> (WorkspaceStore, CompanionWords) {
+        prepare(backend)
+        let store = try await makeDisplayFocusClientFixture(
+            productivityConfig: ClientProductivityConfiguration(dictationBackend: backend)
+        ).store
+        try store.handleIncomingFrontmostApp(FrontmostAppBundleID(CompanionCommand.applicationID))
+        store.handleIncomingTextFocus(TextFocus(field: 7, isOneLine: true, cursor: nil))
+        let words = CompanionWords()
+        words.fieldChanged(to: store.companionField)
+        words.touch(.tap, on: store) { store.companionField == 7 }
+        return (store, words)
+    }
+
+    @Test("An inactive moment keeps the field of the app and its words [control:voice-companion-field]")
+    func inactiveMomentKeepsTheField() async throws {
+        let phone = try await makeDisplayFocusClientFixture()
+        let store = phone.store
+        try store.handleIncomingFrontmostApp(FrontmostAppBundleID(CompanionCommand.applicationID))
+        store.handleIncomingTextFocus(TextFocus(field: 7, isOneLine: true, cursor: nil))
+        await store.handleScenePhaseChange(.inactive)
+        #expect(store.companionField == 7)
+        #expect(!store.canUseCompanion)
+        await store.disconnect(reason: "test complete")
+        #expect(store.companionField == nil)
     }
 
     @Test("A block, a failed launch or an older Mac prevents a shortcut [control:client-companion-block]")

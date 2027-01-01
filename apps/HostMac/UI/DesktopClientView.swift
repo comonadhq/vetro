@@ -1,6 +1,8 @@
 import AgentHook
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct DesktopClientView: View {
     let link: DesktopLink
     let setup: DesktopToolSetup
@@ -24,7 +26,7 @@ struct DesktopClientView: View {
                 .disabled(busy)
                 .accessibilityIdentifier("desktopAsk.manageClients")
                 if let result {
-                    Text(verbatim: result).font(.callout).foregroundStyle(.secondary)
+                    Text(verbatim: result).font(.callout).foregroundStyle(palette.textSecondary.color)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -36,12 +38,12 @@ struct DesktopClientView: View {
     private func review(_ change: DesktopClientFile.Plan) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Label(change.client.rawValue, systemImage: "terminal").font(.headline)
-            Text(verbatim: "~/" + change.client.location).font(.callout).foregroundStyle(.secondary)
+            Text(verbatim: "~/" + change.client.location).font(.callout).foregroundStyle(palette.textSecondary.color)
             Text(verbatim: change.preview)
                 .font(.system(.caption, design: .monospaced))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                .background(.quaternary, in: .rect(cornerRadius: 9))
+                .background(palette.badge.color, in: .rect(cornerRadius: KitRadius.inner))
             Text(
                 change.adding
                     ? "This adds Vetro for your Mac account. You’ll still choose an app and review each request."

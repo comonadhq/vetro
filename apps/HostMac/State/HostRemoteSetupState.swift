@@ -17,7 +17,7 @@ enum RemoteSetupAction: Equatable, Sendable {
         case .startHosting:
             "Start Sharing"
         case .signIn:
-            "Sign in to your tailnet"
+            "Sign In to Tailscale"
         case .renew:
             "Renew Sign-In"
         case .signInAgain:
@@ -63,13 +63,13 @@ func remoteSetupStep(
         RemoteSetupStep(line: "Signed in as \(node.account.loginName)", action: .signOut, showsProgress: false)
     case .failed(.controlUnreachable):
         RemoteSetupStep(
-            line: "Vetro cannot reach Tailscale. Check the internet connection.",
+            line: "Vetro can’t reach Tailscale. Check the internet connection.",
             action: .retry,
             showsProgress: false
         )
     case .failed(.stateUnreadable):
         RemoteSetupStep(
-            line: "Vetro cannot read its Tailscale sign-in. Sign in again.",
+            line: "Vetro can’t read its Tailscale sign-in. Sign in again.",
             action: .signInAgain,
             showsProgress: false
         )
@@ -93,7 +93,7 @@ func remoteSetupNextStep(
     case .awaitingApproval:
         "Approve this Mac in the admin console first."
     case .failed(.controlUnreachable), .failed(.library):
-        "Tailscale does not work now. Click Retry first."
+        "Tailscale doesn’t work now. Click Retry first."
     case .signedOut(.keyExpired), .awaitingLogin(_, reason: .keyExpired):
         "Renew the Tailscale sign-in first."
     case .stopped, .signedOut(.notSignedIn), .awaitingLogin(_, reason: .notSignedIn), .failed(.stateUnreadable):
@@ -145,16 +145,56 @@ extension TailnetPeerPath {
             "Offline"
         }
     }
+
+    var sentence: String {
+        switch self {
+        case .direct:
+            "Straight to this Mac, the fastest path"
+        case .peerRelay:
+            "Through another of your devices"
+        case .relay:
+            "Through a Tailscale server"
+        case .idle:
+            "Nothing moves now"
+        case .offline:
+            "Tailscale doesn’t see this device"
+        }
+    }
 }
 
 struct RemoteSetupPairedClientRow: Equatable, Identifiable, Sendable {
     let id: String
     let deviceName: String
     let nodeName: String?
-    let pathWord: String?
+    let path: TailnetPeerPath?
+    let pairedAt: Date
 
-    var nameLine: String {
-        nodeName ?? "No Tailscale name to show now"
+    var pathWord: String? {
+        path?.word
+    }
+
+    var symbol: String {
+        deviceName.localizedCaseInsensitiveContains("iPad") ? "ipad" : "iphone"
+    }
+
+    var detail: String? {
+        let parts = [nodeName, path?.sentence].compactMap(\.self)
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    func line(
+        isConnected: Bool,
+        dateFormat: Date.FormatStyle = .dateTime.day().month(.wide).year()
+    ) -> String {
+        if isConnected {
+            return "Connected now"
+        }
+        switch path {
+        case .direct, .peerRelay, .relay, .idle:
+            return "Ready with Tailscale"
+        case .offline, nil:
+            return "Paired \(pairedAt.formatted(dateFormat))"
+        }
     }
 }
 
@@ -163,28 +203,22 @@ func remoteSetupPairedClientRows(
     status: TailnetNodeStatus?
 ) -> [RemoteSetupPairedClientRow] {
     peers.map { peer in
-        guard let nodeID = peer.tailnetNodeID, let status else {
-            return RemoteSetupPairedClientRow(
+        func row(nodeName: String?, path: TailnetPeerPath?) -> RemoteSetupPairedClientRow {
+            RemoteSetupPairedClientRow(
                 id: peer.publicKeyHex,
                 deviceName: peer.name,
-                nodeName: nil,
-                pathWord: nil
+                nodeName: nodeName,
+                path: path,
+                pairedAt: Date(timeIntervalSince1970: TimeInterval(peer.pairedAtUnixSeconds))
             )
+        }
+        guard let nodeID = peer.tailnetNodeID, let status else {
+            return row(nodeName: nil, path: nil)
         }
         guard let peerStatus = status.peers.first(where: { $0.stableNodeID == nodeID }) else {
-            return RemoteSetupPairedClientRow(
-                id: peer.publicKeyHex,
-                deviceName: peer.name,
-                nodeName: nil,
-                pathWord: TailnetPeerPath.offline.word
-            )
+            return row(nodeName: nil, path: .offline)
         }
-        return RemoteSetupPairedClientRow(
-            id: peer.publicKeyHex,
-            deviceName: peer.name,
-            nodeName: tailnetPeerNodeName(peerStatus),
-            pathWord: classifyPeerPath(peerStatus.pathInput).word
-        )
+        return row(nodeName: tailnetPeerNodeName(peerStatus), path: classifyPeerPath(peerStatus.pathInput))
     }
 }
 
@@ -210,10 +244,6 @@ func newTailnetJoin(previous: [PairedPeer], current: [PairedPeer], peerPublicKey
     }
     let previousNodeID = previous.first { $0.publicKeyHex == peerPublicKeyHex }?.tailnetNodeID
     return previousNodeID == nodeID ? nil : joined
-}
-
-func pairingTicketFractionRemaining(secondsLeft: Int64) -> Double {
-    min(1, Double(secondsLeft) / Double(PairingTicket.defaultTTLSeconds))
 }
 
 extension TailnetNodeState {
@@ -259,7 +289,7 @@ struct TailnetSignOutConfirmation: Equatable, Sendable {
         let stay = "stay paired and still connect on the same Wi-Fi."
         switch remoteClientCount {
         case nil:
-            return "Vetro cannot read its devices. Each device can lose remote access to this Mac."
+            return "Vetro can’t read its devices. Each device can lose remote access to this Mac."
         case 0:
             return "No paired device uses remote access. Each device stays paired."
         case 1:
@@ -275,11 +305,11 @@ func tailnetSignOutFailureLine(_ failure: TailnetSignOutError) -> String {
     case .logoutFailed:
         "Vetro signed out on this Mac, but the admin console still lists it. Remove it there."
     case .stateFilesRemain:
-        "Vetro could not delete the Tailscale sign-in. Sign out again."
+        "Vetro couldn’t delete the Tailscale sign-in. Sign out again."
     case .nodeIDsRemain(SystemKeychainRecordBackend.savedByANewerVersion):
         HostErrorNotice.savedByANewerVersion.message
     case .nodeIDsRemain:
-        "Vetro could not update the paired devices. Sign out again."
+        "Vetro couldn’t update the paired devices. Sign out again."
     }
 }
 
@@ -306,12 +336,25 @@ func parseTailnetNodeNameDraft(_ draft: String, current: TailnetNodeName) -> Tai
 struct HostRemoteSetupState {
     var nodeState: TailnetNodeState = .stopped
     var status: TailnetNodeStatus?
-    var isWindowVisible = false
+    var visiblePages = 0
+    var hasStalled = false
+    var isStoppedByTheOwner = false
     var signInPage: TailnetSignInPage = .notAsked
     var lastJoin: TailnetJoin?
     var signOutConfirmation: TailnetSignOutConfirmation?
     var signOutFailure: TailnetSignOutError?
     var signOutsInProgress = 0
+
+    var isPageVisible: Bool {
+        visiblePages > 0
+    }
+
+    var shownState: TailnetNodeState {
+        switch nodeState {
+        case .stopped, .starting: hasStalled ? .failed(.controlUnreachable) : nodeState
+        case .signedOut, .awaitingLogin, .awaitingApproval, .running, .failed: nodeState
+        }
+    }
 
     var runningStatus: TailnetNodeStatus? {
         nodeState.runningNode == nil ? nil : status

@@ -80,6 +80,10 @@ extension WorkspaceStore {
     }
 
     func openShortcutEditor() {
+        guard !isSample else {
+            openPage = .ownMac
+            return
+        }
         productivity.shortcutEditor = ShortcutEditorState(app: frontmostAppBundleID)
     }
 
