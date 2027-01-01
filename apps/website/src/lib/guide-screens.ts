@@ -26,14 +26,14 @@ export const guideScreens = {
     "Remote Access makes the Mac available for pairing and connections.",
   ),
   pairing: screen(
-    "host-pair-device-guide-qr", 920, 1220,
+    "host-pair-device-guide-qr", 1360, 962,
     "Pair Device window in Vetro for Mac with a QR code that opens the pairing guide",
     "Scan this example with Camera to open the guide. To pair, use Vetro to scan the code on your own Mac.",
   ),
   manualPairing: screen(
-    "host-pair-device-manual-redacted", 920, 842,
-    "Manual pairing in Vetro for Mac with the two pairing keys hidden",
-    "Compare the 6 digits on both devices before you approve pairing. This picture hides the keys.",
+    "host-pair-device-manual-redacted", 1360, 650,
+    "Manual pairing in Vetro for Mac, for an iPhone or iPad with no camera",
+    "Compare the 6 digits on both devices before you approve pairing.",
   ),
   devices: screen(
     "host-devices", 1200, 764,
@@ -41,7 +41,7 @@ export const guideScreens = {
     "End a device's access under Devices. It must pair again to reconnect.",
   ),
   remote: screen(
-    "host-remote-access", 1280, 1586,
+    "host-remote-access", 1760, 1240,
     "Remote Access settings in Vetro for Mac showing a signed-in Tailscale account and the Cloudflare controls",
     "Set up a Cloudflare Tunnel or a Quick Tunnel in Remote Access on the Mac.",
   ),

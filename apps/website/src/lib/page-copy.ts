@@ -212,7 +212,7 @@ export const macAppTabs: readonly MacTab[] = [
     darkSrc: "/screens/host-approvals-dark.webp",
     width: 1200,
     height: 764,
-    alt: "Vetro for Mac Approvals settings showing Approve With Face ID or Touch ID, Test Request, Ask, and Claude Code setup",
+    alt: "Vetro for Mac Approvals settings showing Approve With Face ID or Touch ID, Test Request, Unlock With iPhone, and Commands of Claude Code",
   },
   {
     id: "remote-access",
@@ -233,7 +233,7 @@ export const macAppTabs: readonly MacTab[] = [
     darkSrc: "/screens/host-devices-dark.webp",
     width: 1200,
     height: 764,
-    alt: "Vetro for Mac Paired Devices settings listing paired iPhones and iPads with Revoke buttons",
+    alt: "Vetro for Mac Devices settings listing paired iPhones and iPads with Remove buttons",
   },
   {
     id: "permissions",
@@ -244,7 +244,7 @@ export const macAppTabs: readonly MacTab[] = [
     darkSrc: "/screens/host-permissions-dark.webp",
     width: 1200,
     height: 764,
-    alt: "Vetro for Mac Permissions settings showing Screen Recording, Accessibility, App Management, Full Disk Access, and Unlock With iPhone",
+    alt: "Vetro for Mac Permissions settings showing Screen & System Audio Recording, Accessibility, Local Network, Microphone, App Management, and Full Disk Access",
   },
 ];
 
