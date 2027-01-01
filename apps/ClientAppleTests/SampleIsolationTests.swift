@@ -9,6 +9,8 @@ import UIKit
 @MainActor
 @Suite("The sample Mac leaves nothing behind", .serialized, .timeLimit(.minutes(1)))
 struct SampleIsolationTests {
+    private static let splitKey = "workspace.split.pictureShare"
+
     @Test("A full visit changes no saved value, no history and no widget [control:sample-isolation]")
     func visitChangesNothing() async throws {
         let dials = Mutex(0)
@@ -34,7 +36,7 @@ struct SampleIsolationTests {
         let store = visit.store
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
             window.rootViewController = UIHostingController(
-                rootView: SampleMacView(visit: visit, isPadOverride: false).defaultAppStorage(visit.defaults)
+                rootView: SampleMacView(visit: visit, isPadOverride: false)
             )
             window.makeKeyAndVisible()
             window.layoutIfNeeded()
@@ -55,7 +57,7 @@ struct SampleIsolationTests {
             _ = live.applyScenePhaseChangeSynchronously(.active, targetWindows: [window])
         }
         let saved = visit.defaults
-        saved.set(0.5, forKey: "workspace.split.pictureShare")
+        saved.set(0.5, forKey: Self.splitKey)
         live.endSample()
 
         #expect(Self.savedValues() == before)
@@ -66,6 +68,30 @@ struct SampleIsolationTests {
         #expect(live.connectionState == .disconnected)
         #expect(live.touchAndToolbar.practice == nil && !live.touchAndToolbar.hasEndedPractice)
         #expect(try await live.hostStore.loadHosts().isEmpty)
+    }
+
+    @Test("The divider of the sample uses the place of the visit, not of the app [control:sample-split-place]")
+    func dividerUsesThePlaceOfTheVisit() async throws {
+        let (live, visit) = try await SampleVisitTests.open()
+        let before = Self.savedValues()
+        let size = CGSize(width: 1376, height: 1032)
+        visit.store.applyScreenSetup(ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true))
+        func shownShare() -> CGFloat {
+            (visit.store.deviceDisplay.fit?.region.height ?? 0) / size.height
+        }
+        try await TestWindowLease.withWindow(frame: CGRect(origin: .zero, size: size)) { window in
+            window.rootViewController = UIHostingController(rootView: SampleMacView(visit: visit, isPadOverride: true))
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+            try await waitForClientCondition(label: "the standard size") { shownShare() > 0.55 }
+            try await waitForClientCondition(label: "the size of the visit") {
+                visit.defaults.set(0.5, forKey: Self.splitKey)
+                return abs(shownShare() - 0.5) < 0.01
+            }
+        }
+        live.endSample()
+        #expect(Self.savedValues() == before)
+        #expect(visit.defaults.object(forKey: Self.splitKey) == nil)
     }
 
     private static func savedValues() -> NSDictionary {

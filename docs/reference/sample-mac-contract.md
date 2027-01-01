@@ -78,7 +78,7 @@ This document gives the rules for the drawn Mac inside the Client. The plan `doc
 | SAMPLE-END-1 | `sample-visit-end`, `sample-visit-end-session`, `sample-visit-no-session` | `apps/ClientAppleTests/SampleVisitTests.swift` |
 | SAMPLE-END-1 | `sample-page-ends-it` | `apps/ClientAppleTests/SampleCoverTests.swift` |
 | SAMPLE-COVER-1 | `sample-cover`, `sample-cover-picture`, `sample-microphone`, `sample-lock` | `apps/ClientAppleTests/SampleCoverTests.swift` |
-| SAMPLE-ALONE-1 | `sample-isolation` | `apps/ClientAppleTests/SampleIsolationTests.swift` |
+| SAMPLE-ALONE-1 | `sample-isolation`, `sample-split-place` | `apps/ClientAppleTests/SampleIsolationTests.swift` |
 | SAMPLE-WORDS-1 | `sample-words-fit` | `apps/ClientAppleTests/SampleWordsTests.swift` |
 | SAMPLE-BADGE-1 | `sample-badge-stays`, `sample-voiceover` | `apps/ClientAppleUITests/SampleMacUITests.swift` |
 | SAMPLE-ARCHIVE-1 | `client-release-archive` | `scripts/verify-client-release-archive.sh` |
