@@ -715,7 +715,10 @@
     "apps/ClientAppleTests/EndCardTests.swift",
     "apps/ClientAppleTests/AsleepTryTests.swift",
     "apps/ClientAppleTests/HeldMacTests.swift",
-    "apps/ClientAppleUITests/HeldMacUITests.swift"
+    "apps/ClientAppleUITests/HeldMacUITests.swift",
+    "apps/ClientAppleTests/MacWaysTests.swift",
+    "apps/ClientAppleTests/MacWaysCheckTests.swift",
+    "apps/ClientAppleUITests/MacWaysUITests.swift"
   ],
   "links": [
     {
@@ -7359,6 +7362,26 @@
         "held-picture-background",
         "held-place-locked",
         "held-arrival"
+      ]
+    },
+    {
+      "criterion": "HOME-11",
+      "controls": [
+        "mac-ways-table",
+        "mac-ways-tailscale",
+        "mac-ways-answer-wins",
+        "mac-ways-several",
+        "mac-ways-sentence",
+        "mac-ways-awake",
+        "mac-ways-due",
+        "mac-ways-asleep",
+        "mac-ways-live",
+        "mac-ways-one-state",
+        "mac-ways-one-miss",
+        "mac-ways-old-network",
+        "mac-ways-use",
+        "mac-ways-voice",
+        "mac-ways-voice-states"
       ]
     }
   ],

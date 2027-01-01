@@ -143,6 +143,8 @@
         case settingsAbout = "settings-about"
         case settingsNotices = "settings-notices"
         case macDetails = "mac-details"
+        case macWaysAsleep = "mac-ways-asleep"
+        case macWaysAway = "mac-ways-away"
         case tailscalePage = "tailscale-page"
         case tailnetJoinCard = "tailnet-join-card"
         case upgrade
@@ -389,7 +391,9 @@
             case .settingsDiagnostics: SettingsFixture.diagnostics
             case .settingsAbout: SettingsFixture.about
             case .settingsNotices: SettingsFixture.notices
-            case .macDetails: MadeOnce { MacDetailsFixture() }
+            case .macDetails: MacDetailsFixture.signedOut
+            case .macWaysAsleep: MacDetailsFixture.asleep
+            case .macWaysAway: MacDetailsFixture.away
             case .tailscalePage: TailnetFixture.page
             case .tailnetJoinCard: TailnetFixture.joinCard
             case .upgrade: TailnetFixture.upgrade(.freeDays)

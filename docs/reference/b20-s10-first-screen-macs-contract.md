@@ -33,6 +33,8 @@ This document gives the state of each Mac on the first screen, the cover in the 
 - The check always asks the Mac first, also on cellular. A Mac on the hotspot of the phone and a Mac behind a VPN answer on a local address, so they are not away. The next check waits 30, 60, 120 and then 300 seconds.
 - The checks start again with no wait when the network, the found Macs, the paired Macs or Tailscale change. A pull on the list checks each Mac again. An answer keeps a valid Locked and a valid battery.
 - A hidden first screen, a Session, a running connection and a reconnection stop the checks. The checks start again at their end.
+- The page of a Mac asks all its addresses at the same time when it opens, except for a Mac known as asleep (`WorkspaceStore.checkWays(of:for:)`). It also asks a Mac that is Ready. `docs/reference/b20-s8-function-homes-contract.md` gives the rules of the page.
+- The first screen and the page write the same state (`WorkspaceStore.note(_:of:seenBefore:)`). An answer from an earlier network changes no state. Two checks at the same time count one silence one time.
 
 ## A tap on a Mac that sleeps or gives no answer
 

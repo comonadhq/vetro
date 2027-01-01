@@ -140,7 +140,7 @@ StartCheck ==
     /\ active
     /\ ~session
     /\ ~checking
-    /\ Shown = "unknown"
+    /\ Shown # "asleep"
     /\ checking' = TRUE
     /\ UNCHANGED <<active, appLock, locked, session, cover, screenOn, fact, age, lastWord, prompt>>
 

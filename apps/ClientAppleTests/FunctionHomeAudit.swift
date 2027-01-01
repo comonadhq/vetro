@@ -157,8 +157,8 @@ struct FunctionStart {
 
     private static let ofOneMac = [
         Self("onOpenPairing(nil)", in: "WorkspaceLobbyView.swift", of: ["pairing"]),
-        Self("ConnectionCheckSheetView(", in: "MacDetailsSections.swift", of: ["connectionCheck"]),
-        Self(".cloudflareSignIn(hostname:", in: "MacDetailsSections.swift", of: ["cloudflareSignIn"]),
+        Self("runConnectionCheck(", in: "WaysSection.swift", of: ["connectionCheck"]),
+        Self(".cloudflareSignIn(hostname:", in: "WaysSection.swift", of: ["cloudflareSignIn"]),
         Self("wakeHost(", in: "MacDetailsSections.swift", of: ["wakeMac"]),
         Self("changeIcon(", in: "MacDetailsSections.swift", of: ["macKind"]),
         Self("MacStartSection(", in: "MacDetailsSections.swift", of: ["startOfMac"]),
@@ -209,7 +209,7 @@ private extension FunctionPlace {
         case .shortcutBar: ["ShortcutBarView.swift"]
         case .macPicture: ["WorkspaceMacUnlockBannerView.swift"]
         case .firstScreen: ["WorkspaceLobbyView.swift"]
-        case .macDetails: ["MacDetailsSections.swift", "MacStartSection.swift"]
+        case .macDetails: ["MacDetailsSections.swift", "MacStartSection.swift", "WaysSection.swift"]
         case .paymentPage: ["PersonalUpgradeSheetView.swift"]
         case let .settings(page): [page.file]
         }

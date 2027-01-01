@@ -38,7 +38,7 @@ B12/S1, B12/S2 and B12/S3 are the sessions of the B12 brief. "None" means that B
 | C12 | Input Check sheet, `InputCheckSheetView.swift` | P3 | Plain sections. | Grouped value rows in B12/S1. In B12/S2 it becomes the Keyboard and Trackpad page of Settings. | B12/S1, B12/S2 |
 | C13 | Device Groups sheet, `DeviceGroupManagerSheetView.swift` | P2 | A form with a text field section. | A card of groups with a host count, an Add row and swipe to delete. In B12/S2 it opens from Settings, Macs. | B12/S1 |
 | C14 | Cloudflare Access sheet, `CloudflareAuthSheetView.swift` | P3 | Plain sections with long headers. | Grouped cards with short titles and footnotes. | B12/S1 |
-| C15 | Connection Check sheet, `ConnectionCheckSheetView.swift` | P5 | Plain route sections. | A reach card on top. A routes card with a route glyph, a state word and one action for each route. | B12/S2 |
+| C15 | Connection Check sheet | P5 | Plain route sections. | A reach card on top. A routes card with a route glyph, a state word and one action for each route. Later removed: Mac Details shows the ways in one section (`WaysSection.swift`). | B12/S2 |
 | C16 | Upgrade sheet, `PersonalUpgradeSheetView.swift` | P1 | A plain plans section. | Grouped plan rows with the StoreKit prices of B11. | B12/S2 |
 | C17 | Privacy lock overlay, `PrivacyLockOverlayView.swift` | P1 style | A plain stack. | The Vetro mark, one title and one glass Unlock button. | B12/S1 |
 | C18 | Failover and surface banners | W1 style | A material rectangle. | A glass capsule with a glyph, one line and one action. | B12/S1 |
@@ -51,7 +51,7 @@ B12/S1, B12/S2 and B12/S3 are the sessions of the B12 brief. "None" means that B
 |---|---|---|---|---|
 | N1 | Settings sheet with grouped rows and a search field | Yes | It gives each setting one home and empties the lobby of settings. | B12/S2 |
 | N2 | Settings, Macs page with a count | Yes | It lists each paired Mac with Add Mac and Device Groups. | B12/S2 |
-| N3 | Mac details sheet from the info button | Yes | It shows the name, the Mac kind, each route with its state, the reach card, the group, Connection Check and Remove. | B12/S2 |
+| N3 | Mac details sheet from the info button | Yes | It shows the name, the Mac kind, each way with its state, the group, Check Again and Remove. | B12/S2 |
 | N4 | Settings, General page with Appearance | Yes | It offers System, Light and Dark. | B12/S2 |
 | N5 | Settings, Keyboard and Trackpad page | Yes | It holds the Input Check rows. | B12/S2 |
 | N6 | Settings, Security page | Yes | It holds Face ID Lock. | B12/S2 |

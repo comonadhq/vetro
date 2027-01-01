@@ -234,8 +234,8 @@ final class VoiceOverUITests: XCTestCase {
     func testMacDetailsReadsTheReachInstructionsAndKeepsSignInSeparate() throws {
         let app = launch("mac-details")
         XCTAssertTrue(app.staticTexts["Studio Mac"].waitForExistence(timeout: 10))
-        let instructions = "Use Studio Mac from anywhere, Sign in to Tailscale to reach Studio Mac from here."
-        XCTAssertTrue(app.staticTexts[instructions].waitForExistence(timeout: 10))
+        let instructions = "Tailscale, Sign in to Tailscale to reach Studio Mac from here."
+        XCTAssertTrue(app.buttons[instructions].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Sign In to Tailscale"].isHittable)
         try performStrictAudit(on: app, screen: "mac-details")
     }
@@ -277,12 +277,6 @@ final class VoiceOverUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(min(details.frame.width, details.frame.height), Self.minTargetPoints)
         }
         try performStrictAudit(on: app, screen: "lobby")
-
-        try show("connection-check", in: app)
-        let connect = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Connect via")).firstMatch
-        XCTAssertTrue(connect.waitForExistence(timeout: 10))
-        XCTAssertGreaterThanOrEqual(connect.frame.height, Self.minTargetPoints)
-        try performStrictAudit(on: app, screen: "connection-check")
 
         try show("settings-start", in: app)
         XCTAssertTrue(app.staticTexts["When Vetro Opens"].waitForExistence(timeout: 10))

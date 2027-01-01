@@ -285,6 +285,8 @@
                 entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
                 faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
                 enableBonjour: false,
+                connectionCheckProber: { _, _, _, _ in 8 },
+                dualWSSCheckProber: { _, _, _, _ in 41 },
                 networkPathMonitor: nil,
                 productivityConfig: ClientProductivityConfiguration(menuAnswerLimit: .seconds(3600))
             )
@@ -298,9 +300,7 @@
                 hostInputEnabled: !flags.isViewOnly && fixture != .macPanelViewOnly
             )
             store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
-            if flags.showShortcutBar {
-                store.setShortcutBarVisible(true)
-            }
+            if flags.showShortcutBar { store.setShortcutBarVisible(true) }
             if fixture == .phoneKeyboard || fixture == .phoneKeyboardFull {
                 store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
             }

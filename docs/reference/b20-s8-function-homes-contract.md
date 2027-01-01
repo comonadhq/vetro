@@ -36,7 +36,9 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Connect | First screen, the row of the Mac |
 | Switch Mac | This Mac, the list at the top |
 | Pairing | First screen, Add Mac. With no Mac, Scan the Code |
-| Connection Check, Cloudflare Sign-In, Wake Mac (only in a build that can wake a Mac) | Mac Details |
+| Connection Check | Mac Details, the button Check Again in Ways to the Mac |
+| Cloudflare Sign-In | Mac Details, the row below Cloudflare in Ways to the Mac |
+| Wake Mac (only in a build that can wake a Mac) | Mac Details |
 | Mac Icon, Group of This Mac, When This Mac Opens, Remove Mac | Mac Details |
 | Use Tailscale, Tailscale Account, Device Name | Settings, Tailscale |
 | Device Groups | Settings, Device Groups |
@@ -78,10 +80,16 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 
 ## Mac Details
 
-- Connection Check and Cloudflare Sign-In open inside the same sheet, with a Back button.
-- Connection Check tests each route and connects with the route that the person selects. It replaces the four route entries of the long-press menu.
-- A route offers Cloudflare Sign-In only for a missing sign-in or a refusal by Cloudflare. A route with another problem gives its own next step.
-- The row of Cloudflare Sign-In says if this device is signed in to the address of this Mac. A Mac with no such address has no row.
+- The section Ways to the Mac shows Wi-Fi, Tailscale and Cloudflare in this order (`apps/ClientApple/UI/Macs/WaysSection.swift`). `MacWays` holds the rules (`apps/ClientApple/State/MacWays.swift`).
+- One drawing and one sentence say if the Mac opens from here. The drawing shows the way of the open Session or the first way that answers.
+- Each way has one state word, one line and at most one step. An answer wins over each state of Tailscale.
+- The check starts when the page opens. It asks all addresses at the same time, and each row changes when its answer arrives.
+- A Mac known as asleep gets no automatic check, because a check can wake it. Check Again asks it.
+- Check Again is the home of Connection Check. The page has no second page for the check.
+- A tap on a way opens its addresses in place. Each address shows its answer, the path of Tailscale and the day when the phone added it.
+- Use This Way Now connects with the first address of the way that answers. It closes the page first, so the first screen shows the connection and its problems. It replaces the four route entries of the long-press menu.
+- Cloudflare Sign-In and the page Use This Mac from Anywhere open inside the same sheet, with a Back button.
+- The row Cloudflare Sign-In shows for each Mac with an own Cloudflare address. It says if this device is signed in to this address. With several addresses, it takes the first one that asks for a sign-in.
 
 - Wake Mac is off for the Mac of the open Session. The row says that this Mac is awake.
 - A build with no permission for multicast has no row, no search result and no text for Wake Mac in the app. With the permission, the row comes by itself.
@@ -123,6 +131,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 - Given the full picture, when a person opens This Mac fully, then the page reaches the top and rests there [criterion:HOME-8].
 - Given This Mac, then its tiles have the one order, and a mode shows with more than a color that it is on [criterion:HOME-9].
 - Given a page that is higher than the screen, then its lower edge cuts a row [criterion:HOME-10].
+- Given Mac Details, then 1 section shows the 3 ways in 1 order with a live state. A Mac known as asleep gets 0 checks until the person asks [criterion:HOME-11].
 
 ## Controls
 
@@ -137,6 +146,9 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 | HOME-9 | `mac-tiles-page`, `mac-tiles-on` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | HOME-10 | `page-cut` | `apps/ClientAppleTests/MacTileTests.swift` |
 | HOME-10 | `mac-panel-cut` | `apps/ClientAppleTests/MacPanelMessageTests.swift` |
+| HOME-11 | `mac-ways-table`, `mac-ways-tailscale`, `mac-ways-answer-wins`, `mac-ways-several`, `mac-ways-sentence`, `mac-ways-awake`, `mac-ways-due` | `apps/ClientAppleTests/MacWaysTests.swift` |
+| HOME-11 | `mac-ways-asleep`, `mac-ways-live`, `mac-ways-one-state`, `mac-ways-one-miss`, `mac-ways-old-network`, `mac-ways-use` | `apps/ClientAppleTests/MacWaysCheckTests.swift` |
+| HOME-11 | `mac-ways-voice`, `mac-ways-voice-states` | `apps/ClientAppleUITests/MacWaysUITests.swift` |
 | HOME-3 | `mac-panel-switches` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-3 | `switch-off-works` | `apps/ClientAppleTests/FunctionSwitchTests.swift` |
 | HOME-4 | `mac-details-one-mac`, `wake-not-in-session`, `wake-not-in-build` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
@@ -147,7 +159,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 
 `remote-access-asks` proves the decision. No test reads the question on the screen.
 
-`VoiceOverUITests` reads the first screen, This Mac, Mac Details, Connection Check and Device Groups.
+`VoiceOverUITests` reads the first screen, This Mac, Mac Details and Device Groups. `MacWaysUITests` reads the ways to a Mac.
 
 ## Limits
 

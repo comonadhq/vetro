@@ -351,7 +351,8 @@ struct MacNavigationTests {
         let list = try #require(lines.first { $0.text.contains("MacBook Pro") }, "\(lines)")
         let button = try #require(lines.first { $0.text == "Connect" }, "\(lines)")
         let name = try #require(
-            lines.filter { $0.text.contains("Studio Mac") }.max { $0.height < $1.height },
+            lines.filter { $0.text.contains("Studio Mac") && !$0.text.contains("Ways") }
+                .max { $0.height < $1.height },
             "\(lines)"
         )
         #expect(list.midX * size.width < 320)

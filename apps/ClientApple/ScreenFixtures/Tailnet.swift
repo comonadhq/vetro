@@ -69,7 +69,7 @@
                 case .upgrade, .upgradeAfterPairing:
                     PersonalUpgradeSheetView(store: store)
                 case .connectionCheck:
-                    ConnectionCheckSheetView(store: store, host: primaryHost)
+                    MacDetailsSheetView(store: store, host: primaryHost)
                 }
             }
             .task {

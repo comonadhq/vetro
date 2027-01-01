@@ -1,5 +1,6 @@
 import CoreProtocol
 import Foundation
+import TransportCore
 
 enum MacTarget: Equatable, Sendable {
     case desktop
@@ -35,11 +36,15 @@ extension WorkspaceStore {
         return recentWindows(of: host)?.shown ?? []
     }
 
-    func openMac(_ host: PairedHostRecord, at target: MacTarget = .desktop) {
+    func openMac(
+        _ host: PairedHostRecord,
+        at target: MacTarget = .desktop,
+        over route: TransportRoute? = nil
+    ) {
         let token = UUID()
         firstScreen.wanted = target == .desktop ? nil : WantedPlace(connectToken: token, target: target)
         Task {
-            try? await connect(to: host, replacePendingConnect: true, connectToken: token)
+            try? await connect(to: host, preferredRoute: route, replacePendingConnect: true, connectToken: token)
             if activeConnectToken != token, activeSessionToken != token {
                 dropWantedPlace(of: token)
             }

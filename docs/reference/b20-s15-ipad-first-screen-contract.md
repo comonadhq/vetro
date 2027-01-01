@@ -28,7 +28,7 @@ This document gives the first screen on an iPad and an open iPhone Duo (`#262`).
 - When the Mac needs Cloudflare, the button is Cloudflare Sign-In.
 - The last windows are large cards below the top. A tap opens the window, as on the iPhone.
 - The other parts are the same as in Mac Details, because both use `MacDetailsSections`. A wide page has two columns.
-- Connection Check and Cloudflare Sign-In open as sheets over the page. `WorkspacePage` names them, so App Lock closes them.
+- The ways to the Mac are on the page, and the check starts when the page shows. Cloudflare Sign-In and Use This Mac from Anywhere open as sheets over the page. `WorkspacePage` names them, so App Lock closes them.
 - Some pages open over another page, for example Gestures over Settings. App Lock closes them together with the lower page, also while they still open. So they keep the plain form of iOS.
 - During a Session, Mac Details opens as a sheet, as on the iPhone.
 
@@ -70,7 +70,7 @@ This document gives the first screen on an iPad and an open iPhone Duo (`#262`).
 - Given VoiceOver, then the sidebar and the page have 0 audit issues at 2 text sizes [criterion:PAD-6].
 
 - Given a card of one Mac, then it shows only on the page of this Mac, and another tap keeps it. The row of this Mac has a mark while the card is on another page. In one column, the card is in the card of its Mac, and it shows 1 time [criterion:PAD-7].
-- Given a Mac that gives no answer, is out of reach or has no network, then its page says Ready 0 times [criterion:PAD-8].
+- Given a Mac that gives no answer, is out of reach or has no network, then its page says Ready 0 times. Only an answer makes a way work [criterion:PAD-8].
 - Given a wait for the network, then no request for this Mac ends the wait or starts a try. Its button, row and windows are off. When the network returns, 1 try starts. The blurred page of a lost Session has no row and no Connect button [criterion:PAD-9].
 - Given an unfinished file or a Mac to return to, then the page of each Mac shows it [criterion:PAD-10].
 - Given a page that still opens, when it closes or App Lock starts, then it is gone at the end of its opening. The person can be in the search at the same time. A page over that page is gone too [criterion:PAD-11].

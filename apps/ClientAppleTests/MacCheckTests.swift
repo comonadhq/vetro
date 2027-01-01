@@ -202,7 +202,7 @@ struct MacCheckTests {
         )
     }
 
-    private static func nearby(_ mac: PairedHostRecord) -> DiscoveredLocalHost {
+    static func nearby(_ mac: PairedHostRecord) -> DiscoveredLocalHost {
         DiscoveredLocalHost(
             serviceName: "A",
             domain: "local.",
@@ -248,21 +248,29 @@ actor CheckedAddresses {
     private let answering: Set<String>
     private let nearbyAnswer: NetworkAdapterError?
     private var isSlow: Bool
+    private var held: Set<String>
     private(set) var all: [String] = []
 
-    init(answering: Set<String> = [], isSlow: Bool = false, nearbyAnswer: NetworkAdapterError? = nil) {
+    init(
+        answering: Set<String> = [],
+        isSlow: Bool = false,
+        held: Set<String> = [],
+        nearbyAnswer: NetworkAdapterError? = nil
+    ) {
         self.nearbyAnswer = nearbyAnswer
         self.answering = answering.union(["nearby A"])
         self.isSlow = isSlow
+        self.held = held
     }
 
     func finish() {
         isSlow = false
+        held = []
     }
 
     func check(_ address: String) async throws(NetworkAdapterError) -> Int {
         all.append(address)
-        while isSlow {
+        while isSlow || held.contains(address) {
             await Task.yield()
         }
         if let nearbyAnswer, address == "nearby A" {

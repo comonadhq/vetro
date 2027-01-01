@@ -289,9 +289,8 @@ func makeDisplayFocusClientFixture(
         macUnlockAuthenticator: MacUnlockBiometricAuthenticator(isPhoneIdiom: { isPhone }),
         enableBonjour: false,
         transportFactory: { _ in transport },
-        connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in
-            throw .connectionClosed
-        },
+        connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in throw .connectionClosed },
+        dualWSSCheckProber: { _, _, _, _ throws(NetworkAdapterError) in throw .connectionClosed },
         tailnetSettings: makeIsolatedTailnetSettings(),
         networkPathMonitor: nil,
         surfaceRequestTimeout: surfaceRequestTimeout,

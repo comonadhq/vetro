@@ -25,6 +25,62 @@ struct TransportOpenRequest {
 }
 
 extension WorkspaceStore {
+    func ways(to mac: PairedHostRecord, isStalled: Bool = false) -> MacWays {
+        let isAsked = diagnosticHost?.publicKeyHex == mac.publicKeyHex
+        let results = isAsked && hasNetwork ? diagnosticResults : []
+        let routes = mac.parsedRoutes
+        let asked: WaysCheck = isRunningConnectionCheck ? .running : .ended
+        return MacWays(MacWaysFacts(
+            hostName: mac.hostName,
+            addresses: routes.map { route in
+                WayAddress(
+                    route: route,
+                    status: results.first { $0.route == route }?.status,
+                    unixSecondsAdded: mac.timeAdded(of: route)
+                )
+            },
+            nearby: results.first { $0.route.isLocalNetwork && !routes.contains($0.route) }?.status,
+            reach: tailnetReach(for: mac),
+            isStalled: isStalled,
+            inUse: isInSession(with: mac) ? activeTransportRoute.map { MacWay($0) } : nil,
+            state: macState(of: mac),
+            network: lastNetworkPathSnapshot?.kind,
+            check: isAsked ? asked : .notYet
+        ))
+    }
+
+    func wayCheckReason(of mac: PairedHostRecord, isPageOpen: Bool) -> WayCheckReason {
+        let isTailscaleRunning = if case .running = tailnetNodeState { true } else { false }
+        return WayCheckReason(
+            endpoints: mac.endpoints,
+            network: lastNetworkPathSnapshot,
+            isTailscaleRunning: isTailscaleRunning,
+            isActive: isSceneActive,
+            isPageOpen: isPageOpen,
+            isAsleep: isKnownAsleep(mac)
+        )
+    }
+
+    func checkWays(of mac: PairedHostRecord, for reason: WayCheckReason) async {
+        if reason.isAsleep, diagnosticHost?.publicKeyHex == mac.publicKeyHex {
+            cancelConnectionCheck()
+            diagnosticHost = nil
+            diagnosticResults = []
+        }
+        guard reason.isDue, quickSleepHolds[mac.publicKeyHex] == nil else {
+            return
+        }
+        await runConnectionCheck(for: mac)
+    }
+
+    func showInWays(_ results: [RouteDiagnosticResult], of host: PairedHostRecord) {
+        guard !isRunningConnectionCheck, diagnosticHost?.publicKeyHex == host.publicKeyHex else {
+            return
+        }
+        let routes = results.map(\.route)
+        diagnosticResults = results + diagnosticResults.filter { !routes.contains($0.route) }
+    }
+
     func runConnectionCheck(
         for host: PairedHostRecord,
         timeoutSeconds: TimeInterval = 5.0,
@@ -37,13 +93,12 @@ extension WorkspaceStore {
         connectionCheckGeneration &+= 1
         let generation = connectionCheckGeneration
         onAssignedGeneration?(generation)
-        if diagnosticHost?.publicKeyHex != host.publicKeyHex {
-            diagnosticResults = []
-        }
         diagnosticHost = host
+        diagnosticResults = []
         isRunningConnectionCheck = true
 
-        let routes = host.parsedRoutes
+        let network = lastNetworkPathSnapshot
+        let seenBefore = seen(host)
         let dials = makeTailnetDials()
         let engine: ConnectionCheckEngine
         let hostKey: NoisePublicKey
@@ -53,17 +108,15 @@ extension WorkspaceStore {
         } catch {
             if connectionCheckGeneration == generation {
                 isRunningConnectionCheck = false
-                showProblem("The check did not start. Try again.", causedBy: error)
+                noteSupportDetail(error)
             }
             return
         }
 
         let task = Task { @MainActor [weak self] in
-            let results = await engine.diagnoseRoutes(
-                routes,
-                hostPublicKey: hostKey,
-                timeoutSeconds: timeoutSeconds
-            )
+            await self?.askEachWay(to: host, generation: generation) { route in
+                await engine.diagnoseRoute(route, hostPublicKey: hostKey, timeoutSeconds: timeoutSeconds)
+            }
             await dials.end()
             guard let self,
                   !Task.isCancelled,
@@ -71,9 +124,12 @@ extension WorkspaceStore {
             else {
                 return
             }
-            self.diagnosticResults = results
-            if let failure = results.last(where: { !$0.status.isReachable }) {
+            let results = self.diagnosticResults
+            if let failure = results.last, !results.contains(where: \.status.isReachable) {
                 self.noteSupportDetail(failure.status)
+            }
+            if self.lastNetworkPathSnapshot == network, self.quickSleepHolds[host.publicKeyHex] == nil {
+                self.note(MacProbe(results), of: host, seenBefore: seenBefore)
             }
             self.isRunningConnectionCheck = false
         }
@@ -83,6 +139,24 @@ extension WorkspaceStore {
         } onCancel: {
             Task { @MainActor [weak self] in
                 self?.cancelConnectionCheck(generation: generation)
+            }
+        }
+    }
+
+    private func askEachWay(
+        to host: PairedHostRecord,
+        generation: UInt64,
+        ask: @escaping @Sendable (TransportRoute) async -> RouteDiagnosticResult
+    ) async {
+        await withTaskGroup(of: (Int, RouteDiagnosticResult?).self) { group in
+            group.addTask { await (-1, self.nearbyResult(of: host)) }
+            for (index, route) in host.parsedRoutes.enumerated() {
+                group.addTask { await (index, ask(route)) }
+            }
+            var found: [Int: RouteDiagnosticResult] = [:]
+            for await (index, result) in group where connectionCheckGeneration == generation {
+                found[index] = result
+                diagnosticResults = found.sorted { $0.key < $1.key }.map(\.value)
             }
         }
     }

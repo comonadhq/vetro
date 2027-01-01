@@ -15,8 +15,8 @@ final class FunctionHomesUITests: XCTestCase {
 
         openThisMac(in: app)
         tap("Mac Details", in: app)
-        XCTAssertTrue(app.staticTexts["Routes"].waitForExistence(timeout: 10))
-        button("Connection Check", in: app).tap()
+        XCTAssertTrue(app.staticTexts["Ways to Studio Mac"].waitForExistence(timeout: 10))
+        tap("Set Up", in: app)
         XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Mac Icon"].exists)
         tap("Back", in: app)

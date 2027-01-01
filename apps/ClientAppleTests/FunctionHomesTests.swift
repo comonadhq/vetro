@@ -137,7 +137,7 @@ struct FunctionHomesTests {
 
         let signedOut = try await text(of: other, in: store)
         #expect(signedOut.contains("MacBook Pro"))
-        #expect(signedOut.contains("192.168.1.31"))
+        #expect(signedOut.contains("Ways to MacBook Pro"), "\(signedOut)")
         #expect(!signedOut.contains("Studio Mac"))
         #expect(signedOut.contains("Signed out"), "\(signedOut)")
 
@@ -188,7 +188,7 @@ struct FunctionHomesTests {
                 #expect(found.all.contains { $0.function == .wakeMac } == isShown, "\(query) \(status)")
             }
             let page = try await text(of: host, in: phone.store)
-            #expect(page.contains("Connection Check"), "\(page)")
+            #expect(page.contains("Check Again"), "\(page)")
             #expect(page.localizedStandardContains("wake") == isShown, "\(status) \(page)")
         }
     }

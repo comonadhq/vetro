@@ -83,16 +83,11 @@ struct ClientCloudflareSettingsTests {
 
         #expect(store.diagnosticHost?.publicKeyHex == hostB.publicKeyHex)
         #expect(store.diagnosticResults.count == 1)
-        #expect(ConnectionCheckSheetView.displayedDiagnosticResults(
-            for: hostA,
-            diagnosticHost: store.diagnosticHost,
-            results: store.diagnosticResults
-        ).isEmpty)
-        #expect(ConnectionCheckSheetView.displayedDiagnosticResults(
-            for: hostB,
-            diagnosticHost: store.diagnosticHost,
-            results: store.diagnosticResults
-        ).count == 1)
+        func statuses(of mac: PairedHostRecord) -> [RouteDiagnosticStatus] {
+            store.ways(to: mac).rows.flatMap(\.addresses).compactMap(\.status)
+        }
+        #expect(statuses(of: hostA).isEmpty)
+        #expect(statuses(of: hostB) == [.reachable(latencyMs: 42)])
     }
 
     @Test("Explicit Cloudflare route selection replaces a stuck connecting dial")

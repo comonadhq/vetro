@@ -64,7 +64,9 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `settings-diagnostics` | P3 | The Diagnostics page with build mode, protocol, session, Input Check and video decoder rows. |
 | Client | `settings-about` | P1 | The About page with version, build mode and open-source licenses, with 0 web addresses. |
 | Client | `settings-device-groups` | `#262` | The Device Groups page with each group, its count of Macs and an Add row. |
-| Client | `mac-details` | P5 | The Mac details sheet with reach card, saved routes, Connection Check, Cloudflare Sign-In, Wake Mac, Mac Icon, group and Remove Mac. |
+| Client | `mac-details` | P5 | The Mac details sheet with the ways to the Mac, Mac Icon, group and Remove Mac. This device is signed out of Tailscale and Cloudflare. |
+| Client | `mac-ways-asleep` | `RE-5` | The same sheet for a Mac known as asleep. No check runs until the person asks. |
+| Client | `mac-ways-away` | `RE-5` | The same sheet on cellular. Tailscale answers, and Wi-Fi says Away from its Wi-Fi. |
 | Client | `tailscale-page` | P3 | The Tailscale page with signed-in card, the switch Use Tailscale, device name, Connection, Paired Macs and Sign Out. |
 | Client | `tailnet-join-card` | P5 | The reach cards for Sign In, account mismatch and Ready states. |
 | Client | `upgrade` | P1, `#267` | The payment page with the 3 free days, both prices, the first payment date and one button. |
@@ -74,7 +76,7 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `upgrade-ended` | `#267` | The same page after the end of a plan, with its date. |
 | Client | `upgrade-cancel` | `#267` | The page after a one-time purchase while a subscription still renews. |
 | Client | `upgrade-payment-failed` | `#267` | The page while the App Store tries a failed payment again. |
-| Client | `connection-check` | P5 | The Connection Check sheet with the Tailnet reach card, grouped route diagnostics and Run Again. |
+| Client | `connection-check` | P5 | The Mac details sheet with an answer over each of the three ways. The name stays, because the website uses its picture. |
 | Client | `lobby` | P2 | The lobby with Settings and Add Mac buttons and one card of Macs. |
 | Client | `lobby-search`, `lobby-search-empty` | `#262` | The results of the search on the first screen, and the card for no result. |
 | Client | `lobby-narrow` | `#262` | The first screen of an iPad in a narrow window. |
@@ -186,8 +188,8 @@ The references are input only. This document uses a neutral key for each referen
 - `ClientAppearancePreference` stores System, Light or Dark and applies it at app launch (`apps/ClientApple/VetroClientApp.swift`).
 - `AboutSettingsContent` holds the version, build mode and open-source licenses, with 0 web addresses (`apps/ClientApple/UI/Settings/AboutSettingsView.swift`).
 - `docs/reference/b20-s8-function-homes-contract.md` gives the place of each function. It replaces the Macs page and the Cloudflare page of this contract.
-- `MacDetailsSections` and `MacDetailsModel` show each saved route, Mac Icon, group picker and confirmation-gated removal (`apps/ClientApple/UI/Macs/`).
-- `TailnetPageView`, `TailnetJoinCardView`, `PersonalUpgradeSheetView` and `ConnectionCheckSheetView` use the grouped kit cards and system glyphs (`apps/ClientApple/UI/`).
+- `MacDetailsSections` shows the ways to the Mac (`WaysSection`), Mac Icon, group picker and confirmation-gated removal (`apps/ClientApple/UI/Macs/`).
+- `TailnetPageView`, `TailnetJoinCardView` and `PersonalUpgradeSheetView` use the grouped kit cards and system glyphs (`apps/ClientApple/UI/`).
 - `WorkspaceLobbyView` shows Settings and Add Mac buttons, one card for each Mac and the found Macs. `docs/reference/b20-s10-first-screen-macs-contract.md` gives the state of a Mac. With no paired Mac, it shows two steps and Scan the Code (`apps/ClientApple/UI/WorkspaceLobbyView.swift`). `docs/reference/b20-s15-ipad-first-screen-contract.md` gives the two columns of an iPad.
 - `RemoteAccessSection.swift` is deleted, and `WorkspaceRootView` presents Settings and Mac Details sheets cleanly (`apps/ClientApple/UI/WorkspaceRootView.swift`).
 - `FoldGeometryAdapter` resolves `.fullScreen` on an iPad with a hardware keyboard or pointer, so the video fills the safe area (`apps/ClientApple/Layout/FoldGeometryAdapter.swift`).
@@ -272,7 +274,7 @@ These tests also guard the screens, with no marker:
 
 - "The Pair Device code renews on the local network path when its ticket expires" in `apps/HostMacTests/HostRemoteSetupTests.swift`.
 - "Opening the General pane refreshes startup status changed in System Settings" in `apps/HostMacTests/HostReleaseLifecycleTests.swift`.
-- `MacDetailsTests` in `apps/ClientAppleTests/MacDetailsTests.swift` checks saved route rows, confirmation-gated Mac removal and Mac Icon inference.
+- `MacDetailsTests` in `apps/ClientAppleTests/MacDetailsTests.swift` checks the saved addresses below each way, confirmation-gated Mac removal and Mac Icon inference.
 - `FoldablePoseLayoutTests+HardwareInput` in `apps/ClientAppleTests/FoldablePoseLayoutTests+HardwareInput.swift` checks full-screen iPad layout and the overlay More bar.
 - `PrivacySnapshotUITests` in `apps/ClientAppleUITests/PrivacySnapshotUITests.swift` makes sure that the privacy lock covers the App Switcher snapshot.
 

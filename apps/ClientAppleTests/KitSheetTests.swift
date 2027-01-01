@@ -7,7 +7,7 @@ import Testing
 @Suite("Kit Sheet")
 struct KitSheetTests {
     @Test("The largest text size shows the full title of a sheet [control:sheet-title-fits]", arguments: [
-        "Connection Check", "Drittanbieterlizenzen", "Tastatur und Trackpad"
+        "Cloudflare Sign-In", "Drittanbieterlizenzen", "Tastatur und Trackpad"
     ])
     func largestTextSizeShowsTheFullTitle(title: String) async throws {
         let sheet = KitSheet(verbatimTitle: title, onBack: {}, onClose: {}, content: { EmptyView() })
