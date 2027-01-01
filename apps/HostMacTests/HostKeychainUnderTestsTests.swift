@@ -31,6 +31,22 @@ struct HostKeychainUnderTestsTests {
         try assertAllowedBackendReachesSecurityOperations()
     }
 
+    @Test(
+        "Only the guarded adapter calls the Keychain of macOS, one time for each call [control:host-keychain-adapter]"
+    )
+    func onlyTheAdapterCallsTheKeychain() throws {
+        let host = try HostSources.load(from: "HostMac")
+        let adapter = ["Add", "CopyMatching", "Delete", "Update"].map {
+            "SystemKeychainRecordBackend.swift: Sec" + "Item\($0)"
+        }
+        #expect(host.keychainCalls == adapter)
+        #expect(try HostSources.load(from: "HostMacTests").keychainCalls.isEmpty)
+        for file in ["HostIdentityStore.swift", "SystemKeychainRecordBackend.swift"] {
+            let planted = host.adding("_ = Sec" + "ItemDelete(query)", to: file)
+            #expect(planted.keychainCalls == (adapter + ["\(file): Sec" + "ItemDelete"]).sorted())
+        }
+    }
+
     private func assertBlockedBackendRecordsZeroSecurityCalls() async {
         let optInKey = SystemKeychainRecordBackend.allowUnderTestsEnvironmentKey
         let expectedError = NetworkAdapterError.peerPersistenceFailed(
