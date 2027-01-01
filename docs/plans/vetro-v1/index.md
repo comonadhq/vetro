@@ -82,7 +82,7 @@ Done when. iPhone and iPad Clients control the macOS Host across LAN, Tailscale,
 | D32 | | Superseded by D34 | | | | |
 | D33 | tech | Keep `ControlMessage.currentProtocolVersion` at 11 and allocate `ProtocolFeatureSet` bits 10 and up and `ControlMessage` tags 45 and up in ADR 0011 amend blocks across `B08`, `B18`, and `B07` | Bump `currentProtocolVersion` for each new block | two-way | user R6 | plan |
 | D34 | goal | Defer `B07` (`#18` Go Comonad E2EE relay and `$9.99` Tunnels tier) from `M3` to `M4`, keep all Comonad relay UI hidden in `v1.0`, and focus `M3` on CI flakes (`#151`, `#175`, `#181`), `B06/S4` (`B08` and `B18` audit), Medium audit fixes (`#130` to `#137`), `#196`, and `v1.0` polish | Block `v1.0` on building and hosting the Comonad relay | two-way | user R10 | plan |
-| D35 | goal | Ship each planned function in `v1.0`, Ask included, with one public launch. `v1.0` holds the five streams of `docs/reference/work-streams.md` (`B20` to `B23`) | A quiet `v1.0` first, with alerts and Ask in later versions | two-way | user R11 | plan |
+| D35 | goal | Ship each planned function in `v1.0`, Ask included, with one public launch. `v1.0` holds `B20` to `B23` | A quiet `v1.0` first, with alerts and Ask in later versions | two-way | user R11 | plan |
 
 ## Milestones
 
