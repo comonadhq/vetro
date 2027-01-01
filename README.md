@@ -161,6 +161,7 @@ swiftformat --lint .
 | Architecture | [docs/architecture.md](./docs/architecture.md) |
 | Decision records | [docs/adr/README.md](./docs/adr/README.md) (ADR 0001 to 0017) |
 | Programme plan | [docs/plans/vetro-v1/index.md](./docs/plans/vetro-v1/index.md) |
+| Functions that come after version 1.0 | [docs/roadmap.md](./docs/roadmap.md) |
 | Self-build | [docs/self-building.md](./docs/self-building.md) |
 | Contribution rules | [CONTRIBUTING.md](./CONTRIBUTING.md) |
 | Vulnerability reports | [SECURITY.md](./SECURITY.md) |
