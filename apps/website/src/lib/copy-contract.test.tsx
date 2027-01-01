@@ -42,6 +42,7 @@ import {
   routeCards,
   specsRows,
   steps,
+  websiteAnalyticsNote,
   whereItems,
 } from "@/lib/page-copy";
 import { fact, releaseGuide, releaseRuns, releaseText } from "@/lib/release-copy";
@@ -732,6 +733,12 @@ test("the support page, which the App Store opens, gives a contact and short ans
   assert.ok(sitemap().some((entry) => entry.url === `${site.url}/support`));
   assert.match(renderToStaticMarkup(<SiteFooter />), /href="\/support"/);
   assert.match(llmsTxt(release), new RegExp(`${site.url.replaceAll(".", "\\.")}/support`));
+});
+
+test("the support page limits no tracking to the apps and says what the website counts [control:site-support-tracking]", () => {
+  const answer = visibleText(renderToStaticMarkup(<SupportPage />));
+  assert.match(answer, /The Vetro apps have no account, no ads and no tracking\./);
+  assert.ok(answer.includes(websiteAnalyticsNote));
 });
 
 test("the short address downloads Vetro on a Mac and shows itself on each other device [control:site-mac-address]", () => {

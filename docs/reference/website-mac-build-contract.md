@@ -82,6 +82,7 @@ It maps the criteria of that change to automated controls.
 - On a Mac, `/mac` starts the download of `/download/vetro-for-mac.dmg` (`apps/website/src/components/mac-download-start.tsx`). On each other device, it only shows its page.
 - The browser decides, because an iPad can send the user agent of a Mac. A Mac reports 0 touch points, and an iPad reports more (`apps/website/src/lib/mac-download.ts`).
 - The page keeps a download link for a browser that starts nothing.
+- The App Store opens `/support`. Its answer about privacy says that the apps have no tracking, and it also says what the website counts. The text about the website is `websiteAnalyticsNote`, as in the footer and in the privacy policy [criterion:SITE-SUPPORT-1].
 - The copy test renders both pages and reads each address on them. None leads to the home page, to a guide, to the source or to a self-build [criterion:SITE-APP-PAGES-1].
 
 ## Model
@@ -100,6 +101,7 @@ It maps the criteria of that change to automated controls.
 | SITE-RELEASE-2 | `site-release-broken-feed` | `apps/website/src/lib/mac-release.test.ts` |
 | SITE-RELEASE-3 | `site-release-words` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-RELEASE-4 | `site-phone-release`, `site-guide-pictures` | `apps/website/src/lib/copy-contract.test.tsx` |
+| SITE-SUPPORT-1 | `site-support-tracking` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-CHANGELOG-1 | `site-changelog-complete`, `site-changelog-next`, `site-changelog-truth`, `site-changelog-links` | `apps/website/src/lib/changelog.test.tsx` |
 | SITE-HOME-1 | `site-home-no-self-build` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-CLIP-1 | `site-clip-still-first`, `site-clip-motion`, `site-clip-failure` | `apps/website/src/lib/hero-clip.test.tsx` |

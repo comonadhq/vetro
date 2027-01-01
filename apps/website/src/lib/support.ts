@@ -1,3 +1,4 @@
+import { websiteAnalyticsNote } from "@/lib/page-copy";
 import { link, text, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 
@@ -12,7 +13,7 @@ export const support = {
   title: "Help with Vetro",
   documentTitle: "Help with Vetro | Vetro",
   description: "Write to the people who make Vetro, or find a short answer about pairing, connections and your plan.",
-  updated: "2026-12-31",
+  updated: "2027-01-01",
   contact: [
     text("Write to us at "),
     link(site.supportEmail, `mailto:${site.supportEmail}`),
@@ -60,7 +61,7 @@ export const support = {
       id: "privacy",
       question: "What does Vetro know about me?",
       answer: [
-        text("Vetro has no account, no ads and no tracking. The "),
+        text(`The Vetro apps have no account, no ads and no tracking. ${websiteAnalyticsNote} The `),
         link("privacy policy", "/privacy"),
         text(" has the details."),
       ],
