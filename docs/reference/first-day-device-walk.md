@@ -332,6 +332,7 @@ What happens next:
 | No look | The pill stays off in version 1.0. | The function stays off in version 1.0 and in `docs/roadmap.md`. | The function stays off in version 1.0 and in `docs/roadmap.md`. |
 
 No result here stops the release, because no person gets these functions before the change.
+The iPhone app of version 1.0 already has the switches of X2 and X3. Keep a key in Vetro for Mac until Apple approves an iPhone version whose notes name the function.
 
 ## Before the store
 
