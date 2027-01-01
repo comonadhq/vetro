@@ -286,17 +286,25 @@ extension WorkspaceStore {
         guard let key = try? identityStore.loadExistingStaticKey(), let macKey = try? mac.noisePublicKey() else {
             return .refused(.noAnswer)
         }
-        let dials = makeTailnetDials()
+        let (dials, lease) = (makeTailnetDials(), PowerLeaseFlag())
         let client = WordLineClient(
             clientStaticKey: key,
             hostAddressResolver: hostAddressResolver,
-            tailnetDialEndpoint: { await dials.dialEndpoint(for: $0) },
+            tailnetDialEndpoint: { [weak self] route in
+                guard await self?.prepareBackgroundTailnetLeaseIfNeeded(leaseAcquired: lease) != false else {
+                    return nil
+                }
+                return await dials.dialEndpoint(for: route)
+            },
             nearbyMacs: searchNearbyMacs
         )
         let answer = await client.open(
             routes: mac.routesInUse(hasTailscaleSignIn: tailnetSettings.hasStoredSignIn),
             hostPublicKey: macKey
         )
+        if lease.takeIfAcquired() {
+            await endBackgroundTailnetPowerLease()
+        }
         guard case let .open(line) = answer else {
             await dials.end()
             return answer

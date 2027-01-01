@@ -3,6 +3,7 @@ import Foundation
 import NetworkAdapters
 import SwiftUI
 import Testing
+import TransportCore
 @testable import VetroClient
 
 private struct PageRow {
@@ -265,6 +266,39 @@ struct LentMicrophoneTests {
         store.openMac(phone.studio)
         try await phone.wait("the Session") { store.connectionState.isConnected }
         #expect(!store.canLendMicrophone(to: phone.studio))
+        await phone.stop()
+    }
+
+    @Test("A tap just after the return to Vetro waits for Tailscale [control:lend-tailscale]")
+    func tapWaitsForTailscale() async throws {
+        let driver = RecordingTailnetNodeDriver(savedStatus: TailnetNodeStatus(
+            backendState: .starting,
+            signInURL: nil,
+            selfNode: nil,
+            homeRelayRegion: nil,
+            peers: []
+        ))
+        let phone = try await SessionPhone.start(
+            doubles: SessionPhoneDoubles(clientTailnet: makeTestClientTailnet(driver: driver))
+        )
+        let store = phone.store
+        _ = try store.identityStore.loadOrCreateStaticKey()
+        store.isRemoteAccessOn = true
+        store.tailnetSettings.setHasStoredSignIn(true)
+        store.enqueueTailnetPolicy()
+        let away = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: phone.studio.publicKeyHex,
+            endpoints: ["ts://studio-vetro.tail1a2b3.ts.net"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        let answer = Task { await store.openWordLine(to: away) }
+        try await phone.wait("the node starts") { await driver.calls.contains(.start) }
+        try await Task.sleep(for: .milliseconds(300))
+        try await driver.report(signedInClientStatus())
+        _ = await answer.value
+        #expect(try await driver.calls.contains(.openPacketPath(TailnetStableNodeID(validating: "nStudio1CNTRL"))))
         await phone.stop()
     }
 }
