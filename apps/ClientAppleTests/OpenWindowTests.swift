@@ -338,6 +338,30 @@ extension OpenWindowTests {
         await phone.stop()
     }
 
+    @Test("A second drop during the first messages keeps the tapped window [control:open-window-second-drop]")
+    func secondDropKeepsTheWindow() async throws {
+        let phone = try await SessionPhone.start(reconnects: true)
+        let notes = try phone.window(501, "Notes", app: "Editor", revision: 9)
+        phone.store.openMac(phone.studio, at: .window(RecentWindow(notes)))
+        try await phone.waitForList()
+        phone.shelf.holdNext()
+        await phone.shelf.last?.simulateDrop()
+        try await phone.wait("the second dial") { phone.shelf.count == 2 }
+        let second = try #require(phone.shelf.last)
+        await second.armStallNextControlWrite()
+        await second.openGate()
+        try await phone.wait("the first messages") { await second.isWriteStalled }
+        await second.simulateDrop()
+        try await phone.wait("the third Session") {
+            phone.shelf.count == 3 && phone.store.connectionState.isConnected
+        }
+        try await phone.wait("the list of the third Session") { await !phone.lists().isEmpty }
+        let present = try phone.window(501, "Notes", app: "Editor", revision: 2)
+        try await phone.answerList([present], revision: 2)
+        try await phone.wait("the window") { await phone.focused() == [present.identity] }
+        await phone.stop()
+    }
+
     @Test("An end with no reconnection forgets the tapped window [control:open-window-real-end]", arguments: [
         false, true
     ])

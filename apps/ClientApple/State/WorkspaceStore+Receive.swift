@@ -267,6 +267,9 @@ extension WorkspaceStore {
         loadSetupOfTheMac()
         await sendInitialProductivityStateOnWelcome()
         await migrateLegacyBiometricBindingIfNeeded()
+        guard activeSessionToken == token else {
+            return
+        }
         await openWantedPlace(token: token)
         askForRecentWindowsSoon()
         await askForOneResourceSample()

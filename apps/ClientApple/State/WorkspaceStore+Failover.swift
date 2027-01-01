@@ -411,11 +411,16 @@ extension WorkspaceStore {
             )
         }
         loadSetupOfTheMac(keepsView: isSameVisit)
-        Task { @MainActor [weak self] in
-            await self?.sendInitialProductivityStateOnWelcome()
-            await self?.openWantedPlace(token: token)
-            await self?.askForOneResourceSample()
+        Task { @MainActor [weak self] in await self?.sendFirstMessages(token: token) }
+    }
+
+    private func sendFirstMessages(token: UUID) async {
+        await sendInitialProductivityStateOnWelcome()
+        guard activeSessionToken == token else {
+            return
         }
+        await openWantedPlace(token: token)
+        await askForOneResourceSample()
     }
 
     func makeNegotiatedFailoverStateMachine(
