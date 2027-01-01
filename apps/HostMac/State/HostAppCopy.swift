@@ -12,11 +12,11 @@ enum HostAppCopy {
 
     @concurrent
     static func isOwn(_ bundle: URL) async -> Bool {
-        ownRequirement().map { isSigned(bundle, as: $0) } ?? false
+        isIntactOwnCopy(bundle)
     }
 
-    static func hasOwnSigner(_ bundle: URL) -> Bool {
-        ownRequirement().map { isSigned(bundle, as: $0, checking: kSecCSBasicValidateOnly) } ?? false
+    static func isIntactOwnCopy(_ bundle: URL) -> Bool {
+        ownRequirement().map { isSigned(bundle, as: $0) } ?? false
     }
 
     static func make(of bundle: URL, at target: URL, isTrusted: (URL) -> Bool) -> Bool {
@@ -68,15 +68,12 @@ enum HostAppCopy {
         return SecCodeCopyDesignatedRequirement(file, [], &requirement) == errSecSuccess ? requirement : nil
     }
 
-    private static func isSigned(
-        _ bundle: URL,
-        as requirement: SecRequirement,
-        checking parts: UInt32 = kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate
-    ) -> Bool {
+    private static func isSigned(_ bundle: URL, as requirement: SecRequirement) -> Bool {
         var file: SecStaticCode?
         guard SecStaticCodeCreateWithPath(bundle as CFURL, [], &file) == errSecSuccess, let file else {
             return false
         }
-        return SecStaticCodeCheckValidity(file, SecCSFlags(rawValue: parts), requirement) == errSecSuccess
+        let parts = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate)
+        return SecStaticCodeCheckValidity(file, parts, requirement) == errSecSuccess
     }
 }

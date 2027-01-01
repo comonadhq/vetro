@@ -63,7 +63,7 @@ struct HostSetupServices {
             folders: folders,
             canWriteShared: files.isWritableFile(atPath: folders.shared.path(percentEncoded: false)),
             isOwnCopy: {
-                Bundle(url: $0)?.bundleIdentifier == bundle.bundleIdentifier && HostAppCopy.hasOwnSigner($0)
+                Bundle(url: $0)?.bundleIdentifier == bundle.bundleIdentifier && HostAppCopy.isIntactOwnCopy($0)
             },
             isTaken: { files.fileExists(atPath: $0.path(percentEncoded: false)) }
         )

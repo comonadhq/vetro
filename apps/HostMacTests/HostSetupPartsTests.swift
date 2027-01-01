@@ -387,6 +387,29 @@ extension HostSetupPartsTests {
         #expect(HostSetupServices.place(of: .main, in: folders)
             == .elsewhere(.copy(to: folders.own.appending(path: name, directoryHint: .isDirectory))))
     }
+
+    @Test("An installed copy with a lost file never stops the move [control:host-app-damaged]")
+    func damagedCopyNeverStopsTheMove() throws {
+        let files = FileManager.default
+        let folder = files.temporaryDirectory.appending(path: "vetro-place-\(UUID().uuidString)")
+        defer { try? files.removeItem(at: folder) }
+        let folders = HostAppFolders(
+            shared: folder.appending(path: "Applications", directoryHint: .isDirectory),
+            own: folder.appending(path: "Home/Applications", directoryHint: .isDirectory)
+        )
+        let app = Bundle.main.bundleURL
+        let otherName = try #require(HostAppFolders.appNames.first { $0 != app.lastPathComponent })
+        let installed = folders.shared.appending(path: otherName, directoryHint: .isDirectory)
+        try files.createDirectory(at: folders.shared, withIntermediateDirectories: true)
+        try files.copyItem(at: app, to: installed)
+        #expect(HostSetupServices.place(of: .main, in: folders) == .elsewhere(.openInstalled(installed)))
+
+        let resources = installed.appending(path: "Contents/Resources", directoryHint: .isDirectory)
+        let sealed = try files.contentsOfDirectory(at: resources, includingPropertiesForKeys: nil)
+        try files.removeItem(at: #require(sealed.first { $0.pathExtension != "lproj" }))
+        let free = folders.shared.appending(path: app.lastPathComponent, directoryHint: .isDirectory)
+        #expect(HostSetupServices.place(of: .main, in: folders) == .elsewhere(.copy(to: free)))
+    }
 }
 
 @MainActor
