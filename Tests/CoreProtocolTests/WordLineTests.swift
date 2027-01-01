@@ -109,7 +109,27 @@ struct WordLineTests {
         for number in 1 ... 500 as ClosedRange<UInt32> {
             many.put(.hears(words(number, "a", isFinal: true)))
             many.put(.hears(words(501 - number, "b")))
-            #expect(many.waiting.count <= 2)
+            #expect(many.waiting.count <= 3)
+        }
+    }
+
+    @Test("The final words of a cut wait beside the final words after it, before the goodbye [control:word-two-finals]")
+    func boxKeepsTheFinalWordsOfACut() {
+        let cut: PhoneWords = .hears(words(1, "Open Notes", isFinal: true))
+        let now: PhoneWords = .hears(words(2, "put it left", isFinal: true))
+        let next: PhoneWords = .hears(words(3, "", isFinal: true))
+        #expect(box(.listens, cut, .hears(words(2, "put")), now, .closed(.stopped)).waiting == [
+            cut, now, .closed(.stopped)
+        ])
+        #expect(box(cut, now, now).waiting == [cut, now])
+        #expect(box(cut, now, next).waiting == [now, next])
+        #expect(box(cut, next).waiting == [next])
+        #expect(box(now, cut).waiting == [cut])
+        #expect(box(.hears(words(.max, "", isFinal: true)), cut).waiting == [cut])
+        var down = WordLineBox<PhoneWords>()
+        for number in (1 ... 500 as ClosedRange<UInt32>).reversed() {
+            down.put(.hears(words(number, "a", isFinal: true)))
+            #expect(down.waiting.count == 1)
         }
     }
 

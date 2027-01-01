@@ -114,7 +114,12 @@ public enum PhoneWords: WordLineMessage {
     public func replaces(_ earlier: Self) -> Bool {
         switch (earlier, self) {
         case let (.hears(old), .hears(new)):
-            new.isFinal ? old.isFinal || old.sentence <= new.sentence : !old.isFinal
+            switch (old.isFinal, new.isFinal) {
+            case (true, true): old.sentence != new.sentence - 1
+            case (true, false): false
+            case (false, true): old.sentence <= new.sentence
+            case (false, false): true
+            }
         case let (.hears(old), .prepares), let (.hears(old), .listens), let (.hears(old), .closed):
             !old.isFinal
         case (.prepares, _), (.listens, _), (.closed, _):
