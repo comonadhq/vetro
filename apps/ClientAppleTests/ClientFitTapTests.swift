@@ -88,8 +88,9 @@ struct ClientFitTapTests {
 
 private extension FitPhone {
     func arrangedWindows() async -> [WindowIdentity] {
-        await transport.sentControlMessages.flatMap { message in
-            if case let .windows(.arrange(_, _, arrangement)) = message { arrangement.windows } else { [] }
+        await transport.sentControlMessages.flatMap { message -> [WindowIdentity] in
+            guard case let .windows(.arrange(_, _, arrangement)) = message else { return [] }
+            return arrangement.windows
         }
     }
 }
