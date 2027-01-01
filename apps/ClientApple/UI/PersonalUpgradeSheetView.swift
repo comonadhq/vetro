@@ -121,6 +121,9 @@ struct PersonalUpgradeSheetView: View {
     }
 
     private func nextStep(in state: PaymentPageState) -> LocalizedStringResource {
+        guard !store.entitlementSnapshot.hasPendingPurchase else {
+            return "It opens once your purchase is approved."
+        }
         guard let trial = selectedOffer(in: state.offers)?.trial else {
             return "Choose a plan, and it opens right away."
         }

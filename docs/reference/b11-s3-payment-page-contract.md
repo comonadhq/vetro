@@ -8,6 +8,7 @@ ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-p
 - `PaymentPageState` takes the answer of the App Store, the facts of the plan and the time. It gives one state (`apps/ClientApple/UI/PaymentPageState.swift`).
 - With no plan, the page shows both products and selects the yearly one.
 - `PlanPageIntro` gives the first lines of the page (`apps/ClientApple/State/MacAfterPlan.swift`). For a Mac with no Session yet, the page first says that the Mac is paired. For another Mac, it says that one step is left. With no Mac, it says what the plan gives. After the end of a plan, a Mac with an earlier Session keeps the line of the plan. A failed payment always keeps it.
+- For a new Mac, one line says that the Mac opens right away after the purchase. While a purchase waits for approval, this line says that the Mac opens after the approval.
 - For a new Mac, the page asks the Mac one time and shows the time of its answer. With no answer, it shows nothing.
 - In the free days or in a paid year, it shows only the one-time purchase.
 - After a one-time purchase, a subscription can still renew. Then the page shows no price and one Cancel Subscription button.
@@ -96,6 +97,6 @@ ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-p
 | PAGE-5 | `client-restore-results`, `plan-page-old-result` | `apps/ClientAppleTests/ClientTierAndGroupsTests+Payment.swift` |
 | PAGE-6 | `payment-price-size` | `apps/ClientAppleTests/PaymentPageLayoutTests.swift` |
 | PAGE-7 | `plan-opens-mac`, `plan-renewed-mac`, `plan-wish-ends`, `plan-mac-after-page` | `apps/ClientAppleTests/MacAfterPlanTests.swift` |
-| PAGE-8 | `plan-page-intro`, `plan-page-paired` | `apps/ClientAppleTests/MacAfterPlanTests.swift` |
+| PAGE-8 | `plan-page-intro`, `plan-page-paired`, `plan-page-pending` | `apps/ClientAppleTests/MacAfterPlanTests.swift` |
 
 Two more tests in `PaymentPageLayoutTests.swift` hold the page of an iPhone on its side and the order at the largest text size.

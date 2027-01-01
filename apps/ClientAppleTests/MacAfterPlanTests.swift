@@ -227,6 +227,26 @@ struct MacAfterPlanTests {
         #expect(!lines.contains("You need the Vetro plan"), "\(lines)")
     }
 
+    @Test("While a purchase waits for approval, the page does not say right away [control:plan-page-pending]")
+    func pageWaitsForTheApproval() async throws {
+        let billing = CountingStoreKitClient()
+        billing.setNextPurchaseResult(.pending)
+        let phone = try await SessionPhone.start(hasPlan: false, doubles: SessionPhoneDoubles(billing: billing))
+        try await Self.tapStudio(on: phone)
+        #expect(await phone.store.purchasePersonal(.personalYearly) == .pending)
+
+        let rows = try await recognizeRenderedLines(
+            in: PersonalUpgradeSheetView(store: phone.store),
+            size: CGSize(width: 402, height: 874),
+            style: .light,
+            waitUntil: { phone.store.productLoad != nil }
+        )
+        let lines = rows.map(\.text).joined(separator: " ")
+        #expect(lines.contains("Studio Mac is paired"), "\(lines)")
+        #expect(lines.contains("once your purchase is approved"), "\(lines)")
+        #expect(!lines.contains("right away"), "\(lines)")
+    }
+
     private static func tapStudio(on phone: SessionPhone) async throws {
         phone.store.openMac(phone.studio)
         try await phone.wait("the payment page") {
