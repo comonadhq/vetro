@@ -32,7 +32,8 @@ This document gives the rules for the drawn Mac inside the Client. The plan `doc
 ## Picture
 
 - `HardwareVideoRenderer.present` shows a drawn picture in the same layer as a real one. The input opens only when the layer shows it.
-- The drawing runs away from the main actor, and only the newest desktop counts.
+- The drawing runs away from the main actor, one picture at a time. Each picture starts from the newest desktop, and the last picture always shows it.
+- A finished picture also shows when the desktop changed in the meantime. So a window follows a long drag and does not stand still until the finger rests.
 - After the background, the renderer asks for one new picture. No picture goes to the layer while Vetro is not active.
 
 ## Cover and App Lock
