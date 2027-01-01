@@ -189,7 +189,15 @@ public struct ConnectionCheckEngine: Sendable {
                 timeoutSeconds: clampedTimeout
             )
         case let .tailnet(tailnetRoute):
-            guard let endpoint = await tailnetDialEndpoint(tailnetRoute) else {
+            let path: QuicDialEndpoint?
+            do {
+                path = try await runWithDeadline(deadline) { [tailnetDialEndpoint] in
+                    await tailnetDialEndpoint(tailnetRoute)
+                }
+            } catch {
+                return RouteDiagnosticResult(route: route, status: Self.routeStatus(of: error))
+            }
+            guard let endpoint = path else {
                 return RouteDiagnosticResult(
                     route: route,
                     status: .unreachable(.tailnetNodeNotRunning)

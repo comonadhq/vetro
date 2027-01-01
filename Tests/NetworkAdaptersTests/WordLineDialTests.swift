@@ -30,6 +30,30 @@ struct WordLineDialTests {
         }
     }
 
+    @Test("The check of each address waits no longer for a late Tailscale path [control:word-late-path-check]")
+    func latePathHoldsNoCheck() async {
+        let engine = ConnectionCheckEngine(
+            hostAddressResolver: { [$0] },
+            tailnetDialEndpoint: { _ in
+                try? await Task.sleep(for: .seconds(5))
+                return QuicDialEndpoint(host: "127.0.0.1", port: 1)
+            },
+            probeQUIC: { _, _, _, _ throws(NetworkAdapterError) in throw .requestTimedOut }
+        )
+        let clock = ContinuousClock()
+        let start = clock.now
+        let result = await engine.diagnoseRoute(
+            .tailnet(TailnetRoute(magicDNSName: "mac-vetro.tail1a2b3.ts.net")),
+            hostPublicKey: NoisePrivateKey().publicKey,
+            timeoutSeconds: 0.3
+        )
+        #expect(clock.now - start < .seconds(2))
+        guard case .unreachable = result.status else {
+            Issue.record("A late path gave \(result.status)")
+            return
+        }
+    }
+
     private static func dialer<Reply>(pathAfter wait: Duration) -> ShortRequestDialer<Reply> {
         ShortRequestDialer(
             hostAddressResolver: { [$0] },
