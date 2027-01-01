@@ -156,10 +156,11 @@ actor WordLineLink<Outgoing: WordLineMessage, Incoming: WordLineMessage> {
         while phase != .closed {
             do throws(NetworkAdapterError) {
                 let ciphertext = try await channel.readEncryptedFrame(maxCiphertextBytes: Self.maxCiphertextBytes)
+                let isAllowed = await isAllowed()
                 guard phase == .open else {
                     continue
                 }
-                guard await isAllowed(), phase == .open, let message = decrypt(ciphertext) else {
+                guard isAllowed, let message = decrypt(ciphertext) else {
                     break
                 }
                 limitSilence()

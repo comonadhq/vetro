@@ -1,6 +1,7 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
+import Synchronization
 import Testing
 import TransportCore
 @testable import NetworkAdapters
@@ -73,5 +74,89 @@ struct WordLineCloserTests {
         #expect(await line.line.next() == nil)
         #expect(await phone.next() == nil)
         await mac.server.stop()
+    }
+
+    @Test("A goodbye leaves also when a message comes in the same moment [control:word-goodbye-race]")
+    func goodbyeOutlivesAMessage() async throws {
+        typealias PhoneLink = WordLineLink<PhoneWords, MacEar>
+        let channel = OneFrameChannel()
+        let link = Mutex<PhoneLink?>(nil)
+        let checks = Mutex(0)
+        let phone = try PhoneLink(channel: channel, transport: Self.sealedTransport()) {
+            let isFirst = checks.withLock { checks in
+                checks += 1
+                return checks == 1
+            }
+            if isFirst {
+                await link.withLock(\.self)?.close(saying: .closed(.stopped))
+            } else {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            return true
+        }
+        link.withLock { $0 = phone }
+        await phone.run()
+        #expect(channel.sentFrames == 1)
+    }
+
+    private static func sealedTransport() throws -> TransportSession {
+        let (phone, mac) = (NoisePrivateKey(), NoisePrivateKey())
+        let prologue = Data("vetro-v1".utf8)
+        var initiator = try HandshakeState(
+            pattern: .ik, role: .initiator, localStatic: phone, remoteStatic: mac.publicKey, prologue: prologue
+        )
+        var responder = try HandshakeState(pattern: .ik, role: .responder, localStatic: mac, prologue: prologue)
+        _ = try responder.readMessage(initiator.writeMessage())
+        _ = try initiator.readMessage(responder.writeMessage())
+        return try initiator.finalize()
+    }
+}
+
+private final class OneFrameChannel: HostSessionWireChannel {
+    private struct State {
+        var reads = 0
+        var sent = 0
+    }
+
+    private let state = Mutex(State())
+    private let closing = AsyncStream<Void>.makeStream()
+
+    var sentFrames: Int {
+        state.withLock(\.sent)
+    }
+
+    func sendHandshakeBytes(_: Data) async throws(NetworkAdapterError) {}
+
+    func readHandshakeConfirmation() async throws(NetworkAdapterError) -> Data {
+        throw .connectionClosed
+    }
+
+    func sendEncryptedFrame(
+        _: Data,
+        performAuthorizedSubmit _: (@Sendable (() -> Void) -> Bool)?
+    ) async throws(NetworkAdapterError) -> Bool {
+        state.withLock { $0.sent += 1 }
+        closing.continuation.finish()
+        return true
+    }
+
+    func sendSelectedEncryptedFrame(_: @escaping SelectedCiphertextSubmit) async throws(NetworkAdapterError) {}
+
+    func readEncryptedFrame() async throws(NetworkAdapterError) -> Data {
+        let isFirst = state.withLock { state in
+            state.reads += 1
+            return state.reads == 1
+        }
+        if isFirst {
+            return Data([1])
+        }
+        for await _ in closing.stream {}
+        throw .connectionClosed
+    }
+
+    func setDisconnectHandler(_: (@Sendable () -> Void)?) async {}
+
+    func close() async {
+        closing.continuation.finish()
     }
 }
