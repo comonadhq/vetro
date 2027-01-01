@@ -56,7 +56,7 @@ This document gives the windows on the first screen (`#240`). It also gives the 
 | WINDOW-1 | `first-screen-windows` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | WINDOW-2 | `open-window-exact`, `open-window-two-lists`, `open-function-after-connect` | `apps/ClientAppleTests/OpenWindowTests.swift` |
 | WINDOW-3 | `open-window-closed`, `open-window-blocked`, `open-window-no-picture`, `open-window-refused-picture`, `open-window-late-picture` | `apps/ClientAppleTests/OpenWindowTests.swift` |
-| WINDOW-4 | `open-window-locked`, `open-window-phone-unlock`, `open-window-lost-link` | `apps/ClientAppleTests/OpenWindowTests.swift` |
+| WINDOW-4 | `open-window-locked`, `open-window-phone-unlock`, `open-window-lost-link`, `open-window-second-drop` | `apps/ClientAppleTests/OpenWindowTests.swift` |
 | WINDOW-5 | `open-window-token`, `connect-tap-replaces`, `open-window-other-request`, `open-window-app-lock`, `open-window-lock-display`, `open-window-real-end`, `open-function-one-page` | `apps/ClientAppleTests/OpenWindowTests.swift` |
 | WINDOW-6 | `recent-windows-expire`, `recent-windows-other-mac`, `recent-windows-forget`, `recent-windows-other-wait` | `apps/ClientAppleTests/RecentWindowTests.swift` |
 | WINDOW-7 | `windows-icons-wire` | `Tests/CoreProtocolTests/WindowsProtocolTests.swift` |

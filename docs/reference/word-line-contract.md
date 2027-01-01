@@ -97,7 +97,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 | Criterion | Control | Test file |
 |---|---|---|
 | WORD-LINE-1 | `word-no-session`, `word-beside-session`, `word-own-session`, `word-one-line`, `word-copied-message`, `word-kind`, `word-old-mac`, `word-old-mac-tailscale`, `word-only-paired`, `word-local-way` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |
-| WORD-LINE-1 | `word-late-path` | `Tests/NetworkAdaptersTests/WordLineDialTests.swift` |
+| WORD-LINE-1 | `word-late-path`, `word-late-path-check` | `Tests/NetworkAdaptersTests/WordLineDialTests.swift` |
 | WORD-RULES-1 | `word-codec`, `word-closed`, `word-limits`, `word-laws`, `word-two-finals`, `word-stop-partial`, `word-left-words`, `word-mac`, `word-give-up`, `word-rest`, `word-mac-end`, `word-mac-open`, `word-phone`, `word-phone-end` | `Tests/CoreProtocolTests/WordLineTests.swift` |
 | WORD-RULES-1 | `word-foreign-frame` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |
 | WORD-END-1 | `word-closers`, `word-frame-check`, `word-revoke-send`, `word-revoke-taken`, `word-goodbye-race` | `Tests/NetworkAdaptersTests/WordLineCloserTests.swift` |
@@ -105,7 +105,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 | WORD-END-1 | `word-closed-queue`, `word-left-late` | `Tests/NetworkAdaptersTests/WordLineQueueTests.swift` |
 | WORD-END-1 | `word-tailscale` | `Tests/NetworkAdaptersTests/TailnetPeerRecheckTests.swift` |
 | WORD-END-1 | `lend-ends`, `lend-stop`, `lend-quiet`, `lend-waits` | `apps/ClientAppleTests/LentMicrophoneTests.swift` |
-| WORD-END-1 | `lend-tailscale-away`, `lend-plan-end`, `lend-plan-stop` | `apps/ClientAppleTests/LentMicrophoneLimitTests.swift` |
+| WORD-END-1 | `lend-tailscale-away`, `lend-plan-end`, `lend-plan-stop`, `lend-plan-lost` | `apps/ClientAppleTests/LentMicrophoneLimitTests.swift` |
 | WORD-END-1 | `phone-ends`, `phone-gone`, `phone-removed`, `phone-no-window`, `phone-sleep` | `apps/HostMacTests/PhoneEarTests.swift` |
 | WORD-EAR-1 | `ear-cut`, `ear-late-cut`, `ear-early-cut`, `ear-late-final`, `ear-same-words`, `ear-loud-room`, `ear-old-number`, `ear-finish`, `ear-pause`, `ear-language` | `apps/ClientAppleTests/EarSentencesTests.swift` |
 | WORD-EAR-1 | `phone-early-words`, `phone-next-sentence`, `phone-next-step` | `apps/HostMacTests/PhoneEarTests.swift` |

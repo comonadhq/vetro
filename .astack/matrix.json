@@ -3041,7 +3041,8 @@
         "host-setup-one-primary",
         "host-setup-other-code",
         "host-setup-no-listener",
-        "host-pair-network-back"
+        "host-pair-network-back",
+        "host-setup-home-ready"
       ]
     },
     {
@@ -4813,7 +4814,8 @@
       "controls": [
         "open-window-locked",
         "open-window-phone-unlock",
-        "open-window-lost-link"
+        "open-window-lost-link",
+        "open-window-second-drop"
       ]
     },
     {
@@ -5737,7 +5739,8 @@
         "host-alert-off",
         "host-alert-session",
         "host-alert-limits",
-        "host-alert-no-server"
+        "host-alert-no-server",
+        "host-alert-test-line"
       ]
     },
     {
@@ -7263,7 +7266,8 @@
         "host-keeper-jobs",
         "host-keeper-reopen",
         "host-keeper-screen",
-        "host-setup-later-restart"
+        "host-setup-later-restart",
+        "host-keeper-screen-answer"
       ]
     },
     {
@@ -7272,7 +7276,8 @@
         "host-app-copy",
         "host-app-own",
         "host-app-mover",
-        "host-app-foreign"
+        "host-app-foreign",
+        "host-app-damaged"
       ]
     },
     {
@@ -7318,7 +7323,8 @@
         "host-setup-skipped-check",
         "host-screen-due",
         "host-setup-look",
-        "screen-check-picture"
+        "screen-check-picture",
+        "host-setup-grant-back"
       ]
     },
     {
@@ -7341,7 +7347,9 @@
         "client-late-surface",
         "host-first-picture-paste",
         "host-first-picture-vetro-display",
-        "host-first-picture-unlock"
+        "host-first-picture-unlock",
+        "host-first-picture-failed",
+        "host-first-picture-file"
       ]
     },
     {
@@ -7360,7 +7368,8 @@
       "controls": [
         "host-pairing-link",
         "host-pair-reach",
-        "host-pairing-link-end"
+        "host-pairing-link-end",
+        "host-pairing-link-late"
       ]
     },
     {
@@ -7867,7 +7876,8 @@
         "word-only-paired",
         "word-local-way",
         "word-old-mac-tailscale",
-        "word-late-path"
+        "word-late-path",
+        "word-late-path-check"
       ]
     },
     {
@@ -7915,7 +7925,8 @@
         "word-left-late",
         "word-revoke-taken",
         "lend-plan-stop",
-        "phone-removed"
+        "phone-removed",
+        "lend-plan-lost"
       ]
     },
     {
