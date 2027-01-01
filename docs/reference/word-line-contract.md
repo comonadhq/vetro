@@ -63,7 +63,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 - `WordLineAdmission` decides who may talk. A control Session, a lock, a password field, View-Only, a connected tool that waits and open work of the person refuse the phone.
 - With Ask off, the bar names the phone and asks one time. **Turn On and Talk** needs a hand. It uses the phone and does not open the microphone of the Mac.
 - The bar opens with no keyboard focus. So the next key still goes to the app in front.
-- The bar says “Listening through” with the name of the phone from the list of paired devices.
+- The bar says “Listening through” with the name of the phone from the list of paired devices. The microphone button is red while the phone has an open microphone, also while the person types or no window is in front.
 - Each step waits for a hand on the Mac, also with **Destructive steps only**. The lock holds for the full request, also after the phone went away. Words that the phone said stay its words when it leaves before Vetro reads them. They also stay locked when the person puts them back into the field with Change, Edit Request or Edit Steps. The lock holds while one word of the phone is in the field, also after cut and paste (`PhoneDraft`). Words that the person typed beside them stay free, also after a second Change. A spoken correction on the Mac keeps the lock on the later steps. Words of a phone that are no request change nothing.
 - Words of a phone never start, save or discard a recording of a skill. After Change, the card names ⌃⌥W, and that key needs a hand on the Mac.
 - Vetro knows the words of a phone before they come into the field. So Return waits for a hand also while Vetro still reads them. Vetro knows each word for 5 minutes after its last use (`PhoneMemory`). A request that mixes them with other words is also a use. It keeps a mark of the word and not the word, so the mark stays when Vetro forgets a conversation. Vetro compares each typed or pasted request with these marks, also in **New Request…** and after **Clear**. A request that shares no word with them is a request of the hand. The same words into the microphone of the Mac are a new request of the person at the Mac.
@@ -115,6 +115,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 | WORD-HAND-1 | `phone-hand-late` | `apps/HostMacTests/PhoneEarTests.swift` |
 | WORD-MAC-1 | `phone-keeps-ask`, `phone-consent`, `phone-open-work`, `phone-keeps-undo`, `phone-bar`, `phone-english`, `phone-language`, `phone-admission` | `apps/HostMacTests/PhoneEarTests.swift` |
 | WORD-MAC-1 | `phone-hand-stop`, `phone-hand-owner` | `apps/HostMacTests/PhoneHandTests.swift` |
+| WORD-MAC-1 | `phone-mic-red` | `apps/HostMacTests/PhoneEarStateTests.swift` |
 | WORD-PART-1 | `parts-in-debug`, `parts-left-out`, `lend-languages` | `apps/ClientAppleTests/BuildPartTests.swift` |
 | WORD-PART-1 | `client-release-archive` | `scripts/verify-client-release-archive.sh` |
 

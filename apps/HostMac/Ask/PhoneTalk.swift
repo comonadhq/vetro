@@ -79,6 +79,7 @@ extension DesktopAsk {
 
     func phoneLeft(_ name: String, isFinishing: Bool, next words: String = "", on mac: HostSessionController) {
         guard talk.phone != nil else { return }
+        talk.hasPhoneMicrophone = false
         if !words.isEmpty { takeNext(words, on: mac) }
         if isFinishing {
             talk.closingSince = .now

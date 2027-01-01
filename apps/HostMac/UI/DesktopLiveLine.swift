@@ -23,9 +23,9 @@ struct DesktopLiveLine: View {
 extension DesktopAsk {
     var microphone: DesktopMicState {
         let ears = [draft, commands, talk.ear]
+        if talk.isOn, talk.hasPhoneMicrophone { return .open }
         if talk.closingSince != nil { return .waiting }
         if ears.contains(where: { $0.phase == .listening }) { return .open }
-        if talk.isOn, talk.phone != nil, talk.hasListened, !holdsEar, stage.hasOpenMicrophone { return .open }
         return isListening ? .waiting : .off
     }
 

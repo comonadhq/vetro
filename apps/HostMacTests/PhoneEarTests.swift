@@ -8,7 +8,7 @@ import Testing
 @testable import AccessibilityReader
 @testable import VetroHost
 
-private final class PhoneOnTheLine: Sendable {
+final class PhoneOnTheLine: Sendable {
     private struct State {
         var heard: [MacEar] = []
         var isClosed = false
@@ -80,7 +80,7 @@ private final class PhoneOnTheLine: Sendable {
 }
 
 @MainActor
-private struct LentMac {
+struct LentMac {
     let mac: HostSessionController
     let phone = PhoneOnTheLine()
     let lending: Task<Void, Never>
@@ -102,7 +102,7 @@ private struct LentMac {
 }
 
 extension DesktopAskTests {
-    private func lend(_ mac: HostSessionController, talks: Bool = true) async throws -> LentMac {
+    func lend(_ mac: HostSessionController, talks: Bool = true) async throws -> LentMac {
         let lent = LentMac(mac)
         try await waitUntil { !lent.phone.heard.isEmpty }
         if talks {

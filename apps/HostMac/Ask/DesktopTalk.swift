@@ -122,6 +122,7 @@ final class DesktopTalk {
     var isSpeakerVerified = false
     var isTrusted = false
     private(set) var phone: String?
+    var hasPhoneMicrophone = false
     @ObservationIgnored private var tellPhone: (@MainActor (MacEar.End) -> Void)?
     var isHeardByPhone = false
     var isPhoneRequest = false
@@ -170,7 +171,7 @@ final class DesktopTalk {
     func dropWish() { wish = UUID() }
 
     func hearPhone(_ name: String, telling end: @escaping @MainActor (MacEar.End) -> Void = { _ in }) {
-        (phone, tellPhone, isHeardByPhone) = (name, end, true)
+        (phone, tellPhone, isHeardByPhone, hasPhoneMicrophone) = (name, end, true, true)
     }
 
     func noteSpeech(isTrusted: Bool, isByPhone: Bool) {
@@ -180,7 +181,7 @@ final class DesktopTalk {
 
     func leavePhone(telling end: MacEar.End = .stopped) {
         let tell = tellPhone
-        (phone, tellPhone) = (nil, nil)
+        (phone, tellPhone, hasPhoneMicrophone) = (nil, nil, false)
         tell?(end)
     }
 

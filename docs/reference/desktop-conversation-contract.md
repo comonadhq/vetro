@@ -50,7 +50,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 - One card shows one step one time: what Vetro understood in large text, your words in small text, **Do It** and **Change**. Later steps stand below with “Then”. At most one finished step stands above.
 - The place of an app shows only when it is outside the folders for applications, because then it can help to see a false app.
 - The microphone button is always at the same place, beside the menu of the bar. It is grey when it is off, blue while it starts and red while the microphone is open. Red has no other meaning.
-- After each sentence, Vetro closes the microphone of the Mac and reads the words. The button is blue until the microphone is open again. A phone keeps its microphone open between two sentences, so the button then stays red.
+- After each sentence, Vetro closes the microphone of the Mac and reads the words. The button is blue until the microphone is open again. A phone keeps its microphone open between two sentences and while you type, so the button then stays red until the phone closes it.
 - The button turns only the microphone on and off. It never touches the card that waits. A click right after a sentence still takes that sentence. When the speech engine gives no answer, the microphone goes off 3 seconds after the click.
 - The bar shows the live words and the level of the microphone. A right-click on the button opens the microphones.
 - The card shows what one Escape and two do now. In the bar, one stops everything. In a different app, one pauses the step and two stop everything. For added text and for a step of a connected tool, one ends the step.

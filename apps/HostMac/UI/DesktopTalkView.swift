@@ -18,13 +18,6 @@ extension DesktopTalk.Stage {
         case .speaking: "Speaking"
         }
     }
-
-    var hasOpenMicrophone: Bool {
-        switch self {
-        case .off, .starting, .asking, .held: false
-        case .listening, .hearing, .thinking, .review, .acting, .speaking: true
-        }
-    }
 }
 
 struct DesktopTalkView: View {
