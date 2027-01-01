@@ -1,21 +1,30 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
+import Synchronization
 
 /// One open Word Line, as an app sees it. `next` gives nil when the other side is gone.
 public struct WordLine<Outgoing: WordLineMessage, Incoming: WordLineMessage>: Sendable {
     private let nextMessage: @Sendable () async -> Incoming?
     private let sendMessage: @Sendable (Outgoing) async -> Void
     private let closeLine: @Sendable (Outgoing?) async -> Void
+    private let checkAuthorization: @Sendable () -> Bool
 
     public init(
         next: @escaping @Sendable () async -> Incoming?,
         send: @escaping @Sendable (Outgoing) async -> Void,
-        close: @escaping @Sendable (Outgoing?) async -> Void
+        close: @escaping @Sendable (Outgoing?) async -> Void,
+        isAuthorized: @escaping @Sendable () -> Bool = { true }
     ) {
         nextMessage = next
         sendMessage = send
         closeLine = close
+        checkAuthorization = isAuthorized
+    }
+
+    /// False after a closer of this side. Then a message that `next` already gave also counts no more.
+    public var isAuthorized: Bool {
+        checkAuthorization()
     }
 
     public func next() async -> Incoming? {
@@ -63,6 +72,7 @@ actor WordLineLink<Outgoing: WordLineMessage, Incoming: WordLineMessage> {
     private var readers: [UUID: CheckedContinuation<Void, Never>] = [:]
     private var writer: CheckedContinuation<Void, Never>?
     private var silence: Task<Void, Never>?
+    private let isAborted = Mutex(false)
 
     init(
         channel: any HostSessionWireChannel,
@@ -80,7 +90,8 @@ actor WordLineLink<Outgoing: WordLineMessage, Incoming: WordLineMessage> {
         WordLine(
             next: { await self.next() },
             send: { await self.send($0) },
-            close: { await self.close(saying: $0) }
+            close: { await self.close(saying: $0) },
+            isAuthorized: { self.isAborted.withLock { !$0 } }
         )
     }
 
@@ -139,6 +150,7 @@ actor WordLineLink<Outgoing: WordLineMessage, Incoming: WordLineMessage> {
     }
 
     func abort() async {
+        isAborted.withLock { $0 = true }
         inbox = WordLineBox()
         await end()
     }

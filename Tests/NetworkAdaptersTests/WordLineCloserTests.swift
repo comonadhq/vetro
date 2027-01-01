@@ -64,6 +64,24 @@ struct WordLineCloserTests {
         await mac.server.stop()
     }
 
+    @Test("A word that Ask took just before the revoke counts no more [control:word-revoke-taken]")
+    func revokeReachesATakenWord() async throws {
+        let mac = try await LineMac.start()
+        let counts = AsyncStream<Bool>.makeStream()
+        await mac.arbiter.setWordLineHandler { [arbiter = mac.arbiter, key = mac.phoneKey.publicKey] open in
+            let word = await open.line.next()
+            counts.continuation.yield(word == .hears(LineMac.words) && open.line.isAuthorized)
+            try? await arbiter.revokePeer(publicKey: key)
+            counts.continuation.yield(open.line.isAuthorized)
+            counts.continuation.finish()
+        }
+        let phone = try await mac.openLine()
+        await phone.send(.hears(LineMac.words))
+        #expect(await counts.stream.reduce(into: []) { $0.append($1) } == [true, false])
+        #expect(await phone.next() == nil)
+        await mac.server.stop()
+    }
+
     @Test("Each frame checks the phone again [control:word-frame-check]")
     func eachFrameChecksThePhone() async throws {
         let mac = try await LineMac.start()

@@ -12,6 +12,7 @@ private final class PhoneOnTheLine: Sendable {
     private struct State {
         var heard: [MacEar] = []
         var isClosed = false
+        var isRemoved = false
     }
 
     private let state = Mutex(State())
@@ -50,6 +51,10 @@ private final class PhoneOnTheLine: Sendable {
         input.finish()
     }
 
+    func remove() {
+        state.withLock { $0.isRemoved = true }
+    }
+
     func line(of key: NoisePublicKey = NoisePrivateKey().publicKey) -> HostWordLine {
         HostWordLine(peerPublicKey: key, line: WordLine(
             next: { [words] in
@@ -68,7 +73,8 @@ private final class PhoneOnTheLine: Sendable {
                     if let last { state.heard.append(last) }
                 }
                 input.finish()
-            }
+            },
+            isAuthorized: { [self] in state.withLock { !$0.isRemoved } }
         ))
     }
 }
@@ -280,6 +286,22 @@ extension DesktopAskTests {
             #expect(lent.desktop.talk.notice?.text == "Your iPhone stopped listening.")
             #expect(lent.desktop.phase == .idle)
         }
+        #expect(windows.pressed.isEmpty)
+        await lent.stop()
+    }
+
+    @Test("Words that the Mac took just before it removed the phone do nothing [control:phone-removed]")
+    func removedPhoneSaysNothing() async throws {
+        let mac = try makeFreeMac()
+        windows.show([.window("Letter", [.button("Preview").placed(x: 100, y: 100)])])
+        let lent = try await lend(mac)
+        lent.phone.remove()
+        try lent.phone.say("Click Preview")
+        lent.phone.send(.closed(.stopped))
+        await lent.lending.value
+        #expect(!lent.desktop.talk.isOn && lent.desktop.talk.phone == nil)
+        #expect(lent.desktop.phase == .idle && lent.desktop.words.isEmpty)
+        #expect(lent.desktop.talk.notice?.text == "Your iPhone stopped listening.")
         #expect(windows.pressed.isEmpty)
         await lent.stop()
     }

@@ -70,7 +70,7 @@ final class PhoneEar {
         let watching = Task { [weak mac] in
             while await (try? Task.sleep(for: Self.watchPause)) != nil, let mac { watch(mac) }
         }
-        while phase != .ended, let message = await line.next() { hear(message, on: mac) }
+        while phase != .ended, let message = await line.next(), line.isAuthorized { hear(message, on: mac) }
         watching.cancel()
         if phase != .ended { leave(on: mac) }
         await telling.value
