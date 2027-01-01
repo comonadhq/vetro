@@ -299,6 +299,7 @@ The report checks the first choice of control. A correct result includes a refus
 | ASK-8 | `host-ask-off` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-8 | `host-ask-readiness`, `host-ask-readiness-newest`, `host-ask-readiness-older` | `apps/HostMacTests/HostAskReadinessTests.swift` |
 | ASK-8 | `client-ask-off`, `client-ask-off-next-mac` | `apps/ClientAppleTests/AskReadinessTests.swift` |
+| ASK-8 | `client-ask-off-check`, `client-ask-off-plan` | `apps/ClientAppleTests/AskReadinessTests.swift` |
 | ASK-8 | `client-ask-off-row` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | ASK-9 | `host-ask-step` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-10 | `ask-wire`, `ask-limits`, `ask-direction` | `Tests/CoreProtocolTests/AskProtocolTests.swift` |

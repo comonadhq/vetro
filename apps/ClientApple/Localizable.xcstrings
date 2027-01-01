@@ -70935,61 +70935,61 @@
         }
       }
     },
-    "Turn it on in Vetro on the Mac, under Ask." : {
+    "Turn on Ask in Vetro on the Mac." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schalte es in Vetro auf dem Mac unter „Ask“ ein."
+            "value" : "Schalte „Ask“ in Vetro auf dem Mac ein."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turn it on in Vetro on the Mac, under Ask."
+            "value" : "Turn on Ask in Vetro on the Mac."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Actívalo en Vetro en el Mac, en «Ask»."
+            "value" : "Activa «Ask» en Vetro en el Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activez-la dans Vetro sur le Mac, sous « Ask »."
+            "value" : "Activez « Ask » dans Vetro sur le Mac."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Attivala in Vetro sul Mac, in “Ask”."
+            "value" : "Attiva “Ask” in Vetro sul Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MacのVetroの「Ask」でオンにしてください。"
+            "value" : "MacのVetroで「Ask」をオンにしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac의 Vetro에서 ‘Ask’ 항목을 열고 켜세요."
+            "value" : "Mac의 Vetro에서 “Ask”를 켜세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ative no Vetro do Mac, em “Ask”."
+            "value" : "Ative “Ask” no Vetro do Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在 Mac 上的 Vetro 中打开“Ask”并开启。"
+            "value" : "请在 Mac 上的 Vetro 中开启“Ask”。"
           }
         }
       }

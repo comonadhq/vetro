@@ -89,7 +89,7 @@ extension WorkspaceStore {
         case let .leaveField(message):
             handleIncomingLeaveField(message)
         case let .askReadiness(isOn):
-            screenState.isAskOnMac = isOn
+            applyAskReadiness(isOn)
         default:
             applyAskControl(message)
         }

@@ -5439,7 +5439,9 @@
         "host-ask-readiness-older",
         "client-ask-off",
         "client-ask-off-next-mac",
-        "client-ask-off-row"
+        "client-ask-off-row",
+        "client-ask-off-check",
+        "client-ask-off-plan"
       ]
     },
     {
