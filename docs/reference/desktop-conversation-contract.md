@@ -55,6 +55,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 - The card shows what one Escape and two do now. In the bar, one stops everything. In a different app, one pauses the step and two stop everything. For added text and for a step of a connected tool, one ends the step.
 - While Vetro listens, the menu bar panel has the row **Vetro is listening** with **Stop**. Stop ends the microphone, the voice of Vetro and the open work. Before the microphone is open, the row is blue and says **Vetro is about to listen**.
 - While a connected tool waits, an open microphone hears one more sentence, for example “stop”. Then it closes and the button is blue. The bar says “Answer the connected tool first”.
+- A start of the microphone belongs to one talk and one microphone. When that talk stops before the microphone is open, the start opens nothing, also in the next talk of a phone.
 - After a finished step, one click on the button starts the next dictation. Some cards take no spoken word: added text, moved files and a window that waits to go back. Such a card stays and says: “Finish this step, then talk.”
 - “Click this” keeps its place and its checks also when you click the microphone button at once.
 
@@ -285,7 +286,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-14 | `desktop-return-twice`, `desktop-return-held`, `desktop-return-place`, `desktop-return-rest`, `desktop-return-card` | `apps/HostMacTests/DesktopReturnTests.swift` |
 | TALK-15 | `desktop-undo-button`, `desktop-undo-row`, `desktop-undo-hand`, `desktop-undo-tool`, `desktop-undo-show`, `desktop-undo-point`, `desktop-undo-mode`, `desktop-undo-refused`, `desktop-undo-waits` | `apps/HostMacTests/DesktopUndoButtonTests.swift` |
 | TALK-16 | `desktop-turn-on`, `desktop-setup-guide` | `apps/HostMacTests/DesktopAskGalleryTests.swift` |
-| TALK-17 | `desktop-mic-menu`, `desktop-mic-card`, `desktop-mic-finish`, `desktop-escape-hint`, `desktop-mic-again`, `desktop-mic-tool`, `desktop-mic-point`, `desktop-mic-voice`, `desktop-mic-red`, `desktop-mic-waits`, `desktop-escape-tool` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
+| TALK-17 | `desktop-mic-menu`, `desktop-mic-card`, `desktop-mic-finish`, `desktop-escape-hint`, `desktop-mic-again`, `desktop-mic-tool`, `desktop-mic-point`, `desktop-mic-voice`, `desktop-mic-red`, `desktop-mic-waits`, `desktop-mic-stale`, `desktop-escape-tool` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
 | TALK-18 | `desktop-voice-states`, `desktop-voice-choices` | `apps/HostMacTests/DesktopVoiceGalleryTests.swift` |
 | TALK-19 | `voice-examples-english`, `voice-examples-limit`, `voice-examples-work`, `voice-examples-none` | `apps/HostMacTests/SpokenExamplesTests.swift` |
 | TALK-20 | `ask-one-promise`, `ask-promise-shown` | `apps/HostMacTests/AskPaneTests.swift` |

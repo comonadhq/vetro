@@ -4,6 +4,7 @@ import Commander
 import CoreProtocol
 import Foundation
 import SwiftUI
+import Synchronization
 import Testing
 @testable import AccessibilityReader
 @testable import VetroHost
@@ -377,6 +378,41 @@ extension DesktopOpenMicrophoneTests {
         await desktop.pressMicrophone(on: mac)
         try await suite.waitUntil { !desktop.talk.isOn && desktop.phase != .idle && desktop.phase != .looking }
         #expect(desktop.phase == .ended(.changed) && suite.windows.pressed.isEmpty)
+    }
+
+    @Test("A stopped start opens no Mac microphone in the talk of a phone [control:desktop-mic-stale]")
+    func stoppedStart() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let (macEar, phoneEar) = (FakeDictationBackend(), FakeDictationBackend())
+        let options = mac.ask.services.preferences
+        (options.hearNames, options.speech.openInput) = (true, { _ in macEar })
+        let desktop = mac.ask.services.desktop
+        let scan = Mutex((hasStarted: false, isHeld: true))
+        defer {
+            scan.withLock { $0.isHeld = false }
+            suite.windows.state.withLock { $0.beforeScreenPart = nil }
+            desktop.endTalk()
+            desktop.reset()
+        }
+        suite.windows.state.withLock { state in
+            state.beforeScreenPart = {
+                scan.withLock { $0.hasStarted = true }
+                while scan.withLock(\.isHeld) { Thread.sleep(forTimeInterval: 0.002) }
+            }
+        }
+        desktop.beginTalk(on: mac)
+        try await suite.waitUntil { scan.withLock(\.hasStarted) }
+        desktop.endTalk()
+        desktop.words = "a request by hand"
+        desktop.talk.hearPhone("Sam’s iPhone")
+        desktop.beginTalk(on: mac) { _ in phoneEar }
+        scan.withLock { $0.isHeld = false }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(macEar.totalStarts == 0 && !desktop.talk.ear.isRecording)
+        desktop.words = ""
+        try await suite.waitUntil { desktop.talk.ear.phase == .listening }
+        #expect(macEar.totalStarts == 0 && phoneEar.openedMicrophoneCount == 1)
     }
 
     @Test("Watch and Learn shows nothing red, because it opens no microphone [control:desktop-mic-red]")

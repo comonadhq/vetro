@@ -31,16 +31,17 @@ extension DesktopAsk {
         }
         if case .blocked = talk.notice { talk.notice = nil }
         let options = mac.ask.services.preferences
-        let names = options.hearNames && talk.phone == nil ? await controlNames(in: front, on: mac) : []
-        guard talk.isOn, !talk.ear.isRecording, availableTarget(on: mac) == front else { return }
-        let byPhone = talk.phone != nil
-        let audio = talk.phone.map(MacAudioInput.init(phone:))
+        let phone = talk.phone
+        let names = options.hearNames && phone == nil ? await controlNames(in: front, on: mac) : []
+        guard !Task.isCancelled, talk.isOn, talk.phone == phone, !talk.ear.isRecording,
+              availableTarget(on: mac) == front else { return }
+        let audio = phone.map(MacAudioInput.init(phone:))
             ?? makeTalkAudioInput(front: front, names: names, on: mac)
         audioInput = audio
         talk.ear.text = ""
         talk.heard = ""
         talk.suppressedEchoReply = nil
-        talk.asksForMicrophone = talk.phone == nil && options.microphones.access() == .notAsked
+        talk.asksForMicrophone = phone == nil && options.microphones.access() == .notAsked
         talk.earFront = front
         talk.ear.start(
             with: input?(audio) ?? options.speech.backend(audio),
@@ -63,7 +64,7 @@ extension DesktopAsk {
                         on: mac,
                         speakerVerified: speakerVerified,
                         capturedNearSpeech: capturedNearSpeech,
-                        byPhone: byPhone
+                        byPhone: phone != nil
                     )
                 }
             },
