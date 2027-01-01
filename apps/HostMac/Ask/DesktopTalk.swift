@@ -132,6 +132,9 @@ final class DesktopTalk {
     var isFromVoice = false
     var isSpeakerVerified = false
     var isTrusted = false
+    private(set) var phone: String?
+    @ObservationIgnored private var tellPhone: (@MainActor (MacEar.End) -> Void)?
+    var isHeardByPhone = false
     var isUndoing = false
     var pendingUndoCommit = false
     var halts = 0
@@ -172,6 +175,16 @@ final class DesktopTalk {
     }
 
     func dropWish() { wish = UUID() }
+
+    func hearPhone(_ name: String, telling end: @escaping @MainActor (MacEar.End) -> Void = { _ in }) {
+        (phone, tellPhone, isHeardByPhone) = (name, end, true)
+    }
+
+    func leavePhone(telling end: MacEar.End = .stopped) {
+        let tell = tellPhone
+        (phone, tellPhone) = (nil, nil)
+        tell?(end)
+    }
 
     func clearGrounding() {
         groundingTask?.cancel()

@@ -366,6 +366,9 @@ extension ClientBiometricUnlockTests {
     func purposeTextNamesBothUses() throws {
         let text = try #require(Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") as? String)
         #expect(text.contains("type it on your Mac") && text.contains("ask your Mac for a step"), "\(text)")
+        let settings = try String(contentsOf: repositoryFile("Config/Base.xcconfig"), encoding: .utf8)
+        let parts = try #require(settings.firstMatch(of: /(?m)^VETRO_PARTS =(.*)$/)).1
+        #expect(text.contains("Use as Microphone") == parts.contains("VETRO_WORD_LINE"), "\(text)")
     }
 }
 

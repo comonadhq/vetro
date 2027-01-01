@@ -32,6 +32,8 @@ struct HandshakeWriteDeadlineTests {
         StalledWrite("rejection", .powerAction, isPaired: false, stalledSend: 2),
         StalledWrite("status message 2", .status, stalledSend: 1),
         StalledWrite("status ready", .status, stalledSend: 2),
+        StalledWrite("word line message 2", .wordLine, stalledSend: 1),
+        StalledWrite("word line ready", .wordLine, stalledSend: 2),
         StalledWrite("reconnect message 2", .reconnect, stalledSend: 1),
         StalledWrite("reconnect ready", .reconnect, stalledSend: 2),
         StalledWrite("probe message 2", .probe, stalledSend: 1),
@@ -53,6 +55,7 @@ struct HandshakeWriteDeadlineTests {
             handshakeTimeoutSeconds: 0.5,
             controlHeartbeatPolicy: .disabled
         )
+        await arbiter.setWordLineHandler { _ in }
         let route = await registerSyntheticRoute(on: arbiter)
         let channel = try StalledHandshakeChannel(
             clientKey: clientKey,
@@ -120,6 +123,7 @@ struct HandshakeWriteDeadlineTests {
         switch mode {
         case .powerAction: HandshakeConfirmation.powerActionClientTag
         case .status: HandshakeConfirmation.statusClientTag
+        case .wordLine: HandshakeConfirmation.wordLineClientTag
         case .pairing, .reconnect, .probe: HandshakeConfirmation.clientTag
         }
     }
@@ -136,6 +140,8 @@ struct HandshakeWriteDeadlineTests {
             .powerAction(noiseMessage1: noiseMessage1)
         case .status:
             .status(noiseMessage1: noiseMessage1)
+        case .wordLine:
+            .wordLine(noiseMessage1: noiseMessage1)
         }
     }
 }

@@ -77,7 +77,8 @@ struct DesktopPhoneMicrophoneSteps: View {
         KitSectionHeader(title: "Use Your iPhone as the Microphone")
         KitCard {
             Text(
-                "Lock your iPhone, lay it on its side near this Mac, and choose it above. macOS connects it by itself."
+                "Lock your iPhone, stand it on its side near this Mac with its cameras toward you, and choose it "
+                    + "above. macOS connects it by itself."
             )
             .fixedSize(horizontal: false, vertical: true)
             .kitRowInset()

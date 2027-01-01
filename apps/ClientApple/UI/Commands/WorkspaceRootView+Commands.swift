@@ -119,6 +119,12 @@ private extension WorkspaceStore {
             pairingEntry = PairingEntry()
             return
         }
+        #if VETRO_WORD_LINE
+            if hit.function == .useAsMicrophone {
+                openPage = .macDetailsPage(mac, .microphone)
+                return
+            }
+        #endif
         openMac(mac)
     }
 }

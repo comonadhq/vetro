@@ -17,12 +17,12 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
     private weak var preferences: DesktopPreferences?
     private weak var desktop: DesktopAsk?
 
-    func show(_ mac: HostSessionController) {
+    func show(_ mac: HostSessionController, takesKeys: Bool = true) {
         let talk = mac.ask.services.desktop.talk
         if !talk.isOn, talk.notice?.isAboutVoice == true { talk.notice = nil }
         mac.ask.services.assistant.prepare()
         if let panel {
-            expand()
+            if takesKeys { expand() } else { bar.expand() }
             panel.orderFrontRegardless()
             return
         }
@@ -61,7 +61,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         let view = NSHostingView(rootView: DesktopAskPanel(mac: mac, desktop: mac.ask.services.desktop))
         view.sizingOptions = []
         shown.contentView = view
-        if shouldAutoFocus {
+        if takesKeys, shouldAutoFocus {
             shown.makeKeyAndOrderFront(nil)
         } else {
             shown.orderFrontRegardless()

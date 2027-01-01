@@ -207,6 +207,11 @@ final class MacAudioInput: Sendable {
         self.captureAudio = captureAudio
     }
 
+    init(phone name: String) {
+        (self.name, isPhone, uid, echo, captureAudio) = (name, true, "", false, false)
+        (hints, names) = ([], [])
+    }
+
     func snapshotSpeechSamples() -> (samples: [Float], sampleRate: Double) {
         signal.withLock { ($0.recentSamples, $0.sampleRate) }
     }

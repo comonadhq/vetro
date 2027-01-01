@@ -143,6 +143,14 @@
         case settingsAbout = "settings-about"
         case settingsNotices = "settings-notices"
         case macDetails = "mac-details"
+        #if VETRO_WORD_LINE
+            case lendMicrophone = "lend-microphone"
+            case lendMicrophoneWords = "lend-microphone-words"
+            case lendMicrophoneAskOff = "lend-microphone-ask-off"
+            case lendMicrophoneHand = "lend-microphone-hand"
+            case lendMicrophoneLocked = "lend-microphone-locked"
+            case lendMicrophoneRefused = "lend-microphone-refused"
+        #endif
         case tailscalePage = "tailscale-page"
         case tailnetJoinCard = "tailnet-join-card"
         case upgrade
@@ -390,6 +398,14 @@
             case .settingsAbout: SettingsFixture.about
             case .settingsNotices: SettingsFixture.notices
             case .macDetails: MacDetailsFixture()
+            #if VETRO_WORD_LINE
+                case .lendMicrophone: LendMicrophoneFixture(step: .hint)
+                case .lendMicrophoneWords: LendMicrophoneFixture(step: .words)
+                case .lendMicrophoneAskOff: LendMicrophoneFixture(step: .askIsOff)
+                case .lendMicrophoneHand: LendMicrophoneFixture(step: .needsAHand)
+                case .lendMicrophoneLocked: LendMicrophoneFixture(step: .locked)
+                case .lendMicrophoneRefused: LendMicrophoneFixture(step: .refused)
+            #endif
             case .tailscalePage: TailnetFixture.page
             case .tailnetJoinCard: TailnetFixture.joinCard
             case .upgrade: TailnetFixture.upgrade(.freeDays)

@@ -40,9 +40,12 @@ settings:
   configs:
     Debug:
       CODE_SIGN_IDENTITY: "-"
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG"
+      VETRO_PARTS: "VETRO_WORD_LINE VETRO_CALL_MICROPHONE"
     SelfHostedDebug:
       CODE_SIGN_IDENTITY: "-"
       SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG"
+      VETRO_PARTS: "VETRO_WORD_LINE VETRO_CALL_MICROPHONE"
 
 targets:
   CryptoNoise:

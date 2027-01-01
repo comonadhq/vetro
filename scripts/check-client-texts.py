@@ -14,6 +14,8 @@ SHARED = APP.parent / "Shared"
 APP_CATALOG = "Localizable.xcstrings"
 WIDGET_CATALOG = "Widgets/Localizable.xcstrings"
 PHRASE_CATALOG = "AppShortcuts.xcstrings"
+WORD_LINE_CATALOG = "Microphone/WordLine.xcstrings"
+WORD_LINE_TEXTS = "MicrophoneTexts.swift"
 SKIPPED_FOLDERS = {"ScreenFixtures": "The sample screens are only in a Debug build."}
 EXCEPTIONS = {"V": "Voice Control: the short name of the controls is the same letter in each language."}
 
@@ -375,6 +377,8 @@ def has_key(text: str, keys: set[str]) -> bool:
 def catalogs_of(path: Path, is_phrase: bool) -> list[str]:
     if is_phrase:
         return [PHRASE_CATALOG]
+    if path.name == WORD_LINE_TEXTS:
+        return [WORD_LINE_CATALOG]
     folders = {"Widgets": [WIDGET_CATALOG], "WidgetShared": [APP_CATALOG, WIDGET_CATALOG]}
     return folders.get(path.parts[0], [APP_CATALOG])
 
@@ -436,7 +440,7 @@ def main() -> int:
     sources |= {
         Path("Shared") / path.relative_to(SHARED): path.read_text(encoding="utf-8") for path in SHARED.rglob("*.swift")
     }
-    catalogs = {name: catalog_keys(name) for name in (APP_CATALOG, WIDGET_CATALOG, PHRASE_CATALOG)}
+    catalogs = {name: catalog_keys(name) for name in (APP_CATALOG, WIDGET_CATALOG, PHRASE_CATALOG, WORD_LINE_CATALOG)}
     found, literals = read_code(sources)
     problems = blind_spots(catalogs, found, literals) + missing_keys(found, catalogs)
     print("\n".join(problems) or f"Each of the {len(found)} texts in {len(sources)} files has its key.")

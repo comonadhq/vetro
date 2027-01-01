@@ -7,7 +7,9 @@ This document gives the rules for the voice from the phone to the Mac apps (`#24
 - The question, the voice in the Session, the indicators and the ends are in the code and in the tests.
 - No product code has a real device on the Mac or a real capture on the phone. So neither side offers the feature, and no person sees a part of it.
 - Version 1.0 ships in this state. No function and no search result offers the phone microphone, as ADR 0029 D1 decides.
-- In the first update after version 1.0, the Mac gets its device behind `VirtualMicrophoneFeeding` and `MicrophoneDemandObserving`. The phone gets its capture behind `VoiceCapturing`.
+- A release has no part of the code in the Client. The build condition `VETRO_CALL_MICROPHONE` is off there, and `scripts/verify-client-release-archive.sh` checks it.
+- This contract is only about other Mac apps. Ask gets words and no sound (`word-line-contract.md`).
+- After a test on a real Mac, the Mac gets its device behind `VirtualMicrophoneFeeding` and `MicrophoneDemandObserving`. The phone gets its capture behind `VoiceCapturing`.
 
 ## Question
 

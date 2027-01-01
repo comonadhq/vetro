@@ -1,6 +1,7 @@
 enum ScreenHold: Hashable {
     case pairing
     case session
+    case microphone
 }
 
 extension WorkspaceStore {

@@ -1,6 +1,7 @@
 # Voice on the Phone Contract
 
 This document gives the rules for the microphone on the iPhone and iPad. Two functions use it: dictation into the Mac and the Ask page. The page for the ChatGPT app uses it too.
+A third function lends the microphone to Ask on the Mac (`word-line-contract.md`).
 `b20-s4-dictation-languages-contract.md` holds the languages. `ask-contract.md` holds what Ask does with a request.
 
 ## Question of iOS

@@ -347,7 +347,7 @@ private func launchDeferredReconnectCandidate(
     handshake: (msg1: Data, channel: StubArbiterWireChannel),
     gate: HardeningPauseGate,
     onRollback: @escaping @Sendable () -> Void
-) -> Task<AuthenticatedPeerSession?, any Error> {
+) -> Task<AuthenticatedPeer, any Error> {
     Task {
         let routeContext = PeerRouteContext(
             listenerID: listenerID,

@@ -5,6 +5,7 @@ import Foundation
 public enum HandshakeClientMessage: Equatable, Sendable {
     public static let maxPowerActionNoiseMessage1Bytes = 256
     public static let maxStatusNoiseMessage1Bytes = maxPowerActionNoiseMessage1Bytes
+    public static let maxWordLineNoiseMessage1Bytes = maxPowerActionNoiseMessage1Bytes
     public static let maxEncodedBytes = 1
         + PairingTicket.ticketIDByteCount
         + 2
@@ -15,6 +16,7 @@ public enum HandshakeClientMessage: Equatable, Sendable {
     case probe(noiseMessage1: Data)
     case powerAction(noiseMessage1: Data)
     case status(noiseMessage1: Data)
+    case wordLine(noiseMessage1: Data)
 
     public func encode() throws(NetworkAdapterError) -> Data {
         switch self {
@@ -43,6 +45,12 @@ public enum HandshakeClientMessage: Equatable, Sendable {
             )
         case let .status(message1):
             return try encodeModeWithMessage(.status, message1: message1, maxBytes: Self.maxStatusNoiseMessage1Bytes)
+        case let .wordLine(message1):
+            return try encodeModeWithMessage(
+                .wordLine,
+                message1: message1,
+                maxBytes: Self.maxWordLineNoiseMessage1Bytes
+            )
         }
     }
 
@@ -82,6 +90,13 @@ public enum HandshakeClientMessage: Equatable, Sendable {
                 maxBytes: Self.maxStatusNoiseMessage1Bytes
             )
             return .status(noiseMessage1: message1)
+        case .wordLine:
+            let message1 = try decodeTrailingLengthPrefixedMessage(
+                in: data,
+                from: cursor,
+                maxBytes: Self.maxWordLineNoiseMessage1Bytes
+            )
+            return .wordLine(noiseMessage1: message1)
         }
     }
 
@@ -209,6 +224,9 @@ public enum HandshakeConfirmation {
     public static let statusClientTag = Data("vetro-status-confirm-v1".utf8)
     public static let statusReadyPrefix = "vetro-status-ready-v"
     public static let statusReadyTag = Data("\(statusReadyPrefix)\(ControlMessage.currentProtocolVersion)".utf8)
+    public static let wordLineClientTag = Data("vetro-words-confirm-v1".utf8)
+    public static let wordLineReadyPrefix = "vetro-words-ready-v"
+    public static let wordLineReadyTag = Data("\(wordLineReadyPrefix)\(ControlMessage.currentProtocolVersion)".utf8)
 
     public static func verifyServerTag(
         _ plaintext: Data,

@@ -74,6 +74,11 @@ struct MacPageView: View {
                     }
                 }
             }
+            #if VETRO_WORD_LINE
+                if store.canLendMicrophone(to: host) {
+                    KitCard { LendMicrophoneRow(store: store, host: host) }
+                }
+            #endif
             FirstScreenNotices(store: store, mac: host, showsReconnection: !showsStatus)
             AwayCardView(store: store, host: host, showsHelp: false, onOpenSignIn: onOpenTailnetSignIn)
             if store.macToOfferAway?.publicKeyHex == host.publicKeyHex {

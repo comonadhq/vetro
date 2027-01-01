@@ -4,12 +4,18 @@ enum MacDetailsPage: Equatable, Sendable {
     case connectionCheck
     case cloudflareSignIn(hostname: String)
     case awayAccess
+    #if VETRO_WORD_LINE
+        case microphone
+    #endif
 
     var id: String {
         switch self {
         case .connectionCheck: "connectionCheck"
         case let .cloudflareSignIn(hostname): hostname
         case .awayAccess: "awayAccess"
+        #if VETRO_WORD_LINE
+            case .microphone: "microphone"
+        #endif
         }
     }
 }

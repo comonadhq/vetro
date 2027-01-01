@@ -177,6 +177,8 @@ struct HostStatusRequestTests {
                 hostPublicKey: host.hostKey.publicKey
             )
             #expect(answer.status == .done)
+        case .words:
+            Issue.record("A word line is not a request")
         }
         #expect(host.reads.value + host.powerCalls.value == 1)
         for channel in open {

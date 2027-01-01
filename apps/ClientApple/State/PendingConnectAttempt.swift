@@ -23,6 +23,9 @@ extension PairedHostRecord {
 extension WorkspaceStore {
     func startAttempt(to record: PairedHostRecord, preferredRoute: TransportRoute?, token: UUID) {
         endSample()
+        #if VETRO_WORD_LINE
+            lentMicrophone.stop()
+        #endif
         operationState = .connecting
         activeConnectToken = token
         useUpStart()

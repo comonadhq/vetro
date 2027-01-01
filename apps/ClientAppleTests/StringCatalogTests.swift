@@ -227,7 +227,7 @@ struct StringCatalogTests {
         ])
         keys.append(contentsOf: ClientLegalLinks.upgradeSheetLinks.map(\.title.key))
         keys.append(contentsOf: MacTextSize.allCases.map(\.title.key))
-        keys.append(contentsOf: VetroFunction.all.flatMap { [$0.title.key, $0.sentence.key] + $0.words.map(\.key) })
+        keys.append(contentsOf: VetroFunction.textsInTheMainTable.map(\.key))
         keys.append(contentsOf: KeyFeedback.allCases.map(\.title.key))
         keys.append(contentsOf: [TrackingSpeedCard.doneTitle.key, TrackingSpeedCard.sentence.key])
         keys.append(contentsOf: [DragLockCue.ready, .locked].compactMap(\.spokenValue?.key))
@@ -470,4 +470,10 @@ private enum StringCatalogTestFixtures {
       "version": "1.0"
     }
     """
+}
+
+private extension VetroFunction {
+    static var textsInTheMainTable: [LocalizedStringResource] {
+        all.flatMap { [$0.title, $0.sentence] + $0.words }.filter { $0.table == nil }
+    }
 }

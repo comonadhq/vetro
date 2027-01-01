@@ -116,6 +116,9 @@ extension WorkspaceStore {
         }
         if didEnterBackground || !isAskingForMicrophone {
             voiceRemote.closeMicrophone(saying: DictationCancellationReason.backgrounded.sentence)
+            #if VETRO_WORD_LINE
+                lentMicrophone.leftApp()
+            #endif
         }
         faceIDLockController.handleSceneWillDeactivateOrBackground(
             isBackground: didEnterBackground,

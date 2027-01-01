@@ -21,9 +21,8 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
     let cleanupLifetime: Duration
     let quitAnswerLimit: Duration
     let displaySettleTime: Duration
-    let voiceCapture: (any VoiceCapturing)?
     let voiceClock: any Clock<Duration>
-    let microphoneBadge: any MicrophoneBadgeShowing
+    let callMicrophone: CallMicrophone
 
     init(
         audioLeaseInterval: Duration = .milliseconds(1500),
@@ -44,9 +43,8 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         cleanupLifetime: Duration = .seconds(10 * 60),
         quitAnswerLimit: Duration = .seconds(15),
         displaySettleTime: Duration = .milliseconds(300),
-        voiceCapture: (any VoiceCapturing)? = nil,
         voiceClock: any Clock<Duration> = ContinuousClock(),
-        microphoneBadge: any MicrophoneBadgeShowing = MicrophoneBadgeWindow()
+        callMicrophone: CallMicrophone = CallMicrophone()
     ) {
         self.audioLeaseInterval = audioLeaseInterval
         self.audioClock = audioClock
@@ -66,9 +64,8 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         self.cleanupLifetime = cleanupLifetime
         self.quitAnswerLimit = quitAnswerLimit
         self.displaySettleTime = displaySettleTime
-        self.voiceCapture = voiceCapture
         self.voiceClock = voiceClock
-        self.microphoneBadge = microphoneBadge
+        self.callMicrophone = callMicrophone
     }
 }
 
@@ -151,6 +148,9 @@ final class ClientProductivityState {
     }
 
     private(set) var isDictationActive = false
+    #if VETRO_WORD_LINE
+        let lentMicrophone = LentMicrophone()
+    #endif
     var isAskingForMicrophone = false
     var isMicrophoneQuestionOpen = false
     @ObservationIgnored var dictationEnd: DictationCancellationReason?

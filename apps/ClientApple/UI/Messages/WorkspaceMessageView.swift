@@ -3,13 +3,19 @@ import SwiftUI
 
 struct MessageValues {
     let guideCard: GuideCard?
-    let microphoneQuestion: MicrophoneQuestion?
     let pictureTool: PictureTool?
+    #if VETRO_CALL_MICROPHONE
+        let microphoneQuestion: MicrophoneQuestion?
+    #endif
 }
 
 extension WorkspaceStore {
     var messageValues: MessageValues {
-        MessageValues(guideCard: visibleGuideCard, microphoneQuestion: microphoneQuestion, pictureTool: pictureTool)
+        #if VETRO_CALL_MICROPHONE
+            MessageValues(guideCard: visibleGuideCard, pictureTool: pictureTool, microphoneQuestion: microphoneQuestion)
+        #else
+            MessageValues(guideCard: visibleGuideCard, pictureTool: pictureTool)
+        #endif
     }
 }
 
@@ -56,9 +62,11 @@ struct WorkspaceMessageView: View {
     @ViewBuilder private var deviceMessage: some View {
         switch kind {
         case .microphoneAsks:
-            if let question = values.microphoneQuestion {
-                MicrophoneBannerView(store: store, question: question)
-            }
+            #if VETRO_CALL_MICROPHONE
+                if let question = values.microphoneQuestion {
+                    MicrophoneBannerView(store: store, question: question)
+                }
+            #endif
         case .controllerOffer:
             GamepadOffer(store: store)
         case .awayAccess:

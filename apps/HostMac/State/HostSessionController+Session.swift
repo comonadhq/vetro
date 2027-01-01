@@ -48,6 +48,9 @@ extension HostSessionController {
         await arbiter.setStatusHandler { [weak self] in
             await self?.readHostStatus()
         }
+        #if VETRO_WORD_LINE
+            await takeWordLines(of: arbiter)
+        #endif
     }
 
     func awaitManualSASConfirmation(_ request: ManualSASRequest) async -> Bool {

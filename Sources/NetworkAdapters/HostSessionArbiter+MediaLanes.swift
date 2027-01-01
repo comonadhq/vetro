@@ -203,3 +203,12 @@ extension HostSessionArbiter {
         next.resume(returning: .success(()))
     }
 }
+
+public extension HostSessionArbiter {
+    func negotiatedFeatures(for sessionID: UUID) -> ProtocolFeatureSet? {
+        guard let active = activeConnection, active.id == sessionID else {
+            return nil
+        }
+        return active.stateMachine.negotiatedFeatures
+    }
+}

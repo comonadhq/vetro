@@ -198,7 +198,7 @@ private struct MessageRelay {
             case let .reconnect(message) where mode == .reconnect, let .probe(message) where mode == .probe,
                  let .status(message) where mode == .status:
                 return message
-            case .pairing, .reconnect, .probe, .powerAction, .status:
+            case .pairing, .reconnect, .probe, .powerAction, .status, .wordLine:
                 continue
             }
         }

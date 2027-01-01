@@ -61,16 +61,18 @@ extension FoldGeometryAdapter {
         return panel.divided(atDistance: badge.maxY - panel.minY, from: .minYEdge).remainder
     }
 
+    static let badgeSize = CGSize(width: 400, height: 50)
+
     static func microphoneBadge(in snapshot: FoldGeometrySnapshot) -> CGRect? {
         guard snapshot.badgeRow > 0 else {
             return nil
         }
-        let width = min(MicrophoneBadge.widest, snapshot.containerSize.width)
+        let width = min(badgeSize.width, snapshot.containerSize.width)
         return CGRect(
             x: (snapshot.containerSize.width - width) / 2,
-            y: snapshot.safeArea.top + snapshot.badgeRow - MicrophoneBadge.height,
+            y: snapshot.safeArea.top + snapshot.badgeRow - badgeSize.height,
             width: width,
-            height: MicrophoneBadge.height
+            height: badgeSize.height
         )
     }
 

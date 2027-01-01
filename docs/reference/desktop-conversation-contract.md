@@ -106,7 +106,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 |---|---|
 | The speech file of the language is missing, or its download failed | **Download** or **Try Again** |
 | Vetro may not use the microphone | **Open Settings**, at the Microphone page of macOS |
-| This Mac has no microphone. The text offers a locked iPhone | **Try Again** |
+| This Mac has no microphone. The text offers a locked iPhone, or Vetro on the iPhone in a build with `VETRO_WORD_LINE` | **Try Again**, or **Other Ways** |
 | The microphone did not start | **Open Sound Settings** |
 | Apple Speech does not know the language | **Download** for Whisper Base, or **Choose Language** |
 
@@ -125,6 +125,7 @@ The person ends voice with the microphone button, with “stop”, with **Stop**
 | A new app in front during dictation | You changed the app, so Vetro stopped listening |
 | 2 minutes of dictation, or of waiting for “Hey Vetro” | The time is up. The words stay in the bar |
 | Two times Escape | Stopped. Nothing more will run |
+| A phone that is the microphone goes away | Its name, and that it stopped listening. The button uses the microphone of this Mac, if it has one |
 
 - The line stays at a lock, because it holds no words of the person.
 - VoiceOver reads each line when it comes.
@@ -135,6 +136,8 @@ The person ends voice with the microphone button, with “stop”, with **Stop**
 - The list has **Automatic** with the name of the device that macOS uses now, then the microphones of this Mac, then an iPhone. It follows Core Audio while it is open. A right-click on the microphone button opens the same list.
 - When the chosen microphone is not here, the card names it. The buttons are **Use** with the name of the automatic one, and **Try Again**. Vetro does not change by itself, because a different microphone can hear a different room.
 - An iPhone is a microphone of the Mac through macOS. It must be locked, still and near, with the same Apple Account, Wi-Fi and Bluetooth, and with Personal Hotspot off. When a person unlocks it, macOS stops its sound ([Apple](https://support.apple.com/en-us/102546)).
+- The iPhone stands on its side with its cameras toward the person, as Apple shows it.
+- An open Vetro app can also be the microphone. `word-line-contract.md` has the rules.
 - The row **For calls and other Mac apps** says that macOS gives the same iPhone to each app. The audio plug-in of ADR 0029 is not in version 1.0.
 
 ## Follow-ups

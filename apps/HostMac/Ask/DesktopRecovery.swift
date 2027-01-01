@@ -90,6 +90,7 @@ extension DesktopAsk {
     }
 
     func beginSpeaking(_ text: String, using voice: any AnswerSpeech) {
+        guard talk.phone == nil else { return }
         speech = voice
         talk.lastSpeechEndedAt = nil
         talk.suppressedEchoReply = nil

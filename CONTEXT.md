@@ -186,3 +186,13 @@ _Code_: `Skill`
 The optional model on the Mac that selects steps for the words of a person from a list that the Host makes. It is separate from speech recognition.
 _Avoid_: Agent brain, assistant model
 _Code_: `ModelCommander`
+
+**Lent Microphone**:
+A paired Client whose open page turns speech into text for Ask on the Mac. Only the text leaves the Client.
+_Avoid_: Remote microphone, audio source
+_Code_: `LentMicrophone`
+
+**Word Line**:
+The encrypted connection of a Lent Microphone. It carries only words and a short state, and it is not a Session.
+_Avoid_: Microphone session, audio channel
+_Code_: `WordLineLink`
