@@ -564,6 +564,7 @@
     "apps/HostMacTests/HostFunctionTests.swift",
     "apps/HostMacTests/HostPeerRemovalTests.swift",
     "apps/HostMacTests/HostPowerAnswerTests.swift",
+    "apps/HostMacTests/HostLockShortcutTests.swift",
     "apps/ClientAppleTests/QuickSleepMacStateTests.swift",
     "Tests/NetworkAdaptersTests/FirstMessageKindTests.swift",
     "apps/ClientAppleTests/OpenWindowTests.swift",
@@ -602,6 +603,7 @@
     "apps/ClientAppleTests/ClientNewAddressTests.swift",
     "Tests/CoreProtocolTests/TextEntryProtocolTests.swift",
     "Tests/CoreProtocolTests/TypedTextTests.swift",
+    "Tests/CoreProtocolTests/KeyLabelProtocolTests.swift",
     "apps/HostMacTests/HostTypedTextTests.swift",
     "apps/ClientAppleTests/PhoneKeyboardTextTests.swift",
     "apps/ClientAppleTests/PhoneKeyboardInputTests.swift",
@@ -627,6 +629,7 @@
     "apps/ClientAppleTests/DictationSwitchTests+Downloads.swift",
     "apps/ClientAppleTests/DictationSwitchTests+Changes.swift",
     "apps/ClientAppleTests/ShortcutBarKeysTests.swift",
+    "apps/ClientAppleTests/DrawnKeyTests.swift",
     "apps/ClientAppleTests/ShortcutBarSessionTests.swift",
     "apps/ClientAppleUITests/ShortcutBarUITests.swift",
     "apps/ClientAppleTests/MacSwitchTests.swift",
@@ -655,6 +658,8 @@
     "apps/ClientAppleUITests/KeyboardGestureUITests.swift",
     "apps/ClientAppleTests/KeyboardHandleTests.swift",
     "Tests/InputEngineTests/ExactScrollTests.swift",
+    "Tests/InputEngineTests/MacKeyLayoutTests.swift",
+    "Tests/InputEngineTests/DrawnKeyInputTests.swift",
     "Tests/AccessibilityReaderTests/ScrollPlaceReaderTests.swift",
     "apps/HostMacTests/HostScrollTests.swift",
     "apps/ClientAppleTests/ContentTouchOutsideTests.swift",
@@ -792,6 +797,7 @@
     "apps/HostMacTests/HostApprovalHistoryTests.swift",
     "scripts/dmg/verify-layout.sh",
     "apps/ClientAppleTests/ClientFitTapTests.swift",
+    "apps/ClientAppleTests/ClientFitNoDisplayTests.swift",
     "Tests/NetworkAdaptersTests/WordLineDialTests.swift",
     "apps/HostMacTests/PhoneEarStateTests.swift"
   ],
@@ -1600,7 +1606,8 @@
     {
       "criterion": "ZOOM-HOST-1",
       "controls": [
-        "host-content-zoom-gate"
+        "host-content-zoom-gate",
+        "content-zoom-layout"
       ]
     },
     {
@@ -1849,7 +1856,8 @@
       "controls": [
         "host-lock-and-sleep",
         "power-view-only-refused",
-        "client-power-menu-and-sleep-no-redial"
+        "client-power-menu-and-sleep-no-redial",
+        "host-lock-shortcut-layout"
       ]
     },
     {
@@ -2103,7 +2111,8 @@
         "uninstall-locked-start",
         "uninstall-locked-running",
         "client-remove-mac-locked",
-        "uninstall-waiting-locked"
+        "uninstall-waiting-locked",
+        "problem-administrator-app"
       ]
     },
     {
@@ -3223,7 +3232,8 @@
         "client-fit-next-session-refused",
         "client-fit-return",
         "client-fit-after-unlock",
-        "fit-steps-saved"
+        "fit-steps-saved",
+        "client-fit-no-display-saved"
       ]
     },
     {
@@ -3834,7 +3844,9 @@
         "black-hold-no-start",
         "black-hold-dead",
         "host-black-ends",
-        "host-black-crash"
+        "host-black-crash",
+        "black-helper-hang",
+        "black-helper-mac-app"
       ]
     },
     {
@@ -4220,7 +4232,24 @@
         "phone-keyboard-shortcut-space",
         "phone-keyboard-word-delete",
         "phone-keyboard-click",
-        "phone-keyboard-fn"
+        "phone-keyboard-fn",
+        "key-label-wire",
+        "key-label-refused",
+        "key-label-negotiated",
+        "key-label-table",
+        "drawn-key-types-label",
+        "drawn-shortcut-letter",
+        "drawn-shortcut-marks",
+        "drawn-key-us",
+        "drawn-key-own-alphabet",
+        "hardware-key-position",
+        "drawn-key-layout-change",
+        "drawn-key-output-paths",
+        "drawn-key-held-shift",
+        "drawn-key-live-layout",
+        "client-key-label-table",
+        "client-key-label",
+        "client-key-label-older-mac"
       ]
     },
     {
@@ -4288,7 +4317,8 @@
         "auto-keyboard-refused",
         "auto-keyboard-after-hardware",
         "auto-keyboard-old-field",
-        "auto-keyboard-new-connection"
+        "auto-keyboard-new-connection",
+        "password-bar-no-setting"
       ]
     },
     {
@@ -4565,7 +4595,11 @@
         "shortcut-recording-hardware",
         "shortcut-legend",
         "own-shortcut-sends",
-        "shortcut-recorder-saves"
+        "shortcut-recorder-saves",
+        "shortcut-recording-layout",
+        "shortcut-recording-shifted-mark",
+        "shortcut-recording-shift-stays",
+        "recorded-mark-layout"
       ]
     },
     {
@@ -5460,7 +5494,9 @@
         "client-companion-voice",
         "client-companion-block",
         "host-companion-install",
-        "host-companion"
+        "host-companion",
+        "shortcut-key-label",
+        "companion-shortcut-layout"
       ]
     },
     {
@@ -6014,7 +6050,8 @@
         "host-tunnel-token",
         "host-tunnel-command",
         "host-tunnel-stop",
-        "host-removal-error"
+        "host-removal-error",
+        "host-switch-sentence"
       ]
     },
     {
@@ -8153,7 +8190,10 @@
         "client-fit-switch-off",
         "client-fit-too-large",
         "fit-device-name",
-        "windows-fit-first"
+        "windows-fit-first",
+        "client-fit-no-display",
+        "client-fit-no-display-older",
+        "fit-steps-no-display"
       ]
     },
     {
@@ -8169,7 +8209,8 @@
         "client-fit-other-window",
         "fit-leave-view",
         "client-fit-window-new-name",
-        "client-fit-window-no-list"
+        "client-fit-window-no-list",
+        "fit-keeps-only-display"
       ]
     },
     {
@@ -8194,7 +8235,8 @@
       "controls": [
         "site-phone-release",
         "site-sign-in-place",
-        "site-fit-window"
+        "site-fit-window",
+        "site-no-monitor"
       ]
     },
     {
