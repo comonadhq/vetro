@@ -25,7 +25,7 @@ extension DesktopAsk {
         let ears = [draft, commands, talk.ear]
         if talk.closingSince != nil { return .waiting }
         if ears.contains(where: { $0.phase == .listening }) { return .open }
-        if talk.isOn, talk.hasListened, !holdsEar, stage.hasOpenMicrophone { return .open }
+        if talk.isOn, talk.phone != nil, talk.hasListened, !holdsEar, stage.hasOpenMicrophone { return .open }
         return isListening ? .waiting : .off
     }
 

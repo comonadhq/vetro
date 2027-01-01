@@ -237,6 +237,33 @@ struct DesktopVoiceEndTests {
         #expect(!desktop.isListening && desktop.phase == .idle)
     }
 
+    @Test(
+        "While Vetro reads a sentence, only a phone still has an open microphone [control:desktop-mic-closed]",
+        arguments: [true, false]
+    )
+    func closedMicrophone(byPhone: Bool) async throws {
+        let mac = try makeMac()
+        let desktop = mac.ask.services.desktop
+        defer {
+            desktop.endTalk()
+            desktop.reset()
+        }
+        if byPhone { desktop.talk.hearPhone("Sam’s iPhone") }
+        desktop.beginTalk(on: mac) { [backend] _ in backend }
+        try await suite.waitUntil { desktop.talk.ear.phase == .listening }
+        #expect(desktop.microphone == .open)
+        let session = try #require(backend.latestSession)
+        session.holdFinish()
+        session.emit(.finalized("Click Preview"))
+        try await suite.waitUntil { desktop.talk.ear.phase == .finishing }
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(desktop.talk.isOn && desktop.stage == .thinking)
+        #expect(desktop.microphone == (byPhone ? .open : .waiting))
+        #expect(mac.ask.services.hasOpenMicrophone == byPhone)
+        session.releaseFinish()
+        try await suite.waitUntil { desktop.awaitsApproval }
+    }
+
     @Test("Between two sentences the card stays at Listening [control:desktop-talk-between]")
     func betweenSentences() async throws {
         let mac = try makeMac()
@@ -250,7 +277,8 @@ struct DesktopVoiceEndTests {
         first.emit(.finalized("Click Preview"))
         await backend.waitUntilPreparationEntered()
         desktop.reset()
-        #expect(desktop.talk.ear.phase == .preparing && desktop.stage == .listening && desktop.microphone == .open)
+        #expect(desktop.talk.ear.phase == .preparing && desktop.stage == .listening)
+        #expect(desktop.microphone == .waiting)
         backend.resumePreparation()
         try await suite.waitUntil { desktop.talk.ear.phase == .listening }
     }
