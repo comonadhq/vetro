@@ -444,14 +444,21 @@ struct DesktopHand {
 
     @MainActor
     init(event: NSEvent? = NSApp.currentEvent, now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
-        let pointer: Set<NSEvent.EventType> = [.leftMouseDown, .leftMouseUp, .keyDown, .keyUp]
-        guard let event, pointer.contains(event.type), now - event.timestamp < Self.eventLife,
-              let raw = event.cgEvent
-        else {
-            let space = NSWorkspace.shared
-            source = space.isVoiceOverEnabled || space.isSwitchControlEnabled ? .assistive : .program
-            return
+        let space = NSWorkspace.shared
+        source = Self.source(
+            of: event, now: now, hasAssistant: space.isVoiceOverEnabled || space.isSwitchControlEnabled
+        )
+    }
+
+    static func source(of event: NSEvent?, now: TimeInterval, hasAssistant: Bool) -> Source {
+        let pressed: Set<NSEvent.EventType> = [.leftMouseDown, .leftMouseUp, .keyDown, .keyUp]
+        let last = event.flatMap { pressed.contains($0.type) ? $0.cgEvent : nil }
+        if let last, last.getIntegerValueField(.eventSourceUnixProcessID) != 0 {
+            return .program
         }
-        source = raw.getIntegerValueField(.eventSourceUnixProcessID) == 0 ? .hardware : .program
+        if last != nil, let event, now - event.timestamp < eventLife {
+            return .hardware
+        }
+        return hasAssistant ? .assistive : .program
     }
 }

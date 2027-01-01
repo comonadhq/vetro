@@ -33,7 +33,7 @@ After the start, Vetro listens again after each step. "Stop", the shortcut, Esca
 
 A voice, a model, a screen and a skill never approve. At first, each step needs its own approval, also in a plan with app and window steps only. An approval needs a click or a key of this Mac, 0.7 seconds after the card changed. The Host refuses an event that another program sent. With VoiceOver or Switch Control on, the press of that service counts.
 
-> Amended 2027-01-01: A click or a key counts for 2 seconds (`DesktopHand.eventLife`). Before, a program could press a button after the last real click of a person, and the Host took that click for its own.
+> Amended 2027-01-01: A click or a key counts for 2 seconds (`DesktopHand.eventLife`). Before, a program could press a button after the last real click of a person, and the Host took that click for its own. In these 2 seconds, a program that macOS permits to control the Mac can still do it. Vetro accepts this, because that program can also click in each other app.
 
 ### D5. A halt comes first
 

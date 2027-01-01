@@ -43,12 +43,18 @@ struct HostAnswerByHandTests {
         raw.setIntegerValueField(.eventSourceUnixProcessID, value: 0)
         let click = try #require(NSEvent(cgEvent: raw))
 
-        #expect(DesktopHand(event: click, now: click.timestamp + 0.5).source == .hardware)
-        #expect(DesktopHand(event: click, now: click.timestamp + 3).source != .hardware)
+        func source(_ event: NSEvent?, after age: TimeInterval, hasAssistant: Bool = false) -> DesktopHand.Source {
+            DesktopHand.source(of: event, now: (event?.timestamp ?? 0) + age, hasAssistant: hasAssistant)
+        }
+        #expect(source(click, after: 0.5) == .hardware)
+        #expect(source(click, after: 3) == .program)
+        #expect(source(click, after: 3, hasAssistant: true) == .assistive)
 
         raw.setIntegerValueField(.eventSourceUnixProcessID, value: 4242)
         let sent = try #require(NSEvent(cgEvent: raw))
-        #expect(DesktopHand(event: sent, now: sent.timestamp).source == .program)
+        for age in [0.0, 3] {
+            #expect(source(sent, after: age, hasAssistant: true) == .program)
+        }
     }
 
     @Test(
