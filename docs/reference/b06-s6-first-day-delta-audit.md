@@ -25,8 +25,8 @@ It covers `main` from there through commit `06335ee9c`, the merge of pull reques
 
 | ID | Severity | Area | What was wrong | Repair |
 |---|---|---|---|---|
-| `PHONE-1` | Medium | Client privacy level | A lower choice for actions on the Mac needed a fresh check of the device, but not a face or finger that a Pairing knows | Ask for `PairingBiometrics.same` of at least one paired Mac before such a choice, and say what to do first |
-| `HOST-1` | Low | Host reconfirmation | Allow for a changed face or finger did not look at the source of the click | Take `DesktopHand` in `approveBiometricReconfirm(requestID:by:)`, and keep the question open after a click of a program |
+| `PHONE-1` | Medium | Client privacy level | A lower choice for actions on the Mac needed a fresh check of the device, but not a face or finger that a Pairing knows | Ask for `PairingBiometrics.same` of each paired Mac before such a choice, because one choice is for all Macs. Name the first Mac that does not know the face |
+| `HOST-1` | Low | Host reconfirmation | Allow for a changed face or finger did not look at the source of the click | Take `DesktopHand` in `approveBiometricReconfirm(requestID:by:)`, and keep the question open after a click of a program. A real click counts for 2 seconds, so it cannot stand in for a later press |
 | `HOST-2` | Low | Host Watch-and-Learn | The typed words for a skill recording did not follow the rule of the hand that its key and its button have | Give `WatchLearnOrigin.typed` the trust of the hand, and show the same refusal |
 | `HOST-3` | Low | Host pairing | The approval of a new Pairing with six digits did not look at the source of the click | Take `DesktopHand` in `approvePairing(_:by:)` for typed details and for Quick Tunnel |
 | `LINE-1` | Low | Client reconnect | A first connection that waited for the network counted as the open Mac, and it was able to become a Session with nobody in the app | Count only a Session that dropped (`returnsToAVisit`), and let a first connection wait for the return of the person |
@@ -43,8 +43,8 @@ It covers `main` from there through commit `06335ee9c`, the merge of pull reques
 
 | Finding | Control | Regression suite |
 |---|---|---|
-| `PHONE-1` | `privacy-lower-known-person`, `privacy-lower-cover` | `apps/ClientAppleTests/PrivacyKnownPersonTests.swift` |
-| `HOST-1` | `biometric-reconfirm-hand` | `apps/HostMacTests/HostAnswerByHandTests.swift` |
+| `PHONE-1` | `privacy-lower-known-person`, `privacy-lower-each-mac`, `privacy-lower-cover` | `apps/ClientAppleTests/PrivacyKnownPersonTests.swift` |
+| `HOST-1` | `biometric-reconfirm-hand`, `hand-old-click` | `apps/HostMacTests/HostAnswerByHandTests.swift` |
 | `HOST-2` | `desktop-skill-typed-hand` | `apps/HostMacTests/DesktopSkillRecorderHandTests.swift` |
 | `HOST-3` | `host-pair-hand` | `apps/HostMacTests/HostAnswerByHandTests.swift` |
 | `LINE-1` | `start-first-dial-waits`, `start-first-dial-ends` | `apps/ClientAppleTests/ClientSessionEndCardTests.swift` |

@@ -660,6 +660,11 @@
     "Tests/InputEngineTests/ExactScrollTests.swift",
     "Tests/InputEngineTests/MacKeyLayoutTests.swift",
     "Tests/InputEngineTests/DrawnKeyInputTests.swift",
+    "Tests/InputEngineTests/PasswordLayoutTests.swift",
+    "apps/ClientAppleTests/PrivacyKnownPersonTests.swift",
+    "apps/HostMacTests/DesktopShortcutLayoutTests.swift",
+    "apps/HostMacTests/DesktopSkillRecorderHandTests.swift",
+    "apps/HostMacTests/HostAnswerByHandTests.swift",
     "Tests/AccessibilityReaderTests/ScrollPlaceReaderTests.swift",
     "apps/HostMacTests/HostScrollTests.swift",
     "apps/ClientAppleTests/ContentTouchOutsideTests.swift",
@@ -2569,7 +2574,8 @@
         "biometry-refusal-lock",
         "biometric-reconfirm-order",
         "biometric-current-set",
-        "biometric-reconfirm"
+        "biometric-reconfirm",
+        "biometric-reconfirm-hand"
       ]
     },
     {
@@ -3299,7 +3305,8 @@
         "client-code-only-when-asked",
         "client-pair-paste",
         "client-pair-paste-waits",
-        "pairing-ticket-asks"
+        "pairing-ticket-asks",
+        "host-pair-hand"
       ]
     },
     {
@@ -4249,7 +4256,10 @@
         "drawn-key-live-layout",
         "client-key-label-table",
         "client-key-label",
-        "client-key-label-older-mac"
+        "client-key-label-older-mac",
+        "password-dead-key",
+        "password-sign-law",
+        "password-dead-key-space"
       ]
     },
     {
@@ -5665,7 +5675,8 @@
       "controls": [
         "desktop-talk-consent",
         "desktop-talk-hand",
-        "desktop-intent-draft"
+        "desktop-intent-draft",
+        "desktop-skill-typed-hand"
       ]
     },
     {
@@ -5744,7 +5755,8 @@
         "ask-unasked-radio",
         "desktop-approval-limits",
         "desktop-approval-plan",
-        "desktop-approval-skill"
+        "desktop-approval-skill",
+        "hand-old-click"
       ]
     },
     {
@@ -5949,7 +5961,9 @@
         "start-never-opened",
         "start-after-sleep",
         "fallback-sleep-forgets",
-        "start-launch-waits"
+        "start-launch-waits",
+        "start-first-dial-waits",
+        "start-first-dial-ends"
       ]
     },
     {
@@ -7208,7 +7222,10 @@
         "privacy-lower-mixed",
         "privacy-change-asks",
         "privacy-change-old-match",
-        "privacy-change-order"
+        "privacy-change-order",
+        "privacy-lower-known-person",
+        "privacy-lower-each-mac",
+        "privacy-lower-cover"
       ]
     },
     {
@@ -7803,7 +7820,10 @@
         "desktop-undo-point",
         "desktop-undo-step",
         "desktop-undo-count",
-        "desktop-undo-earlier"
+        "desktop-undo-earlier",
+        "ask-key-layout",
+        "ask-key-sign",
+        "layout-follower"
       ]
     },
     {

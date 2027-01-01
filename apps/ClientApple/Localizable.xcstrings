@@ -115642,6 +115642,65 @@
           }
         }
       }
+    },
+    "First use Face ID or Touch ID for one action on %@. Then change this setting." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwende zuerst Face ID oder Touch ID für eine Aktion auf %@. Ändere danach diese Einstellung."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First use Face ID or Touch ID for one action on %@. Then change this setting."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa primero Face ID o Touch ID para una acción en %@. Después cambia este ajuste."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez d’abord Face ID ou Touch ID pour une action sur %@. Modifiez ensuite ce réglage."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa prima Face ID o Touch ID per un’azione su %@. Poi modifica questa impostazione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まず%@での操作でFace IDまたはTouch IDを使用してください。その後、この設定を変更してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "먼저 %@에서 동작 하나에 Face ID 또는 Touch ID를 사용하세요. 그런 다음 이 설정을 변경하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primeiro, use o Face ID ou Touch ID para uma ação em %@. Depois, mude este ajuste."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先在 %@ 上的一项操作中使用面容 ID 或触控 ID，然后更改此设置。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
