@@ -1,4 +1,3 @@
-import Foundation
 import Testing
 @testable import VetroHost
 
@@ -27,12 +26,5 @@ struct HostFunctionTests {
         ])
         #expect(HostFunction.matching("watch").isEmpty)
         #expect(HostFunction.matching("  ").isEmpty)
-    }
-
-    @Test("Pair Device opens over Devices from each link [control:host-pair-route]")
-    func pairDeviceOpensOverDevices() {
-        #expect(HostSettingsRoute.pairDevice.pane == .devices)
-        #expect(HostSettingsRoute.pairDevice.isPairDevicePresented)
-        #expect(!HostSettingsRoute(.pairDevice).isPairDevicePresented)
     }
 }

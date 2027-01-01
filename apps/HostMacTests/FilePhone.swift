@@ -17,7 +17,6 @@ final class FilePhone {
     private let folder: URL
     private let sender = ClientFileDropSender()
     private var last = ClientFileTransferProgress.idle
-    private var frameCount = 0
 
     var parts: [String] {
         HostLargeFileTests.parts(in: folder)

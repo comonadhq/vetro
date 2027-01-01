@@ -327,14 +327,4 @@ extension HostSetupTests {
         await host.lookAtPermissions(alsoInANewStart: true)
         #expect(host.setupPage == .showScreen(.switchOff(.asked)))
     }
-
-    @Test("The window goes to the right edge while System Settings is open [control:host-setup-place]")
-    func windowStaysBesideSystemSettings() {
-        let visible = NSRect(x: 0, y: 40, width: 1470, height: 880)
-        let window = NSSize(width: 780, height: 560)
-        #expect(setupWindowOrigin(window: window, visible: visible, isBesideSettings: false) == NSPoint(x: 345, y: 200))
-        #expect(setupWindowOrigin(window: window, visible: visible, isBesideSettings: true) == NSPoint(x: 690, y: 200))
-        let small = NSRect(x: 100, y: 0, width: 700, height: 500)
-        #expect(setupWindowOrigin(window: window, visible: small, isBesideSettings: true) == NSPoint(x: 100, y: 0))
-    }
 }

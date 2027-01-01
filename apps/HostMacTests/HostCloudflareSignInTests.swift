@@ -5,7 +5,6 @@ import CryptoNoise
 import Foundation
 import InputEngine
 import NetworkAdapters
-import SwiftUI
 import Synchronization
 import Testing
 import TransportCore

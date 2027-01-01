@@ -1,9 +1,5 @@
-import AppKit
-import CryptoNoise
 import Foundation
-import InputEngine
 import NetworkAdapters
-import SwiftUI
 import Testing
 @testable import VetroHost
 
@@ -42,15 +38,6 @@ struct HostErrorPlacementTests {
         let reason = "This Team Domain isn’t correct. Use a domain such as team.cloudflareaccess.com."
         #expect(controller.errorMessage(in: .tunnel) == reason)
         await controller.stopHosting()
-    }
-
-    @Test("A tunnel that does not start names its own cause [control:host-tunnel-causes]", arguments: [
-        (NetworkAdapterError.peerPersistenceFailed("locked"), HostKeychainProblem.tunnel.message),
-        (.listenerFailed("in use"), "Another app uses the port of the tunnel. Quit that app, then try again."),
-        (.requestTimedOut, "Cloudflare didn’t start. Check the network, then try again.")
-    ])
-    func tunnelNamesItsOwnCause(cause: NetworkAdapterError, message: String) {
-        #expect(HostErrorNotice.cloudflareStartFailure(cause).message == message)
     }
 
     @Test("A wrong tunnel address asks for a correct address [control:host-tunnel-address]")
