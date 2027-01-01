@@ -266,19 +266,108 @@ extension DesktopAskTests {
         await lent.stop()
     }
 
-    @Test("A phone ends no open work of the hand [control:phone-open-work]")
-    func openWorkStays() async throws {
+    enum OpenWork: CaseIterable {
+        case card, dictation, talk
+    }
+
+    @Test("A phone ends no open work of the hand [control:phone-open-work]", arguments: OpenWork.allCases)
+    func openWorkStays(work: OpenWork) async throws {
         let mac = try makeFreeMac()
         windows.show([.window("Letter", [.button("Preview").placed(x: 100, y: 100)])])
-        mac.ask.services.preferences.approval = .every
-        let desktop = mac.ask.services.desktop
-        desktop.words = "Click Preview"
-        await desktop.find(on: mac, trusted: true)
-        #expect(desktop.awaitsApproval)
+        let (desktop, options, backend) = (
+            mac.ask.services.desktop, mac.ask.services.preferences, FakeDictationBackend()
+        )
+        (options.approval, options.speech.openInput) = (.every, { _ in backend })
+        switch work {
+        case .card:
+            desktop.words = "Click Preview"
+            await desktop.find(on: mac, trusted: true)
+            #expect(desktop.awaitsApproval)
+        case .dictation:
+            desktop.beginVoice(on: mac)
+            try await waitUntil { desktop.draft.phase == .listening }
+            try #require(backend.latestSession).emit(.volatile("Click Pre"))
+            try await waitUntil { desktop.draft.partial == "Click Pre" }
+        case .talk:
+            desktop.beginTalk(on: mac)
+            try await waitUntil { desktop.talk.ear.phase == .listening }
+            try #require(backend.latestSession).emit(.volatile("Click the"))
+            try await waitUntil { desktop.isHearing }
+        }
         let lent = LentMac(mac)
-        try await waitUntil { lent.phone.isClosed }
+        try await waitUntil { !lent.phone.heard.isEmpty }
+        lent.phone.send(.listens)
+        try await waitUntil { lent.phone.isClosed || desktop.talk.phone != nil }
         #expect(lent.phone.end == .lookAtMac)
-        #expect(desktop.awaitsApproval && desktop.talk.notice == .afterStep)
+        switch work {
+        case .card: #expect(desktop.awaitsApproval)
+        case .dictation: #expect(desktop.draft.isRecording && desktop.draft.partial == "Click Pre")
+        case .talk: #expect(desktop.talk.isOn && desktop.talk.ear.partial == "Click the")
+        }
+        #expect(desktop.talk.notice == .afterStep)
+        desktop.draft.clear()
+        await lent.stop()
+    }
+
+    @Test("A phone keeps the Undo of the last step [control:phone-keeps-undo]")
+    func undoStays() async throws {
+        let mac = try makeFreeMac()
+        defer { windows.state.withLock { $0.afterPress = nil } }
+        windows.show([.window("Letter", [.box("Grid", 0).placed(x: 100, y: 100)])])
+        windows.state.withLock { state in
+            state.afterPress = { [windows] in windows.edit("AXCheckBox") { $0.number = 1 } }
+        }
+        let desktop = mac.ask.services.desktop
+        await desktop.take(utterance: "Turn on Grid", on: mac)
+        if desktop.awaitsApproval { await desktop.approveShown(on: mac) }
+        #expect(desktop.talk.undoableTurn != nil, "\(desktop.phase)")
+        let lent = try await lend(mac)
+        #expect(desktop.talk.undoableTurn != nil)
+        await lent.stop()
+    }
+
+    @Test("Switch to English in the talk of a phone opens no Mac microphone [control:phone-english]")
+    func englishOpensNoMacMicrophone() async throws {
+        let mac = try makeFreeMac()
+        let options = mac.ask.services.preferences
+        options.language = "de-DE"
+        options.speech.language.availability = { _ in .ready("en-US") }
+        let macMicrophone = FakeDictationBackend()
+        options.speech.openInput = { _ in macMicrophone }
+        let lent = try await lend(mac)
+        await lent.desktop.take(.speakEnglish, on: mac)
+        try await waitUntil { lent.phone.isClosed }
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(lent.phone.end == .stopped && options.locale.identifier(.bcp47) == "en-US")
+        #expect(!lent.desktop.talk.isOn && macMicrophone.totalStarts == 0)
+        await lent.stop()
+    }
+
+    @Test("The bar that a phone opened closes with the phone, and another bar stays [control:phone-bar]", arguments: [
+        true, false
+    ])
+    func barClosesWithThePhone(wasOpen: Bool) async throws {
+        let mac = try makeMac()
+        let panel = mac.ask.services.panel
+        panel.close()
+        if wasOpen { panel.show(mac, takesKeys: false) }
+        let lent = try await lend(mac, talks: false)
+        try await waitUntil { mac.ask.services.phones.asking != nil }
+        #expect(panel.window != nil)
+        lent.phone.send(.closed(.left))
+        await lent.lending.value
+        #expect((panel.window != nil) == wasOpen)
+        await lent.stop()
+    }
+
+    @Test("When the Mac sleeps, the talk ends in the same turn and says why [control:phone-sleep]")
+    func sleepEndsTheTalk() async throws {
+        let mac = try makeFreeMac()
+        let lent = try await lend(mac)
+        _ = await mac.endActiveSessionForSleep(until: .now + .seconds(1))
+        #expect(!lent.desktop.talk.isOn && lent.desktop.talk.phone == nil)
+        #expect(lent.desktop.talk.notice == .ended(.closed(.screenLocked)))
+        try await waitUntil { lent.phone.end == .locked }
         await lent.stop()
     }
 

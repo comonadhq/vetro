@@ -18,9 +18,10 @@ extension DesktopAsk {
     }
 
     func speakEnglish(on mac: HostSessionController) async {
-        let wasOn = talk.isOn
+        let (wasOn, wasByPhone) = (talk.isOn, talk.phone != nil)
         endTalk()
         speak("en-US", on: mac)
+        guard !wasByPhone else { return }
         let isWanted = talk.makeWish()
         guard await prepareSpeech(on: mac, while: isWanted), wasOn else { return }
         await pressMicrophone(on: mac, while: isWanted)

@@ -151,12 +151,15 @@ extension HostSessionController {
 
     @discardableResult
     func endActiveSessionForSleep(until messageLimit: ContinuousClock.Instant) async -> Task<Void, Never>? {
+        #if VETRO_WORD_LINE
+            if ask.services.desktop.talk.phone != nil {
+                ask.services.desktop.endTalk(because: .closed(.screenLocked))
+            }
+            ask.services.phones.ear?.end(.locked)
+        #endif
         guard let arbiter = sessionArbiter else {
             return nil
         }
-        #if VETRO_WORD_LINE
-            ask.services.phones.ear?.end(.locked)
-        #endif
         let sessionID = activeSessionID
         if let sessionID {
             stopResourceWatch(for: sessionID)

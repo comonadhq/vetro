@@ -7,6 +7,7 @@ import Observation
 @Observable
 final class PhoneEars {
     private(set) var ear: PhoneEar?
+    @ObservationIgnored private var openedBar = false
 
     var asking: PhoneEar? {
         ear?.phase == .asks ? ear : nil
@@ -19,7 +20,15 @@ final class PhoneEars {
         }
         ear = next
         await next.follow(on: mac)
-        if ear === next { ear = nil }
+        guard ear === next else { return }
+        ear = nil
+        if openedBar, !mac.ask.isOn { mac.ask.services.panel.close() }
+        openedBar = false
+    }
+
+    fileprivate func showBar(on mac: HostSessionController) {
+        openedBar = openedBar || mac.ask.services.panel.window == nil
+        mac.ask.services.panel.show(mac, takesKeys: false)
     }
 }
 
@@ -100,7 +109,7 @@ final class PhoneEar {
             }
             if phase != .asks {
                 phase = .asks
-                mac.ask.services.panel.show(mac, takesKeys: false)
+                mac.ask.services.phones.showBar(on: mac)
             }
             tell(.askIsOff)
         case let .refused(reason, obstacle):

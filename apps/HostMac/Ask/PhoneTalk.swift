@@ -37,7 +37,8 @@ enum WordLineAdmission: Equatable {
 
 extension DesktopAsk {
     private var hasOpenWork: Bool {
-        !takesNewRequest || holdsEar || talk.recorder.isActive
+        !takesNewRequest || holdsEar || draft.isRecording || commands.isRecording || isHearing
+            || talk.recorder.isActive
     }
 
     func wordLineFacts(on mac: HostSessionController, isTalking: Bool) -> WordLineAdmission.Facts {
@@ -55,7 +56,7 @@ extension DesktopAsk {
         draft.clear()
         commands.clear()
         if phase != .idle { reset() }
-        talk.forgetAll()
+        talk.halts += 1
         talk.hearPhone(ear.name) { [weak ear] end in ear?.end(end) }
         beginTalk(on: mac) { _ in PhoneEarInput(ear: ear) }
         guard talk.isOn else {
