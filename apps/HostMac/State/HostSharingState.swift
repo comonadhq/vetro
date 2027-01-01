@@ -78,6 +78,7 @@ struct HostSharingState {
     var screen = HostScreenAccess.notChecked
     var screenCheck = HostScreenCheck.idle
     var screenCheckTurn: UInt64 = 0
+    var screenPictureCount: UInt64 = 0
     var screenServices = HostScreenServices()
 
     init(settings: HostSharingSettings) {

@@ -58,6 +58,7 @@ extension HostSessionController {
 
     func noteScreenWorked() {
         forgetFailedCheck()
+        sharing.screenPictureCount &+= 1
         noteScreen(.captureWorked(ScreenProof(
             takenAt: sharing.screenServices.now(),
             place: sharing.screenServices.place
@@ -84,6 +85,7 @@ extension HostSessionController {
         sharing.screenCheck = .running
         sharing.screenCheckTurn &+= 1
         let turn = sharing.screenCheckTurn
+        let pictures = sharing.screenPictureCount
         let before = questionsAboutOtherThings
         let question = watchForTheScreenQuestion(after: before)
         let limit = Task { await endSilentCheck(turn, after: before, watchedBy: question) }
@@ -98,7 +100,7 @@ extension HostSessionController {
         case .worked:
             noteScreenWorked()
             await showThePictureInTheSession()
-        case .refused: noteScreenRefused()
+        case .refused: if sharing.screenPictureCount == pictures { noteScreenRefused() }
         case .failed: if isCurrent { noteScreen(.captureEnded) }
         }
     }

@@ -23,7 +23,7 @@ This document gives the rules for the access of Vetro for Mac to the screen. ADR
 - It runs at Check Now and at Ask Again. The setup starts it by itself one time, after the click on Allow Screen Recording and the restart.
 - It also runs when a person opens the menu of Vetro, but only after the setup and with no Session. The switch must be on, with no picture from this day. A question of macOS then comes while a person is at the Mac. There is no other check each day.
 - One check runs at a time. With the switch off, none starts.
-- A check that fails says so in Permissions and in the setup, and only a click starts the next one. A check with no answer and no open question ends after 10 seconds, also when its question closed.
+- A check that fails says so in Permissions and in the setup, and only a click starts the next one. A check with no answer and no open question ends after 10 seconds, also when its question closed. Its late refusal counts only when no picture worked after the start of that check.
 - A check, the first picture of a Session and a look of Ask also look for a question. After 2 seconds with a new open question, the state says so. A later picture of a Session changes the state only when it works or macOS refuses it. Only a window of `UserNotificationCenter` that was not there before counts, also behind a password window. Vetro cannot read what it asks, so each text says "if it asks about Vetro and this screen".
 - The screen step of the setup gets its mark only after a picture worked. A person who skipped it can come back from the page of the code.
 
@@ -63,6 +63,7 @@ This document gives the rules for the access of Vetro for Mac to the screen. ADR
 | SCREEN-STATE-1 | `screen-access-law`, `screen-access-refusal`, `screen-access-switch`, `screen-access-saved`, `screen-check-line`, `screen-check-error` | `apps/HostMacTests/HostScreenAccessTests.swift` |
 | SCREEN-STATE-1 | `host-screen-refused`, `host-screen-proof`, `host-screen-saved`, `host-screen-failed`, `host-screen-silent`, `host-menu-sign` | `apps/HostMacTests/HostScreenAccessTests.swift` |
 | SCREEN-STATE-1 | `host-screen-question`, `host-screen-other`, `host-screen-gone`, `host-screen-beside`, `host-screen-no-check` | `apps/HostMacTests/HostScreenAccessTests.swift` |
+| SCREEN-STATE-1 | `host-screen-late` | `apps/HostMacTests/HostScreenLateAnswerTests.swift` |
 | SCREEN-STATE-1 | `host-screen-menu` | `apps/HostMacTests/HostSetupAfterwardsTests.swift` |
 | SCREEN-STATE-1 | `host-permissions-check` | `apps/HostMacTests/HostPermissionsPaneTests.swift` |
 | SCREEN-STATE-1 | `mac-prompt-screen-question` | `apps/HostMacTests/HostMacPromptTests.swift` |

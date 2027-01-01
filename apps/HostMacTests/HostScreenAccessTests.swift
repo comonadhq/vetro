@@ -239,8 +239,8 @@ struct HostScreenCheckTests {
         host.sharing.screenCheck = .failed
         await gate.release()
         await silent.value
-        #expect(host.sharing.screen == .refused)
-        #expect(host.sharing.screenCheck == .idle)
+        #expect(host.sharing.screen == .works(proof))
+        #expect(host.sharing.screenCheck == .failed)
     }
 
     @Test("With the switch off, no check starts [control:host-screen-no-check]")
