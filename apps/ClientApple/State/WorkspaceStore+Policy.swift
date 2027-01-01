@@ -78,6 +78,7 @@ extension WorkspaceStore {
         else {
             return
         }
+        rememberMacWithoutPlan()
         clearCareStateForLockOrPolicy()
         lastErrorMessage = nil
         openPlanPage()

@@ -70,6 +70,15 @@ extension WorkspaceStore {
         )
     }
 
+    func rememberMacWithoutPlan() {
+        let publicKeyHex = pendingConnectAttempt?.hostPublicKeyHex
+            ?? activeConnectedHostPublicKeyHex
+            ?? failoverTargetHost?.publicKeyHex
+        if let mac = pairedHosts.first(where: { $0.publicKeyHex == publicKeyHex }) {
+            rememberMacAfterPlan(mac, token: pendingConnectAttempt?.token ?? activeSessionToken)
+        }
+    }
+
     func forgetMacAfterPlan() {
         if planAccess == .needsPlan, !entitlementSnapshot.hasPendingPurchase {
             payment.macAfterPlan = nil

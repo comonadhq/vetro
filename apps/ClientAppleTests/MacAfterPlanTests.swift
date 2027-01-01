@@ -14,6 +14,12 @@ enum PlanOpening: CaseIterable, Sendable {
     case approvalAfterTheClose
 }
 
+enum PlanLoss: CaseIterable, Sendable {
+    case dial
+    case session
+    case reconnection
+}
+
 enum PlanWishEnd: CaseIterable, Sendable {
     case close
     case lock
@@ -62,6 +68,44 @@ struct MacAfterPlanTests {
         #expect(!store.isPlanPagePresented)
         #expect(store.payment.macAfterPlan == nil)
         #expect(phone.shelf.count == 1)
+        await phone.stop()
+    }
+
+    @Test(
+        "A Mac that lost its plan opens again after a payment [control:plan-renewed-mac]",
+        arguments: PlanLoss.allCases
+    )
+    func renewedPlanOpensTheMacAgain(loss: PlanLoss) async throws {
+        let billing = CountingStoreKitClient()
+        billing.setVerifiedEntitlements([boughtOnce])
+        let phone = try await SessionPhone.start(hasPlan: false, doubles: SessionPhoneDoubles(billing: billing))
+        let store = phone.store
+        if loss == .dial { phone.shelf.holdNext() }
+        store.openMac(phone.studio)
+        if loss != .dial { try await phone.wait("the Session") { store.connectionState.isConnected } }
+        if loss == .reconnection {
+            phone.shelf.holdNext()
+            await phone.shelf.last?.simulateDrop()
+            try await phone.wait("the next dial") { phone.shelf.count == 2 }
+        }
+        if loss != .session {
+            try await phone.wait("the open dial") { await phone.shelf.last?.hasVisitorAtGate == true }
+        }
+
+        billing.setVerifiedEntitlements([])
+        await store.refreshEntitlement()
+        #expect(store.isPlanPagePresented && !store.connectionState.isConnected)
+        #expect(store.macAfterPlan?.publicKeyHex == phone.studio.publicKeyHex)
+        await phone.shelf.last?.openGate()
+        try await phone.wait("the end of the dial") { store.operationState == .idle }
+
+        let dials = phone.shelf.count
+        billing.setNextPurchaseResult(.verified(boughtOnce))
+        #expect(await store.purchasePersonal(.personalLifetime) == .unlocked)
+        try await phone.wait("the Mac") { store.connectionState.isConnected }
+        #expect(store.activeConnectedHostPublicKeyHex == phone.studio.publicKeyHex)
+        #expect(phone.shelf.count == dials + 1)
+        #expect(store.payment.macAfterPlan == nil)
         await phone.stop()
     }
 
