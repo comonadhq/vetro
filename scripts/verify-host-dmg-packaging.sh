@@ -986,7 +986,7 @@ if grep -E '^[[:space:]]*desc ' "$TMP_OUT/vetro-host@beta.rb" | grep -Eqi '\b(ma
 fi
 grep -q 'auto_updates true' "$TMP_OUT/vetro-host@beta.rb"
 grep -q 'conflicts_with cask: "vetro-host"' "$TMP_OUT/vetro-host@beta.rb"
-grep -q 'depends_on macos: ">= :golden_gate"' "$TMP_OUT/vetro-host@beta.rb"
+grep -q 'depends_on macos: :golden_gate' "$TMP_OUT/vetro-host@beta.rb"
 for folder in uk.co.comonad.vetro.host Vetro VetroHost; do
   grep -qF "\"~/Library/Application Support/$folder\"," "$TMP_OUT/vetro-host@beta.rb" || {
     echo "The zap list of the cask leaves the folder $folder" >&2
@@ -1002,8 +1002,10 @@ done
 grep -q 'cask "vetro-host" do' "$TMP_OUT/vetro-host.rb"
 grep -q 'name "Vetro for Mac"' "$TMP_OUT/vetro-host.rb"
 grep -q 'desc "End-to-end encrypted host for Vetro remote control"' "$TMP_OUT/vetro-host.rb"
-if grep -q 'conflicts_with' "$TMP_OUT/vetro-host.rb"; then
-  echo "Stable Cask must not include conflicts_with" >&2
+grep -q 'conflicts_with cask: "vetro-host@beta"' "$TMP_OUT/vetro-host.rb"
+grep -q 'depends_on macos: :golden_gate' "$TMP_OUT/vetro-host.rb"
+if grep -q 'verified:' "$TMP_OUT/vetro-host.rb"; then
+  echo "Homebrew warns about the verified parameter of a cask" >&2
   exit 1
 fi
 
