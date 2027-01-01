@@ -25,7 +25,7 @@ struct ClientLegalLinksTests {
 
         for text in [
             "Vetro Yearly", "Vetro One-Time", "Terms of Use", "Privacy Policy", "App Store country or region",
-            "Restore Purchases"
+            "Restore Purchases", "renews automatically", "See how to cancel", "Request a refund from Apple"
         ] {
             #expect(firstLine(containing: text, in: lines) != nil, "\(text) in \(lines)")
         }
