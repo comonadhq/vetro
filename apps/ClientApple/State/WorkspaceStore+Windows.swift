@@ -145,12 +145,7 @@ extension WorkspaceStore {
 
     func surfaceRequestStarts(_ kind: PendingSurfaceRequestKind) {
         switch kind {
-        case .selectDisplay, .focusWindow:
-            let plan = deviceDisplay.fitting.planWithTemporaryView
-            leaveFit()
-            if let plan {
-                restoreView(of: plan)
-            }
+        case .selectDisplay, .focusWindow: leaveFit()
         case .configureVirtualDisplay, .onlyThisDisplay, .surfaceSync: break
         }
         guard let wanted = firstScreen.wanted, kind != wanted.identity.map(PendingSurfaceRequestKind.focusWindow) else {

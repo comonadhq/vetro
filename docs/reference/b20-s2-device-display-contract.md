@@ -73,7 +73,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 - A window that is too large gets a larger display, first at Standard and then at More Space. The phone does not save this size. After the third display, the fit goes back.
 - When a step fails, the phone goes back. The old view, the display of the Mac before the fit and the reason show. So no person stays on an empty display.
 - Undo goes back in the same way and gives no reason. The windows return to their old places.
-- App Lock during a step also goes back. A tap on a display or a window during a step ends the steps, and that picture stays.
+- App Lock during a step also goes back. A tap on a display or a window during a step ends the steps, and that picture stays. The phone gives back the old view and the keyboard.
 - The displays take a tap in each step, and the windows take one until the phone goes back. While the Mac makes the Vetro Display, a tap on a window first shows the earlier display again.
 - When the link drops or the Session ends during a step, the phone gives back the old view and the keyboard.
 - A Mac with no window, a locked Mac and an older Mac app get no request. A person then reads the reason.
@@ -150,7 +150,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 | DISP-FIT-1 | `client-fit-one-tap`, `client-fit-closed-page`, `client-fit-switch-off`, `client-fit-too-large` | `apps/ClientAppleTests/ClientFitTests.swift` |
 | DISP-FIT-1 | `fit-device-name` | `apps/ClientAppleTests/FitOfferTests.swift` |
 | DISP-FIT-1 | `windows-fit-first` | `apps/ClientAppleUITests/FitUITests.swift` |
-| DISP-FIT-2 | `fit-never-empty`, `fit-steps-back`, `fit-steps-none` | `apps/ClientAppleTests/FitStateTests.swift` |
+| DISP-FIT-2 | `fit-never-empty`, `fit-steps-back`, `fit-steps-none`, `fit-leave-view` | `apps/ClientAppleTests/FitStateTests.swift` |
 | DISP-FIT-2 | `client-fit-refused`, `client-fit-no-window`, `client-fit-locked`, `client-fit-other-display`, `client-fit-other-window` | `apps/ClientAppleTests/ClientFitTests.swift` |
 | DISP-FIT-3 | `client-fit-undo` | `apps/ClientAppleTests/ClientFitTests.swift` |
 | DISP-FIT-3 | `fit-message-undo` | `apps/ClientAppleUITests/FitUITests.swift` |

@@ -133,10 +133,8 @@ enum FitState: Equatable, Sendable {
             return plan.undone(because: problem)
         case .locked:
             return plan.undone(because: nil)
-        case .displayMissing:
+        case .displayMissing, .otherPicture:
             return (.idle, [.restoreView(plan)])
-        case .otherPicture:
-            return (.idle, [])
         case .start, .undo, .messageEnded:
             return (self, [])
         }

@@ -93,6 +93,16 @@ struct FitStateTests {
         #expect(savedEnd.effects == [[.restoreView(Self.saved), .endDisplay(keepsChoice: true)]])
     }
 
+    @Test("Another picture gives back the view in each step that changed it [control:fit-leave-view]")
+    func otherPictureGivesBackTheView() {
+        for state in Self.states(of: Self.person) where state.planWithTemporaryView != nil {
+            for event in [FitEvent.otherPicture, .displayMissing] {
+                let path = Self.run([event], from: state)
+                #expect(path == Path(state: .idle, effects: [[.restoreView(Self.person)]]), "\(state) \(event)")
+            }
+        }
+    }
+
     @Test("A window that is too large asks for each larger display one time [control:fit-larger-display]")
     func largeWindowGetsALargerDisplay() {
         let round: [FitEvent] = [.displayShown, .listed([Self.notes]), .refused(Self.tooLarge)]

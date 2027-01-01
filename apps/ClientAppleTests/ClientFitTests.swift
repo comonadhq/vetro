@@ -221,6 +221,7 @@ struct ClientFitTests {
 
         try phone.store.tapWindow(#require(phone.store.shownWindows.first { $0.id == 12 }))
         #expect(phone.store.deviceDisplay.fitting == .idle)
+        #expect(phone.store.screenSetup == FitPhone.split && phone.savedSetup == FitPhone.split)
         let arranging = try #require(phone.store.windows.arranging)
         #expect(arranging.work == .row(12) && arranging.displayID == (time == .bringingTheWindow ? 77 : 1))
         if time == .makingTheDisplay {
