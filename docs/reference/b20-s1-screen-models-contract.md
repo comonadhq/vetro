@@ -216,7 +216,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-BLOCK-1 | `blocked-panel-keyboard` | `apps/ClientAppleTests/PhoneKeyboardMountedTests.swift` |
 | SM-BLOCK-1 | `password-bar-shows`, `client-password-autofill`, `password-sent-truthful` | `apps/ClientAppleTests/ClientPasswordInputTests.swift` |
 | SM-BLOCK-1 | `blocked-panel-audit` | `apps/ClientAppleUITests/AnswerVoiceOverUITests.swift` |
-| SM-BLOCK-2 | `host-input-block-watch` | `apps/HostMacTests/HostInputBlockTests.swift` |
+| SM-BLOCK-2 | `host-input-block-watch`, `host-input-block-end` | `apps/HostMacTests/HostInputBlockTests.swift` |
 | SM-STOP-1 | `host-user-stop-input`, `host-user-stop-display-change`, `host-user-stop-reconnect`, `host-user-stop-new-surface`, `host-stop-ends-picture` | `apps/HostMacTests/HostInputBlockTests.swift` |
 | SM-STOP-1 | `host-user-stop-streams`, `host-user-stop-next-session` | `apps/HostMacTests/HostSharingStopTests.swift` |
 | SM-STOP-1 | `capture-user-stop-first` | `Tests/CapturePipelineTests/CaptureUserStopPropagationTests.swift` |

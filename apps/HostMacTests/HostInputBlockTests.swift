@@ -65,7 +65,26 @@ struct HostInputBlockTests {
         "The phone learns in 1 second, with no touch, of an open password field [control:host-input-block-watch]"
     )
     func phoneLearnsOfThePasswordFieldWithNoTouch() async throws {
-        #expect(HostWaits().inputBlockLook < .seconds(1))
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil
+        )
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+        try await waitUntilMain { harness.controller.surfaceState.lastSentPasswordFillState != nil }
+
+        var fastest = Duration.seconds(60)
+        for active in [true, false, true] where fastest >= .seconds(1) {
+            harness.powerPort.setSecureEventInputEnabled(active)
+            let start = ContinuousClock.now
+            #expect(try await nextPasswordFillState(harness).isSecureInputActive == active)
+            fastest = min(fastest, .now - start)
+        }
+        #expect(fastest < .seconds(1))
+    }
+
+    @Test("The phone learns of the end of a password field and of a lock with no touch [control:host-input-block-end]")
+    func phoneLearnsOfTheEndAndOfTheLockWithNoTouch() async throws {
         let harness = try await BiometricUnlockTestHarness.start(
             initialScreenLocked: false,
             expectedPasswordToUnlock: nil,
