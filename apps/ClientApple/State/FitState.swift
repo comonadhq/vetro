@@ -10,6 +10,7 @@ struct FitPlan: Equatable, Sendable {
     var earlierSetup: ScreenSetup?
     var earlierDisplayID: UInt32?
     var roomierSizes: [MacTextSize] = []
+    var hasMacDisplay = true
 }
 
 enum FitEvent: Equatable, Sendable {
@@ -32,6 +33,7 @@ enum FitEffect: Equatable, Sendable {
     case askForDisplay(MacTextSize?)
     case arrange(WindowKey)
     case saveView
+    case closeSheet
     case restoreView(FitPlan)
     case endDisplay(keepsChoice: Bool)
     case showEarlierDisplay(FitPlan)
@@ -43,8 +45,8 @@ enum FitState: Equatable, Sendable {
 
     case idle
     case findingWindow(FitPlan)
-    case makingDisplay(FitPlan, window: WindowKey)
-    case bringingWindow(FitPlan, window: WindowKey)
+    case makingDisplay(FitPlan, window: WindowKey?)
+    case bringingWindow(FitPlan, window: WindowKey?)
     case fitted(FitPlan)
     case goingBack(FitPlan, because: ClientWindowsState.Problem?)
 
@@ -92,11 +94,11 @@ enum FitState: Equatable, Sendable {
     private func findWindow(_ event: FitEvent, _ plan: FitPlan) -> Step {
         switch event {
         case let .listed(windows):
-            guard let front = windows.first else {
+            guard !windows.isEmpty || !plan.hasMacDisplay else {
                 return (.idle, plan.told(.noWindow))
             }
             let view: [FitEffect] = plan.earlierSetup == nil ? [] : [.showWholePicture]
-            return (.makingDisplay(plan, window: front), view + [.askForDisplay(nil)])
+            return (.makingDisplay(plan, window: windows.first), view + [.askForDisplay(nil)])
         case let .listFailed(problem):
             return (.idle, plan.told(problem))
         case .otherPicture, .locked:
@@ -106,7 +108,7 @@ enum FitState: Equatable, Sendable {
         }
     }
 
-    private func makeDisplay(_ event: FitEvent, _ plan: FitPlan, _ window: WindowKey) -> Step {
+    private func makeDisplay(_ event: FitEvent, _ plan: FitPlan, _ window: WindowKey?) -> Step {
         switch event {
         case .displayShown: (.bringingWindow(plan, window: window), [.askForWindows])
         case .displayMissing, .otherPicture: (.idle, [.restoreView(plan)])
@@ -115,22 +117,22 @@ enum FitState: Equatable, Sendable {
         }
     }
 
-    private func bringWindow(_ event: FitEvent, _ plan: FitPlan, _ window: WindowKey) -> Step {
+    private func bringWindow(_ event: FitEvent, _ plan: FitPlan, _ window: WindowKey?) -> Step {
         switch event {
         case let .listed(windows):
             guard let front = windows.first else {
-                return plan.undone(because: .noWindow)
+                return plan.endedWithNoWindow
             }
-            let target = windows.contains(window) ? window : front
+            let target = windows.first { $0 == window } ?? front
             return (.bringingWindow(plan, window: target), [.arrange(target)])
         case .displayShown:
             return (self, [.askForWindows])
         case .arranged:
-            return plan.start == .person ? (.fitted(plan), [.saveView]) : (.idle, [])
+            return plan.done
         case .refused(.refused(.tooLarge, app: _)) where !plan.roomierSizes.isEmpty:
             return (.makingDisplay(plan.withoutTheNextSize, window: window), [.askForDisplay(plan.roomierSizes.first)])
         case let .refused(problem), let .listFailed(problem):
-            return plan.undone(because: problem)
+            return plan.ended(because: problem)
         case .locked:
             return plan.undone(because: nil)
         case .displayMissing, .otherPicture:
@@ -168,6 +170,21 @@ private extension FitPlan {
 
     func told(_ problem: ClientWindowsState.Problem) -> [FitEffect] {
         start == .person ? [.tell(problem)] : []
+    }
+
+    var done: FitState.Step {
+        start == .person ? (.fitted(self), [.saveView]) : (.idle, [])
+    }
+
+    var endedWithNoWindow: FitState.Step {
+        guard !hasMacDisplay else {
+            return undone(because: .noWindow)
+        }
+        return (done.state, done.effects + (start == .person ? [.closeSheet] : []))
+    }
+
+    func ended(because problem: ClientWindowsState.Problem) -> FitState.Step {
+        hasMacDisplay ? undone(because: problem) : (done.state, done.effects + [.tell(problem)])
     }
 
     func undone(because problem: ClientWindowsState.Problem?) -> FitState.Step {

@@ -9,10 +9,10 @@ Pictures == {"on", "starting", "off"}
 Windows == {"none", "asked", "known", "moving", "placed"}
 
 VARIABLES shape, timer, allowed, due, sent, open, shown, checkDue, picture, stopped,
-          events, takenAway, repeated, lostAnswer, window, ending
+          events, takenAway, repeated, lostAnswer, window, ending, bare
 
 vars == <<shape, timer, allowed, due, sent, open, shown, checkDue, picture, stopped,
-          events, takenAway, repeated, lostAnswer, window, ending>>
+          events, takenAway, repeated, lostAnswer, window, ending, bare>>
 
 Init ==
     /\ shape = 1
@@ -31,6 +31,7 @@ Init ==
     /\ lostAnswer = FALSE
     /\ window = "none"
     /\ ending = FALSE
+    /\ bare \in BOOLEAN
 
 Turn(s) ==
     /\ events < EventLimit
@@ -39,7 +40,7 @@ Turn(s) ==
     /\ timer' = TRUE
     /\ events' = events + 1
     /\ UNCHANGED <<allowed, due, sent, open, shown, checkDue, picture, stopped, takenAway, repeated, lostAnswer,
-                   window, ending>>
+                   window, ending, bare>>
 
 ChangeAllowed ==
     /\ events < EventLimit
@@ -47,7 +48,7 @@ ChangeAllowed ==
     /\ timer' = TRUE
     /\ events' = events + 1
     /\ UNCHANGED <<shape, due, sent, open, shown, checkDue, picture, stopped, takenAway, repeated, lostAnswer,
-                   window, ending>>
+                   window, ending, bare>>
 
 MayAsk == allowed /\ open = "none" /\ ~ending /\ (shown = "vetro" \/ due) /\ sent # shape
 
@@ -63,23 +64,23 @@ Settle ==
             /\ lostAnswer' = (lostAnswer \/ open # "none")
        ELSE UNCHANGED <<open, sent, due, takenAway, repeated, lostAnswer>>
     /\ window' = IF MayAsk /\ shown = "other" /\ window = "none" THEN "asked" ELSE window
-    /\ UNCHANGED <<shape, allowed, shown, checkDue, picture, stopped, events, ending>>
+    /\ UNCHANGED <<shape, allowed, shown, checkDue, picture, stopped, events, ending, bare>>
 
 ListWindows(hasWindow) ==
     /\ window = "asked"
     /\ hasWindow => ~stopped
-    /\ window' = IF hasWindow THEN "known" ELSE "none"
-    /\ timer' = (timer \/ hasWindow)
+    /\ window' = IF hasWindow \/ bare THEN "known" ELSE "none"
+    /\ timer' = (timer \/ hasWindow \/ bare)
     /\ UNCHANGED <<shape, allowed, due, sent, open, shown, checkDue, picture, stopped, events, takenAway, repeated,
-                   lostAnswer, ending>>
+                   lostAnswer, ending, bare>>
 
 MoveWindow(isDone) ==
     /\ window = "moving"
     /\ isDone => ~stopped
     /\ window' = IF isDone THEN "placed" ELSE "none"
-    /\ ending' = ~isDone
+    /\ ending' = (~isDone /\ ~bare)
     /\ UNCHANGED <<shape, timer, allowed, due, sent, open, shown, checkDue, picture, stopped, events, takenAway,
-                   repeated, lostAnswer>>
+                   repeated, lostAnswer, bare>>
 
 EndDisplay ==
     /\ ending
@@ -87,7 +88,7 @@ EndDisplay ==
     /\ open' = "end"
     /\ sent' = 0
     /\ UNCHANGED <<shape, timer, allowed, due, shown, checkDue, picture, stopped, events, takenAway, repeated,
-                   lostAnswer, window, ending>>
+                   lostAnswer, window, ending, bare>>
 
 ChooseOther ==
     /\ events < EventLimit
@@ -98,7 +99,7 @@ ChooseOther ==
     /\ window' = IF shown = "other" THEN "none" ELSE window
     /\ events' = events + 1
     /\ UNCHANGED <<shape, timer, allowed, sent, shown, checkDue, picture, stopped, takenAway, repeated, lostAnswer,
-                   ending>>
+                   ending, bare>>
 
 Answer(isAccepted) ==
     /\ open # "none"
@@ -113,14 +114,14 @@ Answer(isAccepted) ==
     /\ timer' = TRUE
     /\ picture' = IF isAccepted /\ ~(stopped /\ open = "end") THEN "on" ELSE picture
     /\ stopped' = (stopped /\ (~isAccepted \/ open = "end"))
-    /\ UNCHANGED <<shape, allowed, due, sent, checkDue, events, takenAway, repeated, lostAnswer>>
+    /\ UNCHANGED <<shape, allowed, due, sent, checkDue, events, takenAway, repeated, lostAnswer, bare>>
 
 DisplaysChange ==
     /\ events < EventLimit
     /\ checkDue' = TRUE
     /\ events' = events + 1
     /\ UNCHANGED <<shape, timer, allowed, due, sent, open, shown, picture, stopped, takenAway, repeated, lostAnswer,
-                   window, ending>>
+                   window, ending, bare>>
 
 CheckDisplays ==
     /\ checkDue
@@ -129,13 +130,13 @@ CheckDisplays ==
     /\ lostAnswer' = (lostAnswer \/ open # "none")
     /\ picture' = IF stopped THEN picture ELSE "starting"
     /\ UNCHANGED <<shape, timer, allowed, due, sent, open, shown, stopped, events, takenAway, repeated, window,
-                   ending>>
+                   ending, bare>>
 
 PictureStarts ==
     /\ picture = "starting"
     /\ picture' = IF stopped THEN "off" ELSE "on"
     /\ UNCHANGED <<shape, timer, allowed, due, sent, open, shown, checkDue, stopped, events, takenAway, repeated,
-                   lostAnswer, window, ending>>
+                   lostAnswer, window, ending, bare>>
 
 StopAtTheMac ==
     /\ events < EventLimit
@@ -144,7 +145,7 @@ StopAtTheMac ==
     /\ picture' = IF picture = "starting" THEN picture ELSE "off"
     /\ events' = events + 1
     /\ UNCHANGED <<shape, timer, allowed, due, sent, open, shown, checkDue, takenAway, repeated, lostAnswer,
-                   window, ending>>
+                   window, ending, bare>>
 
 Rest ==
     /\ ~timer
@@ -198,14 +199,16 @@ TypeOK ==
     /\ lostAnswer \in BOOLEAN
     /\ window \in Windows
     /\ ending \in BOOLEAN
+    /\ bare \in BOOLEAN
 
 NobodyIsTakenAway == ~takenAway
 ASizeGoesOutOneTime == ~repeated
 EachRequestKeepsItsAnswer == ~lostAnswer
 AStopKeepsThePictureOff == stopped => picture # "on"
 AFirstDisplayHasAWindow == open = "size" /\ shown = "other" => window = "known"
-AnEmptyDisplayIsOnItsWayOut == shown = "vetro" /\ window = "none" => ending
-NoDisplayStaysEmpty == (shown = "vetro" /\ window = "moving") ~> (window = "placed" \/ shown = "other")
+AnEmptyDisplayIsOnItsWayOut == shown = "vetro" /\ window = "none" => ending \/ bare
+AMacWithNoDisplayKeepsTheNewOne == bare => ~ending
+NoDisplayStaysEmpty == (shown = "vetro" /\ window = "moving" /\ ~bare) ~> (window = "placed" \/ shown = "other")
 TheLastShapeGoesOut == <>[](shown = "vetro" /\ allowed => sent = shape)
 
 ====

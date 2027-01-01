@@ -253,7 +253,7 @@ export const guides: readonly Guide[] = [
     documentTitle: "Control a headless Mac mini from iPhone | Vetro",
     description:
       "If your Mac has no screen, Vetro can open a display sized to your iPhone or iPad. Leave the Mac signed in. If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you.",
-    updated: "2026-12-24",
+    updated: "2027-01-01",
     blocks: [
       {
         kind: "answer",
@@ -272,7 +272,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.display,
-            `Pair your iPhone or iPad and connect. ${whilePhoneBeta("Tap the Vetro button, open Windows, and turn on Vetro Display.", "If the Mac shows only its desktop, open a window there first, for example in Safari. Then tap the Vetro button, open Windows, and turn on Fit to iPhone, or Fit to iPad on an iPad. The front window moves to the new display.")}`,
+            `Pair your iPhone or iPad and connect. ${whilePhoneBeta("Tap the Vetro button, open Windows, and turn on Vetro Display.", "If Vetro says that the Mac has no display, tap Fit to iPhone, or Fit to iPad on an iPad. If you see a Mac desktop instead, open a window there first, for example in Safari. Then tap the Vetro button, open Windows, and turn on Fit to iPhone or Fit to iPad. The front window moves to the new display.")}`,
           ),
           [text("Leave the Mac signed in with Vetro for Mac open. If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you.")],
         ],

@@ -95,7 +95,7 @@ struct ClientFitTests {
         await phone.stop()
     }
 
-    @Test("A Mac with no window keeps its display and says so [control:client-fit-no-window]")
+    @Test("A Mac with a display and no window keeps its display and says so [control:client-fit-no-window]")
     func noWindowKeepsTheDisplay() async throws {
         let phone = try await FitPhone.start(windows: [])
         phone.store.startFit(isPad: false)

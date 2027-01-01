@@ -378,6 +378,9 @@ extension WorkspaceStore {
         case let .unavailable(reason):
             displayFocusState.surfaceNoticeBanner = unavailableMessage(for: reason)
         case .display:
+            if previousSurface == .unavailable(.noDisplays) {
+                displayFocusState.surfaceNoticeBanner = nil
+            }
             if case .window = previousSurface, outcome.requestID == nil {
                 displayFocusState.surfaceNoticeBanner = """
                 The Mac does not show this window now, so you see the desktop. Choose a window in Windows.
@@ -410,7 +413,9 @@ extension WorkspaceStore {
     func unavailableMessage(for reason: SurfaceUnavailableReason) -> LocalizedStringResource {
         switch reason {
         case .noDisplays:
-            "The Mac has no display now. Open its lid or connect a display."
+            block(of: .vetroDisplay) == nil
+                ? "The Mac has no display now. Let Vetro make one for this device, or connect a display."
+                : "The Mac has no display now. Open its lid or connect a display."
         case .screenRecordingDenied:
             "The Mac does not let Vetro see the screen. Open Vetro on the Mac and allow Screen Recording."
         case .windowClosed:
