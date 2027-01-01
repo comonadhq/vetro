@@ -816,7 +816,7 @@ PY
 }
 
 checkLocalizations() {
-  xcodegen generate --project apps --quiet
+  [ -n "${VETRO_HAS_PROJECT:-}" ] || xcodegen generate --project apps --quiet
 
   local archive_path="$TMP_ROOT/VetroClient.xcarchive"
   xcodebuild archive \

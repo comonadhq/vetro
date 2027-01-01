@@ -125,6 +125,7 @@ classify_path() {
 
     apps/ClientApple/Info.plist | apps/ClientApple/PrivacyInfo.xcprivacy | \
     apps/ClientApple/*.entitlements | \
+    apps/ClientApple/Widgets/Info.plist | apps/ClientApple/Widgets/PrivacyInfo.xcprivacy | \
     apps/ClientApple/VetroClientApp.swift | \
     apps/ClientApple/UI/ClientLegalLinks.swift | \
     apps/ClientApple/UI/PersonalUpgradeSheetView.swift | \

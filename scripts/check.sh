@@ -15,6 +15,15 @@ if [ -n "${VETRO_LOCK:-}" ]; then
   unset VETRO_LOCK
   exec "$lock" scripts/check.sh "$@"
 fi
+RUNS=.build/check.runs
+mkdir -p .build
+if [ -s "$RUNS/pid" ] && ! kill -0 "$(cat "$RUNS/pid")" 2>/dev/null; then rm -rf "$RUNS"; fi
+if ! mkdir "$RUNS" 2>/dev/null; then
+  echo "Another check runs in this folder." >&2
+  exit 1
+fi
+echo "$$" >"$RUNS/pid"
+trap 'rm -rf "$RUNS"' EXIT
 
 MODE=${1:-quick}
 APPROVES=
@@ -50,6 +59,10 @@ step() {
   return "$code"
 }
 
+changes_library() {
+  grep -qE '^(Packages/VetroTailnet/(go|headers)/|Packages/VetroTailnet/.*sha256$|scripts/build-tailnet)' <<<"$files"
+}
+
 TESTED=$(git rev-parse HEAD)
 is_tested_on_github() {
   [ -z "$(git status --porcelain)" ] && [ "$(git rev-parse HEAD)" = "$TESTED" ] &&
@@ -70,13 +83,12 @@ else
 fi
 if [ -n "$APPROVES" ]; then
   is_tested_on_github || { echo "Commit and push first, so that the tested code is the code of the pull request." >&2; exit 1; }
-  if grep -qE '^(Packages/VetroTailnet/(go|headers)/|Packages/VetroTailnet/.*sha256$|scripts/build-tailnet)' <<<"$files"; then
+  if changes_library; then
     echo "Only GitHub can prove a change of the Go library. Push with no mark." >&2
     exit 1
   fi
 fi
 touches() { grep -qx "$1=true" <<<"$scopes"; }
-changes() { [ "$MODE" = full ] || grep -q "^$1" <<<"$files"; }
 echo "$MODE run, parts: $(sed -n 's/=true$//p' <<<"$scopes" | tr '\n' ' ')"
 
 PHONE_BUILD=(ARCHS=arm64 ONLY_ACTIVE_ARCH=YES)
@@ -153,27 +165,30 @@ go_checks() {
   )
 }
 
-units() {
-  local arguments=() line
-  while IFS= read -r line; do arguments+=("$line"); done < <(scripts/test-parts.py "$2" "$3")
-  step "phone-$(($2 + 1))-of-$3-tests" test_phone "$1" "${arguments[@]}"
+test_part() {
+  local simulator=$1 chosen line arguments=()
+  shift
+  chosen=$(scripts/test-parts.py "$@") || return 1
+  while IFS= read -r line; do arguments+=("$line"); done <<<"$chosen"
+  test_phone "$simulator" "${arguments[@]}"
 }
 
-journeys() {
-  step "$1" test_phone "$2" -only-testing:VetroClientUITests -skip-testing:VetroClientUITests/ScreenGalleryUITests
-}
+units() { step "phone-$(($2 + 1))-of-$3-tests" test_part "$1" units "$2" "$3"; }
+journeys() { step "phone-$(($2 + 1))-of-$3-journeys" test_part "$1" journeys "$2" "$3"; }
 
 # The iPad journeys skip themselves on an iPhone, and the iPhone journeys skip themselves on an iPad.
-# With several iPhones, the last one runs the journeys, and the others share the unit tests.
+# In the quick run, the last of several iPhones has the few journeys, and the others share the unit tests.
+# In the full run, each iPhone has a part of both.
 phone_checks() {
   local count=${#phones[@]} part
-  journeys pad-journeys "$pad" &
-  if [ "$count" = 1 ]; then
-    units "${phones[0]}" 0 1
-    journeys phone-journeys "${phones[0]}"
+  step pad-journeys test_part "$pad" journeys 0 1 &
+  if [ "$MODE" = full ] || [ "$count" = 1 ]; then
+    for ((part = 0; part < count; part++)); do
+      { units "${phones[part]}" "$part" "$count"; journeys "${phones[part]}" "$part" "$count"; } &
+    done
   else
     for ((part = 0; part < count - 1; part++)); do units "${phones[part]}" "$part" "$((count - 1))" & done
-    journeys phone-journeys "${phones[count - 1]}"
+    journeys "${phones[count - 1]}" 0 1 &
   fi
   wait
 }
@@ -191,12 +206,13 @@ package_track() {
   [ "$MODE" = full ] && way=--no-parallel
   step package-build swift build --build-tests -j "$share" "${STRICT[@]}" &&
     step package-tests swift test --skip-build "$way" "${STRICT[@]}"
-  if changes Packages/VetroTailnet/; then
-    step tailnet-tests swift test -j "$share" --no-parallel --package-path Packages/VetroTailnet "${STRICT[@]}"
-  fi
-  if changes Packages/VetroLocalModel/; then
-    step local-model-tests swift test -j "$share" --no-parallel --package-path Packages/VetroLocalModel "${STRICT[@]}"
-  fi
+  step tailnet-tests swift test -j "$share" --no-parallel --package-path Packages/VetroTailnet "${STRICT[@]}"
+  step local-model-tests swift test -j "$share" --no-parallel --package-path Packages/VetroLocalModel "${STRICT[@]}"
+}
+
+fuzz_track() {
+  step fuzz swift run -c release -j "$share" --scratch-path .build/fuzz "${STRICT[@]}" \
+    VetroFuzz --iterations 25000 --seed 20261130
 }
 
 go_track() {
@@ -216,7 +232,6 @@ self_built() {
 }
 
 small_release_checks() {
-  step fuzz swift run -c release -j "$share" "${STRICT[@]}" VetroFuzz --iterations 25000 --seed 20261130
   step self-build-tests swift test -j "$share" --no-parallel --scratch-path .build/self-built "${STRICT[@]}" \
     -Xswiftc -DVETRO_DISABLE_BILLING --filter SessionStateMachineTests
   step mac-profile ./scripts/verify-host-profile.sh
@@ -253,9 +268,11 @@ for part in packages host client; do
   if touches "$part"; then tracks=$((tracks + 1)); fi
 done
 share=$((JOBS / (tracks > 0 ? tracks : 1)))
+if [ -n "$files" ] && changes_library; then step go-library-build ./scripts/build-tailnet-xcframework.sh; fi
 if touches go; then go_track & fi
-if touches packages; then package_track & fi
+if touches packages; then package_track & fuzz_track & fi
 if { touches host || touches client; } && step project make_project; then
+  export VETRO_HAS_PROJECT=1
   if touches client && step simulators find_simulators; then phone_track & fi
   if touches host; then mac_track & fi
 fi

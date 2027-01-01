@@ -30,7 +30,7 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 - A pull request runs the quick set. The run at night and a manual run set `VETRO_FULL_TESTS=1` for `swift test`. They also set `TEST_RUNNER_VETRO_FULL_TESTS=1`, because `xcodebuild` gives a test only the variables with this prefix.
 - `scripts/check.sh quick` runs the quick set on a Mac of a person before a merge, and only the parts that the change touches. `scripts/check.sh full` runs each test and each release check before a release.
 - The interface tests of the iPad run only with `scripts/check.sh`. The pictures of `ScreenGalleryUITests` are not a part of a set.
-- `scripts/check.sh` uses up to 4 iPhone simulators that run now. The last one runs the journeys, and the others share the unit tests (`scripts/test-parts.py`). The first part skips only the suites of the other parts, so a new suite always runs.
+- `scripts/check.sh` uses up to 4 iPhone simulators that run now. In the quick run, the last one runs the journeys, and the others share the unit tests (`scripts/test-parts.py`). In the full run, each one has a part of both. The first part skips only the suites of the other parts, so a new suite always runs.
 - `scripts/check.sh approve` runs the quick set for the pushed commit. For a change of `release_packaging`, it also runs the release checks. When all checks pass and the pull request still has this commit, it sets `ci:local-verified`. GitHub then needs about 1 minute and no Mac.
 - It gives no mark for a change of the Go library, because only the Xcode of GitHub gives the committed checksum.
 

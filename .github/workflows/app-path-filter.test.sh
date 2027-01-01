@@ -189,6 +189,9 @@ assert_scopes true false false false true true \
   apps/ClientApple/VetroClientApp.swift
 
 assert_scopes true false false false true true \
+  apps/ClientApple/Widgets/PrivacyInfo.xcprivacy
+
+assert_scopes true false false false true true \
   apps/ClientApple/UI/ClientLegalLinks.swift
 
 assert_scopes true false false false true true \
