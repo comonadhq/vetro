@@ -9,12 +9,12 @@ It maps the criteria of that change to automated controls.
 - The site offers the newest stable release. While no stable release exists, it offers the newest beta.
 - `/download/vetro-for-mac.dmg` redirects to the disk image of that release on GitHub. Each download button and the page `/mac` use this address.
 - A text with a fact of the release has a mark such as `{macNeeds}` in its source (`apps/website/src/lib/release-copy.ts`). Each page fills the marks from the release. macOS 27 runs only on Apple silicon, so the text names Intel only below 27.
-- Version 1.0 changed some buttons and steps of both apps. A text about them has two forms, one for the beta and one for the release. `whileMacBeta` marks a text about the Mac app, and the update feed selects its form [criterion:SITE-RELEASE-3].
+- Version 1.0 changed some buttons and steps of both apps. The Mac app has them since `1.0.0-rc.15`, so each text about the Mac app has only the new form. `whileMacBeta` marks the sentence about the public beta, and the update feed selects its form [criterion:SITE-RELEASE-3].
 - The Mac app can be public some days before the phone app. So `whilePhoneBeta` marks a text about the phone app, and the constant `phoneRelease` in `apps/website/src/lib/phone-release.ts` selects its form. A Mac release changes no text about the phone app [criterion:SITE-RELEASE-4].
 - The guides finish the sign-in to Tailscale on the phone. The Mac offers its sign-in page only during a Session on the same Wi-Fi, and a Session needs a plan. So a guide names that page only for a person whom Vetro asks to click it.
 - Fit to iPhone moves the front window, and with no window it makes no display. So each text that turns on Fit first opens a window on the Mac, also for a Mac with no screen.
 - The owner changes `phoneRelease` from `beta` to `app-store` when the App Store page is public. The texts that say where the phone app is change at the same time.
-- The pictures of the guides show version 1.0. A picture of a page that looks different in the beta has the mark `newIn` with the name of its app. A guide step shows no such picture while that app is in beta [criterion:SITE-RELEASE-5].
+- The pictures of the guides show version 1.0. A picture of a page that looks different in the published app has the mark `newIn` with the name of its app. A guide step shows no such picture while that app is in beta. The Mac app has no such page [criterion:SITE-RELEASE-5].
 - The cover pictures of `/guides` and the pictures of the first page show version 1.0 at all times.
 - The need of the phone app comes from `minimumIOS` in `apps/website/src/lib/site.ts`. The copy test compares it with `project.yml`.
 - The pages refresh after 5 minutes with no new deploy. So a new release shows on the site without a change in this repository [criterion:SITE-RELEASE-1].
@@ -32,6 +32,8 @@ It maps the criteria of that change to automated controls.
 - The section of the next version has the download button only when the site offers one of its builds.
 - After a stable release, move its text from `nextNotes` to `releaseNotes` under its version. Give each candidate of that version its own short text too. Then start the next text.
 - The text of 1.0 starts with the advice to update both apps together for a tunnel. No text promises a function that is off or waits for a permission [criterion:SITE-CHANGELOG-1].
+- The website calls Ask a beta wherever it offers it. No other function of 1.0 has this word [criterion:SITE-ASK-1].
+- The guide for Codex and OpenCode has the exact commands of the app. It says what a connection needs and when it ends [criterion:SITE-ASK-2].
 
 ## First page and the self-build guide
 
@@ -108,6 +110,8 @@ It maps the criteria of that change to automated controls.
 | SITE-RELEASE-5 | `site-guide-pictures` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-SUPPORT-2 | `site-support-tracking` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-SUPPORT-3 | `site-support-restore` | `apps/website/src/lib/copy-contract.test.tsx` |
+| SITE-ASK-1 | `site-ask-beta` | `apps/website/src/lib/copy-contract.test.tsx` |
+| SITE-ASK-2 | `site-assistant-guide` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-CHANGELOG-1 | `site-changelog-complete`, `site-changelog-next`, `site-changelog-truth`, `site-changelog-links` | `apps/website/src/lib/changelog.test.tsx` |
 | SITE-HOME-1 | `site-home-no-self-build` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-CLIP-1 | `site-clip-still-first`, `site-clip-motion`, `site-clip-failure` | `apps/website/src/lib/hero-clip.test.tsx` |

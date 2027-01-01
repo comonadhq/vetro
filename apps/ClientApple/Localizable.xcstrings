@@ -9978,6 +9978,65 @@
         }
       }
     },
+    "Ask is in beta. It can choose the wrong control, so look at each step." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Funktion ist noch eine Beta. Sie kann das falsche Steuerelement wählen, also sieh dir jeden Schritt an."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask is in beta. It can choose the wrong control, so look at each step."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta función está en fase beta. Puede elegir el control equivocado, así que revisa cada paso."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette fonction est en version bêta. Elle peut choisir la mauvaise commande : vérifiez chaque étape."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa funzione è in versione beta. Può scegliere il controllo sbagliato, quindi verifica ogni passaggio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この機能はベータ版です。間違ったコントロールを選ぶことがあるので、各ステップを確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 기능은 베타 버전입니다. 잘못된 컨트롤을 선택할 수 있으니 각 단계를 확인하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta função está em versão beta. Ela pode escolher o controle errado, então confira cada etapa."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此功能为 Beta 版，可能会选错控件，请查看每个步骤。"
+          }
+        }
+      }
+    },
     "Ask never works in System Settings and in the terminals and password apps that Vetro knows." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11803,6 +11862,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "电池 %@"
+          }
+        }
+      }
+    },
+    "Beta" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bêta"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ベータ版"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "베타"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta 版"
           }
         }
       }

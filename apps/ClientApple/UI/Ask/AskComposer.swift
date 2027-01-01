@@ -27,7 +27,7 @@ struct AskComposer: View {
     }
 
     var body: some View {
-        KitSheet(title: "Ask Vetro", onBack: onBack, onClose: store.closeMenuSearch) {
+        KitSheet(title: "Ask Vetro", isBeta: true, onBack: onBack, onClose: store.closeMenuSearch) {
             KitScrollPage {
                 VStack(alignment: .leading, spacing: 14) {
                     target
@@ -172,8 +172,13 @@ struct AskComposer: View {
             : "Separate steps with “then”. You review each action before it runs."
     }
 
+    private var betaLine: LocalizedStringResource? {
+        store.hasOpenAskWork
+            ? nil : "Ask is in beta. It can choose the wrong control, so look at each step."
+    }
+
     private var field: some View {
-        KitSection(footer: hint) {
+        KitSection(note: betaLine, footer: hint) {
             SpokenField(
                 draft: draft,
                 prompt: guidance ? "Which control should Vetro highlight?" : "What should the Mac do?",

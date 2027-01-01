@@ -97,6 +97,7 @@ final class DesktopTalk {
     var undoTargets: [UndoTarget] { undoSteps.map(\.target) }
     @ObservationIgnored let textEditCounter = TextEditEpoch()
     @ObservationIgnored var textEditMonitor: Any?
+    @ObservationIgnored var otherApps = OtherAppInput.real
     var recentSpeech: SpeechEchoFilter.RecentSpeech?
     var lastSpeechEndedAt: ContinuousClock.Instant?
     var heardDuringSpeech = false
@@ -402,9 +403,7 @@ extension DesktopTalk {
         }
         guard textEditMonitor == nil else { return }
         let counter = textEditCounter
-        textEditMonitor = NSEvent.addGlobalMonitorForEvents(
-            matching: [.keyDown, .leftMouseDown, .rightMouseDown]
-        ) { event in
+        textEditMonitor = otherApps.watch([.keyDown, .leftMouseDown, .rightMouseDown]) { event in
             if event.type == .keyDown,
                event.keyCode == 53 || DesktopShortcut.isAskKey(event.keyCode, with: event.modifierFlags) { return }
             counter.bump()

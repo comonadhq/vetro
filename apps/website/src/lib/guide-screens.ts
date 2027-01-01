@@ -22,36 +22,36 @@ export function guideScreenPath(screen: GuideScreen, theme: "light" | "dark"): s
 }
 
 export const guideScreens = {
-  permissions: newIn("mac", screen(
+  permissions: screen(
     "host-permissions", 1200, 764,
     "Permissions settings in Vetro for Mac showing Screen Recording, Accessibility and App Management",
     "Use Permissions in Vetro for Mac to check which macOS permissions are allowed.",
-  )),
-  hosting: newIn("mac", screen(
+  ),
+  hosting: screen(
     "host-remote-access-signed-out", 1200, 764,
     "Mac mini in Remote Access with sharing on, above the Tailscale and Cloudflare settings",
     "Remote Access makes the Mac available for pairing and connections.",
-  )),
-  pairing: newIn("mac", screen(
+  ),
+  pairing: screen(
     "host-pair-device-guide-qr", 1360, 962,
     "Pair Device window in Vetro for Mac with a QR code that opens the pairing guide",
     "Scan this example with Camera to open the guide. To pair, use Vetro to scan the code on your own Mac.",
-  )),
-  manualPairing: newIn("mac", screen(
+  ),
+  manualPairing: screen(
     "host-pair-device-manual-redacted", 1360, 650,
     "Manual pairing in Vetro for Mac, for an iPhone or iPad with no camera",
     "Compare the 6 digits on both devices before you approve pairing.",
-  )),
-  devices: newIn("mac", screen(
+  ),
+  devices: screen(
     "host-devices", 1200, 764,
     "Devices settings in Vetro for Mac with a button to end access beside each paired device",
     "End a device's access under Devices. It must pair again to reconnect.",
-  )),
-  remote: newIn("mac", screen(
+  ),
+  remote: screen(
     "host-remote-access", 1760, 1240,
     "Remote Access settings in Vetro for Mac showing a signed-in Tailscale account and the Cloudflare controls",
     "Set up a Cloudflare Tunnel or a Quick Tunnel in Remote Access on the Mac.",
-  )),
+  ),
   remoteSignIn: newIn("phone", screen(
     "client-tailnet-sign-in", 750, 1631,
     "Tailscale sign-in in Vetro, with the choice to finish on Mac mini or to Sign In Here",

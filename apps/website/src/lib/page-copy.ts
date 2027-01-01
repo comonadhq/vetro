@@ -1,4 +1,4 @@
-import { fact, whileMacBeta, whilePhoneBeta } from "@/lib/release-copy";
+import { fact, whilePhoneBeta } from "@/lib/release-copy";
 import { link, text, type Availability, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 
@@ -268,10 +268,7 @@ export const steps: readonly Step[] = [
     id: "host",
     runs: [
       text(
-        whileMacBeta(
-          "Confirm the short setup, then allow Screen Recording, Accessibility and Local Network access.",
-          "Follow the setup. It explains Screen Recording, Accessibility and Local Network, one step at a time.",
-        ),
+        "Follow the setup. It explains Screen Recording, Accessibility and Local Network, one step at a time.",
       ),
     ],
     screen: "permissions",

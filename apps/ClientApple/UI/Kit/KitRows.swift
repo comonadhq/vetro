@@ -26,6 +26,7 @@ struct KitRow<Trailing: View>: View {
     private let glyph: KitRowGlyph?
     private let titleText: Text
     private let subtitleText: Text?
+    private var isBeta = false
     private let action: (() -> Void)?
     private let trailing: Trailing
 
@@ -39,12 +40,14 @@ struct KitRow<Trailing: View>: View {
         glyph: KitRowGlyph? = nil,
         title: LocalizedStringResource,
         subtitle: LocalizedStringResource? = nil,
+        isBeta: Bool = false,
         action: (() -> Void)? = nil,
         @ViewBuilder trailing: () -> Trailing
     ) {
         self.glyph = glyph
         titleText = Text(title)
         subtitleText = subtitle.map { Text($0) }
+        self.isBeta = isBeta
         self.action = action
         self.trailing = trailing()
     }
@@ -67,12 +70,14 @@ struct KitRow<Trailing: View>: View {
         glyph: KitRowGlyph? = nil,
         title: LocalizedStringResource,
         verbatimSubtitle: String?,
+        isBeta: Bool = false,
         action: (() -> Void)? = nil,
         @ViewBuilder trailing: () -> Trailing
     ) {
         self.glyph = glyph
         titleText = Text(title)
         subtitleText = verbatimSubtitle.map { Text(verbatim: $0) }
+        self.isBeta = isBeta
         self.action = action
         self.trailing = trailing()
     }
@@ -147,8 +152,20 @@ struct KitRow<Trailing: View>: View {
 
     private var texts: some View {
         VStack(alignment: .leading, spacing: 2) {
-            titleText
-                .foregroundStyle(isDimmed ? palette.textSecondary.color : palette.textPrimary.color)
+            if isBeta {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        title
+                        KitBetaMark()
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        title
+                        KitBetaMark()
+                    }
+                }
+            } else {
+                title
+            }
             if let subtitleText {
                 subtitleText
                     .kitType(.detail)
@@ -157,6 +174,11 @@ struct KitRow<Trailing: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    private var title: some View {
+        titleText
+            .foregroundStyle(isDimmed ? palette.textSecondary.color : palette.textPrimary.color)
+    }
 }
 
 extension KitRow where Trailing == EmptyView {
@@ -164,9 +186,10 @@ extension KitRow where Trailing == EmptyView {
         glyph: KitRowGlyph? = nil,
         title: LocalizedStringResource,
         subtitle: LocalizedStringResource? = nil,
+        isBeta: Bool = false,
         action: (() -> Void)? = nil
     ) {
-        self.init(glyph: glyph, title: title, subtitle: subtitle, action: action) {
+        self.init(glyph: glyph, title: title, subtitle: subtitle, isBeta: isBeta, action: action) {
             EmptyView()
         }
     }

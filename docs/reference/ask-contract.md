@@ -124,13 +124,7 @@ To use the other engine, open **Advanced** → **Voice**, download Whisper Base 
 
 Voice controls can select a numbered choice, pause, resume or stop a review. They cannot approve it. For these commands, Whisper checks the same recording with different amounts of silence. Two readings must agree. Conflicting commands give no result. A choice or a request to resume must match on the first reading. Partial words cannot select a choice. If both readings miss a short word, Ask can try again for Stop or Pause only. A missed command leaves the review in place.
 
-**Speak Answers** starts off. A spoken answer can include control names, help, a total, a suggested row of visible text or a complete explanation. Vetro waits for reading access before it speaks about text. It skips automatic replies during capture and local tool requests. With **Automatic**, the voice follows the language of the answer. A short or unclear answer uses the dictation language. You can choose a particular voice instead.
-
-### Set up a local client
-
-Choose **Connect Local Tool** from the Ask bar. Review the location and the Vetro entry before you add it. Start a new client session. Bring an app to the front and connect to it from the Ask bar. This grant expires after the chosen time. Remove the entry from the same menu. A change to the settings file after the preview requires a new review.
-
-The optional **Reported app** filter only narrows access. The name comes from the client. It grants no rights. A different helper process cannot continue the connection, even with the same name.
+**Speak Answers** starts off. A spoken answer can include control names, help, a total, a suggested row of visible text or a complete explanation. Vetro waits for reading access before it speaks about text. It skips automatic replies during capture and while an assistant waits. With **Automatic**, the voice follows the language of the answer. A short or unclear answer uses the dictation language. You can choose a particular voice instead.
 
 ### Dictate to a Mac app
 
@@ -247,6 +241,26 @@ The report checks the first choice of control. A correct result includes a refus
 - Rows of a list, text in a document and items of an open menu are not targets.
 - Some apps expose page controls only on request. In the Mac development build, **Find Page Controls** offers a separate lookup after a miss. It checks the same window and title and searches only the page. Vetro tries to restore any setting it changed, even on cancellation. A failure to restore it stops the request. Page buttons still need a manual click. The phone and local tools cannot start this lookup.
 
+## Beta
+
+Ask is a beta function. It stays off until a person turns it on. The mark Beta stands beside its name in the settings, in the menu bar and on both start pages of the Mac. On the phone, it is in Commands. One line says what it means: Ask can choose the wrong control, so a person looks at each step. The texts for the App Store do not use the word, because rule 2.2 of App Review sends a beta app to TestFlight.
+
+## Assistants on the Mac
+
+An assistant on the same Mac, such as Codex or OpenCode, can use Ask through the helper `VetroAsk --mcp`.
+
+- **Settings** → **Ask** → **Connect an Assistant** has the steps. Each assistant has one way in and one way out. Codex, OpenCode and Claude Code have a command. For Cursor and Visual Studio Code, Vetro edits the settings file after a preview. A change to that file after the preview needs a new review.
+- A connection is for one app. It ends when another app comes to the front, and terminals are never a target. So a person asks in the terminal first, clicks the app and then clicks Connect.
+- For this, the first request waits 2 minutes at most for that click. Only `look`, `screenshot` and `open` can start a connection, and only they wait. Codex gives a tool 5 minutes, and OpenCode gives it 12 hours.
+- The wait gives the assistant no access. The person still chooses the app, clicks Connect and reviews each request.
+- A question of the assistant in its terminal also ends the connection. The tools claim only what always holds: `look`, `screenshot` and `stop` only read, and `type` and `scroll` destroy nothing. A click can reach a web page, so Vetro claims nothing for it, and Codex asks. The page shows the option of Codex and of Claude Code that permits the tools of Vetro from the start. The person decides this in the assistant. OpenCode asks nothing.
+- A new connection can only look. Steps, pictures, other apps and drawings each have a switch. Without it, a request ends at once, and the answer names the switch.
+- A request belongs to the connection that took it. After Disconnect, it never starts the next connection.
+- When two assistants wait at one time, the first one takes the connection. The card and the menu bar name it, and the filter **Assistant** limits it to one name.
+- The names of menu commands are in English. In an app with other menus, `press` finds nothing.
+- This filter only narrows access. The assistant supplies its own name. A different helper process cannot continue a connection, also with the same name.
+- The phone approval of commands is a different function, and it knows only Claude Code (`agent-permission-contract.md`).
+
 ## Acceptance criteria
 
 - Given a request from a phone, then the Mac reads nothing before a match of this visit with the biometrics of the Pairing [criterion:ASK-1].
@@ -262,6 +276,9 @@ The report checks the first choice of control. A correct result includes a refus
 - Given a Mac with no Session, then only a local approval can act on the selected control. A stop or a new Session cancels the request [criterion:ASK-11].
 - Given a request in the one field, then its words choose a step, a list, a reading or the menus. No word of a list, a reading or the menus gives a press [criterion:ASK-13].
 - Given a miss, then the card offers the other ways as verbs. Each reading asks for consent again [criterion:ASK-14].
+- Given each place where a person starts Ask, then it shows the mark Beta and says what it means [criterion:ASK-15].
+- Given an assistant on the Mac, then Vetro gives its exact command and the steps to connect it to one app [criterion:ASK-16].
+- Given a first request of an assistant with no connection, then it waits 2 minutes at most for the click on Connect. Each other request ends at once, and a step with no permission names the switch [criterion:ASK-17].
 - Given a paired phone and bit 39, then the phone can open the signed app and type a line in the selected field. A block or a different field stops the action. The shortcut of the app has the same sign on each layout of the Mac [criterion:ASK-12].
 
 ## Controls
@@ -312,6 +329,12 @@ The report checks the first choice of control. A correct result includes a refus
 | ASK-12 | `host-companion-install`, `host-companion` | `apps/HostMacTests/CompanionTests.swift` |
 | ASK-13 | `ask-words-choose`, `ask-words-never-press`, `ask-examples` | `apps/HostMacTests/DesktopOneFieldTests.swift` |
 | ASK-14 | `ask-verbs`, `ask-verbs-guard`, `ask-verbs-plan`, `ask-verbs-menu`, `ask-read-each-time` | `apps/HostMacTests/DesktopOneFieldTests.swift` |
+| ASK-15 | `ask-beta-mark` | `apps/HostMacTests/AskAssistantsTests.swift` |
+| ASK-15 | `client-ask-beta` | `apps/ClientAppleTests/AskBetaTests.swift` |
+| ASK-16 | `assistant-commands`, `assistant-command-quotes`, `assistant-open-code` | `Tests/AgentHookTests/DesktopConnectionTests.swift` |
+| ASK-16 | `ask-assistant-steps` | `apps/HostMacTests/AskAssistantsTests.swift` |
+| ASK-17 | `assistant-waits-for-connect`, `assistant-wait-ends`, `assistant-wait-first`, `assistant-instructions`, `assistant-tool-hints` | `Tests/AgentHookTests/DesktopConnectionTests.swift` |
+| ASK-17 | `assistant-old-connection` | `apps/HostMacTests/DesktopLinkTests.swift` |
 
 ## Formal model
 

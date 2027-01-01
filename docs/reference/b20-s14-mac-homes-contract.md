@@ -8,7 +8,7 @@ This document gives the one place of each function in Vetro for Mac, and the rul
 |---|---|
 | Remote Access | Sharing, View-Only, Stay Awake for Your Phone, Remote Address, Tailscale Account, Mac Name, Allow Other People, Cloudflare Tunnel, Quick Tunnel |
 | Devices | Pair Device, Paired Devices |
-| Ask | Ask Vetro, Ask for Approval, Microphone and Language, Shortcut, Apps That Ask Skips, Advanced |
+| Ask | Ask Vetro, Ask for Approval, Microphone and Language, Shortcut, Apps That Ask Skips, Connect an Assistant, Advanced |
 | Approvals | Ask on Your Phone, Alert My Phone (only in a build with alerts), Unlock With iPhone, Commands of Claude Code |
 | General | Updates, Update Channel, Start With the Mac, Black Screens in a Session, When a Session Ends, Open-Source Licenses |
 | Permissions | Screen & System Audio Recording, Accessibility, Local Network, Microphone, App Management, Full Disk Access, Gesture Shortcuts |
@@ -40,11 +40,12 @@ Add a function in two steps:
 
 ## Ask
 
-- The pane has five rows and, below them, the row Advanced. While Ask is off, the rows stay in view and wait. Only the switch and Advanced work.
+- The pane has five rows and, below them, the rows Connect an Assistant and Advanced. While Ask is off, the rows stay in view and wait. Only the switch and the two rows below work.
 - The switch opens the page with the nine facts first. It turns Ask on only after Turn On (ADR 0022).
 - The first row gives one next step: Set Up with no Accessibility, or Stop while a request of a phone is open.
 - Microphone and Language and Apps That Ask Skips open a small page each. The Ask bar opens the same two pages.
-- Advanced has six pages: Understanding, Voice, Highlight, Local Tools, Skills and History. They use the rows and cards of the other panes.
+- Connect an Assistant has the steps for each assistant and the present connection. The Ask bar leads to it.
+- Advanced has five pages: Understanding, Voice, Highlight, Skills and History. They use the rows and cards of the other panes.
 - Each setting has one row. The key and Pause and Type are one row, the speech engine has one picker, and the model and its update share one row.
 - Six old settings have a fixed value, and Vetro does not read an old choice of them:
 
@@ -103,7 +104,7 @@ Add a function in two steps:
 - Given each Pair Device link, then the sheet opens over Devices [criterion:MACHOME-4].
 - Given each error, then it has 2 sentences and 0 raw values, and the window has 0 internal words. Each switch of Ask has its sentence. The sentence of the echo switch names the microphones that it works for [criterion:MACHOME-5].
 - Given a row that cannot work now, then its 1 step helps in this state [criterion:MACHOME-6].
-- Given the pane Ask, then it has 5 rows and Advanced, and each other setting of Ask has 1 place below Advanced [criterion:MACHOME-7].
+- Given the pane Ask, then it has 5 rows and 2 pages below them. Each other setting of Ask has 1 place below Advanced [criterion:MACHOME-7].
 - Given an old name of an Ask setting, then the search opens the row of its present place [criterion:MACHOME-8].
 - Given a saved value of a deleted setting, then the fixed value holds [criterion:MACHOME-9].
 - Given the setting Unlock With iPhone, then its place is Approvals and not Permissions [criterion:MACHOME-10].

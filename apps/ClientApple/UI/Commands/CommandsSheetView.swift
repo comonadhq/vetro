@@ -89,6 +89,7 @@ struct CommandsSheetView: View {
                 glyph: KitRowGlyph(systemImage: "sparkle.magnifyingglass", tint: .purple),
                 title: "Ask Vetro",
                 verbatimSubtitle: word,
+                isBeta: true,
                 action: { editor = .ask },
                 trailing: { KitChevron() }
             )
@@ -142,11 +143,13 @@ struct CommandsSheetView: View {
     @ViewBuilder private var askStartRow: some View {
         let glyph = KitRowGlyph(systemImage: "sparkle.magnifyingglass", tint: .purple)
         if let line = store.askOffLine {
-            KitRow(glyph: glyph, title: "Ask Vetro", subtitle: line)
+            KitRow(glyph: glyph, title: "Ask Vetro", subtitle: line, isBeta: true)
                 .environment(\.isKitRowDimmed, true)
                 .accessibilityRepresentation {
                     Button {} label: {
-                        Text(verbatim: "\(String(localized: "Ask Vetro")), \(String(localized: line))")
+                        Text(verbatim: [
+                            String(localized: "Ask Vetro"), String(localized: "Beta"), String(localized: line)
+                        ].joined(separator: ", "))
                     }
                     .disabled(true)
                     .accessibilityIdentifier("commands.composeAsk")
@@ -158,6 +161,7 @@ struct CommandsSheetView: View {
                 subtitle: store.askAccess == .closed
                     ? store.inputBlockReason.map(store.nextStep(for:)) ?? "Control is unavailable."
                     : "Say or type what you want on this Mac.",
+                isBeta: true,
                 action: { editor = .ask },
                 trailing: { KitChevron() }
             )

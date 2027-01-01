@@ -239,17 +239,15 @@ If the app supplies help for that control, Vetro shows it and offers **Read Alou
 
 Action history starts off. Choose one, seven or 30 days to keep up to 100 entries on this Mac. Each entry holds an identifier, time, kind of action and result. Requests, control names, pictures and field text stay out of this history. Clear it or turn it off to remove the entries. The optional timing display uses the last 20 lookups in memory.
 
-## Use a local tool
+## Connect an assistant
 
-In the bar menu choose **Connect Local Tool**, then **Manage MCP Apps**. Select your client. Review the settings path and the Vetro entry. **Add Vetro** saves the entry for your Mac user.
+Open **Settings** → **Ask** → **Connect an Assistant** and choose the assistant. For Codex, OpenCode and Claude Code, copy the command and run it in Terminal. For Cursor and Visual Studio Code, choose **Add or Remove for Me**, and review the settings path and the Vetro entry. A different entry with the same name needs your attention. A file that changed since the preview needs a new review.
 
-Start a new client session. Bring the app you want to share to the front and connect from the bar. The same menu lets you remove the entry. You can also manage clients under **Customize** in **App Access**.
+Start a new session of the assistant and ask for something in one app. Then click a window of that app, open Ask Vetro and choose **Connect an Assistant…** in its menu. For more than a look, turn on **Allow proposals for actions** before you click **Connect**. The first request waits 2 minutes for this click. Stay in that app, because another app in front ends the connection. `ask-contract.md` has the rules.
 
-If Vetro cannot safely edit the file, use **Copy Command** or **Copy JSON** for manual setup. A different entry with the same name needs your attention. A file that changed since the preview needs a new review.
+The helper uses a local socket. Access starts read-only and ends after one, five or ten minutes. Choose **Assistant** to limit requests to one name. The assistant supplies that name.
 
-The helper uses a local socket. Access starts read-only and ends after one, five or ten minutes. Choose **Reported app** to limit requests to one name. The app supplies that name.
-
-Vetro checks the signed helper and accepts only one helper process. It cannot verify the service behind that process. A client can send what you share to another service. The menu bar and **App Access** show the current connection and offer **Disconnect**.
+Vetro checks the signed helper and accepts only one helper process. It cannot verify the service behind that process. A client can send what you share to another service. The menu bar and **Connect an Assistant** show the current connection and offer **Disconnect**.
 
 | Tool | What the person reviews |
 |---|---|

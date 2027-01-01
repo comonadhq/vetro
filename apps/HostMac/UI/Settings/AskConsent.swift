@@ -2,6 +2,23 @@ import SwiftUI
 
 private let palette = KitPalette.standard
 
+enum AskBeta {
+    static let line = "Ask is in beta. It can choose the wrong control, so look at each step."
+}
+
+struct AskBetaTitle: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(verbatim: text).kitType(.question).foregroundStyle(palette.textPrimary.color)
+            KitBetaMark()
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
 struct AskFacts: View {
     struct Group: Identifiable {
         let title: String
@@ -22,7 +39,7 @@ struct AskFacts: View {
             "Exact names work offline. A model that you choose compares your words with names on this Mac.",
             "This Mac remembers your last 12 requests for up to 5 quiet minutes, so you can say “put it on the right”. "
                 + "A lock or a closed bar removes them.",
-            "A phone sees matches for its own request. A connected tool sees only what you choose to share."
+            "A phone sees matches for its own request. A connected assistant sees only what you choose to share."
         ]),
         Group(title: "What you decide", facts: [
             "You can ask to open apps, move windows and sort files. You choose the folder and check the names before "
@@ -59,12 +76,10 @@ struct DesktopTurnOnCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Talk to your Mac")
-                    .kitType(.question)
-                    .foregroundStyle(palette.textPrimary.color)
-                    .accessibilityAddTraits(.isHeader)
+                AskBetaTitle(text: "Talk to your Mac")
                 Text("Say what you want, and Vetro finds the step. \(mac.ask.services.preferences.approval.promise)")
                     .foregroundStyle(palette.textSecondary.color)
+                Text(AskBeta.line).foregroundStyle(palette.textSecondary.color)
             }
             AskFacts()
         }
@@ -106,9 +121,10 @@ struct AskConsentSheet: View {
 
     private var consent: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Let Vetro Read the Screen for Ask?").kitType(.question)
+            AskBetaTitle(text: "Let Vetro Read the Screen for Ask?")
             Text("Say or type what you want, and Vetro finds the step. \(promise)")
                 .foregroundStyle(palette.textSecondary.color)
+            Text(AskBeta.line).foregroundStyle(palette.textSecondary.color)
             AskFacts()
             HStack {
                 Spacer()

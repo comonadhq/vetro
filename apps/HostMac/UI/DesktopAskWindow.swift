@@ -2,9 +2,23 @@ import AppKit
 import Observation
 import SwiftUI
 
+struct OtherAppInput {
+    typealias Handler = (NSEvent) -> Void
+
+    static let real = Self { NSEvent.addGlobalMonitorForEvents(matching: $0, handler: $1) }
+
+    let start: @MainActor (NSEvent.EventTypeMask, @escaping Handler) -> Any?
+
+    @MainActor
+    func watch(_ kinds: NSEvent.EventTypeMask, _ handler: @escaping Handler) -> Any? {
+        start(kinds, handler)
+    }
+}
+
 @MainActor
 final class DesktopAskWindow: NSObject, NSWindowDelegate {
     let bar = DesktopBar()
+    var otherApps = OtherAppInput.real
     private var panel: NSPanel?
     var window: NSWindow? { panel }
     private var marker: NSPanel?
@@ -145,7 +159,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         takeoverMonitor = nil
         guard panel != nil, let handler else { return }
         let events: NSEvent.EventTypeMask = [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
-        takeoverMonitor = NSEvent.addGlobalMonitorForEvents(matching: events) { event in
+        takeoverMonitor = otherApps.watch(events) { event in
             if event.type == .scrollWheel, !event.momentumPhase.isEmpty { return }
             guard let source = event.cgEvent?.getIntegerValueField(.eventSourceUnixProcessID) else { return }
             handler(source)
@@ -156,7 +170,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
         escapeMonitor = nil
         guard panel != nil, let handler else { return }
-        escapeMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { event in
+        escapeMonitor = otherApps.watch(.keyDown) { event in
             guard event.keyCode == 53,
                   let source = event.cgEvent?.getIntegerValueField(.eventSourceUnixProcessID) else { return }
             handler(source)
@@ -167,9 +181,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         if let guideClickMonitor { NSEvent.removeMonitor(guideClickMonitor) }
         guideClickMonitor = nil
         guard panel != nil, let handler else { return }
-        guideClickMonitor = NSEvent.addGlobalMonitorForEvents(
-            matching: [.leftMouseDown, .leftMouseUp]
-        ) { event in
+        guideClickMonitor = otherApps.watch([.leftMouseDown, .leftMouseUp]) { event in
             guard let cgEvent = event.cgEvent else { return }
             let source = cgEvent.getIntegerValueField(.eventSourceUnixProcessID)
             handler(source, cgEvent.location, event.type == .leftMouseUp)
@@ -181,7 +193,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         recordingClickMonitor = nil
         guard panel != nil, let handler else { return }
         let mask: NSEvent.EventTypeMask = [.leftMouseDown, .leftMouseUp, .keyDown, .scrollWheel]
-        recordingClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { event in
+        recordingClickMonitor = otherApps.watch(mask) { event in
             guard let cgEvent = event.cgEvent else { return }
             let source = cgEvent.getIntegerValueField(.eventSourceUnixProcessID)
             switch event.type {

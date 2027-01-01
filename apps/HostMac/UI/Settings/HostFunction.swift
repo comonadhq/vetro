@@ -22,7 +22,7 @@ extension HostFunction {
     ]
     private static let devices = [pairDevice, revokeDevice]
     private static let ask = [
-        screenSteps, askApproval, askMicrophone, askShortcut, askSkippedApps, askAdvanced
+        screenSteps, askApproval, askMicrophone, askShortcut, askSkippedApps, askAssistants, askAdvanced
     ]
     private static let approvals = [phoneApproval, phoneAlerts, unlockWithIPhone, agentCommands]
     private static let general = [macAppUpdate, updateChannel, startWithMac, blackScreens, sessionEnd, licenses]
@@ -240,7 +240,7 @@ extension HostFunction {
         pane: .ask,
         title: "Ask Vetro",
         sentence: "You say or type what you want, and this Mac finds the step.",
-        words: ["Find a Step on the Screen", "Set Up Ask on This Mac", "Button", "Assistant", "Request"]
+        words: ["Find a Step on the Screen", "Set Up Ask on This Mac", "Button", "Assistant", "Request", "Beta"]
     )
     static let askApproval = HostFunction(
         id: "askApproval",
@@ -273,15 +273,25 @@ extension HostFunction {
             "Skip These Apps", "Only Point in These Apps"
         ]
     )
+    static let askAssistants = HostFunction(
+        id: "askAssistants",
+        pane: .ask,
+        title: "Connect an Assistant",
+        sentence: "Lets Codex, OpenCode or another assistant on this Mac look at one app and propose steps.",
+        words: [
+            "Codex", "OpenCode", "Claude Code", "Cursor", "Visual Studio Code", "Manage MCP Apps", "Local MCP Apps",
+            "Local Tools", "Connect Local Tool"
+        ]
+    )
     static let askAdvanced = HostFunction(
         id: "askAdvanced",
         pane: .ask,
         title: "Advanced",
-        sentence: "Holds the models, the voice, the highlight, local tools, skills and history of Ask.",
+        sentence: "Holds the models, the voice, the highlight, skills and history of Ask.",
         words: [
             "Understanding", "Look for the Next Step", "After 30 Quiet Seconds", "Setup Guide", "Style",
             "Offer a Review for More Buttons", "Use the Pointer With the Shortcut", "Your Corrections",
-            "Find Corrections With 3 Phrases", "Words That Vetro Hears Wrong", "Your Voice", "Manage MCP Apps",
+            "Find Corrections With 3 Phrases", "Words That Vetro Hears Wrong", "Your Voice",
             "Command Model", "Exact Names Only", "Apple Intelligence", "Qwen 3", "Qwen Vision", "Download",
             "Check for Model Updates Daily", "Read Button Labels in the Picture", "Show Only",
             "Only Point, Never Press",
@@ -292,7 +302,7 @@ extension HostFunction {
             "Use Names in the Front Window", "Reduce Echo With Voice Processing", "Speak Answers", "Spoken Replies",
             "Voice of the Answers", "Speed", "Speech Corrections", "Phrase Calibration", "Speaker Verification",
             "Voiceprint", "Highlight", "Color", "Line Width", "Glide Between Controls",
-            "Use Pointer Position With the Ask Shortcut", "Local MCP Apps", "Local Tools", "Skills",
+            "Use Pointer Position With the Ask Shortcut", "Skills",
             "Record a Skill", "Built In", "Added by You", "Add Skill", "History", "Keep Local Activity"
         ]
     )

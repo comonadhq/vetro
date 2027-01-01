@@ -506,12 +506,16 @@
     "Tests/CoreProtocolTests/ApprovalInboxTests.swift",
     "apps/ClientAppleTests/ApprovalPanelTests.swift",
     "apps/ClientAppleTests/ApprovalPlacementTests.swift",
+    "apps/ClientAppleTests/AskBetaTests.swift",
     "Tests/CoreProtocolTests/AgentCommandTests.swift",
     "Tests/AgentHookTests/AgentHookRequestTests.swift",
     "Tests/AgentHookTests/AgentHookServerTests.swift",
+    "Tests/AgentHookTests/DesktopConnectionTests.swift",
     "Tests/AgentHookTests/AgentHookSettingsTests.swift",
     "apps/HostMacTests/HostAgentHookSettingsTests.swift",
     "apps/HostMacTests/HostAgentHookTests.swift",
+    "apps/HostMacTests/AskAssistantsTests.swift",
+    "apps/HostMacTests/DesktopLinkTests.swift",
     "Tests/AccessibilityReaderTests/JobReaderTests.swift",
     "apps/ClientAppleTests/ClientJobTests.swift",
     "apps/HostMacTests/HostJobTests.swift",
@@ -7798,6 +7802,45 @@
         "ask-read-each-time",
         "ask-verbs-plan",
         "ask-verbs-menu"
+      ]
+    },
+    {
+      "criterion": "ASK-15",
+      "controls": [
+        "ask-beta-mark",
+        "client-ask-beta"
+      ]
+    },
+    {
+      "criterion": "ASK-16",
+      "controls": [
+        "assistant-commands",
+        "assistant-command-quotes",
+        "assistant-open-code",
+        "ask-assistant-steps"
+      ]
+    },
+    {
+      "criterion": "ASK-17",
+      "controls": [
+        "assistant-waits-for-connect",
+        "assistant-wait-ends",
+        "assistant-wait-first",
+        "assistant-instructions",
+        "assistant-tool-hints",
+        "assistant-old-connection"
+      ]
+    },
+    {
+      "criterion": "SITE-ASK-1",
+      "controls": [
+        "site-ask-beta"
+      ]
+    },
+    {
+      "criterion": "SITE-ASK-2",
+      "controls": [
+        "site-assistant-guide"
       ]
     },
     {

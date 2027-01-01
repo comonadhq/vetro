@@ -26,7 +26,7 @@ export const plans: readonly PlanCard[] = [
     ],
     highlights: [
       "Pair a device and check the route to your Mac before you pay",
-      "Standalone Ask and Mac voice — no phone or plan needed",
+      "Ask Vetro and Mac voice (beta), with no phone or plan needed",
       "Vetro Display, one or two windows on the screen, and Mac care",
       "Signed and notarised updates",
     ],

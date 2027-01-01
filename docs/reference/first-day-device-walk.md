@@ -29,6 +29,7 @@ The GitHub issues in the last column close into this page. So each row here is t
 | Three Mac games of different types, and a game controller | Visit 3 |
 | A password manager, a small app that you dragged into Applications, and an app from the App Store | Visit 5 |
 | A live session of Claude Code, and one Apple Account on the Mac and the iPhone | Visit 9 |
+| Codex and OpenCode 2, each signed in, and a document for Preview. The menus of Preview are in English | Row R10 |
 | A Tailscale account with administrator rights, and a Cloudflare tunnel | Visit 8 |
 | A TestFlight build and two sandbox accounts for purchases | Visit 12 |
 | A second person who counts, three people who speak, and a person who does not know Vetro | Visits 1, 7 and 13 |
@@ -48,7 +49,7 @@ The 43 rows that stop the release need approximately 5 hours and 15 minutes. A f
 | 6. Widgets, Siri and the end of a Session | Home Wi-Fi | 13 | 1 h 30 min | 2 | 10 min |
 | 7. Voice | A normal room | 18 | 3 h | 5 | 25 min |
 | 8. Away from home | Mobile data and another Wi-Fi | 9 | 1 h 15 min | 1 | 15 min |
-| 9. Alerts, approvals, agents and Ask | Home, with Wi-Fi and mobile data | 16 | 2 h 30 min, and 70 min of wait for R5 | 9 | 1 h |
+| 9. Alerts, approvals, agents and Ask | Home, with Wi-Fi and mobile data | 17 | 2 h 45 min, and 70 min of wait for R5 | 9 | 1 h |
 | 10. An iPad and its accessories | Home Wi-Fi | 8 | 1 h 30 min | 0 | 0 |
 | 11. Accessibility and languages | Home Wi-Fi | 4 | 1 h | 0 | 0 |
 | 12. The plan | Home Wi-Fi | 2 | 1 h 15 min | 1 | 20 min |
@@ -262,6 +263,7 @@ Use the test account on the Mac. Rows R3, E2, E3 and R4 need the Tailscale sign-
 | R7 | Turn Ask on at the Mac. In Commands, Ask Vetro, do 10 small tasks in 5 Mac apps, by text and by voice. Use a tab, a switch, a search text, a Delete button and a button in a web page. | 8 of 10 tasks or more end correctly, and 0 presses are wrong. Each time, the phone shows the app and a frame on the correct control. Do It does only that step. Delete and the web button wait for the finger. | no | #266 |
 | R8 | Start a step and lock the Mac before Do It. Start another step and press Stop. | The task ends each time, and the Mac does nothing later. | no | #266 |
 | R9 | Do the walk in `docs/reference/b23-s1-menu-search-contract.md`. It has 10 menu commands in 3 apps. | Each command runs one time. No search shows a title from the history of a browser. | no | none |
+| R10 | Turn Ask on at the Mac. In Settings, Ask, Connect an Assistant, do the steps for Codex and then for OpenCode. Ask each one to look at a Preview window and zoom in. Turn on Allow proposals for actions before Connect. Then go to another app. | The command works as copied. The request waits for Connect, and the card names the assistant. Nothing goes out before you share it, and the picture grows only after your click. With the start line of the page, no assistant asks a question in Terminal after Connect. The other app ends the connection. | no | none |
 
 ## Visit 10. An iPad and its accessories
 

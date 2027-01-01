@@ -40,7 +40,15 @@ extension DesktopAskTests {
         await link.share(on: mac)
         let result = await task.value
         let id = try #require(UUID(uuidString: String(result.dropFirst().prefix(36))))
-        #expect(await link.handle(.click(id), from: peer, reporting: .codex, on: mac).hasPrefix("Stopped"))
+        for call in [DesktopTool.click(id), .press("Zoom In"), .open("Notes")] {
+            let answer = await link.handle(call, from: peer, reporting: .codex, on: mac)
+            #expect(answer.hasPrefix("Stopped") && answer.contains("Allow proposals for actions"), "\(answer)")
+        }
+        let picture = await link.handle(.screenshot, from: peer, reporting: .codex, on: mac)
+        #expect(picture.hasPrefix("Stopped") && picture.contains("Allow window image requests"))
+        let canvas = await link.handle(.inspect("", .drawings), from: peer, reporting: .codex, on: mac)
+        #expect(canvas.hasPrefix("Stopped") && canvas.contains("Allow proposals for actions"))
+        #expect(link.connected && desktop.phase == .idle)
         let second = Task { await link.handle(.look("Preview"), from: peer, reporting: .codex, on: mac) }
         defer { second.cancel() }
         try await waitUntil { if case .share = desktop.phase { true } else { false } }
@@ -310,19 +318,6 @@ extension DesktopAskTests {
 }
 
 extension DesktopAskTests {
-    @Test("A local client can copy a path with spaces and quotes as JSON or one shell command")
-    func toolSetup() throws {
-        let setup = DesktopToolSetup(bundle: "/Applications/Owner's Vetro.app")
-        let data = try #require(setup.configuration?.data(using: .utf8))
-        let root = try #require(JSONSerialization.jsonObject(with: data) as? [String: [String: [String: Any]]])
-        let entry = try #require(root["mcpServers"]?["vetro"])
-        #expect(entry["command"] as? String == setup.path)
-        #expect(entry["args"] as? [String] == ["--mcp"])
-        #expect(setup.command == "'/Applications/Owner'\\''s Vetro.app" + AgentHookSettings.helperPath + "' --mcp")
-    }
-}
-
-extension DesktopAskTests {
     @Test("A reviewed window combines text with references and targets only the containing scroll area")
     func scrollArea() async throws {
         let mac = try makeMac()
@@ -432,5 +427,30 @@ extension DesktopAskTests {
         await desktop.approve(on: mac)
         #expect(await action.value.hasPrefix("Stopped"))
         #expect(windows.pressed.isEmpty)
+    }
+}
+
+extension DesktopAskTests {
+    @Test("A request of an ended connection never starts the next one [control:assistant-old-connection]")
+    func oldConnection() async throws {
+        let mac = try makeMac()
+        mac.turnAsk(true)
+        let link = mac.ask.services.link
+        let folder = URL(filePath: "/private/tmp/\(UUID().uuidString)")
+        defer {
+            link.disconnect()
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let app = try #require(front.front)
+        let path = folder.appending(path: "test.sock").path
+        link.connect(on: mac, to: app, readOnly: true, path: path)
+        let old = try #require(link.connection)
+        link.disconnect()
+        #expect(link.connection == nil)
+        link.connect(on: mac, to: app, readOnly: true, path: path)
+        #expect(link.connection != nil && link.connection != old)
+        let answer = await link.handle(.look(""), from: Data([1]), reporting: .codex, in: old, on: mac)
+        #expect(answer.hasPrefix("Stopped"))
+        #expect(link.reportedClient == nil && !link.isPending)
     }
 }

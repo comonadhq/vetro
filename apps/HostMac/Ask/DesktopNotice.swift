@@ -58,7 +58,7 @@ extension DesktopTalk {
             case .sayAgain: DesktopNoticeLine(text: "The app changed. Say it again.")
             case .ready: DesktopNoticeLine(text: "Ready.", ways: [.talk("Talk")])
             case .toolWaits:
-                DesktopNoticeLine(text: "A connected tool waits for your answer. Answer it first, then talk.")
+                DesktopNoticeLine(text: "A connected assistant waits for your answer. Answer it first, then talk.")
             case .afterStep: DesktopNoticeLine(text: "Finish this step, then talk.")
             }
         }

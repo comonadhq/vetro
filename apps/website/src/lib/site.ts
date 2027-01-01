@@ -20,7 +20,7 @@ export const site = {
   comonadUrl: "https://comonad.co.uk",
   securityEmail: "security@comonad.co.uk",
   supportEmail: "security@comonad.co.uk",
-  homeUpdated: "2026-12-25",
+  homeUpdated: "2027-01-01",
   appStoreName: "Vetro: Open-Source Mac Remote",
   minimumIOS: 27,
   appStoreSubtitle: "Open-source remote for Mac",

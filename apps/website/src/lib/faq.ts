@@ -1,4 +1,4 @@
-import { fact, whileMacBeta, whilePhoneBeta } from "@/lib/release-copy";
+import { fact, whilePhoneBeta } from "@/lib/release-copy";
 import { code, link, plainText, text, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 import { lockScreenRule, nextConnection, setUpMac } from "@/lib/technical-copy";
@@ -105,7 +105,7 @@ export const faqs = [
     question: "What can I do about sleep, lock and keeping the Mac awake?",
     answer: [
       text(
-        `During a session, Vetro keeps the Mac awake. ${whileMacBeta("", "To keep it awake between sessions too, while it has power, turn on Stay Awake for Your Phone in Remote Access on the Mac. On a MacBook, leave the lid open. ")}In a session with control access, you can lock the Mac or put it to sleep.`,
+        `During a session, Vetro keeps the Mac awake. To keep it awake between sessions too, while it has power, turn on Stay Awake for Your Phone in Remote Access on the Mac. On a MacBook, leave the lid open. In a session with control access, you can lock the Mac or put it to sleep.`,
       ),
     ],
   },

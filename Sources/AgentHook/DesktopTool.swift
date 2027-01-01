@@ -17,6 +17,13 @@ public enum DesktopTool: Equatable, Sendable {
     case press(String)
     case stop
 
+    public var startsConnection: Bool {
+        switch self {
+        case .look, .inspect, .screenshot, .open: true
+        case .click, .type, .scroll, .press, .drag, .stop: false
+        }
+    }
+
     public static let commands = [
         "Find", "Find Next", "Find Previous", "New Tab", "Show Next Tab", "Show Previous Tab",
         "Back", "Go Forward", "Zoom In", "Zoom Out", "Show Sidebar", "Hide Sidebar", "New Window",
@@ -98,13 +105,28 @@ public enum DesktopTool: Equatable, Sendable {
 }
 
 extension DesktopExchange {
+    private static let connectTime = Duration.seconds(120)
+
+    func reach(_ path: String, within time: Duration) -> UnixSocket? {
+        let end = ContinuousClock.now + time
+        repeat {
+            guard !cancelled, let peer = UnixSocket.make() else { return nil }
+            if peer.connect(to: path) { return peer }
+            peer.close()
+            guard ContinuousClock.now < end else { return nil }
+            Thread.sleep(forTimeInterval: 0.1)
+        } while ContinuousClock.now < end
+        return nil
+    }
+
     func call(_ request: AgentHookRequest, at path: String) -> String? {
-        guard let frame = AgentHookFrame.encode(request), let peer = UnixSocket.make() else { return nil }
+        let time = DesktopTool(request: request)?.startsConnection == true ? Self.connectTime : .zero
+        guard let frame = AgentHookFrame.encode(request), let peer = reach(path, within: time) else { return nil }
         defer {
             detach()
             peer.close()
         }
-        guard peer.connect(to: path), attach(peer), peer.verifiedPeer(helper: false) != nil, peer.write(frame),
+        guard attach(peer), peer.verifiedPeer(helper: false) != nil, peer.write(frame),
               let header = peer.read(5, within: .seconds(145)),
               let size = AgentHookFrame.bodyLength(header: header),
               let body = peer.read(size, within: .seconds(4)),

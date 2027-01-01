@@ -118,7 +118,7 @@ extension DesktopAsk {
         case .acting: "Applying step…"
         case .windows: "Choose a window"
         case .share: "Review shared controls"
-        case .tool: "Review connected tool"
+        case .tool: "Review the Assistant"
         case .readConsent, .rowConsent: "Review reading access"
         case let .reading(reading):
             reading.colors == nil ? explanation?.status ?? reading.sourceTitle : "Colors & Shapes"

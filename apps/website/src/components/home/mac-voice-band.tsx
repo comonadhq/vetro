@@ -7,7 +7,7 @@ import { MacWindowFrame, ThemeScreen } from "@/components/theme-screen";
 import { Reveal } from "@/components/ui/reveal";
 import { landingScreens } from "@/lib/landing-screens";
 import type { MacRelease } from "@/lib/mac-release";
-import { releaseText, whileMacBeta } from "@/lib/release-copy";
+import { releaseText } from "@/lib/release-copy";
 import { cn } from "@/lib/utils";
 
 type VoiceStageId = "listening" | "choice" | "review" | "pause";
@@ -56,10 +56,7 @@ const VOICE_STAGE_BY_ID: Readonly<Record<VoiceStageId, VoiceStage>> = {
     id: "review",
     step: "03",
     label: "Click to approve",
-    detail: whileMacBeta(
-      "Check the control, then click Approve Step or Edit. Your voice can't approve it.",
-      "Check the control, then click Do It or Change. Your voice can't approve it.",
-    ),
+    detail: "Check the control, then click Do It or Change. Your voice can't approve it.",
     aspectClass: "aspect-[872/765]",
     maxWidthClass: "max-w-[440px]",
     bars: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
@@ -110,14 +107,14 @@ export function MacVoiceBand({ release }: { readonly release: MacRelease }) {
         <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
           <Reveal>
             <div>
-              <p className="font-mono text-xs font-medium text-action">Voice on your Mac · Vetro 1.0</p>
+              <p className="font-mono text-xs font-medium text-action">Voice on your Mac · Beta</p>
               <h2 className="mt-2.5 font-display text-[clamp(2.2rem,4.75vw,4rem)] leading-[0.96] font-semibold tracking-[-0.04em] text-balance">
                 Say the step. Approve it with a click.
               </h2>
               <p className="mt-4 max-w-[52ch] text-base leading-7 text-muted-foreground sm:text-[17px]">
                 Open <strong className="font-medium text-foreground">Ask Vetro on This Mac</strong> from the menu bar
                 and name a button, tab or switch in the front window. Vetro shows you what it found. By default,
-                nothing is pressed until you click {releaseText(whileMacBeta("Approve Step", "Do It"), release)}. Works on
+                nothing is pressed until you click Do It. Works on
                 your Mac with no phone or paid plan.
               </p>
 
@@ -183,13 +180,7 @@ export function MacVoiceBand({ release }: { readonly release: MacRelease }) {
 
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-xs leading-5 text-muted-foreground">
                 <span>
-                  {releaseText(
-                    whileMacBeta(
-                      "Turn it on in Vetro for Mac, under Settings → Approvals → Find a Step on the Screen.",
-                      "First, turn on Ask Vetro in Vetro for Mac, under Settings → Ask.",
-                    ),
-                    release,
-                  )}
+                  First, turn on Ask Vetro in Vetro for Mac, under Settings → Ask.
                 </span>
                 <a
                   className="inline-flex items-center gap-1.5 text-sm font-semibold text-action underline underline-offset-4 hover:text-foreground"
@@ -255,15 +246,9 @@ export function MacVoiceBand({ release }: { readonly release: MacRelease }) {
                   </MacWindowFrame>
                 </div>
 
-                <p className="mt-4 text-center text-xs leading-5 text-muted-foreground">
-                  {releaseText(
-                    whileMacBeta(
-                      "In Settings → Approvals, turn on Find a Step on the Screen.",
-                      "In Settings → Ask, turn on Ask Vetro.",
-                    ),
-                    release,
-                  )}{" "}
-                  End any remote session before you start.
+                <p className="mt-4 max-w-[60ch] text-center text-xs leading-5 text-balance text-muted-foreground">
+                  <strong className="font-semibold text-foreground">Ask Vetro is in beta.</strong> It can choose the
+                  wrong control, so look at each step before you approve it. End any remote session before you start.
                 </p>
               </div>
             </div>

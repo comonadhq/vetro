@@ -42,7 +42,8 @@ enum HostScreen: String, CaseIterable, Sendable {
     case askAdvanced = "ask-advanced"
     case askAdvancedVoice = "ask-advanced-voice"
     case askAdvancedHighlight = "ask-advanced-highlight"
-    case askAdvancedTools = "ask-advanced-tools"
+    case askAssistants = "ask-assistants"
+    case askAssistantsFile = "ask-assistants-file"
     case askAdvancedSkills = "ask-advanced-skills"
     case askAdvancedHistory = "ask-advanced-history"
     case approvals
@@ -116,7 +117,8 @@ enum HostScreen: String, CaseIterable, Sendable {
         case .askAdvanced: AskSheetFixture.advanced(.understanding)
         case .askAdvancedVoice: AskSheetFixture.advanced(.voice)
         case .askAdvancedHighlight: AskSheetFixture.advanced(.highlight)
-        case .askAdvancedTools: AskSheetFixture.advanced(.tools)
+        case .askAssistants: AskSheetFixture.assistants(.codex)
+        case .askAssistantsFile: AskSheetFixture.assistants(.cursor)
         case .askAdvancedSkills: AskSheetFixture.advanced(.skills)
         case .askAdvancedHistory: AskSheetFixture.advanced(.history)
         case .approvals: PaneFixture.approvals

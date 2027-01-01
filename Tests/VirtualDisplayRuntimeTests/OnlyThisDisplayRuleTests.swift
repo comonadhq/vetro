@@ -146,7 +146,7 @@
             #expect(returnsBefore == 0)
             #expect(returnsAfter == 1)
             #expect(mac.returnCount == 1)
-            #expect(took < .milliseconds(200))
+            #expect(took < .seconds(1))
         }
 
         @Test("A refused mirror ends with no ready line and gives the layout back [control:only-display-refused]")

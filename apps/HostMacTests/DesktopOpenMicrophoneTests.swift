@@ -305,13 +305,13 @@ extension DesktopOpenMicrophoneTests {
         defer { look.cancel() }
         try await suite.waitUntil { if case .share = desktop.phase { true } else { false } }
         #expect(desktop.microphone == .open)
-        #expect(desktop.liveHint(on: mac) == "Answer the connected tool first, or say “Stop”")
+        #expect(desktop.liveHint(on: mac) == "Answer the assistant first, or say “Stop”")
         try #require(backend.latestSession).emit(.finalized("Good morning"))
         try await suite.skipPause(after: "Good morning", in: desktop)
         try await suite.waitUntil { !desktop.talk.ear.isRecording }
         try await Task.sleep(for: .milliseconds(40))
         #expect(desktop.talk.isOn && desktop.microphone == .waiting)
-        #expect(desktop.liveHint(on: mac) == "Answer the connected tool first" && desktop.liveWords == nil)
+        #expect(desktop.liveHint(on: mac) == "Answer the assistant first" && desktop.liveWords == nil)
         await link.share(on: mac)
         _ = await look.value
         try await suite.waitUntil { desktop.microphone == .open }

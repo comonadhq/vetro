@@ -56,9 +56,12 @@ extension DesktopAskTests {
         try files.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? files.removeItem(at: home) }
         let setup = DesktopToolSetup(bundle: "/Applications/Vetro for Mac.app")
+        for client in [DesktopClient.codex, .openCode, .claude] {
+            #expect(DesktopClientFile(client: client, home: home, helper: setup.path) == nil, "\(client)")
+        }
         for client in DesktopClient.allCases {
-            let destination = home.appending(path: client.location)
-            let file = DesktopClientFile(client: client, home: home, helper: setup.path)
+            guard let file = DesktopClientFile(client: client, home: home, helper: setup.path) else { continue }
+            let destination = home.appending(path: file.location)
             let add = try await file.preview()
             #expect(add.adding)
             #expect(!files.fileExists(atPath: destination.path))
@@ -83,14 +86,14 @@ extension DesktopAskTests {
     func clientLinks() async throws {
         let home = URL.temporaryDirectory.appending(path: UUID().uuidString)
         let files = FileManager.default
-        let destination = home.appending(path: DesktopClient.cursor.location)
+        let file = try #require(DesktopClientFile(
+            client: .cursor, home: home, helper: DesktopToolSetup(bundle: "/Applications/Vetro for Mac.app").path
+        ))
+        let destination = home.appending(path: file.location)
         let parent = destination.deletingLastPathComponent()
         let other = home.appending(path: "another")
         try files.createDirectory(at: other, withIntermediateDirectories: true)
         defer { try? files.removeItem(at: home) }
-        let file = DesktopClientFile(
-            client: .cursor, home: home, helper: DesktopToolSetup(bundle: "/Applications/Vetro for Mac.app").path
-        )
         let add = try await file.preview()
         try files.createSymbolicLink(at: parent, withDestinationURL: other)
         await #expect(throws: DesktopClient.Problem.unsupported) { try await add.apply() }
