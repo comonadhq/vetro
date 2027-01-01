@@ -23,6 +23,7 @@ struct ClientAsk {
     var problem: LocalizedStringResource?
     var typed = ""
     var signTask: Task<Void, Never>?
+    var signInterval = Duration.milliseconds(500)
     var checkTask: Task<Void, Never>?
     var isCheckingPerson = false
     var pictureRevision: UInt64?
@@ -65,7 +66,6 @@ enum AskAccess {
 }
 
 extension WorkspaceStore {
-    private static let askSignInterval = Duration.milliseconds(500)
     private static let macNotReady: LocalizedStringResource =
         "Ask did not start, because the Mac was not ready. Try again."
 
@@ -288,7 +288,7 @@ extension WorkspaceStore {
             endAskCheck(ownerApproved: false)
         }
         showAskPanel(false)
-        ask = ClientAsk(attempt: ask.attempt)
+        ask = ClientAsk(attempt: ask.attempt, signInterval: ask.signInterval)
     }
 
     func applyAskReadiness(_ isOn: Bool) {
@@ -397,8 +397,8 @@ extension WorkspaceStore {
         ask.request = text.value
         ask.macName = macName
         ask.state = .looking
-        ask.signTask = Task { @MainActor [weak self] in
-            while await (try? Task.sleep(for: Self.askSignInterval)) != nil {
+        ask.signTask = Task { @MainActor [weak self, interval = ask.signInterval] in
+            while await (try? Task.sleep(for: interval)) != nil {
                 guard let self, self.ask.id == id, self.ask.isRunning else {
                     return
                 }

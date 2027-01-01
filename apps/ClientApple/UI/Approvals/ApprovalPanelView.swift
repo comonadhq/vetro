@@ -9,11 +9,11 @@ struct ApprovalPanelView: View {
     let height: CGFloat
     let bottomInset: CGFloat
     let trailingInset: CGFloat
+    var shortResultTime = Duration.seconds(2)
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AccessibilityFocusState private var isTitleFocused: Bool
 
-    private static let shortResultTime = Duration.seconds(2)
     private static let timeForTheTitle = Duration.seconds(1)
 
     private var macName: String {
@@ -82,7 +82,7 @@ struct ApprovalPanelView: View {
             guard card.closesByItself else {
                 return
             }
-            try? await Task.sleep(for: Self.shortResultTime)
+            try? await Task.sleep(for: shortResultTime)
             if !Task.isCancelled {
                 store.closeApproval(card.id)
             }

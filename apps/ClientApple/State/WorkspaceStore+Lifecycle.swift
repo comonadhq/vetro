@@ -236,9 +236,9 @@ extension WorkspaceStore {
 
     private func watchSharpScreen() {
         privacy.settleTask?.cancel()
-        privacy.settleTask = Task { [weak self] in
+        privacy.settleTask = Task { [weak self, pause = privacy.lookPause] in
             var quietLooks = 0
-            while await (try? Task.sleep(for: .milliseconds(250))) != nil {
+            while await (try? Task.sleep(for: pause)) != nil {
                 guard let self, !isSceneActive else { return }
                 if !isQuestionOpen {
                     faceIDLockController.startInterruption()

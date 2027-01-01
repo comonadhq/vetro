@@ -6,13 +6,13 @@ struct ConnectingView: View {
     let store: WorkspaceStore
     let attempt: PendingConnectAttempt
     var helpTime: Duration = .seconds(4)
+    var secondTapTime: Duration = .milliseconds(600)
 
     @State private var readyToken: UUID?
     @State private var slowToken: UUID?
     @Environment(\.vetroOptics) private var optics
 
     private static let widestColumn: CGFloat = 360
-    private static let secondTapTime: Duration = .milliseconds(600)
 
     var body: some View {
         GeometryReader { proxy in
@@ -47,11 +47,11 @@ struct ConnectingView: View {
         .background(palette.canvas.color.ignoresSafeArea())
         .accessibilityIdentifier("workspace.connecting")
         .task(id: attempt.token) {
-            guard await (try? Task.sleep(for: Self.secondTapTime)) != nil else {
+            guard await (try? Task.sleep(for: secondTapTime)) != nil else {
                 return
             }
             readyToken = attempt.token
-            guard await (try? Task.sleep(for: max(helpTime - Self.secondTapTime, .zero))) != nil else {
+            guard await (try? Task.sleep(for: max(helpTime - secondTapTime, .zero))) != nil else {
                 return
             }
             withAnimation { slowToken = attempt.token }

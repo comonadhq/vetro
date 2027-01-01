@@ -14,12 +14,11 @@ final class ClientVoiceRemote {
     private static let answerByHand: LocalizedStringResource =
         "Answer the card by hand first. Your voice can’t approve."
 
-    private static let pauseAfterAHalt = Duration.seconds(1)
-
     private(set) var phase = Phase.idle
     private(set) var notice: LocalizedStringResource?
     private(set) var lastTranscript = ""
     let draft = AskDraft()
+    var pauseAfterAHalt = Duration.seconds(1)
     private var hold = MicrophoneHold()
     private var generation: UInt64 = 0
 
@@ -170,8 +169,8 @@ final class ClientVoiceRemote {
                 await self.handleTranscript(spoken, on: store)
             }
         } else if Self.isOnlyHalt(spoken) {
-            Task { [weak self, weak store] in
-                try? await Task.sleep(for: Self.pauseAfterAHalt)
+            Task { [weak self, weak store, pause = pauseAfterAHalt] in
+                try? await Task.sleep(for: pause)
                 guard let self, let store, self.generation == scope.generation, self.phase == .listening,
                       self.draft.partial.isEmpty, Self.isOnlyHalt(self.draft.text) else { return }
                 await self.handleTranscript(self.draft.text, on: store)

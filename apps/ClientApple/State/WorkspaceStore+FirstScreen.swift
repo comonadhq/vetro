@@ -50,6 +50,7 @@ struct FirstScreenRuntime {
     }
 
     var windowsPause = Duration.seconds(1)
+    var longestArrival = HeldPlace.longestArrival
     var windowsLife = Duration.seconds(RecentWindows.freshSeconds)
     var windowsTask: Task<Void, Never>?
     var now: Int64 = 0

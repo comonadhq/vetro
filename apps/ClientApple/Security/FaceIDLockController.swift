@@ -196,7 +196,6 @@ final class FaceIDLockController {
     static let preferenceKey = "uk.co.comonad.vetro.client.faceIDLockEnabled"
     static let longestInterruption = Duration.seconds(60)
     private static let mostAutomaticPrompts = 2
-    private static let returnLimit = Duration.seconds(1)
 
     private(set) var isLockEnabled: Bool
     private(set) var isLocked: Bool
@@ -205,6 +204,7 @@ final class FaceIDLockController {
     private(set) var blockedFrameCount = 0
     private(set) var canUseBiometrics: Bool
     private(set) var lockGeneration: UInt64 = 0
+    var returnLimit = Duration.seconds(1)
 
     private let authPort: any BiometricAuthPort
     private let preferences: any ClientPreferenceBackend
@@ -285,7 +285,7 @@ final class FaceIDLockController {
         defer { attempt = nil }
         let outcome = await authPort.authenticate(reason: String(localized: reason))
         attempt = .confirmed
-        let end = ContinuousClock.now + Self.returnLimit
+        let end = ContinuousClock.now + returnLimit
         while outcome == .authenticated, sceneState == .inactive, end > .now, !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(25))
         }
