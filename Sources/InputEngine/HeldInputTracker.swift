@@ -205,7 +205,7 @@ public struct HeldInputTracker: Equatable, Sendable {
                 let consumed = Double(steps) * Self.contentZoomStepThreshold
                 pendingContentZoomDelta += isZoomIn ? -consumed : consumed
             }
-            for _ in 0 ..< steps {
+            for _ in 0 ..< steps where !heldKeys.contains(press.scancode) {
                 actions.append(.key(scancode: press.scancode, isDown: true, modifiers: press.modifiers))
                 actions.append(.key(scancode: press.scancode, isDown: false, modifiers: press.modifiers))
             }

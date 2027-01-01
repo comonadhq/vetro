@@ -100,6 +100,24 @@
             }
         }
 
+        @Test("A zoom step leaves out a key that a hardware keyboard holds [control:content-zoom-held-key]")
+        func zoomLeavesAHeldKey() throws {
+            let layout = try SystemLayout("German").keys
+            let plus = layout.zoomPress(isIn: true).scancode
+            var tracker = HeldInputTracker()
+            func zoom(_ delta: Double) -> [InjectedHIDAction] {
+                tracker.translateContentZoomKeySteps(phase: .changed, magnificationDelta: delta, layout: layout)
+            }
+            func hold(_ isDown: Bool) -> [InjectedHIDAction] {
+                tracker.translate(.key(scancode: plus, isDown: isDown, modifiers: []), mappedPoint: nil, layout: layout)
+            }
+            #expect(hold(true).count == 1)
+            #expect(zoom(0.3).isEmpty)
+            #expect(hold(false) == [.key(scancode: plus, isDown: false, modifiers: [])])
+            #expect(zoom(0.02).isEmpty)
+            #expect(zoom(0.1).count == 3)
+        }
+
         @Test("The assistant shortcut follows its label [control:companion-shortcut-layout]")
         func assistantShortcutFollowsItsLabel() async throws {
             let mac = try LayoutMac(SystemLayout("French").keys)
