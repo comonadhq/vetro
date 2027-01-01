@@ -43,7 +43,7 @@ struct PersonalUpgradeSheetView: View {
 
     @ViewBuilder
     private func page(_ state: PaymentPageState) -> some View {
-        if dynamicTypeSize.isAccessibilitySize {
+        if showsSummaryBeforeButton(state) {
             KitScrollPage {
                 headline(state)
                 planSection(state)
@@ -249,6 +249,11 @@ struct PersonalUpgradeSheetView: View {
                 .disabled(isBusy)
                 .home(.restorePurchases)
         }
+    }
+
+    private func showsSummaryBeforeButton(_ state: PaymentPageState) -> Bool {
+        dynamicTypeSize.isAccessibilitySize
+            || !PlanDisclosureCopy.ukSentences(for: state.offers, countryCode: countryCode).isEmpty
     }
 
     private func planDisclosure(_ state: PaymentPageState) -> some View {

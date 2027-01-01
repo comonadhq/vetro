@@ -114,19 +114,38 @@ struct PlanSummaryTests {
         arguments: ["en-GB", "de", "es", "fr", "it", "ja", "ko", "pt-BR", "zh-Hans"]
     )
     func ukPageNamesWhatTheRulesAskFor(language: String) throws {
+        let style = PlanDateStyle(locale: Locale(identifier: language), calendar: london)
         for freeDays in [3, nil] {
             let offers = [yearly(freeDays: freeDays), once]
-            let sentences = PlanDisclosureCopy.ukSentences(for: offers, countryCode: "GBR")
-                .map { text($0, in: language) }
-            try #require(sentences.count == 3)
-            #expect(sentences[0].contains("$2.08") && sentences[0].contains("$24.99"))
+            let facts = PlanDisclosureCopy.ukSentences(for: offers, countryCode: "GBR")
+            let sentences = facts.map { text($0, in: language) }
+            try #require(sentences.count == 5)
+            let monthlyPrice = try #require(sentences[0].range(of: "$2.08"))
+            let yearlyPrice = try #require(sentences[0].range(of: "$24.99"))
+            #expect(monthlyPrice.upperBound <= yearlyPrice.lowerBound, "\(sentences[0])")
+            #expect(sentences[1].contains("30") && sentences[2].contains("24"))
+            #expect(sentences[3].contains("2") == (freeDays != nil), "\(sentences[3])")
             for number in ["30", "40", "5", "10"] {
-                #expect(sentences[1].contains(number), "\(sentences[1])")
+                #expect(sentences[3].contains(number), "\(sentences[3])")
             }
-            #expect(sentences[2].contains("14") && sentences[2].contains("5"))
-            #expect(sentences.allSatisfy { !$0.contains("%") })
-            #expect(PlanDisclosureCopy.ukSentences(for: offers, countryCode: "USA").isEmpty)
-            #expect(PlanDisclosureCopy.ukSentences(for: offers, countryCode: nil).isEmpty)
+            #expect(sentences[4].contains("14") && sentences[4].contains("5"))
+
+            for (fact, sentence) in zip(facts, sentences) {
+                var shown = fact
+                shown.locale = Locale(identifier: language)
+                #expect(String(AttributedString(localized: shown).characters) == sentence)
+            }
+
+            let summary = { (country: String?) in
+                PlanDisclosureCopy.sentences(for: offers, plan: .none, style: style, countryCode: country)
+                    .map { text($0, in: language) }
+            }
+            let elsewhere = summary(nil)
+            try #require(elsewhere.count == 5)
+            #expect(summary("USA") == elsewhere)
+            let (plan, yearly, once, cancel, refunds) =
+                (elsewhere[0], elsewhere[1], elsewhere[2], elsewhere[3], elsewhere[4])
+            #expect(summary("GBR") == [plan, yearly, cancel] + sentences + [once, refunds])
         }
         #expect(PlanDisclosureCopy.ukSentences(for: [once], countryCode: "GBR").isEmpty)
     }

@@ -7,8 +7,7 @@ struct PlanDisclosureView: View {
     let countryCode: String?
 
     private var sentences: [LocalizedStringResource] {
-        PlanDisclosureCopy.sentences(for: offers, plan: plan, style: style)
-            + PlanDisclosureCopy.ukSentences(for: offers, countryCode: countryCode)
+        PlanDisclosureCopy.sentences(for: offers, plan: plan, style: style, countryCode: countryCode)
     }
 
     var body: some View {
