@@ -18,7 +18,7 @@ Run `scripts/verify-host-profile.sh` to check the signature with and without a p
 
 ## Window of the disk image
 
-`scripts/dmg/verify-layout.sh` checks the window of the disk image (`host-dmg-layout`). `scripts/dmg/check_layout.py` reads the layout file from its start, through its index, to each record. A record with no way to it does not count. The script also breaks each pointer in a copy, and each broken copy must fail.
+`scripts/dmg/verify-layout.sh` checks the window of the disk image (`host-dmg-layout`). `scripts/dmg/check_layout.py` reads the layout file from its start, through its index, to each record. A record with no way to it does not count, and the place of an icon is a `blob` of 16 bytes. The script also breaks each pointer in a copy and stores the places as text in one more copy, and each broken copy must fail.
 
 ## Local Signed Build
 

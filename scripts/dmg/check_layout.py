@@ -8,7 +8,8 @@ import sys
 from collections.abc import Iterator
 
 VALUE_SIZES = {b"long": 4, b"shor": 4, b"type": 4, b"bool": 1, b"comp": 8, b"dutc": 8}
-Records = dict[tuple[str, str], bytes]
+Value = tuple[bytes, bytes]
+Records = dict[tuple[str, str], Value]
 
 
 class BrokenLayout(Exception):
@@ -53,7 +54,7 @@ def tree(names: bytes) -> int:
     raise BrokenLayout("the index names no records")
 
 
-def row(node: bytes, at: int) -> tuple[tuple[str, str], bytes, int]:
+def row(node: bytes, at: int) -> tuple[tuple[str, str], Value, int]:
     name_end = at + 4 + 2 * struct.unpack(">I", node[at:at + 4])[0]
     name = node[at + 4:name_end].decode("utf-16-be")
     code, kind = node[name_end:name_end + 4], node[name_end + 4:name_end + 8]
@@ -63,12 +64,12 @@ def row(node: bytes, at: int) -> tuple[tuple[str, str], bytes, int]:
         at += 4
     else:
         size = VALUE_SIZES[kind]
-    return (name, code.decode("ascii")), piece(node, at, size), at + size
+    return (name, code.decode("ascii")), (kind, piece(node, at, size)), at + size
 
 
 def rows(
     data: bytes, table: list[int], number: int, above: tuple[int, ...] = ()
-) -> Iterator[tuple[tuple[str, str], bytes]]:
+) -> Iterator[tuple[tuple[str, str], Value]]:
     must(number not in above, "the index has a loop")
     node = block(data, table, number)
     last, count = struct.unpack(">II", node[:8])
@@ -97,14 +98,18 @@ def read(data: bytes) -> Records:
 def check(data: bytes, names: set[str]) -> None:
     records = read(data)
 
-    def value(name: str, code: str) -> bytes:
+    def blob(name: str, code: str) -> bytes:
         must((name, code) in records, f"the layout has no {code} for {name}")
-        return records[name, code]
+        kind, value = records[name, code]
+        must(kind == b"blob", f"the {code} of {name} has the type {kind!r}")
+        return value
 
     def place(name: str) -> tuple[int, int]:
-        return struct.unpack(">II", value(name, "Iloc")[:8])
+        value = blob(name, "Iloc")
+        must(len(value) == 16, f"the place of {name} has {len(value)} bytes")
+        return struct.unpack(">II", value[:8])
 
-    window, icons = plistlib.loads(value(".", "bwsp")), plistlib.loads(value(".", "icvp"))
+    window, icons = plistlib.loads(blob(".", "bwsp")), plistlib.loads(blob(".", "icvp"))
     width, height = 640, 400
     must(window["WindowBounds"].endswith("{640, 400}}"), window["WindowBounds"])
     must(icons["backgroundType"] == 2, "the window has no picture")
@@ -121,10 +126,11 @@ def broken_copies(data: bytes) -> Iterator[tuple[str, bytes]]:
     def with_number(copy: bytes, at: int, number: int) -> bytes:
         return copy[:at] + struct.pack(">I", number) + copy[at + 4:]
 
-    yield "the start", with_number(with_number(data, 8, 0x40), 16, 0x40)
+    yield "a broken pointer to the start", with_number(with_number(data, 8, 0x40), 16, 0x40)
     at, table, _ = addresses(data)
     for number in range(len(table)):
-        yield f"block {number}", with_number(data, at + 4 * number, 0)
+        yield f"a broken pointer to block {number}", with_number(data, at + 4 * number, 0)
+    yield "a place that is text", data.replace(b"Ilocblob\0\0\0\x10", b"Ilocustr\0\0\0\x08")
 
 
 def main() -> None:
@@ -136,12 +142,12 @@ def main() -> None:
         check(data, names)
     except BrokenLayout as problem:
         sys.exit(f"The layout is broken: {problem}.")
-    for pointer, copy in broken_copies(data):
+    for defect, copy in broken_copies(data):
         try:
             check(copy, names)
         except BrokenLayout:
             continue
-        sys.exit(f"The check accepts a layout with a broken pointer to {pointer}.")
+        sys.exit(f"The check accepts a layout with {defect}.")
 
 
 if __name__ == "__main__":
