@@ -338,6 +338,30 @@ extension DesktopAskTests {
         #expect(windows.pressed.isEmpty)
     }
 
+    @Test("A typed request with a word of the phone belongs to the hand, and its lock stays [control:phone-hand-owner]")
+    func sharedWordKeepsTheOwner() async throws {
+        let mac = try makeFreeMac()
+        mac.ask.services.preferences.approval = .every
+        let desktop = mac.ask.services.desktop
+        defer { endRequest(of: desktop) }
+        turnsPages()
+        desktop.talk.hearPhone("Sam’s iPhone")
+        await desktop.take(utterance: "Click Next Page", on: mac)
+        #expect(desktop.talk.isPhoneRequest)
+        desktop.reset()
+        desktop.words = "Click Next Page then Next Page"
+        await desktop.find(on: mac, trusted: true)
+        #expect(desktop.talk.isHeardByPhone && !desktop.talk.isPhoneRequest)
+        await desktop.take(utterance: "stop", on: mac)
+        #expect(desktop.awaitsApproval && desktop.remaining.count == 1, "\(desktop.phase)")
+        #expect(desktop.talk.phone == nil)
+        desktop.reset()
+        desktop.words = "Click Nowhere"
+        await desktop.find(on: mac, trusted: true)
+        #expect(desktop.canEdit && desktop.talk.isHeardByPhone, "\(desktop.phase)")
+        #expect(desktop.wordLineFacts(on: mac, isTalking: false).hasOpenWork)
+    }
+
     @Test("A step that a phone added keeps its lock in a new request [control:phone-hand-added]")
     func addedStepKeepsTheLock() async throws {
         let mac = try makeFreeMac()

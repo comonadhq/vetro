@@ -39,7 +39,7 @@ enum WordLineAdmission: Equatable {
 extension DesktopAsk {
     private var hasOpenWork: Bool {
         !takesNewRequest || holdsEar || draft.isRecording || commands.isRecording || isHearing
-            || talk.recorder.isActive || canEdit && !talk.isHeardByPhone
+            || talk.recorder.isActive || canEdit && !talk.isPhoneRequest
     }
 
     func wordLineFacts(on mac: HostSessionController, isTalking: Bool) -> WordLineAdmission.Facts {

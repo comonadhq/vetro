@@ -33,11 +33,14 @@ extension DesktopAsk {
     func noteHand(_ isHand: Bool, isTyped: Bool) -> Bool {
         let holdsPhoneWords = talk.phoneDraft.isPart(of: words) || goals != nil && talk.phoneDraft != .none
             || isTyped && talk.phoneMemory.isPart(of: words)
-        if isTyped { talk.phoneMemory.use(words) }
+        if isTyped {
+            talk.phoneMemory.use(words)
+            talk.isPhoneRequest = false
+        }
         talk.isTrusted = isHand && !holdsPhoneWords
         if holdsPhoneWords { talk.isHeardByPhone = true }
         if talk.isTrusted {
-            (talk.isHeardByPhone, talk.isPhoneRequest) = (false, false)
+            talk.isHeardByPhone = false
             talk.endPhoneDraft()
         }
         return talk.isTrusted
@@ -262,6 +265,7 @@ extension DesktopAsk {
             return
         }
         beginSpokenRequest(on: mac)
+        talk.isPhoneRequest = false
         let speechTrusted = !nearSpeech || (mac.ask.services.voiceprint.isEnabled && talk.isSpeakerVerified)
         let phrase = words
         Task {
