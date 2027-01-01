@@ -1,5 +1,6 @@
 import CoreProtocol
 import Foundation
+import InputEngine
 import NetworkAdapters
 import VirtualDisplayRuntime
 
@@ -53,7 +54,11 @@ struct HostPowerState {
     var resourceWatchEpoch: UInt64 = 0
     var resourceWatchTask: Task<Void, Never>?
 
-    init(services: HostPowerServices = HostPowerServices(), enableBonjour: Bool = false) {
+    init(
+        services: HostPowerServices = HostPowerServices(),
+        enableBonjour: Bool = false,
+        keys: (any HIDEventInjector)? = nil
+    ) {
         self.services = services
         let assertionPort: any PowerAssertionPort = services.assertionPort
             ?? (enableBonjour ? IOKitPowerAssertionPort() : NoOpPowerAssertionPort())
@@ -63,7 +68,7 @@ struct HostPowerState {
         source = services.powerSource
             ?? (enableBonjour ? SystemPowerSourceObserver() : InertPowerSourceObserver())
         powerControlPort = services.powerControlPort
-            ?? (enableBonjour ? SystemHostPowerControlPort() : NoOpHostPowerControlPort())
+            ?? (enableBonjour ? SystemHostPowerControlPort(keys: keys) : NoOpHostPowerControlPort())
         resourceSampler = services.resourceSampler
             ?? (enableBonjour ? SystemHostResourceSampler() : StaticHostResourceSampler(snapshot: nil))
         sleepObserver = services.sleepObserver
