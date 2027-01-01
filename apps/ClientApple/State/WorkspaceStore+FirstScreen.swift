@@ -1,4 +1,3 @@
-import AVFoundation
 import CoreProtocol
 import Foundation
 import NetworkAdapters
@@ -45,9 +44,7 @@ struct FirstScreenRuntime {
     var sample: SampleVisit?
     var hasTriedSample = false
     var icons: [String: MacDeviceKind] = [:]
-    var isCameraQuestionDue: @MainActor () -> Bool = {
-        AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined
-    }
+    var isCameraQuestionDue: @MainActor () -> Bool = { CameraAccess.now == .asking }
 
     var windowsPause = Duration.seconds(1)
     var windowsLife = Duration.seconds(RecentWindows.freshSeconds)
