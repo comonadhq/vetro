@@ -78,7 +78,9 @@ test("the guides show the controls on each screen and the route to both keyboard
   assert.match(displays, /Vetro button and choose the display/);
   assert.match(displays, /Open Windows/);
   assert.doesNotMatch([phone, pad, keys, displays].join(" "), /input switch/i);
-  assert.match(landingScreens.workspaceControls.alt, /display/i);
+  for (const control of ["Keyboard", "Windows", "This Mac"]) {
+    assert.ok(landingScreens.workspaceControls.alt.includes(control), control);
+  }
 });
 
 test("the pairing walkthrough shows the guide-link QR and hides manual pairing details", () => {
