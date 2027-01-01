@@ -150,13 +150,33 @@ struct AskUnderstandingPage: View {
 
 struct AskSwitchRow: View {
     let title: String
-    var line: String?
+    let line: String
     @Binding var isOn: Bool
 
     var body: some View {
         KitRow(title: title, subtitle: line) {
             Toggle(title, isOn: $isOn).labelsHidden().toggleStyle(.switch)
         }
+    }
+}
+
+struct AskCheckbox: View {
+    let title: String
+    let line: String
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(line)
+                    .font(.callout)
+                    .foregroundStyle(palette.textSecondary.color)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityLabel(title)
+        .accessibilityHint(line)
     }
 }
 
@@ -183,7 +203,11 @@ struct AskHighlightPage: View {
                 }
                 .labelsHidden().pickerStyle(.menu).fixedSize()
             }
-            AskSwitchRow(title: "Glide Between Controls", isOn: $options.glide)
+            AskSwitchRow(
+                title: "Glide Between Controls",
+                line: "The highlight slides from one control to the next.",
+                isOn: $options.glide
+            )
         }
         KitSectionHeader(title: "Pointer")
         KitCard {

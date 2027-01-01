@@ -77,7 +77,7 @@ Add a function in three steps:
 
 ## Texts
 
-- Each switch has one sentence that says what happens when it is on.
+- Each switch has one sentence that says what happens when it is on. In the settings of Ask, `AskSwitchRow` and `AskCheckbox` do not compile without it.
 - An error has two sentences. The first says what happened, and the second gives one next step.
 - An error shows beside its control. A removal of a device that fails shows its error in Devices.
 - No error shows a raw value. `HostErrorNotice` writes the cause to the system log, where macOS hides it as private.
@@ -102,7 +102,7 @@ Add a function in three steps:
 - Given the name of a function, then the search finds it first and opens its pane at its row [criterion:MACHOME-2].
 - Given the menu bar panel, then it starts sharing and changes 0 other settings, and the approval of a new device works there [criterion:MACHOME-3].
 - Given each Pair Device link, then the sheet opens over Devices [criterion:MACHOME-4].
-- Given each error, then it has 2 sentences and 0 raw values, and the window has 0 internal words [criterion:MACHOME-5].
+- Given each error, then it has 2 sentences and 0 raw values, and the window has 0 internal words. Each switch of Ask has its sentence [criterion:MACHOME-5].
 - Given a row that cannot work now, then its 1 step helps in this state [criterion:MACHOME-6].
 - Given the pane Ask, then it has 5 rows and Advanced, and each other setting of Ask has 1 place below Advanced [criterion:MACHOME-7].
 - Given an old name of an Ask setting, then the search opens the row of its present place [criterion:MACHOME-8].
@@ -119,7 +119,7 @@ Add a function in three steps:
 | MACHOME-3 | `host-setup-view-only` | `apps/HostMacTests/HostSetupTests.swift` |
 | MACHOME-3 | `host-function-shown-row` | `apps/HostMacTests/HostSetupAfterwardsTests.swift` |
 | MACHOME-4 | `host-pair-route` | `apps/HostMacTests/HostFunctionTests.swift` |
-| MACHOME-5 | `host-problem-text`, `host-internal-names` | `apps/HostMacTests/HostFunctionTests.swift` |
+| MACHOME-5 | `host-problem-text`, `host-internal-names`, `host-switch-sentence` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-5 | `host-tunnel-causes`, `host-tunnel-address`, `host-tunnel-token`, `host-tunnel-command`, `host-tunnel-stop` | `apps/HostMacTests/HostErrorPlacementTests.swift` |
 | MACHOME-6 | `host-remote-next-step`, `host-signed-in-rows`, `host-device-names`, `host-device-line`, `host-device-symbol` | `apps/HostMacTests/HostRemoteSetupTests.swift` |
 | MACHOME-5 | `host-removal-error` | `apps/HostMacTests/HostPeerRemovalTests.swift` |
