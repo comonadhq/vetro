@@ -50,7 +50,7 @@ The macOS app (**Vetro for Mac**) is free in every build. The App Store build of
 - **Displays**: Vetro Display creates a virtual display on the Host. The Client can switch monitors, fill the display with one window or show two windows together. The moved windows go back when the Session ends.
 - **iPhone and iPad Client (Vetro)**: Predicted Cursor, trackpad, Mac keyboard, physical keyboard and pointer, pinch zoom, Face ID lock, Device Groups, Connection Check, and Input Check. Fold-aware layouts run on iOS 27.1 and later.
 - **Widgets, Control Center, and Siri**: Home Screen widgets, Control Center controls, and Siri Shortcuts launch a Session. They also lock or sleep a reachable Mac over a short Noise connection that opens no Session.
-- **LAN Wake-on-LAN**: The Client stores the Host MAC addresses and sends a magic packet on the local network to wake a Mac from sleep.
+- **Wake Mac (off in each build)**: The code can wake a sleeping Mac with a magic packet on the local network. It waits for a permission of Apple, so no build shows it. [docs/roadmap.md](./docs/roadmap.md) has the state.
 - **Signed Host updates**: Sparkle 2 (`2.10.1`) reads the `beta` channel of an HTTPS appcast. It installs only an archive with a correct Ed25519 signature. The tag workflow [`.github/workflows/release-host-dmg.yml`](./.github/workflows/release-host-dmg.yml) (`Release VetroHost`) signs and notarizes the DMG, publishes the GitHub Release, requests SLSA provenance with `actions/attest`, and updates the Homebrew cask.
 
 ## How It Works
