@@ -47,4 +47,37 @@ extension DesktopAskTests {
         #expect(lent.phone.newest?.dropsBefore == 2)
         await lent.stop()
     }
+
+    enum Loss: CaseIterable {
+        case network, removal, password
+    }
+
+    @Test(
+        "A lost line keeps the words that the Mac got, but a removal and a block drop them [control:phone-lost]",
+        arguments: Loss.allCases
+    )
+    func lostLineKeepsTheWords(loss: Loss) async throws {
+        let mac = try makeFreeMac()
+        windows.show([.window("Letter", [.button("Preview").placed(x: 100, y: 100)])])
+        let lent = try await lend(mac)
+        try lent.phone.say("Click Preview")
+        try await waitUntil { lent.desktop.talk.heard == "Click Preview" }
+        switch loss {
+        case .network: break
+        case .removal: lent.phone.remove()
+        case .password: power.setSecureEventInputEnabled(true)
+        }
+        lent.phone.lose()
+        await lent.lending.value
+        try await waitUntil { !lent.desktop.talk.isOn }
+        if loss == .network {
+            try await waitUntil { lent.desktop.awaitsApproval }
+        } else {
+            try await Task.sleep(for: .milliseconds(150))
+            #expect(lent.desktop.phase == .idle && lent.desktop.words.isEmpty, "\(lent.desktop.phase)")
+        }
+        #expect(windows.pressed.isEmpty && !lent.desktop.runsUnasked(on: mac))
+        power.setSecureEventInputEnabled(false)
+        await lent.stop()
+    }
 }

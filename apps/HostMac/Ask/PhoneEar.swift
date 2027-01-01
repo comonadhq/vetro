@@ -72,7 +72,8 @@ final class PhoneEar {
         }
         while phase != .ended, let message = await line.next(), line.isAuthorized { hear(message, on: mac) }
         watching.cancel()
-        if phase != .ended { leave(on: mac) }
+        if phase == .hears { watch(mac) }
+        if phase != .ended { leave(line.isAuthorized && !Task.isCancelled ? rules.rest : nil, on: mac) }
         await telling.value
         await line.close(saying: ending.map(MacEar.ended))
     }

@@ -212,6 +212,7 @@ struct WordLineTests {
         _ = mac.hear(.hears(words(1, "Open")))
         mac.cut()
         _ = mac.hear(.hears(words(2, "put it left")))
+        #expect(mac.rest == .init(cut: "Open", newest: "put it left"))
         var early = mac
         #expect(early.hear(.closed(.stopped)) == .closed(.stopped, .init(cut: "Open", newest: "put it left")))
         #expect(mac.hear(.hears(words(1, "Open Notes", isFinal: true))) == .finished("Open Notes"))

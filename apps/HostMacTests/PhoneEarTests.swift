@@ -270,18 +270,16 @@ extension DesktopAskTests {
     }
 
     @Test(
-        "A phone that stops or is lost ends the talk, and only a stop keeps the words [control:phone-gone]",
-        arguments: [
-            PhoneWords.closed(.stopped), .closed(.left), nil
-        ]
+        "A phone that stops or leaves ends the talk, and only a stop keeps the words [control:phone-gone]",
+        arguments: [PhoneWords.closed(.stopped), .closed(.left)]
     )
-    func phoneGoes(last: PhoneWords?) async throws {
+    func phoneGoes(last: PhoneWords) async throws {
         let mac = try makeFreeMac()
         windows.show([.window("Letter", [.button("Preview").placed(x: 100, y: 100)])])
         let lent = try await lend(mac)
         try lent.phone.say("Click Preview")
         try await waitUntil { lent.desktop.talk.heard == "Click Preview" }
-        if let last { lent.phone.send(last) } else { lent.phone.lose() }
+        lent.phone.send(last)
         await lent.lending.value
         try await waitUntil { !lent.desktop.talk.isOn }
         if last == .closed(.stopped) {

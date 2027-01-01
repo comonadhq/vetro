@@ -55,6 +55,10 @@ public struct MacWordLine: Equatable, Sendable {
         phase == .open
     }
 
+    public var rest: Rest {
+        Rest(cut: last?.text, newest: text)
+    }
+
     public mutating func hear(_ message: PhoneWords) -> News? {
         guard phase != .ended else {
             return nil
@@ -69,7 +73,7 @@ public struct MacWordLine: Equatable, Sendable {
             let heard = hear(words)
             return opened ?? heard
         case let .closed(end):
-            let rest = Rest(cut: last?.text, newest: text)
+            let rest = rest
             self.end()
             return .closed(end, rest)
         }
