@@ -6,6 +6,19 @@
     <description>Signed releases for Vetro for Mac on macOS 27.</description>
     <language>en</language>
     <item>
+      <title>Version 1.0.0</title>
+      <pubDate>Fri, 01 Jan 2027 20:35:03 GMT</pubDate>
+      <sparkle:version>10000999</sparkle:version>
+      <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="plain-text">Turn on Ask Vetro in Settings, Ask. Then choose Ask Vetro on This Mac from the menu bar to talk to your Mac without a phone. Say “Open Notes and put it on the left”, then “no, the right side”. You approve each step. Ask is in beta. In Settings, Ask, you can also choose to be asked only before destructive steps, and connect Codex, OpenCode and other assistants.
+
+Switch displays from the Vetro button on iPhone or iPad. For alerts outside a session, use the same Apple Account on both devices. Turn on Alert My Phone in Approvals on the Mac, and Alerts From Your Macs in Settings on your iPhone or iPad. Open Vetro to review and answer.
+
+This update needs Apple silicon and macOS 27 or later. Installation restarts Vetro and ends the session. If you use Cloudflare Tunnel, update both apps to 1.0 together and keep another way to reach your Mac. Confirm setup on the Mac if prompted.</description>
+      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0/VetroHost-1.0.0.zip" length="29594796" type="application/octet-stream" sparkle:edSignature="FBiSpaJggAd3dRxaLcMk0inuccPRcKw+HGqT07cCEVgqxKd5Kc4Je0p5VuH41aehd966jYBkvTANFCVeGMw5DA==" />
+    </item>
+    <item>
       <title>Version 1.0.0-rc.16</title>
       <pubDate>Fri, 01 Jan 2027 15:10:20 GMT</pubDate>
       <sparkle:version>10000516</sparkle:version>
