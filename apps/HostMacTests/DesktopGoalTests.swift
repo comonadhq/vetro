@@ -280,7 +280,7 @@ extension DesktopAskTests {
     }
 }
 
-private struct PlanModel: DesktopPlanner {
+struct PlanModel: DesktopPlanner {
     let state = AskModelState.ready
     let planned: [String]
     let disagree: Bool

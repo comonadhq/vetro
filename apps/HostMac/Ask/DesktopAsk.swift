@@ -280,9 +280,10 @@ final class DesktopAsk {
         talk.pendingUndoCommit = false
         talk.isUndoing = false
         if let retrying, end == .nothingFound { words = retrying }
-        let pendingMenu = currentMode == .review && !remaining.isEmpty && explicitMenuName != nil
+        let missedMenu = (currentMode == .review || currentMode == .show) && explicitMenuName != nil
         let hasContext = request?.look != nil || currentMode == .menus || currentMode == .plan
-        canEdit = (hasContext || retrying != nil || pendingMenu)
+            || currentMode == .review && DestinationGoal(words) != nil
+        canEdit = (hasContext || retrying != nil || missedMenu)
             && currentMode != .explore
             && [.nothingFound, .unclear, .modelRefused, .modelNotReady, .otherLanguage].contains(end)
         revealTitle = canLookFurther ? request?.look?.revealButton?.name : nil

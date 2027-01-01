@@ -7529,7 +7529,8 @@
         "desktop-undo-show",
         "desktop-undo-mode",
         "desktop-undo-refused",
-        "desktop-undo-waits"
+        "desktop-undo-waits",
+        "desktop-undo-point"
       ]
     },
     {
@@ -7615,7 +7616,9 @@
       "controls": [
         "ask-verbs",
         "ask-verbs-guard",
-        "ask-read-each-time"
+        "ask-read-each-time",
+        "ask-verbs-plan",
+        "ask-verbs-menu"
       ]
     },
     {

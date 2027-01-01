@@ -44,6 +44,7 @@ final class DesktopPreferences {
     }
 
     static let onlyPointTitle = "Only Point, Never Press"
+    static let noWayBack = "\(onlyPointTitle) is on, so Vetro takes nothing back."
     private let defaults: UserDefaults?
     private static let prefix = "uk.co.comonad.vetro.host.desktop."
     var language: String { didSet { save(language, "language") } }

@@ -118,6 +118,66 @@ extension DesktopAskTests {
         #expect(windows.pressed.isEmpty)
     }
 
+    @Test("A plan after a miss holds the whole request, also its later apps [control:ask-verbs-plan]", arguments: [
+        ("Missing thing then switch to Photos and fit the image to the window", 2),
+        ("switch to Photos and fit the image to the window", 1)
+    ])
+    func planHoldsTheWholeRequest(words: String, goals: Int) async throws {
+        let photos = OpenAppProcess(
+            processID: 71,
+            launchDate: .distantPast,
+            name: "Photos",
+            bundleID: "com.example.photos",
+            bundlePath: "/Applications/Photos.app"
+        )
+        let mac = try makeMac(model: PlanModel(["Preview"]), applications: DesktopApplications(
+            running: { [photos] }, activate: { _, _ in false }, isFrontmost: { _ in true }
+        ))
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        desktop.words = words
+        await desktop.find(on: mac)
+        guard case .ended = desktop.phase else {
+            Issue.record("Expected a miss, got \(desktop.phase)")
+            return
+        }
+        #expect(!desktop.alternatives(on: mac).contains(.plan))
+        mac.ask.services.assistant.select(.builtIn)
+        try #require(desktop.alternatives(on: mac).contains(.plan), "\(desktop.phase) \(desktop.words)")
+        await desktop.take(.plan, on: mac)
+        #expect(desktop.currentMode == .plan)
+        #expect(desktop.goals?.goals.count ?? 1 == goals)
+        if goals == 1 {
+            guard case let .bringForward(app) = desktop.phase else {
+                Issue.record("Expected the review of the switch, got \(desktop.phase)")
+                return
+            }
+            #expect(app.name == "Photos")
+        }
+        #expect(windows.pressed.isEmpty)
+    }
+
+    @Test("A menu name with no exact match keeps the words and offers the search [control:ask-verbs-menu]")
+    func missedMenuOffersTheSearch() async throws {
+        let menus = FakeMenus([FakeItem("File", items: [FakeItem("Export as PDF")])])
+        let mac = try makeMac(menus: menus)
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        desktop.words = "menu Export"
+        await desktop.find(on: mac)
+        #expect(desktop.phase == .ended(.nothingFound) && desktop.words == "menu Export")
+        try #require(desktop.alternatives(on: mac).contains(.menus))
+        await desktop.take(.menus, on: mac)
+        guard case let .menus(matches) = desktop.phase else {
+            Issue.record("Expected menu results, got \(desktop.phase)")
+            return
+        }
+        #expect(matches.rows.map(\.command.title) == ["Export as PDF"])
+        #expect(menus.pressed.isEmpty)
+        desktop.reset()
+    }
+
     @Test("Each reading asks again before it reads one word [control:ask-read-each-time]")
     func readingAsksEachTime() async throws {
         let mac = try makeMac()

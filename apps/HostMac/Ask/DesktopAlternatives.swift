@@ -22,30 +22,34 @@ extension DesktopAsk {
         guard canEdit, currentMode == .review || currentMode == .show, !mac.ask.services.link.isPending else {
             return []
         }
-        let isOneRequest = currentScope == nil && goals == nil && correction?.steps.count == 1
+        let isFree = currentScope == nil && correction?.series == nil
+        let isOneRequest = isFree && correction?.steps.count == 1
         return Alternative.allCases.filter { alternative in
             switch alternative {
             case .explore: isOneRequest
             case .read: canFindInWindow
-            case .menus: isOneRequest && (try? MenuSearchText(DesktopReading.searchTerms(words))) != nil
+            case .menus: isOneRequest && (try? MenuSearchText(searchName)) != nil
             case .plan:
-                isOneRequest && currentMode == .review && GoalSeries.parse(words) != nil
+                isFree && currentMode == .review && GoalSeries.parse(wholeRequest) != nil
                     && mac.ask.services.assistant.provider.canPlanAndExplain
             }
         }
     }
 
+    private var searchName: String { explicitMenuName?.value ?? DesktopReading.searchTerms(words) }
+    private var wholeRequest: String { correction?.steps.joined(separator: " then ") ?? words }
+
     func take(_ alternative: Alternative, on mac: HostSessionController) async {
         guard alternatives(on: mac).contains(alternative) else { return }
-        let request = words
+        let (name, whole) = (searchName, wholeRequest)
         switch alternative {
         case .read: await findInWindow(on: mac)
         case .explore:
-            await repeatRequest(DesktopReading.searchTerms(request), as: .explore, on: mac)
+            await repeatRequest(name, as: .explore, on: mac)
             if case let .choose(controls, _) = phase,
                !controls.contains(where: { $0.name.localizedStandardContains(words) }) { words = "" }
-        case .menus: await repeatRequest(DesktopReading.searchTerms(request), as: .menus, on: mac)
-        case .plan: await repeatRequest(request, as: .plan, on: mac)
+        case .menus: await repeatRequest(name, as: .menus, on: mac)
+        case .plan: await repeatRequest(whole, as: .plan, on: mac)
         }
     }
 
