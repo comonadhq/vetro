@@ -126,6 +126,7 @@ struct KeyboardToolbarTests {
         lockController: FaceIDLockController? = nil,
         publicKeyHex: String = NoisePrivateKey().publicKey.hexString,
         dictationBackend: (any OnDeviceDictationBackend)? = nil,
+        menuAnswerLimit: Duration = .seconds(3),
         voiceClock: any Clock<Duration> = ContinuousClock()
     ) async throws -> ConnectedToolbarFixture {
         let keychain = InMemoryClientKeychainBackend()
@@ -142,6 +143,7 @@ struct KeyboardToolbarTests {
             productivityConfig: ClientProductivityConfiguration(
                 toolbarDefaults: defaults,
                 dictationBackend: dictationBackend,
+                menuAnswerLimit: menuAnswerLimit,
                 voiceClock: voiceClock
             )
         )

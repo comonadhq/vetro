@@ -51,7 +51,8 @@ extension PhoneKeyboardInputTests {
         let fixture = try await KeyboardToolbarTests().makeConnectedToolbarStore(
             defaults: defaults,
             pauseFirstInput: pauseFirstInput,
-            lockController: lockController
+            lockController: lockController,
+            menuAnswerLimit: .milliseconds(20)
         )
         let store = fixture.store
         store.hardwareKeyboardChanged(isConnected: false)
