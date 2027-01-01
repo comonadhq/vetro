@@ -40,6 +40,10 @@
         case workspaceGamepadPlaces = "workspace-gamepad-places"
         case workspaceGamepadSettings = "workspace-gamepad-settings"
         case workspaceMacPanelSimulator = "workspace-mac-panel-simulator"
+        case workspaceHeld = "workspace-held"
+        case workspaceHeldLong = "workspace-held-long"
+        case workspaceHeldOffline = "workspace-held-offline"
+        case workspaceHeldPlain = "workspace-held-plain"
         case approvalStrip = "approval-strip"
         case approvalPanel = "approval-panel"
         case approvalPanelFull = "approval-panel-full"
@@ -279,6 +283,10 @@
             case .workspaceGamepadPlaces: WorkspaceFixture.gamepadPlaces
             case .workspaceGamepadSettings: WorkspaceFixture.gamepadSettings
             case .workspaceMacPanelSimulator: WorkspaceFixture.macPanelSimulator
+            case .workspaceHeld: WorkspaceFixture.held
+            case .workspaceHeldLong: WorkspaceFixture.heldLong
+            case .workspaceHeldOffline: WorkspaceFixture.heldOffline
+            case .workspaceHeldPlain: WorkspaceFixture.heldPlain
             case .approvalStrip: ApprovalFixture.strip
             case .approvalPanel: ApprovalFixture.panel
             case .approvalPanelFull: ApprovalFixture.panelFull

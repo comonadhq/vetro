@@ -68,6 +68,10 @@ After a check with no match, the card has a second button, Use Passcode. It take
 - The passcode is no match for an action on the Mac. The first Approval, password or unlock after it still needs Face ID or Touch ID, as ADR 0017 says.
 - A lower level still needs Face ID or Touch ID.
 
+### D8. A lost connection keeps the place under the same blur
+
+When a Session loses its connection, the last screen stays on the display with the cells of the privacy level. Strict shows the plain page. The person never sees an old picture as if it is live. The background, App Lock and each end of the tries delete the held picture.
+
 ## Domain and effects
 
 Terms. Session
@@ -95,6 +99,7 @@ rung R4
 - A person who holds the unlocked phone during a short interruption sees the open page again with no check.
 - The encryption, the limits of ADR 0013 and ADR 0017 and the rules of Secure Input do not change.
 - A person who knows the passcode of the device can open Vetro on Private and see the Mac. They cannot approve, fill a password or unlock the Mac with it.
+- A person who loses the network for some seconds keeps the place. The colors of the last screen stay in memory during that time.
 - After a match, the blur stays until the first new picture of the Mac, for 900 ms at most.
 
 ## Alternatives considered

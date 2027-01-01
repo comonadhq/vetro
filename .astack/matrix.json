@@ -711,7 +711,9 @@
     "apps/ClientAppleTests/FirstMacPageTests.swift",
     "apps/ClientAppleTests/LocalNetworkTests.swift",
     "apps/ClientAppleTests/MacAfterPlanTests.swift",
-    "apps/ClientAppleUITests/FirstRunUITests.swift"
+    "apps/ClientAppleUITests/FirstRunUITests.swift",
+    "apps/ClientAppleTests/HeldMacTests.swift",
+    "apps/ClientAppleUITests/HeldMacUITests.swift"
   ],
   "links": [
     {
@@ -7307,6 +7309,39 @@
         "tailnet-sheet-page",
         "tailnet-sheet-asks",
         "no-tailnet-word"
+      ]
+    },
+    {
+      "criterion": "END-PLACE-1",
+      "controls": [
+        "session-page-table",
+        "held-place-gap",
+        "held-place-offline",
+        "held-place-message",
+        "held-arrival",
+        "held-words",
+        "held-largest-text",
+        "reconnect-no-countdown",
+        "held-voiceover",
+        "held-show-macs"
+      ]
+    },
+    {
+      "criterion": "END-PLACE-2",
+      "controls": [
+        "held-place-ends",
+        "held-place-locked",
+        "held-picture-background"
+      ]
+    },
+    {
+      "criterion": "PRIV-HELD-1",
+      "controls": [
+        "held-picture-cells",
+        "held-picture-plain",
+        "held-picture-background",
+        "held-place-locked",
+        "held-arrival"
       ]
     }
   ],

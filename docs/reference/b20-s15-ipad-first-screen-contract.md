@@ -70,7 +70,7 @@ This document gives the first screen on an iPad and an open iPhone Duo (`#262`).
 
 - Given a card of one Mac, then it shows only on the page of this Mac, and another tap keeps it. The row of this Mac has a mark while the card is on another page [criterion:PAD-7].
 - Given a Mac that gives no answer, is out of reach or has no network, then its page says Ready 0 times [criterion:PAD-8].
-- Given a wait for the network, then no request for this Mac ends the wait or starts a try. Its button, row and windows are off. When the network returns, 1 try starts [criterion:PAD-9].
+- Given a wait for the network, then no request for this Mac ends the wait or starts a try. Its button, row and windows are off. When the network returns, 1 try starts. The blurred page of a lost Session has no row and no Connect button [criterion:PAD-9].
 - Given an unfinished file or a Mac to return to, then the page of each Mac shows it [criterion:PAD-10].
 - Given a page that still opens, when it closes or App Lock starts, then it is gone at the end of its opening. The person can be in the search at the same time. A page over that page is gone too [criterion:PAD-11].
 

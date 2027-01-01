@@ -80,6 +80,7 @@ final class WorkspaceStore {
     private(set) var isModalPresented = false
     var isResponderFocused = true
     var endedSession: EndedSession?
+    var heldPlace: HeldPlace?
     var lastErrorMessage: LocalizedStringResource? {
         didSet { endedSession = nil }
     }

@@ -35,6 +35,15 @@ A higher level needs no check until App Lock goes on. A lower level always needs
 - A match that comes while Vetro is not active is valid for 60 seconds.
 - After the match, the blur stays until the first new picture, for 900 ms at most.
 
+## A lost connection
+
+- When a Session loses its connection, `WorkspaceStore.holdPlace(of:reconnects:)` draws the last screen with the same number of cells as the cover (`apps/ClientApple/State/HeldPlace.swift`). It does this before Vetro deletes the last frame of the Mac. Only the cells stay.
+- Strict, Reduce Transparency and Increase Contrast give the plain page.
+- The held page takes no input, sends nothing to the Mac and shows no approval.
+- The background deletes the held picture. App Lock, each end of the tries and Show My Macs delete the picture and the place.
+- A drop behind App Lock holds nothing.
+- After the new connection, the blur stays until the first picture or a question of the Mac, and for 2 seconds at most.
+
 ## Questions of Vetro
 
 During these questions, an inactive moment shows no cover and does not count for the 60 seconds:
@@ -67,6 +76,7 @@ A question that ends while Vetro is not active gets the cover in 1 second, and t
 - Given a question that Vetro asked, then its page stays sharp until the question ends [criterion:PRIV-LOCK-2].
 - Given one lock, then at most one check starts by itself, and one more after an interruption by iOS [criterion:PRIV-LOCK-3].
 - Given a missed check on Private, then the passcode of the device opens Vetro, and the next action on the Mac still needs a match. Given Strict, then no passcode opens it [criterion:PRIV-LOCK-4].
+- Given a lost connection, then the last screen stays only as the cells of the level. The background, App Lock and each end delete it [criterion:PRIV-HELD-1].
 - Given a search for App Lock, then Customize opens and stays open [criterion:PRIV-PAGE-1].
 
 ## Tests
@@ -81,6 +91,7 @@ A question that ends while Vetro is not active gets the cover in 1 second, and t
 | PRIV-LOCK-2 | `applock-own-question`, `applock-own-question-end`, `applock-payment-question`, `applock-silent-alerts` | `apps/ClientAppleTests/AppLockInterruptionTests.swift` |
 | PRIV-LOCK-3 | `applock-automatic`, `applock-automatic-again` | `apps/ClientAppleTests/AppLockInterruptionTests.swift` |
 | PRIV-LOCK-4 | `applock-passcode-no-trust`, `applock-passcode-away`, `applock-passcode-strict`, `privacy-passcode-choice` | `apps/ClientAppleTests/PrivacyPasscodeTests.swift` |
+| PRIV-HELD-1 | `held-picture-cells`, `held-picture-plain`, `held-picture-background`, `held-place-locked`, `held-arrival` | `apps/ClientAppleTests/HeldMacTests.swift` |
 | PRIV-PAGE-1 | `privacy-customize-open` | `apps/ClientAppleTests/PrivacyCoverTests.swift` |
 
 ## Formal model
@@ -90,5 +101,6 @@ A question that ends while Vetro is not active gets the cover in 1 second, and t
 ## Limits
 
 - Nobody tried Use Passcode on a real device yet. The simulator has no passcode.
-- Nobody measured the time to draw the cover on the oldest iPhone with iOS 27 yet.
+- Nobody measured the time to draw the cover on the oldest iPhone with iOS 27 yet. The held picture has the same limit.
+- When a drop comes a long time after the return from the background, the last frame can be gone. The blur then has a dark area in place of the Mac. Nobody tried this on a real iPhone yet.
 - With Relaxed, a person who looks at the app switcher sees the colors of the last screen.

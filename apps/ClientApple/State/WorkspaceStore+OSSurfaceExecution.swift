@@ -331,6 +331,7 @@ extension WorkspaceStore {
         else {
             return .cancelled
         }
+        releasePlace()
         selectedGroupID = group.id
         firstScreen.chosenMac = lastUsedMac(inGroupID: group.id)?.publicKeyHex
         return .filteredLobbyToGroup(groupID: groupUUID, matchingHostCount: matchingHosts.count)

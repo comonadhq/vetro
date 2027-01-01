@@ -27,7 +27,7 @@ extension WorkspaceStore {
     }
 
     var activityStatus: ConnectionActivity.ContentState? {
-        if connectionState.isReconnecting { return .reconnecting }
+        if connectionState.isReconnecting || heldPlace != nil && !connectionState.isConnected { return .reconnecting }
         guard connectionState.isConnected else { return nil }
         if sessionQuestion != nil { return .attention }
         guard isSceneActive, !faceIDLockController.shouldBlockVideoFrames else { return .paused }

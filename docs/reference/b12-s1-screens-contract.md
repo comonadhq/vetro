@@ -87,7 +87,11 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `lobby-asleep` | `#238` | The first screen after the Mac went to sleep, with Wake Mac. |
 | Client | `lobby-no-network` | `#238` | The first screen after all reconnect tries failed, with Connect Again. |
 | Client | `lobby-waiting` | `#238` | The first screen while this device has no network. |
-| Client | `lobby-reconnecting` | `#238` | The first screen while the phone connects again after a lost Session. |
+| Client | `lobby-reconnecting` | `#238` | The first screen while the phone connects again, after Show My Macs. |
+| Client | `workspace-held` | none | The blurred last screen while Vetro looks for the Mac again. |
+| Client | `workspace-held-long` | none | The same page after 10 seconds. |
+| Client | `workspace-held-offline` | none | The same page while this device has no network. |
+| Client | `workspace-held-plain` | none | The same page with the plain cover of Strict. |
 | Client | `lobby-empty` | P2 | The first screen with two steps and the Scan the Code button. |
 | Client | `lobby-sent` | `PF-8` | The first screen after Send to Mac, while iOS asks for the network. |
 | Client | `lobby-same-wifi` | `PF-1` | A Mac with only a local address: the quiet line and the one offer of the device. |
@@ -169,7 +173,7 @@ The references are input only. This document uses a neutral key for each referen
 - The tailnet sign-in, Windows and Cloudflare Sign-In sheets use the kit cards (`apps/ClientApple/UI/`).
 - `PrivacyLockOverlayView` shows the blurred screen. After a failed check, a small card has one title, one line and one button (`apps/ClientApple/UI/PrivacyLockOverlayView.swift`). The Vetro mark shows only at a cold launch, when there is no screen to blur.
 - Each message on the Mac picture is a `KitBanner`: rounded glass, all lines of its text and buttons of 44 points. Only the live text of a dictation stops at 2 lines (`apps/ClientApple/UI/Kit/KitBanner.swift`).
-- A reconnection has a card on the first screen, so nothing covers Settings and Add Mac (`apps/ClientApple/UI/ReconnectionCardView.swift`).
+- A reconnection keeps the blurred last screen with one card (`apps/ClientApple/UI/HeldMacView.swift`). After Show My Macs, the first screen has its card, so nothing covers Settings and Add Mac (`apps/ClientApple/UI/ReconnectionCardView.swift`).
 
 ## Client Settings, lobby, iPad full-screen pose and biometry (B12/S2)
 

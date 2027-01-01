@@ -83,7 +83,7 @@ struct ReconnectionCardView: View {
     }
 
     var cancel: some View {
-        KitActionRow(title: "Cancel", role: .destructive) { store.stopReconnecting() }
+        KitActionRow(title: "Cancel", role: .refusal) { store.stopReconnecting() }
             .accessibilityIdentifier("lobby.reconnection.cancel")
     }
 
@@ -95,10 +95,7 @@ struct ReconnectionCardView: View {
     }
 
     private var detail: String {
-        let status = store.failoverStatus
-        let text = String(localized: status.detailText)
-        guard case let .reconnecting(_, route?, _, _) = status else { return text }
-        return "\(String(localized: route.localizedDisplayName)) · \(text)"
+        String(localized: store.failoverStatus.detailText)
     }
 
     private var glyph: KitRowGlyph {

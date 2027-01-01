@@ -39,6 +39,10 @@
         case gamepadPlaces
         case gamepadSettings
         case macPanelSimulator
+        case held
+        case heldLong
+        case heldOffline
+        case heldPlain
 
         var body: some View {
             MadeOnce { WorkspaceFixtureScreen(fixture: self) }
@@ -60,7 +64,7 @@
             switch self {
             case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .locked, .fan, .macPanel,
                  .macPanelViewOnly, .commands, .commandsStart, .shortcutEditor, .practice, .macPanelBlackScreens,
-                 .macPanelSimulator, .macPrompt:
+                 .macPanelSimulator, .macPrompt, .held, .heldLong, .heldOffline, .heldPlain:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
             case .splitTouch: ScreenSetup(model: .touch, view: .split, isKeyboardShown: false)
             case .splitTouchKeyboard: ScreenSetup(model: .touch, view: .split, isKeyboardShown: true)
@@ -182,7 +186,26 @@
                     try? await Task.sleep(for: .seconds(1))
                     store.showComposition("にほんご")
                 }
+                await loseTheConnection()
             }
+        }
+
+        private func loseTheConnection() async {
+            let isOffline = fixture == .heldOffline
+            guard isOffline || [.held, .heldLong, .heldPlain].contains(fixture) else {
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(700))
+            store.privacy.cover = fixture == .heldPlain ? .plain : .soft
+            store.failoverTargetHost = studioHost
+            store.holdPlace(of: studioHost, reconnects: true)
+            if fixture == .heldLong {
+                store.heldPlace?.startedAt = .now - HeldPlace.patience
+            }
+            store.connectionState = isOffline ? .disconnected : .reconnecting(hostName: studioHost.hostName)
+            store.failoverStatus = isOffline
+                ? .waitingForNetwork(hostName: studioHost.hostName)
+                : .reconnecting(hostName: studioHost.hostName, activeRoute: nil, cycle: 2, maxCycles: 5)
         }
 
         private func foldObservation(in size: CGSize) -> FoldObservation? {

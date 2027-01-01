@@ -366,6 +366,7 @@ extension WorkspaceStore {
         noteEndByTheMac(endedSession)
         let existing = activeTransport
         activeTransport = nil
+        holdPlace(of: droppedHostRecord, reconnects: effectiveAllowAutoFailover && wasConnected)
         resetDroppedSessionRuntimeState(token: token, endedSession: endedSession)
         let postDropContext = DroppedSessionReconnectContext(
             endedSession: endedSession,
@@ -449,6 +450,7 @@ extension WorkspaceStore {
     }
 
     private func showEndIfNothingFollows(_ context: DroppedSessionReconnectContext) {
+        if failoverStatus == .idle { releasePlace() }
         guard activeSessionToken == context.postTearDownToken,
               activeConnectToken == nil,
               failoverStatus == .idle,

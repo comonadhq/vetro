@@ -364,7 +364,7 @@ extension VoiceOverUITests {
         XCTAssertTrue(status.firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(status.count, 1)
         XCTAssertTrue(status.firstMatch.label.contains("Studio Mac"))
-        XCTAssertEqual(status.firstMatch.value as? String, "Attempt 2 of 5")
+        XCTAssertEqual(status.firstMatch.value as? String, "Still looking. Your windows on the Mac stay open.")
         XCTAssertTrue(app.buttons["lobby.reconnection.cancel"].isHittable)
         let macs = app.buttons.matching(identifier: "lobby.mac")
         if !macs.allElementsBoundByIndex.contains(where: \.isSelected) {

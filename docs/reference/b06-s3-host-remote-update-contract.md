@@ -39,7 +39,7 @@ The ADR in `docs/adr/0011-protocol-versions-for-v1-features.md` records the wire
 - This Mac always shows `Mac App Update`. It works only when the Session negotiates bit 9 and has full control. At other times it is dim and gives the reason.
 - `HostUpdateSheetView` displays current version, check status, available version, sanitized release notes, download and extraction progress, actions, and typed errors.
 - `Install & Restart` stays disabled in view-only Sessions and when the plan ended.
-- When the Host relaunches, `WorkspaceStore` enters bounded updating-and-reconnecting retries and tolerates transient `.hostUpdating` revocations.
+- When the Host relaunches, `WorkspaceStore` enters bounded updating-and-reconnecting retries and tolerates transient `.hostUpdating` revocations. The last screen stays as a blur during this time.
 - User Disconnect, app backgrounding, and Privacy Lock cancel post-update auto-reconnect immediately.
 - `apps/ClientApple/Localizable.xcstrings` provides all new strings in 9 languages with zero self-build words or web URLs.
 

@@ -82,13 +82,18 @@ struct WorkspaceRootView: View {
 
     var body: some View {
         ZStack {
-            if case let .connected(hostName, _, _) = store.connectionState {
-                connectedWorkspace(hostName: hostName)
-                    .allowsHitTesting(!isPrivacyLocked)
-            } else if !isPrivacyLocked {
+            let page = store.sessionPage
+            switch page {
+            case .workspace, .arriving:
+                connectedWorkspace(hostName: connectedHostDisplayName)
+                    .allowsHitTesting(page == .workspace && !isPrivacyLocked)
+            case .macs:
                 firstScreen
                     .messagesAtTheBottom(of: store, isCovered: !isStripOnTheWorkspace)
+            case .held, .locked:
+                EmptyView()
             }
+            HeldMacLayer(store: store, isCovered: !isStripOnTheWorkspace)
 
             #if DEBUG
                 if showPrivacySnapshotSentinel {

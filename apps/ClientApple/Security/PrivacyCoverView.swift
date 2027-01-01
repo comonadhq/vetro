@@ -50,7 +50,7 @@ enum PrivacyFrostSampler {
     private static let darkest = 12
     private static let pictureContext = CIContext(options: [.cacheIntermediates: false])
 
-    static func frost(of window: UIWindow, cells: Int, picture: AVSampleBufferDisplayLayer?) -> PrivacyFrost? {
+    static func frost(of window: UIView, cells: Int, picture: AVSampleBufferDisplayLayer?) -> PrivacyFrost? {
         let size = window.bounds.size
         let short = min(size.width, size.height)
         guard cells > 0, short > 0 else {
@@ -99,7 +99,7 @@ enum PrivacyFrostSampler {
             .flatMap(PrivacyFrost.init)
     }
 
-    private static func visiblePlace(of layer: CALayer, in window: UIWindow, scale: CGSize) -> CGRect? {
+    private static func visiblePlace(of layer: CALayer, in window: UIView, scale: CGSize) -> CGRect? {
         guard layer.superlayer != nil else {
             return nil
         }
@@ -134,7 +134,7 @@ enum PrivacyFrostSampler {
 
     private static func draw(
         _ layer: AVSampleBufferDisplayLayer,
-        in window: UIWindow,
+        in window: UIView,
         scale: CGSize,
         clippedTo place: CGRect,
         on context: CGContext
