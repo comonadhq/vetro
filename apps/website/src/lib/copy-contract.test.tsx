@@ -741,6 +741,18 @@ test("the support page limits no tracking to the apps and says what the website 
   assert.ok(answer.includes(websiteAnalyticsNote));
 });
 
+test("the support page names a way to restore that the page Plan has in each state [control:site-support-restore]", () => {
+  const plan = readFileSync(join("..", "ClientApple", "UI", "Settings", "PlanSettingsView.swift"), "utf8");
+  assert.match(plan, /case \.none, \.ended:\s+KitPrimaryButton\(title: PersonalUpgradeCopy\.seePricesLabel/);
+  assert.match(plan, /case \.paymentFailed:\s+KitRow\(title: PersonalUpgradeCopy\.restoreLabel/);
+  const answer = support.answers.find(({ id }) => id === "plan");
+  assert.ok(answer);
+  assert.match(
+    plainText(answer.answer),
+    /then Plan\. Tap Restore Purchases, or See Prices if there is no such row\. On the page that opens, tap Restore Purchases\./,
+  );
+});
+
 test("the short address downloads Vetro on a Mac and shows itself on each other device [control:site-mac-address]", () => {
   const macintosh = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15";
   const iPhone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1";
