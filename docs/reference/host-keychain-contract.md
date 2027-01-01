@@ -55,8 +55,9 @@ This contract gives the facts of issue #106 for the Keychain. ADR 0013 records t
 - A newer version can stop after the copy and before the marker. A release with no entitlement does not see this copy, so its erase leaves the copy and reports nothing. The newer version must then finish the move or delete the copy.
 - After a reset of the login Keychain, a Host with no entitlement cannot know that a newer version moved the records. It then says that its key is missing. An erase in this state leaves the moved copy and reports nothing, because the marker is also gone.
 - A Host that never started with the mark makes a new key after such a reset, as before. One start with this release is sufficient.
-- Nobody ran a Host with the entitlement and a profile yet. The tests use a simulated Keychain with the answers that macOS 27.3 gave to a small program with no entitlement.
-- The move of the records to the Data Protection Keychain is issue #142.
+- Each release since `v1.0.0-rc.10` has the entitlement and a profile. On 28 December 2026, an update from RC9 to RC10 on a separate Mac kept its Pairing (`b18-s3-virtual-hid-probe.md`). Row A5 of `first-day-device-walk.md` does this update again.
+- The tests use a simulated Keychain with the answers that macOS 27.3 gave to a small program with no entitlement.
+- The move of the records to the Data Protection Keychain is issue #142. It comes after version 1.0 (`docs/roadmap.md`).
 
 ## Formal model
 
