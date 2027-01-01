@@ -75,6 +75,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 - Undo goes back in the same way and gives no reason. The windows return to their old places.
 - App Lock during a step also goes back. A tap on a display or a window during a step ends the steps, and that picture stays. The phone gives back the old view and the keyboard.
 - The displays take a tap in each step, and the windows take one until the phone goes back. While the Mac makes the Vetro Display, a tap on a window first shows the earlier display again.
+- While a new list of windows is on its way, a tap on a window waits for it. The phone then sends the same window with its new name.
 - When the link drops or the Session ends during a step, the phone gives back the old view and the keyboard.
 - A Mac with no window, a locked Mac and an older Mac app get no request. A person then reads the reason.
 - The setup window of Vetro for Mac is not in the list. When it is the only window, the phone says that the Mac shows no window.
@@ -152,6 +153,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 | DISP-FIT-1 | `windows-fit-first` | `apps/ClientAppleUITests/FitUITests.swift` |
 | DISP-FIT-2 | `fit-never-empty`, `fit-steps-back`, `fit-steps-none`, `fit-leave-view` | `apps/ClientAppleTests/FitStateTests.swift` |
 | DISP-FIT-2 | `client-fit-refused`, `client-fit-no-window`, `client-fit-locked`, `client-fit-other-display`, `client-fit-other-window` | `apps/ClientAppleTests/ClientFitTests.swift` |
+| DISP-FIT-2 | `client-fit-window-new-name`, `client-fit-window-no-list` | `apps/ClientAppleTests/ClientFitTapTests.swift` |
 | DISP-FIT-3 | `client-fit-undo` | `apps/ClientAppleTests/ClientFitTests.swift` |
 | DISP-FIT-3 | `fit-message-undo` | `apps/ClientAppleUITests/FitUITests.swift` |
 | DISP-FIT-4 | `fit-offer-rule`, `fit-offer-sessions`, `fit-offer-key` | `apps/ClientAppleTests/FitOfferTests.swift` |

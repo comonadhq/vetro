@@ -155,12 +155,12 @@ extension WorkspaceStore {
             return
         }
         guard canArrangeWindows, let displayID = activeDisplayID,
-              let row = windows.board?.windows.first(where: { $0.window.identity.key == key })
+              let window = windows.board?.window(key)
         else {
             advanceFit(.refused(windowBlock.map(ClientWindowsState.Problem.blocked) ?? .windowGone))
             return
         }
-        startArranging(.one(row.window.identity), on: displayID, as: .fit)
+        startArranging(.one(window.identity), on: displayID, as: .fit)
     }
 
     private func endFittedDisplay(keepsChoice: Bool) {

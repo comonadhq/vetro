@@ -39,11 +39,18 @@ struct ScriptedWindows {
         case let .list(id):
             openList = id
             return answerOpenList()
-        case let .arrange(id, _, _):
+        case let .arrange(id, _, arrangement):
+            if answer != nil, let old = arrangement.windows.first(where: { !isKnown($0) }) {
+                return .arranged(requestID: id, .refused(.windowGone, windowID: old.windowID))
+            }
             return moves.map { .arranged(requestID: id, $0) }
         case .listed, .arranged, .icons, .icon:
             return nil
         }
+    }
+
+    private func isKnown(_ window: WindowIdentity) -> Bool {
+        openList == nil && window.catalogRevision == revision
     }
 
     mutating func answerOpenList() -> WindowsMessage? {

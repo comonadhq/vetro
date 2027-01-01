@@ -20,12 +20,22 @@ struct ClientWindowsState: Equatable {
         case refused(WindowRefusal, app: String)
     }
 
+    enum Stage: Equatable {
+        case waitsForDisplay
+        case waitsForList
+        case goesOut
+    }
+
     struct Arranging: Equatable {
         let id: UUID
         let arrangement: WindowArrangement
         let displayID: UInt32
         let work: Work
-        var waitsForDisplay: Bool
+        var stage: Stage
+
+        func goingOut(with newest: WindowArrangement) -> Self {
+            Self(id: id, arrangement: newest, displayID: displayID, work: work, stage: .goesOut)
+        }
     }
 
     var board: WindowBoard?
@@ -89,6 +99,24 @@ extension WindowBoard {
         let other = present[1 - half]
         let next = other == window ? present[half] : other
         return half == 0 ? .two(window, next) : .two(next, window)
+    }
+
+    func window(_ key: WindowKey) -> WindowDescriptor? {
+        windows.first { $0.window.identity.key == key }?.window
+    }
+
+    func withNewNames(_ arrangement: WindowArrangement) -> WindowArrangement? {
+        switch arrangement {
+        case let .one(old):
+            return window(old.key).map { .one($0.identity) }
+        case let .bringHere(old):
+            return window(old.key).map { .bringHere($0.identity) }
+        case let .two(oldFirst, oldSecond):
+            guard let first = window(oldFirst.key), let second = window(oldSecond.key) else {
+                return nil
+            }
+            return .two(first.identity, second.identity)
+        }
     }
 
     func app(of windowID: UInt32) -> String {

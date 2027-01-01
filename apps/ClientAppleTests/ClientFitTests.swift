@@ -224,6 +224,9 @@ struct ClientFitTests {
         #expect(phone.store.screenSetup == FitPhone.split && phone.savedSetup == FitPhone.split)
         let arranging = try #require(phone.store.windows.arranging)
         #expect(arranging.work == .row(12) && arranging.displayID == (time == .bringingTheWindow ? 77 : 1))
+        if time == .findingTheWindow {
+            await phone.transport.answerWindows([11, 12], moves: nil)
+        }
         if time == .makingTheDisplay {
             try await phone.wait { await phone.steps().last == "show 1" }
             #expect(await !phone.arrangements().contains(arranging.id))
@@ -356,7 +359,7 @@ struct ClientFitNextSessionTests {
 }
 
 @MainActor
-private struct FitPhone {
+struct FitPhone {
     static let split = ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
 
     let store: WorkspaceStore

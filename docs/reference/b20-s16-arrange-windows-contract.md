@@ -26,7 +26,7 @@ This document gives the rules of the Windows tool: One Window, two windows, All 
 - The list has each window on the screens of the Mac from front to back. The windows on the shown display are first.
 - The Mac leaves out its own windows and sheets. Minimized windows and windows on another Space are not in the list.
 - The phone loads the list when the sheet opens, when the picture changes, when a block ends and after a failure. It has no timer, so a row does not move under a finger.
-- A new list makes the names of the old list invalid. A request with an old name moves nothing.
+- A new list makes the names of the old list invalid. A request with an old name moves nothing. So the phone sends no request while a list is on its way. It finds the windows of the tap in the new list by the window number and the process number.
 - A tap on the first screen can wait for its window. The sheet then asks for its list after that window opens or is gone.
 - The old list (tag 13) gives no name from a locked Mac or a Mac with stopped sharing.
 
@@ -114,6 +114,7 @@ Fit to iPhone also sends One, but it never shows a refused window alone. The own
 | WIN-TWO-1 | `windows-two` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
 | WIN-TWO-1 | `host-windows-arrange`, `host-windows-again` | `apps/HostMacTests/HostWindowsTests.swift` |
 | WIN-TWO-1 | `client-windows-half`, `windows-titles` | `apps/ClientAppleTests/ClientWindowsTests.swift` |
+| WIN-TWO-1 | `client-windows-new-names` | `apps/ClientAppleTests/ClientFitTapTests.swift` |
 | WIN-ALL-1 | `windows-wire`, `windows-limits` | `Tests/CoreProtocolTests/WindowsProtocolTests.swift` |
 | WIN-ALL-1 | `windows-list` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
 | WIN-ALL-1 | `host-windows-list` | `apps/HostMacTests/HostWindowsTests.swift` |
