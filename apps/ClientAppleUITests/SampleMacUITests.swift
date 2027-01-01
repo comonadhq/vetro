@@ -44,14 +44,16 @@ final class SampleMacUITests: XCTestCase {
         try requirePhone()
         let app = XCUIApplication.showing("sample-mac", textSize: .largest)
         let badge = app.buttons["workspace.mode.sample"]
+        let window = app.windows.firstMatch
         XCTAssertTrue(badge.appears())
-        let widthWithItsName = badge.frame.width
-        _ = holds(within: 5) { badge.frame.width < widthWithItsName }
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
             XCUIDevice.shared.orientation = orientation
-            XCTAssertTrue(holds { (app.frame.width > app.frame.height) == orientation.isLandscape })
+            let hasTurned = holds {
+                (app.frame.width > app.frame.height) == orientation.isLandscape && window.frame == app.frame
+            }
+            XCTAssertTrue(hasTurned, "\(window.frame)")
+            XCTAssertTrue(holds { window.frame.contains(badge.frame) }, "\(badge.frame)")
             XCTAssertTrue(badge.takesTaps(), "\(orientation.rawValue)")
-            XCTAssertTrue(holds { app.windows.firstMatch.frame.contains(badge.frame) }, "\(badge.frame)")
             XCTAssertFalse(badge.frame.intersects(app.buttons["workspace.toolButton"].frame))
         }
     }
