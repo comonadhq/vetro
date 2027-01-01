@@ -125,6 +125,7 @@ State. done
 
 - `swift test -Xswiftc -warnings-as-errors`, the full `VetroHost` scheme and `./scripts/run-ask-tasks.sh` pass on the branch.
 - The contract has one row for each measurement, with its Mac, its engine and its limits.
+- Before version 1.0, rows `D4` to `D13` and `Y2` to `Y4` of `docs/reference/first-day-device-walk.md` have the tries with real people.
 - A person repeats the 50 requests of the goal on a second day and gets the same count, with a difference of 3 or less.
 
 ## Premises
