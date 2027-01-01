@@ -73,7 +73,7 @@ export const termsOfUse = {
       paragraphs: [
         [
           text(
-            "Apple handles refund requests for App Store purchases under its own policies. This does not affect your rights under the Consumer Rights Act 2015 or, where it applies, your cancellation rights under the Consumer Contracts (Information, Cancellation and Additional Charges) Regulations 2013 and the subscription rules in the Digital Markets, Competition and Consumers Act 2024.",
+            "Apple handles refund requests for App Store purchases under its own policies. This does not affect your rights under the Consumer Rights Act 2015 or, where it applies, your cancellation rights under the Consumer Contracts (Information, Cancellation and Additional Charges) Regulations 2013 and the subscription rules in the Digital Markets, Competition and Consumers Act 2024. If you bought a subscription in the UK on or after 1 January 2027, Apple's UK terms also let you withdraw, without giving a reason, within 14 days after you subscribe, after your free days end and after each yearly renewal. Open your Apple Account, then Purchase History, select the subscription and choose Withdraw Transaction. If you withdraw after your free days end or after a renewal, Apple refunds your payment less a proportionate amount for the service already provided.",
           ),
         ],
       ],
