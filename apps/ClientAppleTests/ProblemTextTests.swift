@@ -235,10 +235,10 @@ struct ProblemTextTests {
         #expect(String(localized: ClientCareCopy.statusMessage(for: result)) == text)
     }
 
-    @Test("An app of the administrator says why it stays and what to do at the Mac [control:problem-administrator-app]")
-    func administratorAppSaysWhyItStays() {
+    @Test("An app that Vetro cannot remove says what to do and promises no cause [control:problem-administrator-app]")
+    func appThatStaysSaysWhatToDo() {
         #expect(String(localized: ClientCareCopy.keptAppLabel(.permissionDenied))
-            == "macOS wants an administrator password for this app, so move it to the Trash on the Mac.")
+            == "Move this app to the Trash on the Mac. macOS can ask for an administrator password.")
         #expect(ClientCareCopy.keptAppLabel(.runningApp) == ClientCareCopy.denialReasonLabel(.runningApp))
     }
 
