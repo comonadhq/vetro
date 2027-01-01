@@ -173,6 +173,7 @@ test_part() {
   test_phone "$simulator" "${arguments[@]}"
 }
 
+shop() { step phone-shop-tests test_phone "$1" -only-testing:VetroClientTests/ClientTierAndGroupsTests; }
 units() { step "phone-$(($2 + 1))-of-$3-tests" test_part "$1" units "$2" "$3"; }
 journeys() { step "phone-$(($2 + 1))-of-$3-journeys" test_part "$1" journeys "$2" "$3"; }
 
@@ -183,12 +184,13 @@ phone_checks() {
   local count=${#phones[@]} part
   step pad-journeys test_part "$pad" journeys 0 1 &
   if [ "$MODE" = full ] || [ "$count" = 1 ]; then
+    shop "${phones[count - 1]}"
     for ((part = 0; part < count; part++)); do
       { units "${phones[part]}" "$part" "$count"; journeys "${phones[part]}" "$part" "$count"; } &
     done
   else
     for ((part = 0; part < count - 1; part++)); do units "${phones[part]}" "$part" "$((count - 1))" & done
-    journeys "${phones[count - 1]}" 0 1 &
+    { shop "${phones[count - 1]}"; journeys "${phones[count - 1]}" 0 1; } &
   fi
   wait
 }

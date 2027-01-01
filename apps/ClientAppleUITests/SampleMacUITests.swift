@@ -51,7 +51,7 @@ final class SampleMacUITests: XCTestCase {
             XCUIDevice.shared.orientation = orientation
             XCTAssertTrue(holds { (app.frame.width > app.frame.height) == orientation.isLandscape })
             XCTAssertTrue(badge.takesTaps(), "\(orientation.rawValue)")
-            XCTAssertTrue(app.windows.firstMatch.frame.contains(badge.frame), "\(badge.frame)")
+            XCTAssertTrue(holds { app.windows.firstMatch.frame.contains(badge.frame) }, "\(badge.frame)")
             XCTAssertFalse(badge.frame.intersects(app.buttons["workspace.toolButton"].frame))
         }
     }
