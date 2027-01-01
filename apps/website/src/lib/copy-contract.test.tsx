@@ -50,6 +50,7 @@ import { phoneRelease, type PhoneRelease } from "@/lib/phone-release";
 import { plainText } from "@/lib/rich-text";
 import { privacyPolicy } from "@/lib/privacy-policy";
 import { support } from "@/lib/support";
+import { lockScreenRule } from "@/lib/technical-copy";
 import { dmgUrl, releasePageUrl, site } from "@/lib/site";
 import { publicRelease } from "@/lib/test-release";
 import sitemap from "@/app/sitemap";
@@ -640,6 +641,17 @@ test("each text about the Lock Screen names the unlock that the owner can turn o
   }
   for (const entry of copy) {
     assert.doesNotMatch(entry, /(doesn't|does not) unlock the Mac/);
+  }
+});
+
+test("each text that promises a check before an unlock names the choice that turns it off [control:unlock-check-choice]", () => {
+  assert.match(lockScreenRule, /after Face ID or Touch ID\. You can turn this check off in Vetro on that iPhone\./);
+  for (const file of ["README.md", "SECURITY.md"]) {
+    const rules = readFileSync(join("..", "..", file), "utf8")
+      .split("\n")
+      .filter((line) => /un-opted-in Lock Screen/.test(line));
+    assert.equal(rules.length, 1, file);
+    assert.match(rules[0] ?? "", /choice Never/, file);
   }
 });
 

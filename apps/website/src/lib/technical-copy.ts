@@ -20,7 +20,7 @@ export const planBeforeFirstSession =
   `With no plan yet, Vetro first shows the plan. The yearly plan starts with 3 free days. ${whilePhoneBeta("Then tap your Mac to connect.", "Your Mac then opens by itself.")}`;
 
 export const lockScreenRule =
-  "Vetro does not bypass the Lock Screen, Secure Input or FileVault. If you let your iPhone unlock the Mac, which is off at the start, the Mac keeps your login password in its Keychain, and a paired iPhone can unlock it after Face ID or Touch ID.";
+  "Vetro does not bypass the Lock Screen, Secure Input or FileVault. If you let your iPhone unlock the Mac, which is off at the start, the Mac keeps your login password in its Keychain, and a paired iPhone can unlock it after Face ID or Touch ID. You can turn this check off in Vetro on that iPhone.";
 
 export const encryptionRuns: readonly TextRun[] = [
   text(

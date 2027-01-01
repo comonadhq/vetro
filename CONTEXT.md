@@ -153,7 +153,7 @@ _Avoid_: Junk category, cleaning module
 _Code_: `CleanupGroupKind`
 
 **Approval**:
-The answer of a person on a paired Client that lets the Host do one exact thing one time. It needs Face ID or Touch ID one time for each visit, or each time with the Strict level.
+The answer of a person on a paired Client that lets the Host do one exact thing one time. It needs Face ID or Touch ID one time for each visit, or each time with the Strict level. The choice Never in Customize asks for none.
 _Avoid_: Consent, permission, confirmation
 _Code_: `ApprovalLedger`
 
