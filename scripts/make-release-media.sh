@@ -56,7 +56,7 @@ if [ "$MUST_CAPTURE" -eq 1 ]; then
     [ -n "${VETRO_DUO_SIMULATOR:-}" ] || fail "set VETRO_DUO_SIMULATOR to the id of an open iPhone Duo simulator"
     names+=("${STORE_SCREENS[@]}")
   fi
-  VETRO_SCREENS_ROOT="$SCREENS" VETRO_IPAD_TYPE_NAME="iPad Pro 11-inch (M5)" VETRO_IPAD_TURNED=1 \
+  VETRO_RELEASE_PARTS_ONLY=1 VETRO_SCREENS_ROOT="$SCREENS" VETRO_IPAD_TYPE_NAME="iPad Pro 11-inch (M5)" VETRO_IPAD_TURNED=1 \
     "$SCRIPT_DIR/export-screens.sh" client "${names[@]}"
 fi
 

@@ -50,6 +50,7 @@ It maps the criteria of that change to automated controls.
 - Run it after the last change of the interface. It needs `xcodegen`, `ffmpeg`, `cwebp` and `jq`. With `--screens <folder>`, it uses sample screens that exist.
 - With `--store`, it also makes the pictures of the App Store: 8 for iPhone in two sizes, 7 for iPad and 3 for iPhone Duo. They are in `.build/release-media/store/<language>/<size>` and have no alpha channel.
 - The Duo needs an open simulator, and `VETRO_DUO_SIMULATOR` gives its id. A picture of a closed Duo stops the command.
+- The pictures show only the functions of a release. The command builds the app with no extra part. To use a build that exists, set `VETRO_READY_BUILD` to its folder. A build that has an extra part stops the command.
 - The words of the clip are in `scripts/release-media/Story.swift`. The sentences of the App Store are in `scripts/release-media/store-texts/en-GB.json`, one file for each language. A file with a missing key or an unknown key stops the command. All words promise only what is on `main`.
 - No picture of the store shows a price, or the name of a network or tool of another company.
 - The social card of the first page puts its text from `apps/website/src/lib/site.ts` on the picture `apps/website/assets/social-card.png`. So a new text needs no new picture.
