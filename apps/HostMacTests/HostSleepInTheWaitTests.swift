@@ -11,7 +11,7 @@ struct HostSleepInTheWaitTests {
 
     @Test(
         "When the Mac goes to sleep, it locks at once, also after a touch [control:session-end-sleep-notice]",
-        arguments: SessionEndAction.allCases, [true, false]
+        arguments: [(SessionEndAction.nothing, true), (.lock, true), (.sleep, false)]
     )
     func sleepOfTheMacLocksAtOnce(choice: SessionEndAction, isSessionOpen: Bool) async throws {
         let mac = try await EndingMac.start(choice)

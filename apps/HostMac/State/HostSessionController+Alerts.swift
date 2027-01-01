@@ -4,8 +4,6 @@ import Foundation
 import NetworkAdapters
 
 extension HostSessionController {
-    private static let connectLookInterval = Duration.milliseconds(250)
-
     func turnAlerts(_ isOn: Bool) {
         if !isOn {
             alerts.waiting = nil
@@ -137,7 +135,7 @@ extension HostSessionController {
                 return false
             }
             guard round.canBringAPhone else { return false }
-            try? await Task.sleep(for: Self.connectLookInterval)
+            try? await Task.sleep(for: waits.phoneLook)
         }
         return false
     }

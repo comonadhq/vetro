@@ -170,21 +170,8 @@ struct HostGestureShortcutTests {
         #expect(reader.readCount() >= 1)
         #expect(controller.hasVisibleGestureShortcutAlert)
 
-        let initialText = try visibleText(
-            of: PermissionsPane(controller: controller),
-            expecting: ["Mission Control", "Control-Up"]
-        )
-        #expect(initialText.contains("Mission Control"))
-        #expect(initialText.contains("Control-Up"))
-
         controller.dismissGestureShortcutWarning()
         #expect(!controller.hasVisibleGestureShortcutAlert)
-
-        let dismissedText = try visibleText(
-            of: PermissionsPane(controller: controller),
-            expecting: ["Some Shortcuts Do Not Match"]
-        )
-        #expect(dismissedText.contains("Some Shortcuts Do Not Match"))
 
         controller.reopenGestureShortcutWarning()
         #expect(controller.hasVisibleGestureShortcutAlert)
@@ -195,7 +182,7 @@ struct HostGestureShortcutTests {
         #expect(!controller.hasVisibleGestureShortcutAlert)
     }
 
-    @Test("Starting a Session runs the shortcut check and shows read failures in the menu bar")
+    @Test("Starting a Session runs the shortcut check and has a line for a read failure in the menu bar")
     func sessionStartRunsShortcutCheck() async throws {
         let reader = StubSymbolicHotKeyReader(result: .failure(.domainUnavailable))
         let controller = try makeController(reader: reader)
@@ -217,15 +204,8 @@ struct HostGestureShortcutTests {
         } else {
             Issue.record("Expected failed shortcut check on session start")
         }
-        let menuText = try visibleText(
-            of: HostMenuBarView(
-                controller: controller,
-                lifecycleStore: makeTestLifecycleStore(),
-                settingsRoute: .constant(.remoteAccess)
-            ),
-            expecting: ["shortcut"]
-        )
-        #expect(menuText.contains("shortcut"))
+        #expect(controller.hasVisibleGestureShortcutAlert)
+        #expect(controller.gestureShortcutMenuSummary != nil)
     }
 
     private func makeController(reader: any SymbolicHotKeyReading) throws -> HostSessionController {

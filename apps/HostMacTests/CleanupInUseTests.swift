@@ -5,33 +5,28 @@ import Testing
 
 @Suite("Cleanup In Use")
 struct CleanupInUseTests: CleanupScanReading {
-    @Test(
-        "A program that runs from an item keeps it out of the list, in each group [control:clean-running-program]",
-        arguments: CleanupGroupKind.allCases
-    )
-    func runningProgramKeepsItsItem(kind: CleanupGroupKind) throws {
+    @Test("A program that runs from an item keeps it out of the list, in each group [control:clean-running-program]")
+    func runningProgramKeepsItsItem() throws {
         let fixture = try CleanMacFixture()
-        let paths = try #require(CleanMacFixture.offered[kind])
-        let programs = paths.map { program(in: $0, of: fixture) }
+        let programs = CleanMacFixture.offered.values.joined().map { program(in: $0, of: fixture) }
         fixture.system.change { $0.programs = programs }
         let groups = scan(fixture.scanner())
 
-        #expect(try findings(of: kind, in: groups).items.isEmpty)
-        let skipped = try reasons(of: kind, in: groups)
-        for path in paths {
-            #expect(skipped["~/" + path] == .runningApp, "\(path)")
+        for kind in CleanupGroupKind.allCases {
+            #expect(try findings(of: kind, in: groups).items.isEmpty, "\(kind)")
+            let skipped = try reasons(of: kind, in: groups)
+            for path in try #require(CleanMacFixture.offered[kind]) {
+                #expect(skipped["~/" + path] == .runningApp, "\(path)")
+            }
         }
     }
 
-    @Test(
-        "A program that starts after the scan keeps its item, in each group [control:clean-program-after-scan]",
-        arguments: CleanupGroupKind.allCases
-    )
-    func programThatStartsKeepsItsItem(kind: CleanupGroupKind) throws {
+    @Test("A program that starts after the scan keeps its item, in each group [control:clean-program-after-scan]")
+    func programThatStartsKeepsItsItem() throws {
         let fixture = try CleanMacFixture()
-        let found = targets(of: kind, in: fixture)
-        #expect(!found.isEmpty)
-        let programs = try #require(CleanMacFixture.offered[kind]).map { program(in: $0, of: fixture) }
+        let found = scan(fixture.scanner()).flatMap(\.targets)
+        #expect(Set(found.map(\.kind)) == Set(CleanupGroupKind.allCases))
+        let programs = CleanMacFixture.offered.values.joined().map { program(in: $0, of: fixture) }
         fixture.system.change { $0.programs = programs }
 
         for target in found {
@@ -95,14 +90,12 @@ struct CleanupInUseTests: CleanupScanReading {
         #expect(try reasons(of: .simulators, in: scan(fixture.scanner())) == ["~/" + folders[0]: .inUse])
     }
 
-    @Test(
-        "A personal item that changed after the scan stays, in each group [control:clean-changed-item]",
-        arguments: CleanupGroupKind.allCases.filter { !$0.appsMakeItAgain }
-    )
-    func changedItemStays(kind: CleanupGroupKind) throws {
+    @Test("A personal item that changed after the scan stays, in each group [control:clean-changed-item]")
+    func changedItemStays() throws {
         let fixture = try CleanMacFixture()
-        let found = targets(of: kind, in: fixture)
-        #expect(!found.isEmpty)
+        let personal = CleanupGroupKind.allCases.filter { !$0.appsMakeItAgain }
+        let found = scan(fixture.scanner()).flatMap(\.targets).filter { personal.contains($0.kind) }
+        #expect(Set(found.map(\.kind)) == Set(personal))
         for target in found {
             let path = relative(target, in: fixture)
             try fixture.setChange(of: path, to: Date().addingTimeInterval(86400))
@@ -113,14 +106,14 @@ struct CleanupInUseTests: CleanupScanReading {
         #expect(fixture.system.deletedSimulators.isEmpty)
     }
 
-    @Test(
-        "A change deep in a personal folder after the scan keeps the folder [control:clean-changed-deep]",
-        arguments: [CleanupGroupKind.trash, .simulators, .deviceSupport, .appLeftovers]
-    )
-    func deepChangeKeepsTheFolder(kind: CleanupGroupKind) throws {
+    @Test("A change deep in a personal folder after the scan keeps the folder [control:clean-changed-deep]")
+    func deepChangeKeepsTheFolder() throws {
         let fixture = try CleanMacFixture()
-        let folders = targets(of: kind, in: fixture).filter { fixture.exists(relative($0, in: fixture) + "/deep") }
-        #expect(!folders.isEmpty)
+        let kinds: Set<CleanupGroupKind> = [.trash, .simulators, .deviceSupport, .appLeftovers]
+        let folders = scan(fixture.scanner()).flatMap(\.targets).filter {
+            kinds.contains($0.kind) && fixture.exists(relative($0, in: fixture) + "/deep")
+        }
+        #expect(Set(folders.map(\.kind)) == kinds)
         for target in folders {
             let folder = relative(target, in: fixture)
             let date = try #require(FileManager.default

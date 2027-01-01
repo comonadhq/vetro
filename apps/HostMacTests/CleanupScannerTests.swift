@@ -240,10 +240,8 @@ struct CleanupScannerTests: CleanupScanReading {
 
     @Test("A long group sends the largest items and counts the rest [control:clean-list-limit]")
     func longGroupCountsTheRest() throws {
-        let fixture = try CleanMacFixture()
-        for index in 0 ..< 520 {
-            try fixture.write(".Trash/file-\(index)", bytes: index < 505 ? 8192 : 4096)
-        }
+        let fixture = try CleanMacFixture(only: [".Trash/Old Report"])
+        try fixture.fill(".Trash", count: 520) { $0 < 505 ? 8192 : 4096 }
         let trash = try findings(of: .trash, in: scan(fixture.scanner()))
 
         #expect(trash.items.count == 500)

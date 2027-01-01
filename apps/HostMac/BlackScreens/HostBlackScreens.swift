@@ -17,9 +17,8 @@ enum BlackScreensStart: Equatable, Sendable {
 
 @MainActor
 final class HostBlackScreens {
-    private static let hideLimit = Duration.seconds(3)
-
     let answers = NewestWork()
+    var hideLimit = Duration.seconds(3)
     private let services: HostBlackScreensServices
     private let capture: CaptureSessionCoordinator
     private var current: UUID?
@@ -136,7 +135,7 @@ final class HostBlackScreens {
                 return false
             }
         }
-        return await TeardownDeadline.wait(for: change, until: .now + Self.hideLimit) ?? false
+        return await TeardownDeadline.wait(for: change, until: .now + hideLimit) ?? false
     }
 
     private func watchThePerson(onEnd: @escaping @MainActor () -> Void) -> Bool {

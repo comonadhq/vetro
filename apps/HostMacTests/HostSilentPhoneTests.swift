@@ -1,8 +1,8 @@
 import CoreProtocol
 import Foundation
 import InputEngine
-import NetworkAdapters
 import Testing
+@testable import NetworkAdapters
 @testable import VetroHost
 
 @Suite("A silent phone on the Mac", .timeLimit(.minutes(1)))
@@ -14,6 +14,9 @@ struct HostSilentPhoneTests {
     func silentPhoneHoldsNothing() async throws {
         let mac = try await BiometricUnlockTestHarness.start(initialScreenLocked: false, expectedPasswordToUnlock: nil)
         defer { Task { await mac.stop() } }
+        let arbiter = try #require(mac.controller.sessionArbiter)
+        #expect(await arbiter.silenceLimit == .seconds(2))
+        await arbiter.watchSilence(after: .milliseconds(50))
         let revision = try await mac.awaitNextSurfaceOutcome().surfaceRevision
         for event in [
             InputEvent.key(scancode: 13, isDown: true, modifiers: []),
@@ -25,7 +28,7 @@ struct HostSilentPhoneTests {
         try await mac.send(.device(.holding(true)))
         let sessionID = mac.controller.activeSessionID
         while mac.injector.recordedActions().filter(isLift).count < 2 {
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(5))
         }
         #expect(await mac.controller.inputEngine.lastReleaseReason == .phoneSilent)
         #expect(await !mac.controller.inputEngine.hasHeldInputs)
@@ -42,5 +45,11 @@ struct HostSilentPhoneTests {
         case let .mouseButton(click): !click.isDown
         default: false
         }
+    }
+}
+
+private extension HostSessionArbiter {
+    func watchSilence(after limit: Duration) {
+        silenceLimit = limit
     }
 }

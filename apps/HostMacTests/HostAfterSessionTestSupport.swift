@@ -120,6 +120,7 @@ struct EndingMac {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(initialPeers: hasSecondDevice ? [peer, secondDevice] : [peer]),
             captureSource: StubDisplayCaptureSource(displays: [display]),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),

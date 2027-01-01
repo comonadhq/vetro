@@ -410,6 +410,7 @@ extension HostProductivityHardeningTests {
             audioSource: audioSource,
             audioForegroundLeaseDuration: .seconds(4),
             downloadsStaging: staging,
+            encoderFactory: instantEncoder,
             inputInjector: injector,
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
@@ -457,7 +458,7 @@ extension HostProductivityHardeningTests {
             if condition() {
                 return true
             }
-            try? await Task.sleep(for: .milliseconds(10))
+            try? await Task.sleep(for: .milliseconds(2))
         }
         return condition()
     }

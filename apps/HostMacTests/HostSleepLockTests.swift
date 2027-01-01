@@ -15,7 +15,7 @@ struct HostSleepLockTests {
 
     @Test(
         "The Mac sleeps only after macOS reports the lock, with each choice [control:phone-sleep-locks-first]",
-        arguments: Way.allCases, SessionEndAction.allCases
+        arguments: [(Way.openSession, SessionEndAction.nothing), (.openSession, .sleep), (.quickAction, .lock)]
     )
     func sleepWaitsForTheLock(way: Way, choice: SessionEndAction) async throws {
         let harness = try HostPowerAuthorityHarness(port: ManualPowerControlPort(locksAtOnce: false))

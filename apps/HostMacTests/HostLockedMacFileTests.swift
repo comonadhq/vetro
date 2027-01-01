@@ -160,7 +160,10 @@ struct HostLockedMacFileTests {
 extension HostLockedMacFileTests {
     @Test("A Mac copy during a permission prompt never leaves even before prompt notification")
     func permissionPromptPausesHostClipboardSync() async throws {
-        let phone = try await FilePhone(features: .v1Baseline.subtracting(.macPrompts))
+        let phone = try await FilePhone(
+            features: .v1Baseline.subtracting(.macPrompts),
+            clipboardPollInterval: .milliseconds(5)
+        )
         defer { Task { await phone.end() } }
         let prompt = MutableMacPromptFinder(.permission)
         phone.controller.macPromptFinder = prompt
@@ -169,7 +172,7 @@ extension HostLockedMacFileTests {
         try await phone.send(.clientActivity(.foreground))
         try await phone.send(.setClipboardSync(enabled: true, generation: 1))
         phone.pasteboard.simulateLocalCopy("secret-during-prompt")
-        try await Task.sleep(for: .milliseconds(500))
+        try await Task.sleep(for: .milliseconds(50))
         prompt.set(nil)
         try await waitUntilMain { !phone.controller.hostClipboardSyncPausedForMac }
         phone.pasteboard.simulateLocalCopy("after-prompt")
@@ -181,7 +184,7 @@ extension HostLockedMacFileTests {
 
     @Test("A permission prompt that opens and closes mid-upload invalidates a clipboard image write")
     func permissionPromptMidUploadInvalidatesClipboardImage() async throws {
-        let phone = try await FilePhone()
+        let phone = try await FilePhone(waits: .short)
         defer { Task { await phone.end() } }
         let prompt = MutableMacPromptFinder(nil)
         phone.controller.macPromptFinder = prompt

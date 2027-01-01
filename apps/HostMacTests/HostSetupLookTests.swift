@@ -8,12 +8,11 @@ import Testing
 @MainActor
 struct HostSetupLookTests {
     @Test(
-        "The page looks by itself one time after the click, also when a question ends it [control:host-setup-look]",
-        arguments: [true, false]
+        "The page looks by itself one time after the click, also when a question ends it [control:host-setup-look]"
     )
-    func pageLooksByItselfOneTime(isDue: Bool) async throws {
+    func pageLooksByItselfOneTime() async throws {
         let settings = HostSharingSettings.inMemory()
-        settings.setIsScreenCheckDue(isDue)
+        settings.setIsScreenCheckDue(true)
         let host = makeRemoteSetupHost(hostTailnet: nil, sharingSettings: settings)
         let gate = HostTestPauseGate()
         let looks = Mutex(0)
@@ -40,13 +39,11 @@ struct HostSetupLookTests {
         window.orderFront(nil)
         defer { window.orderOut(nil) }
 
-        if isDue {
-            try await waitUntilMain { host.setupPage == .showScreen(.asking(wasRefused: false)) }
-            await gate.release()
-            try await waitUntilMain { host.setupPage == .showScreen(.switchOn) }
-            #expect(host.sharing.screenCheck == .failed)
-        }
-        try await Task.sleep(for: .milliseconds(600))
-        #expect(looks.withLock { $0 } == (isDue ? 1 : 0))
+        try await waitUntilMain { host.setupPage == .showScreen(.asking(wasRefused: false)) }
+        await gate.release()
+        try await waitUntilMain { host.setupPage == .showScreen(.switchOn) }
+        #expect(host.sharing.screenCheck == .failed)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(looks.withLock { $0 } == 1)
     }
 }

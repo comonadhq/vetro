@@ -29,19 +29,25 @@ struct CleanupBuildToolTests: CleanupScanReading {
         )
     ]
 
-    @Test(
-        "While a build tool runs, its caches stay, at the scan and at the removal [control:clean-build-tool]",
-        arguments: samples
-    )
-    func toolKeepsItsCaches(sample: BuildToolSample) throws {
+    @Test("While a build tool runs, its caches stay, at the scan and at the removal [control:clean-build-tool]")
+    func toolKeepsItsCaches() throws {
         let fixture = try CleanMacFixture()
-        try fixture.write(sample.folder + "/part/item.bin", bytes: 4096)
-        let cache = try target(sample.folder, of: sample.kind, in: fixture)
-        fixture.system.change { $0.programs = [sample.program] }
+        for sample in Self.samples {
+            try fixture.write(sample.folder + "/part/item.bin", bytes: 4096)
+        }
+        let found = scan(fixture.scanner()).flatMap(\.targets)
+        fixture.system.change { $0.programs = Self.samples.map(\.program) }
+        let groups = scan(fixture.scanner())
 
-        #expect(try reasons(of: sample.kind, in: scan(fixture.scanner()))["~/" + sample.folder] == .inUse)
-        #expect(CleanupRemover(scanner: fixture.scanner()).remove(cache, inStep: Self.runs) == .kept(.inUse))
-        #expect(fixture.exists(sample.folder + "/part/item.bin"))
+        for sample in Self.samples {
+            let path = "~/" + sample.folder
+            #expect(try reasons(of: sample.kind, in: groups)[path] == .inUse, "\(path)")
+            let cache = try #require(found.first { $0.kind == sample.kind && $0.displayPath == path })
+            fixture.system.change { $0.programs = [sample.program] }
+            let end = CleanupRemover(scanner: fixture.scanner()).remove(cache, inStep: Self.runs)
+            #expect(end == .kept(.inUse), "\(sample.program) \(path)")
+            #expect(fixture.exists(sample.folder + "/part/item.bin"))
+        }
     }
 
     @Test("A server that runs for days keeps only the caches of its own family")

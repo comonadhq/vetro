@@ -37,16 +37,18 @@ struct CleanupOtherDiskTests: CleanupScanReading {
     }
 
     @Test(
-        "An item on a different disk stays, in each group, at the scan and at the removal [control:clean-other-disk]",
-        arguments: CleanupGroupKind.allCases
+        "An item on a different disk stays, in each group, at the scan and at the removal [control:clean-other-disk]"
     )
-    func otherDiskStaysOut(kind: CleanupGroupKind) throws {
+    func otherDiskStaysOut() throws {
         let fixture = try CleanMacFixture()
-        let found = targets(of: kind, in: fixture)
-        #expect(!found.isEmpty)
+        let found = scan(fixture.scanner()).flatMap(\.targets)
+        #expect(Set(found.map(\.kind)) == Set(CleanupGroupKind.allCases))
         let scanner = fixture.scanner(files: MountedFiles(files: fixture.files, mountPaths: found.map(\.path)))
 
-        #expect(try findings(of: kind, in: scan(scanner)).items.isEmpty)
+        let groups = scan(scanner)
+        for kind in CleanupGroupKind.allCases {
+            #expect(try findings(of: kind, in: groups).items.isEmpty, "\(kind)")
+        }
         for target in found {
             let end = CleanupRemover(scanner: scanner).remove(target, inStep: Self.runs)
             #expect(end == .kept(.outsideAllowlist), "\(target.displayPath)")

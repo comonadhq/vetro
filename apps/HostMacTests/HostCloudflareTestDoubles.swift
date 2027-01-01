@@ -32,7 +32,7 @@ func makeHostCFController(
         captureSource: captureSource,
         encoderFactory: { config throws(CaptureError) in
             onBitrate?(config.targetBitrateBps)
-            return try VideoToolboxEncoder(configuration: config)
+            return InstantEncoder(config)
         },
         inputInjector: StubHIDInjector(),
         accessibilityChecker: StubAccessibilityChecker(trusted: true),
@@ -267,11 +267,11 @@ final class StubHostCloudflaredRunner: CloudflaredProcessRunning {
     }
 
     func waitForLastHandle() async throws -> StubHostCloudflaredHandle {
-        for _ in 0 ..< 100 {
+        for _ in 0 ..< 1000 {
             if let handle = handles.withLock({ $0.last }) {
                 return handle
             }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
         throw NetworkAdapterError.connectionClosed
     }

@@ -6,8 +6,6 @@ import InputEngine
 import NetworkAdapters
 
 extension HostSessionController {
-    private static let askWatchInterval = Duration.milliseconds(250)
-
     func turnAsk(_ isOn: Bool) {
         ask.services.settings.turn(isOn)
         ask.isOn = isOn
@@ -156,7 +154,7 @@ extension HostSessionController {
                     await stopAsk(end, sessionID: run.sessionID, on: run.host)
                 }
             }
-            try? await Task.sleep(for: Self.askWatchInterval)
+            try? await Task.sleep(for: waits.askLook)
         }
     }
 

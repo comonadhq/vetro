@@ -204,7 +204,8 @@ private final class FieldMac {
             expectedPasswordToUnlock: nil,
             windows: app.map { try [window(of: $0)] } ?? [],
             sendHello: false,
-            productivityServices: HostProductivityServices(frontmostAppObserver: observer)
+            productivityServices: HostProductivityServices(frontmostAppObserver: observer),
+            waits: .short
         )
         let legacyHello = HelloPayload(
             deviceName: "Owner iPhone",
@@ -219,7 +220,7 @@ private final class FieldMac {
         }
         harness.controller.fieldLeave = HostFieldLeave(
             appSwitch: AppSwitch(openApps: { mac.apps }, bringToFront: { mac.takeToFront($0) }),
-            timeToClose: .milliseconds(200)
+            timeToClose: .milliseconds(50)
         )
         harness.powerPort.setSecureEventInputEnabled(true)
         #expect(try await mac.nextBlock() == .passwordField)

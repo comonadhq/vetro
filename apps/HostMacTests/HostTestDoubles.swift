@@ -431,7 +431,7 @@ func waitUntilMain(
         if await condition() {
             return
         }
-        try await Task.sleep(for: .milliseconds(5))
+        try await Task.sleep(for: .milliseconds(1))
     }
     Issue.record("Timed out waiting for HostSessionController state")
 }

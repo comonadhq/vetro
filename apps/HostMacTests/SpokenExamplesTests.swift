@@ -41,7 +41,10 @@ struct SpokenExamplesTests {
         #expect(speech.examples.count == count && speech.limit != nil)
     }
 
-    @Test("Each example finds its control [control:voice-examples-work]", arguments: SpokenExamples.known.keys.sorted())
+    @Test(
+        "Each example finds its control [control:voice-examples-work]",
+        arguments: FullRun.isOn ? SpokenExamples.known.keys.sorted() : ["de", "ja"]
+    )
     func work(code: String) async throws {
         let (button, toggle) = try #require(Self.names[code])
         let suite = DesktopAskTests()

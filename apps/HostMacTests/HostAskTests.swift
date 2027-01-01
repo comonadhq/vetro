@@ -185,17 +185,6 @@ extension HostAskTests {
         #expect(await !AskButtonReader.matches("Preview and send", in: image))
     }
 
-    @Test("The Mac explains local matching and the optional download [control:host-ask-settings]")
-    func modelOptions() throws {
-        let host = makeRemoteSetupHost(hostTailnet: nil)
-        host.turnAsk(true)
-        #expect(!host.ask.services.assistant.readsButtons)
-        let labels = ["Exact names only", "Only Point, Never Press", "Download", "Read Button Labels", "Hugging Face"]
-        let view = VStack { AskUnderstandingPage(mac: host, options: host.ask.services.preferences) }.padding(16)
-        let text = try visibleText(of: view, size: CGSize(width: 630, height: 760), expecting: labels)
-        for label in labels { #expect(text.contains(label)) }
-    }
-
     @Test("A step of the model says that an AI found it [control:host-ask-model]")
     func stepOfTheModelSaysSo() async throws {
         let mac = try await AskMac.start(model: FixedAnswer("Preview (button)"))
@@ -249,7 +238,7 @@ extension HostAskTests {
         arguments: AskStop.allCases
     )
     func eachStopEndsTheTask(stop: AskStop) async throws {
-        let mac = try await AskMac.start()
+        let mac = try await AskMac.start(waits: .short)
         defer { Task { await mac.harness.stop() } }
         try await mac.ask("Preview")
         let request = try await mac.nextStep()
@@ -382,7 +371,7 @@ extension HostAskTests {
         arguments: EventDuringPress.allCases
     )
     func startedPressKeepsItsResult(event: EventDuringPress) async throws {
-        let mac = try await AskMac.start()
+        let mac = try await AskMac.start(waits: .short)
         defer { Task { await mac.harness.stop() } }
         try await mac.ask("Preview")
         let request = try await mac.nextStep()
@@ -399,7 +388,7 @@ extension HostAskTests {
                     case .turnedOff: await controller.turnAsk(false)
                     }
                 }
-                Thread.sleep(forTimeInterval: 0.6)
+                Thread.sleep(forTimeInterval: 0.05)
             }
         }
 

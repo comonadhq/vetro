@@ -303,6 +303,7 @@ private extension HostClipboardAndShortcutTests {
             enableBonjour: false,
             peerStore: peerStore,
             captureSource: StubDisplayCaptureSource(displays: [display]),
+            encoderFactory: instantEncoder,
             inputInjector: injector,
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
@@ -364,7 +365,7 @@ private extension HostClipboardAndShortcutTests {
             if predicate() {
                 return true
             }
-            try? await Task.sleep(for: .milliseconds(10))
+            try? await Task.sleep(for: .milliseconds(2))
         }
         return predicate()
     }

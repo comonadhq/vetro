@@ -180,7 +180,7 @@ extension HostSessionController {
         releaseInputReason: InputReleaseReason?,
         revokedGrant: DetachedFileWriteGrant? = nil
     ) async {
-        let deadline = ContinuousClock.now + .milliseconds(750)
+        let deadline = ContinuousClock.now + waits.teardown
         let targetGrant = revokedGrant ?? detachAndBeginRevokingFileWriteGrant(forSession: sessionID)
         if let releaseInputReason {
             let inputTask = Task { @MainActor [weak self] in

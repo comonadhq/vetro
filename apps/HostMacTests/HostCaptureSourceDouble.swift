@@ -39,7 +39,6 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
     private var starts = 0
     private var failingStarts = 0
     private var windowStarts = 0
-    private var stopCalls = 0
     private var activeDisplayInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
     private var activeWindowInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
     private var shouldUserStopNextWindowStart = false
@@ -88,7 +87,6 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
     func awaitHeldList() async { await heldListGate.awaitEntered() }
     func releaseHeldList() async { await heldListGate.release() }
     func windowStartCallCount() -> Int { windowStarts }
-    func stopCallCount() -> Int { stopCalls }
     func setDisplays(_ next: [DisplayDescriptor]) { displays = next }
     func setWindows(_ next: [AdvertisedWindowEntry]) { windows = next }
     func fireUserStopDuringNextWindowStart() { shouldUserStopNextWindowStart = true }
@@ -259,7 +257,6 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
     }
 
     func stopCapture(streamID _: UUID?) async {
-        stopCalls += 1
         await stopGate.pauseIfArmed()
     }
 }

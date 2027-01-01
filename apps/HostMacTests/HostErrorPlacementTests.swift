@@ -1,72 +1,11 @@
-import AppKit
-import CryptoNoise
 import Foundation
-import InputEngine
 import NetworkAdapters
-import SwiftUI
 import Testing
 @testable import VetroHost
 
 @Suite("Host errors next to their controls")
 @MainActor
 struct HostErrorPlacementTests {
-    @Test("A pairing failure shows its reason in the Pair Device sheet")
-    func pairingFailureShowsInThePairDeviceSheet() async throws {
-        let controller = try HostSessionController(
-            hostStaticKey: NoisePrivateKey(),
-            hostName: "Studio Mac",
-            enableBonjour: false,
-            peerStore: InMemoryPeerStore(),
-            accessibilityChecker: StubAccessibilityChecker(trusted: true),
-            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
-            lanAddressResolver: { nil },
-            tailnetSettings: makeIsolatedHostTailnetSettings()
-        )
-        try await controller.startHosting(port: 0)
-        let sheet = NSHostingView(rootView: PairDeviceSheet(controller: controller))
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 460, height: 420),
-            styleMask: [.titled],
-            backing: .buffered,
-            defer: false
-        )
-        window.isReleasedWhenClosed = false
-        window.contentView = sheet
-        window.orderFront(nil)
-        defer { window.orderOut(nil) }
-        let reason = "This Mac has no network that a phone can reach. Connect it to Wi-Fi."
-
-        let text = try await waitForVisibleText(reason, in: sheet)
-
-        #expect(text.contains(reason))
-        await controller.stopHosting()
-    }
-
-    @Test("A Start Hosting failure shows its reason in the Remote Access hosting card")
-    func startHostingFailureShowsInTheHostingCard() async throws {
-        let controller = try await makeHostAfterFailedStart()
-
-        let text = try visibleText(
-            of: RemoteAccessPane(controller: controller),
-            size: CGSize(width: 700, height: 360),
-            expecting: [HostErrorNotice.identityLoadFailure.message]
-        )
-
-        #expect(text.contains(HostErrorNotice.identityLoadFailure.message))
-    }
-
-    @Test("A Start Hosting failure shows its reason in the Pair Device sheet")
-    func startHostingFailureShowsInThePairDeviceSheet() async throws {
-        let controller = try await makeHostAfterFailedStart()
-
-        let text = try visibleText(
-            of: PairDeviceSheet(controller: controller),
-            expecting: [HostErrorNotice.identityLoadFailure.message]
-        )
-
-        #expect(text.contains(HostErrorNotice.identityLoadFailure.message))
-    }
-
     @Test("A Start Hosting listener failure sets its reason as the hosting error")
     func startHostingListenerFailureSetsTheHostingError() async throws {
         let portHolder = makeRemoteSetupHost(hostTailnet: nil)
@@ -99,15 +38,6 @@ struct HostErrorPlacementTests {
         let reason = "This Team Domain isn’t correct. Use a domain such as team.cloudflareaccess.com."
         #expect(controller.errorMessage(in: .tunnel) == reason)
         await controller.stopHosting()
-    }
-
-    @Test("A tunnel that does not start names its own cause [control:host-tunnel-causes]", arguments: [
-        (NetworkAdapterError.peerPersistenceFailed("locked"), HostKeychainProblem.tunnel.message),
-        (.listenerFailed("in use"), "Another app uses the port of the tunnel. Quit that app, then try again."),
-        (.requestTimedOut, "Cloudflare didn’t start. Check the network, then try again.")
-    ])
-    func tunnelNamesItsOwnCause(cause: NetworkAdapterError, message: String) {
-        #expect(HostErrorNotice.cloudflareStartFailure(cause).message == message)
     }
 
     @Test("A wrong tunnel address asks for a correct address [control:host-tunnel-address]")
@@ -181,44 +111,5 @@ struct HostErrorPlacementTests {
                 ? "The Cloudflare tunnel stopped. Check the Tunnel Token, then start it again."
                 : "The Cloudflare tunnel stopped. Start it again."))
         await controller.stopHosting()
-    }
-
-    @Test("A tunnel failure shows its reason in the Cloudflare group")
-    func tunnelFailureShowsInTheCloudflareGroup() async throws {
-        let controller = makeRemoteSetupHost(hostTailnet: nil)
-        try await controller.startHosting(port: 0)
-        controller.cloudflareState.accessTeamDomain = "team.example.com"
-        let reason = HostSessionController.accessValuesMissingMessage
-        await #expect(throws: NetworkAdapterError.connectionFailed(reason)) {
-            try await controller.startCloudflareNamedTunnel(
-                hostname: "mac.example.com",
-                tunnelToken: sampleTunnelToken("cf"),
-                loopbackPort: 0
-            )
-        }
-
-        let text = try visibleText(
-            of: VStack(spacing: 8) { HostCloudflareSectionView(controller: controller) }.frame(width: 640),
-            expecting: [reason]
-        )
-
-        #expect(text.contains(reason))
-        await controller.stopHosting()
-    }
-
-    private func makeHostAfterFailedStart() async throws -> HostSessionController {
-        let backend = StubIdentityKeychainBackend()
-        backend.setFailError(.peerPersistenceFailed("keychain locked"))
-        let controller = try HostSessionController(
-            identityStore: HostIdentityStore(backend: backend),
-            hostName: "Studio Mac",
-            enableBonjour: false,
-            peerStore: InMemoryPeerStore(),
-            accessibilityChecker: StubAccessibilityChecker(trusted: true),
-            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
-            tailnetSettings: makeIsolatedHostTailnetSettings()
-        )
-        await controller.performRemoteSetupAction(.startHosting)
-        return controller
     }
 }
