@@ -58,6 +58,12 @@ if job == .readScreenAccess {
     exit(CGPreflightScreenCaptureAccess() ? EXIT_SUCCESS : EXIT_FAILURE)
 }
 
+if case let .clearCopy(copy, life) = job {
+    try? await Task.sleep(for: .seconds(life))
+    copy.clear()
+    exit(EXIT_SUCCESS)
+}
+
 guard let hostIdentifier = Bundle(url: hostURL)?.bundleIdentifier else {
     exit(EXIT_SUCCESS)
 }

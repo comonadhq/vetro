@@ -15,7 +15,7 @@ struct HostSetupPartsTests {
         let board = NSPasteboard(name: NSPasteboard.Name("vetro-test-\(UUID().uuidString)"))
         defer { board.releaseGlobally() }
         let host = makeRemoteSetupHost(hostTailnet: nil)
-        host.pairingLinkClipboard = PairingLinkClipboard(pasteboard: board)
+        host.pairingLinkClipboard = PairingLinkClipboard(pasteboard: board, keeper: nil)
         try await host.startHosting(port: 0)
         defer { Task { await host.stopHosting() } }
 
@@ -77,7 +77,8 @@ struct HostSetupPartsTests {
     @Test("The helper knows each job by its words, and unknown words keep the watch [control:host-keeper-jobs]")
     func helperReadsItsJob() {
         let app = URL(filePath: "/Applications/VetroHost.app", directoryHint: .isDirectory)
-        for job in [HostKeeperJob.watch, .readScreenAccess, .reopen(bundle: app, after: 4242)] {
+        let copy = HostKeeperJob.clearCopy(HostOwnCopy(board: "A board", change: 7), afterSeconds: 120)
+        for job in [HostKeeperJob.watch, .readScreenAccess, .reopen(bundle: app, after: 4242), copy] {
             #expect(HostKeeperJob(arguments: ["VetroKeeper"] + job.arguments) == job)
         }
         #expect(HostKeeperJob(arguments: ["VetroKeeper", "reopen"]) == .watch)
@@ -338,6 +339,28 @@ struct HostSetupPartsTests {
 }
 
 extension HostSetupPartsTests {
+    @Test("An old pairing link goes also when Vetro is gone, and nothing else goes [control:host-pairing-link-end]")
+    func helperClearsAnOldLink() async throws {
+        let keeper = try #require(SystemLaunchAtStartupManager.keeperBundle?.executableURL)
+        let board = NSPasteboard(name: NSPasteboard.Name("vetro-test-\(UUID().uuidString)"))
+        defer { board.releaseGlobally() }
+
+        PairingLinkClipboard(pasteboard: board, keeper: keeper).copy("vetro://pair", forSeconds: 1)
+        let copied = board.changeCount
+        #expect(board.string(forType: .string) == "vetro://pair")
+        try await waitUntilMain { board.changeCount != copied }
+        #expect(board.string(forType: .string) == nil)
+
+        board.clearContents()
+        board.setString("My own text", forType: .string)
+        let earlier = HostOwnCopy(board: board.name.rawValue, change: copied)
+        let helper = HostKeeperCall(executableURL: keeper)
+        #expect(await helper.status(of: .clearCopy(earlier, afterSeconds: 0)) == EXIT_SUCCESS)
+        #expect(board.string(forType: .string) == "My own text")
+        #expect(HostKeeperJob(arguments: ["VetroKeeper", "clear-copy", "A board", "7", "601"]) == .watch)
+        #expect(HostKeeperJob(arguments: ["VetroKeeper", "clear-copy", "A board", "x", "120"]) == .watch)
+    }
+
     @Test("An installed app with another signature never stops the move [control:host-app-foreign]")
     func foreignCopyNeverStopsTheMove() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "vetro-place-\(UUID().uuidString)")

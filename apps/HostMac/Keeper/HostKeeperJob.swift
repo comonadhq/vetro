@@ -5,9 +5,12 @@ enum HostKeeperJob: Equatable, Sendable {
     case watch
     case readScreenAccess
     case reopen(bundle: URL, after: Int32)
+    case clearCopy(HostOwnCopy, afterSeconds: Int64)
 
     private static let screenAccessWord = "screen-access"
     private static let reopenWord = "reopen"
+    private static let clearCopyWord = "clear-copy"
+    private static let copyLife: ClosedRange<Int64> = 0 ... 600
 
     init(arguments: [String]) {
         switch arguments.dropFirst().first {
@@ -19,6 +22,12 @@ enum HostKeeperJob: Equatable, Sendable {
                 return
             }
             self = .reopen(bundle: URL(filePath: arguments[2], directoryHint: .isDirectory), after: app)
+        case Self.clearCopyWord where arguments.count == 5:
+            guard let change = Int(arguments[3]), let life = Int64(arguments[4]), Self.copyLife.contains(life) else {
+                self = .watch
+                return
+            }
+            self = .clearCopy(HostOwnCopy(board: arguments[2], change: change), afterSeconds: life)
         default:
             self = .watch
         }
@@ -29,6 +38,7 @@ enum HostKeeperJob: Equatable, Sendable {
         case .watch: []
         case .readScreenAccess: [Self.screenAccessWord]
         case let .reopen(bundle, app): [Self.reopenWord, bundle.path(percentEncoded: false), String(app)]
+        case let .clearCopy(copy, life): [Self.clearCopyWord, copy.board, String(copy.change), String(life)]
         }
     }
 }

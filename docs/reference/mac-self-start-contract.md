@@ -59,6 +59,7 @@ This document gives the rules for the setup, the start, the sharing and the stat
 - The helper replaces the earlier login item only after macOS allows it. Until then, the earlier item stays.
 - Restart Vetro starts the helper with `reopen` and quits. The helper waits for the end of its own Mac app, for 20 seconds at most, and then opens the app in front. When another copy still holds the lock then, it does nothing.
 - The helper with `screen-access` reads if a new start has the screen permission, and it ends (`apps/HostMac/Keeper/HostKeeperJob.swift`).
+- The helper with `clear-copy` waits for the end of a pairing ticket, for 10 minutes at most. Then it clears the clipboard, but only when the clipboard still holds the link of that ticket.
 - A test with a small app measured 0.1 seconds from the first fault to the new start, and 5.2 seconds from the second one.
 
 ## Status line

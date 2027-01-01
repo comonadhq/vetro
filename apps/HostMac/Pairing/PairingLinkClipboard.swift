@@ -6,25 +6,34 @@ final class PairingLinkClipboard {
     static let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
 
     private let pasteboard: NSPasteboard
-    private var ownChange: Int?
+    private let keeper: HostKeeperCall?
+    private var ownCopy: HostOwnCopy?
 
-    init(pasteboard: NSPasteboard = .general) {
+    init(
+        pasteboard: NSPasteboard = .general,
+        keeper: URL? = SystemLaunchAtStartupManager.keeperBundle?.executableURL
+    ) {
         self.pasteboard = pasteboard
+        self.keeper = keeper.map { HostKeeperCall(executableURL: $0) }
     }
 
-    func copy(_ link: String) {
+    func copy(_ link: String, forSeconds life: Int64) {
         let item = NSPasteboardItem()
         item.setString(link, forType: .string)
         item.setData(Data(), forType: Self.concealedType)
         pasteboard.clearContents()
-        ownChange = pasteboard.writeObjects([item]) ? pasteboard.changeCount : nil
+        guard pasteboard.writeObjects([item]) else {
+            ownCopy = nil
+            return
+        }
+        let copy = HostOwnCopy(board: pasteboard.name.rawValue, change: pasteboard.changeCount)
+        ownCopy = copy
+        _ = keeper?.start(.clearCopy(copy, afterSeconds: life))
     }
 
     func clear() {
-        if let ownChange, ownChange == pasteboard.changeCount {
-            pasteboard.clearContents()
-        }
-        ownChange = nil
+        ownCopy?.clear()
+        ownCopy = nil
     }
 }
 
@@ -37,8 +46,8 @@ extension HostSessionController {
     }
 
     func copyPairingLink() {
-        if let manualPairingLink {
-            pairingLinkClipboard.copy(manualPairingLink)
+        if let manualPairingLink, let ticket = activePairingOffer?.ticket {
+            pairingLinkClipboard.copy(manualPairingLink, forSeconds: ticket.secondsLeft(nowUnixSeconds: clock()))
         }
     }
 
