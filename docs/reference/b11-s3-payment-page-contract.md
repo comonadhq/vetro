@@ -16,10 +16,11 @@ ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-p
 - Each full price uses the largest text of the page. The free days use a smaller text.
 - One sentence above the button gives the amount, the first payment date and the 24-hour rule of Apple.
 - Below the prices, a summary names each product on offer, the free days, the renewal and the refunds. It names the way to cancel when a subscription is on offer or renews. It links `/terms#cancel` and the refund page of Apple (`apps/ClientApple/Billing/PlanDisclosureCopy.swift`).
+- In the App Store of the UK, the summary gives 5 more facts while the yearly subscription is on offer. The first 2 facts are the price for one month with the least amount, and the notice of a new price. The other 3 are the last time to cancel, the reminders of Apple, and the 14 days to withdraw. The facts about the subscription stand together, and the button stands below them at each text size. The sentence about the reminders is correct only for 7 free days or less. The UK rules for subscriptions ask for them since 1 January 2027. Section 5 of the Terms has the details.
 - The main button names the exact purchase. A tap on a price row buys nothing.
 - On an iPhone on its side, the prices stand beside the text, and one low bar holds the sentence and the button.
 - At the largest text sizes, the prices come first and nothing stays fixed at the bottom.
-- The names, the prices and the free days come from the App Store. The Client makes up no value, so the owner can change each one with no new build.
+- The names, the prices and the free days come from the App Store. The Client calculates only the price for one month, as the yearly price divided by 12. The Client makes up no value, so the owner can change each one with no new build.
 
 ## The first payment date
 
@@ -84,7 +85,7 @@ ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-p
 - Given an error or a restore, then the page names one result with a next step. A page that opens again starts with no old result [criterion:PAGE-5].
 - Given a Mac that needs the plan, when a purchase, a restore or an approval opens the plan, then this Mac opens with 0 taps. A wish that ended opens 0 Macs [criterion:PAGE-7].
 - Given a new Mac and no failed payment, then the page first says that the Mac is paired. The prices stay the largest texts [criterion:PAGE-8].
-- Given a plan, then the summary says only what this person can buy and cancel. It names the button to cancel that Settings shows in each language [criterion:PAGE-9].
+- Given a plan, then the summary says only what this person can buy and cancel. It names the button to cancel that Settings shows in each language. In the App Store of the UK, a yearly offer also gives the 5 UK facts [criterion:PAGE-9].
 
 ## Controls
 
@@ -101,5 +102,5 @@ ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-p
 | PAGE-6 | `payment-price-size` | `apps/ClientAppleTests/PaymentPageLayoutTests.swift` |
 | PAGE-7 | `plan-opens-mac`, `plan-keeps-way`, `plan-renewed-mac`, `plan-wish-ends`, `plan-mac-after-page` | `apps/ClientAppleTests/MacAfterPlanTests.swift` |
 | PAGE-8 | `plan-page-intro`, `plan-page-silent`, `plan-page-pending` | `apps/ClientAppleTests/MacAfterPlanTests.swift` |
-| PAGE-9 | `client-plan-summary` | `apps/ClientAppleTests/PlanSummaryTests.swift` |
+| PAGE-9 | `client-plan-summary`, `client-plan-uk` | `apps/ClientAppleTests/PlanSummaryTests.swift` |
 | PAGE-9 | `client-plan-cancel` | `apps/ClientAppleTests/ClientTierAndGroupsTests+Payment.swift` |

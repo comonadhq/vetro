@@ -136,10 +136,8 @@ export const privacyPolicy = {
           ),
         ],
         [
-          text("Vetro for Mac updates and optional cloudflared download: Vetro for Mac automatically checks the "),
-          link("HTTPS update feed", site.appcastUrl),
           text(
-            " on this website for signed update archives hosted on GitHub, and also checks when you ask it to check for updates. If you turn on Cloudflare Tunnel, Vetro for Mac downloads the pinned cloudflared binary from GitHub. This website and GitHub receive standard HTTP request data, such as your IP address, to serve those files.",
+            "Vetro for Mac updates and optional cloudflared download: Vetro for Mac automatically checks the HTTPS update feed on this website for signed update archives hosted on GitHub, and also checks when you ask it to check for updates. If you turn on Cloudflare Tunnel, Vetro for Mac downloads the pinned cloudflared binary from GitHub. This website and GitHub receive standard HTTP request data, such as your IP address, to serve those files.",
           ),
         ],
       ],
@@ -257,7 +255,7 @@ export const privacyPolicy = {
         ],
         [
           text(
-            "Downloaded models stay in Application Support on your Mac until removed. Ask can keep a separate list of up to 100 recent action types, times and results for 1, 7 or 30 days, depending on your settings.",
+            "Downloaded models stay in Application Support on your Mac until removed. Ask can keep a separate list of up to 100 recent action types, times and results for 1, 7 or 30 days, depending on your settings. Vetro removes older entries when it starts, when Ask adds an entry or when you open the list.",
           ),
         ],
         [

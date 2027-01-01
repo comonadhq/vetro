@@ -170,7 +170,7 @@ if check_legal_links == "1":
         "upgrade.plansSection",
     )
     for marker in required_legal_markers:
-        if marker not in strings_out:
+        if not re.search(re.escape(marker) + r"(?![\w#/?.-])", strings_out):
             sys.exit(f"missing required Release legal link marker: {marker}")
     if "lobby.trySampleMac" not in strings_out:
         sys.exit("missing the sample Mac of the first screen in the Release binary")
@@ -1370,6 +1370,7 @@ OBJC
     local extra_symbol=${2:-}
     local strip_binary=${3:-0}
     local sample_marker=${4:-lobby.trySampleMac}
+    local terms_marker=${5:-https://vetro.comonad.co.uk/terms}
     local probe_src="$TMP_ROOT/release_probe.m"
     local probe_obj="$TMP_ROOT/release_probe.o"
     cat > "$probe_src" <<OBJC
@@ -1381,7 +1382,7 @@ __attribute__((noinline)) int ClientAppBootstrap(void) { return 1; }
 __attribute__((noinline)) int ThirdPartyNoticeCatalog(void) { return 2; }
 ${extra_symbol}
 static const char *const kMarkers[] = {
-    "https://vetro.comonad.co.uk/terms",
+    "${terms_marker}",
     "https://vetro.comonad.co.uk/privacy",
     "https://vetro.comonad.co.uk/support",
     "legal.termsOfUse",
@@ -1420,6 +1421,17 @@ OBJC
   fi
   if [[ "$missing_sample_err" != *"missing the sample Mac"* ]]; then
     echo "Expected missing sample Mac error, got: $missing_sample_err" >&2
+    exit 1
+  fi
+
+  build_synthetic_release_probe ', "https://vetro.comonad.co.uk/terms#cancel"' "" 1 lobby.trySampleMac "https://www.apple.com/legal"
+  local wrong_terms_err=""
+  if wrong_terms_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 "$synthetic_dsym" 2>&1); then
+    echo "Expected the address to cancel in place of the Terms negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$wrong_terms_err" != *"missing required Release legal link marker: https://vetro.comonad.co.uk/terms"* ]]; then
+    echo "Expected missing Terms address error, got: $wrong_terms_err" >&2
     exit 1
   fi
 

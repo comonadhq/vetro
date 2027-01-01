@@ -45,18 +45,17 @@ test("the analytics never get the address of the confirm page, which holds the e
   assert.equal(countsVisitsTo("/waitlist/confirm"), false);
   assert.equal(countsVisitsTo(null), false);
   const tag = readFileSync("src/components/plausible-script-tag.tsx", "utf8");
-  assert.match(tag, /if \(!countsVisitsTo\(usePathname\(\)\)\) \{\s*return null;/);
+  assert.match(tag, /useState\(\(\) => countsVisitsTo\(pathname\)\);\s*if \(!isCounted\) \{\s*return null;/);
   const script = plausibleScript({ VERCEL_ENV: "production" });
   assert.ok(script);
   assert.equal(renderToStaticMarkup(<PlausibleScriptTag script={script} />), "");
   assert.equal(confirmPageMetadata.referrer, "no-referrer");
 
-  const page = readFileSync("src/app/waitlist/confirm/page.tsx", "utf8");
-  assert.equal(page.match(/<SiteFrame>/g)?.length, page.match(/<SiteFrame>\s*<CleanAddress \/>/g)?.length);
-  assert.match(
-    readFileSync("src/components/clean-address.tsx", "utf8"),
-    /window\.history\.replaceState\(null, "", window\.location\.pathname\)/,
-  );
+  const layout = readFileSync("src/app/waitlist/confirm/layout.tsx", "utf8");
+  assert.match(layout, /<FullPageLinks>\{children\}<\/FullPageLinks>/);
+  const links = readFileSync("src/components/full-page-links.tsx", "utf8");
+  assert.match(links, /onClickCapture=\{leaveTheLinkToTheBrowser\}/);
+  assert.match(links, /closest\("a"\)\) \{\s*event\.stopPropagation\(\);/);
 });
 
 test("the root layout mounts the deferred plausible script", () => {
