@@ -1054,7 +1054,9 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
     /manually configured named tunnel, Stop ends the tunnel while leaving both the tunnel token and the separate tunnel configuration entry \(which can include allowed email addresses\) in the macOS Keychain, where you can remove both entries with Keychain Access/i,
   );
   assert.match(deletion, /Delete named tunnels and revoke Cloudflare Access sessions/i);
-  assert.match(deletion, /open Settings, then Devices, and click Revoke/i);
+  assert.match(deletion, /open Settings, then Devices, and click Remove beside each paired device/);
+  assert.match(deletion, /turn off Unlock With iPhone in Settings → Approvals/);
+  assert.match(deletion, /open Settings, then Alerts From Your Macs, and turn it off/);
   assert.match(deletion, /local device identity key on iPhone or iPad can remain/i);
   assert.match(deletion, /Mac identity key can remain in the macOS Keychain/i);
   assert.match(deletion, /Keychain Access/);

@@ -265,12 +265,12 @@ export const privacyPolicy = {
       bullets: [
         [
           text(
-            "Before deleting Vetro, turn off Alerts From Your Macs in Settings → Privacy on your iPhone or iPad. On your Mac, turn off Alert My Phone in Settings → Approvals. Leave both apps open with iCloud available so they can finish cleanup.",
+            "Before deleting Vetro, open Settings, then Alerts From Your Macs, and turn it off on your iPhone or iPad. On your Mac, turn off Alert My Phone in Settings → Approvals. Leave both apps open with iCloud available so they can finish cleanup.",
           ),
         ],
         [
           text(
-            "On the Mac, turn off Unlock With iPhone in Settings → Permissions to delete the saved password. Check that Vetro reports no saved password and retry if it shows a deletion error.",
+            "On the Mac, turn off Unlock With iPhone in Settings → Approvals to delete the saved password. Check that Vetro reports no saved password and retry if it shows a deletion error.",
           ),
         ],
         [
@@ -290,7 +290,7 @@ export const privacyPolicy = {
         ],
         [
           text(
-            "Paired devices and Keychain keys: in Vetro for Mac, open Settings, then Devices, and click Revoke for each paired device. On iPhone or iPad, open the details of each paired Mac, tap Remove Mac, and clear saved Cloudflare credentials before deleting the app, because iOS and iPadOS Keychain items can survive app deletion. The local device identity key on iPhone or iPad can remain in the iOS or iPadOS Keychain after you remove paired Macs and delete the app, and the Mac identity key can remain in the macOS Keychain until removed in Keychain Access.",
+            "Paired devices and Keychain keys: in Vetro for Mac, open Settings, then Devices, and click Remove beside each paired device. On iPhone or iPad, open the details of each paired Mac, tap Remove Mac, and clear saved Cloudflare credentials before deleting the app, because iOS and iPadOS Keychain items can survive app deletion. The local device identity key on iPhone or iPad can remain in the iOS or iPadOS Keychain after you remove paired Macs and delete the app, and the Mac identity key can remain in the macOS Keychain until removed in Keychain Access.",
           ),
         ],
         [
