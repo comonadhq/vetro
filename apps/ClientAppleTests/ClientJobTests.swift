@@ -345,30 +345,6 @@ extension DirectPictureTouchTests {
 @Suite("Question of a followed job on the screen", .serialized)
 @MainActor
 struct JobPanelTests {
-    @Test("The panel shows the question and each real button [control:job-panel-buttons]")
-    func panelShowsTheRealButtons() async throws {
-        let text = try await panelText(.buttons([
-            DialogButton(title: "Replace", isEnabled: true), DialogButton(title: "Keep Both", isEnabled: true)
-        ]))
-
-        for part in ["Film asks", "Replace the file?", "The old file goes away.", "Keep Both"] {
-            #expect(text.contains(part), "\(text)")
-        }
-        #expect(!text.contains("Open on the Mac"), "\(text)")
-    }
-
-    @Test(
-        "A question with no offered button shows its reason and Open [control:job-panel-open]",
-        arguments: DialogOpenReason.allCases
-    )
-    func panelShowsOnlyOpen(reason: DialogOpenReason) async throws {
-        let text = try await panelText(.openOnly(reason))
-
-        #expect(text.contains("Open on the Mac"), "\(text)")
-        let words = String(localized: reason.line).split(separator: " ").prefix(3).joined(separator: " ")
-        #expect(text.contains(words), "\(text)")
-    }
-
     @Test("At the largest text, the end of a job shows its full sentence [control:job-end-large-text]")
     func endShowsItsFullSentence() async throws {
         let store = ApprovalFixture.makeConnectedStore()

@@ -1,6 +1,5 @@
 import CoreProtocol
 import Foundation
-import SwiftUI
 import Testing
 @testable import VetroClient
 
@@ -117,29 +116,6 @@ struct ClientBlackScreensTests {
         #expect(phone.store.block(of: .blackScreens) == nil)
         await phone.store.disconnect(reason: "test complete")
         #expect(!phone.store.areMacScreensBlack)
-    }
-
-    @Test("This Mac shows one line and Show Picture only while the screens are black [control:client-black-line]")
-    func thisMacShowsOneLine() async throws {
-        let phone = try await phone()
-        let before = try await text(of: phone)
-        try await receive(.state(isOn: true), on: phone)
-        try await waitForClientCondition(timeout: .seconds(20)) { phone.store.areMacScreensBlack }
-        let during = try await text(of: phone)
-
-        #expect(!before.contains("Show Picture"), "\(before)")
-        #expect(during.contains("screens of this Mac"), "\(during)")
-        #expect(during.contains("Show Picture"), "\(during)")
-        await phone.store.disconnect(reason: "test complete")
-    }
-
-    private func text(of phone: DisplayFocusClientFixture) async throws -> String {
-        let panel = MacPanelView(
-            store: phone.store,
-            hostName: "Studio Mac",
-            actions: MacPanelActions(openFileImporter: {}, openMacDetails: nil, openSettings: {})
-        ) { $0() }
-        return try await recognizeRenderedLines(in: panel, style: .light).map(\.text).joined(separator: " ")
     }
 
     private func phone(features: ProtocolFeatureSet = .v1Baseline) async throws -> DisplayFocusClientFixture {

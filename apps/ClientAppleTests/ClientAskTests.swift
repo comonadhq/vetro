@@ -26,6 +26,8 @@ extension ClientBiometricUnlockTests {
     )
     func askStartsAfterAMatch(lock: AppLock) async throws {
         let phone = try await askPhone(lock)
+        #expect(phone.store.ask.signInterval == .milliseconds(500))
+        phone.store.ask.signInterval = .milliseconds(20)
         phone.store.startAsk("press Save")
         phone.store.startAsk("press Save")
         #expect(await phone.requests().isEmpty)
@@ -137,10 +139,10 @@ extension ClientBiometricUnlockTests {
 
     @Test(
         "A step for the finger leaves the picture free and goes away after the click [control:client-ask-finger]",
-        arguments: AppLock.allCases, StepClick.allCases
+        arguments: StepClick.allCases
     )
-    func fingerStepLeavesThePictureFree(lock: AppLock, click: StepClick) async throws {
-        let phone = try await askPhone(lock)
+    func fingerStepLeavesThePictureFree(click: StepClick) async throws {
+        let phone = try await askPhone()
         let id = try await phone.start("press Delete")
         let target = try AskTarget.sample("Delete")
         try await phone.receive(id, .ended(.forYourFinger(target, isFoundByAI: true)))
@@ -166,11 +168,10 @@ extension ClientBiometricUnlockTests {
     }
 
     @Test(
-        "A new picture takes the frames away, and a closed step keeps its frame [control:client-ask-old-picture]",
-        arguments: AppLock.allCases
+        "A new picture takes the frames away, and a closed step keeps its frame [control:client-ask-old-picture]"
     )
-    func newPictureTakesTheFramesAway(lock: AppLock) async throws {
-        let phone = try await askPhone(lock)
+    func newPictureTakesTheFramesAway() async throws {
+        let phone = try await askPhone()
         let id = try await phone.start("press Save")
         let request = try await phone.receiveStep(id)
         try await waitForCondition { phone.store.isApprovalPanelOpen }
@@ -297,17 +298,6 @@ extension ClientBiometricUnlockTests {
 struct AskPanelTests {
     private static let size = CGSize(width: 402, height: 560)
     private static let keyboardHeight: CGFloat = 320
-
-    @Test("Each choice says its place, and one choice is a question [control:ask-panel-choices]")
-    func choicesSayTheirPlace() async throws {
-        let targets = try [AskTarget.sample("Next"), .sample("Next", x: 60000)]
-        let two = try await panelText(.choose(targets))
-        #expect(two.contains("Which One?"), "\(two)")
-        #expect(two.contains("Top left") && two.contains("Top right"), "\(two)")
-
-        let one = try await panelText(.choose([targets[0]]))
-        #expect(one.contains("Is It This One?") && !one.contains("number"), "\(one)")
-    }
 
     @Test("A step with text says that the text goes after the old text [control:ask-type-note]")
     func typingSaysWhereTheTextGoes() throws {

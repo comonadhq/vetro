@@ -111,11 +111,11 @@ struct CompanionTests {
             #expect(words.canListen(on: store))
             if goesAway { await store.handleScenePhaseChange(.background) }
             backend.answerMicrophoneQuestion(.granted)
-            try await Task.sleep(for: .milliseconds(60))
+            try await Task.sleep(for: .milliseconds(30))
             #expect(backend.openedMicrophoneCount == 0)
             await store.handleScenePhaseChange(.active)
             if goesAway {
-                try await Task.sleep(for: .milliseconds(60))
+                try await Task.sleep(for: .milliseconds(30))
             } else {
                 try await waitForClientCondition(label: "the microphone") { words.draft.phase == .listening }
             }

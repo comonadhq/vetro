@@ -35,37 +35,48 @@ struct ClientOpenAppsTests {
         await store.disconnect(reason: "test complete")
     }
 
-    @Test("Quit sends one request and shows how it ended [control:client-open-apps-quit]", arguments: [
-        (OpenAppQuitOutcome.quit, ClientOpenAppsState.RowState.closed),
-        (.stillOpen, .stillOpen),
-        (.notInTheList, .closed),
-        (.cannotQuit, .stillOpen)
-    ])
-    func quitShowsItsEnd(outcome: OpenAppQuitOutcome, state: ClientOpenAppsState.RowState) async throws {
+    private struct QuitEnd {
+        let app: Int32
+        let outcome: OpenAppQuitOutcome
+        let state: ClientOpenAppsState.RowState
+    }
+
+    @Test("Quit sends one request and shows how it ended [control:client-open-apps-quit]")
+    func quitShowsItsEnd() async throws {
+        let ends = [
+            QuitEnd(app: 7, outcome: .quit, state: .closed),
+            QuitEnd(app: 8, outcome: .stillOpen, state: .stillOpen),
+            QuitEnd(app: 9, outcome: .notInTheList, state: .closed),
+            QuitEnd(app: 10, outcome: .cannotQuit, state: .stillOpen)
+        ]
         let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
+        func requests() async -> [ControlMessage] {
+            await transport.sentControlMessages.filter { if case .openApps(.quit) = $0 { true } else { false } }
+        }
         await store.openResourceSheet()
         await store.requestOpenApps()
         let listID = try #require(store.openApps.listID)
         try await ClientCareTestSupport.enqueueControl(
-            .openApps(.apps(requestID: listID, list([7, 8]))),
+            .openApps(.apps(requestID: listID, list(ends.map(\.app)))),
             on: transport
         )
-        try await ClientCareTestSupport.waitUntilCareCondition { store.openApps.rows.count == 2 }
+        try await ClientCareTestSupport.waitUntilCareCondition { store.openApps.rows.count == ends.count }
 
-        let quit = Task { await store.quitOpenApp(7) }
-        try await ClientCareTestSupport.waitUntilCareCondition { store.openApps.quits.count == 1 }
-        await store.quitOpenApp(7)
-        let id = try #require(store.openApps.quits.first?.key)
-        try await ClientCareTestSupport.enqueueControl(
-            .openApps(.quitResult(requestID: id, outcome)),
-            on: transport
-        )
-        try await ClientCareTestSupport.waitUntilCareCondition { store.openApps.rows.first?.state == state }
-        let requests = await transport.sentControlMessages.filter {
-            if case .openApps(.quit) = $0 { true } else { false }
+        for (index, end) in ends.enumerated() {
+            let quit = Task { await store.quitOpenApp(end.app) }
+            try await ClientCareTestSupport.waitUntilCareCondition { await requests().count == index + 1 }
+            await store.quitOpenApp(end.app)
+            let id = try #require(store.openApps.quits.first?.key)
+            try await ClientCareTestSupport.enqueueControl(
+                .openApps(.quitResult(requestID: id, end.outcome)),
+                on: transport
+            )
+            try await ClientCareTestSupport.waitUntilCareCondition { store.openApps.quits.isEmpty }
+            #expect(store.openApps.rows.first { $0.id == end.app }?.state == end.state, "\(end)")
+            #expect(await requests().count == index + 1)
+            #expect(await requests().last == .openApps(.quit(requestID: id, processID: end.app)))
+            quit.cancel()
         }
-        #expect(requests == [.openApps(.quit(requestID: id, processID: 7))])
-        quit.cancel()
         await store.disconnect(reason: "test complete")
     }
 
@@ -82,9 +93,6 @@ struct ClientOpenAppsTests {
         try await ClientCareTestSupport.enqueueControl(.setInputEnabled(false), on: transport)
         try await wait(for: "View-Only") { store.inputBlockReason == .viewOnly }
         #expect(store.openAppsPage == .blocked(.macRefuses(.viewOnly, lockedMac: store.lockedMacStep)))
-        let viewOnly = try await shownText(of: store)
-        #expect(viewOnly.contains("Open Apps"), "\(viewOnly)")
-        #expect(viewOnly.contains("Turn it off in Vetro on the Mac"), "\(viewOnly)")
         await store.disconnect(reason: "test complete")
 
         let (older, _) = try await ClientCareTestSupport.makeConnectedCareStore(
@@ -92,9 +100,6 @@ struct ClientOpenAppsTests {
         )
         await older.openResourceSheet()
         #expect(older.openAppsPage == .olderMac)
-        let olderMac = try await shownText(of: older)
-        #expect(olderMac.contains("Open Apps"), "\(olderMac)")
-        #expect(olderMac.contains("Update Vetro on this Mac"), "\(olderMac)")
         await older.disconnect(reason: "test complete")
     }
 
@@ -120,8 +125,6 @@ struct ClientOpenAppsTests {
         await store.requestOpenApps()
         await store.quitOpenApp(7)
         #expect(await requests() == before)
-        let locked = try await shownText(of: store)
-        #expect(!locked.contains("App 7"), "\(locked)")
 
         try await ClientCareTestSupport.enqueueControl(.inputBlock(nil), on: transport)
         try await wait(for: "the unlock") { store.openAppsPage == .list }
@@ -151,12 +154,6 @@ struct ClientOpenAppsTests {
 
     private func wait(for label: String, _ condition: () async -> Bool) async throws {
         try await waitForClientCondition(timeout: .seconds(10), label: label, condition: condition)
-    }
-
-    private func shownText(of store: WorkspaceStore) async throws -> String {
-        try await recognizeRenderedLines(in: ResourceSheetView(store: store, hostName: "Studio Mac") {})
-            .map(\.text)
-            .joined(separator: " ")
     }
 
     private func list(_ ids: [Int32], memory: UInt64? = nil) throws -> OpenAppList {

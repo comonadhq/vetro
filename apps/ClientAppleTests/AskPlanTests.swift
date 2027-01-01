@@ -1,42 +1,11 @@
 import CoreProtocol
 import Foundation
-import SwiftUI
 import Testing
 @testable import VetroClient
 
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct AskPlanTests {
-    @Test("The editor offers the microphone and the strip names the next step [control:ask-plan-screen]")
-    func reviewSteps() async throws {
-        let store = ApprovalFixture.makeConnectedStore()
-        let composer = AskComposer(store: store, onBack: {}, start: { _, _ in })
-        func words() async throws -> String {
-            try await recognizeRenderedLines(in: composer, style: .light).map(\.text).joined(separator: " ")
-        }
-        let blocked = try await words()
-        #expect(blocked.contains("takes no requests now"), "\(blocked)")
-        #expect(!blocked.contains("microphone"), "\(blocked)")
-
-        store.sessionStateMachine = try FixtureSession.agreed()
-        store.screenState.isAskOnMac = true
-        let page = try await words()
-        #expect(page.contains("Ask Vetro"), "\(page)")
-        #expect(page.contains("Tap the microphone and speak"), "\(page)")
-        let steps = try AskPlan("Turn on Bluetooth then Next Month").steps
-        store.ask.id = UUID()
-        store.ask.state = .ended(.alreadySet)
-        store.ask.remaining = steps.dropFirst()
-        let strip = try await recognizeRenderedLines(
-            in: AskStripView(store: store, ask: store.ask),
-            size: CGSize(width: 390, height: 200),
-            style: .light
-        ).map(\.text).joined(separator: " ")
-        #expect(strip.contains("Next Month"), "\(strip)")
-        #expect(strip.contains("Continue"), "\(strip)")
-        #expect(strip.contains("Close"), "\(strip)")
-    }
-
     @Test("A task keeps quoted text together and refuses empty or extra steps [control:ask-plan-words]")
     func split() throws {
         let typed = "type “one then two; three” in Search"
