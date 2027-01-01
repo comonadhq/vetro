@@ -237,9 +237,9 @@ struct HostRemoteUpdatePreparationTests {
         #expect(fakeUpdater.checkForUpdatesInBackgroundCalls == 0)
         #expect(host.remoteUpdate.stagedCandidate == nil)
         #expect(host.remoteUpdate.hasInstallRequest == false)
-        try #require(auditLog.snapshot().contains { $0.result == "view_only_denied" })
         let denied = try await receiveUpdateStatus(on: client) { $0.state == .failed(.viewOnlyDenied) }
         #expect(denied.state == .failed(.viewOnlyDenied))
+        #expect(auditLog.snapshot().contains { $0.result == "view_only_denied" })
         #expect(host.remoteUpdate.isRelaunchCommitted == false)
 
         await host.shutdownForTermination()
