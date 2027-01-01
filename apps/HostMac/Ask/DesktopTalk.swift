@@ -124,7 +124,7 @@ final class DesktopTalk {
     var isOn = false
     @ObservationIgnored private var wish = UUID()
     @ObservationIgnored var earFront: FrontApp?
-    var asksForMicrophone = false
+    var prompt = MicrophonePrompt.none
     var hasListened = false
     var closingSince: ContinuousClock.Instant?
     var longestDictation = Duration.seconds(120)

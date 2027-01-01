@@ -13,9 +13,9 @@ extension DesktopAsk {
         if talk.ear.phase == .finishing { return .thinking }
         if !(talk.ear.text + talk.ear.partial).isEmpty { return .hearing }
         if awaitsApproval { return .review }
-        guard talk.isOn else { return draft.phase == .preparing && talk.asksForMicrophone ? .asking : .off }
+        guard talk.isOn else { return draft.phase == .preparing && talk.prompt == .open ? .asking : .off }
         if case .blocked = talk.notice { return .held }
-        if talk.ear.phase == .preparing, talk.asksForMicrophone { return .asking }
+        if talk.ear.phase == .preparing, talk.prompt == .open { return .asking }
         return talk.ear.phase == .listening || talk.hasListened ? .listening : .starting
     }
 
@@ -41,7 +41,7 @@ extension DesktopAsk {
         talk.ear.text = ""
         talk.heard = ""
         talk.suppressedEchoReply = nil
-        talk.asksForMicrophone = phone == nil && options.microphones.access() == .notAsked
+        talk.prompt = phone == nil ? MicrophonePrompt(options.microphones.access()) : .none
         talk.earFront = front
         talk.ear.start(
             with: input?(audio) ?? options.speech.backend(audio),

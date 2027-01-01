@@ -228,13 +228,7 @@ struct DesktopVoiceFaultTests {
         let letter = suite.front.front
         await desktop.turnOnAndTalk(on: mac)
         try await suite.waitUntil { question.isShown }
-        suite.front.front = try FrontApp(
-            processID: 88,
-            app: MenuApp(
-                bundleID: FrontmostAppBundleID("com.apple.UserNotificationCenter"), name: "UserNotificationCenter"
-            ),
-            opensWebPages: false
-        )
+        suite.front.front = try windowOfQuestion()
         for _ in 0 ..< 4 {
             _ = desktop.refreshDraft(on: mac)
             try await Task.sleep(for: .milliseconds(70))
@@ -248,6 +242,16 @@ struct DesktopVoiceFaultTests {
         #expect(desktop.microphone == .open && desktop.talk.notice == nil)
         #expect(question.backend.openedMicrophoneCount == 1)
         #expect(DesktopTarget.Block.question.text == "macOS has a question. Answer it, then talk.")
+    }
+
+    private func windowOfQuestion() throws -> FrontApp {
+        try FrontApp(
+            processID: 88,
+            app: MenuApp(
+                bundleID: FrontmostAppBundleID("com.apple.UserNotificationCenter"), name: "UserNotificationCenter"
+            ),
+            opensWebPages: false
+        )
     }
 
     @Test("While macOS asks, Vetro says it, and the answer starts one microphone [control:desktop-voice-question]")
@@ -271,6 +275,61 @@ struct DesktopVoiceFaultTests {
         #expect(question.backend.openedMicrophoneCount == 1)
         desktop.releaseMicrophone()
         try await suite.waitUntil { !desktop.draft.isRecording }
+    }
+}
+
+extension DesktopVoiceFaultTests {
+    @Test(
+        "A later question of macOS closes the microphone, also in the first sentence [control:desktop-voice-later]",
+        arguments: [DesktopPreferences.Listening.conversation, .tap]
+    )
+    func laterQuestion(_ listening: DesktopPreferences.Listening) async throws {
+        let mac = try makeMac(FakeDictationBackend(), listening: listening)
+        let options = mac.ask.services.preferences
+        options.speech.language.availability = { .ready($0.identifier(.bcp47)) }
+        let question = MicrophoneQuestion()
+        options.speech.openInput = { _ in question }
+        options.microphones.access = { question.access }
+        let desktop = mac.ask.services.desktop
+        defer {
+            desktop.endTalk()
+            desktop.draft.clear()
+        }
+        let letter = suite.front.front
+        await desktop.turnOnAndTalk(on: mac)
+        try await suite.waitUntil { question.isShown }
+        suite.front.front = try windowOfQuestion()
+        question.allow()
+        try await suite.waitUntil { desktop.microphone == .open }
+        suite.front.front = letter
+        try await Task.sleep(for: .milliseconds(200))
+        let session = try #require(question.backend.latestSession)
+        #expect(desktop.microphone == .open && session.cancelledCount == 0)
+        suite.front.front = try windowOfQuestion()
+        try await suite.waitUntil { session.cancelledCount == 1 }
+        #expect(desktop.microphone != .open && question.backend.openedMicrophoneCount == 1)
+    }
+
+    @Test("After the answer, the question has 2 seconds to close [control:desktop-voice-answered]")
+    func promptSteps() {
+        #expect(MicrophonePrompt.longestClose == .seconds(2))
+        let now = ContinuousClock.now
+        let limit = now + MicrophonePrompt.longestClose
+        let (none, open, closes) = (
+            MicrophonePrompt.none,
+            MicrophonePrompt.open,
+            MicrophonePrompt.closes(before: limit)
+        )
+        #expect(MicrophonePrompt(.notAsked) == open)
+        #expect(MicrophonePrompt(.allowed) == none && MicrophonePrompt(.refused) == none)
+        #expect(none.next(.notAsked, isShown: true, at: now) == none)
+        for isShown in [true, false] {
+            #expect(open.next(.notAsked, isShown: isShown, at: now) == open)
+            #expect(open.next(.allowed, isShown: isShown, at: now) == (isShown ? closes : none))
+        }
+        #expect(closes.next(.allowed, isShown: true, at: now + .seconds(1)) == closes)
+        #expect(closes.next(.allowed, isShown: false, at: now + .seconds(1)) == none)
+        #expect(closes.next(.allowed, isShown: true, at: limit) == none)
     }
 }
 

@@ -193,7 +193,7 @@ extension DesktopAsk {
         lastPhrase = nil
         wakePrefix = nil
         waitingForWake = style == .wake
-        talk.asksForMicrophone = options.microphones.access() == .notAsked
+        talk.prompt = MicrophonePrompt(options.microphones.access())
         draft.start(
             with: backend,
             locale: options.locale,

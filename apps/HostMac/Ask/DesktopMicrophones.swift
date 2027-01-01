@@ -66,6 +66,29 @@ struct DesktopMicrophones: Sendable {
     }()
 }
 
+enum MicrophonePrompt: Equatable {
+    static let longestClose = Duration.seconds(2)
+
+    case none
+    case open
+    case closes(before: ContinuousClock.Instant)
+
+    init(_ access: DesktopMicrophones.Access) {
+        self = access == .notAsked ? .open : .none
+    }
+
+    func next(
+        _ access: DesktopMicrophones.Access, isShown: Bool, at now: ContinuousClock.Instant = .now
+    ) -> Self {
+        switch self {
+        case .none: .none
+        case .open where access == .notAsked: .open
+        case .open: isShown ? .closes(before: now + Self.longestClose) : .none
+        case let .closes(limit): isShown && now < limit ? self : .none
+        }
+    }
+}
+
 struct MicrophoneChoices: Equatable {
     struct Missing: Equatable {
         let id: String
