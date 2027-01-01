@@ -65,7 +65,7 @@ struct WorkspaceRootView: View {
     }
 
     @ViewBuilder private var firstScreen: some View {
-        if let attempt = store.pendingConnectAttempt, attempt.hasPlan {
+        if let attempt = store.pendingConnectAttempt, attempt.hasPlan, !attempt.staysInList {
             ConnectingView(store: store, attempt: attempt)
         } else {
             WorkspaceLobbyView(

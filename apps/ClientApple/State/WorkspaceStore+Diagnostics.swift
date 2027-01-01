@@ -210,6 +210,10 @@ extension WorkspaceStore {
            let end = endOfFailedConnection(error, to: record) {
             noteSupportDetail(error)
             connectionState = .failed(end.message(macName: record.hostName))
+            guard hasNetwork else {
+                beginAutomaticFailover(for: record)
+                return true
+            }
             showSessionEnd(end, of: record)
             return true
         }

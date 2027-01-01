@@ -163,6 +163,10 @@
         case lobbySearch = "lobby-search"
         case lobbySearchEmpty = "lobby-search-empty"
         case lobbyAsleep = "lobby-asleep"
+        case lobbyAsleepNoWake = "lobby-asleep-no-wake"
+        case lobbyTrying = "lobby-trying"
+        case lobbyPairAgain = "lobby-pair-again"
+        case lobbyTailscaleOff = "lobby-tailscale-off"
         case lobbyNoNetwork = "lobby-no-network"
         case lobbyWaiting = "lobby-waiting"
         case lobbyReconnecting = "lobby-reconnecting"
@@ -406,6 +410,10 @@
             case .lobbySearch: LobbyFixture.search
             case .lobbySearchEmpty: LobbyFixture.searchEmpty
             case .lobbyAsleep: LobbyFixture.asleep
+            case .lobbyAsleepNoWake: LobbyFixture.asleepNoWake
+            case .lobbyTrying: LobbyFixture.trying
+            case .lobbyPairAgain: LobbyFixture.pairAgain
+            case .lobbyTailscaleOff: LobbyFixture.tailscaleOff
             case .lobbyNoNetwork: LobbyFixture.noNetwork
             case .lobbyWaiting: LobbyFixture.waiting
             case .lobbyReconnecting: LobbyFixture.reconnecting

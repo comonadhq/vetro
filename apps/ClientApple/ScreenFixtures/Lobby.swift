@@ -21,6 +21,10 @@
         case search
         case searchEmpty
         case asleep
+        case asleepNoWake
+        case trying
+        case pairAgain
+        case tailscaleOff
         case noNetwork
         case waiting
         case reconnecting
@@ -29,8 +33,9 @@
 
         fileprivate var query: String {
             switch self {
-            case .populated, .empty, .found, .sent, .networkOff, .asleep, .noNetwork, .waiting, .reconnecting, .home,
-                 .checking, .sameWiFi, .away, .back, .awayPage, .awayPageHere, .signedIn:
+            case .populated, .empty, .found, .sent, .networkOff, .asleep, .asleepNoWake, .trying, .pairAgain,
+                 .tailscaleOff, .noNetwork, .waiting, .reconnecting, .home, .checking, .sameWiFi, .away, .back,
+                 .awayPage, .awayPageHere, .signedIn:
                 ""
             case .search: "mac"
             case .searchEmpty: "zzz"
@@ -39,6 +44,10 @@
 
         fileprivate var isOnlyLocal: Bool {
             [.home, .sameWiFi, .away, .back, .awayPage, .awayPageHere].contains(self)
+        }
+
+        fileprivate var hasAnswer: Bool {
+            ![.away, .awayPage, .noNetwork, .checking, .tailscaleOff].contains(self)
         }
 
         fileprivate var hasMacs: Bool {
@@ -93,10 +102,13 @@
                 pairedAtUnixSeconds: Self.fixtureNow - 43200,
                 lastConnectedAtUnixSeconds: Self.fixtureNow - 3600
             )
-            let store = Self.makeStore(backend: backend, hostStore: hostStore)
+            let store = Self.makeStore(backend: backend, hostStore: hostStore, hasAnswer: fixture.hasAnswer)
             switch fixture {
-            case .populated, .search, .searchEmpty, .asleep, .noNetwork, .waiting, .reconnecting, .signedIn:
+            case .populated, .search, .searchEmpty, .asleep, .asleepNoWake, .trying, .pairAgain, .noNetwork, .waiting,
+                 .reconnecting, .signedIn:
                 Self.seedRunningTailnet(in: store)
+            case .tailscaleOff:
+                store.isRemoteAccessOn = false
             case .found:
                 store.setDiscoveredHostsForTesting([Self.foundMac])
             case .checking:
@@ -116,6 +128,9 @@
             if fixture == .asleep {
                 store.wakeEntitlementStatusProvider = { .granted }
                 store.wakeHasLocalNetworkOverride = { true }
+            }
+            if fixture == .asleepNoWake {
+                store.wakeEntitlementStatusProvider = { .missing }
             }
             _store = State(initialValue: store)
         }
@@ -148,7 +163,27 @@
                 }
                 store.firstScreen.sessionEnds[Self.studioKey] = Self.fixtureNow
                 switch fixture {
-                case .asleep: store.showSessionEnd(.macSlept, of: studioHost)
+                case .asleep, .asleepNoWake: store.showSessionEnd(.macSlept, of: studioHost)
+                case .trying:
+                    store.firstScreen.facts[Self.studioKey] = MacFact(
+                        condition: .asleep, atUnixSeconds: Self.fixtureNow
+                    )
+                    store.pendingConnectAttempt = PendingConnectAttempt(
+                        token: UUID(),
+                        hostPublicKeyHex: Self.studioKey,
+                        hostName: studioHost.hostName,
+                        macSeenAtUnixSeconds: nil,
+                        way: .wifi,
+                        hasPlan: true,
+                        staysInList: true
+                    )
+                case .pairAgain: store.showSessionEnd(.accessRemoved, of: studioHost)
+                case .tailscaleOff:
+                    store.firstScreen.facts[Self.studioKey] = nil
+                    store.firstScreen.missedChecks[Self.studioKey] = .next(
+                        after: nil, reason: .noAnswer, at: Self.fixtureNow
+                    )
+                    store.showSessionEnd(.networkFailed, of: studioHost)
                 case .noNetwork:
                     store.firstScreen.facts[Self.studioKey] = nil
                     store.failoverTargetHost = studioHost
@@ -225,7 +260,8 @@
 
         private static func makeStore(
             backend: InMemoryClientKeychainBackend,
-            hostStore: PairedHostStore
+            hostStore: PairedHostStore,
+            hasAnswer: Bool
         ) -> WorkspaceStore {
             let suiteName = "uk.co.comonad.vetro.fixture.lobby.\(UUID().uuidString)"
             let defaults = UserDefaults(suiteName: suiteName) ?? .standard
@@ -243,7 +279,12 @@
                 faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
                 enableBonjour: false,
                 clock: { now },
-                connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in throw .requestTimedOut },
+                connectionCheckProber: { host, _, _, _ throws(NetworkAdapterError) in
+                    guard hasAnswer, host == "192.168.1.24" else {
+                        throw .requestTimedOut
+                    }
+                    return 8
+                },
                 tailnetSettings: settings,
                 networkPathMonitor: nil
             )

@@ -100,7 +100,7 @@ struct TailnetExpiryFailoverTests {
         case .exhausted:
             #expect(failoverStartedInThatUpdate)
             #expect(store.failoverStatus == .exhausted)
-            #expect(store.endedSession?.end.nextStep(wake: .atTheMac) == ConnectionProblem.tailscaleOutOfReach)
+            #expect(store.endedSession?.end == SessionEnd(.unreachable(.timedOut)))
             #expect(store.endedSession?.macName == "Studio Mac")
         case .keptTailnetSession, .keptLANSession:
             #expect(!failoverStartedInThatUpdate)

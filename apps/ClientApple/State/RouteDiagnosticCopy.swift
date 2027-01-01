@@ -39,7 +39,7 @@ extension RouteUnreachableReason {
         case let .hostResolutionFailed(host):
             "No Mac answers at \(host). Make sure that the Mac is awake and on the same network."
         case .timedOut:
-            "The Mac did not answer in time. Make sure that it is awake."
+            "The Mac did not answer in time. Make sure that it is awake and that Vetro is open there."
         case .tailscaleLocalAPIUnavailable:
             """
             The Mac could not check this device with Tailscale. Open Remote Access in Vetro on the Mac, then \

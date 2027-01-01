@@ -6,7 +6,7 @@ final class FirstRunUITests: XCTestCase {
         "lobby-empty", "lobby-sent", "lobby-found", "lobby-network-off", "pair-mac-camera-off", "pair-mac-no-camera",
         "pair-mac-digits", "pair-mac-manual", "upgrade-after-pairing", "workspace-connecting-slow",
         "lobby-same-wifi", "lobby-away", "lobby-back", "away-access", "away-access-here", "tailnet-sign-in",
-        "tailnet-signed-in"
+        "tailnet-signed-in", "lobby-asleep-no-wake", "lobby-trying", "lobby-pair-again", "lobby-tailscale-off"
     ]
 
     override func setUp() async throws {

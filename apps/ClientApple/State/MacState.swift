@@ -133,6 +133,10 @@ enum MacState: Equatable, Sendable {
         }
     }
 
+    var isUnlikelyToAnswer: Bool {
+        if case .known(.asleep, _) = self { true } else { isOutOfTouch }
+    }
+
     static func needsCheck(fact: MacFact?, missed: MissedMacChecks?, now: Int64) -> Bool {
         guard fact?.isFresh(at: now) != true else {
             return false

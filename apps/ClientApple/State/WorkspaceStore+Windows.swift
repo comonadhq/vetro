@@ -28,6 +28,13 @@ extension WorkspaceStore {
         firstScreen.windows[host.publicKeyHex].flatMap { $0.isFresh(at: firstScreen.now) ? $0 : nil }
     }
 
+    func windowsInReach(of host: PairedHostRecord) -> [RecentWindow] {
+        guard !macState(of: host).isUnlikelyToAnswer, !firstScreen.refusals.contains(host.publicKeyHex) else {
+            return []
+        }
+        return recentWindows(of: host)?.shown ?? []
+    }
+
     func openMac(_ host: PairedHostRecord, at target: MacTarget = .desktop) {
         let token = UUID()
         firstScreen.wanted = target == .desktop ? nil : WantedPlace(connectToken: token, target: target)

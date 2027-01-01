@@ -712,6 +712,8 @@
     "apps/ClientAppleTests/LocalNetworkTests.swift",
     "apps/ClientAppleTests/MacAfterPlanTests.swift",
     "apps/ClientAppleUITests/FirstRunUITests.swift",
+    "apps/ClientAppleTests/EndCardTests.swift",
+    "apps/ClientAppleTests/AsleepTryTests.swift",
     "apps/ClientAppleTests/HeldMacTests.swift",
     "apps/ClientAppleUITests/HeldMacUITests.swift"
   ],
@@ -3540,7 +3542,13 @@
         "client-end-largest-text",
         "client-end-card-closes",
         "client-end-card-answer",
-        "client-end-newer-state"
+        "client-end-newer-state",
+        "client-end-one-step",
+        "client-end-scan-code",
+        "client-end-tailscale-step",
+        "problem-card-closes",
+        "client-end-no-button",
+        "client-end-silent-address"
       ]
     },
     {
@@ -3555,7 +3563,8 @@
         "client-end-asleep-tap",
         "client-end-quick-sleep",
         "confirmed-sleep-wins",
-        "confirmed-sleep-ends-text"
+        "confirmed-sleep-ends-text",
+        "client-end-asleep-no-wake"
       ]
     },
     {
@@ -3567,7 +3576,8 @@
         "client-end-network-returns",
         "client-end-card-stops",
         "client-end-background-tries",
-        "client-end-card-tries"
+        "client-end-card-tries",
+        "client-end-offline-tap"
       ]
     },
     {
@@ -4548,7 +4558,8 @@
         "mac-answer",
         "battery-one-sample",
         "battery-age",
-        "mac-order"
+        "mac-order",
+        "mac-windows-hide"
       ]
     },
     {
@@ -4558,7 +4569,11 @@
         "mac-check-pull",
         "mac-check-route",
         "mac-check-reconnect",
-        "mac-check-old"
+        "mac-check-old",
+        "asleep-try-in-list",
+        "asleep-try-row",
+        "asleep-try-from-session",
+        "asleep-try-other-mac"
       ]
     },
     {
@@ -5850,7 +5865,9 @@
         "ipad-card-place",
         "ipad-card-kept",
         "ipad-card-mark",
-        "ipad-card-connect"
+        "ipad-card-connect",
+        "card-in-its-mac",
+        "ipad-card-sign-in"
       ]
     },
     {

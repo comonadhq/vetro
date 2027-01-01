@@ -59784,65 +59784,6 @@
         }
       }
     },
-    "The Mac did not answer in time. Make sure that it is awake." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Mac hat nicht rechtzeitig geantwortet. Achte darauf, dass er wach ist."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The Mac did not answer in time. Make sure that it is awake."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El Mac no respondió a tiempo. Asegúrate de que está activo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le Mac n’a pas répondu à temps. Assurez-vous qu’il est réveillé."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il Mac non ha risposto in tempo. Assicurati che sia attivo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Macが時間内に応答しませんでした。Macが起動していることを確認してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac이 제시간에 응답하지 않았습니다. Mac이 깨어 있는지 확인하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Mac não respondeu a tempo. Verifique se ele está acordado."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac 未及时应答。请确认它处于唤醒状态。"
-          }
-        }
-      }
-    },
     "The Mac did not answer in time. Send the file again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -79073,65 +79014,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已取消唤醒 %@。"
-          }
-        }
-      }
-    },
-    "Wake it at the Mac." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wecke ihn direkt am Mac auf."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wake it at the Mac."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Despiértalo en el propio Mac."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Réveillez-le directement sur le Mac."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Risveglialo direttamente dal Mac."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac本体でスリープを解除してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac에서 직접 깨우세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Acorde-o diretamente no Mac."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请直接在 Mac 上唤醒。"
           }
         }
       }
@@ -110223,6 +110105,242 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac 会在“Type It Instead”下方显示两个密钥。“One-Time Key”只能使用一次。"
+          }
+        }
+      }
+    },
+    "Press a key on the Mac to wake it. To keep it awake, turn on Stay Awake for Your Phone in Vetro there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke eine Taste am Mac, um ihn aufzuwecken. Damit er wach bleibt, schalte dort in Vetro „Stay Awake for Your Phone“ ein."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press a key on the Mac to wake it. To keep it awake, turn on Stay Awake for Your Phone in Vetro there."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa una tecla en el Mac para despertarlo. Para que no entre en reposo, activa «Stay Awake for Your Phone» en Vetro en el Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur une touche du Mac pour le réveiller. Pour qu’il reste éveillé, activez « Stay Awake for Your Phone » dans Vetro sur le Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premi un tasto sul Mac per risvegliarlo. Perché non vada in stop, attiva “Stay Awake for Your Phone” in Vetro sul Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macのキーを押してスリープを解除してください。スリープさせないようにするには、MacのVetroで「Stay Awake for Your Phone」をオンにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac에서 아무 키나 눌러 깨우세요. 계속 깨어 있게 하려면 Mac의 Vetro에서 ‘Stay Awake for Your Phone’을 켜세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pressione uma tecla no Mac para acordá-lo. Para mantê-lo acordado, ative “Stay Awake for Your Phone” no Vetro no Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请按 Mac 上的任意键将其唤醒。若要让它保持唤醒，请在 Mac 上的 Vetro 中打开“Stay Awake for Your Phone”。"
+          }
+        }
+      }
+    },
+    "Cloudflare needs a sign-in. Sign in to open this Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloudflare braucht eine Anmeldung. Melde dich an, um diesen Mac zu öffnen."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloudflare needs a sign-in. Sign in to open this Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloudflare necesita que inicies sesión. Inicia sesión para abrir este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloudflare demande une connexion. Connectez-vous pour ouvrir ce Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloudflare richiede l’accesso. Accedi per aprire questo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloudflareへのサインインが必要です。サインインしてこのMacを開いてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloudflare 로그인이 필요합니다. 로그인하여 이 Mac을 여세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Cloudflare exige login. Faça login para abrir este Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要登录 Cloudflare。请登录以打开这台 Mac。"
+          }
+        }
+      }
+    },
+    "Asleep · Tap to try" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruhezustand · Zum Versuchen tippen"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asleep · Tap to try"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En reposo · Toca para intentarlo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En veille · Touchez pour essayer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In stop · Tocca per provare"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スリープ中・タップして試す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠자기 중 · 탭하여 시도"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em repouso · Toque para tentar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "睡眠中 · 轻点以尝试"
+          }
+        }
+      }
+    },
+    "The Mac did not answer in time. Make sure that it is awake and that Vetro is open there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Mac hat nicht rechtzeitig geantwortet. Achte darauf, dass er wach ist und Vetro dort geöffnet ist."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac did not answer in time. Make sure that it is awake and that Vetro is open there."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Mac no respondió a tiempo. Asegúrate de que está activo y de que Vetro está abierto en él."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Mac n’a pas répondu à temps. Assurez-vous qu’il est réveillé et que Vetro y est ouvert."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il Mac non ha risposto in tempo. Assicurati che sia attivo e che Vetro sia aperto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macが時間内に応答しませんでした。Macが起動していて、Vetroが開いていることを確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac이 제시간에 응답하지 않았습니다. Mac이 깨어 있고 Vetro가 열려 있는지 확인하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Mac não respondeu a tempo. Verifique se ele está acordado e se o Vetro está aberto nele."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 未及时应答。请确认它处于唤醒状态且 Vetro 已打开。"
           }
         }
       }

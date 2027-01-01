@@ -85,6 +85,10 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `mac-status-home` | `#262` | One medium and one small status widget of a Mac with no battery. |
 | Client | `lobby-found` | `#241` | The first screen with a Mac that the Client finds on the network. |
 | Client | `lobby-asleep` | `#238` | The first screen after the Mac went to sleep, with Wake Mac. |
+| Client | `lobby-asleep-no-wake` | none | The same screen in a build that cannot wake a Mac, with the key to press and Connect Again. |
+| Client | `lobby-trying` | none | The list during a try of a sleeping Mac, with Connecting and Cancel in its card. |
+| Client | `lobby-pair-again` | none | The card of a Mac that does not know this device, with Scan the Code. |
+| Client | `lobby-tailscale-off` | none | The card of a silent Mac while Tailscale is off on this device, with Turn On. |
 | Client | `lobby-no-network` | `#238` | The first screen after all reconnect tries failed, with Connect Again. |
 | Client | `lobby-waiting` | `#238` | The first screen while this device has no network. |
 | Client | `lobby-reconnecting` | `#238` | The first screen while the phone connects again, after Show My Macs. |

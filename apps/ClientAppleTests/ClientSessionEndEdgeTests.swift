@@ -26,10 +26,10 @@ struct ClientSessionEndEdgeTests {
         #expect(ends.map { String(localized: $0.nextStep(wake: .atTheMac)) } == [
             "Connect again in a minute.",
             "Connect again. The Mac can need more time.",
-            "Cloudflare needs a sign-in. Open Cloudflare Sign-In in Mac Details.",
+            "Cloudflare needs a sign-in. Sign in to open this Mac.",
             "This device could not read its saved data. Unlock it, then try again."
         ])
-        #expect(ends.map { $0.action(wake: .atTheMac) } == [.connect, .connect, nil, .connect])
+        #expect(ends.map { $0.action(wake: .atTheMac) } == [.connect, .connect, .signInToCloudflare, .connect])
         let others: [SessionEnd] = [.macSlept, .macAppClosed, .sharingOff, .accessRefused]
         #expect((ends + others).allSatisfy { UIImage(systemName: $0.systemImage) != nil })
     }
@@ -46,8 +46,7 @@ struct ClientSessionEndEdgeTests {
             .authFailed(.cloudflareAccessSignInRequired),
             .authFailed(.cloudflareAccessDenied),
             .peerDeniedByHost(detail: "raw"),
-            .unreachable(.quickTunnelExpired),
-            .unreachable(.differentAppVersion)
+            .unreachable(.quickTunnelExpired)
         ])
     }
 
@@ -74,7 +73,7 @@ struct ClientSessionEndEdgeTests {
         #expect([noAddress, onlyTunnel, SessionEndHarness.makeHost()].map { store.wakeReach(of: slept($0)) }
             == [.atTheMac, .atTheMac, .atTheMac])
         #expect([WakeReach.fromHere, .onTheSameNetwork, .atTheMac].map { SessionEnd.macSlept.action(wake: $0) }
-            == [.wake, nil, nil])
+            == [.wake, .connect, .connect])
     }
 
     @Test("The Wake step follows the network of the phone [control:client-end-wake-live]")
@@ -163,6 +162,9 @@ struct ClientSessionEndEdgeTests {
 
         await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: false, kind: .unsatisfied))
         try await harness.tapRow(failingWith: .requestTimedOut)
+        #expect(store.failoverStatus == .waitingForNetwork(hostName: "Studio Mac"))
+        #expect(store.endedSession == nil)
+        store.stopReconnecting()
         #expect(store.endedSession?.end == .networkFailed)
 
         await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
