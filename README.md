@@ -16,7 +16,7 @@
   <br />
   <a href="https://vetro.comonad.co.uk">Website</a>
   ·
-  <a href="https://github.com/comonadhq/vetro/releases/tag/v1.0.0-rc.16">v1.0.0-rc.16</a>
+  <a href="https://vetro.comonad.co.uk/mac">Download for Mac</a>
   ·
   <a href="https://github.com/comonadhq/vetro/issues">Issues</a>
   ·
@@ -38,7 +38,7 @@
 
 Vetro is open-source remote control for a Mac you own. **Vetro for Mac** (`VetroHost`) is a menu bar app on macOS 27 for Macs with Apple silicon. **Vetro** (`VetroClient`) runs on iPhone and iPad (iOS 27 and iPadOS 27). Pairing handshakes use `Noise_IKpsk2_25519_ChaChaPoly_SHA256`. Later connections to a paired Host use `Noise_IK_25519_ChaChaPoly_SHA256` with the pinned static keys. Both run on Apple `CryptoKit`, including loopback and tunnels. Frame payloads are ChaChaPoly ciphertext.
 
-> **Status:** Pre-release. The current Host pre-release is [`v1.0.0-rc.16`](https://github.com/comonadhq/vetro/releases/tag/v1.0.0-rc.16). Install it from the Homebrew cask `vetro-host@beta` or the notarized DMG on that release. The iPhone and iPad Client is in this repository. A browser Client (`apps/ClientWeb`, Safari 26+ WebCodecs) is a later milestone and is not in this tree.
+> **Status:** Vetro for Mac 1.0 is released. Get it from [vetro.comonad.co.uk/mac](https://vetro.comonad.co.uk/mac), or with Homebrew. The iPhone and iPad app is in this repository and goes to the App Store next. A browser Client (`apps/ClientWeb`, Safari 26+ WebCodecs) is a later milestone and is not in this tree.
 
 The macOS app (**Vetro for Mac**) is free in every build. The App Store build of **Vetro** for iPhone and iPad has one plan with every function for all your Macs. The yearly plan has 3 free days for new subscribers and then costs $24.99 a year. The one-time purchase costs $49.99. Prices shown in US dollars; the App Store shows the price in your local currency. It includes any applicable taxes, except in the United States and Canada, where any tax is added to the price. The app checks the plan on device with StoreKit 2 and no third-party billing SDK. Billing-disabled builds are documented only in [docs/self-building.md](./docs/self-building.md).
 
@@ -51,7 +51,7 @@ The macOS app (**Vetro for Mac**) is free in every build. The App Store build of
 - **iPhone and iPad Client (Vetro)**: Predicted Cursor, trackpad, Mac keyboard, physical keyboard and pointer, pinch zoom, Face ID lock, Device Groups, Connection Check, and Input Check. Fold-aware layouts run on iOS 27.1 and later.
 - **Widgets, Control Center, and Siri**: Home Screen widgets, Control Center controls, and Siri Shortcuts launch a Session. They also lock or sleep a reachable Mac over a short Noise connection that opens no Session.
 - **Wake Mac (off in each build)**: The code can wake a sleeping Mac with a magic packet on the local network. It waits for a permission of Apple, so no build shows it. [docs/roadmap.md](./docs/roadmap.md) has the state.
-- **Signed Host updates**: Sparkle 2 (`2.10.1`) reads the `beta` channel of an HTTPS appcast. It installs only an archive with a correct Ed25519 signature. The tag workflow [`.github/workflows/release-host-dmg.yml`](./.github/workflows/release-host-dmg.yml) (`Release VetroHost`) signs and notarizes the DMG, publishes the GitHub Release, requests SLSA provenance with `actions/attest`, and updates the Homebrew cask.
+- **Signed Host updates**: Sparkle 2 (`2.10.1`) reads an HTTPS appcast. Settings has the choice between the stable and the beta channel. It installs only an archive with a correct Ed25519 signature. The tag workflow [`.github/workflows/release-host-dmg.yml`](./.github/workflows/release-host-dmg.yml) (`Release VetroHost`) signs and notarizes the DMG, publishes the GitHub Release, requests SLSA provenance with `actions/attest`, and updates the Homebrew cask.
 
 ## How It Works
 
@@ -83,21 +83,21 @@ Vetro treats local Wi-Fi, routers, and tunnel providers as untrusted. Details an
 
 ## Install
 
-The Host requires macOS 27 or later on Apple silicon. The published cask today is the beta cask `vetro-host@beta`. `Casks/vetro-host.rb` is written when a stable `v*` tag is released. It is not in [`comonadhq/homebrew-tap`](https://github.com/comonadhq/homebrew-tap) yet.
+The Host requires macOS 27 or later on Apple silicon.
 
-A local Xcode build uses `MARKETING_VERSION` `0.2.0` from `Config/Base.xcconfig`. The release script replaces that with the git tag, which is why the published Host is `1.0.0-rc.16`.
+A local Xcode build uses `MARKETING_VERSION` `0.2.0` from `Config/Base.xcconfig`. The release script replaces that with the version of the git tag.
 
 ### Homebrew
 
 ```sh
-brew install --cask "comonadhq/tap/vetro-host@beta"
+brew install --cask comonadhq/tap/vetro-host
 ```
 
-That installs `Vetro for Mac.app` from [`Casks/vetro-host@beta.rb`](https://github.com/comonadhq/homebrew-tap/blob/main/Casks/vetro-host@beta.rb) (version `1.0.0-rc.16`, macOS 27 or later). The cask sets `auto_updates true` because Sparkle updates the app.
+That installs `Vetro for Mac.app` from [`comonadhq/homebrew-tap`](https://github.com/comonadhq/homebrew-tap). The cask sets `auto_updates true` because Sparkle updates the app. To change from the beta cask, quit Vetro for Mac and run `brew uninstall --cask vetro-host@beta` first.
 
 ### DMG
 
-Download [VetroHost-1.0.0-rc.16.dmg](https://github.com/comonadhq/vetro/releases/download/v1.0.0-rc.16/VetroHost-1.0.0-rc.16.dmg) from the [v1.0.0-rc.16 release](https://github.com/comonadhq/vetro/releases/tag/v1.0.0-rc.16). The image contains `Vetro for Mac.app` and a link to `/Applications`.
+Download the newest disk image from [vetro.comonad.co.uk/mac](https://vetro.comonad.co.uk/mac), or an earlier one from the [releases](https://github.com/comonadhq/vetro/releases). The image contains `Vetro for Mac.app` and a link to `/Applications`.
 
 Vetro for Mac (`Vetro for Mac.app`) has no Dock icon. After the first launch, grant Screen Recording, Accessibility, and Local Network in System Settings, and optional App Management if you remove apps remotely. Full Disk Access is also optional, for all groups of Free Up Space. New signed builds check [the Sparkle appcast](https://vetro.comonad.co.uk/appcast.xml) with `minimumSystemVersion` `27.0`. Builds through `v1.0.0-rc.1` (including `0.2.0-beta.2` and `1.0.0-beta.5`) still check the frozen GitHub release feed. Install the first build that uses `https://vetro.comonad.co.uk/appcast.xml` once through Homebrew or the DMG to resume Sparkle updates.
 
@@ -159,7 +159,7 @@ swiftformat --lint .
 | Commands and engineering rules | [AGENTS.md](./AGENTS.md). [CLAUDE.md](./CLAUDE.md) references it. |
 | Domain terms | [CONTEXT.md](./CONTEXT.md) |
 | Architecture | [docs/architecture.md](./docs/architecture.md) |
-| Decision records | [docs/adr/README.md](./docs/adr/README.md) (ADR 0001 to 0017) |
+| Decision records | [docs/adr/README.md](./docs/adr/README.md) (ADR 0001 to 0037) |
 | Programme plan | [docs/plans/vetro-v1/index.md](./docs/plans/vetro-v1/index.md) |
 | Functions that come after version 1.0 | [docs/roadmap.md](./docs/roadmap.md) |
 | Self-build | [docs/self-building.md](./docs/self-building.md) |
