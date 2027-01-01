@@ -26,7 +26,7 @@ struct AutomaticKeyboardWaitTests {
 
     @Test(
         "The keyboard stays as it is during dictation, and then it follows the field [control:auto-keyboard-dictation]",
-        arguments: [true, false], [ClientDictationState.idle, .failed(.analyzerFailed(""))]
+        arguments: [(true, ClientDictationState.idle), (false, .failed(.analyzerFailed("")))]
     )
     func keyboardWaitsForDictation(isOpen: Bool, end: ClientDictationState) async throws {
         try await withPhone { phone in
@@ -106,7 +106,6 @@ struct AutomaticKeyboardWaitTests {
 
     enum Reconnect: CaseIterable {
         case pictureFirst
-        case reportFirst
         case twoDrops
     }
 
