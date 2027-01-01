@@ -175,8 +175,11 @@ extension DesktopAskTests {
         await lent.stop()
     }
 
-    @Test("After a stop, the next sentence follows the open step and does not replace it [control:phone-next-step]")
-    func nextSentenceFollowsTheOpenStep() async throws {
+    @Test(
+        "After a stop, the next sentence follows the open step and does not replace it [control:phone-next-step]",
+        arguments: ["Click Next Page", "Next Page", "um, Next Page."]
+    )
+    func nextSentenceFollowsTheOpenStep(next: String) async throws {
         let mac = try makeFreeMac()
         windows.show([.window("Letter", [
             .button("Preview").placed(x: 100, y: 100), .button("Next Page").placed(x: 200, y: 100)
@@ -184,13 +187,14 @@ extension DesktopAskTests {
         let lent = try await lend(mac)
         try lent.phone.say("Click Preview")
         try await waitUntil { lent.phone.newest?.sentence == 2 }
-        try lent.phone.say("Click Next Page", sentence: 2)
+        try lent.phone.say(next, sentence: 2)
         try lent.phone.say("Click Preview", isFinal: true)
-        try lent.phone.say("Click Next Page", sentence: 2, isFinal: true)
+        try lent.phone.say(next, sentence: 2, isFinal: true)
         lent.phone.send(.closed(.stopped))
         await lent.lending.value
         try await waitUntil { lent.desktop.remaining.count == 1 && !lent.desktop.talk.isOn }
         #expect(lent.desktop.awaitsApproval && lent.desktop.words == "Click Preview", "\(lent.desktop.words)")
+        #expect(lent.desktop.remaining.first?.value.hasSuffix("Next Page") == true)
         #expect(windows.pressed.isEmpty)
         await lent.stop()
     }

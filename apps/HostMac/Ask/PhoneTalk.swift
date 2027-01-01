@@ -97,8 +97,8 @@ extension DesktopAsk {
                 guard await (try? Task.sleep(for: .milliseconds(40))) != nil else { return }
             }
             guard talk.halts == halts, !holdsEar else { return }
-            let isNextStep = awaitsApproval && FollowUp.startsWithVerb(words)
-            await take(utterance: isNextStep ? "and then " + words : words, on: mac, byPhone: true)
+            let next = Self.withoutFillers(words)
+            await take(utterance: isNextStep(next, on: mac) ? "and then, " + next : next, on: mac, byPhone: true)
         }
     }
 

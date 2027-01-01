@@ -424,6 +424,12 @@ extension DesktopAsk {
         return true
     }
 
+    func isNextStep(_ spoken: String, on mac: HostSessionController) -> Bool {
+        guard awaitsApproval, FollowUp.correction(in: spoken) == nil, !AskFinder.isHalting(spoken),
+              DesktopVoiceCommands(mac.ask.services.preferences.locale).action(spoken) == nil else { return false }
+        return acceptsNewRequest(spoken, on: mac)
+    }
+
     private func acceptsNewRequest(_ phrase: String, on mac: HostSessionController) -> Bool {
         FollowUp.correction(in: phrase) != nil || FollowUp.startsWithVerb(phrase) || isCommand(phrase, on: mac)
             || isReadingRequest(phrase) || GuideRequest.parse(phrase) != nil
