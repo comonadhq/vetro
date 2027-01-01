@@ -169,6 +169,28 @@ struct WorkspaceBannerLayoutTests {
         #expect(withButtons == height(buttons: []) + (isBelow ? 44 : 0))
     }
 
+    @Test(
+        "A long dictation keeps its message small and at its place [control:banner-dictation-limit]",
+        .enabled(if: FullRun.isOn),
+        arguments: [DynamicTypeSize.large, .accessibility5]
+    )
+    func longDictationStaysSmall(textSize: DynamicTypeSize) async throws {
+        func frames(sentences count: Int) async throws -> WorkspaceMeasuredFrames {
+            try await measure(
+                view: .split,
+                observation: .unavailable,
+                size: CGSize(width: 402, height: 874),
+                dictation: String(repeating: "Testing dictation with many words. ", count: count),
+                textSize: textSize
+            )
+        }
+        let long = try await frames(sentences: 12)
+        let short = try await frames(sentences: 4)
+        #expect(long.videoFrame.union(long.trackpadFrame).insetBy(dx: -1, dy: -1).contains(long.statusBannerFrame))
+        #expect(textSize.isAccessibilitySize || !long.videoFrame.intersects(long.statusBannerFrame))
+        #expect(abs(long.statusBannerFrame.height - short.statusBannerFrame.height) < 1)
+    }
+
     private func measure(
         view: ScreenView,
         observation: FoldObservation,
