@@ -215,9 +215,9 @@ struct DesktopVoiceFaultTests {
         mac.turnAsk(true)
         let shortcut = DesktopShortcut(
             defaults: nil,
-            register: { _, _ in isFree },
-            registerTyping: { _, _ in true },
-            registerApproval: { _, _ in true }
+            register: { _, _, _ in isFree },
+            registerTyping: { _, _, _ in true },
+            registerApproval: { _, _, _ in true }
         )
         #expect(shortcut.needsChoice)
         #expect(shortcut.offer.hasPrefix("Press ⌃⇧Space in any app to talk") && shortcut.otherKey == .space)

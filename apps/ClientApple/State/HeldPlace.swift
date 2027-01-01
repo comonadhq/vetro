@@ -95,6 +95,13 @@ extension WorkspaceStore {
         heldPlace?.frost = nil
     }
 
+    var returnsToAVisit: Bool {
+        guard let visit = productivity.droppedVisit else {
+            return false
+        }
+        return visit.publicKeyHex == failoverTargetHost?.publicKeyHex
+    }
+
     func returnToDroppedVisit() -> Bool {
         let visit = productivity.droppedVisit
         productivity.droppedVisit = nil

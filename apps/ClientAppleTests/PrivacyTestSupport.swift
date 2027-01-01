@@ -75,18 +75,22 @@ func privacyStore(
     with lock: FaceIDLockController,
     sink: (any VideoSampleDisplaySink)? = nil,
     billing: CountingStoreKitClient = CountingStoreKitClient(),
-    defaults: UserDefaults? = nil
+    defaults: UserDefaults? = nil,
+    people: MacUnlockBiometricAuthenticator? = nil
 ) async throws -> WorkspaceStore {
     let keychain = InMemoryClientKeychainBackend()
     let hostStore = PairedHostStore(backend: keychain)
     let identities = ClientIdentityStore(backend: keychain)
     _ = try identities.loadOrCreateStaticKey()
+    let hostKey = NoisePrivateKey().publicKey.hexString
+    _ = people?.enrollBiometricToken(forHostPublicKeyHex: hostKey)
     try await hostStore.saveHost(PairedHostRecord(
         hostName: "Studio Mac",
-        publicKeyHex: NoisePrivateKey().publicKey.hexString,
+        publicKeyHex: hostKey,
         endpoints: ["lan://192.168.1.97:47800"],
         pairedAtUnixSeconds: 1_800_000_000,
-        lastConnectedAtUnixSeconds: nil
+        lastConnectedAtUnixSeconds: nil,
+        biometricBinding: people.map { .currentSetToken(stateHash: $0.biometricState()) }
     ))
     let store = try WorkspaceStore(
         hostStore: hostStore,
@@ -95,6 +99,7 @@ func privacyStore(
         entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged, billingClient: billing),
         videoRenderer: sink.map { HardwareVideoRenderer(sink: $0) } ?? HardwareVideoRenderer(),
         faceIDLockController: lock,
+        macUnlockAuthenticator: people ?? MacUnlockBiometricAuthenticator(),
         enableBonjour: false,
         tailnetSettings: makeIsolatedTailnetSettings(),
         networkPathMonitor: nil,

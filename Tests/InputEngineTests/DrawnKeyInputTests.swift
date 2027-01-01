@@ -133,6 +133,16 @@
             #expect(snapshot.keyLayout == .currentSystem())
         }
 
+        @Test("A follower of the snapshot gets the layout at once and after each change [control:layout-follower]")
+        func followerGetsEachLayout() {
+            let snapshot = ASCIICapableLayoutSnapshot(observeSystemChanges: false)
+            var seen: [MacKeyLayout] = []
+            snapshot.follow { seen.append($0) }
+            #expect(seen == [.currentSystem()])
+            snapshot.refresh()
+            #expect(seen == [.currentSystem(), .currentSystem()])
+        }
+
         private func engine(of mac: LayoutMac) -> InputEngine {
             InputEngine(injector: mac, permissionChecker: mac, sessionSecurityChecker: mac)
         }

@@ -251,7 +251,7 @@ private final class FakeKey {
     var changes: [DesktopShortcut.Key] = []
     var pressed: (@MainActor () -> Void)?
 
-    func install(_ key: DesktopShortcut.Key, action: @escaping @MainActor () -> Void) -> Bool {
+    func install(_ key: DesktopShortcut.Key, at _: UInt16, action: @escaping @MainActor () -> Void) -> Bool {
         changes.append(key)
         pressed = key == .letter ? action : nil
         return key != .space

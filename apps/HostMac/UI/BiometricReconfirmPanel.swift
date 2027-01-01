@@ -29,7 +29,9 @@ final class BiometricReconfirmPanelController {
         let content = NSHostingView(rootView: BiometricReconfirmPromptView(
             prompt: prompt,
             openedAt: .now,
-            onAllow: { [weak controller] in controller?.approveBiometricReconfirm(requestID: prompt.requestID) },
+            onAllow: { [weak controller] hand in
+                controller?.approveBiometricReconfirm(requestID: prompt.requestID, by: hand) ?? true
+            },
             onDeny: { [weak controller] in controller?.denyBiometricReconfirm(requestID: prompt.requestID) }
         ))
         let shown = panel ?? makePanel()
@@ -74,8 +76,9 @@ struct BiometricReconfirmPromptView: View {
 
     let prompt: BiometricReconfirmPrompt
     let openedAt: Date
-    let onAllow: () -> Void
+    let onAllow: (DesktopHand) -> Bool
     let onDeny: () -> Void
+    @State private var isRefused = false
 
     private var timeLeft: Text {
         Text(timerInterval: openedAt ... openedAt + Self.lifetime)
@@ -112,7 +115,7 @@ struct BiometricReconfirmPromptView: View {
                 Image(systemName: "hand.raised.fill")
                     .font(.caption)
                     .foregroundStyle(Self.palette.textCaution.color)
-                Text("Remote control waits for your answer. \(timeLeft)")
+                Text("\(isRefused ? DesktopHand.refusal : "Remote control waits for your answer.") \(timeLeft)")
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(Self.palette.textSecondary.color)
@@ -125,7 +128,7 @@ struct BiometricReconfirmPromptView: View {
                 Spacer()
                 Button("Not Now", action: onDeny)
                     .buttonStyle(.kit())
-                Button("Allow", action: onAllow)
+                Button("Allow") { isRefused = !onAllow(DesktopHand()) }
                     .buttonStyle(.kit(.consent))
             }
         }

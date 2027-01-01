@@ -32,9 +32,10 @@ struct ClientApprovals {
 
 extension WorkspaceStore {
     var pairingBiometrics: PairingBiometrics {
-        guard let record = activeConnectedHostRecord else {
-            return .neverSaved
-        }
+        activeConnectedHostRecord.map { pairingBiometrics(of: $0) } ?? .neverSaved
+    }
+
+    func pairingBiometrics(of record: PairedHostRecord) -> PairingBiometrics {
         switch record.biometricBinding {
         case let .currentSetToken(savedHash):
             guard let current = macUnlockAuthenticator.biometricState() else {

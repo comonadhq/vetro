@@ -339,13 +339,13 @@ final class DesktopTalk {
 
 extension DesktopTalk {
     enum WatchLearnOrigin: Equatable {
-        case typed
+        case typed(trusted: Bool)
         case phone
         case voice(verified: Bool, trusted: Bool)
 
         func permits(voiceprintEnabled: Bool) -> Bool {
             switch self {
-            case .typed: true
+            case let .typed(trusted): trusted
             case .phone: false
             case let .voice(verified, trusted): trusted && (!voiceprintEnabled || verified)
             }
@@ -405,13 +405,8 @@ extension DesktopTalk {
         textEditMonitor = NSEvent.addGlobalMonitorForEvents(
             matching: [.keyDown, .leftMouseDown, .rightMouseDown]
         ) { event in
-            if event.type == .keyDown {
-                let mods = event.modifierFlags.intersection([.control, .option, .command, .shift])
-                let isVetroKey = event.keyCode == 53
-                    || (mods == [.control, .option] && event.keyCode == 6)
-                    || (mods == [.control, .shift] && [9, 36, 49].contains(event.keyCode))
-                if isVetroKey { return }
-            }
+            if event.type == .keyDown,
+               event.keyCode == 53 || DesktopShortcut.isAskKey(event.keyCode, with: event.modifierFlags) { return }
             counter.bump()
         }
     }
@@ -437,6 +432,8 @@ struct DesktopHand {
     enum Source: Equatable {
         case hardware, assistive, program
     }
+
+    static let refusal = "Vetro refused a click that a program sent."
 
     let source: Source
 
