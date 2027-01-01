@@ -65,14 +65,20 @@ struct BiometryRefusalTests {
     func refusedLowerChoiceOffersTheConfirmation() async throws {
         let store = try await Self.phoneWithANewFace()
         let refusal = try #require(store.biometryRefusal)
-        func page() async throws -> String {
-            try await recognizeRenderedLines(
-                in: PrivacySettingsView(store: store), size: CGSize(width: 390, height: 1400), style: .light
+        func page(isRefused: Bool) async throws -> String {
+            let start = ContinuousClock.now
+            return try await recognizeRenderedLines(
+                in: PrivacySettingsView(store: store),
+                size: CGSize(width: 390, height: 1400),
+                style: .light,
+                waitUntil: {
+                    if isRefused { store.faceIDLockController.refuse(refusal) }
+                    return start.duration(to: .now) > .milliseconds(200)
+                }
             ).map(\.text).joined(separator: " ")
         }
-        #expect(try await !page().contains("Confirm on Mac"))
-        store.faceIDLockController.refuse(refusal)
-        #expect(try await page().contains("Confirm on Mac"))
+        #expect(try await !page(isRefused: false).contains("Confirm on Mac"))
+        #expect(try await page(isRefused: true).contains("Confirm on Mac"))
         await store.disconnect(reason: "test complete")
     }
 
