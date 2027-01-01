@@ -1,3 +1,4 @@
+import CapturePipeline
 import CoreProtocol
 import Foundation
 import Testing
@@ -22,8 +23,51 @@ struct HostBeforeFirstPictureTests {
         await harness.captureSource.releaseHeldStart()
         #expect(try await harness.awaitMessage(inputFlag))
         #expect(harness.controller.currentInputBlock == nil)
+        #expect(try await paste("with no picture yet", on: harness) == .viewOnly)
+        #expect(pasteboard.text == "on the Mac")
+
+        try await sendPicture(on: harness)
         #expect(try await paste("after the picture", on: harness) == .applied)
         #expect(pasteboard.text == "after the picture")
+    }
+
+    @Test(
+        "A first picture that fails takes no paste, and a display that works does [control:host-first-picture-failed]",
+        arguments: [CaptureError.noDisplaysAvailable, .streamFailed("no picture")]
+    )
+    func failedPictureTakesNoPaste(error: CaptureError) async throws {
+        let pasteboard = FakeHostPasteboard(initialText: "on the Mac")
+        let harness = try await start(pasteboard: pasteboard, failure: error)
+        defer { Task { await harness.stop() } }
+        _ = try await sayHello(on: harness)
+        await harness.captureSource.releaseHeldStart()
+        #expect(try await harness.awaitNextSurfaceOutcome().surfaceRevision == 0)
+        #expect(try await paste("with no picture", on: harness) == .viewOnly)
+        #expect(pasteboard.text == "on the Mac")
+
+        let chosen = try await harness.requestSurface { .selectDisplay(requestID: $0, displayID: 1) }
+        #expect(chosen.surfaceRevision > 0)
+        try await sendPicture(on: harness)
+        #expect(try await paste("after the choice", on: harness) == .applied)
+
+        await harness.captureSource.setDisplays([])
+        let lost = try await harness.requestSurface { .selectDisplay(requestID: $0, displayID: 1) }
+        #expect(lost.surfaceRevision == 0)
+        #expect(try await paste("after a lost picture", on: harness) == .applied)
+        #expect(pasteboard.text == "after a lost picture")
+    }
+
+    @Test("The Mac takes no file before the phone has a picture [control:host-first-picture-file]")
+    func fileWaitsForThePicture() async throws {
+        let phone = try await FilePhone(showsPicture: false)
+        let file = try SparseFile(name: "notes.txt", bytes: 20)
+        defer { file.remove() }
+        #expect(await phone.send(file.url) == .failed(fileName: "notes.txt", failure: .viewOnly))
+        #expect(phone.parts.isEmpty)
+
+        try await showFirstPicture(on: phone.controller)
+        #expect(await phone.send(file.url) == .saved(fileName: "notes.txt"))
+        await phone.end()
     }
 
     @Test("A Vetro Display starts before the first picture [control:host-first-picture-vetro-display]")
@@ -67,7 +111,8 @@ struct HostBeforeFirstPictureTests {
 
     private func start(
         isLocked: Bool = false,
-        pasteboard: FakeHostPasteboard = FakeHostPasteboard()
+        pasteboard: FakeHostPasteboard = FakeHostPasteboard(),
+        failure: CaptureError? = nil
     ) async throws -> BiometricUnlockTestHarness {
         let harness = try await BiometricUnlockTestHarness.start(
             initialScreenLocked: isLocked,
@@ -76,8 +121,13 @@ struct HostBeforeFirstPictureTests {
             productivityServices: HostProductivityServices(pasteboard: pasteboard)
         )
         harness.controller.firstPictureTime = .milliseconds(100)
-        await harness.captureSource.holdNextStart()
+        await harness.captureSource.holdNextStart(throwing: failure)
         return harness
+    }
+
+    private func sendPicture(on harness: BiometricUnlockTestHarness) async throws {
+        try await harness.captureSource.emitDisplayFrame(timestampUs: 1000)
+        try await waitUntilMain { harness.controller.phoneHadPicture }
     }
 
     private func sayHello(on harness: BiometricUnlockTestHarness) async throws -> WelcomePayload {

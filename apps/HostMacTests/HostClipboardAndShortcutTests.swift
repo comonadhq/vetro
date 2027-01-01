@@ -329,6 +329,7 @@ private extension HostClipboardAndShortcutTests {
             }
             return nil
         }
+        try await showFirstPicture(on: controller)
         return HostB05S3Fixture(
             pasteboard: pasteboard,
             clipboardClock: clipboardClock,

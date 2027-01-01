@@ -436,6 +436,14 @@ func waitUntilMain(
     Issue.record("Timed out waiting for HostSessionController state")
 }
 
+@MainActor
+func showFirstPicture(on controller: HostSessionController) async throws {
+    try await waitUntilMain {
+        controller.activeSessionWelcomeSent
+            && controller.surfaceState.activeWelcomeGate?.shouldForwardPacket(isKeyframe: true) == true
+    }
+}
+
 func receiveControlMessages(_ count: Int, on client: ClientQuicTransport) async throws -> [ControlMessage] {
     var messages: [ControlMessage] = []
     for _ in 0 ..< count {

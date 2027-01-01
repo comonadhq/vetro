@@ -32,6 +32,10 @@ final class WelcomeFrameGate: Sendable {
 
     private let state = Mutex<GateState>(GateState())
 
+    var hasSentPicture: Bool {
+        state.withLock { !$0.waitingForKeyframe }
+    }
+
     func shouldForwardPacket(isKeyframe: Bool) -> Bool {
         state.withLock { current in
             guard !current.isClosed else {

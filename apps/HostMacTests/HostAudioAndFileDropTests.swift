@@ -279,6 +279,7 @@ private extension HostAudioAndFileDropTests {
             }
             return nil
         }
+        try await showFirstPicture(on: controller)
         return HostProductivityFixture(
             hostKey: hostKey,
             clientKey: clientKey,

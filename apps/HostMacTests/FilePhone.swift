@@ -26,7 +26,8 @@ final class FilePhone {
     init(
         features: ProtocolFeatureSet = .v1Baseline,
         availableBytes: UInt64? = nil,
-        isMacLocked: Bool = false
+        isMacLocked: Bool = false,
+        showsPicture: Bool = true
     ) async throws {
         powerPort = UnlockTestPowerPort(initialLocked: isMacLocked)
         folder = FileManager.default.temporaryDirectory.appending(path: "vetro-phone-\(UUID().uuidString)")
@@ -63,8 +64,11 @@ final class FilePhone {
         try await client.sendFrame(WireFrame(channel: .control, payload: hello.encode()))
         while true {
             if case .welcome = try await Self.nextMessage(on: client) {
-                return
+                break
             }
+        }
+        if showsPicture {
+            try await showFirstPicture(on: controller)
         }
     }
 

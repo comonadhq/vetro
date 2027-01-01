@@ -38,6 +38,10 @@ extension HostSessionController {
         waitsForFirstPicture && !power.powerControlPort.isScreenLockedForInput()
     }
 
+    var phoneHadPicture: Bool {
+        surfaceState.activeWelcomeGate?.hasSentPicture == true
+    }
+
     func startFirstPicture(
         sessionID: UUID,
         codec: VideoCodec,
