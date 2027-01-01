@@ -86,7 +86,6 @@
     private struct WorkspaceFixtureFlags {
         let isViewOnly: Bool
         let showsFullPicture: Bool
-        let showShortcutBar: Bool
         let showsUnlabeledButtonControl: Bool
         let plantsUnlabeledSheetButton: Bool
         let showsKeptCommands: Bool
@@ -98,7 +97,6 @@
         init(arguments: [String]) {
             isViewOnly = arguments.contains("--vetro-ui-test-view-only")
             showsFullPicture = arguments.contains("--vetro-ui-test-full-picture")
-            showShortcutBar = arguments.contains("--vetro-ui-test-shortcut-bar")
             showsUnlabeledButtonControl = arguments.contains("--vetro-ui-test-unlabeled-button")
             plantsUnlabeledSheetButton = arguments.contains("--vetro-ui-test-unlabeled-sheet-button")
             showsKeptCommands = arguments.contains("--vetro-ui-test-kept-command")
@@ -300,7 +298,6 @@
                 hostInputEnabled: !flags.isViewOnly && fixture != .macPanelViewOnly
             )
             store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
-            if flags.showShortcutBar { store.setShortcutBarVisible(true) }
             if fixture == .phoneKeyboard || fixture == .phoneKeyboardFull {
                 store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
             }

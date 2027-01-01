@@ -12,6 +12,10 @@
         case workspaceFullPointer = "workspace-full-pointer"
         case workspaceFullDisplay = "workspace-full-display"
         case workspaceFullKeyboard = "workspace-full-keyboard"
+        case workspaceFullDisplayKeyboard = "workspace-full-display-keyboard"
+        case workspaceZoomed = "workspace-zoomed"
+        case workspaceZoomedTrackpad = "workspace-zoomed-trackpad"
+        case workspaceTrackpadWord = "workspace-trackpad-word"
         case workspaceFan = "workspace-fan"
         case workspaceMacPanel = "workspace-mac-panel"
         case workspaceMacPanelViewOnly = "workspace-mac-panel-view-only"
@@ -262,6 +266,10 @@
             case .workspaceFullPointer: WorkspaceFixture.fullPointer
             case .workspaceFullDisplay: WorkspaceFixture.fullDisplay
             case .workspaceFullKeyboard: WorkspaceFixture.fullKeyboard
+            case .workspaceFullDisplayKeyboard: PictureFixture.fullDisplayKeyboard
+            case .workspaceZoomed: PictureFixture.zoomed
+            case .workspaceZoomedTrackpad: PictureFixture.zoomedTrackpad
+            case .workspaceTrackpadWord: PictureFixture.trackpadWord
             case .workspaceFan: WorkspaceFixture.fan
             case .workspaceMacPanel: WorkspaceFixture.macPanel
             case .workspaceMacPanelViewOnly: WorkspaceFixture.macPanelViewOnly

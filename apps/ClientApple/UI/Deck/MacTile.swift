@@ -3,7 +3,7 @@ import SwiftUI
 enum MacTile: CaseIterable {
     case sendClipboard, sendPhotos, sendFile
     case lockMac, sleepMac
-    case zoom, trackingSpeed, gamepad, pencil, simulatorFingers
+    case trackingSpeed, gamepad, pencil, simulatorFingers
     case macResources, freeUpSpace, removeApp
     case macAppUpdate, macDetails, settings
 
@@ -24,7 +24,7 @@ enum MacTile: CaseIterable {
         switch self {
         case .sendClipboard, .sendPhotos, .sendFile: .send
         case .lockMac, .sleepMac: .power
-        case .zoom, .trackingSpeed, .gamepad, .pencil, .simulatorFingers: .controls
+        case .trackingSpeed, .gamepad, .pencil, .simulatorFingers: .controls
         case .macResources, .freeUpSpace, .removeApp, .macAppUpdate, .macDetails, .settings: .manage
         }
     }
@@ -36,7 +36,6 @@ enum MacTile: CaseIterable {
         case .sendFile: .sendFile
         case .lockMac: .lockMac
         case .sleepMac: .sleepMac
-        case .zoom: .zoom
         case .trackingSpeed: .trackingSpeed
         case .gamepad: .gamepad
         case .pencil: .pencil
@@ -57,7 +56,7 @@ extension WorkspaceStore {
             case .sendPhotos: fileTransferMenuMode == .send
             case .gamepad, .pencil, .simulatorFingers: macAction(of: tile) != nil
             case .macDetails: hasMacDetails
-            case .sendClipboard, .sendFile, .lockMac, .sleepMac, .zoom, .trackingSpeed, .macResources, .freeUpSpace,
+            case .sendClipboard, .sendFile, .lockMac, .sleepMac, .trackingSpeed, .macResources, .freeUpSpace,
                  .removeApp, .macAppUpdate, .settings:
                 true
             }

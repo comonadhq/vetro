@@ -3,14 +3,14 @@ import Foundation
 extension VetroFunction {
     static let controls = [
         pointer, touch, splitView, keyboard, deviceKeyboard, commands, keepAsKey, editShortcutBar, dictation,
-        unlockMac
+        unlockMac, zoom
     ]
     static let windows = [
         vetroDisplay, textSize, onlyThisDisplay, blackScreens, displays, arrangeWindows, followWindow
     ]
     static let thisMac = [
         switchMac, macSound, clipboardSync, shortcutBar, gamepad, pencil, simulatorFingers, sendClipboard, sendFile,
-        sendPhotos, zoom, trackingSpeed, macResources, freeUpSpace, removeApp, macAppUpdate, lockMac, sleepMac,
+        sendPhotos, trackingSpeed, macResources, freeUpSpace, removeApp, macAppUpdate, lockMac, sleepMac,
         endSession
     ]
 
@@ -239,7 +239,7 @@ extension VetroFunction {
     )
     static let zoom = VetroFunction(
         id: "zoom",
-        place: .thisMac,
+        place: .zoomPill,
         title: "Zoom",
         sentence: "Makes the Mac picture bigger on this device.",
         glyph: KitRowGlyph(systemImage: "plus.magnifyingglass", tint: .blue)

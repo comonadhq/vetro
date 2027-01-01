@@ -27,6 +27,11 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D25.
 - The card never covers the V button. At the largest text size, it stays in the trackpad and shows its full sentence.
 - Over the picture, each other message comes first, but not the badge of a mode. The badge stands below the card (`phone-messages-contract.md`). The practice comes before a hint.
 
+## Word on the trackpad
+
+- The word Trackpad shows in the middle of the trackpad until the first touch there (`TrackpadWord`). It shows in three Sessions with a touch, and then never again. A Session with no touch on the trackpad does not count.
+- A guide card, the card of Tracking Speed and a block of the input hide the word.
+
 ## Hints
 
 - Each tool shows its sentence one time, at the first use after the practice (`ScreenTool.hint`). The Client saves this for all Macs.

@@ -16,8 +16,8 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 
 ## Bar
 
-- The first item shows the name of the keys and a pencil. One tap opens the editor. Commands finds Edit Shortcut Bar too.
-- The bar and its keys are there before the Mac names its front app. A bar that is on is on again in the next Session.
+- The keys come first, and Copy is the first default key. Passwords comes before the keys only while a password field asks, and after them at other times. The last item shows the name of the keys and a pencil. One tap opens the editor. Commands finds Edit Shortcut Bar too.
+- The bar and its keys are there before the Mac names its front app. The bar is on for a person who made no choice. A saved choice stays, also after an update.
 - An older Mac app has no Menu Commands. Then the bar hides these keys, and they stay saved.
 - With View Only, a key sends nothing, and the reason shows.
 
@@ -45,10 +45,10 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 
 ## Acceptance criteria
 
-- Given a front app, then its own keys show, and the keys for other apps show when it has none [criterion:OWN-KEYS-1].
+- Given a front app, then its own keys show, and the keys for other apps show when it has none. The first key needs no scroll [criterion:OWN-KEYS-1].
 - Given the editor, then a person adds, removes, moves and resets the keys of one list only [criterion:OWN-KEYS-2].
 - Given a recorded shortcut with a name, then the key sends that shortcut to the Mac one time [criterion:OWN-KEYS-3].
-- Given the next Session, then the bar and its keys are the same [criterion:OWN-KEYS-4].
+- Given no choice, then the bar is on. Given the next Session, then the bar and its keys are the same [criterion:OWN-KEYS-4].
 - Given the editor over a Session, then the Mac gets no key [criterion:OWN-KEYS-5].
 
 ## Controls
@@ -56,7 +56,8 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 | Criterion | Control | Test file |
 |---|---|---|
 | OWN-KEYS-1 | `shortcut-keys-for-app` | `apps/ClientAppleTests/ShortcutBarKeysTests.swift` |
-| OWN-KEYS-1 | `shortcut-pin-one-list`, `shortcut-bar-older-mac` | `apps/ClientAppleTests/ShortcutBarSessionTests.swift` |
+| OWN-KEYS-1 | `shortcut-pin-one-list`, `shortcut-bar-older-mac`, `shortcut-bar-first-key` | `apps/ClientAppleTests/ShortcutBarSessionTests.swift` |
+| OWN-KEYS-1 | `shortcut-bar-first-key-hit` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
 | OWN-KEYS-2 | `shortcut-keys-edit`, `shortcut-keys-no-change`, `shortcut-keys-reset` | `apps/ClientAppleTests/ShortcutBarKeysTests.swift` |
 | OWN-KEYS-2 | `shortcut-editor-shown`, `shortcut-recorder-landscape`, `shortcut-editor-first-app`, `shortcut-editor-pin-sentence` | `apps/ClientAppleTests/ShortcutBarSessionTests.swift` |
 | OWN-KEYS-2 | `shortcut-editor-spacing` | `apps/ClientAppleTests/KitListTests.swift` |
@@ -65,5 +66,5 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 | OWN-KEYS-3 | `own-shortcut-sends` | `apps/ClientAppleTests/ShortcutBarSessionTests.swift` |
 | OWN-KEYS-3 | `shortcut-recorder-saves` | `apps/ClientAppleUITests/ShortcutBarUITests.swift` |
 | OWN-KEYS-4 | `shortcut-keys-saved`, `shortcut-keys-from-pins`, `shortcut-keys-damaged-entry` | `apps/ClientAppleTests/ShortcutBarKeysTests.swift` |
-| OWN-KEYS-4 | `shortcut-bar-next-session` | `apps/ClientAppleTests/ShortcutBarSessionTests.swift` |
+| OWN-KEYS-4 | `shortcut-bar-next-session`, `shortcut-bar-on-at-first` | `apps/ClientAppleTests/ShortcutBarSessionTests.swift` |
 | OWN-KEYS-5 | `shortcut-editor-over-session`, `shortcut-editor-surface-launch` | `apps/ClientAppleTests/ShortcutBarSessionTests.swift` |

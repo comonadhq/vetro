@@ -20,11 +20,15 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - Split on an iPhone gives the picture its natural height at full width. A tall Mac screen gets less height, so that the trackpad stays. The trackpad touches the picture, and the keys are at the bottom.
 - Split on an iPad in landscape starts with 60 percent for the picture. A divider at the top edge of the trackpad moves it from 45 to 73 percent, but the keys stay 28 points high or more.
 - A control area of 1000 points or more puts the keys in two halves at the sides. The trackpad is in the exact centre between them.
-- With the keyboard open in Full, the two halves sit at the lower corners when 100 points stay free between them. A narrower screen shows the same keys as Split, and the picture moves above them.
+- With the keyboard open in Full, the two halves sit at the lower corners when 100 points stay free between them. A narrower screen shows the same keys as Split. When 160 points or more stay free above the keys, Full with keys has the layout of Split, with a trackpad and the arrow. Else the picture goes above the keys. The saved view stays Full, so the picture gets the whole screen again when the keyboard closes.
 - An iPhone in landscape uses Full unless a fold separates the two parts. Vetro keeps the Split setting for portrait.
+- A zoomed picture takes the room that Split leaves on an iPhone in portrait. The trackpad keeps 120 points above the keys. With no keyboard, the picture ends at the middle of the screen (`FoldGeometryAdapter.grownWithZoom`).
+- The picture region changes after the zoom ends, and never during a pinch. The keys, the V button, the round keyboard button and the zoom pill keep their places. An iPad, a fold and the `Gamepad` form keep the picture region at each zoom.
+- An answer takes the same height at each zoom.
 - A half-open fold puts the picture above the crease and the controls below it. An open fold with a vertical crease puts them side by side.
 - `docs/reference/b20-s2-device-display-contract.md` holds the region that gives the Vetro Display its shape.
-- The Shortcut Bar takes its height from the trackpad, or from the picture when there is no trackpad. Between two key halves in Full, it sits above the button. In Full it shows only with the keyboard, because nothing but the button stays there.
+- The Shortcut Bar takes its height from the trackpad, or from the picture when there is no trackpad. Between two key halves in Full, it sits above the button. In Full it shows only with the keyboard, because nothing but the buttons stays there.
+- The Shortcut Bar is on at first (`b20-s4-own-keys-contract.md`).
 
 ## Controls
 
@@ -36,6 +40,16 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - `MacPanelView` replaces the top strip, the deck bar and both More menus (`apps/ClientApple/UI/Deck/MacPanelView.swift`). `docs/reference/b20-s8-function-homes-contract.md` gives its content and the place of each function.
 - The panel opens as high as its content, and End Session stays at its bottom edge.
 - End Session needs 2 taps, because the panel opens first.
+
+## Zoom pill
+
+- The zoom pill stands beside the V button on the side away from the edge (`FoldGeometryAdapter.pillRow`). On an iPad with two key halves, it stands at the lower edge of the trackpad. It is 54 x 44 points.
+- A tap goes to 2x, and from each other zoom back to 1x. A drag to the side sets a fine zoom to 8x (`ClientZoomPolicy`). VoiceOver changes the zoom in steps of 0.1.
+- At 1x the pill shows a magnifying glass. At each other zoom it shows the number.
+- Over the picture, the pill fades after 3 seconds, as the V button does.
+- The pill goes away while the V menu, an answer, the card of Tracking Speed, a composed text or the password bar is open. In the `Gamepad` form and between two key halves with no room, there is no pill. A pinch on the picture still zooms.
+- The practice card comes first. The pill stays with the card when 76 points are free above it, and not at an accessibility text size.
+- The pill stays in View-Only, because the zoom sends nothing to the Mac.
 
 ## Free place of the buttons
 
@@ -61,12 +75,12 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - In Touch, a second tap inside 0.5 seconds and 24 points hits the Mac point of the first tap (`apps/ClientApple/Input/DirectPictureTouchEngine.swift`).
 - In Touch, the Mac cursor is not in the picture. The Client tells the Host after each welcome and after each change of the model (`setMacCursorShown`, tag 88). The Host changes the running picture with `SCStream.updateConfiguration` and starts each next one with the same value (`Sources/CapturePipeline/CaptureSessionCoordinator+Cursor.swift`).
 - A Session with feature bit 23 starts with no Mac cursor, so a Touch Session never shows one. In Pointer, the Mac cursor arrives about one round trip after the welcome.
-- In Split with Touch, the Client draws its arrow only while the trackpad or a mouse was the last thing that moved the pointer. A finger on the picture hides it. In Full with Touch, no arrow shows.
+- In Split with Touch, the Client draws its arrow only while the trackpad or a mouse was the last thing that moved the pointer. A finger on the picture hides it. With no trackpad on the screen, no arrow shows in Touch.
 - The text cursor stays, because the Mac app draws it. The other shapes of the Mac cursor, such as the wait cursor and the resize arrows, go away with it in Touch.
 - When macOS refuses the change, the picture continues, and the Mac app shows one error. The next picture has the right value. The error goes away with the next picture, the next choice or the end of the Session.
 - A Host without feature bit 23 keeps its cursor in the picture, also in Touch.
 
-- While floating keys cover the Mac, the picture moves up or down so that the pointer stays above them. `PredictedCursorState.shownPictureRect(videoSize:in:)` gives one place to the picture, the pointer and each tap (`apps/ClientApple/Video/PredictedCursorState.swift`). In Touch, the picture moves when the person types, and it comes back 0.5 seconds after the next touch on the Mac. A finger that lands while the picture moves stops it, so the tap hits the drawn place. A pointer that moves in that time changes only the end of the motion. A hardware mouse does not move the picture, and the picture stays still while a Pencil is near.
+- While floating keys cover the Mac, the picture moves up or down so that the pointer stays above them. `PredictedCursorState.shownPictureRect(videoSize:in:)` gives one place to the picture, the pointer and each tap (`apps/ClientApple/Video/PredictedCursorState.swift`). A zoomed picture fills its region first, and only then it hides a part of the Mac. So each direction has its own visible part. In Touch, the picture moves when the person types, and it comes back 0.5 seconds after the next touch on the Mac. A finger that lands while the picture moves stops it, so the tap hits the drawn place. A pointer that moves in that time changes only the end of the motion. A hardware mouse does not move the picture, and the picture stays still while a Pencil is near.
 
 ## Keyboard
 
@@ -109,6 +123,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - Given a model or view change, then each held drag and scroll ends and 0 buttons stay pressed [criterion:SM-RELEASE-1].
 - Given each Mac, then its last setup returns. A hardware keyboard opens Full, and the old setup returns without it. `docs/reference/b20-s12-start-contract.md` gives the choices of the person [criterion:SM-SETUP-1].
 - Given 5 iPhone and 3 iPad sizes, then Full gives the picture the whole screen. Split shows picture, keyboard and trackpad with no empty band [criterion:SM-LAYOUT-1].
+- Given a zoomed picture, then it fills its region, and each touch and the arrow name the Mac point that is drawn there. An upright iPhone gives it free trackpad height after the zoom ends. The keys, the buttons and the Mac display stay [criterion:SM-ZOOM-1].
 - Given each tool, then it changes one thing. The button stays on screen, clear of the menu bar, the keyboard and each banner [criterion:SM-TOOL-1].
 - Given each size, direction, hand, keyboard and fold, then no part covers the V button or the round keyboard button. A part with no row fails the test [criterion:SM-FREE-1].
 - Given a message at the largest text, then it scrolls in its area and leaves the keys, the bar and the trackpad free. The V button and each tool take their tap [criterion:SM-FREE-2].
@@ -137,6 +152,12 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-SETUP-1 | `screen-setup-per-mac`, `screen-hardware-input`, `screen-hardware-keeps-choice`, `screen-hardware-keeps-split` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | SM-LAYOUT-1 | `split-phone-no-bands`, `full-edge-to-edge`, `split-ipad-share` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
 | SM-LAYOUT-1 | `full-keyboard-place`, `full-keyboard-fits`, `shortcut-bar-place`, `split-keeps-trackpad`, `split-divider-stays`, `full-in-phone-landscape`, `split-divider-start`, `split-divider-cancel`, `split-divider-area`, `layout-reduce-motion`, `split-divider-limited` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
+| SM-LAYOUT-1 | `full-keyboard-is-split` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Zoom.swift` |
+| SM-ZOOM-1 | `picture-fills-region`, `picture-other-mac`, `picture-region-shrinks`, `picture-region-grows`, `picture-point-round-trip`, `picture-pinch-point` | `apps/ClientAppleTests/PictureRoomTests.swift` |
+| SM-ZOOM-1 | `split-grows-with-zoom`, `split-zoom-answer`, `split-zoom-kept`, `split-zoom-heights` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Zoom.swift` |
+| SM-ZOOM-1 | `zoom-moves-after-the-pinch`, `zoom-pill-tap` | `apps/ClientAppleTests/ClientZoomControlsTests.swift` |
+| SM-ZOOM-1 | `session-places-zoom-pill`, `session-places-pill-hides`, `session-places-pill-shown`, `zoom-pill-guide` | `apps/ClientAppleTests/SessionPlacesTests+Pills.swift` |
+| SM-ZOOM-1 | `zoom-pill-hit` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
 | SM-TOOL-1 | `screen-tool-changes-one-thing` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | SM-TOOL-1 | `tool-button-place` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
 | SM-TOOL-1 | `tool-list-fits`, `tool-fan-short-window`, `tool-fan-names` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
@@ -166,7 +187,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-CURSOR-1 | `capture-cursor-config`, `capture-cursor-live`, `capture-cursor-next-start`, `capture-cursor-during-start`, `capture-cursor-latest`, `capture-cursor-refused`, `capture-cursor-held` | `Tests/CapturePipelineTests/CaptureCursorTests.swift` |
 | SM-CURSOR-1 | `host-cursor-start`, `host-cursor-live`, `host-cursor-input`, `host-cursor-refused`, `host-cursor-notice-ends`, `host-cursor-window` | `apps/HostMacTests/HostMacCursorTests.swift` |
 | SM-CURSOR-1 | `client-mac-cursor`, `client-mac-cursor-older`, `client-mac-cursor-failover`, `client-arrow-view-only` | `apps/ClientAppleTests/MacCursorChoiceTests.swift` |
-| SM-CURSOR-1 | `split-touch-arrow` | `apps/ClientAppleTests/PointerArrowTests.swift` |
+| SM-CURSOR-1 | `split-touch-arrow`, `full-keys-touch-arrow` | `apps/ClientAppleTests/PointerArrowTests.swift` |
 | SM-ARROW-1 | `client-arrow-tip` | `apps/ClientAppleTests/ArrowTipTests.swift` |
 | SM-BLOCK-1 | `input-block-wire` | `Tests/CoreProtocolTests/InputBlockReasonTests.swift` |
 | SM-BLOCK-1 | `host-input-block-reasons` | `apps/HostMacTests/HostInputBlockTests.swift` |

@@ -30,7 +30,7 @@ final class FunctionHomesUITests: XCTestCase {
         let app = launch("workspace-mac-panel-simulator")
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         let wanted = [
-            "Send Clipboard", "Send Photos", "Send File", "Lock Mac", "Sleep Mac", "Zoom", "Tracking Speed", "Gamepad"
+            "Send Clipboard", "Send Photos", "Send File", "Lock Mac", "Sleep Mac", "Tracking Speed", "Gamepad"
         ] + (isPad ? ["Draw With Pencil"] : []) + [
             "Simulator Fingers", "Mac Resources", "Free Up Space", "Remove App", "Mac App Update", "Mac Details",
             "Settings"

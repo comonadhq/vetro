@@ -10,15 +10,13 @@ struct VideoDisplaySurfaceView: View {
     var body: some View {
         GeometryReader { geometry in
             let containerSize = geometry.size
-            let fittedRect = cursorState.shownPictureRect(videoSize: renderer.videoSize, in: containerSize)
-            let zoomScale = cursorState.zoomScale
-            let translateX = -cursorState.viewportOffset.x * fittedRect.width * zoomScale
-            let translateY = -cursorState.viewportOffset.y * fittedRect.height * zoomScale
+            let shown = cursorState.shownPictureRect(videoSize: renderer.videoSize, in: containerSize)
+            let picture = cursorState.pictureSize(videoSize: renderer.videoSize, in: containerSize)
             let layerFrame = CGRect(
-                x: translateX,
-                y: translateY,
-                width: fittedRect.width * zoomScale,
-                height: fittedRect.height * zoomScale
+                x: -cursorState.viewportOffset.x * picture.width,
+                y: -cursorState.viewportOffset.y * picture.height,
+                width: picture.width,
+                height: picture.height
             )
 
             ZStack(alignment: .topLeading) {
@@ -29,8 +27,8 @@ struct VideoDisplaySurfaceView: View {
                         displayLayerRevision: renderer.displayLayerRevision,
                         layerFrame: layerFrame
                     )
-                    .frame(width: fittedRect.width, height: fittedRect.height, alignment: .topLeading)
-                    .offset(x: fittedRect.origin.x, y: fittedRect.origin.y)
+                    .frame(width: shown.width, height: shown.height, alignment: .topLeading)
+                    .offset(x: shown.minX, y: shown.minY)
                 }
                 if !renderer.hasRenderedFrame {
                     VStack(spacing: 8) {

@@ -95,7 +95,8 @@ extension WorkspaceRootView {
             isPasswordBarOpen: store.isPasswordInputActive,
             isPasswordBarExpanded: store.showsPasswordBarQuickRow,
             hasSpeedSentence: layout.trackpadFrame == nil && store.screenSetup.model == .touch,
-            gamepadMoves: store.gamepad.settings.moves
+            gamepadMoves: store.gamepad.settings.moves,
+            guideCardHeight: guideCardHeight
         )
     }
 
@@ -123,7 +124,8 @@ extension WorkspaceRootView {
             showsShortcutBar: store.isShortcutBarVisible,
             phoneKeyboardHeight: store.shownKeyboard == .phone ? phoneKeyboardHeight(on: screen) : nil,
             isLeftHanded: store.isLeftHanded,
-            badgeRow: store.isMicrophoneRunning ? store.screenState.topRow + MicrophoneBadge.height : 0
+            badgeRow: store.isMicrophoneRunning ? store.screenState.topRow + MicrophoneBadge.height : 0,
+            zoom: store.screenState.settledZoom
         )
     }
 
@@ -204,9 +206,11 @@ extension WorkspaceRootView {
                 store: store,
                 isInputEnabled: store.isEffectiveInputEnabled,
                 isPrivacyLocked: store.faceIDLockController.shouldBlockVideoFrames,
+                takesInput: store.takesTrackpadInput,
                 mode: store.pictureMode,
                 coveredByControls: isToolFanOpen
             )
+            .overlay { TrackpadWord(store: store) }
             .overlay {
                 if case .tabletop = layout.pose {
                     VetroOpticalEdge(outline: RoundedRectangle(cornerRadius: KitRadius.tile)).padding(4)
@@ -284,6 +288,7 @@ extension WorkspaceRootView {
             phoneKeyboardLayer(places: places)
                 .accessibilityHidden(isToolFanOpen)
             keyboardHandles(places: places)
+            zoomPill(places: places)
             toolButton(places: places)
         }
         Color.clear
@@ -347,7 +352,7 @@ extension WorkspaceRootView {
             keysHeight: { keysToShow(in: places.snapshot)?.frame.height ?? 0 },
             onGoal: { store.moveKeyboard(isShown: true) }
         ))
-        .opacity(keyboardPull.map { 1 - 1.6 * ($0.goal == .show ? $0.shownShare : 1 - $0.shownShare) } ?? 1)
+        .opacity(strengthBesideThePull)
         .placed(.toolButton, in: places)
         .id(places.layout.keyboard?.arrangement)
         .transition(.opacity)

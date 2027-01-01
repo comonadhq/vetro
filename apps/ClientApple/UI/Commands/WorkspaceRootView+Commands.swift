@@ -97,8 +97,9 @@ extension WorkspaceRootView {
             isMacPanelPresented = true
         case .windows:
             store.displayFocusState.isDisplayFocusSheetPresented = true
-        case .controls:
-            isToolFanOpen = true
+        case .controls, .zoomPill:
+            store.closeSpeedCard()
+            isToolFanOpen = hit.function.place == .controls
         case .macKeyboard:
             showKeyboard(with: hit.function)
         case .shortcutBar:

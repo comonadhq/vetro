@@ -7,7 +7,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 
 - A home is the one control that starts a function or changes its value.
 - A link, a status, a search row, a next step on a problem and a step of the pairing are not homes.
-- A function of the open Session is in Controls, Windows or This Mac. A function of one Mac is in Mac Details. A function of this device is in Settings.
+- A function of the open Session is in Controls, Windows or This Mac. Zoom is on its own pill, because it needs a look at the picture. A function of one Mac is in Mac Details. A function of this device is in Settings.
 - `WorkspacePage` names the pages that open over the first screen and over a Session (`apps/ClientApple/State/WorkspacePage.swift`). One value opens each page, so two pages never show at the same time.
 
 ## Homes on the phone
@@ -17,13 +17,14 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Pointer, Touch, Split View, Keyboard, Commands | Controls |
 | Device Keyboard | Controls and the round button beside the V button when a keyboard is open |
 | Keep as Key | Commands |
-| Edit Shortcut Bar, New Shortcut, Remove Key, Reset Keys | The first item of the Shortcut Bar |
+| Zoom | The zoom pill beside the V button (`b20-s1-screen-models-contract.md`) |
+| Edit Shortcut Bar, New Shortcut, Remove Key, Reset Keys | The last item of the Shortcut Bar |
 | Arrange Windows, Displays, Vetro Display, Text Size, Only This Display, Black Screens, Follow the Front Window | Windows |
 | Mac Sound, Clipboard Sync, Shortcut Bar | This Mac, one switch each |
 | Gamepad | This Mac, one tile. A controller that connects gets one offer |
 | Draw With Pencil | This Mac on an iPad, one tile |
 | Simulator Fingers | This Mac, a tile that shows only with the iPhone Simulator in front |
-| Send Clipboard, Send File, Send Photos, Zoom | This Mac |
+| Send Clipboard, Send File, Send Photos | This Mac |
 | Tracking Speed | This Mac. The tile opens a card over the trackpad |
 | Mac Resources, Free Up Space, Remove App, Mac App Update | This Mac |
 | Open Apps, Quit App | Mac Resources |
@@ -68,7 +69,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 - `MacTile` holds the one order of the tiles. It goes by how often a person needs a tile, and then by subject:
   1. Send Clipboard, Send Photos, Send File
   2. Lock Mac, Sleep Mac
-  3. Zoom, Tracking Speed, Gamepad, Draw With Pencil, Simulator Fingers
+  3. Tracking Speed, Gamepad, Draw With Pencil, Simulator Fingers
   4. Mac Resources, Free Up Space, Remove App
   5. Mac App Update, Mac Details, Settings
 - A tile that this device or this Mac cannot have stays out. While a file is on its way, one tile cancels it in the place of Send File. The search has its own order.

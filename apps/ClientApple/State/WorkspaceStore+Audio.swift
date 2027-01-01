@@ -128,7 +128,7 @@ final class ClientProductivityState {
     var frontmostAppBundleID: FrontmostAppBundleID?
     @ObservationIgnored var hasFrontmostAppReport = false
     var activeShortcutPreset: ShortcutPreset = .universal
-    var isShortcutBarVisible = false
+    var isShortcutBarVisible = true
     var devices = ClientDevices()
     @ObservationIgnored var deviceTouches = DeviceTouches()
     @ObservationIgnored let gamepadLook = GamepadLook()
@@ -198,7 +198,7 @@ final class ClientProductivityState {
         isClipboardSyncEnabled = config.clipboardDefaults?.bool(
             forKey: ClientClipboardPreference.storageKey
         ) ?? false
-        isShortcutBarVisible = config.toolbarDefaults?.bool(forKey: Self.shortcutBarKey) ?? false
+        isShortcutBarVisible = config.toolbarDefaults?.object(forKey: Self.shortcutBarKey) as? Bool ?? true
         dictationLanguages = DictationLanguages.load(from: config.toolbarDefaults)
         devices.pictureTool = PictureToolPreference.load(from: config.toolbarDefaults)
     }

@@ -27,7 +27,8 @@ extension WorkspaceStore {
         if hostKey == nil || hostKey == screenState.shownHostKey {
             cursorState.forgetTrackpad()
         } else {
-            cursorState = PredictedCursorState()
+            cursorState = cursorState.startedOver
+            screenState.settledZoom = cursorState.settledZoom
         }
         screenState.shownHostKey = hostKey
         let defaults = productivityConfig.toolbarDefaults

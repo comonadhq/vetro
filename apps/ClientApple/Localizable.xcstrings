@@ -53634,65 +53634,6 @@
         }
       }
     },
-    "Tap to cycle 1x, 2x, 4x, 8x, or drag sideways for fine zoom" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tippen für 1x, 2x, 4x, 8x oder seitlich ziehen für feinen Zoom"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap to cycle 1x, 2x, 4x, 8x, or drag sideways for fine zoom"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toca para alternar 1x, 2x, 4x, 8x, o arrastra lateralmente para un zoom fino"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Touchez pour alterner 1x, 2x, 4x, 8x, ou glissez latéralement pour un zoom fin"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tocca per alternare 1x, 2x, 4x, 8x, o trascina lateralmente per lo zoom fine"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "タップで 1x、2x、4x、8x を切り替え、左右にドラッグで微調整します"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "탭하여 1x, 2x, 4x, 8x를 전환하거나 좌우로 드래그해 미세 확대/축소"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toque para alternar 1x, 2x, 4x, 8x, ou arraste para os lados para ajuste fino"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "轻点以在 1x、2x、4x、8x 间切换，或左右拖动进行精细缩放"
-          }
-        }
-      }
-    },
     "Tap to drop" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -110504,6 +110445,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "立即使用此路径"
+          }
+        }
+      }
+    },
+    "Tap for 2x or 1x, or drag sideways for fine zoom" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippen für 2x oder 1x oder seitlich ziehen für feinen Zoom"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap for 2x or 1x, or drag sideways for fine zoom"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca para 2x o 1x, o arrastra lateralmente para un zoom fino"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touchez pour 2x ou 1x, ou glissez latéralement pour un zoom fin"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tocca per 2x o 1x, o trascina lateralmente per lo zoom fine"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タップで 2x と 1x を切り替え、左右にドラッグで微調整します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "탭하여 2x와 1x를 전환하거나 좌우로 드래그해 미세 확대/축소"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque para 2x ou 1x, ou arraste para os lados para ajuste fino"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻点以在 2x 和 1x 间切换，或左右拖动进行精细缩放"
           }
         }
       }

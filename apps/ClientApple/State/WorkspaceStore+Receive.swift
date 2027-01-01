@@ -265,6 +265,7 @@ extension WorkspaceStore {
         loadShortcutKeys()
         loadDeviceDisplayChoice()
         startPracticeIfNeeded()
+        nameTrackpadIfNew()
         await sendInitialProductivityStateOnWelcome()
         await migrateLegacyBiometricBindingIfNeeded()
         await openWantedPlace(token: token)

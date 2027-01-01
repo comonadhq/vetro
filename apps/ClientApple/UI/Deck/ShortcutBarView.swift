@@ -11,17 +11,21 @@ struct ShortcutBarView: View {
         let scope = store.shownShortcutScope
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                editButton(scope)
-                if store.canOpenManualPasswordInput {
+                if store.isAutoPasswordInputWanted {
                     passwordAutoFillButton
                 }
                 ForEach(store.shownShortcutKeys, id: \.self) { key in
                     keyButton(key, in: scope)
                 }
+                if store.canOpenManualPasswordInput, !store.isAutoPasswordInputWanted {
+                    passwordAutoFillButton
+                }
+                editButton(scope)
             }
             .padding(.horizontal, 2)
         }
         .frame(height: height)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .gesture(PalmGuard(store: store))
         .accessibilityIdentifier("workspace.shortcutBar")
     }

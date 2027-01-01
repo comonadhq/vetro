@@ -40,10 +40,13 @@ extension FoldGeometryAdapter {
         var withMacKeys = snapshot
         withMacKeys.isKeyboardShown = true
         withMacKeys.phoneKeyboardHeight = nil
+        withMacKeys.zoom = 1
         let base = computeLayout(for: withMacKeys)
         let inset = max(coveredHeight, snapshot.safeArea.bottom)
         let keysTop = snapshot.containerSize.height - inset
-        guard base.pose != .full, let controls = base.controlArea else {
+        let showsTrackpad = snapshot.view == .split
+            || leavesTrackpad(above: keysTop - keyRowHeight, snapshot: snapshot)
+        guard base.pose != .full, showsTrackpad, let controls = base.controlArea else {
             return fullLayout(abovePhoneKeysAt: keysTop, inset: inset, snapshot: snapshot)
         }
         let isWide = controls.width >= wideControls && controls.minY + lowTrackpadHeight + keyRowHeight > keysTop
@@ -52,7 +55,8 @@ extension FoldGeometryAdapter {
         let needed = lowTrackpadHeight + (snapshot.showsShortcutBar ? barHeight : 0)
         let top = canCoverPicture ? min(controls.minY, trackpadBottom - needed) : controls.minY
         let free = CGRect(x: controls.minX, y: top, width: controls.width, height: max(0, trackpadBottom - top))
-        return withPhoneKeys(in: free, isWide: isWide, inset: inset, snapshot: snapshot, layout: base)
+        let layout = withPhoneKeys(in: free, isWide: isWide, inset: inset, snapshot: snapshot, layout: base)
+        return grownWithZoom(layout, snapshot: snapshot)
     }
 
     private static func withPhoneKeys(

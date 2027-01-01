@@ -5,6 +5,7 @@ struct ClientTouchAndToolbarState {
     var hasEndedPractice = false
     var shownHints: Set<HintTopic> = []
     var waitingHint: HintTopic?
+    var namesTrackpad = false
     var toolbarConfiguration: KeyboardToolbarConfiguration = .default
 
     static func initial(from config: ClientProductivityConfiguration) -> Self {

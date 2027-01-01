@@ -192,12 +192,13 @@ extension PredictedCursorState {
     private static let mostHelpfulZoom: CGFloat = 2.5
 
     func containerRect(of area: CGRect, in containerSize: CGSize, videoSize: CGSize) -> CGRect {
-        let picture = shownPictureRect(videoSize: videoSize, in: containerSize)
+        let shown = shownPictureRect(videoSize: videoSize, in: containerSize)
+        let picture = pictureSize(videoSize: videoSize, in: containerSize)
         return CGRect(
-            x: picture.minX + (area.minX - viewportOffset.x) * zoomScale * picture.width,
-            y: picture.minY + (area.minY - viewportOffset.y) * zoomScale * picture.height,
-            width: area.width * zoomScale * picture.width,
-            height: area.height * zoomScale * picture.height
+            x: shown.minX + (area.minX - viewportOffset.x) * picture.width,
+            y: shown.minY + (area.minY - viewportOffset.y) * picture.height,
+            width: area.width * picture.width,
+            height: area.height * picture.height
         )
     }
 
@@ -208,7 +209,8 @@ extension PredictedCursorState {
             return
         }
         let isSmall = shown.height < Self.smallestShownHeight
-        let wanted = min(Self.smallestShownHeight / (area.height * picture.height), Self.mostHelpfulZoom)
+        let fitted = Self.fittedVideoRect(videoSize: videoSize, in: containerSize)
+        let wanted = min(Self.smallestShownHeight / (area.height * fitted.height), Self.mostHelpfulZoom)
         let scale = isSmall ? max(zoomScale, wanted) : zoomScale
         if isSmall || !picture.contains(shown) {
             setZoomScale(scale, centeredAt: CGPoint(x: area.midX, y: area.midY))

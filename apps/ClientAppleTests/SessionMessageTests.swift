@@ -66,7 +66,7 @@ struct SessionMessageTests {
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = try await FirstPracticeTests.connect(defaults)
-        store.applyScreenSetup(ScreenSetup(model: .touch, view: .full, isKeyboardShown: true))
+        store.applyScreenSetup(ScreenSetup(model: .touch, view: .full, isKeyboardShown: false))
         #expect(store.visibleGuideCard != nil)
         let area = try #require(places(on: size, store: store).frame(of: .message))
         try await show(store, size: size) { window in
@@ -100,6 +100,7 @@ struct SessionMessageTests {
         let snapshot = FoldGeometrySnapshot(
             containerSize: size,
             view: store.screenSetup.view,
+            isKeyboardShown: store.shownKeyboard == .mac,
             pictureAspect: video.height > 0 ? video.width / video.height : 16.0 / 10.0,
             showsShortcutBar: store.isShortcutBarVisible
         )

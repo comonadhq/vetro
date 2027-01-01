@@ -29,7 +29,7 @@ The references are input only. This document uses a neutral key for each referen
 
 | App | Screen | Reference | Target |
 |---|---|---|---|
-| Client | `workspace-split` | W2 | The Mac picture at full width, the Mac keyboard and a dark trackpad with a reactive dot matrix under each touch. |
+| Client | `workspace-split` | W2 | The Mac picture at full width, the Mac keyboard and a dark trackpad with still, weak dots and a reactive dot matrix under each touch. |
 | Client | `workspace-split-trackpad` | W1 | The Mac picture and a large trackpad, with the keyboard hidden. |
 | Client | `workspace-split-touch`, `workspace-split-touch-keyboard` | `#198` | Split View with direct touch and no arrow, without and with the keyboard. The store pictures use them. |
 | Client | `workspace-function-keys` | W1 | The same keyboard with the `fn` layer: F1 to F12, marks, system and media keys. |
@@ -81,6 +81,10 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `lobby-search`, `lobby-search-empty` | `#262` | The results of the search on the first screen, and the card for no result. |
 | Client | `lobby-narrow` | `#262` | The first screen of an iPad in a narrow window. |
 | Client | `workspace-full-display` | `#262` | An upright phone with the full picture of the Vetro Display. Only the Mac shows. |
+| Client | `workspace-full-display-keyboard` | none | The same picture with the Mac keys. It sits above the keys, because it leaves no room for a trackpad. |
+| Client | `workspace-zoomed` | none | The Mac picture at 2x with the Mac keys. The picture is higher, and the zoom pill shows 2x. |
+| Client | `workspace-zoomed-trackpad` | none | The Mac picture at 2x with no keyboard. It ends at the middle of the screen. |
+| Client | `workspace-trackpad-word` | none | The trackpad at rest, with its still dots and the word Trackpad. |
 | Client | `lobby-checking` | `#240` | Two paired Macs wait for Tailscale. Each row keeps its name and state. |
 | Client | `lobby-home` | `#262` | The first screen for the store pictures, with the local network only. |
 | Client | `free-up-space-home` | `#262` | Free Up Space for a person with no developer tools. |
@@ -172,6 +176,7 @@ The references are input only. This document uses a neutral key for each referen
 - In the tabletop pose, the bar sits below the input. In each other pose, it sits above the input.
 - `docs/reference/b20-s1-screen-models-contract.md` gives the keys, the `fn` layer and the arrangements of the keyboard. It replaces the function rows and the symbol pages of this contract.
 - `TrackpadSurfaceView` renders a reactive dot matrix on a dark rounded panel through `TrackpadDotField` and `TrackpadDotFieldRenderer` (`apps/ClientApple/UI/TrackpadSurfaceView.swift`).
+- At rest, the panel shows still dots with 8 to 18 percent of white (`TrackpadRest` in `apps/ClientApple/UI/TrackpadRest.swift`). They are one layer that never moves, so they cost no frame. They go away while the Mac refuses input.
 
 ## Client sheets and banners
 
@@ -237,7 +242,7 @@ The references are input only. This document uses a neutral key for each referen
 - A QR detector reads the same pairing URI from the rendered tile with the mark, in light and in dark. A blank tile decodes to nothing [criterion:QR-1].
 - Settings has 9 rows in 3 cards. About holds 0 web addresses [criterion:SETTINGS-1].
 - Face ID, Touch ID, Optic ID and no biometry map to their own label and glyph. The overlay and the messages read that function [criterion:BIOMETRY-1].
-- The trackpad stays blank at rest, lights a dot matrix under touches, pulls dots on springs, and fades to idle on lift. Its display link stops when idle or detached, and Reduced Motion clears displacement [criterion:TRACKPAD-DOTS-1].
+- The trackpad shows still dots at rest and none while the Mac refuses input. It lights a dot matrix under touches, pulls dots on springs, and fades to idle on lift. Its display link stops when idle or detached, and Reduced Motion clears displacement [criterion:TRACKPAD-DOTS-1].
 
 ## Controls
 
@@ -269,7 +274,10 @@ The references are input only. This document uses a neutral key for each referen
 | QR-1 | `pair-qr-blank-tile` | `apps/HostMacTests/PairDeviceQRTests.swift` | "A blank tile with the Vetro mark decodes to nothing" |
 | SETTINGS-1 | `settings-rows` | `apps/ClientAppleTests/SettingsIndexTests.swift` | "Settings has nine rows in three cards" |
 | BIOMETRY-1 | `biometry-presentation-maps-all-types` | `apps/ClientAppleTests/BiometryPresentationTests.swift` | "Biometry types map to their own labels and glyphs" |
-| TRACKPAD-DOTS-1 | `trackpad-dot-matrix` | `apps/ClientAppleTests/TrackpadDotFieldTests.swift` | "Idle field renders zero dots and touch illuminates a smooth radial gradient" |
+| TRACKPAD-DOTS-1 | `trackpad-dot-matrix` | `apps/ClientAppleTests/TrackpadDotFieldTests.swift` | "An idle field lights no dot and touch illuminates a smooth radial gradient" |
+| TRACKPAD-DOTS-1 | `trackpad-dots-rest`, `trackpad-dots-visible` | `apps/ClientAppleTests/TrackpadRestTests.swift` | "Still dots cost no frame and stay after a touch" |
+| TRACKPAD-DOTS-1 | `trackpad-rest-opacity` | `apps/ClientAppleTests/TrackpadRestTests.swift` | "The still dots follow the appearance and go away while the Mac is blocked" |
+| TRACKPAD-DOTS-1 | `trackpad-word-three-sessions`, `trackpad-word-room` | `apps/ClientAppleTests/TrackpadRestTests.swift` | "The word shows until the first touch in three Sessions" |
 
 These tests also guard the screens, with no marker:
 

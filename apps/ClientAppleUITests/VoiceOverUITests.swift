@@ -206,10 +206,7 @@ final class VoiceOverUITests: XCTestCase {
     }
 
     func testViewOnlyAndForcedReadOnlySessionVoiceOverAudit() throws {
-        let viewOnly = launch(
-            "workspace-split",
-            extraArguments: ["--vetro-ui-test-view-only", "--vetro-ui-test-shortcut-bar"]
-        )
+        let viewOnly = launch("workspace-split", extraArguments: ["--vetro-ui-test-view-only"])
         let toolButton = viewOnly.buttons["workspace.toolButton"]
         XCTAssertTrue(toolButton.waitForExistence(timeout: 10))
         XCTAssertEqual(toolButton.value as? String, "View-Only is on.")

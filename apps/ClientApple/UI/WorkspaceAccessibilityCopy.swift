@@ -10,6 +10,7 @@ struct TrackpadSurfaceView: UIViewRepresentable {
     let store: WorkspaceStore
     var isInputEnabled = true
     var isPrivacyLocked = false
+    var takesInput = true
     var mode: VetroFunction?
     var coveredByControls = false
 
@@ -26,6 +27,11 @@ struct TrackpadSurfaceView: UIViewRepresentable {
     func updateUIView(_ uiView: TrackpadControlUIView, context: Context) {
         uiView.store = store
         uiView.dotRenderer.apply(context.environment.vetroOptics)
+        uiView.dotRenderer.restOpacity = TrackpadRest.opacity(
+            takesInput: takesInput,
+            isDark: context.environment.colorScheme == .dark,
+            hasMoreContrast: context.environment.colorSchemeContrast == .increased
+        )
         uiView.previewTouch = context.environment.trackpadPreviewTouch
         uiView.syncAccessibility(
             isInputEnabled: isInputEnabled,

@@ -20,6 +20,7 @@ enum SessionOverlay: String, CaseIterable, Sendable {
     case secondHandle
     case keyboardSwap
     case toolButton
+    case zoomPill
     case openTools
     case gamepad
     case microphoneBadge
@@ -38,12 +39,13 @@ struct SessionPlaces: Equatable, Sendable {
     var isPasswordBarExpanded = false
     var hasSpeedSentence = false
     var gamepadMoves: GamepadLayout.Moves = [:]
+    var guideCardHeight: CGFloat?
 
     private var toolCenter: CGPoint {
         FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot)
     }
 
-    private var hasSwapButton: Bool {
+    var hasSwapButton: Bool {
         canSwapKeyboard && layout.keyboard != nil && !isSpeedCardOpen && panel == nil
     }
 
@@ -114,10 +116,10 @@ struct SessionPlaces: Equatable, Sendable {
         case .speedCard: speedCard
         case .composition: composition
         case .passwordBar: passwordBar
-        case .firstHandle: handles.first
-        case .secondHandle: handles.count > 1 ? handles[1] : nil
+        case .firstHandle, .secondHandle: handles.dropFirst(overlay == .firstHandle ? 0 : 1).first
         case .keyboardSwap: keyboardSwap
         case .toolButton: .square(at: toolCenter, side: FoldGeometryAdapter.toolButtonSize)
+        case .zoomPill: zoomPill
         case .openTools: toolList
         case .gamepad: gamepad?.area
         case .microphoneBadge: FoldGeometryAdapter.microphoneBadge(in: snapshot)
@@ -146,7 +148,9 @@ struct SessionPlaces: Equatable, Sendable {
                 snapshot: snapshot,
                 hasSwapButton: hasSwapButton
             )
-            let bottom = handles.filter(trackpad.intersects).map(\.minY).min() ?? trackpad.maxY
+            let row = guideCardHeight == nil ? nil : pillRow
+            let below = (handles + [row].compactMap(\.self)).filter(trackpad.intersects)
+            let bottom = below.map(\.minY).min() ?? trackpad.maxY
             return CGRect(
                 x: trackpad.minX + insets.leading,
                 y: trackpad.minY,
@@ -260,7 +264,7 @@ struct SessionPlaces: Equatable, Sendable {
     }
 }
 
-private extension CGRect {
+extension CGRect {
     func cut(from left: CGFloat, to right: CGFloat) -> CGRect {
         CGRect(x: left, y: minY, width: max(0, right - left), height: height)
     }

@@ -104,6 +104,7 @@ struct FunctionStart {
             in: "WorkspaceRootView+Workspace.swift",
             of: ["pointer", "touch", "splitView", "keyboard", "commands"]
         ),
+        Self("ZoomScaleControlView(", in: "WorkspaceRootView+ZoomPill.swift", of: ["zoom"]),
         Self("MacKeyboardView(", in: "WorkspaceRootView+Workspace.swift", of: ["dictation"]),
         Self("store.openShortcutEditor", in: "ShortcutBarView.swift", of: ["editShortcutBar"]),
         Self("store.swapKeyboard(", in: "WorkspaceRootView+PhoneKeyboard.swift", of: ["deviceKeyboard"]),
@@ -144,7 +145,6 @@ struct FunctionStart {
         Self("pushClipboardToHost(", in: "VetroAction.swift", of: ["sendClipboard"]),
         Self("showingFileImporter = true", in: "WorkspaceRootView+Workspace.swift", of: ["sendFile"]),
         Self("store.openPhotoPicker(", in: "MacPanelView.swift", of: ["sendPhotos"]),
-        Self("ZoomScaleControlView(", in: "MacPanelView.swift", of: ["zoom"]),
         Self("openSpeedCard(", in: "VetroAction.swift", of: ["trackingSpeed"]),
         Self("openResourceSheet(", in: "VetroAction.swift", of: ["macResources"]),
         Self("openFreeUpSpace(", in: "VetroAction.swift", of: ["freeUpSpace"]),
@@ -202,6 +202,7 @@ private extension FunctionPlace {
     var files: Set<String> {
         switch self {
         case .controls: ["ToolFanView.swift"]
+        case .zoomPill: ["WorkspaceRootView+ZoomPill.swift"]
         case .commands: ["CommandsSheetView.swift"]
         case .windows: ["DisplayFocusSheetView.swift", "MacTextSizePicker.swift"]
         case .thisMac: ["MacPanelView.swift", "VetroAction.swift"]

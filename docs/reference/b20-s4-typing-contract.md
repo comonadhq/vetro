@@ -40,7 +40,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 - One Mac text event holds at most 20 UTF-16 units. It never cuts a visible character.
 - A line break is never at the start of a longer event, because macOS drops the text after it. A line break behind a letter is text and not a Return press.
 - A blank line or a tab at the end of an event moves to the next event with the letter before it. Only a run of more than 19 line breaks still gives Return presses.
-- `ControlMessage` tag 56 (`textFocus`) gives a field number, one bit for a field with one line, one bit for selected text, and the place of the text cursor. It has no text, no name and no length.
+- `ControlMessage` tag 56 (`textFocus`) gives a field number and the place of the text cursor. It also has one bit for a field with one line and one bit for selected text. It has no text, no name and no length.
 - Both use `ProtocolFeatureSet` bit 15 (`textEntry`). With an older Host, only the Mac keys show.
 
 ## Text focus on the Mac
@@ -75,11 +75,11 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 
 ## Place of the keys and the picture
 
-- In Split, the picture keeps its size and place. The trackpad is below it, then one row of 10 Mac keys, then the phone keyboard.
+- In Split, the picture keeps its size and place at 1x. A zoomed one can be higher (`b20-s1-screen-models-contract.md`). The trackpad is below it, then one row of 10 Mac keys, then the phone keyboard.
 - An iPad in landscape has no room for that. There, a trackpad of 120 points sits in the middle of the Mac keys, above the iPad keyboard. It covers the lower part of the picture.
 - On a closed foldable, no key, no practice card and no banner is in the covered side.
 - The Shortcut Bar keeps its 48 points above the trackpad. When there is no room, it covers the lower part of the picture, and the picture moves. On a phone that is open like a laptop, it stays above the key row when the trackpad does not fit.
-- In Full, only the row of keys shows. A picture that fits above the keys sits there. A larger one keeps its size and moves.
+- In Full on an iPhone in portrait, the layout is that of Split when 160 points or more stay free above the row of keys. Else only the row of keys shows. A picture that fits above the keys sits there. A larger one keeps its size and moves.
 - On a phone that is open like a book, the row of keys goes over the lower part of the picture. The picture then moves as in Full.
 - The bubble of an open composition sits 8 points above the keys. The picture leaves room for it.
 - While a person types, the picture moves so that the text cursor of the Mac stays visible. It makes the smallest move that shows the cursor. After a pointer move, it follows the pointer again. With no place from the Mac, it follows the pointer.

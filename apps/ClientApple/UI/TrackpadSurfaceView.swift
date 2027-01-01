@@ -60,12 +60,11 @@ final class TrackpadControlUIView: UIView {
             )
             store.enqueueIndirectPointerBegan(location: location, in: size, buttons: buttons)
         }
-        if !fingerTouches.isEmpty {
-            store.cancelScrollMomentum(emitEndedIfDispatched: true)
-        }
         guard !fingerTouches.isEmpty else {
             return
         }
+        store.cancelScrollMomentum(emitEndedIfDispatched: true)
+        store.trackpadTouched()
         guard store.isWorkspaceFocused else {
             suppressFingerTouches(fingerTouches)
             return

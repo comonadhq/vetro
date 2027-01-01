@@ -34,6 +34,7 @@ struct SessionPlacesTests {
         "secondHandle": Row(rule: .leavesTheButtonsFree),
         "keyboardSwap": Row(rule: .isAButton),
         "toolButton": Row(rule: .isAButton),
+        "zoomPill": Row(rule: .leavesTheButtonsFree),
         "openTools": Row(rule: .opensFromTheButton),
         "gamepad": Row(rule: .leavesTheButtonsFree),
         "microphoneBadge": Row(rule: .leavesTheButtonsFree)
@@ -293,19 +294,6 @@ struct SessionPlacesTests {
         gamepad.frames.values + [gamepad.topBarFrame, gamepad.movingBarFrame]
     }
 
-    private func safeFrame(of screen: Screen) -> CGRect {
-        CGRect(
-            x: screen.safeArea.leading,
-            y: screen.safeArea.top,
-            width: screen.size.width - screen.safeArea.leading - screen.safeArea.trailing,
-            height: screen.size.height - screen.safeArea.top - screen.safeArea.bottom
-        )
-    }
-
-    func touchesTheFold(_ frame: CGRect, of screen: Screen) -> Bool {
-        screen.crease?.intersects(frame) == true
-    }
-
     private func frames(in places: SessionPlaces) -> [(part: String, frames: [CGRect])] {
         SessionSurface.allCases.map { surface in
             let isKeys = surface == .keys
@@ -326,6 +314,19 @@ struct SessionPlacesTests {
 }
 
 extension SessionPlacesTests {
+    func safeFrame(of screen: Screen) -> CGRect {
+        CGRect(
+            x: screen.safeArea.leading,
+            y: screen.safeArea.top,
+            width: screen.size.width - screen.safeArea.leading - screen.safeArea.trailing,
+            height: screen.size.height - screen.safeArea.top - screen.safeArea.bottom
+        )
+    }
+
+    func touchesTheFold(_ frame: CGRect, of screen: Screen) -> Bool {
+        screen.crease?.intersects(frame) == true
+    }
+
     @Test("The password bar stays visible, clear of the buttons and fold across screens", arguments: screens)
     func passwordBarStaysClearOfButtonsAndFold(screen: Screen) throws {
         for (basePlaces, name) in setups(of: screen) {

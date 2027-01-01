@@ -7,7 +7,7 @@ import UIKit
 @MainActor
 @Suite("Trackpad Dot Field Interaction", .serialized, .timeLimit(.minutes(1)))
 struct TrackpadDotFieldTests {
-    @Test("Idle field renders zero dots and touch illuminates a smooth radial gradient [control:trackpad-dot-matrix]")
+    @Test("An idle field lights no dot and touch illuminates a smooth radial gradient [control:trackpad-dot-matrix]")
     func idleAndRadialSpotlightGradient() throws {
         var field = TrackpadDotField(bounds: CGSize(width: 320, height: 200))
         #expect(field.isAnimating == false)

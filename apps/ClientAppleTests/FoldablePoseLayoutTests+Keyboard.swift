@@ -226,14 +226,22 @@ extension FoldablePoseLayoutTests {
         #expect(wide.videoFrame == CGRect(x: 0, y: 0, width: 874, height: 402))
         #expect(FoldGeometryAdapter.toolButtonCenter(for: wide, snapshot: landscape) == CGPoint(x: 437, y: 343))
 
-        let portrait = FoldGeometrySnapshot(
+        var portrait = FoldGeometrySnapshot(
             containerSize: CGSize(width: 402, height: 874),
             safeArea: EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0),
             view: .full
         )
+        let short = FoldGeometryAdapter.computeLayout(for: portrait)
+        #expect(short.pose == .split)
+        #expect(short.keyboard?.frame == CGRect(x: 0, y: 514, width: 402, height: 360))
+        #expect(short.videoFrame == CGRect(x: 0, y: 62, width: 402, height: 251))
+        #expect(short.trackpadFrame == CGRect(x: 0, y: 313, width: 402, height: 201))
+        #expect(FoldGeometryAdapter.displayFit(for: portrait).region == CGSize(width: 402, height: 750))
+        portrait.pictureAspect = 402.0 / 750
         let tall = FoldGeometryAdapter.computeLayout(for: portrait)
-        #expect(tall.keyboard?.frame == CGRect(x: 0, y: 514, width: 402, height: 360))
-        #expect(tall.videoFrame == CGRect(x: 0, y: 0, width: 402, height: 514))
+        #expect(tall.pose == .full && tall.trackpadFrame == nil)
+        #expect(tall.keyboard?.frame == CGRect(x: 0, y: 610, width: 402, height: 264))
+        #expect(tall.videoFrame == CGRect(x: 0, y: 0, width: 402, height: 610))
         #expect(FoldGeometryAdapter.displayFit(for: portrait).region == CGSize(width: 402, height: 750))
 
         let pad = FoldGeometrySnapshot(containerSize: CGSize(width: 834, height: 1210), isPad: true)

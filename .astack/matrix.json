@@ -721,7 +721,12 @@
     "apps/ClientAppleUITests/HeldMacUITests.swift",
     "apps/ClientAppleTests/MacWaysTests.swift",
     "apps/ClientAppleTests/MacWaysCheckTests.swift",
-    "apps/ClientAppleUITests/MacWaysUITests.swift"
+    "apps/ClientAppleUITests/MacWaysUITests.swift",
+    "apps/ClientAppleTests/PictureRoomTests.swift",
+    "apps/ClientAppleTests/FoldablePoseLayoutTests+Zoom.swift",
+    "apps/ClientAppleTests/ClientZoomControlsTests.swift",
+    "apps/ClientAppleTests/SessionPlacesTests+Pills.swift",
+    "apps/ClientAppleTests/TrackpadRestTests.swift"
   ],
   "links": [
     {
@@ -1680,7 +1685,12 @@
     {
       "criterion": "TRACKPAD-DOTS-1",
       "controls": [
-        "trackpad-dot-matrix"
+        "trackpad-dot-matrix",
+        "trackpad-dots-rest",
+        "trackpad-rest-opacity",
+        "trackpad-word-three-sessions",
+        "trackpad-dots-visible",
+        "trackpad-word-room"
       ]
     },
     {
@@ -2550,7 +2560,8 @@
         "split-divider-cancel",
         "split-divider-area",
         "layout-reduce-motion",
-        "split-divider-limited"
+        "split-divider-limited",
+        "full-keyboard-is-split"
       ]
     },
     {
@@ -2703,7 +2714,8 @@
         "client-mac-cursor-failover",
         "split-touch-arrow",
         "host-cursor-window",
-        "client-arrow-view-only"
+        "client-arrow-view-only",
+        "full-keys-touch-arrow"
       ]
     },
     {
@@ -3047,7 +3059,9 @@
         "device-display-fold",
         "device-display-view",
         "device-display-ios-keyboard",
-        "device-display-share"
+        "device-display-share",
+        "device-display-no-zoom",
+        "device-display-full-keyboard"
       ]
     },
     {
@@ -4389,7 +4403,9 @@
       "controls": [
         "shortcut-keys-for-app",
         "shortcut-pin-one-list",
-        "shortcut-bar-older-mac"
+        "shortcut-bar-older-mac",
+        "shortcut-bar-first-key",
+        "shortcut-bar-first-key-hit"
       ]
     },
     {
@@ -4422,7 +4438,8 @@
         "shortcut-keys-saved",
         "shortcut-keys-from-pins",
         "shortcut-keys-damaged-entry",
-        "shortcut-bar-next-session"
+        "shortcut-bar-next-session",
+        "shortcut-bar-on-at-first"
       ]
     },
     {
@@ -7401,6 +7418,28 @@
         "mac-ways-use",
         "mac-ways-voice",
         "mac-ways-voice-states"
+      ]
+    },
+    {
+      "criterion": "SM-ZOOM-1",
+      "controls": [
+        "picture-fills-region",
+        "picture-point-round-trip",
+        "split-grows-with-zoom",
+        "zoom-moves-after-the-pinch",
+        "zoom-pill-tap",
+        "session-places-zoom-pill",
+        "zoom-pill-guide",
+        "zoom-pill-hit",
+        "picture-region-grows",
+        "picture-region-shrinks",
+        "picture-other-mac",
+        "picture-pinch-point",
+        "split-zoom-heights",
+        "split-zoom-kept",
+        "split-zoom-answer",
+        "session-places-pill-shown",
+        "session-places-pill-hides"
       ]
     }
   ],

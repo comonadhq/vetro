@@ -99,6 +99,7 @@ extension FoldablePoseLayoutTests {
         let size: CGSize
         let covered: CGFloat
         let aspect: CGFloat
+        var trackpad: CGRect?
     }
 
     @Test("The key row leaves only the covered side of a closed foldable [control:phone-keyboard-side-inset]")
@@ -118,7 +119,12 @@ extension FoldablePoseLayoutTests {
     }
 
     @Test("In Full, no key and no tool is behind the phone keyboard [control:phone-keyboard-full-place]", arguments: [
-        FullScreen(size: CGSize(width: 402, height: 874), covered: 335, aspect: 1.6),
+        FullScreen(
+            size: CGSize(width: 402, height: 874),
+            covered: 335,
+            aspect: 1.6,
+            trackpad: CGRect(x: 0, y: 313, width: 402, height: 180)
+        ),
         FullScreen(size: CGSize(width: 402, height: 874), covered: 335, aspect: 0.5),
         FullScreen(size: CGSize(width: 874, height: 402), covered: 210, aspect: 1.6),
         FullScreen(size: CGSize(width: 1210, height: 834), covered: 400, aspect: 1.6)
@@ -152,7 +158,7 @@ extension FoldablePoseLayoutTests {
         let bubble = try #require(CompositionPlace.frame(in: layout))
         #expect(bubble.maxY < keyboard.frame.minY)
         #expect(!isCovered || (layout.uncoveredBand?.upperBound ?? .infinity) + layout.videoFrame.minY < bubble.minY)
-        #expect(layout.trackpadFrame == nil)
+        #expect(layout.trackpadFrame == item.trackpad)
         let tool = FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot)
         #expect(tool.y + FoldGeometryAdapter.toolButtonSize / 2 <= keyboard.frame.minY)
         #expect(FoldGeometryAdapter.swapButtonCenter(from: tool, in: layout, snapshot: snapshot).y >= 22)

@@ -27,7 +27,8 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 - In Full, the picture of the Vetro Display uses 95 percent or more of an iPad in each direction. On an iPhone in landscape, it uses 80 percent or more. A Mac display of another shape has bands.
 - An open foldable has no safe area at its sides. The rule then uses the space at the bottom edge, which is 34 points on the simulator.
 - The keyboard of the phone does not change the region. With a hardware keyboard, iOS shows a small bar or nothing, and this does not change the region either.
-- The Mac keyboard in Full does not change the region, because a person opens it often. On a narrow screen the picture then sits above the keys, with bands at its sides.
+- The Mac keyboard in Full does not change the region, because a person opens it often. On a narrow screen the picture then sits above the keys, with bands at its sides. The view decides the region (`FoldGeometryAdapter.resolvePose`), also while Full with keys has the layout of Split.
+- The zoom of the picture does not change the region.
 - In Split, the region is the place of a 4:3 picture. The shape of the present picture has no effect, so a new display cannot cause a next one.
 - The picture fills a rest of 0.5 percent or less, because the Mac size has even numbers. The pointer and the taps use the same frame as the picture.
 
@@ -91,7 +92,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 | Criterion | Control | Test file |
 |---|---|---|
 | DISP-SHAPE-1 | `device-display-shape` | `Tests/CoreProtocolTests/CaptureSurfaceTests.swift` |
-| DISP-SHAPE-1 | `device-display-fill`, `device-display-pad`, `device-display-rest`, `device-display-no-loop`, `device-display-corners`, `device-display-fold`, `device-display-share` | `apps/ClientAppleTests/DisplayFitTests.swift` |
+| DISP-SHAPE-1 | `device-display-fill`, `device-display-pad`, `device-display-rest`, `device-display-no-loop`, `device-display-corners`, `device-display-fold`, `device-display-share`, `device-display-no-zoom`, `device-display-full-keyboard` | `apps/ClientAppleTests/DisplayFitTests.swift` |
 | DISP-SHAPE-1 | `device-display-view`, `device-display-ios-keyboard` | `apps/ClientAppleTests/DeviceDisplayViewTests.swift` |
 | DISP-TEXT-1 | `device-display-text`, `device-display-narrow` | `apps/ClientAppleTests/DisplayFitTests.swift` |
 | DISP-TEXT-1 | `host-vetro-scale` | `apps/HostMacTests/HostVetroDisplayTests.swift` |

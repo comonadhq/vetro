@@ -196,8 +196,6 @@ struct MacPanelView: View {
             tile(VetroAction(.sendPhotos) { store.openPhotoPicker() }, facts: facts)
         case .sendFile:
             fileTile(facts: facts)
-        case .zoom:
-            zoomTile
         case .macDetails:
             tile("Mac Details", systemImage: "info.circle") { actions.openMacDetails?() }
         case .settings:
@@ -224,16 +222,6 @@ struct MacPanelView: View {
                 await store.cancelTransfer()
             }
         }
-    }
-
-    private var zoomTile: some View {
-        ZoomScaleControlView(
-            zoomScale: store.cursorState.zoomScale,
-            viewportCenter: store.cursorState.activeViewportCenter,
-            minHeight: minTileHeight,
-            onZoomScaleChange: { store.setZoomScale($0, centeredAt: $1) }
-        )
-        .home(.zoom)
     }
 
     private var endButton: some View {
