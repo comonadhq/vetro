@@ -51,6 +51,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 - A hardware keyboard and the gamepad send positions (tag 4). A hardware keyboard has the same positions as the layout that the person selected on the Mac, and games read positions.
 - A key with no sign keeps its position: Return, Space, Tab, Esc, Delete, the arrows, the function keys and the modifiers. So does a sign that the layout does not have.
 - Some layouts give a sign such as `^` or `~` only with a dead key. The Host then presses the dead key and Space.
+- A password goes through a different map (`ASCIICapableLayoutMap`), because macOS uses a layout with Latin letters in a password field. There too, a dead key gets a Space, so `^` does not join the next letter. This holds for a password that the person types on the phone, and for the saved password of an unlock or a password prompt.
 - A shortcut with Command takes the letter that the layout gives with Command. So Command and A is Command-A in French, in Russian and in Dvorak - QWERTY ⌘.
 - In a shortcut, Shift with a letter or a digit stays Shift. Shift with a mark gives the second mark of the key. When that mark needs Option, the Host presses the first mark and Shift. Control with a digit gets no added Shift, because macOS finds the numbers of its spaces by their position.
 - A layout with no Latin letters keeps all positions while no Command or Control is down. Its own letters also sit on the keys for marks: the Russian letters `б` and `ю` are on the comma and the period. With labels there, a person cannot write these letters.
@@ -119,7 +120,6 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 - Fields at the same place in two tabs of one browser window count as one field.
 - On a layout with no Latin letters, the drawn keys type by their position. The phone keyboard types each letter there.
 - With Option, a sign that needs Option on the Mac gives the sign alone.
-- A password from the phone keyboard goes through a different map (`ASCIICapableLayoutMap`). There, a dead key such as `^` can join the next letter.
 - With a Chinese or Japanese input source active on the Mac, that source can take Latin text first.
 
 ## Acceptance criteria
@@ -129,7 +129,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 - Given a Mac that refuses input, then the phone sends 0 text, and it gives the reason. The Mac posts no part of a change [criterion:TYPE-REFUSED-1].
 - Given a change to the Mac keys, then the phone keyboard hides and 0 keys stay held [criterion:TYPE-SWAP-1].
 - Given a text longer than one chunk, then it arrives complete, in order and with its line breaks [criterion:TYPE-LONG-1].
-- Given Return, Delete, an arrow or a shortcut, then the Mac gets a key press. Given a drawn sign, then the Mac gets that sign on each layout with Latin letters, and no key stays down. Given a hardware key, then the Mac gets its position [criterion:TYPE-KEYS-1].
+- Given Return, Delete, an arrow or a shortcut, then the Mac gets a key press. Given a drawn sign, then the Mac gets that sign on each layout with Latin letters, and no key stays down. Given a hardware key, then the Mac gets its position. Given a password, then each of its signs arrives alone [criterion:TYPE-KEYS-1].
 - Given a focused field, then the Host reports its number and place and no text [criterion:FOCUS-REPORT-1].
 - Given a new field, then the last keyboard opens, and at the end of the focus the old form returns [criterion:FOCUS-KEYBOARD-1].
 - Given a keyboard that the person closed, then it stays closed until the next field [criterion:FOCUS-KEYBOARD-2].
@@ -167,6 +167,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 | TYPE-KEYS-1 | `key-label-wire`, `key-label-refused`, `key-label-negotiated` | `Tests/CoreProtocolTests/KeyLabelProtocolTests.swift` |
 | TYPE-KEYS-1 | `key-label-table`, `drawn-key-types-label`, `drawn-shortcut-letter`, `drawn-shortcut-marks`, `drawn-key-us`, `drawn-key-own-alphabet` | `Tests/InputEngineTests/MacKeyLayoutTests.swift` |
 | TYPE-KEYS-1 | `hardware-key-position`, `drawn-key-layout-change`, `drawn-key-output-paths`, `drawn-key-held-shift`, `drawn-key-live-layout` | `Tests/InputEngineTests/DrawnKeyInputTests.swift` |
+| TYPE-KEYS-1 | `password-dead-key`, `password-sign-law`, `password-dead-key-space` | `Tests/InputEngineTests/PasswordLayoutTests.swift` |
 | TYPE-KEYS-1 | `client-key-label-table`, `client-key-label`, `client-key-label-older-mac` | `apps/ClientAppleTests/DrawnKeyTests.swift` |
 | FOCUS-REPORT-1 | `text-focus-wire`, `text-focus-negotiation` | `Tests/CoreProtocolTests/TextEntryProtocolTests.swift` |
 | FOCUS-REPORT-1 | `text-focus-rules`, `text-focus-watch-limit`, `text-focus-same-field`, `text-focus-other-window`, `text-focus-bad-selection`, `text-focus-selected-text` | `Tests/AccessibilityReaderTests/TextFocusTests.swift` |
