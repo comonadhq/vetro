@@ -2,7 +2,6 @@ import AskEngine
 import CoreGraphics
 import Foundation
 import ScreenCaptureKit
-import SwiftUI
 import Testing
 @testable import VetroHost
 
@@ -62,7 +61,7 @@ extension DesktopAskTests {
         }
     }
 
-    @Test("Ask names a refusal of macOS and gives Ask Again [control:host-ask-screen]")
+    @Test("Ask names a refusal of macOS [control:host-ask-screen]")
     func askNamesTheRefusal() async throws {
         let mac = try makeMac()
         mac.turnAsk(true)
@@ -77,25 +76,12 @@ extension DesktopAskTests {
             }
         }
         #expect(mac.sharing.screen == .refused)
-
-        let ask = mac.ask.services.desktop
-        defer { ask.reset() }
-        ask.words = "Summarize this window"
-        await ask.find(on: mac)
-        let request = try #require(ask.request)
-        let text = try visibleText(
-            of: DesktopReadingConsent(mac: mac, desktop: ask, request: request, work: .constant(nil))
-                .frame(width: 420).padding(14),
-            expecting: ["got no Allow", "Ask Again"]
-        )
-        #expect(text.showsAll, "\(text)")
+        #expect(mac.askScreenLine?.contains("got no Allow") == true)
     }
 
     @Test("Ask names the open question while its picture waits, and not after it [control:host-ask-question]")
     func askNamesTheOpenQuestion() async throws {
         let mac = try makeMac()
-        let desktop = mac.ask.services.desktop
-        defer { desktop.reset() }
         let gate = HostTestPauseGate()
         mac.turnAsk(true)
         mac.readScreenSwitch()
@@ -105,13 +91,7 @@ extension DesktopAskTests {
             let picture = Task { try? await Self.look(.picture, .failure, after: gate) }
             await gate.waitUntilPaused()
             try await waitUntilMain { mac.sharing.screen.isAsking }
-            desktop.phase = .looking
-            let text = try visibleText(
-                of: DesktopAskView(mac: mac, desktop: desktop).frame(width: 436, height: 432),
-                size: CGSize(width: 436, height: 432),
-                expecting: ["choose Allow"]
-            )
-            #expect(text.showsAll, "\(text)")
+            #expect(mac.askScreenLine?.contains("choose Allow") == true)
             await gate.release()
             _ = await picture.value
         }

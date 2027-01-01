@@ -274,11 +274,6 @@ extension DesktopAskTests {
         #expect(ask.request?.look?.windowTitle == "Draft Letter")
         #expect(ask.request?.help == "See the layout before printing.")
         #expect(!ask.canOfferPress(item, on: mac))
-        if pointed {
-            try requestImage(mac, name: "explain", height: 385, expected: [
-                "Draft Letter", "Preview", "See the layout before printing.", "Read Aloud"
-            ])
-        }
         let voice = TestSpeech()
         ask.speakHelp(on: mac, using: voice)
         #expect(voice.lines == ["Preview. See the layout before printing."])

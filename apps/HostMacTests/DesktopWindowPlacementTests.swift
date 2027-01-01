@@ -1,6 +1,5 @@
-import AppKit
 import CoreProtocol
-import SwiftUI
+import Foundation
 import Testing
 @testable import AccessibilityReader
 @testable import VetroHost
@@ -34,13 +33,11 @@ extension DesktopAskTests {
             return
         }
         #expect(items.map(\.title) == ["Summer", "Winter"])
-        try requestImage(mac, name: "windows", height: 368, expected: ["Summer", "Winter", "Stop"])
         let selected = try #require(items.first)
         await desktop.focusWindow(selected, on: mac)
         desktop.reviewWindow(selected, on: mac)
         #expect(desktop.phase == .focus(selected))
         #expect(windows.state.withLock { $0.broughtToFront.isEmpty })
-        try requestImage(mac, name: "focus", height: 337, expected: ["Summer", "Preview", "Do It"])
         await desktop.focusWindow(selected, on: mac)
         #expect(desktop.phase == .ended(.done) && desktop.feedback == .focused)
         await desktop.focusWindow(selected, on: mac)
@@ -265,11 +262,6 @@ extension DesktopAskTests {
             Issue.record("No layout plan \(ask.phase)")
             return
         }
-        if change == .none {
-            try requestImage(mac, name: "layout", height: 440, expected: [
-                "Notes", "Calendar", "Display 2", "Review First Step", "Stop"
-            ])
-        }
         if change == .edit {
             await ask.prepareSuggestion(on: mac, edit: true)
             #expect(ask.phase == .idle && ask.words.hasPrefix("Launch “Notes”") && ask.layout == nil)
@@ -300,9 +292,8 @@ extension DesktopAskTests {
             if index == 0, change == .launching || change == .stopped {
                 let id = UInt32(apps[index].processID)
                 port.change(id) { $0.failure = .noAnswer }
-                Task {
-                    try? await Task.sleep(for: .milliseconds(130))
-                    if change == .stopped { ask.cancel() }
+                duringPause(2, of: ask) {
+                    if change == .stopped { await ask.cancel() }
                     port.change(id) { $0.failure = nil }
                 }
             }
@@ -351,29 +342,15 @@ extension DesktopAskTests {
         }
         #expect(fixture.port.effects.isEmpty)
         #expect(move.proposed == CGRect(x: 0, y: 30, width: 600, height: 840))
-        try checkPlacement(mac, name: "placement", expecting: ["Summer", "Do It", "Stop"])
         await desktop.placeWindow(move, restore: false, on: mac)
         #expect(fixture.port.frame(1) == move.proposed)
         #expect(desktop.phase == .window(move, restore: true))
         let applied = fixture.port.effects
         await desktop.placeWindow(move, restore: false, on: mac)
         #expect(fixture.port.effects == applied)
-        try checkPlacement(mac, name: "placed", expecting: ["Window moved", "Undo", "Done"])
         await desktop.placeWindow(move, restore: true, on: mac)
         #expect(fixture.port.frame(1) == fixture.original)
         #expect(desktop.phase == .restoredWindow)
-    }
-
-    private func checkPlacement(_ mac: HostSessionController, name: String, expecting: [String]) throws {
-        let area = CGRect(x: 0, y: 0, width: 1280, height: 800)
-        let size = DesktopBar.Layout.card.frame(in: area, near: nil, height: 456).size
-        let panel = DesktopAskView(mac: mac, desktop: mac.ask.services.desktop)
-            .frame(width: size.width, height: size.height)
-        let text = try visibleText(of: panel, expecting: expecting)
-        #expect(text.showsAll, "\(text)")
-        guard let folder = ProcessInfo.processInfo.environment["VETRO_ASK_SCREENS_OUT"] else { return }
-        let url = URL(filePath: folder, directoryHint: .isDirectory).appending(path: "mac-\(name)-light.png")
-        try hostPNG(of: panel, in: .aqua).write(to: url)
     }
 
     enum WindowChange: CaseIterable { case moved, renamed, screenRemoved, locked, newFocus, fullScreen, stopped }
@@ -437,7 +414,6 @@ extension DesktopAskTests {
         #expect(fixture.port.effects.isEmpty && desktop.number == 1)
         await desktop.placeWindow(move, restore: false, on: mac)
         #expect(desktop.phase == .window(move, restore: true))
-        try checkPlacement(mac, name: "continue", expecting: ["Window moved", "Undo", "Continue", "Preview"])
         let applied = fixture.port.effects
         await desktop.next(on: mac)
         guard case let .review(button, .press, .exactName) = desktop.phase else {

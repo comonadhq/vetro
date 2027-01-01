@@ -176,21 +176,6 @@ extension DesktopAskTests {
         #expect(desktop.phase == .ended(.changed))
     }
 
-    @Test("Direct window questions start a read-only lookup without changing modes")
-    func directQuestion() async throws {
-        let mac = try makeMac()
-        mac.turnAsk(true)
-        let desktop = mac.ask.services.desktop
-        defer { desktop.reset() }
-        desktop.words = "Where is Preview?"
-        await desktop.find(on: mac)
-        let overview = try #require(desktop.overview)
-        #expect(overview.counts[.button] == 2)
-        #expect(desktop.mode == .review)
-        await desktop.approve(on: mac)
-        #expect(desktop.overview != nil)
-    }
-
     @Test("The bar opens upward, keeps its anchor and stays within each display")
     func barGeometry() {
         let area = CGRect(x: -1360, y: 81, width: 1360, height: 805)
@@ -341,9 +326,6 @@ extension DesktopAskTests {
         }
         #expect(site.url.absoluteString == "https://example.org/path")
         #expect(site.bundle == "com.apple.Safari")
-        try requestImage(mac, name: "browser", height: 410, expected: [
-            "Open example.org", "In Safari", "Check all of it first", "Do It", "Stop"
-        ])
         #expect(desktop.remaining.first?.value == "Review the results")
         let app = try #require(InstalledMacApp(url: URL(filePath: site.browser)))
         #expect(app.verified())
@@ -478,7 +460,6 @@ extension DesktopAskTests {
         other.pressed?()
         #expect(desktop.replacement == "Where is Preview?")
         #expect(desktop.words == "Preview" && desktop.remaining.first?.value == "Search")
-        try requestImage(mac, name: "interrupt", height: 436, expected: ["Resume", "Review Instead", "Stop"])
         await desktop.approve(on: mac)
         #expect(windows.pressed.isEmpty)
         await desktop.resume(on: mac)

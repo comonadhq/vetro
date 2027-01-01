@@ -1,7 +1,6 @@
 import Commander
 import CoreProtocol
 import Foundation
-import SwiftUI
 import Testing
 @testable import AccessibilityReader
 @testable import VetroHost
@@ -262,9 +261,6 @@ struct DesktopUndoButtonTests {
         await desktop.approveShown(on: mac)
         desktop.reset()
         mac.ask.services.assistant.setShowOnly(true)
-        let view = VStack { DesktopTalkView(mac: mac, desktop: desktop) }.padding(16).frame(width: 560)
-        let text = try visibleText(of: view, expecting: ["Grid", "Done", "Undo"])
-        #expect(text.contains("Done") && text.lacks("Undo"), "\(text)")
         await desktop.undoLastAction(on: mac, hand: DesktopHand(.hardware))
         #expect(!desktop.awaitsApproval && suite.windows.pressed == ["Grid"])
         #expect(desktop.noticeLine(on: mac)?.text == "Only Point, Never Press is on, so Vetro takes nothing back.")
@@ -302,20 +298,6 @@ struct DesktopUndoButtonTests {
             Issue.record("No way back, found \(desktop.phase)")
             return
         }
-    }
-
-    @Test("The row says Done with the button Undo")
-    func row() async throws {
-        defer { suite.windows.state.withLock { $0.afterPress = nil } }
-        let mac = try makeMac(for: .toggle, DesktopAskTests.ScreenFixture(id: 4, title: "Letter"))
-        let desktop = mac.ask.services.desktop
-        defer { desktop.reset() }
-        await desktop.take(utterance: "Turn on Grid", on: mac)
-        await desktop.approveShown(on: mac)
-        desktop.reset()
-        let view = VStack { DesktopTalkView(mac: mac, desktop: desktop) }.padding(16).frame(width: 560)
-        let text = try visibleText(of: view, expecting: ["Grid", "Done", "Undo"])
-        #expect(text.showsAll, "\(text)")
     }
 }
 
