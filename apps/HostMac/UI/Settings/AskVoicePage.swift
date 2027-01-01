@@ -56,7 +56,7 @@ struct AskVoicePage: View {
         )
         AskSwitchRow(
             title: "Reduce Echo With Voice Processing",
-            line: "When Vetro listens, it leaves out the sound that this Mac plays.",
+            line: "With a microphone of this Mac, Vetro hears less of the sound that the Mac plays.",
             isOn: $options.echo
         )
     }

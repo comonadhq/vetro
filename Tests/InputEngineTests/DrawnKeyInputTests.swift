@@ -50,6 +50,74 @@
             #expect(await !engine.hasHeldInputs)
         }
 
+        @Test(
+            "A key that a drawn and a hardware key hold goes up with the last one [control:drawn-key-shared-hold]",
+            arguments: [KeyName.position, .usLabel], [KeyName.position, .usLabel]
+        )
+        func sharedKeyGoesUpWithTheLastHold(firstPress: KeyName, firstLift: KeyName) throws {
+            let layout = try SystemLayout("French").keys
+            func move(_ names: KeyName, isDown: Bool, in tracker: inout HeldInputTracker) -> [InjectedHIDAction] {
+                let scancode: UInt16 = names == .position ? 0x0C : 0x00
+                return tracker.translate(
+                    .key(scancode: scancode, isDown: isDown, modifiers: [], names: names),
+                    mappedPoint: nil,
+                    layout: layout
+                )
+            }
+            func both(from first: KeyName) -> [KeyName] {
+                first == .position ? [.position, .usLabel] : [.usLabel, .position]
+            }
+            let up = InjectedHIDAction.key(scancode: 0x0C, isDown: false, modifiers: [])
+            var tracker = HeldInputTracker()
+            for names in both(from: firstPress) {
+                #expect(move(names, isDown: true, in: &tracker) == [.key(scancode: 0x0C, isDown: true, modifiers: [])])
+            }
+            var lost = tracker
+            #expect(lost.releaseAllActions() == [up])
+            #expect(!lost.hasHeldInputs)
+
+            #expect(both(from: firstLift).map { move($0, isDown: false, in: &tracker) } == [[], [up]])
+            #expect(!tracker.hasHeldInputs)
+        }
+
+        @Test("A drawn ^ lifts no dead key and no Space of a hardware keyboard [control:drawn-key-dead-hold]")
+        func deadKeyStaysWithTheHardware() throws {
+            let layout = try SystemLayout("German").keys
+            let sign = layout.press(ofLabel: 0x16, with: .shift)
+            #expect(sign.isDeadKey)
+            for held in [sign.scancode, 0x31] {
+                let hardware = [true, false].map { InputEvent.key(scancode: held, isDown: $0, modifiers: []) }
+                let drawn = [(true, KeyModifiers.shift), (false, [])].map { isDown, modifiers in
+                    InputEvent.key(scancode: 0x16, isDown: isDown, modifiers: modifiers, names: .usLabel)
+                }
+                var tracker = HeldInputTracker()
+                let lifts = [hardware[0], drawn[0], drawn[1], hardware[1]].map { event in
+                    tracker.translate(event, mappedPoint: nil, layout: layout)
+                        .count { $0 == .key(scancode: held, isDown: false, modifiers: []) }
+                }
+                #expect(lifts == [0, 0, 0, 1], "\(held)")
+                #expect(!tracker.hasHeldInputs)
+            }
+        }
+
+        @Test("A zoom step leaves out a key that a hardware keyboard holds [control:content-zoom-held-key]")
+        func zoomLeavesAHeldKey() throws {
+            let layout = try SystemLayout("German").keys
+            let plus = layout.zoomPress(isIn: true).scancode
+            var tracker = HeldInputTracker()
+            func zoom(_ delta: Double) -> [InjectedHIDAction] {
+                tracker.translateContentZoomKeySteps(phase: .changed, magnificationDelta: delta, layout: layout)
+            }
+            func hold(_ isDown: Bool) -> [InjectedHIDAction] {
+                tracker.translate(.key(scancode: plus, isDown: isDown, modifiers: []), mappedPoint: nil, layout: layout)
+            }
+            #expect(hold(true).count == 1)
+            #expect(zoom(0.3).isEmpty)
+            #expect(hold(false) == [.key(scancode: plus, isDown: false, modifiers: [])])
+            #expect(zoom(0.02).isEmpty)
+            #expect(zoom(0.1).count == 3)
+        }
+
         @Test("The assistant shortcut follows its label [control:companion-shortcut-layout]")
         func assistantShortcutFollowsItsLabel() async throws {
             let mac = try LayoutMac(SystemLayout("French").keys)
@@ -181,14 +249,29 @@
     }
 
     final class KeyboardLog: VirtualKeyboardPort {
-        private let reports = Mutex<[Data]>([])
-
-        var states: [KeyboardReportState?] {
-            reports.withLock(\.self).map(KeyboardReport.decode)
+        private struct State {
+            var reports: [Data] = []
+            var untilFailure: Int?
         }
 
-        func send(_ report: Data) {
-            reports.withLock { $0.append(report) }
+        private let state: Mutex<State>
+
+        init(failing index: Int? = nil) {
+            state = Mutex(State(untilFailure: index))
+        }
+
+        var states: [KeyboardReportState?] {
+            state.withLock(\.reports).map(KeyboardReport.decode)
+        }
+
+        func send(_ report: Data) throws(InputEngineError) {
+            let arrives = state.withLock { state in
+                defer { state.untilFailure = state.untilFailure.map { $0 - 1 } }
+                guard state.untilFailure != 0 else { return false }
+                state.reports.append(report)
+                return true
+            }
+            if !arrives { throw .eventCreationFailed("no report") }
         }
 
         func close() {}

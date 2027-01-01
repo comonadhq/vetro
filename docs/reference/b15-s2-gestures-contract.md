@@ -21,6 +21,7 @@ The plan in `docs/plans/vetro-v1/B15.md`, ADR 0007, and ADR 0011 record the deci
 - `CGEventInjector.makeScrollEvent` sets public `CGEventField.scrollWheelEventScrollPhase` and `CGEventField.scrollWheelEventMomentumPhase` for active, momentum, and none phases (`Sources/InputEngine/EventInjector.swift`).
 - `HeldInputTracker.translateContentZoomKeySteps` accumulates magnification deltas against threshold `0.12` and emits Command-Plus or Command-Minus key steps (`Sources/InputEngine/HeldInputTracker.swift`).
 - `MacKeyLayout.zoomPress` finds the two keys on the layout of the Mac. To enlarge, it takes `=` when that key needs fewer modifiers than `+`, and `+` in each other case. On the US layout these are `0x18` and `0x1B`.
+- A step whose key is already down does nothing, and no later event brings it back. So a zoom never lifts a key that a person holds on a hardware keyboard.
 - `InputEngine` defaults `enableNativeMagnifyEvents` to `false` (`Sources/InputEngine/InputEngine.swift`).
 - With the flag off, `contentZoom` injects Command-Plus or Command-Minus key steps and 0 `.magnify` actions.
 - With the flag on, `InputEngine` tries `.magnify` through `MagnifyEventSPI` (`Sources/InputEngine/MagnifyEventSPI.swift`).
@@ -87,6 +88,7 @@ The plan in `docs/plans/vetro-v1/B15.md`, ADR 0007, and ADR 0011 record the deci
 | SCROLL-HOST-4 | `host-scroll-number` | `Tests/InputEngineTests/ExactScrollTests.swift` | "The answer for one scroll never decides the next one" |
 | ZOOM-HOST-1 | `host-content-zoom-gate` | `Tests/InputEngineTests/ScrollAndZoomInputTests.swift` | "Content zoom posts Command-Plus/Minus by default and respects the gate" |
 | ZOOM-HOST-1 | `content-zoom-layout` | `Tests/InputEngineTests/MacKeyLayoutTests.swift` | "The content zoom gives + or = and then - on each layout" |
+| ZOOM-HOST-1 | `content-zoom-held-key` | `Tests/InputEngineTests/DrawnKeyInputTests.swift` | "A zoom step leaves out a key that a hardware keyboard holds" |
 | TOUCH-1 | `picture-touch-maps-viewport` | `apps/ClientAppleTests/DirectPictureTouchTests.swift` | "Tap at 2x local zoom clicks the Mac point under the finger" |
 | TOUCH-1 | `picture-touch-swipes` | `apps/ClientAppleTests/DirectPictureTouchTests+Swipes.swift` | "Mac picture supports three- and four-finger swipes" |
 | MOMENTUM-1 | `scroll-momentum-phases` | `apps/ClientAppleTests/ScrollMomentumTests.swift` | "Fast flick emits active phases then coasts through momentum phases" |

@@ -111,6 +111,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 - The Host reads the list of displays and the click area first, and then decides with no wait between.
 - When the active display has a new size or a new place, the Host starts the same picture again with a new click area.
 - A new number of pixels also starts the picture of a Vetro Display again. After the start, the Host sends the present list of displays.
+- When a Mac with no display gets a display during a Session, the Host starts the picture of that display. The phone needs no tap.
 - Before the welcome, a display change waits. One check runs after the welcome.
 - When a new size gives no picture, the Host tries one more time and then answers.
 - Each start obeys a stop of the sharing. A stop that arrives during a start ends it. Only a later choice of the phone starts a picture again.
@@ -136,7 +137,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 - Given a failure or App Lock in a step of the fit, then no empty Vetro Display stays on a Mac with a display. On a Mac with no display, a failure of the window keeps it. A failure shows its reason [criterion:DISP-FIT-2].
 - Given Undo, then the old view, the old display and the old choice are back [criterion:DISP-FIT-3].
 - Given the key and Mac text that is too small, then the pill shows in 3 Sessions at a free place. With no key, no pill shows [criterion:DISP-FIT-4].
-- Given a display change on the Mac, then an open request keeps its answer and clicks go to the right place [criterion:DISP-MAC-1].
+- Given a display change on the Mac, then an open request keeps its answer and clicks go to the right place. The first display of a Mac gives its picture [criterion:DISP-MAC-1].
 - Given a stop at the Mac during a start or a display request, then no picture follows [criterion:DISP-STOP-1].
 
 ## Controls
@@ -170,7 +171,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 | DISP-FIT-4 | `fit-offer-rule`, `fit-offer-sessions`, `fit-offer-key` | `apps/ClientAppleTests/FitOfferTests.swift` |
 | DISP-FIT-4 | `session-places-fit-pill` | `apps/ClientAppleTests/SessionPlacesTests+Pills.swift` |
 | DISP-FIT-4 | `fit-pill-hit` | `apps/ClientAppleUITests/FitUITests.swift` |
-| DISP-MAC-1 | `host-display-set-waits`, `host-display-set-late`, `host-display-set-area`, `host-display-set-welcome`, `host-display-set-list` | `apps/HostMacTests/HostDisplaySetTests.swift` |
+| DISP-MAC-1 | `host-display-set-waits`, `host-display-set-late`, `host-display-set-area`, `host-display-set-welcome`, `host-display-set-list`, `host-display-set-first` | `apps/HostMacTests/HostDisplaySetTests.swift` |
 | DISP-MAC-1 | `host-vetro-window-closes`, `host-vetro-window-start`, `host-vetro-window-gone` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
 | DISP-STOP-1 | `host-display-set-stop` | `apps/HostMacTests/HostDisplaySetTests.swift` |
 | DISP-STOP-1 | `host-vetro-stop`, `host-vetro-stop-window`, `host-vetro-stop-look` | `apps/HostMacTests/HostVetroDisplayTests.swift` |

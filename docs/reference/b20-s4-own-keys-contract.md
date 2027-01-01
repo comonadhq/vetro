@@ -44,6 +44,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 ## Limits
 
 - iPadOS keeps some shortcuts of a hardware keyboard for itself. The Mac keys of the sheet can record each of them.
+- An earlier pre-release saved the position of a hardware key, and this version reads the saved key as a sign. So a shortcut from a hardware keyboard with a different layout can now send a different letter. `⌘Z` of a French keyboard from that time sends `⌘W`, which can close a tab or a window. The key in the Shortcut Bar shows the signs that it sends, here `⌘W`, also below a name. When the signs are wrong, remove the shortcut and record it again.
 - Control with an arrow and Command Tab need a test on a real Mac, because the modifiers go with the key.
 - A hardware key with a sign that the Mac keys do not have, such as `ö`, records the US sign of its position. The sheet shows this sign, and the key sends it. A sign that a US keyboard has above a digit, such as `$`, does the same.
 - Some layouts give only the first mark of a key while Command and Shift are down. The tables of iOS for Spanish, Swedish and Swiss keyboards do this. The recorder then keeps Shift with the first mark, so the sheet can show a different sign. The German table has `/` for Command, Shift and `ß`, and the recorder then records `⌘/`. The Mac keys of the sheet record the correct sign. This needs a test with a real keyboard.

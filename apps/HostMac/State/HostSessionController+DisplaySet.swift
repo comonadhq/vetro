@@ -21,7 +21,7 @@ extension HostSessionController {
               case let .display(activeInfo) = activeOutcome.surface,
               !displays.contains(where: { $0.id == activeInfo.displayID })
         else {
-            guard hasActiveDisplayChanged(displays, inputSurface: inputSurface) else {
+            guard isFirstDisplay(displays) || hasActiveDisplayChanged(displays, inputSurface: inputSurface) else {
                 await sendControl(.displaysUpdated(displays), sessionID: sessionID, on: arbiter)
                 return
             }
@@ -128,6 +128,10 @@ extension HostSessionController {
         ) {
             await sendControl(.surfaceChanged(synced), sessionID: sessionID, on: host)
         }
+    }
+
+    private func isFirstDisplay(_ displays: [DisplayDescriptor]) -> Bool {
+        surfaceState.activeOutcome?.surface == .unavailable(.noDisplays) && !displays.isEmpty
     }
 
     private func hasActiveDisplayChanged(_ displays: [DisplayDescriptor], inputSurface: InputSurfaceState) -> Bool {

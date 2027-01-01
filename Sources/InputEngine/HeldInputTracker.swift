@@ -8,7 +8,6 @@ public struct HeldInputTracker: Equatable, Sendable {
     private static let deleteScancode: UInt16 = 0x33
     private static let maxZoomStepsPerEvent = 4
 
-    public internal(set) var heldKeys: Set<UInt16> = []
     public internal(set) var activeModifiers: KeyModifiers = []
     public internal(set) var heldMouseButtons: Set<MouseButton> = []
     public internal(set) var lastPointerX: Double = 0
@@ -16,6 +15,7 @@ public struct HeldInputTracker: Equatable, Sendable {
     var fingerGesture = FingerGesture.none
     var heldPen = HeldPen.away
     var gamepad = GamepadState.neutral
+    var heldPositions: Set<UInt16> = []
     var heldLabels: [UInt16: UInt16] = [:]
     private var pendingContentZoomDelta: Double = 0
     private var scroll = OpenScroll()
@@ -26,6 +26,10 @@ public struct HeldInputTracker: Equatable, Sendable {
     }
 
     public init() {}
+
+    public var heldKeys: Set<UInt16> {
+        heldPositions.union(heldLabels.values)
+    }
 
     public var hasHeldInputs: Bool {
         hasPress || scroll.isOpen
@@ -201,7 +205,7 @@ public struct HeldInputTracker: Equatable, Sendable {
                 let consumed = Double(steps) * Self.contentZoomStepThreshold
                 pendingContentZoomDelta += isZoomIn ? -consumed : consumed
             }
-            for _ in 0 ..< steps {
+            for _ in 0 ..< steps where !heldKeys.contains(press.scancode) {
                 actions.append(.key(scancode: press.scancode, isDown: true, modifiers: press.modifiers))
                 actions.append(.key(scancode: press.scancode, isDown: false, modifiers: press.modifiers))
             }
@@ -226,7 +230,7 @@ public struct HeldInputTracker: Equatable, Sendable {
         if let end = scroll.close() {
             actions.append(.scroll(ScrollInjection(deltaX: 0, deltaY: 0, isPrecise: true, phase: end)))
         }
-        heldKeys.removeAll()
+        heldPositions.removeAll()
         heldLabels.removeAll()
         activeModifiers = []
         fingerGesture = .none

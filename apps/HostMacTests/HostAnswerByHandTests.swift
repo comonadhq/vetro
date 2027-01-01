@@ -35,7 +35,7 @@ struct HostAnswerByHandTests {
         #expect(status == .approved)
     }
 
-    @Test("The last click of a person does not count for a press that comes later [control:hand-old-click]")
+    @Test("An old click of a person or a program does not count for a later press [control:hand-old-click]")
     func oldClickIsNoHand() throws {
         let raw = try #require(CGEvent(
             mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: .zero, mouseButton: .left
@@ -52,9 +52,9 @@ struct HostAnswerByHandTests {
 
         raw.setIntegerValueField(.eventSourceUnixProcessID, value: 4242)
         let sent = try #require(NSEvent(cgEvent: raw))
-        for age in [0.0, 3] {
-            #expect(source(sent, after: age, hasAssistant: true) == .program)
-        }
+        #expect(source(sent, after: 0, hasAssistant: true) == .program)
+        #expect(source(sent, after: 3) == .program)
+        #expect(source(sent, after: 3, hasAssistant: true) == .assistive)
     }
 
     @Test(

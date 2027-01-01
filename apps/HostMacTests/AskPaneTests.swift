@@ -231,6 +231,17 @@ struct AskPaneTests {
         }
     }
 
+    @Test("The echo switch names the microphones that it works for [control:ask-echo-line]")
+    func echoSwitchNamesItsMicrophones() throws {
+        let mac = makeRemoteSetupHost(hostTailnet: nil)
+        mac.turnAsk(true)
+        let page = VStack(alignment: .leading) { AskVoicePage(mac: mac, options: mac.ask.services.preferences) }
+        let text = try visibleText(
+            of: page, size: CGSize(width: 600, height: 1300), expecting: ["With a microphone of this Mac"]
+        )
+        #expect(text.showsAll && text.lacks("leaves out the sound"), "\(text)")
+    }
+
     @Test("Only the promise of the setting says when Vetro asks [control:ask-one-promise]")
     func onePromise() throws {
         let banned = ["every action", "each action", "never approve", "approve each step", "say yes with one key"]

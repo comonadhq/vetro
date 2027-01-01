@@ -69,6 +69,40 @@ struct DesktopShortcutLayoutTests {
         #expect(keys.held == [.watch: 0x0D])
     }
 
+    @Test("A new layout during a hold of the key for speaking closes the microphone [control:ask-key-layout-hold]")
+    func newLayoutEndsTheHold() async throws {
+        let suite = DesktopAskTests()
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        mac.ask.services.preferences.listening = .hold
+        mac.ask.services.preferences.speech.openInput = { _ in FakeDictationBackend() }
+        let desktop = mac.ask.services.desktop
+        defer {
+            desktop.draft.clear()
+            mac.ask.services.panel.close()
+        }
+        var press: (@MainActor () -> Void)?
+        let shortcut = DesktopShortcut(
+            defaults: nil,
+            register: { _, _, action in
+                press = action
+                return true
+            },
+            registerTyping: { _, _, _ in true },
+            registerApproval: { _, _, _ in true }
+        )
+        shortcut.select(.letter, on: mac)
+        press?()
+        try await suite.waitUntil { desktop.draft.phase == .listening }
+
+        try shortcut.useLayout(systemKeyLayout("German"), on: mac)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(desktop.draft.phase == .listening)
+
+        try shortcut.useLayout(systemKeyLayout("Dvorak"), on: mac)
+        try await suite.waitUntil { !desktop.draft.isRecording }
+    }
+
     @Test(
         "Each key of Ask is at its sign, and Vetro knows it as its own [control:ask-key-sign]",
         arguments: [("US", 0x06, 0x0D), ("French", 0x0D, 0x06), ("German", 0x10, 0x0D), ("Russian", 0x06, 0x0D)]

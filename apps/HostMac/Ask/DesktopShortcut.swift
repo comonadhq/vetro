@@ -51,6 +51,7 @@ final class DesktopShortcut {
     private(set) var selection: Key
     private(set) var unavailable = false
     private var active = Key.off
+    private var isHeld = false
     private var layout = MacKeyLayout()
 
     init(
@@ -197,21 +198,29 @@ final class DesktopShortcut {
         let next = mac.ask.isOn && mac.activeSessionID == nil ? selection : .off
         unavailable = false
         guard active != next else { return }
-        let success = register(next, next.scancode(on: layout)) { [weak mac] in
+        endHold(on: mac)
+        let success = register(next, next.scancode(on: layout)) { [weak self, weak mac] in
             guard let mac, mac.ask.isOn, mac.activeSessionID == nil else { return }
             let desktop = mac.ask.services.desktop
             if Self.stopWork(of: desktop) { return }
             guard mac.currentInputBlock == nil else { return }
+            self?.isHeld = true
             Self.open(desktop, on: mac, canHold: next != .off)
         }
         if defaults != nil {
-            SystemAskKey.release = { [weak mac] in
-                guard let mac, mac.ask.services.preferences.listening == .hold else { return }
-                mac.ask.services.desktop.releaseMicrophone()
+            SystemAskKey.release = { [weak self, weak mac] in
+                if let mac { self?.endHold(on: mac) }
             }
         }
         active = success ? next : .off
         unavailable = !success
+    }
+
+    private func endHold(on mac: HostSessionController) {
+        guard isHeld else { return }
+        isHeld = false
+        guard mac.ask.services.preferences.listening == .hold else { return }
+        mac.ask.services.desktop.releaseMicrophone()
     }
 
     func useLayout(_ next: MacKeyLayout, on mac: HostSessionController) {
