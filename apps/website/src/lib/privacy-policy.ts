@@ -122,7 +122,7 @@ export const privacyPolicy = {
         ],
         [
           text(
-            "Apple App Store prices, entitlements, and purchases: when you open the payment page, check your plan, restore purchases, start the trial, or buy the plan, Vetro contacts Apple to load local prices and verify your plan. Apple handles each yearly subscription, with its 3 free days, and each one-time purchase through the App Store. Comonad Limited does not receive your payment card details or billing address.",
+            "Apple App Store prices, entitlements, and purchases: when you open the payment page, check your plan, restore purchases, start the trial, or buy the plan, Vetro contacts Apple to load local prices and verify your plan. Apple handles each yearly subscription, with any free days, and each one-time purchase through the App Store. Comonad Limited does not receive your payment card details or billing address.",
           ),
         ],
         [

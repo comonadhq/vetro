@@ -345,10 +345,17 @@ export const websiteAnalyticsNote =
   "This site counts page views, outbound link clicks and file downloads with Plausible Analytics. Plausible uses no cookies and does not store information on your device. To count visits it processes your IP address and browser user agent to create a daily identifier, then discards the raw values. Plausible acts as our processor.";
 
 export const usdPriceNote =
-  "Prices shown in US dollars; the App Store shows the price you pay in your local currency, including any applicable taxes.";
+  "Prices shown in US dollars; the App Store shows the price in your local currency. It includes any applicable taxes, except in the United States and Canada, where tax is added to the price.";
 
-export const planDisclosure =
-  "Vetro plan. Yearly subscription (US App Store price): $24.99 a year after 3 free days for eligible users. Your free days end 3 days after you start the trial. Unless you cancel at least 24 hours before then, Apple charges the yearly price, and the subscription renews automatically every year until you cancel. One-time purchase (US App Store price): $49.99, paid once, never renews, no trial. The App Store shows the price you pay in your local currency, including any applicable taxes. Cancel any time in your Apple Account under Subscriptions, or with Cancel Subscription in Vetro. See how to cancel: https://vetro.comonad.co.uk/terms#cancel. Refunds are handled by Apple at reportaproblem.apple.com and do not affect your statutory rights.";
+export const planDisclosure: readonly TextRun[] = [
+  text(
+    "Vetro plan. Yearly subscription (US App Store price): $24.99 a year after 3 free days for eligible users. Your free days end 3 days after you start the trial. Unless you cancel at least 24 hours before then, Apple charges the yearly price, and the subscription renews automatically every year until you cancel. One-time purchase (US App Store price): $49.99, paid once, never renews, no trial. Cancel the subscription any time in your Apple Account under Subscriptions, or with Cancel Subscription in Vetro. ",
+  ),
+  link("See how to cancel", "/terms#cancel"),
+  text(". Refunds are handled by Apple at "),
+  link("reportaproblem.apple.com", "https://reportaproblem.apple.com"),
+  text(" and do not affect your statutory rights."),
+];
 
 export const trademarkCredit =
   "Apple, iPhone, iPhone Duo, iPad, iPadOS, Mac, Mac mini, macOS, Face ID, Touch ID, FileVault, Bonjour, CryptoKit, Mission Control, Retina, Safari and Siri are trademarks of Apple Inc., registered in the U.S. and other countries and regions. App Store is a service mark of Apple Inc. Cloudflare, Cloudflare Tunnel and Cloudflare Access are trademarks of Cloudflare, Inc. Tailscale is a trademark of Tailscale Inc. WireGuard is a registered trademark of Jason A. Donenfeld. Vetro is not made or endorsed by these companies or people.";

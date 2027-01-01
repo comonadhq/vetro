@@ -991,7 +991,7 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
   assert.doesNotMatch(thirdParty, /Vetro Personal/);
   assert.ok(
     thirdParty.includes(
-      "when you open the payment page, check your plan, restore purchases, start the trial, or buy the plan, Vetro contacts Apple to load local prices and verify your plan. Apple handles each yearly subscription, with its 3 free days, and each one-time purchase through the App Store.",
+      "when you open the payment page, check your plan, restore purchases, start the trial, or buy the plan, Vetro contacts Apple to load local prices and verify your plan. Apple handles each yearly subscription, with any free days, and each one-time purchase through the App Store.",
     ),
   );
   assert.match(thirdParty, /with the microphone of Vetro, for dictation and for Ask, your speech stays on your iPhone or iPad/);

@@ -200,7 +200,7 @@ export function renderWelcomePlateEmail({
       <p style="margin:0;font-size:13px;line-height:1.55;color:#16171a;"><strong>Final check:</strong> ${escapeHtml(plate.finalCheck)}</p>
     </div>
     <p style="margin:0 0 16px 0;font-size:13px;line-height:1.6;color:#5b5d64;">
-      Vetro for Mac is free to install now. Vetro for iPhone and iPad will be $24.99 a year after 3 free days, or $49.99 once.
+      Vetro for Mac is free to install now. Vetro for iPhone and iPad will be $24.99 a year after 3 free days for new subscribers, or $49.99 once.
     </p>
     <table role="presentation" cellspacing="0" cellpadding="0">
       <tr>

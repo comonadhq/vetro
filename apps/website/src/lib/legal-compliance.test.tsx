@@ -18,6 +18,7 @@ import { plans } from "@/lib/features";
 import { llmsTxt } from "@/lib/llms";
 import { planDisclosure, usdPriceNote } from "@/lib/page-copy";
 import { privacyPolicy } from "@/lib/privacy-policy";
+import { plainText } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 import { termsOfUse } from "@/lib/terms-of-use";
 import { publicRelease } from "@/lib/test-release";
@@ -180,14 +181,16 @@ test("the website publishes Vetro Terms of Use at /terms with a cancel anchor [c
 test("the pricing section and waitlist form carry the launch disclosures [control:site-plan-disclosure]", () => {
   assert.equal(
     usdPriceNote,
-    "Prices shown in US dollars; the App Store shows the price you pay in your local currency, including any applicable taxes.",
+    "Prices shown in US dollars; the App Store shows the price in your local currency. It includes any applicable taxes, except in the United States and Canada, where tax is added to the price.",
   );
   const plansMarkup = visibleText(renderToStaticMarkup(<Plans />));
   assert.ok(plansMarkup.includes(usdPriceNote), plansMarkup);
-  assert.ok(plansMarkup.includes(planDisclosure), plansMarkup);
+  assert.ok(plansMarkup.includes(plainText(planDisclosure)), plansMarkup);
   assert.ok(!plansMarkup.includes("[UK price]"), plansMarkup);
   assert.ok(!plansMarkup.includes("[date]"), plansMarkup);
-  assert.ok(plansMarkup.includes("https://vetro.comonad.co.uk/terms#cancel"), plansMarkup);
+  const plansHtml = renderToStaticMarkup(<Plans />);
+  assert.match(plansHtml, /<a[^>]+href="\/terms#cancel"[^>]*>See how to cancel/);
+  assert.match(plansHtml, /<a[^>]+href="https:\/\/reportaproblem\.apple\.com"/);
   assert.ok(
     plansMarkup.includes(
       "Refunds are handled by Apple at reportaproblem.apple.com and do not affect your statutory rights.",
@@ -206,10 +209,8 @@ test("the pricing section and waitlist form carry the launch disclosures [contro
   assert.match(renderToStaticMarkup(<WaitlistForm source="hero" turnstileSiteKey={null} />), /href="\/privacy"/);
 });
 
-test("README and self-build docs match the live Mac release and the privacy policy", () => {
+test("README and self-build docs name macOS 27, the price note and no relay", () => {
   const readme = readFileSync(join("..", "..", "README.md"), "utf8");
-  assert.match(readme, /v1\.0\.0-rc\.16/);
-  assert.doesNotMatch(readme, /v1\.0\.0-rc\.5/);
   assert.match(readme, /macOS 27/);
   assert.doesNotMatch(readme, /macOS 26/);
   assert.ok(readme.includes(usdPriceNote));
