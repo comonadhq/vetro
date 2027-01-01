@@ -226,7 +226,9 @@ struct MacSwitchTests {
             await change.value
             try await waitForClientCondition(label: "the end") { rig.store.pendingConnectAttempt == nil }
             await rig.store.handleScenePhaseChange(.active)
-            #expect(rig.store.lastErrorMessage == rig.store.connectStoppedMessage("Work Mac"))
+            try await waitForClientCondition(label: "the reason") {
+                rig.store.lastErrorMessage == rig.store.connectStoppedMessage("Work Mac")
+            }
             #expect(rig.store.returnMac?.publicKeyHex == rig.home.publicKeyHex)
         }
     }

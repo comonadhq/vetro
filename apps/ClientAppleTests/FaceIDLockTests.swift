@@ -385,6 +385,7 @@ private extension FaceIDLockTests {
             host.view.addSubview(sentinel)
             window.layoutIfNeeded()
 
+            try await waitUntil { PrivacyFrostSampler.frost(of: window, cells: 8, picture: nil) != nil }
             let beforeRGBA = try #require(Self.renderedCenterRGBA(of: window))
             #expect(beforeRGBA.red > 220)
             #expect(beforeRGBA.green < 30)
