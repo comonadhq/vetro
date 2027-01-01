@@ -75,7 +75,7 @@ struct PlanSummaryTests {
                 sentences: [paidOnce, goesOn, cancel, refunds]
             ),
             SummaryCase(offers: [once], plan: .yearly(endsAt: trialEnd, renews: false), sentences: [paidOnce, refunds]),
-            SummaryCase(offers: [], plan: .paymentFailed(openUntil: trialEnd), sentences: [goesOn, cancel, refunds]),
+            SummaryCase(offers: [], plan: .paymentFailed(openUntil: trialEnd), sentences: [cancel, refunds]),
             SummaryCase(offers: [], plan: .once(subscriptionRenewsAt: nil), sentences: [refunds])
         ]
     )

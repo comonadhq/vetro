@@ -59,6 +59,10 @@ enum PlanDetails: Equatable, Sendable {
         }
     }
 
+    var hasFailedPayment: Bool {
+        if case .paymentFailed = self { true } else { false }
+    }
+
     var hasRenewingSubscription: Bool {
         switch self {
         case let .trial(_, renews), let .yearly(_, renews):

@@ -19,7 +19,7 @@ enum PlanDisclosureCopy {
     ) -> [LocalizedStringResource] {
         var sentences: [LocalizedStringResource] = ["Vetro plan."]
         sentences += offers.map { sentence(for: $0, style: style) }
-        if plan.hasRenewingSubscription {
+        if plan.hasRenewingSubscription, !plan.hasFailedPayment {
             sentences.append(goesOnLine)
         }
         if plan.hasRenewingSubscription || offers.contains(where: { $0.productID == .personalYearly }) {
