@@ -5,6 +5,7 @@ Date: 2026-12-28
 Ticket: none
 Supersedes: none
 Amends: 0022
+Amended by: 0037
 
 ## Context
 
@@ -78,6 +79,8 @@ A control with a guarded word stays with the finger of the person (ADR 0022 D4).
 A plan of a model waits for one choice of the person. A control that a model suggests gets a review when a voice picks it. A plan that comes from the rules starts at once. The limits of a skill, Show Only, the excluded apps, the checks before each step and the halt stay the same.
 
 The setting does not reach a request from a phone or from a connected tool. Those keep one approval for each step. Each request keeps its origin. When a different program or an unknown source started it, each step waits, also after a later click of the person.
+
+> Amended 2026-12-31: Words of a phone always wait for a hand on the Mac, also with this choice (ADR 0037 D5). Vetro reads no answer aloud while a phone is the microphone.
 
 ### D10. The names in the front window can help speech recognition
 

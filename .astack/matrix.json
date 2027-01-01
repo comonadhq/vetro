@@ -105,7 +105,8 @@
     "docs/reference/privacy-level-contract.md",
     "docs/reference/screen-access-contract.md",
     "docs/reference/voice-phone-contract.md",
-    "docs/reference/sample-mac-contract.md"
+    "docs/reference/sample-mac-contract.md",
+    "docs/reference/word-line-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -735,7 +736,15 @@
     "apps/HostMacTests/DesktopAskGalleryTests.swift",
     "apps/HostMacTests/DesktopVoiceGalleryTests.swift",
     "apps/HostMacTests/DesktopFilingTests.swift",
-    "apps/HostMacTests/SpokenExamplesTests.swift"
+    "apps/HostMacTests/SpokenExamplesTests.swift",
+    "Tests/CoreProtocolTests/WordLineTests.swift",
+    "Tests/NetworkAdaptersTests/WordLineNetworkTests.swift",
+    "Tests/NetworkAdaptersTests/WordLineCloserTests.swift",
+    "apps/ClientAppleTests/LentMicrophoneTests.swift",
+    "apps/ClientAppleTests/EarSentencesTests.swift",
+    "apps/ClientAppleTests/BuildPartTests.swift",
+    "apps/HostMacTests/PhoneEarTests.swift",
+    "apps/HostMacTests/PhoneHandTests.swift"
   ],
   "links": [
     {
@@ -7551,6 +7560,109 @@
         "voice-examples-limit",
         "voice-examples-work",
         "voice-examples-none"
+      ]
+    },
+    {
+      "criterion": "WORD-LINE-1",
+      "controls": [
+        "word-no-session",
+        "word-beside-session",
+        "word-own-session",
+        "word-one-line",
+        "word-copied-message",
+        "word-kind",
+        "word-old-mac",
+        "word-only-paired",
+        "word-local-way"
+      ]
+    },
+    {
+      "criterion": "WORD-RULES-1",
+      "controls": [
+        "word-codec",
+        "word-closed",
+        "word-limits",
+        "word-laws",
+        "word-mac",
+        "word-give-up",
+        "word-mac-end",
+        "word-mac-open",
+        "word-phone",
+        "word-phone-end",
+        "word-foreign-frame"
+      ]
+    },
+    {
+      "criterion": "WORD-END-1",
+      "controls": [
+        "word-closers",
+        "word-frame-check",
+        "word-revoke-send",
+        "word-silence",
+        "word-last-words",
+        "word-tailscale",
+        "lend-ends",
+        "lend-stop",
+        "lend-quiet",
+        "lend-waits",
+        "phone-ends",
+        "phone-gone",
+        "phone-no-window"
+      ]
+    },
+    {
+      "criterion": "WORD-EAR-1",
+      "controls": [
+        "ear-cut",
+        "ear-late-cut",
+        "ear-early-cut",
+        "ear-late-final",
+        "ear-loud-room",
+        "ear-old-number",
+        "ear-finish",
+        "ear-pause",
+        "ear-language",
+        "phone-early-words"
+      ]
+    },
+    {
+      "criterion": "WORD-START-1",
+      "controls": [
+        "lend-order",
+        "lend-refused",
+        "lend-plan",
+        "lend-words",
+        "lend-speech",
+        "lend-texts",
+        "lend-row"
+      ]
+    },
+    {
+      "criterion": "WORD-HAND-1",
+      "controls": [
+        "phone-hand",
+        "phone-hand-rest",
+        "phone-hand-new",
+        "phone-hand-mix",
+        "phone-no-keys"
+      ]
+    },
+    {
+      "criterion": "WORD-MAC-1",
+      "controls": [
+        "phone-keeps-ask",
+        "phone-consent",
+        "phone-open-work",
+        "phone-admission"
+      ]
+    },
+    {
+      "criterion": "WORD-PART-1",
+      "controls": [
+        "parts-in-debug",
+        "parts-left-out",
+        "lend-languages",
+        "client-release-archive"
       ]
     }
   ],

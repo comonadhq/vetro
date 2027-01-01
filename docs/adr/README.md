@@ -32,3 +32,4 @@
 | [0034](0034-a-privacy-level-decides-what-vetro-hides.md) | A privacy level decides what Vetro hides and when it asks for Face ID | Accepted |
 | [0035](0035-one-guided-setup-on-the-mac.md) | One guided setup on the Mac asks macOS for one thing at a time | Accepted |
 | [0036](0036-the-mac-stays-awake-for-the-phone.md) | The Mac stays awake for the phone only after a yes and only on power | Accepted |
+| [0037](0037-a-lent-iphone-sends-only-words.md) | A lent iPhone sends only words, on a line that is not a Session | Accepted |
