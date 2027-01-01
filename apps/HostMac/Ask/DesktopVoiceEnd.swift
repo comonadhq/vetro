@@ -10,7 +10,7 @@ enum DesktopVoiceEnd: Equatable {
     case halted
     case closed(DesktopTarget.Block, isOver: Bool = false)
     #if VETRO_WORD_LINE
-        case phoneLeft(String, instead: DictationMicrophone?)
+        case phoneLeft(String, way: DesktopWayOut?)
     #endif
 
     var line: DesktopNoticeLine {
@@ -52,11 +52,8 @@ enum DesktopVoiceEnd: Equatable {
             )
         case let .closed(block, _): DesktopNoticeLine(text: block.text, ways: block.way.map { [$0] } ?? [])
         #if VETRO_WORD_LINE
-            case let .phoneLeft(phone, instead):
-                DesktopNoticeLine(
-                    text: "\(phone) stopped listening.",
-                    ways: instead.map { [.microphone($0)] } ?? []
-                )
+            case let .phoneLeft(phone, way):
+                DesktopNoticeLine(text: "\(phone) stopped listening.", ways: way.map { [$0] } ?? [])
         #endif
         }
     }

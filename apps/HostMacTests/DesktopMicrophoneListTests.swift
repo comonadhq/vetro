@@ -128,20 +128,24 @@ struct DesktopMicrophoneListTests {
     }
 
     struct Inputs: Sendable {
+        static let named = "Use Desk Microphone"
+        static let saved = "Use This Mac’s Microphone"
+
         let chosen: String
         let automatic: DictationMicrophone
         let present: [DictationMicrophone]
-        let named: DictationMicrophone?
+        let button: String?
+        let opens: String
     }
 
     @Test(
-        "After a phone left, the button opens a named microphone of the Mac and no iPhone [control:desktop-end-phone]",
+        "After a phone left, the button opens a microphone of the Mac, not an iPhone [control:desktop-end-phone]",
         arguments: [
-            Inputs(chosen: "phone", automatic: phone, present: [phone, desk], named: desk),
-            Inputs(chosen: "", automatic: phone, present: [phone, desk], named: desk),
-            Inputs(chosen: "desk", automatic: headset, present: [headset, desk], named: desk),
-            Inputs(chosen: "", automatic: headset, present: [phone, desk, headset], named: headset),
-            Inputs(chosen: "phone", automatic: phone, present: [phone], named: nil)
+            Inputs(chosen: "phone", automatic: phone, present: [phone, desk], button: Inputs.named, opens: "desk"),
+            Inputs(chosen: "", automatic: phone, present: [phone, desk], button: Inputs.named, opens: "desk"),
+            Inputs(chosen: "desk", automatic: headset, present: [headset, desk], button: Inputs.saved, opens: "desk"),
+            Inputs(chosen: "", automatic: headset, present: [phone, headset], button: Inputs.saved, opens: ""),
+            Inputs(chosen: "phone", automatic: phone, present: [phone], button: nil, opens: "")
         ]
     )
     func afterAPhone(_ inputs: Inputs) async throws {
@@ -165,11 +169,11 @@ struct DesktopMicrophoneListTests {
         desktop.phoneLeft("Sam’s iPhone", isFinishing: false, on: mac)
         let line = try #require(desktop.noticeLine(on: mac))
         #expect(line.text == "Sam’s iPhone stopped listening.")
-        #expect(line.ways.map(\.title) == (inputs.named.map { ["Use " + $0.name] } ?? []))
-        guard let way = line.ways.first, let named = inputs.named else { return }
+        #expect(line.ways.map(\.title) == (inputs.button.map { [$0] } ?? []))
+        guard let way = line.ways.first else { return }
         await desktop.take(way, on: mac)
         try await suite.waitUntil { desktop.talk.ear.phase == .listening }
-        #expect(opened == [named.id] && options.input == named.id)
+        #expect(opened == [inputs.opens] && options.input == inputs.opens)
     }
 
     @Test("A choice of an older version gets its name at the next talk [control:desktop-mic-name]")

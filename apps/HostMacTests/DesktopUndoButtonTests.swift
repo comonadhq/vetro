@@ -326,8 +326,11 @@ extension DesktopUndoButtonTests {
         let mac = try makeMac(for: .toggle, DesktopAskTests.ScreenFixture(id: 4, title: "Letter"))
         suite.windows.state.withLock { state in
             state.afterPress = { [windows = suite.windows] in
-                guard windows.pressed.last == "Grid" else { return }
-                windows.edit("AXCheckBox") { $0.number = $0.number == 1 ? 0 : 1 }
+                if windows.pressed.last == "Grid" {
+                    windows.edit("AXCheckBox") { $0.number = $0.number == 1 ? 0 : 1 }
+                } else {
+                    windows.edit("AXTextField") { $0.title = "Results" }
+                }
             }
         }
         let desktop = mac.ask.services.desktop
@@ -339,6 +342,7 @@ extension DesktopUndoButtonTests {
             await desktop.approveShown(on: mac)
         }
         #expect(desktop.talk.undo.count == 2 && desktop.talk.undoableTurn == nil, "\(desktop.phase)")
+        #expect(desktop.talk.conversation.turns.last?.result == .done, "\(desktop.phase)")
         desktop.reset()
         await desktop.undoLastAction(on: mac, hand: DesktopHand(.hardware))
         await desktop.approveShown(on: mac)
