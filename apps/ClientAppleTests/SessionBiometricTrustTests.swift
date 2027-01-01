@@ -272,28 +272,12 @@ extension SessionBiometricTrustTests {
         #expect(tokenStore.verifyCount == 0)
     }
 
-    @Test("Ask biometric check keeps screen clear while inactive and background clears Ask freshness")
-    func askBiometricOverlayAndFreshnessBoundary() async throws {
+    @Test("Ask biometric check keeps screen clear while inactive")
+    func askBiometricOverlay() async throws {
         let tokenStore = InMemoryPairingBiometricTokenStore()
         let fixture = try await makeConnectedStore(tokenStore: tokenStore)
         let store = fixture.store
         defer { Task { await store.disconnect(reason: "test complete") } }
-
-        store.grantForegroundBiometricTrust()
-        store.startAsk("press Save")
-        try await waitForCondition { store.ask.id != nil && store.ask.checkTask == nil }
-        #expect(store.ask.checkedAt == nil)
-
-        let step = try AskStep(app: "Notes", target: .sample("Save"), action: .press, isFoundByAI: false)
-        let stepRequest = try ApprovalRequest.sample(subject: .askStep(step))
-        #expect(!store.isAskCheckFresh(for: stepRequest))
-
-        store.ask.checkedAt = .now
-        #expect(store.isAskCheckFresh(for: stepRequest))
-        await store.handleScenePhaseChange(.background)
-        #expect(store.ask.checkedAt == nil)
-        #expect(!store.isAskCheckFresh(for: stepRequest))
-        await store.handleScenePhaseChange(.active)
 
         store.ask.isCheckingPerson = true
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in

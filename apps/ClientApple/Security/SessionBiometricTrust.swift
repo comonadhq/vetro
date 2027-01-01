@@ -99,6 +99,5 @@ extension WorkspaceStore {
 
     func revokeForegroundBiometricTrust() {
         sessionBiometricTrust.revoke()
-        ask.checkedAt = nil
     }
 }

@@ -115,7 +115,6 @@
             store.ask.id = id
             store.ask.macName = "Studio Mac"
             store.ask.request = fixture.request
-            store.ask.checkedAt = .now
             store.ask.isStepApproved = fixture == .lost
             if fixture == .textTooLong {
                 store.ask.typed = String(repeating: "Water the plants. ", count: 60)

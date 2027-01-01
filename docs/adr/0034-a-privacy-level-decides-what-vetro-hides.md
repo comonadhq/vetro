@@ -4,7 +4,7 @@ Status: Accepted
 Date: 2026-12-31
 Ticket: none
 Supersedes: none
-Amends: 0013, 0023
+Amends: 0013, 0022, 0023
 
 ## Context
 

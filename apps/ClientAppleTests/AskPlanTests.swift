@@ -125,6 +125,7 @@ extension ClientBiometricUnlockTests {
         store.approvalPanelAppeared(at: .now - .seconds(1))
         store.approvalEndWasSeen(request.id)
         store.approve(request.id)
+        try await phone.finishStepCheck(.authenticated)
         try await waitForCondition { await phone.answers().count == 1 }
         store.applyApprovalControl(.approvalEnded(id: request.id, .done))
         store.closeApproval(request.id)
@@ -141,7 +142,7 @@ extension ClientBiometricUnlockTests {
         try await phone.finishCheck(.authenticated)
         let next = try #require(store.ask.id)
         #expect(next != id)
-        #expect(phone.checkCount == 2)
+        #expect(phone.checkCount == 3)
         try await waitForCondition { await phone.requests().contains { $0.id == next } }
         #expect(try await phone.requests().first { $0.id == next }?.request == .start(AskText("Next Month")))
         store.applyAskControl(.askState(id: id, .ended(.stopped)))

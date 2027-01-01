@@ -193,10 +193,7 @@ extension WorkspaceStore {
             sendTrustedApprovalAnswer(id)
             return
         case .requireFreshPrompt:
-            if isAskCheckFresh(for: request), pairingBiometrics == .same {
-                sendTrustedApprovalAnswer(id)
-                return
-            }
+            break
         }
         let lockGeneration = faceIDLockController.lockGeneration
         let hostPublicKeyHex = activeConnectedHostPublicKeyHex

@@ -229,7 +229,7 @@ struct ApprovalPanelView: View {
     private var approveButton: some View {
         let biometry = store.faceIDLockController.lockPresentation
         let isChecking = card.phase == .checkingPerson
-        let needsCheck = store.needsBiometricCheckForMacAction && !store.isAskCheckFresh(for: card.request)
+        let needsCheck = store.needsBiometricCheckForMacAction
         let readyTitle: LocalizedStringResource = if isAskStep {
             "Do It"
         } else if isMacPrompt {

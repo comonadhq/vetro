@@ -67,6 +67,11 @@ struct AskPhone {
     }
 
     @MainActor
+    func finishStepCheck(_ outcome: BiometricUnlockClientOutcome) async throws {
+        try await gate.finish(outcome, on: store) { !store.isApprovalPromptOpen }
+    }
+
+    @MainActor
     func start(_ words: String) async throws -> UUID {
         let needsCheck = store.needsBiometricCheckForMacAction
         store.startAsk(words)

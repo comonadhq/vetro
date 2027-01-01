@@ -19,7 +19,6 @@ struct ClientAsk {
     var attempt = 0
     var macName = ""
     var state: AskState?
-    var checkedAt: ContinuousClock.Instant?
     var isPanelOpen = false
     var problem: LocalizedStringResource?
     var typed = ""
@@ -61,7 +60,6 @@ struct ClientAsk {
 
 extension WorkspaceStore {
     private static let askSignInterval = Duration.milliseconds(500)
-    private static let longestAskCheck = Duration.seconds(120)
     private static let macNotReady: LocalizedStringResource =
         "Ask did not start, because the Mac was not ready. Try again."
 
@@ -196,7 +194,7 @@ extension WorkspaceStore {
             self.ask.isGuidance = guidance
             self.ask.remaining = steps.dropFirst()
             self.ask.context = self.askContext
-            await self.sendAskStart(text, macName: macName, checkedAt: .now)
+            await self.sendAskStart(text, macName: macName)
         }
     }
 
@@ -223,7 +221,7 @@ extension WorkspaceStore {
                 self.ask.problem = self.askOffLine ?? Self.macNotReady
                 return
             }
-            await self.sendAskStart(text, macName: macName, checkedAt: nil)
+            await self.sendAskStart(text, macName: macName)
         }
     }
 
@@ -325,13 +323,6 @@ extension WorkspaceStore {
         }
     }
 
-    func isAskCheckFresh(for request: ApprovalRequest) -> Bool {
-        guard case .askStep = request.subject, ask.isRunning, let checkedAt = ask.checkedAt else {
-            return false
-        }
-        return .now - checkedAt < Self.longestAskCheck
-    }
-
     func handleConnectionStateDidSet(wasConnected: Bool) {
         pauseMicrophoneIfHidden()
         if !connectionState.isConnected {
@@ -382,13 +373,12 @@ extension WorkspaceStore {
         endBiometricPrompt(ownerApproved: ownerApproved)
     }
 
-    private func sendAskStart(_ text: AskText, macName: String, checkedAt: ContinuousClock.Instant?) async {
+    private func sendAskStart(_ text: AskText, macName: String) async {
         let id = UUID()
         ask.id = id
         ask.request = text.value
         ask.macName = macName
         ask.state = .looking
-        ask.checkedAt = checkedAt
         ask.signTask = Task { @MainActor [weak self] in
             while await (try? Task.sleep(for: Self.askSignInterval)) != nil {
                 guard let self, self.ask.id == id, self.ask.isRunning else {
