@@ -236,6 +236,7 @@ struct PlanHarness {
 
     private func recordActions() {
         let effects = effects
+        store.privacy.cover = .strong
         store.isProtectedDataAvailable = { true }
         store.wakeEntitlementStatusProvider = { .granted }
         store.wakeHasLocalNetworkOverride = { true }

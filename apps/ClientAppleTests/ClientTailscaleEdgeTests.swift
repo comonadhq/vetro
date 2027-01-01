@@ -100,7 +100,7 @@ struct ClientTailscaleEdgeTests {
         try await store.connect(to: paired)
         let deadline = ContinuousClock.now + .seconds(5)
         while !store.connectionState.isConnected, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(2))
         }
         #expect(store.connectionState.isConnected)
         #expect(try store.activeTransportRoute == studioTailnetRoute())

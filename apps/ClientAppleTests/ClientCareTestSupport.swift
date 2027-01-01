@@ -51,6 +51,7 @@ enum ClientCareTestSupport {
             lastConnectedAtUnixSeconds: nil
         )
         _ = try await hostStore.saveHost(host)
+        store.privacy.cover = .strong
         await store.loadPairedHosts()
         try await store.connect(to: host, preferredRoute: .localNetwork(host: "127.0.0.1", port: 47810))
         try await waitUntilCareCondition { store.connectionState.isConnected }
@@ -94,6 +95,7 @@ enum ClientCareTestSupport {
         )
         _ = try await hostStore.saveHost(host1)
         _ = try await hostStore.saveHost(host2)
+        store.privacy.cover = .strong
         await store.loadPairedHosts()
         try await store.connect(to: host2, preferredRoute: .localNetwork(host: "127.0.0.1", port: 47811))
         try await waitUntilCareCondition { store.connectionState.isConnected }
@@ -123,7 +125,7 @@ enum ClientCareTestSupport {
     static func waitUntilCareCondition(_ predicate: @escaping @MainActor () async -> Bool) async throws {
         let deadline = ContinuousClock.now + .seconds(5)
         while await !predicate(), ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(2))
         }
         #expect(await predicate())
     }

@@ -323,6 +323,7 @@ private extension ContentZoomPinchTests {
             lastConnectedAtUnixSeconds: nil
         )
         try await store.hostStore.saveHost(record)
+        store.privacy.cover = .strong
         await store.loadPairedHosts()
         try await store.connect(to: record)
         let deadline = ContinuousClock.now + .seconds(2)
@@ -364,7 +365,7 @@ private extension ContentZoomPinchTests {
                 Issue.record("Timed out waiting for surface revision \(revision)")
                 return
             }
-            try await Task.sleep(for: .milliseconds(5))
+            try await Task.sleep(for: .milliseconds(2))
         }
         #expect(store.readyInputSurfaceRevision == revision)
     }

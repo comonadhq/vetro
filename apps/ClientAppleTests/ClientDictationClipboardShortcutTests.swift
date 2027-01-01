@@ -414,6 +414,7 @@ private extension ClientDictationClipboardShortcutTests {
                 pasteboard: pasteboard
             )
         )
+        store.privacy.cover = .strong
         await store.loadPairedHosts()
         try await store.connect(to: record)
         #expect(await waitUntilCondition { store.connectionState.isConnected })
@@ -470,7 +471,7 @@ private extension ClientDictationClipboardShortcutTests {
             if await condition() {
                 return true
             }
-            try? await Task.sleep(for: .milliseconds(10))
+            try? await Task.sleep(for: .milliseconds(2))
         }
         return await condition()
     }

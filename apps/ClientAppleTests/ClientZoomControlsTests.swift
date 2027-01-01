@@ -404,7 +404,7 @@ private extension ClientZoomControlsTests {
                 Issue.record("Timed out waiting for ClientZoomControlsTests condition")
                 throw ProtocolError.invalidState(expected: "condition true", actual: "timeout")
             }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 }

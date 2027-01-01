@@ -225,7 +225,7 @@ extension ClientWakeOnLANTests {
             if ContinuousClock.now >= deadline {
                 throw NetworkAdapterError.requestTimedOut
             }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 }
