@@ -79,4 +79,12 @@ struct PrivacyChoiceTests {
         #expect(next.isLower(than: present))
         #expect(present.isLower(than: next))
     }
+
+    @Test("The warning about Never names each thing that one tap can do [control:privacy-never-words]")
+    func neverNamesWhatOneTapCanDo() {
+        let warning = String(localized: MacActionBiometricPolicy.off.summary)
+        for action in ["approve requests", "fill your Mac password", "unlock your Mac"] {
+            #expect(warning.contains(action), "\(warning)")
+        }
+    }
 }

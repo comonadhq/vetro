@@ -12,7 +12,7 @@ Settings, Privacy has three levels. A new person starts with Relaxed.
 | Private | Strong blur | Face ID or Touch ID | One check for each visit, and the one to open Vetro counts |
 | Strict | Plain page | Face ID or Touch ID | A check for each approval, password and unlock, also for a button in a followed window |
 
-Customize shows each single choice. A mix that fits no level has the name Custom.
+Customize shows each single choice. A mix that fits no level has the name Custom. With the check Never, one tap approves a request, fills the password of the Mac and unlocks the Mac. The line below this choice names all three.
 
 A higher level needs no check until App Lock goes on. A lower level always needs one. When the check fails or the person cancels it, nothing changes.
 
@@ -88,7 +88,7 @@ A question that ends while Vetro is not active gets the cover in 1 second, and t
 - Given a missed check on Private, then the passcode of the device opens Vetro, and the next action on the Mac still needs a match. Given Strict, or a choice with the check Never, then no passcode opens it, also with no saved face or finger [criterion:PRIV-LOCK-4].
 - Given an open page at a lock, then no part of it shows behind the lock. After the unlock, the page is there again with its place and its typed text. It pairs nothing and keeps no Secret [criterion:PRIV-LOCK-5].
 - Given a lost connection, then the last screen stays only as the cells of the level. The background, App Lock, a new level and each end delete it [criterion:PRIV-HELD-1].
-- Given a search for App Lock, then Customize opens and stays open [criterion:PRIV-PAGE-1].
+- Given a search for App Lock, then Customize opens and stays open. The line below each choice of the check says what this choice permits [criterion:PRIV-PAGE-1].
 
 ## Tests
 
@@ -109,6 +109,7 @@ A question that ends while Vetro is not active gets the cover in 1 second, and t
 | PRIV-HELD-1 | `held-picture-level` | `apps/ClientAppleTests/ReturnToTheMacTests.swift` |
 | PRIV-HELD-1 | `held-picture-turns-plain` | `apps/ClientAppleTests/PrivacyCoverTests.swift` |
 | PRIV-PAGE-1 | `privacy-customize-open` | `apps/ClientAppleTests/PrivacyCoverTests.swift` |
+| PRIV-PAGE-1 | `privacy-never-words` | `apps/ClientAppleTests/PrivacyChoiceTests.swift` |
 
 ## Formal model
 

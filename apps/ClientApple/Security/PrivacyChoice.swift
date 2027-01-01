@@ -119,7 +119,10 @@ extension MacActionBiometricPolicy {
         case .oncePerSession:
             "One check is enough until you leave Vetro. Unlocking Vetro counts."
         case .off:
-            "One tap is enough. While Vetro is open, anybody can approve requests and fill your Mac password."
+            """
+            One tap is enough. While Vetro is open, anybody can approve requests, \
+            fill your Mac password and unlock your Mac.
+            """
         case .everyAction:
             "Asks before each approval, password and unlock."
         }
