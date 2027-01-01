@@ -51,6 +51,15 @@ enum ClientCareCopy {
         return formatter.string(fromByteCount: Int64(min(bytes, UInt64(Int64.max))))
     }
 
+    static func keptAppLabel(_ reason: CareDenialReason) -> LocalizedStringResource {
+        switch reason {
+        case .permissionDenied:
+            "macOS wants an administrator password for this app, so move it to the Trash on the Mac."
+        default:
+            denialReasonLabel(reason)
+        }
+    }
+
     static func denialReasonLabel(_ reason: CareDenialReason) -> LocalizedStringResource {
         switch reason {
         case .vetroHostProtected: "Vetro for Mac cannot be removed remotely"
