@@ -89,13 +89,15 @@ extension WorkspaceStore {
 
     private func dialAndFinishConnection(_ request: TransportOpenRequest) async throws -> Bool {
         let handshakeResult: (sas: String, route: TransportRoute)
+        let startedWithNetwork = hasNetwork
         do {
             handshakeResult = try await openTransportConnection(request)
         } catch {
             let wasCurrentAttempt = await handleConnectFailure(
                 error,
                 transport: request.transport,
-                token: request.token
+                token: request.token,
+                startedWithNetwork: startedWithNetwork
             )
             guard wasCurrentAttempt else { return false }
             throw error

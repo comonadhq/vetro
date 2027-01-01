@@ -265,9 +265,10 @@ extension WorkspaceStore {
     func handleConnectFailure(
         _ error: Error,
         transport: TailnetPathTransportSession,
-        token: UUID
+        token: UUID,
+        startedWithNetwork: Bool
     ) async -> Bool {
-        let hadNetwork = hasNetwork
+        let hadNetwork = startedWithNetwork && hasNetwork
         await transport.dials.end()
         guard activeSessionToken == token, activeConnectToken == token else {
             await transport.close()

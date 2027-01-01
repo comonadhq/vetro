@@ -62,6 +62,7 @@ actor ScriptedFailoverTransport: ClientTransportSession {
         case succeed(welcomeHost: String, pauseWelcomeGate: FailoverStepGate? = nil)
         case succeedNoWelcome
         case fail(NetworkAdapterError)
+        case failAfter(FailoverStepGate, NetworkAdapterError)
         case hangConnect
         case pauseConnect(gate: FailoverStepGate, welcomeHost: String)
     }
@@ -200,6 +201,9 @@ actor ScriptedFailoverTransport: ClientTransportSession {
         case .succeed, .succeedNoWelcome:
             return "123-456"
         case let .fail(error):
+            throw error
+        case let .failAfter(gate, error):
+            await gate.enterAndWait()
             throw error
         case .hangConnect:
             _ = try await waitUntilClosedOrFrame()

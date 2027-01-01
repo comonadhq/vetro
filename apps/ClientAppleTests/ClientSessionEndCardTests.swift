@@ -220,6 +220,26 @@ struct ClientSessionEndCardTests {
         await harness.disconnect()
     }
 
+    @Test("A network that returns while the phone still dials gives one more try [control:client-end-network-in-dial]")
+    func networkThatReturnsDuringTheDialCounts() async throws {
+        let dialing = FailoverStepGate()
+        let harness = try await SessionEndHarness.make(failedDialGate: dialing)
+        let store = harness.store
+        await harness.disconnect()
+        await store.handleNetworkPathChange(Self.noNetwork)
+        harness.connectFailure.set(.requestTimedOut)
+        store.openMac(harness.host)
+        await dialing.waitUntilEntered()
+        harness.connectFailure.set(nil)
+        let dials = harness.transports.get().count
+
+        await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
+        await dialing.release()
+        try await waitUntilFailoverCondition { store.connectionState.isConnected }
+        #expect(store.endedSession == nil && harness.transports.get().count == dials + 1)
+        await harness.disconnect()
+    }
+
     @Test(
         "A first connection waits for the person, and its Mac is not left open [control:start-first-dial-waits]",
         arguments: [ScenePhase.inactive, .background]
