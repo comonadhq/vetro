@@ -26,6 +26,7 @@ enum PlanWishEnd: CaseIterable, Sendable {
     case removal
     case otherPage
     case otherSheet
+    case otherSheetWhileAParentDecides
 }
 
 struct PlanIntroCase: Sendable {
@@ -134,7 +135,11 @@ struct MacAfterPlanTests {
             await store.removeHost(phone.studio)
         case .otherPage:
             store.openPage = .settings
-        case .otherSheet:
+        case .otherSheet, .otherSheetWhileAParentDecides:
+            if end == .otherSheetWhileAParentDecides {
+                billing.setNextPurchaseResult(.pending)
+                #expect(await store.purchasePersonal(.personalLifetime) == .pending)
+            }
             store.replacePlanPage()
             #expect(store.payment.macAfterPlan == nil)
         }

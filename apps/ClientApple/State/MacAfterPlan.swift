@@ -88,7 +88,7 @@ extension WorkspaceStore {
     func replacePlanPage() {
         if isPlanPagePresented {
             isPlanPagePresented = false
-            forgetMacAfterPlan()
+            payment.macAfterPlan = nil
         }
     }
 
