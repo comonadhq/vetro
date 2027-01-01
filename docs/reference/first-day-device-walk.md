@@ -36,12 +36,12 @@ The GitHub issues in the last column close into this page. So each row here is t
 ## The time
 
 Nobody did this walk yet, so each time is an estimate. One person needs approximately 25 hours for all rows, which is three to four days.
-The 37 rows that stop the release need approximately 4 hours and 30 minutes. A failure there loses data, opens the Mac to another person, or stops a person who installs, pairs, pays or connects. The two films and the functions that are off need 4 more hours.
+The 38 rows that stop the release need approximately 4 hours and 40 minutes. A failure there loses data, shows an old picture of the Mac, opens the Mac to another person, or stops a person who installs, pairs, pays or connects. The two films and the functions that are off need 4 more hours.
 
 | Visit | Place | Rows | Time | Rows that stop the release | Time |
 |---|---|---|---|---|---|
 | 1. A new phone and a new Mac | Home Wi-Fi | 22 | 3 h | 8 | 50 min |
-| 2. A Session at home | Home Wi-Fi | 19 | 2 h 30 min | 5 | 15 min |
+| 2. A Session at home | Home Wi-Fi | 19 | 2 h 30 min | 6 | 25 min |
 | 3. Hands and keys | Home Wi-Fi | 20 | 3 h | 4 | 25 min |
 | 4. Windows and displays | At the Mac with two displays | 7 | 1 h 45 min | 1 | 40 min |
 | 5. Files and care | Home Wi-Fi | 8 | 1 h 15 min | 2 | 20 min |
@@ -59,7 +59,7 @@ The 37 rows that stop the release need approximately 4 hours and 30 minutes. A f
 Do these rows before you send the app to Apple, in this order. Each of them stops the release.
 
 1. Visit 1: F1, A1, A2, A3, B1, B2, B4, A5.
-2. Visit 2: G1, G2, C1, C2, C3.
+2. Visit 2: G1, G2, K6, C1, C2, C3.
 3. Visit 3: L1, L3, L5, L13.
 4. Visit 4: G5.
 5. Visit 5: P5, P8.
@@ -111,7 +111,7 @@ Use the home Wi-Fi. For K1, prepare a video with 60 pictures per second that is 
 | G1 | Open a Session and leave Vetro for 20 seconds. Open a window on the Mac in that time, and then leave the Mac still. Return. | The held picture shows first. The live picture with the new window follows at once and does not wait for a change on the Mac. No End page comes. | yes | #268, #272 |
 | G2 | Turn off the Wi-Fi of the iPhone for 10 seconds. | The Session continues by itself, and the picture never goes black. | yes | none |
 | K5 | Lock a drag on a file and keep Vetro open. Turn off the Wi-Fi of the Mac or the router for 10 seconds. Use no setting of the iPhone, because Vetro then drops the file for a different reason. | The Mac lets the file go after approximately 2 seconds. The phone shows no locked drag when the connection is back. | no | #254 |
-| K6 | Stop the network of the Mac or of the router for 1 second, and open and close a window on the Mac in that second. Leave the Mac still for 5 seconds and compare both screens. Do it 3 times. Use no setting of the iPhone. | Each time, the phone shows the same picture as the Mac. | no | #70 |
+| K6 | Stop the network of the Mac or of the router for 1 second, and open and close a window on the Mac in that second. Leave the Mac still for 5 seconds and compare both screens. Do it 3 times. Use no setting of the iPhone. | Each time, the phone shows the same picture as the Mac. | yes | #70 |
 | K7 | Set Auto-Lock to 30 seconds, open a Session and touch nothing for 1 minute. End the Session and wait again. | The screen stays on during the Session. After the end, the iPhone locks itself. | no | #282 |
 | G3 | Leave Vetro for an hour and return. | One line says that the picture is old, until the live one comes. | no | none |
 | G4 | Open Control Center and take a phone call while the Mac plays sound. | The sound returns after each of them. | no | #268 |
