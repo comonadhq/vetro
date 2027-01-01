@@ -6,7 +6,9 @@ import Testing
 
 final class LoopbackNetworkConcurrencyGate: Sendable {
     /// A Mac with 3 cores runs one socket test at a time, because more of them starve each other.
-    static let shared = LoopbackNetworkConcurrencyGate(limit: min(4, ProcessInfo.processInfo.activeProcessorCount / 3))
+    static let shared = LoopbackNetworkConcurrencyGate(
+        limit: min(4, max(1, ProcessInfo.processInfo.activeProcessorCount / 3))
+    )
 
     private struct Waiter {
         let id: UUID

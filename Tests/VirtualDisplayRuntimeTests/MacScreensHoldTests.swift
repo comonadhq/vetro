@@ -50,6 +50,8 @@
 
         @Test("A slow return holds the Mac app only for the limit, and it still ends [control:only-display-slow]")
         func slowReturnStillEnds() async throws {
+            let usual = HelperMacScreensHold(executableURL: URL(filePath: "/bin/sh"))
+            #expect(await usual.returnLimit == .milliseconds(300))
             let (go, mark) = (Mark(), Mark())
             let hold = shell(
                 "echo on; cat > /dev/null; while [ ! -e \(go.path) ]; do sleep 0.01; done; touch \(mark.path)",

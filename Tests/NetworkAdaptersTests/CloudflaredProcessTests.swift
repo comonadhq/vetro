@@ -28,6 +28,7 @@ import TransportCore
 
         @Test("The end of cloudflared waits for its exit, also when it ignores the signal [control:cfd-exit-wait]")
         func terminateWaitsForTheExit() async throws {
+            #expect(SystemCloudflaredProcessHandle.terminationGrace == .milliseconds(500))
             let runner = SystemCloudflaredProvisioningRunner(grace: .milliseconds(50))
             let handle = try runner.launch(CloudflaredProcessLaunch(
                 executableURL: URL(fileURLWithPath: "/bin/sh"),
