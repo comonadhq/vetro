@@ -177,7 +177,7 @@ extension WorkspaceStore {
 
     private func coverMacs(in targetWindows: [UIWindow]?) {
         let showsMacs = !pairedHosts.isEmpty || !discoveredHosts.isEmpty || pendingTailnetPairing != nil
-        if showsMacs || firstScreen.sample != nil || pairingEntry != nil || faceIDLockController.isLockEnabled {
+        if showsMacs || firstScreen.sample != nil || pairingEntry != nil || privacyChoice.level != .relaxed {
             installCovers(in: targetWindows, isLockPageOpen: faceIDLockController.isLocked)
         }
     }

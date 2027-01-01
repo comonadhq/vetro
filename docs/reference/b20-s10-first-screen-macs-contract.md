@@ -74,6 +74,7 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 ## App switcher
 
 - Each inactive moment covers the window when a Mac is paired, found or waits for Tailscale, with App Lock on or off (`WindowPrivacyCoverCoordinator`). The cover is a blur of a few color cells or a plain page, as the Privacy setting says (ADR 0034).
+- With no Mac, the level Relaxed adds no cover, because the app shows nothing of a Mac. Each other level and each mix in Customize covers the window also then.
 - Pair Mac gets the cover also with no Mac, because it shows typed keys. While iOS can still ask for the camera, the page stays without it.
 - A question that Vetro asked and a Face ID check of one Mac action keep the page sharp. The iPhone keyboard in a password field of the Mac does the same. When the question ends and Vetro is still not active, the cover shows. In the background, the cover always shows.
 
@@ -111,7 +112,7 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 | MACS-2 | `asleep-try-in-list`, `asleep-try-other-mac`, `asleep-try-from-session`, `asleep-try-row` | `apps/ClientAppleTests/AsleepTryTests.swift` |
 | MACS-3 | `session-end-state`, `session-end-older-mac` | `apps/ClientAppleTests/MacStateTests.swift` |
 | MACS-3 | `mac-state-restart` | `apps/ClientAppleTests/MacCheckTests.swift` |
-| MACS-4 | `app-switcher-cover`, `app-switcher-waiting-mac`, `app-switcher-pair-page` | `apps/ClientAppleTests/AppSwitcherCoverTests.swift` |
+| MACS-4 | `app-switcher-cover`, `app-switcher-waiting-mac`, `app-switcher-chosen-cover`, `app-switcher-pair-page` | `apps/ClientAppleTests/AppSwitcherCoverTests.swift` |
 | MACS-4 | `app-switcher-no-mac` | `apps/ClientAppleUITests/PrivacySnapshotUITests.swift` |
 | MACS-5 | `session-screen-on`, `session-screen-off` | `apps/ClientAppleTests/AppSwitcherCoverTests.swift` |
 | MACS-6 | `first-screen-voice` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |

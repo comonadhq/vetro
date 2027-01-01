@@ -65,6 +65,22 @@ struct AppSwitcherCoverTests {
     }
 
     @Test(
+        "With no Mac, a chosen cover shows and the level Relaxed adds none [control:app-switcher-chosen-cover]",
+        arguments: CoverStrength.allCases
+    )
+    func chosenCoverNeedsNoMac(cover: CoverStrength) async throws {
+        let store = try await Self.makeStore()
+        var next = store.privacyChoice
+        next.cover = cover
+        #expect(await store.setPrivacy(next))
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
+            window.isHidden = false
+            _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [window])
+            #expect(store.privacyCoverCoordinator.hasInstalledCover == (cover != .soft))
+        }
+    }
+
+    @Test(
         "Pair Mac gets the cover, but not behind the camera question [control:app-switcher-pair-page]",
         arguments: [false, true]
     )
