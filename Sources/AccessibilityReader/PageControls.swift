@@ -77,7 +77,7 @@ public extension AccessibilityReader {
     private func waitForPageControls(_ page: PageControls, while valid: @Sendable () -> Bool) async -> ScreenAnswer {
         let deadline = ContinuousClock.now + .seconds(4)
         for delay in [60, 120, 240, 440, 600, 700, 450, 500] {
-            guard valid(), await (try? Task.sleep(for: .milliseconds(delay))) != nil, valid(),
+            guard valid(), await (try? port.pause(for: .milliseconds(delay))) != nil, valid(),
                   ContinuousClock.now < deadline, (try? port.isFrontmost(page.front.processID)) == true,
                   case let .read(look) = readScreen(page.front, includeWindowTitle: true), valid(),
                   look.window == page.window, !look.reading.isQuestion else { return .refused(.changed) }

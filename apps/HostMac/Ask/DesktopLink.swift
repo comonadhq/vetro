@@ -194,7 +194,7 @@ final class DesktopLink {
                 return result == .done ? desktop.feedback?.message ?? "Step sent. Check again." : Self.stopped
             }
             guard desktop.request === current,
-                  await (try? Task.sleep(for: .milliseconds(50))) != nil else { break }
+                  await (try? desktop.waits.watch(.milliseconds(50))) != nil else { break }
         }
         return Self.stopped
     }

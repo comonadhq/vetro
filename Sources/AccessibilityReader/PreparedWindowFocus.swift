@@ -100,7 +100,7 @@ public struct PreparedWindowFocus: Identifiable, Equatable, Sendable {
     @concurrent
     public func confirmed(while allowed: @Sendable () -> Bool) async -> Bool {
         for delay in [40, 100, 200, 400] {
-            guard allowed(), await (try? Task.sleep(for: .milliseconds(delay))) != nil, allowed(),
+            guard allowed(), await (try? port.pause(for: .milliseconds(delay))) != nil, allowed(),
                   (try? port.isFrontmost(processID)) == true,
                   let focused = try? port.focusedWindow(of: processID) else { return false }
             if focused == destination {

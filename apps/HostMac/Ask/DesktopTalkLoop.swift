@@ -13,11 +13,11 @@ extension DesktopAsk {
         talk.closingSince = nil
         stopSpeaking()
         commands.clear()
-        talk.loop = Task { [weak self, weak mac] in
+        talk.loop = Task { [weak self, weak mac, waits] in
             repeat {
                 guard let self, let mac, self.talk.isOn else { return }
                 await self.tendTalk(on: mac, using: input)
-            } while await (try? Task.sleep(for: .milliseconds(60))) != nil
+            } while await (try? waits.watch(.milliseconds(60))) != nil
         }
     }
 

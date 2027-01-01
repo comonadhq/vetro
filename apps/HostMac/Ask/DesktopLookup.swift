@@ -49,7 +49,7 @@ extension DesktopAsk {
             for delay in Request.readinessDelays {
                 guard move == nil else { break }
                 guard canContinue(next, on: mac) else { return }
-                try? await Task.sleep(for: .milliseconds(delay))
+                try? await waits.app(.milliseconds(delay))
                 guard canContinue(next, on: mac) else { return }
                 move = await next.preview(adjustment, on: mac)
             }

@@ -267,7 +267,7 @@ struct DesktopApplications: Sendable {
                     return .arrived(now)
                 }
             }
-            try? await Task.sleep(for: .milliseconds(40))
+            try? await mac.ask.services.desktop.waits.watch(.milliseconds(40))
         }
         return .refused(.unconfirmed)
     }
