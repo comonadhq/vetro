@@ -6,6 +6,22 @@
     <description>Signed releases for Vetro for Mac on macOS 27.</description>
     <language>en</language>
     <item>
+      <title>Version 1.0.0-rc.16</title>
+      <pubDate>Fri, 01 Jan 2027 15:10:20 GMT</pubDate>
+      <sparkle:version>10000516</sparkle:version>
+      <sparkle:shortVersionString>1.0.0-rc.16</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <description sparkle:format="plain-text">Ask Vetro is now marked as beta. It can choose the wrong control, so look at each step before you approve it.
+
+Connects coding assistants to Ask. In Settings, Ask, open Connect an Assistant for the steps for Codex, OpenCode, Claude Code, Cursor and Visual Studio Code. An assistant sees only what you share, and you review each request on your Mac.
+
+After you ask in Terminal, the first request of an assistant now waits up to 2 minutes, so you have time to click your app and connect it.
+
+Requires Apple silicon and macOS 27 or later. Updating restarts Vetro and ends the current session.</description>
+      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0-rc.16/VetroHost-1.0.0-rc.16.zip" length="29593686" type="application/octet-stream" sparkle:edSignature="yTMKbo8dfYfae0PegtAxcaYnh3nOlc8x8gQ9RTCJbAWIyfO/i6mytt6mjIcjzthaEIo5Fw2KgBwMbuW3mmkaCQ==" />
+    </item>
+    <item>
       <title>Version 1.0.0-rc.15</title>
       <pubDate>Fri, 01 Jan 2027 11:58:18 GMT</pubDate>
       <sparkle:version>10000515</sparkle:version>
@@ -134,20 +150,6 @@ On the matching iPhone or iPad beta, recent windows show app icons. You can also
 
 Requires Apple silicon and macOS 27 or later. Installing the update restarts Vetro and ends the current session.</description>
       <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0-rc.7/VetroHost-1.0.0-rc.7.zip" length="22642945" type="application/octet-stream" sparkle:edSignature="mezQUoQrVz3nEEmAbr9Nc/bLdbdlnB9oIdRDawb4HBOsUtTqWtHmraRnwvcTjkVDpRZ2bn2mkJJMEAZMAH8YBA==" />
-    </item>
-    <item>
-      <title>Version 1.0.0-rc.6</title>
-      <pubDate>Sun, 27 Dec 2026 09:10:44 GMT</pubDate>
-      <sparkle:version>10000506</sparkle:version>
-      <sparkle:shortVersionString>1.0.0-rc.6</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
-      <sparkle:channel>beta</sparkle:channel>
-      <description sparkle:format="plain-text">See which Macs are online from your iPhone or iPad. In Commands, search the active Mac app’s menus by name and tap a command to run it.
-
-Requires Apple silicon and macOS 27 or later. If you use Cloudflare Tunnel, update both apps to 1.0 together and keep another way to reach your Mac.
-
-Confirm setup on your Mac if prompted. You may need to pair again for biometric unlock, approvals and Ask.</description>
-      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0-rc.6/VetroHost-1.0.0-rc.6.zip" length="12546519" type="application/octet-stream" sparkle:edSignature="IJC701lAP1reemAlZXzyhCBJTO4yIZowBKiAgA3bRbi0Qc0YpO7wD0Z94YY7ECN1g+TiiuIk5P/pms7gM+02AA==" />
     </item>
   </channel>
 </rss>
