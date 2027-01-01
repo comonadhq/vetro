@@ -15,7 +15,7 @@
         case appPreview
 
         var body: some View {
-            CareFixtureScreen(kind: self)
+            MadeOnce { CareFixtureScreen(kind: self) }
         }
     }
 

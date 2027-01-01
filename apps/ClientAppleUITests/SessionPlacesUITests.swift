@@ -19,7 +19,7 @@ final class SessionPlacesUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(button.frame.width, 44)
             XCTAssertGreaterThanOrEqual(button.frame.height, 44)
             if app.frame.width >= 600 {
-                XCTAssertGreaterThan(button.frame.midX, app.frame.midX)
+                XCTAssertLessThan(button.frame.midX, app.frame.midX, name)
             }
         }
     }

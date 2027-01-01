@@ -258,9 +258,9 @@
             case .workspaceCommands: WorkspaceFixture.commands
             case .workspaceCommandsStart: WorkspaceFixture.commandsStart
             case .workspaceShortcutEditor: WorkspaceFixture.shortcutEditor
-            case .workspaceMacChoices: MacSwitchFixture(step: .choices)
-            case .workspaceConnecting: MacSwitchFixture(step: .connecting)
-            case .workspaceConnectingSlow: MacSwitchFixture(step: .slow)
+            case .workspaceMacChoices: MadeOnce { MacSwitchFixture(step: .choices) }
+            case .workspaceConnecting: MadeOnce { MacSwitchFixture(step: .connecting) }
+            case .workspaceConnectingSlow: MadeOnce { MacSwitchFixture(step: .slow) }
             case .workspaceTabletop: WorkspaceFixture.tabletop
             case .surfaceNotice: WorkspaceFixture.surfaceNotice
             case .workspaceBlocked: WorkspaceFixture.blocked
@@ -311,11 +311,11 @@
             case .askTwoStrips: AskFixture.twoStrips
             case .askTextTooLong: AskFixture.textTooLong
             case .askLost: AskFixture.lost
-            case .askCompose: AskComposeFixture(step: .rest)
-            case .askComposeListening: AskComposeFixture(step: .listening)
-            case .askComposeMissingFile: AskComposeFixture(step: .missingFile)
-            case .askComposeDownload: AskComposeFixture(step: .download)
-            case .askComposeRefused: AskComposeFixture(step: .refused)
+            case .askCompose: MadeOnce { AskComposeFixture(step: .rest) }
+            case .askComposeListening: MadeOnce { AskComposeFixture(step: .listening) }
+            case .askComposeMissingFile: MadeOnce { AskComposeFixture(step: .missingFile) }
+            case .askComposeDownload: MadeOnce { AskComposeFixture(step: .download) }
+            case .askComposeRefused: MadeOnce { AskComposeFixture(step: .refused) }
             case .pairMac: SheetFixture.pairMac
             case .pairMacFound: SheetFixture.pairMacFound
             case .pairMacDigits: SheetFixture.pairMacDigits
@@ -327,11 +327,11 @@
             case .tailnetSignedIn: LobbyFixture.signedIn
             case .awayAccess: LobbyFixture.awayPage
             case .awayAccessHere: LobbyFixture.awayPageHere
-            case .dictationLanguages: DictationFixture(step: .sheet)
-            case .dictationKey: DictationFixture(step: .key)
-            case .dictationListening: DictationFixture(step: .listening)
-            case .dictationQuestion: DictationFixture(step: .question)
-            case .dictationDownload: DictationFixture(step: .download)
+            case .dictationLanguages: MadeOnce { DictationFixture(step: .sheet) }
+            case .dictationKey: MadeOnce { DictationFixture(step: .key) }
+            case .dictationListening: MadeOnce { DictationFixture(step: .listening) }
+            case .dictationQuestion: MadeOnce { DictationFixture(step: .question) }
+            case .dictationDownload: MadeOnce { DictationFixture(step: .download) }
             case .displayFocus: SheetFixture.displayFocus
             case .displayFocusTwo: SheetFixture.displayFocusTwo
             case .displayFocusRefused: SheetFixture.displayFocusRefused
@@ -377,7 +377,7 @@
             case .settingsDiagnostics: SettingsFixture.diagnostics
             case .settingsAbout: SettingsFixture.about
             case .settingsNotices: SettingsFixture.notices
-            case .macDetails: MacDetailsFixture()
+            case .macDetails: MadeOnce { MacDetailsFixture() }
             case .tailscalePage: TailnetFixture.page
             case .tailnetJoinCard: TailnetFixture.joinCard
             case .upgrade: TailnetFixture.upgrade(.freeDays)
@@ -401,7 +401,7 @@
             case .lobbyNoNetwork: LobbyFixture.noNetwork
             case .lobbyWaiting: LobbyFixture.waiting
             case .lobbyReconnecting: LobbyFixture.reconnecting
-            case .lobbyNarrow: NarrowLobbyFixture()
+            case .lobbyNarrow: MadeOnce { NarrowLobbyFixture() }
             case .lobbyHome: LobbyFixture.home
             case .lobbyChecking: LobbyFixture.checking
             case .workspaceIPadKeyboard: IPadWorkspaceFixture.hardwareKeyboard

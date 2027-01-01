@@ -21,7 +21,7 @@
         case locked
 
         var body: some View {
-            ApprovalFixtureScreen(fixture: self)
+            MadeOnce { ApprovalFixtureScreen(fixture: self) }
         }
 
         fileprivate var subject: ApprovalSubject {
@@ -50,7 +50,8 @@
         static func makeConnectedStore(
             showsPictureOnly: Bool = false,
             desktop: SampleDesktop = SampleDesktop(),
-            productivityConfig: ClientProductivityConfiguration? = nil
+            productivityConfig: ClientProductivityConfiguration? = nil,
+            faceID: BiometricAuthOutcome = .authenticated
         ) -> WorkspaceStore {
             let backend = InMemoryClientKeychainBackend()
             let store = WorkspaceStore(
@@ -59,7 +60,7 @@
                 groupStore: DeviceGroupStore(backend: backend),
                 entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
                 faceIDLockController: FaceIDLockController(
-                    authPort: FixedBiometryFixturePort(biometry: .faceID),
+                    authPort: FixedBiometryFixturePort(biometry: .faceID, outcome: faceID),
                     preferences: InMemoryClientPreferenceBackend()
                 ),
                 enableBonjour: false,
@@ -138,7 +139,10 @@
         }
 
         private static func makeStore(for fixture: ApprovalFixture) -> WorkspaceStore {
-            let store = ApprovalFixture.makeConnectedStore(showsPictureOnly: fixture == .panelFull)
+            let store = ApprovalFixture.makeConnectedStore(
+                showsPictureOnly: fixture == .panelFull,
+                faceID: fixture == .locked ? .cancelled : .authenticated
+            )
             guard let request = try? ApprovalRequest(
                 id: UUID(),
                 nonce: Data(count: ApprovalRequest.nonceByteCount),

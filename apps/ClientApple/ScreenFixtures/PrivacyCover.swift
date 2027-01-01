@@ -13,7 +13,7 @@
         case notAllowed
 
         var body: some View {
-            PrivacyCoverFixtureScreen(fixture: self)
+            MadeOnce { PrivacyCoverFixtureScreen(fixture: self) }
         }
 
         fileprivate var cells: Int? {

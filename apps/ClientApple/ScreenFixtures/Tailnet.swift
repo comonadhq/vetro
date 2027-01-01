@@ -13,7 +13,7 @@
         case connectionCheck
 
         var body: some View {
-            TailnetFixtureScreen(fixture: self)
+            MadeOnce { TailnetFixtureScreen(fixture: self) }
         }
     }
 

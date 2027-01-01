@@ -46,7 +46,7 @@
         }
 
         var body: some View {
-            LobbyFixtureScreen(fixture: self)
+            MadeOnce { LobbyFixtureScreen(fixture: self) }
         }
     }
 

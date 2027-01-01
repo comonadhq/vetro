@@ -23,7 +23,7 @@
         case cloudflareAccess
 
         var body: some View {
-            SheetFixtureScreen(fixture: self)
+            MadeOnce { SheetFixtureScreen(fixture: self) }
         }
     }
 

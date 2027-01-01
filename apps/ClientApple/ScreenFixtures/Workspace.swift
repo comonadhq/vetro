@@ -41,7 +41,7 @@
         case macPanelSimulator
 
         var body: some View {
-            WorkspaceFixtureScreen(fixture: self)
+            MadeOnce { WorkspaceFixtureScreen(fixture: self) }
         }
 
         fileprivate var previewTouch: UnitPoint? {
