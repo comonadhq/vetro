@@ -135,7 +135,7 @@ final class DesktopTalk {
     private(set) var phone: String?
     @ObservationIgnored private var tellPhone: (@MainActor (MacEar.End) -> Void)?
     var isHeardByPhone = false
-    var keepsPhoneWords = false
+    var phoneDraft = PhoneDraft.none
     var isUndoing = false
     var pendingUndoCommit = false
     var halts = 0
@@ -179,6 +179,11 @@ final class DesktopTalk {
 
     func hearPhone(_ name: String, telling end: @escaping @MainActor (MacEar.End) -> Void = { _ in }) {
         (phone, tellPhone, isHeardByPhone) = (name, end, true)
+    }
+
+    func noteSpeech(isTrusted: Bool, isByPhone: Bool) {
+        if !isTrusted { self.isTrusted = false }
+        if isByPhone { isHeardByPhone = true }
     }
 
     func leavePhone(telling end: MacEar.End = .stopped) {

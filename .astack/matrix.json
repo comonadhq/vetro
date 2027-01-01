@@ -7885,7 +7885,11 @@
         "phone-hand-edit",
         "phone-hand-promise",
         "phone-hand-front",
-        "phone-hand-correct"
+        "phone-hand-correct",
+        "phone-hand-cut",
+        "phone-hand-over",
+        "phone-hand-dropped",
+        "phone-hand-noise"
       ]
     },
     {
@@ -7925,7 +7929,10 @@
         "held-show-macs",
         "return-own-setup",
         "return-fit-view",
-        "return-gamepad"
+        "return-gamepad",
+        "return-own-keyboard",
+        "return-new-session",
+        "return-wanted-place"
       ]
     },
     {

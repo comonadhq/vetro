@@ -78,9 +78,7 @@ final class DesktopAsk {
         trusted: Bool = false
     ) async {
         guard !isBusy, remaining.isEmpty, !draft.isRecording else { return }
-        let trusted = trusted && !talk.keepsPhoneWords
-        talk.isTrusted = trusted
-        if trusted { talk.isHeardByPhone = false }
+        let trusted = noteHand(trusted)
         if mode == .review, await handleWatchLearn(words, on: mac, trusted: trusted) { return }
         if mode == .review, !talk.isUndoing, isSingleSessionUndo(words) {
             await undoLastAction(on: mac, trusted: trusted, spoken: words)
@@ -218,7 +216,7 @@ final class DesktopAsk {
             audioInput = nil
         }
         pointingAt = nil
-        draft.clear()
+        dropDraft()
         draftFront = nil
         talk.drafted = []
         talk.clearGrounding()
@@ -315,7 +313,7 @@ final class DesktopAsk {
         request = nil
         if remaining.isEmpty, !canEdit { appIcon = nil }
         typed = ""
-        if !canEdit { words = "" }
+        if !canEdit { forgetWords() }
         phase = .ended(end)
     }
 }

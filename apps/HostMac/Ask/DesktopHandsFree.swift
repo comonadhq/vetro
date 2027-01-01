@@ -233,7 +233,6 @@ extension DesktopAsk {
     ) async {
         let boundVerified = speakerVerified ?? consumeSpokenVerification(on: mac)
         let byPhone = byPhone || talk.phone != nil
-        if byPhone { talk.isHeardByPhone = true }
         let phrase = SpokenEntry.withoutAddedStop(Self.withoutFillers(utterance))
         guard !phrase.isEmpty, availableTarget(on: mac) != nil else { return }
         let nearSpeech = capturedNearSpeech ?? (talk.heardDuringSpeech || isWithinUntrustedSpeechWindow)
@@ -244,10 +243,12 @@ extension DesktopAsk {
         talk.lastHeard = .now
         talk.notice = nil
         if await handleImmediateUtterance(
-            phrase, on: mac, speakerVerified: boundVerified, isTrusted: speechTrusted
+            phrase, on: mac, speakerVerified: boundVerified, isTrusted: speechTrusted, byPhone: byPhone
         ) { return }
         guard await isFree(on: mac) else { return }
-        if append(phrase, on: mac, speakerVerified: boundVerified, isTrusted: speechTrusted) { return }
+        if append(
+            phrase, on: mac, speakerVerified: boundVerified, isTrusted: speechTrusted, byPhone: byPhone
+        ) { return }
         guard !isBusy && remaining.isEmpty || acceptsNewRequest(phrase, on: mac) else {
             talk.notice = .missed("“\(phrase)” isn’t a request that Vetro knows. The step still waits.")
             return
@@ -260,6 +261,7 @@ extension DesktopAsk {
         let keptVerified = isNew || rest.isEmpty || !talk.isFromVoice || talk.isSpeakerVerified
         let preserved = takePreservedGrounding(for: phrase)
         reset()
+        if byPhone { talk.isHeardByPhone = true }
         restorePreservedGrounding(preserved)
         mode = mac.ask.services.assistant.showOnly ? .show : .review
         applySpokenOrigin(verified: boundVerified && keptVerified)
@@ -270,14 +272,19 @@ extension DesktopAsk {
     }
 
     private func handleImmediateUtterance(
-        _ phrase: String, on mac: HostSessionController, speakerVerified: Bool, isTrusted: Bool
+        _ phrase: String, on mac: HostSessionController, speakerVerified: Bool, isTrusted: Bool, byPhone: Bool
     ) async -> Bool {
         if await handleWatchLearnCommand(
             phrase, on: mac, origin: .voice(verified: speakerVerified, trusted: isTrusted)
         ) { return true }
-        if resolvePendingFileChoice(phrase, on: mac) { return true }
+        if resolvePendingFileChoice(phrase, on: mac) {
+            if byPhone { talk.isHeardByPhone = true }
+            return true
+        }
         if let action = DesktopVoiceCommands(mac.ask.services.preferences.locale).action(phrase) {
-            await perform(action, on: mac, speakerVerified: speakerVerified, isTrusted: isTrusted)
+            await perform(
+                action, on: mac, speakerVerified: speakerVerified, isTrusted: isTrusted, byPhone: byPhone
+            )
             return true
         }
         if isBusy || !remaining.isEmpty, AskFinder.isHalting(phrase) {
@@ -292,14 +299,14 @@ extension DesktopAsk {
         if Self.isGoingOn(phrase), !remaining.isEmpty {
             if canContinueAnswer || canContinueGuideStep || hasResult || phase == .ended(.done) {
                 verifyContinuationSpeaker(on: mac, verified: speakerVerified)
-                if !isTrusted { talk.isTrusted = false }
+                talk.noteSpeech(isTrusted: isTrusted, isByPhone: byPhone)
                 await next(on: mac)
             } else { talk.notice = .approveByHand }
             return true
         }
         if let index = SpokenPlace.index(in: phrase, of: spokenChoices.count) {
             chooseSpoken(spokenChoices[index], on: mac, speakerVerified: speakerVerified)
-            if !isTrusted { talk.isTrusted = false }
+            talk.noteSpeech(isTrusted: isTrusted, isByPhone: byPhone)
             await proceed(on: mac)
             return true
         }
@@ -337,7 +344,8 @@ extension DesktopAsk {
         _ action: DesktopVoiceCommands.Action,
         on mac: HostSessionController,
         speakerVerified: Bool,
-        isTrusted: Bool
+        isTrusted: Bool,
+        byPhone: Bool
     ) async {
         switch action {
         case .stop where isBusy || !remaining.isEmpty || canEdit:
@@ -346,19 +354,19 @@ extension DesktopAsk {
         case .pause: pause(on: mac)
         case .resume:
             verifyContinuationSpeaker(on: mac, verified: speakerVerified)
-            if !isTrusted { talk.isTrusted = false }
+            talk.noteSpeech(isTrusted: isTrusted, isByPhone: byPhone)
             await resume(on: mac)
         case let .select(index):
             let choices = spokenChoices
             guard choices.indices.contains(index), !mac.ask.services.link.isPending else { return }
             chooseSpoken(choices[index], on: mac, speakerVerified: speakerVerified)
-            if !isTrusted { talk.isTrusted = false }
+            talk.noteSpeech(isTrusted: isTrusted, isByPhone: byPhone)
             await proceed(on: mac)
         }
     }
 
     private func append(
-        _ phrase: String, on mac: HostSessionController, speakerVerified: Bool, isTrusted: Bool
+        _ phrase: String, on mac: HostSessionController, speakerVerified: Bool, isTrusted: Bool, byPhone: Bool
     ) -> Bool {
         guard currentMode == .review, isBusy, goals == nil, layout == nil, let front = planFront,
               phrase.prefixMatch(of: /(?:and then|and|then|also)[, ]+/.ignoresCase()) != nil else { return false }
@@ -368,7 +376,7 @@ extension DesktopAsk {
         }
         guard let pendingCall else { return false }
         verifyContinuationSpeaker(on: mac, verified: speakerVerified)
-        if !isTrusted { talk.isTrusted = false }
+        talk.noteSpeech(isTrusted: isTrusted, isByPhone: byPhone)
         var known = talk.conversation.subject
         var place = FrontPlace(name: front.app.name, bundleID: front.app.bundleID.value)
         for call in [pendingCall] + remaining.compactMap({ CapabilityCall($0.value, apps: talk.apps) }) {

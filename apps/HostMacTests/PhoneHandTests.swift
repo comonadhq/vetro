@@ -115,7 +115,7 @@ extension DesktopAskTests {
         await desktop.take(utterance: "Next Page", on: mac)
         desktop.talk.leavePhone()
         desktop.revise(on: mac)
-        try desktop.putInFront(#require(DesktopPlan.prepending("Next Page", to: desktop.words)))
+        desktop.words = try #require(DesktopPlan.prepending("Next Page", to: desktop.words))
         await desktop.find(on: mac, trusted: true)
         #expect(windows.pressed.isEmpty && desktop.awaitsApproval, "\(desktop.phase)")
     }
@@ -135,6 +135,72 @@ extension DesktopAskTests {
         #expect(desktop.awaitsApproval && desktop.remaining.count == 1, "\(desktop.phase)")
         await desktop.take(utterance: "no, Next Page", on: mac)
         #expect(windows.pressed.isEmpty && desktop.awaitsApproval && !desktop.runsUnasked(on: mac), "\(desktop.phase)")
+    }
+
+    @Test("Cut and paste keeps the lock on the words of a phone [control:phone-hand-cut]")
+    func cutAndPasteKeepsTheLock() async throws {
+        let (mac, desktop) = try await changedPhoneRequest("Next Page then Next Page")
+        defer { endRequest(of: desktop) }
+        let words = desktop.words
+        desktop.words = ""
+        desktop.words = "Next Page then " + words
+        await desktop.find(on: mac, trusted: true)
+        #expect(windows.pressed.isEmpty && desktop.awaitsApproval, "\(desktop.phase)")
+    }
+
+    @Test("A request typed over the words of a phone is a request of the hand [control:phone-hand-over]")
+    func typingOverTheWordsEndsTheLock() async throws {
+        let (mac, desktop) = try await changedPhoneRequest("Next Page")
+        defer { endRequest(of: desktop) }
+        desktop.words = "Search"
+        await desktop.find(on: mac, trusted: true)
+        #expect(desktop.isBusy && desktop.runsUnasked(on: mac), "\(desktop.phase)")
+    }
+
+    @Test("A draft that the change of the app dropped locks nothing [control:phone-hand-dropped]")
+    func droppedDraftLocksNothing() async throws {
+        let (mac, desktop) = try await changedPhoneRequest("Next Page")
+        defer { endRequest(of: desktop) }
+        desktop.cancel()
+        #expect(desktop.words.isEmpty)
+        desktop.words = "Next Page"
+        await desktop.find(on: mac, trusted: true)
+        #expect(windows.pressed == ["Next Page"], "\(desktop.phase)")
+    }
+
+    @Test("Words of a phone that are no request leave a typed request as it was [control:phone-hand-noise]")
+    func noiseLeavesTheTypedRequest() async throws {
+        let mac = try makeFreeMac()
+        let desktop = mac.ask.services.desktop
+        defer { endRequest(of: desktop) }
+        turnsPages(withSearch: true)
+        desktop.talk.hearPhone("Sam’s iPhone")
+        desktop.words = "Search then Next Page"
+        await desktop.find(on: mac, trusted: true)
+        #expect(desktop.isBusy && desktop.remaining.count == 1, "\(desktop.phase)")
+        for noise in ["um", "that looks nice"] {
+            await desktop.take(utterance: noise, on: mac)
+            #expect(desktop.runsUnasked(on: mac) && desktop.remaining.count == 1, "\(noise)")
+        }
+        await desktop.take(utterance: "Click Next Page", on: mac)
+        #expect(windows.pressed.isEmpty && desktop.awaitsApproval && !desktop.runsUnasked(on: mac))
+    }
+
+    private func changedPhoneRequest(_ words: String) async throws -> (HostSessionController, DesktopAsk) {
+        let mac = try makeFreeMac()
+        turnsPages(withSearch: true)
+        let desktop = mac.ask.services.desktop
+        desktop.talk.hearPhone("Sam’s iPhone")
+        await desktop.take(utterance: words, on: mac)
+        desktop.talk.leavePhone()
+        desktop.revise(on: mac)
+        #expect(desktop.phase == .idle && !desktop.words.isEmpty, "\(desktop.phase)")
+        return (mac, desktop)
+    }
+
+    private func endRequest(of desktop: DesktopAsk) {
+        desktop.reset()
+        windows.state.withLock { $0.afterPress = nil }
     }
 
     @Test("A paused request promises what its lock allows [control:phone-hand-promise]", arguments: [true, false])

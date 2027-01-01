@@ -10,17 +10,32 @@ extension DesktopAsk {
         set {
             stopSpeaking()
             draft.text = newValue
-            if newValue.isEmpty, goals == nil { talk.keepsPhoneWords = false }
+            talk.phoneDraft.note(newValue)
         }
     }
 
     func replaceWords(_ text: String) {
-        words = ""
+        goals = nil
+        talk.phoneDraft = .none
         words = text
     }
 
-    func putInFront(_ text: String) {
-        words = text
+    func forgetWords() {
+        words = ""
+        talk.phoneDraft = .none
+    }
+
+    func dropDraft() {
+        draft.clear()
+        talk.phoneDraft = .none
+    }
+
+    func noteHand(_ isHand: Bool) -> Bool {
+        let holdsPhoneWords = talk.phoneDraft.isPart(of: words) || goals != nil && talk.phoneDraft != .none
+        talk.phoneDraft = .none
+        talk.isTrusted = isHand && !holdsPhoneWords
+        if talk.isTrusted { talk.isHeardByPhone = false }
+        return talk.isTrusted
     }
 
     var appName: String? { planFront?.app.name }
@@ -265,7 +280,7 @@ extension DesktopAsk {
         let front = availableTarget(on: mac)
         followTarget(on: mac)
         if !isBusy, !canEdit, remaining.isEmpty, draftFront.map({ stays(in: $0, on: mac) }) != true {
-            if draftFront != nil { draft.clear() }
+            if draftFront != nil { dropDraft() }
             draftFront = front
         }
         return front
