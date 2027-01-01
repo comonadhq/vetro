@@ -36,13 +36,7 @@ struct HostSetupServices {
         bundle: Bundle = .main,
         keeper: URL? = SystemLaunchAtStartupManager.keeperBundle?.executableURL
     ) -> Self {
-        let place = hostAppPlace(
-            of: bundle.bundleURL,
-            folders: HostAppFolders(),
-            canWriteShared: FileManager.default
-                .isWritableFile(atPath: HostAppFolders().shared.path(percentEncoded: false)),
-            isInstalled: { Bundle(url: $0)?.bundleIdentifier == bundle.bundleIdentifier }
-        )
+        let place = Self.place(of: bundle, in: HostAppFolders())
         guard let keeper else {
             return Self(place: place)
         }
@@ -59,6 +53,19 @@ struct HostSetupServices {
                 )
                 return await mover.perform(move)
             }
+        )
+    }
+
+    static func place(of bundle: Bundle, in folders: HostAppFolders) -> HostAppPlace {
+        let files = FileManager.default
+        return hostAppPlace(
+            of: bundle.bundleURL,
+            folders: folders,
+            canWriteShared: files.isWritableFile(atPath: folders.shared.path(percentEncoded: false)),
+            isOwnCopy: {
+                Bundle(url: $0)?.bundleIdentifier == bundle.bundleIdentifier && HostAppCopy.hasOwnSigner($0)
+            },
+            isTaken: { files.fileExists(atPath: $0.path(percentEncoded: false)) }
         )
     }
 

@@ -15,6 +15,10 @@ enum HostAppCopy {
         ownRequirement().map { isSigned(bundle, as: $0) } ?? false
     }
 
+    static func hasOwnSigner(_ bundle: URL) -> Bool {
+        ownRequirement().map { isSigned(bundle, as: $0, checking: kSecCSBasicValidateOnly) } ?? false
+    }
+
     static func make(of bundle: URL, at target: URL, isTrusted: (URL) -> Bool) -> Bool {
         let files = FileManager.default
         let folder = target.deletingLastPathComponent()
@@ -64,12 +68,15 @@ enum HostAppCopy {
         return SecCodeCopyDesignatedRequirement(file, [], &requirement) == errSecSuccess ? requirement : nil
     }
 
-    private static func isSigned(_ bundle: URL, as requirement: SecRequirement) -> Bool {
+    private static func isSigned(
+        _ bundle: URL,
+        as requirement: SecRequirement,
+        checking parts: UInt32 = kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate
+    ) -> Bool {
         var file: SecStaticCode?
         guard SecStaticCodeCreateWithPath(bundle as CFURL, [], &file) == errSecSuccess, let file else {
             return false
         }
-        let strict = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate)
-        return SecStaticCodeCheckValidity(file, strict, requirement) == errSecSuccess
+        return SecStaticCodeCheckValidity(file, SecCSFlags(rawValue: parts), requirement) == errSecSuccess
     }
 }

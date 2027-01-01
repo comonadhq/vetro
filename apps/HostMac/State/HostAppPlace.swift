@@ -25,7 +25,8 @@ func hostAppPlace(
     of bundle: URL,
     folders: HostAppFolders,
     canWriteShared: Bool,
-    isInstalled: (URL) -> Bool
+    isOwnCopy: (URL) -> Bool,
+    isTaken: (URL) -> Bool
 ) -> HostAppPlace {
     let path = bundle.standardizedFileURL.path(percentEncoded: false)
     let isAtHome = folders.all.contains { path.hasPrefix($0.standardizedFileURL.path(percentEncoded: false)) }
@@ -35,9 +36,12 @@ func hostAppPlace(
     let copies = folders.all.flatMap { folder in
         HostAppFolders.appNames.map { folder.appending(path: $0, directoryHint: .isDirectory) }
     }
-    if let installed = copies.first(where: isInstalled) {
+    if let installed = copies.first(where: isOwnCopy) {
         return .elsewhere(.openInstalled(installed))
     }
-    let folder = canWriteShared ? folders.shared : folders.own
-    return .elsewhere(.copy(to: folder.appending(path: bundle.lastPathComponent, directoryHint: .isDirectory)))
+    let preferred = canWriteShared ? folders.shared : folders.own
+    let targets = [preferred, folders.own].map {
+        $0.appending(path: bundle.lastPathComponent, directoryHint: .isDirectory)
+    }
+    return .elsewhere(.copy(to: targets.first { !isTaken($0) } ?? targets[0]))
 }

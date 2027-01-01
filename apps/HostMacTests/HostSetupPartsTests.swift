@@ -337,6 +337,35 @@ struct HostSetupPartsTests {
     }
 }
 
+extension HostSetupPartsTests {
+    @Test("An installed app with another signature never stops the move [control:host-app-foreign]")
+    func foreignCopyNeverStopsTheMove() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "vetro-place-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let folders = HostAppFolders(
+            shared: folder.appending(path: "Applications", directoryHint: .isDirectory),
+            own: folder.appending(path: "Home/Applications", directoryHint: .isDirectory)
+        )
+        let name = Bundle.main.bundleURL.lastPathComponent
+        func install(_ name: String) throws {
+            let contents = folders.shared.appending(path: "\(name)/Contents", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+            let identifier = try #require(Bundle.main.bundleIdentifier)
+            try PropertyListSerialization
+                .data(fromPropertyList: ["CFBundleIdentifier": identifier], format: .xml, options: 0)
+                .write(to: contents.appending(path: "Info.plist"))
+        }
+
+        try install(#require(HostAppFolders.appNames.first { $0 != name }))
+        #expect(HostSetupServices.place(of: .main, in: folders)
+            == .elsewhere(.copy(to: folders.shared.appending(path: name, directoryHint: .isDirectory))))
+
+        try install(name)
+        #expect(HostSetupServices.place(of: .main, in: folders)
+            == .elsewhere(.copy(to: folders.own.appending(path: name, directoryHint: .isDirectory))))
+    }
+}
+
 @MainActor
 private final class RefusingStartupManager: HostLaunchAtStartupManaging {
     let status = HostLaunchAtStartupStatus.disabled

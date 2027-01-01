@@ -138,7 +138,7 @@ struct HostSetupPageTests {
     func placeOfTheApp(path: String, place: HostAppPlace) {
         let folders = HostAppFolders(own: URL(filePath: "/Users/alex/Applications", directoryHint: .isDirectory))
         let bundle = URL(filePath: path, directoryHint: .isDirectory)
-        #expect(hostAppPlace(of: bundle, folders: folders, canWriteShared: true) { _ in false } == place)
+        #expect(Self.place(of: bundle, folders: folders) == place)
     }
 
     @Test("A standard account uses its own folder, and an installed copy opens [control:host-app-move]")
@@ -146,12 +146,29 @@ struct HostSetupPageTests {
         let folders = HostAppFolders(own: URL(filePath: "/Users/alex/Applications", directoryHint: .isDirectory))
         let bundle = URL(filePath: "/Volumes/Vetro for Mac/VetroHost.app", directoryHint: .isDirectory)
         let own = folders.own.appending(path: "VetroHost.app", directoryHint: .isDirectory)
-        #expect(hostAppPlace(of: bundle, folders: folders, canWriteShared: false) { _ in false }
-            == .elsewhere(.copy(to: own)))
-        #expect(hostAppPlace(of: bundle, folders: folders, canWriteShared: true) { $0 == own }
-            == .elsewhere(.openInstalled(own)))
+        #expect(Self.place(of: bundle, folders: folders, canWriteShared: false) == .elsewhere(.copy(to: own)))
+        #expect(Self.place(of: bundle, folders: folders, ownCopy: own) == .elsewhere(.openInstalled(own)))
         let renamed = folders.shared.appending(path: "Vetro for Mac.app", directoryHint: .isDirectory)
-        #expect(hostAppPlace(of: bundle, folders: folders, canWriteShared: true) { $0 == renamed }
-            == .elsewhere(.openInstalled(renamed)))
+        #expect(Self.place(of: bundle, folders: folders, ownCopy: renamed) == .elsewhere(.openInstalled(renamed)))
+
+        let shared = folders.shared.appending(path: "VetroHost.app", directoryHint: .isDirectory)
+        #expect(Self.place(of: bundle, folders: folders, taken: [shared]) == .elsewhere(.copy(to: own)))
+        #expect(Self.place(of: bundle, folders: folders, taken: [shared, own]) == .elsewhere(.copy(to: shared)))
+    }
+
+    private static func place(
+        of bundle: URL,
+        folders: HostAppFolders,
+        canWriteShared: Bool = true,
+        ownCopy: URL? = nil,
+        taken: Set<URL> = []
+    ) -> HostAppPlace {
+        hostAppPlace(
+            of: bundle,
+            folders: folders,
+            canWriteShared: canWriteShared,
+            isOwnCopy: { $0 == ownCopy },
+            isTaken: { taken.contains($0) }
+        )
     }
 }
