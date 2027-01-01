@@ -52,7 +52,7 @@ struct DesktopRequestView: View {
             .accessibilityAddTraits(.isHeader)
         ForEach(examples) { example in
             Button {
-                desktop.words = example.words
+                desktop.replaceWords(example.words)
                 mac.ask.services.panel.bar.options = false
                 mac.ask.services.panel.expand()
             } label: {

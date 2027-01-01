@@ -201,7 +201,7 @@ extension DesktopAsk {
         if let end = refusal(for: planFront, on: mac, until: deadline) { return finish(end) }
         guard !replacement.allSatisfy(\.isWhitespace), (try? DesktopPlan.make(replacement)) != nil else { return }
         reopen(at: planFront)
-        words = replacement
+        replaceWords(replacement)
         await find(on: mac, trusted: trusted)
     }
 
@@ -332,7 +332,9 @@ extension DesktopAsk {
     }
 
     func reopen(at front: FrontApp) {
+        let isFromPhone = talk.isHeardByPhone
         reset()
+        talk.keepsPhoneWords = isFromPhone
         draftFront = front
         talk.drafted = talk.planned
     }

@@ -34,7 +34,7 @@ A Cloudflare Tunnel gets no line. A person who sits at the Mac does not need one
 
 ### D5. Words of a phone always wait for a hand on the Mac
 
-This also holds with the setting for destructive steps only (ADR 0033 D9). The lock stays for the full request, also after the phone goes. It ends with a new request that the person types, or that they speak into the microphone of the Mac.
+This also holds with the setting for destructive steps only (ADR 0033 D9). The lock stays for the full request, also after the phone goes. It ends with a new request that the person types, or that they speak into the microphone of the Mac. A Return on words that the phone said is no new request.
 
 ### D6. The microphone is open only while its page is open
 

@@ -180,7 +180,7 @@ struct LentMicrophoneTests {
         waiting.clock.advance(by: .seconds(59))
         #expect(waiting.microphone.phase == .askIsOff)
         waiting.clock.advance(by: .seconds(1))
-        try await waiting.wait(for: .ended(.mac(.lookAtMac)))
+        try await waiting.wait(for: .ended(.askStayedOff))
         try await waiting.waitForTheEnd()
         #expect(waiting.ear.opened.isEmpty)
     }
@@ -227,6 +227,11 @@ struct LentMicrophoneTests {
             PageRow(.ended(.refused(.busy)), "Another iPhone or iPad is the microphone of Studio Mac now.", .talkAgain),
             PageRow(.ended(.refused(.noLocalWay)), "Use the Wi-Fi of Studio Mac, or turn on Tailscale.", .talkAgain),
             PageRow(.ended(.refused(.hostTooOld)), "Update Vetro for Mac to use this.", .done),
+            PageRow(
+                .ended(.askStayedOff),
+                "Ask Vetro is still off. Tap Talk Again, then click Turn On and Talk on Studio Mac.",
+                .talkAgain
+            ),
             PageRow(.ended(.lost), "Studio Mac does not answer. The microphone is off.", .talkAgain),
             PageRow(
                 .ended(.voice(.permissionDenied)),

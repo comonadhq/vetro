@@ -267,7 +267,7 @@ extension DesktopAskTests {
     }
 
     enum OpenWork: CaseIterable {
-        case card, dictation, talk
+        case card, miss, dictation, talk
     }
 
     @Test("A phone ends no open work of the hand [control:phone-open-work]", arguments: OpenWork.allCases)
@@ -283,6 +283,10 @@ extension DesktopAskTests {
             desktop.words = "Click Preview"
             await desktop.find(on: mac, trusted: true)
             #expect(desktop.awaitsApproval)
+        case .miss:
+            desktop.words = "Click Nowhere"
+            await desktop.find(on: mac, trusted: true)
+            #expect(desktop.canEdit, "\(desktop.phase)")
         case .dictation:
             desktop.beginVoice(on: mac)
             try await waitUntil { desktop.draft.phase == .listening }
@@ -301,6 +305,7 @@ extension DesktopAskTests {
         #expect(lent.phone.end == .lookAtMac)
         switch work {
         case .card: #expect(desktop.awaitsApproval)
+        case .miss: #expect(desktop.canEdit && desktop.words == "Click Nowhere")
         case .dictation: #expect(desktop.draft.isRecording && desktop.draft.partial == "Click Pre")
         case .talk: #expect(desktop.talk.isOn && desktop.talk.ear.partial == "Click the")
         }
@@ -340,6 +345,21 @@ extension DesktopAskTests {
         try await Task.sleep(for: .milliseconds(150))
         #expect(lent.phone.end == .stopped && options.locale.identifier(.bcp47) == "en-US")
         #expect(!lent.desktop.talk.isOn && macMicrophone.totalStarts == 0)
+        await lent.stop()
+    }
+
+    @Test("A new speech language ends the talk of a phone with no fault [control:phone-language]")
+    func newLanguageEndsTheTalk() async throws {
+        let mac = try makeFreeMac()
+        let macMicrophone = FakeDictationBackend()
+        mac.ask.services.preferences.speech.openInput = { _ in macMicrophone }
+        let lent = try await lend(mac)
+        lent.desktop.speak(mac.ask.services.preferences.language, on: mac)
+        #expect(lent.desktop.talk.phone != nil)
+        lent.desktop.speak("de-DE", on: mac)
+        try await waitUntil { lent.phone.isClosed }
+        #expect(lent.phone.end == .stopped)
+        #expect(lent.desktop.talk.notice == nil && macMicrophone.totalStarts == 0)
         await lent.stop()
     }
 

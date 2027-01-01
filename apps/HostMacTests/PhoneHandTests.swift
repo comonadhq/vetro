@@ -83,6 +83,45 @@ extension DesktopAskTests {
         #expect(windows.pressed == ["Next Page"], "\(desktop.phase)")
     }
 
+    @Test("Words of a phone stay locked in the field until the hand replaces them [control:phone-hand-edit]")
+    func wordsStayLockedInTheField() async throws {
+        let mac = try makeFreeMac()
+        defer { windows.state.withLock { $0.afterPress = nil } }
+        turnsPages()
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        desktop.talk.hearPhone("Sam’s iPhone")
+        await desktop.take(utterance: "Next Page then Next Page", on: mac)
+        desktop.talk.leavePhone()
+        desktop.revise(on: mac)
+        #expect(desktop.phase == .idle && desktop.words.contains("Next Page"), "\(desktop.phase)")
+        await desktop.find(on: mac, trusted: true)
+        #expect(windows.pressed.isEmpty && desktop.awaitsApproval, "\(desktop.phase)")
+
+        desktop.revise(on: mac)
+        desktop.replaceWords("Next Page")
+        await desktop.find(on: mac, trusted: true)
+        #expect(windows.pressed == ["Next Page"], "\(desktop.phase)")
+    }
+
+    @Test("A paused request promises what its lock allows [control:phone-hand-promise]", arguments: [true, false])
+    func pausedRequestKeepsItsPromise(isFromPhone: Bool) async throws {
+        let mac = try makeFreeMac()
+        defer { windows.state.withLock { $0.afterPress = nil } }
+        turnsPages()
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        if isFromPhone {
+            desktop.talk.hearPhone("Sam’s iPhone")
+            await desktop.take(utterance: "Next Page", on: mac)
+            #expect(desktop.awaitsApproval)
+        } else {
+            desktop.talk.isTrusted = true
+        }
+        let promise: DesktopPreferences.Approval = isFromPhone ? .every : .destructive
+        #expect(desktop.promise(on: mac) == promise.promise)
+    }
+
     @Test("A phone opens the bar and leaves the keyboard to the app in front [control:phone-no-keys]")
     func phoneTakesNoKeys() throws {
         let mac = try makeMac()

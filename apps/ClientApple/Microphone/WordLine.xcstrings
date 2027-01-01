@@ -1298,6 +1298,65 @@
           }
         }
       }
+    },
+    "Ask Vetro is still off. Tap Talk Again, then click Turn On and Talk on %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Ask Vetro“ ist noch ausgeschaltet. Tippe auf „Erneut sprechen“ und klicke dann auf %@ auf „Turn On and Talk“."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask Vetro is still off. Tap Talk Again, then click Turn On and Talk on %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask Vetro sigue desactivado. Toca «Hablar de nuevo» y luego haz clic en «Turn On and Talk» en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask Vetro est toujours désactivé. Touchez « Parler à nouveau », puis cliquez sur « Turn On and Talk » sur %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask Vetro è ancora disattivato. Tocca “Parla di nuovo”, poi fai clic su “Turn On and Talk” su %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask Vetroはまだオフです。「もう一度話す」をタップしてから、%@で「Turn On and Talk」をクリックしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask Vetro가 아직 꺼져 있습니다. ‘다시 말하기’를 탭한 다음 %@에서 ‘Turn On and Talk’를 클릭하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Ask Vetro ainda está desativado. Toque em “Falar de novo” e clique em “Turn On and Talk” em %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask Vetro 仍处于关闭状态。请轻点“再次说话”，然后在 %@ 上点按“Turn On and Talk”。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

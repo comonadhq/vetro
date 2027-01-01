@@ -4,6 +4,7 @@ private let palette = KitPalette.standard
 
 struct PhoneAsksCard: View {
     let name: String
+    let approval: DesktopPreferences.Approval
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -12,8 +13,12 @@ struct PhoneAsksCard: View {
                     .kitType(.question)
                     .foregroundStyle(palette.textPrimary.color)
                     .accessibilityAddTraits(.isHeader)
-                Text("Only words come to this Mac.")
+                Text(verbatim: "Only words come to this Mac. \(DesktopPreferences.Approval.every.promise)")
                     .foregroundStyle(palette.textSecondary.color)
+                if approval != .every {
+                    Text(verbatim: "When you ask on this Mac: \(approval.promise)")
+                        .foregroundStyle(palette.textSecondary.color)
+                }
             }
             AskFacts()
         }

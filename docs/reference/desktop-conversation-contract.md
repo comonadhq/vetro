@@ -41,7 +41,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 - While the person speaks, the row waits. Words that are no request let it go on.
 - A request from a phone and a request from a connected tool keep one approval for each step. So does a request that another program or an unknown source started.
 - With the microphone on, a voice nearby can start a step from the left column. The settings page says so before the change.
-- `DesktopPreferences.Approval.promise` is the only text that says when Vetro asks. Each page of Ask uses it. No other text says that Vetro waits for each action.
+- `DesktopPreferences.Approval.promise` is the only text that says when Vetro asks. Each page of Ask uses it. The card of an open request uses the sentence that its lock allows (`DesktopAsk.promise(on:)`), so a request from a phone never promises more. No other text says that Vetro waits for each action.
 
 `UnaskedStep.swift` in `Sources/AskEngine` holds the rule for controls and menus. `DesktopApproval.swift` holds the rule for the other steps.
 

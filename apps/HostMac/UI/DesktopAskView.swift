@@ -286,7 +286,7 @@ private extension DesktopAskView {
                 DesktopReplacementView(mac: mac, desktop: desktop, work: $work)
             } else {
                 Text(
-                    "Vetro looks at the window again when you resume. \(mac.ask.services.preferences.approval.promise)"
+                    "Vetro looks at the window again when you resume. \(desktop.promise(on: mac))"
                 )
                 .foregroundStyle(palette.textSecondary.color)
                 HStack {

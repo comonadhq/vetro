@@ -258,6 +258,15 @@ struct AskPaneTests {
             options.listening = .hold
             let consent = try visibleText(of: AskConsentSheet(controller: mac), expecting: [choice.promise])
             #expect(consent.showsAll, "\(consent)")
+            #if VETRO_WORD_LINE
+                let promises = [DesktopPreferences.Approval.every.promise, choice.promise]
+                let asks = try visibleText(
+                    of: PhoneAsksCard(name: "Sam’s iPhone", approval: choice),
+                    size: CGSize(width: 560, height: 560),
+                    expecting: promises
+                )
+                #expect(asks.showsAll, "\(choice) \(asks)")
+            #endif
             mac.turnAsk(true)
             let views: [(AnyView, CGSize)] = [
                 (AnyView(DesktopApprovalRow(mac: mac, options: options)), CGSize(width: 600, height: 80)),

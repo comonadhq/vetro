@@ -14,6 +14,10 @@ extension DesktopAsk {
         return true
     }
 
+    func promise(on mac: HostSessionController) -> String {
+        (runsUnasked(on: mac) ? mac.ask.services.preferences.approval : .every).promise
+    }
+
     func check(_ hand: DesktopHand) {
         if hand.source == .program { talk.isTrusted = false }
     }

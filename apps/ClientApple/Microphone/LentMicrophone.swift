@@ -10,6 +10,7 @@ final class LentMicrophone {
         case voice(DictationBackendError)
         case mac(MacEar.End)
         case refused(WordLineAnswer.Refusal)
+        case askStayedOff
         case lost
     }
 
@@ -185,7 +186,7 @@ final class LentMicrophone {
         lend.limit?.cancel()
         if shown == .askIsOff {
             phase = .askIsOff
-            limit(lend, to: Self.longestWait, in: store, then: .mac(.lookAtMac))
+            limit(lend, to: Self.longestWait, in: store, then: .askStayedOff)
         } else if lend.ear == nil {
             phase = .starting
         } else {
@@ -251,7 +252,7 @@ private extension LentMicrophone.End {
         case .voice(.ended(.quiet)): .quiet
         case .voice(.ended(.backgrounded)): .left
         case .voice: .noMicrophone
-        case .mac(.lookAtMac): .stopped
+        case .mac(.lookAtMac), .askStayedOff: .stopped
         case .mac, .refused, .lost: nil
         }
     }

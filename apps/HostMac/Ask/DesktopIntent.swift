@@ -10,7 +10,13 @@ extension DesktopAsk {
         set {
             stopSpeaking()
             draft.text = newValue
+            if newValue.isEmpty { talk.keepsPhoneWords = false }
         }
+    }
+
+    func replaceWords(_ text: String) {
+        words = text
+        talk.keepsPhoneWords = false
     }
 
     var appName: String? { planFront?.app.name }

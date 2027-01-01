@@ -28,7 +28,10 @@ extension DesktopAsk {
     }
 
     func speak(_ language: String, on mac: HostSessionController) {
-        mac.ask.services.preferences.language = language
+        let options = mac.ask.services.preferences
+        let before = options.locale
+        options.language = language
+        if talk.phone != nil, options.locale != before { endTalk() }
         forgetSpeechFault()
     }
 

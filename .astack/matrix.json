@@ -7871,7 +7871,9 @@
         "phone-hand-new",
         "phone-hand-mix",
         "phone-hand-late",
-        "phone-no-keys"
+        "phone-no-keys",
+        "phone-hand-edit",
+        "phone-hand-promise"
       ]
     },
     {
@@ -7883,7 +7885,8 @@
         "phone-keeps-undo",
         "phone-bar",
         "phone-english",
-        "phone-admission"
+        "phone-admission",
+        "phone-language"
       ]
     },
     {

@@ -16,6 +16,13 @@ enum MicrophoneText {
         LocalizedStringResource("Ask Vetro is off. Click Turn On and Talk on \(mac).", table: table)
     }
 
+    static func askStayedOff(on mac: String) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "Ask Vetro is still off. Tap Talk Again, then click Turn On and Talk on \(mac).",
+            table: table
+        )
+    }
+
     static func listening(for mac: String) -> LocalizedStringResource {
         LocalizedStringResource("Listening for \(mac).", table: table)
     }

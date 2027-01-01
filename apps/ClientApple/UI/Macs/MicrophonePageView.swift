@@ -43,7 +43,7 @@ private extension LentMicrophone.End {
         case .voice(.permissionDenied): .allowInSettings
         case let .voice(.needsDownload(name)): .download(name)
         case .refused(.hostTooOld), .refused(.otherVersion), .refused(.removedFromHost): .done
-        case .voice, .mac, .refused, .lost: .talkAgain
+        case .voice, .mac, .refused, .askStayedOff, .lost: .talkAgain
         }
     }
 
@@ -52,6 +52,7 @@ private extension LentMicrophone.End {
         case let .voice(error): error.userMessage
         case let .mac(end): end.sentence(about: mac)
         case let .refused(refusal): refusal.sentence(about: mac)
+        case .askStayedOff: MicrophoneText.askStayedOff(on: mac)
         case .lost: MicrophoneText.lost(mac)
         }
     }
