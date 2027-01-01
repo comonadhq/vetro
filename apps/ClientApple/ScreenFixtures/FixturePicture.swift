@@ -8,6 +8,11 @@
             "--vetro-ui-test-white-picture": UIColor.white
         ]
 
+        static var sampleRenderer: HardwareVideoRenderer {
+            let isPlain = plainColors.keys.contains { ProcessInfo.processInfo.arguments.contains($0) }
+            return isPlain ? HardwareVideoRenderer(sink: NoPicture()) : HardwareVideoRenderer()
+        }
+
         static func present(
             on renderer: HardwareVideoRenderer,
             size: CGSize,
@@ -32,5 +37,17 @@
                 context.fill(CGRect(origin: .zero, size: size))
             }.cgImage
         }
+    }
+
+    private final class NoPicture: VideoSampleDisplaySink {
+        var layerStatus = DisplayLayerStatus.rendering
+        var isReadyForDisplay = true
+        var onStatusDidFail: (() -> Void)?
+        var onReadyForDisplayChanged: ((Bool) -> Void)?
+        var onPresentationEvent: ((DisplayPresentationEvent) -> Void)?
+
+        func enqueue(_: ReadyVideoSample) {}
+        func flushAndReset() {}
+        func flushAndRemoveDisplayedImage() {}
     }
 #endif

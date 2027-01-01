@@ -38,7 +38,7 @@ struct SidebarTests {
 
     @Test("A Mac in Help shows on the page behind, and opens no second page [control:ipad-help-mac]")
     func helpShowsTheMacOnItsPage() async throws {
-        let phone = try await SessionPhone.start()
+        let phone = try await SessionPhone.start(reconnects: true)
         let store = phone.store
         store.open(.macDetails(phone.laptop))
         #expect(store.openPage == .macDetails(phone.laptop))
@@ -48,6 +48,15 @@ struct SidebarTests {
         store.open(.macDetails(phone.studio))
         #expect(store.openPage == nil)
         #expect(store.shownMac?.hostName == "Studio Mac")
+
+        try await store.connect(to: phone.studio)
+        try await phone.wait("the Session") { store.connectionState.isConnected }
+        phone.shelf.holdNext()
+        await phone.shelf.last?.simulateDrop()
+        try await phone.wait("the held page") { store.sessionPage == .held }
+        store.open(.macDetails(phone.studio))
+        #expect(store.openPage == .macDetails(phone.studio))
+        await phone.stop()
     }
 
     @Test("A connection selects its Mac, and its problem stays with it [control:ipad-problem-place]")

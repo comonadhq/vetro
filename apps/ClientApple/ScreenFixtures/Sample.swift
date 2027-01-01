@@ -23,7 +23,7 @@
                 enableBonjour: false,
                 networkPathMonitor: nil
             )
-            store.openSample()
+            store.openSample(renderer: FixturePicture.sampleRenderer)
             switch step {
             case .open: break
             case .notice:

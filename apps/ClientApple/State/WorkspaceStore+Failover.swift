@@ -54,6 +54,7 @@ extension WorkspaceStore {
         failoverTask = nil
         failoverTargetHost = nil
         pendingHostUpdateReconnect = nil
+        productivity.droppedVisit = nil
         failoverStatus = .idle
         if case .reconnecting = connectionState {
             connectionState = .disconnected
@@ -368,6 +369,7 @@ extension WorkspaceStore {
         failoverStatus = .idle
 
         sessionStateMachine = nextMachine
+        moveWantedPlace(from: activeSessionToken, to: token)
         activeSessionToken = token
         activeTransport = session.transport
         activeConnectedHostPublicKeyHex = record.publicKeyHex
@@ -391,7 +393,7 @@ extension WorkspaceStore {
             hostInputEnabled: session.welcome.inputEnabled
         )
         leaveEarlierMac()
-        returnGamepadOfThePlace()
+        let isSameVisit = returnToDroppedVisit()
         settlePlace()
         recordWidgetHostPowerState(forHostPublicKeyHex: record.publicKeyHex, powerState: .awake)
         lastErrorMessage = nil
@@ -405,9 +407,10 @@ extension WorkspaceStore {
                 framesBeforeWelcome: session.framesBeforeWelcome
             )
         }
-        loadSetupOfTheMac(keepsView: screenState.shownHostKey == record.publicKeyHex)
+        loadSetupOfTheMac(keepsView: isSameVisit)
         Task { @MainActor [weak self] in
             await self?.sendInitialProductivityStateOnWelcome()
+            await self?.openWantedPlace(token: token)
             await self?.askForOneResourceSample()
         }
     }

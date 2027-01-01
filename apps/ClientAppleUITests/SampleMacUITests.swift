@@ -54,23 +54,22 @@ final class SampleMacUITests: XCTestCase {
         for screen in ["sample-mac", "sample-notice", "lobby-after-sample"] {
             try performStrictAudit(on: launch(screen), screen: screen)
         }
-        let page = launch("sample-own-mac")
+        let page = launch("sample-own-mac", with: ["--vetro-ui-test-black-picture"])
         let row = page.descendants(matching: .any)
             .matching(NSPredicate(format: "label == %@", "Commands, Finds and runs a menu command of the Mac app."))
         XCTAssertTrue(row.firstMatch.waitForExistence(timeout: 10))
-        let showsTheMacBehind = UIDevice.current.userInterfaceIdiom == .pad
-        try performStrictAudit(
-            on: page,
-            screen: "sample-own-mac",
-            types: showsTheMacBehind ? .vetro.subtracting(.elementDetection) : .vetro
-        )
+        try performStrictAudit(on: page, screen: "sample-own-mac")
     }
 
-    private func launch(_ screen: String, textSize: String = "UICTContentSizeCategoryL") -> XCUIApplication {
+    private func launch(
+        _ screen: String,
+        textSize: String = "UICTContentSizeCategoryL",
+        with arguments: [String] = []
+    ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "--vetro-ui-test-screen", screen, "-UIPreferredContentSizeCategoryName", textSize
-        ]
+        ] + arguments
         app.launch()
         XCTAssertTrue(app.otherElements["vetro.screen.\(screen)"].waitForExistence(timeout: 20))
         return app

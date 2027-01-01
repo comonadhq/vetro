@@ -53,7 +53,7 @@ A script measured three layouts on an iPhone 18 Pro on its side. The rest point 
 
 ## Other states
 
-- Gamepad Settings opens also while the Mac takes no input.
+- Gamepad Settings opens also while the Mac takes no input. Move the Controls waits until the form shows again.
 - While a panel for an answer is open, it covers the form and lifts everything. No button on the screen and no button of a controller presses then. Windows, This Mac, Gamepad Settings, App Lock and the end of the Session do the same.
 - A part of a controller that a person holds through a panel, a page, App Lock or View-Only does nothing until its own lift. A part that goes up in that time presses again at once. A slow lift gives no press. The right stick turns the camera again only after it went back to its middle. The end of a Session forgets each held part.
 - `Touch the Mac Picture` in the list of the V button hides the controls, and each finger touches the Mac as before. This is the way through the menus of a game.

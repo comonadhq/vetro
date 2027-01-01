@@ -22,6 +22,11 @@ struct HeldWords: Equatable {
     let line: LocalizedStringResource
 }
 
+struct DroppedVisit: Equatable {
+    let publicKeyHex: String
+    let hasGamepad: Bool
+}
+
 struct HeldPlace: Equatable {
     static let patience = Duration.seconds(10)
     static let longestArrival = Duration.seconds(2)
@@ -29,7 +34,6 @@ struct HeldPlace: Equatable {
     let macName: String
     let publicKeyHex: String
     let ways: [MacWay]
-    var hasGamepad = false
     var startedAt = ContinuousClock.now
     var frost: PrivacyFrost?
 
@@ -62,6 +66,9 @@ extension WorkspaceStore {
     }
 
     func holdPlace(of mac: PairedHostRecord?, reconnects: Bool) {
+        productivity.droppedVisit = mac.map {
+            DroppedVisit(publicKeyHex: $0.publicKeyHex, hasGamepad: screenSetup.hasGamepad)
+        }
         guard reconnects, let mac, !faceIDLockController.shouldBlockVideoFrames,
               heldPlace?.publicKeyHex != mac.publicKeyHex
         else {
@@ -71,7 +78,6 @@ extension WorkspaceStore {
             macName: mac.hostName,
             publicKeyHex: mac.publicKeyHex,
             ways: waysToTry(mac),
-            hasGamepad: screenSetup.hasGamepad,
             frost: faceIDLockController.sceneState == .background
                 ? nil : privacyCoverCoordinator.frostOfTheScreen(cells: coverCells, picture: videoRenderer.displayLayer)
         )
@@ -89,11 +95,16 @@ extension WorkspaceStore {
         heldPlace?.frost = nil
     }
 
-    func returnGamepadOfThePlace() {
-        if let heldPlace, heldPlace.hasGamepad, heldPlace.publicKeyHex == activeConnectedHostPublicKeyHex,
-           isGamepadKnown {
+    func returnToDroppedVisit() -> Bool {
+        let visit = productivity.droppedVisit
+        productivity.droppedVisit = nil
+        guard let visit, visit.publicKeyHex == activeConnectedHostPublicKeyHex else {
+            return false
+        }
+        if visit.hasGamepad, isGamepadKnown {
             setGamepad(isOn: true)
         }
+        return true
     }
 
     func settlePlace() {

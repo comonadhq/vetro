@@ -25,6 +25,7 @@
         case shortcutEditor
         case tabletop
         case surfaceNotice
+        case keyboards
         case fileDrop
         case sleep
         case blocked
@@ -74,7 +75,7 @@
 
         fileprivate var setup: ScreenSetup {
             switch self {
-            case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .fileDrop, .sleep,
+            case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .keyboards, .fileDrop, .sleep,
                  .blocked, .locked, .fan, .macPanel,
                  .macPanelViewOnly, .commands, .commandsStart, .commandsAskOff, .shortcutEditor, .practice,
                  .macPanelBlackScreens, .macPanelSimulator, .macCare, .macPrompt, .held, .heldLong, .heldOffline,
@@ -310,7 +311,7 @@
                 hostInputEnabled: !flags.isViewOnly && ![.macPanelViewOnly, .viewOnly].contains(fixture)
             )
             store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
-            if fixture == .phoneKeyboard || fixture == .phoneKeyboardFull {
+            if [.keyboards, .phoneKeyboard, .phoneKeyboardFull].contains(fixture) {
                 store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
             }
             var setup = flags.showsFullPicture ? WorkspaceFixture.fullTouch.setup : fixture.setup

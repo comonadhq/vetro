@@ -111,6 +111,7 @@ extension WorkspaceStore {
     }
 
     func setGamepadMoving(_ isMoving: Bool) {
+        let isMoving = isMoving && blockedPanel == nil
         setGamepadTouchesPicture(!isMoving && gamepad.hasController)
         productivity.devices.gamepad.isMoving = isMoving
     }

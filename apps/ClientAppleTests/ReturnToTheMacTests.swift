@@ -29,18 +29,51 @@ struct ReturnToTheMacTests {
         store.saveOwnShortcut(own, replacing: nil, in: .otherApps)
         await store.disconnect(reason: "test")
 
-        store.lastNetworkPathSnapshot = Self.noNetwork
         store.productivity.returnMac = phone.studio
-        store.beginAutomaticFailover(for: phone.laptop)
-        #expect(store.failoverStatus.isWaitingForNetwork)
-        await store.handleNetworkPathChange(Self.wifi)
-        try await phone.wait("the second Mac") { store.isInSession(with: phone.laptop) }
+        try await openAfterTheWait(phone.laptop, on: phone)
 
         #expect(store.screenSetup == setup)
         #expect(store.cursorState.zoomScale == 1)
         #expect(store.shownShortcutKeys.first != .own(own))
         #expect(store.productivity.returnMac == nil)
         await phone.stop()
+    }
+
+    @Test("A Mac that the person opens again starts a new Session, also after a wait [control:return-new-session]")
+    func sameMacStartsANewSession() async throws {
+        let phone = try await SessionPhone.start(reconnects: true)
+        let store = phone.store
+        store.start.choices.setup = StartSetup(view: .split)
+        store.openMac(phone.studio)
+        try await phone.wait("the Session") { store.connectionState.isConnected }
+        store.touchAndToolbar.hasEndedPractice = true
+        store.applyScreenSetup(ScreenSetup(model: .touch, view: .full, isKeyboardShown: false))
+        store.saveScreenSetup()
+        await store.disconnect(reason: "user disconnected")
+        store.practiceAgain()
+
+        try await openAfterTheWait(phone.studio, on: phone)
+        #expect(store.screenSetup.view == .split)
+        #expect(store.touchAndToolbar.practice != nil)
+        await phone.stop()
+    }
+
+    @Test("A function that the person chose with no network opens after the wait [control:return-wanted-place]")
+    func chosenFunctionOpensAfterTheWait() async throws {
+        let harness = try await SessionEndHarness.make()
+        let store = harness.store
+        await harness.disconnect()
+        await store.handleNetworkPathChange(Self.noNetwork)
+        harness.connectFailure.set(.requestTimedOut)
+        store.openMac(harness.host, at: .function(.trackingSpeed))
+        try await waitUntilFailoverCondition { store.failoverStatus.isWaitingForNetwork }
+
+        harness.connectFailure.set(nil)
+        await store.handleNetworkPathChange(Self.wifi)
+        try await waitUntilFailoverCondition { store.connectionState.isConnected }
+        try await waitUntilFailoverCondition { store.firstScreen.arrived == .trackingSpeed }
+        #expect(store.firstScreen.wanted == nil)
+        await harness.disconnect()
     }
 
     @Test("A drop while the Mac makes its display gives back Split and the keyboard [control:return-fit-view]")
@@ -64,8 +97,10 @@ struct ReturnToTheMacTests {
         await phone.stop()
     }
 
-    @Test("A short drop keeps the gamepad and lets go of each part [control:return-gamepad]")
-    func shortDropKeepsTheGamepad() async throws {
+    @Test("A short drop keeps the gamepad and lets go of each part [control:return-gamepad]", arguments: [
+        false, true
+    ])
+    func shortDropKeepsTheGamepad(showsMyMacs: Bool) async throws {
         let phone = try await SessionPhone.start(reconnects: true)
         let store = phone.store
         store.openMac(phone.studio)
@@ -74,8 +109,14 @@ struct ReturnToTheMacTests {
         store.useGamepad { $0.controller = GamepadState(rightTrigger: 255) }
         #expect(!store.productivity.gamepadLook.pressed.isEmpty)
 
+        phone.shelf.holdNext()
         await phone.shelf.last?.simulateDrop()
-        try await phone.wait("the next Session") { phone.shelf.count == 2 && store.connectionState.isConnected }
+        try await phone.wait("the next dial") {
+            if phone.shelf.count == 2 { await phone.shelf.last?.hasVisitorAtGate == true } else { false }
+        }
+        if showsMyMacs { store.releasePlace() }
+        await phone.shelf.last?.openGate()
+        try await phone.wait("the next Session") { store.connectionState.isConnected }
         #expect(store.screenSetup.hasGamepad && store.showsGamepadControls)
         #expect(store.productivity.gamepadLook.pressed.isEmpty)
 
@@ -121,6 +162,19 @@ struct ReturnToTheMacTests {
             }
             store.setGamepadSheet(isPresented: false)
         }
+        store.setGamepadMoving(true)
+        #expect(!store.gamepad.isMoving)
+        store.handleIncomingInputBlock(nil)
+        store.setGamepadMoving(true)
+        #expect(store.gamepad.isMoving)
         await store.disconnect(reason: "test complete")
+    }
+
+    private func openAfterTheWait(_ mac: PairedHostRecord, on phone: SessionPhone) async throws {
+        phone.store.lastNetworkPathSnapshot = Self.noNetwork
+        phone.store.beginAutomaticFailover(for: mac)
+        #expect(phone.store.failoverStatus.isWaitingForNetwork)
+        await phone.store.handleNetworkPathChange(Self.wifi)
+        try await phone.wait("the Session after the wait") { phone.store.isInSession(with: mac) }
     }
 }

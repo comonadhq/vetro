@@ -135,6 +135,7 @@ final class ClientProductivityState {
     @ObservationIgnored var shortcutKeysHost: String?
     var shortcutEditor: ShortcutEditorState?
     var returnMac: PairedHostRecord?
+    @ObservationIgnored var droppedVisit: DroppedVisit?
     @ObservationIgnored var menuSearchTask: Task<Void, Never>?
     var windows = ClientWindowsState()
     @ObservationIgnored var windowListTask: Task<Void, Never>?

@@ -57,6 +57,12 @@ extension WorkspaceStore {
         }
     }
 
+    func moveWantedPlace(from earlier: UUID, to token: UUID) {
+        if let wanted = firstScreen.wanted, wanted.connectToken == earlier {
+            firstScreen.wanted = WantedPlace(connectToken: token, target: wanted.target)
+        }
+    }
+
     func openWantedPlace(token: UUID) async {
         guard let wanted = firstScreen.wanted, wanted.connectToken == token,
               !faceIDLockController.shouldBlockVideoFrames

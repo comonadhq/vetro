@@ -280,6 +280,7 @@ extension WorkspaceStore {
             loadDeviceDisplayChoice()
             return
         }
+        keyboardFollow.follow = KeyboardFollow()
         startScreen()
         loadShortcutKeys()
         loadDeviceDisplayChoice()

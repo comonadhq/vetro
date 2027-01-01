@@ -1,4 +1,5 @@
 import CoreProtocol
+import NetworkAdapters
 import SwiftUI
 import Testing
 import UIKit
@@ -156,6 +157,24 @@ struct AutomaticKeyboardWaitTests {
             try await reconnect(phone, hasPicture: true)
             try await report(nil, to: phone)
             #expect(!phone.store.screenSetup.isKeyboardShown)
+        }
+    }
+
+    @Test("The keyboard that the phone opened on one Mac changes no other Mac [control:return-own-keyboard]")
+    func otherMacKeepsItsOwnKeyboard() async throws {
+        try await withPhone { phone in
+            let store = phone.store
+            let own = ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
+            ScreenSetupPreference.save(own, hostKey: phone.laptop.publicKeyHex, to: phone.defaults)
+            try await openKeyboard(on: phone)
+            await store.disconnect(reason: "the person ends the Session")
+
+            store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: false, kind: .unsatisfied)
+            store.beginAutomaticFailover(for: phone.laptop)
+            await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
+            try await phone.wait("the other Mac") { store.isInSession(with: phone.laptop) && store.canUseOnScreenKeys }
+            try await report(nil, to: phone)
+            #expect(store.screenSetup == own)
         }
     }
 
