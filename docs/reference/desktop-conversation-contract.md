@@ -282,6 +282,7 @@ The key ⌃⌥W, the button and the typed words for the recording of a skill nee
 | TALK-7 | `desktop-approval-default`, `desktop-approval-free`, `desktop-approval-asks`, `desktop-approval-page`, `desktop-approval-menu`, `desktop-approval-windows`, `desktop-approval-calculator`, `desktop-approval-site`, `desktop-approval-radio`, `desktop-approval-queue`, `desktop-approval-hold`, `desktop-approval-calendar`, `desktop-approval-stop`, `desktop-approval-limits`, `desktop-approval-plan` | `apps/HostMacTests/DesktopApprovalTests.swift` |
 | TALK-7 | `desktop-approval-skill` | `Tests/CommanderTests/SkillTests.swift` |
 | TALK-7 | `desktop-approval-hand`, `desktop-approval-choice`, `desktop-approval-draft`, `desktop-approval-consent`, `desktop-approval-guess` | `apps/HostMacTests/DesktopTrustTests.swift` |
+| TALK-7 | `hand-old-click` | `apps/HostMacTests/HostAnswerByHandTests.swift` |
 | TALK-8 | `desktop-approval-tool`, `desktop-approval-phone` | `apps/HostMacTests/DesktopTrustTests.swift` |
 | TALK-9 | `desktop-mic-lock`, `desktop-mic-calibration` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
 | TALK-10 | `desktop-target-reason`, `desktop-target-follows`, `desktop-target-off`, `desktop-target-return`, `desktop-hold-release`, `desktop-target-ends`, `desktop-target-skip`, `desktop-target-window`, `desktop-mic-wish` | `apps/HostMacTests/DesktopTargetTests.swift` |

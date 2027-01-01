@@ -434,6 +434,7 @@ struct DesktopHand {
     }
 
     static let refusal = "Vetro refused a click that a program sent."
+    static let eventLife: TimeInterval = 2
 
     let source: Source
 
@@ -442,9 +443,11 @@ struct DesktopHand {
     }
 
     @MainActor
-    init(event: NSEvent? = NSApp.currentEvent) {
+    init(event: NSEvent? = NSApp.currentEvent, now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         let pointer: Set<NSEvent.EventType> = [.leftMouseDown, .leftMouseUp, .keyDown, .keyUp]
-        guard let event, pointer.contains(event.type), let raw = event.cgEvent else {
+        guard let event, pointer.contains(event.type), now - event.timestamp < Self.eventLife,
+              let raw = event.cgEvent
+        else {
             let space = NSWorkspace.shared
             source = space.isVoiceOverEnabled || space.isSwitchControlEnabled ? .assistive : .program
             return

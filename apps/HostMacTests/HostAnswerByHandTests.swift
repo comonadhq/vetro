@@ -1,3 +1,4 @@
+import AppKit
 import CoreProtocol
 import CryptoNoise
 import Foundation
@@ -32,6 +33,22 @@ struct HostAnswerByHandTests {
             return status
         }
         #expect(status == .approved)
+    }
+
+    @Test("The last click of a person does not count for a press that comes later [control:hand-old-click]")
+    func oldClickIsNoHand() throws {
+        let raw = try #require(CGEvent(
+            mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: .zero, mouseButton: .left
+        ))
+        raw.setIntegerValueField(.eventSourceUnixProcessID, value: 0)
+        let click = try #require(NSEvent(cgEvent: raw))
+
+        #expect(DesktopHand(event: click, now: click.timestamp + 0.5).source == .hardware)
+        #expect(DesktopHand(event: click, now: click.timestamp + 3).source != .hardware)
+
+        raw.setIntegerValueField(.eventSourceUnixProcessID, value: 4242)
+        let sent = try #require(NSEvent(cgEvent: raw))
+        #expect(DesktopHand(event: sent, now: sent.timestamp).source == .program)
     }
 
     @Test(
