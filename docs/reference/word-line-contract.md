@@ -17,6 +17,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 - One line is open at a time. The same phone replaces its own line. A second phone hears that the Mac is busy.
 - A side repeats its newest message after 2 quiet seconds. A side that hears nothing for 6 seconds ends the line.
 - The side that says goodbye keeps the line open until the other side closes it, for 1 second at most. So the last words arrive also over Tailscale.
+- A closer of the Host also removes the words that Ask did not read yet. After a goodbye or a lost network, Ask reads the words that came before it.
 - With no handler, and through a tunnel, the Host answers as an older Mac.
 
 ## Messages
@@ -83,6 +84,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 | WORD-RULES-1 | `word-foreign-frame` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |
 | WORD-END-1 | `word-closers`, `word-frame-check`, `word-revoke-send`, `word-goodbye-race` | `Tests/NetworkAdaptersTests/WordLineCloserTests.swift` |
 | WORD-END-1 | `word-silence`, `word-last-words`, `word-last-way` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |
+| WORD-END-1 | `word-closed-queue` | `Tests/NetworkAdaptersTests/WordLineQueueTests.swift` |
 | WORD-END-1 | `word-tailscale` | `Tests/NetworkAdaptersTests/TailnetPeerRecheckTests.swift` |
 | WORD-END-1 | `lend-ends`, `lend-stop`, `lend-quiet`, `lend-waits` | `apps/ClientAppleTests/LentMicrophoneTests.swift` |
 | WORD-END-1 | `phone-ends`, `phone-gone`, `phone-no-window`, `phone-sleep` | `apps/HostMacTests/PhoneEarTests.swift` |

@@ -133,23 +133,24 @@ actor WordLineLink<Outgoing: WordLineMessage, Incoming: WordLineMessage> {
         silence?.cancel()
         silence = Task { [timing] in
             guard await (try? timing.clock.sleep(for: WordLineTiming.longestClose)) != nil else { return }
-            await self.abort()
+            await self.end()
         }
     }
 
     func abort() async {
+        inbox = WordLineBox()
+        await end()
+    }
+
+    private func end() async {
         guard phase != .closed else {
             return
         }
-        finish()
-        await channel.close()
-    }
-
-    private func finish() {
         phase = .closed
         silence?.cancel()
         wakeWriter()
         wakeReaders()
+        await channel.close()
     }
 
     private func read() async {
@@ -161,16 +162,15 @@ actor WordLineLink<Outgoing: WordLineMessage, Incoming: WordLineMessage> {
                     continue
                 }
                 guard isAllowed, let message = decrypt(ciphertext) else {
-                    break
+                    return await abort()
                 }
                 limitSilence()
                 inbox.put(message)
                 wakeReaders()
             } catch {
-                break
+                return await end()
             }
         }
-        await abort()
     }
 
     private func write() async {
@@ -182,12 +182,16 @@ actor WordLineLink<Outgoing: WordLineMessage, Incoming: WordLineMessage> {
                 await waitForWork()
                 continue
             }
-            guard await isAllowed(), phase != .closed, let ciphertext = encrypt(message) else {
+            let isAllowed = await isAllowed()
+            guard phase != .closed else {
+                return
+            }
+            guard isAllowed, let ciphertext = encrypt(message) else {
                 return await abort()
             }
             latest = message
             guard await (try? channel.sendEncryptedFrame(ciphertext, performAuthorizedSubmit: nil)) == true else {
-                return await abort()
+                return await end()
             }
         }
     }
@@ -212,7 +216,7 @@ actor WordLineLink<Outgoing: WordLineMessage, Incoming: WordLineMessage> {
         silence?.cancel()
         silence = Task { [timing] in
             guard await (try? timing.clock.sleep(for: WordLineTiming.longestSilence)) != nil else { return }
-            await self.abort()
+            await self.end()
         }
     }
 
