@@ -17,13 +17,13 @@
 
         init(layoutData: Data, keyboardType: UInt32) {
             let reader = KeyLayoutReader(data: layoutData, keyboardType: keyboardType)
-            self.init { reader.keys(with: $0) }
+            self.init { reader.keys(at: KeyLayoutReader.signScancodes, with: $0) }
         }
     }
 
-    private struct KeyLayoutReader {
+    struct KeyLayoutReader {
         private static let space: UInt16 = 0x31
-        private static let signScancodes = USKeyLabel.scancodes + [0x0A, 0x5D, 0x5E]
+        static let signScancodes = USKeyLabel.scancodes + [0x0A, 0x5D, 0x5E]
         private static let carbonBits: [(KeyModifiers, Int)] = [
             (.shift, shiftKey), (.option, optionKey), (.command, cmdKey)
         ]
@@ -31,8 +31,8 @@
         let data: Data
         let keyboardType: UInt32
 
-        func keys(with modifiers: KeyModifiers) -> [SignKey] {
-            Self.signScancodes.compactMap { scancode in
+        func keys(at scancodes: [UInt16], with modifiers: KeyModifiers) -> [SignKey] {
+            scancodes.compactMap { scancode in
                 var deadKey: UInt32 = 0
                 let live = sign(of: scancode, with: modifiers, after: &deadKey)
                 let isDeadKey = deadKey != 0
@@ -72,7 +72,9 @@
                     &count,
                     &units
                 )
-                guard status == noErr, count == 1, let sign = UnicodeScalar(units[0]), sign.value > 0x20 else {
+                guard status == noErr, count == 1, let sign = UnicodeScalar(units[0]),
+                      sign.value >= 0x20, sign.value != 0x7F
+                else {
                     return nil
                 }
                 return sign

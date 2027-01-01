@@ -18,7 +18,7 @@ struct SignKey: Equatable, Sendable {
 }
 
 public struct MacKeyLayout: Equatable, Sendable {
-    private typealias Signs = [UnicodeScalar: MacKeyPress]
+    typealias Signs = [UnicodeScalar: MacKeyPress]
 
     private static let letters = USKeyLabel.scancodes.compactMap(USKeyLabel.init).filter(\.isLetter).map(\.plain)
 
@@ -44,7 +44,7 @@ public struct MacKeyLayout: Equatable, Sendable {
         typing = typed["a"]?.modifiers.isEmpty == true ? typed : [:]
     }
 
-    private static func firstKeys(_ keys: [SignKey]) -> Signs {
+    static func firstKeys(_ keys: [SignKey]) -> Signs {
         let liveFirst = keys.filter { !$0.press.isDeadKey } + keys.filter(\.press.isDeadKey)
         return Dictionary(liveFirst.map { ($0.sign, $0.press) }) { first, _ in first }
     }

@@ -180,7 +180,7 @@
         }
     }
 
-    private final class KeyboardLog: VirtualKeyboardPort {
+    final class KeyboardLog: VirtualKeyboardPort {
         private let reports = Mutex<[Data]>([])
 
         var states: [KeyboardReportState?] {

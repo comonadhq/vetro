@@ -25,6 +25,25 @@
             MacKeyLayout(layoutData: data, keyboardType: Self.ansiKeyboard)
         }
 
+        var signs: ASCIICapableLayoutMap {
+            .fromUCKeyboardLayoutData(data, keyboardType: Self.ansiKeyboard)
+        }
+
+        func text(of reports: [KeyboardReportState?]) -> String {
+            let scancodes = (UInt16(0) ..< 128).compactMap { scancode in
+                KeyboardReport.hidUsage(forMacScancode: scancode).map { ($0, scancode) }
+            }
+            let positions = Dictionary(scancodes) { first, _ in first }
+            var deadKey: UInt32 = 0
+            return reports.reduce(into: "") { text, report in
+                guard let report, let usage = report.usages.first, let scancode = positions[usage] else { return }
+                let held = [KeyModifiers.shift, .option].filter {
+                    report.modifiers & KeyboardReport.hidModifiers(for: $0) != 0
+                }
+                text += sign(of: scancode, with: KeyModifiers(held), after: &deadKey)
+            }
+        }
+
         func text(of actions: [InjectedHIDAction]) -> String {
             var deadKey: UInt32 = 0
             return actions.reduce(into: "") { text, action in

@@ -1,13 +1,16 @@
+import CoreProtocol
 import Foundation
 import Synchronization
 
 public struct ASCIICapableKeystroke: Equatable, Hashable, Sendable {
     public let hidUsage: UInt8
     public let hidModifiers: UInt8
+    public let isDeadKey: Bool
 
-    public init(hidUsage: UInt8, hidModifiers: UInt8 = 0) {
+    public init(hidUsage: UInt8, hidModifiers: UInt8 = 0, isDeadKey: Bool = false) {
         self.hidUsage = hidUsage
         self.hidModifiers = hidModifiers
+        self.isDeadKey = isDeadKey
     }
 }
 
@@ -103,59 +106,27 @@ public struct ASCIICapableLayoutMap: Equatable, Sendable {
         }
 
         static func fromUCKeyboardLayoutData(_ data: Data, keyboardType: UInt32) -> Self {
-            guard data.count >= MemoryLayout<UCKeyboardLayout>.size else {
-                return Self(entries: [:])
+            let reader = KeyLayoutReader(data: data, keyboardType: keyboardType)
+            let keys = ([[], .shift, .option, [.shift, .option]] as [KeyModifiers]).flatMap { modifiers in
+                reader.keys(at: typingScancodes, with: modifiers)
             }
-            var entries: [UnicodeScalar: ASCIICapableKeystroke] = [:]
-            let modifierCombos: [(carbonState: UInt32, hidModifiers: UInt8)] = [
-                (0, 0),
-                (UInt32(shiftKey >> 8) & 0xFF, 0x02),
-                (UInt32(optionKey >> 8) & 0xFF, 0x04),
-                (UInt32((shiftKey | optionKey) >> 8) & 0xFF, 0x06)
-            ]
-            data.withUnsafeBytes { rawBuffer in
-                guard let base = rawBuffer.baseAddress else { return }
-                let layoutPtr = base.assumingMemoryBound(to: UCKeyboardLayout.self)
-                for combo in modifierCombos {
-                    for scancode: UInt16 in 0 ..< 128 {
-                        guard let usage = KeyboardReport.hidUsage(forMacScancode: scancode),
-                              KeyboardReport.hidModifierBit(forMacScancode: scancode) == nil,
-                              scancode != 0x39
-                        else {
-                            continue
-                        }
-                        var deadKeyState: UInt32 = 0
-                        var chars = [UniChar](repeating: 0, count: 4)
-                        var actualLength = 0
-                        let status = UCKeyTranslate(
-                            layoutPtr,
-                            scancode,
-                            UInt16(kUCKeyActionDown),
-                            combo.carbonState,
-                            keyboardType,
-                            OptionBits(kUCKeyTranslateNoDeadKeysMask),
-                            &deadKeyState,
-                            chars.count,
-                            &actualLength,
-                            &chars
-                        )
-                        guard status == noErr, deadKeyState == 0, actualLength == 1,
-                              let scalar = UnicodeScalar(chars[0]),
-                              scalar.value >= 0x20,
-                              scalar.value != 0x7F
-                        else {
-                            continue
-                        }
-                        if entries[scalar] == nil {
-                            entries[scalar] = ASCIICapableKeystroke(
-                                hidUsage: usage,
-                                hidModifiers: combo.hidModifiers
-                            )
-                        }
-                    }
+            return Self(entries: MacKeyLayout.firstKeys(keys).compactMapValues { press in
+                KeyboardReport.hidUsage(forMacScancode: press.scancode).map { usage in
+                    ASCIICapableKeystroke(
+                        hidUsage: usage,
+                        hidModifiers: KeyboardReport.hidModifiers(for: press.modifiers),
+                        isDeadKey: press.isDeadKey
+                    )
                 }
+            })
+        }
+
+        private static var typingScancodes: [UInt16] {
+            (UInt16(0) ..< 128).filter { scancode in
+                KeyboardReport.hidUsage(forMacScancode: scancode) != nil
+                    && KeyboardReport.hidModifierBit(forMacScancode: scancode) == nil
+                    && scancode != UInt16(kVK_CapsLock)
             }
-            return Self(entries: entries)
         }
     }
 #endif
