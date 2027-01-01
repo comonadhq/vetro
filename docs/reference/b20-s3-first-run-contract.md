@@ -59,7 +59,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 - The setup window owns the first Pairing (ADR 0035). Pair Device is for each later device and shows the same code page.
 - The code page has the code at the left and three numbered lines at the right. It shows no address and no countdown. The code still changes by itself after 2 minutes.
 - Three quiet questions help: another network, no Vetro on the phone, and no camera.
-- With no camera, the Mac gives Copy Pairing Link for the manual ticket only. The phone and the Mac then show the 6 digits. The link leaves the clipboard when its ticket ends. `VetroKeeper` waits for that end too, so a link also goes after Force Quit. A later copy of the person stays. The single values stay below Type It Instead.
+- With no camera, the Mac gives Copy Pairing Link for the manual ticket only. The phone and the Mac then show the 6 digits. A ticket that ended gives no link, and the button says Copied only for a link in the clipboard. The link leaves the clipboard when its ticket ends. `VetroKeeper` waits for that end too, so a link also goes after Force Quit. A later copy of the person stays. The single values stay below Type It Instead.
 - The page names a missing permission above the code: the screen first, then control. The status line of the window has the same text after a pairing.
 - The first click for Screen Recording only asks macOS. A later click asks again and opens the list, because macOS asks only one time. The click for control asks and opens the list together. The Permissions pane and Ask use the same steps.
 - On macOS 27.3 the text names the list and the choice for all apps (`docs/reference/accessibility-permission-contract.md`).
@@ -129,7 +129,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 | FIRST-DIGITS-1 | `client-pair-paste-waits` | `apps/ClientAppleTests/PairingSheetTests.swift` |
 | FIRST-TRUST-1 | `client-nearby-macs`, `client-pair-address`, `client-pair-address-sheet` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-PERMIT-1 | `host-pair-permission`, `host-pair-permission-ask`, `host-pair-return`, `host-pair-quit` | `apps/HostMacTests/HostPairDeviceSheetTests.swift` |
-| FIRST-LINK-1 | `host-pairing-link`, `host-pairing-link-end`, `host-pair-reach` | `apps/HostMacTests/HostSetupPartsTests.swift` |
+| FIRST-LINK-1 | `host-pairing-link`, `host-pairing-link-end`, `host-pairing-link-late`, `host-pair-reach` | `apps/HostMacTests/HostSetupPartsTests.swift` |
 | FIRST-CODE-1 | `host-pair-no-new-code`, `host-pair-status`, `host-pair-late-success` | `apps/HostMacTests/HostPairDeviceSheetTests.swift` |
 | FIRST-RETRY-1 | `client-pair-scan-again`, `client-pair-dead-code` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-RETRY-1 | `client-pair-waiting-camera`, `client-pair-signed-in`, `client-pair-network-tailscale` | `apps/ClientAppleTests/PairingSheetTests.swift` |

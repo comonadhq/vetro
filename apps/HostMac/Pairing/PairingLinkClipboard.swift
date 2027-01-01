@@ -17,18 +17,20 @@ final class PairingLinkClipboard {
         self.keeper = keeper.map { HostKeeperCall(executableURL: $0) }
     }
 
-    func copy(_ link: String, forSeconds life: Int64) {
+    @discardableResult
+    func copy(_ link: String, forSeconds life: Int64) -> Bool {
         let item = NSPasteboardItem()
         item.setString(link, forType: .string)
         item.setData(Data(), forType: Self.concealedType)
         pasteboard.clearContents()
         guard pasteboard.writeObjects([item]) else {
             ownCopy = nil
-            return
+            return false
         }
         let copy = HostOwnCopy(board: pasteboard.name.rawValue, change: pasteboard.changeCount)
         ownCopy = copy
         _ = keeper?.start(.clearCopy(copy, afterSeconds: life))
+        return true
     }
 
     func clear() {
@@ -45,10 +47,14 @@ extension HostSessionController {
         return offer.qrURI
     }
 
-    func copyPairingLink() {
-        if let manualPairingLink, let ticket = activePairingOffer?.ticket {
-            pairingLinkClipboard.copy(manualPairingLink, forSeconds: ticket.secondsLeft(nowUnixSeconds: clock()))
+    @discardableResult
+    func copyPairingLink() -> Bool {
+        guard let manualPairingLink,
+              let secondsLeft = activePairingOffer?.ticket.secondsLeft(nowUnixSeconds: clock()), secondsLeft > 0
+        else {
+            return false
         }
+        return pairingLinkClipboard.copy(manualPairingLink, forSeconds: secondsLeft)
     }
 
     func clearOldPairingLink(after offer: ActivePairingOffer?) {

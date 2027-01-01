@@ -292,8 +292,7 @@ private struct PairingManualDetails: View {
                             + "Then compare the 6 digits on both screens."
                     ) {
                         Button(hasCopied ? "Copied" : "Copy Pairing Link") {
-                            controller.copyPairingLink()
-                            hasCopied = true
+                            hasCopied = controller.copyPairingLink()
                         }
                         .buttonStyle(.kit(.prominent))
                         .accessibilityIdentifier("host.copyPairingLink")

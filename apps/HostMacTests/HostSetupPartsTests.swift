@@ -361,6 +361,28 @@ extension HostSetupPartsTests {
         #expect(HostKeeperJob(arguments: ["VetroKeeper", "clear-copy", "A board", "x", "120"]) == .watch)
     }
 
+    @Test("A ticket that ended gives no link, and the clipboard keeps its text [control:host-pairing-link-late]")
+    func endedTicketGivesNoLink() async throws {
+        let board = NSPasteboard(name: NSPasteboard.Name("vetro-test-\(UUID().uuidString)"))
+        defer { board.releaseGlobally() }
+        let clock = MutableTestClockBox()
+        let host = makeRemoteSetupHost(hostTailnet: nil, clock: { clock.now() })
+        host.pairingLinkClipboard = PairingLinkClipboard(pasteboard: board, keeper: nil)
+        try await host.startHosting(port: 0)
+        defer { Task { await host.stopHosting() } }
+        let offer = try await host.beginPairing(mode: .manualDetails)
+        #expect(host.copyPairingLink())
+        #expect(board.string(forType: .string) == offer.qrURI)
+
+        board.clearContents()
+        board.setString("My own text", forType: .string)
+        clock.stepWallClock(by: PairingTicket.defaultTTLSeconds)
+        #expect(!host.copyPairingLink())
+        #expect(board.string(forType: .string) == "My own text")
+        let page = try #require(HostSources.load(from: "HostMac/UI").files["PairingCode.swift"])
+        #expect(page.contains("hasCopied = controller.copyPairingLink()"))
+    }
+
     @Test("An installed app with another signature never stops the move [control:host-app-foreign]")
     func foreignCopyNeverStopsTheMove() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "vetro-place-\(UUID().uuidString)")
