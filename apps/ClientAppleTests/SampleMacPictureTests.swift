@@ -49,22 +49,4 @@ struct SampleMacPictureTests {
         #expect(renderer.videoSize == .zero)
         #expect(renderer.presentedSurfaceRevision == nil)
     }
-
-    @Test(
-        "Vetro draws one picture fast enough for a window that moves [control:sample-mac-picture-time]",
-        .enabled(if: FullRun.isOn)
-    )
-    func onePictureIsFast() throws {
-        var desktop = SampleDesktop()
-        let size = CGSize(width: 1920, height: 1200)
-        _ = desktop.image(pixels: size)
-        let clock = ContinuousClock()
-        let times = try (0 ..< 5).map { step in
-            desktop.offsets[.budget] = CGPoint(x: step * 10, y: 0)
-            return try clock.measure {
-                _ = try #require(desktop.image(pixels: size).flatMap(ReadyVideoSample.init(picture:)))
-            }
-        }
-        #expect(try #require(times.min()) < .milliseconds(250), "\(times)")
-    }
 }

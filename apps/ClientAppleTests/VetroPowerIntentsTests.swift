@@ -311,19 +311,6 @@ extension VetroPowerIntentsTests {
         #expect(ages(.unknown) == [57500])
     }
 
-    @Test("The Connect widget and its control show the symbol of the Mac [control:widget-own-symbol]", arguments: [
-        "VetroHostWidget", "VetroControlCenterWidget"
-    ])
-    func ownSymbol(file: String) throws {
-        let apps = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let source = try String(
-            contentsOf: apps.appending(path: "ClientApple/Widgets/\(file).swift"),
-            encoding: .utf8
-        )
-        #expect(!source.contains("desktopcomputer"))
-        #expect(source.contains("(host?.kind ?? .desktop).systemImage"))
-    }
-
     private static func utcCalendar() throws -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "UTC"))

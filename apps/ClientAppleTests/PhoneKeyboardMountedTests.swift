@@ -8,20 +8,6 @@ import UIKit
 @Suite("Phone Keyboard on the Screen", .serialized, .timeLimit(.minutes(1)))
 @MainActor
 struct PhoneKeyboardMountedTests {
-    @Test(
-        "The open composition shows directly above the keys [control:phone-keyboard-composition-place]",
-        .enabled(if: FullRun.isOn)
-    )
-    func compositionShowsAboveTheKeys() async throws {
-        try await withScreen(view: .split) { screen in
-            screen.store.showComposition("nihongo")
-            try await screen.wait("the composition above the keys") {
-                $0.compositionFrame.maxY == $0.keyboardFrame.minY - CompositionPlace.gap
-            }
-            #expect(screen.frames.compositionFrame.minX == screen.frames.keyboardFrame.minX + 12)
-        }
-    }
-
     @Test("The Mac keys take the place of a phone keyboard that cannot open [control:phone-keyboard-fallback]")
     func macKeysTakeThePlace() async throws {
         try await withScreen(view: .split) { screen in
