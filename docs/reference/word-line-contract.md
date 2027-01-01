@@ -36,6 +36,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 - A repeat does nothing. A message with an old number does nothing. After an end, nothing acts.
 - The Mac decides where a sentence ends. It then asks for the next number. The phone sends the final words of the old sentence.
 - In a queue, the newest text takes the place of the older text. The final words of the last cut stay beside the final words of the sentence after it.
+- A stop waits behind the newest words in a queue, also when these words have no final text yet.
 - When the final words do not come in 1 second, the Mac takes the words that it knew at the cut.
 
 ## Phone
@@ -94,7 +95,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 | Criterion | Control | Test file |
 |---|---|---|
 | WORD-LINE-1 | `word-no-session`, `word-beside-session`, `word-own-session`, `word-one-line`, `word-copied-message`, `word-kind`, `word-old-mac`, `word-old-mac-tailscale`, `word-only-paired`, `word-local-way` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |
-| WORD-RULES-1 | `word-codec`, `word-closed`, `word-limits`, `word-laws`, `word-two-finals`, `word-mac`, `word-give-up`, `word-rest`, `word-mac-end`, `word-mac-open`, `word-phone`, `word-phone-end` | `Tests/CoreProtocolTests/WordLineTests.swift` |
+| WORD-RULES-1 | `word-codec`, `word-closed`, `word-limits`, `word-laws`, `word-two-finals`, `word-stop-partial`, `word-mac`, `word-give-up`, `word-rest`, `word-mac-end`, `word-mac-open`, `word-phone`, `word-phone-end` | `Tests/CoreProtocolTests/WordLineTests.swift` |
 | WORD-RULES-1 | `word-foreign-frame` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |
 | WORD-END-1 | `word-closers`, `word-frame-check`, `word-revoke-send`, `word-goodbye-race` | `Tests/NetworkAdaptersTests/WordLineCloserTests.swift` |
 | WORD-END-1 | `word-silence`, `word-last-words`, `word-last-way` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |

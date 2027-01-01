@@ -85,7 +85,7 @@ struct WordLineTests {
         let late: PhoneWords = .hears(words(2, "put it left"))
         #expect(box(.hears(words(1, "Open")), final, early, late).waiting == [final, late])
         #expect(box(final, late, late).waiting == [final, late])
-        #expect(box(final, late, .closed(.stopped)).waiting == [final, .closed(.stopped)])
+        #expect(box(final, late, .closed(.quiet)).waiting == [final, .closed(.quiet)])
         #expect(box(.prepares, .listens, late).waiting == [late])
         #expect(box(early, final).waiting == [early, final])
         #expect(box(early, final, late).waiting == [final, late])
@@ -131,6 +131,27 @@ struct WordLineTests {
             down.put(.hears(words(number, "a", isFinal: true)))
             #expect(down.waiting.count == 1)
         }
+    }
+
+    @Test(
+        "A stop waits behind the newest words when they have no final text yet [control:word-stop-partial]",
+        arguments: [PhoneWords.End.stopped, .noMicrophone]
+    )
+    func stopKeepsTheNewestWords(end: PhoneWords.End) {
+        let cut: PhoneWords = .hears(words(1, "Open Notes", isFinal: true))
+        let now: PhoneWords = .hears(words(2, "put it left"))
+        var waiting = box(cut, .hears(words(2, "put")), now, .closed(end), .closed(end))
+        #expect(waiting.waiting == [cut, now, .closed(end)])
+        var mac = MacWordLine()
+        _ = mac.hear(.hears(words(1, "Open Notes")))
+        mac.cut()
+        var news: [MacWordLine.News] = []
+        while let message = waiting.take() {
+            if let heard = mac.hear(message) { news.append(heard) }
+        }
+        #expect(news == [.finished("Open Notes"), .text("put it left"), .closed(end, .init(newest: "put it left"))])
+        let final: PhoneWords = .hears(words(2, "put it left now", isFinal: true))
+        #expect(box(now, final, .closed(end)).waiting == [final, .closed(end)])
     }
 
     @Test("The Mac hears one sentence at a time, and an old number does nothing [control:word-mac]")

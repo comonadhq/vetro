@@ -134,7 +134,7 @@ final class PhoneEar {
         case let .finished(text):
             give(text)
         case let .closed(reason, rest):
-            leave(reason == .stopped || reason == .noMicrophone ? rest : nil, on: mac)
+            leave(reason.keepsWords ? rest : nil, on: mac)
         case nil:
             break
         }
