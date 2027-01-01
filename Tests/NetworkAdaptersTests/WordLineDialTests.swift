@@ -31,7 +31,7 @@ struct WordLineDialTests {
     }
 
     @Test("The check of each address waits no longer for a late Tailscale path [control:word-late-path-check]")
-    func latePathHoldsNoCheck() async {
+    func latePathHoldsNoCheck() async throws {
         let engine = ConnectionCheckEngine(
             hostAddressResolver: { [$0] },
             tailnetDialEndpoint: { _ in
@@ -42,7 +42,7 @@ struct WordLineDialTests {
         )
         let clock = ContinuousClock()
         let start = clock.now
-        let result = await engine.diagnoseRoute(
+        let result = try await engine.diagnoseRoute(
             .tailnet(TailnetRoute(magicDNSName: "mac-vetro.tail1a2b3.ts.net")),
             hostPublicKey: NoisePrivateKey().publicKey,
             timeoutSeconds: 0.3
