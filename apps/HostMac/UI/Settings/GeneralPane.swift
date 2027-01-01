@@ -99,12 +99,14 @@ struct GeneralPane: View {
                         openLegalPage("https://vetro.comonad.co.uk/privacy")
                     }
                     .buttonStyle(.kit())
+                    .accessibilityLabel("Open Privacy Policy")
                 }
                 KitRow(title: "Terms of Use", subtitle: "The terms for the Vetro apps we distribute.") {
                     Button("Open") {
                         openLegalPage("https://vetro.comonad.co.uk/terms")
                     }
                     .buttonStyle(.kit())
+                    .accessibilityLabel("Open Terms of Use")
                 }
             }
             .home(.licenses)
