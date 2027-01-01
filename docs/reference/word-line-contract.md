@@ -69,6 +69,14 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 - Each block and a control Session end the line, also while the phone waits. The Host looks 10 times a second and again before each word. The sleep of the Mac ends the talk in the same turn.
 - With no window in front, the phone says that the Mac needs a hand.
 
+## Model
+
+`formal/WordLine.tla` has the page, the microphone, the line, the words that Ask uses, the open request, the hand and each block. TLC finds 22,900 states and no error.
+
+- A word or a step that Ask uses with no look at the block breaks `NoWordActsInABlockOrASession`.
+- A spoken yes that approves, a word that sets no lock, and a changed request with no lock break `WordsApproveNothing`.
+- A page that closes before its microphone breaks `NoMicrophoneWithNoPage`.
+
 ## Acceptance criteria
 
 - Given a phone that lends its microphone, then no Session starts and no other device loses its Session [criterion:WORD-LINE-1].

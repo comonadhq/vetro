@@ -4,10 +4,13 @@ EXTENDS Integers, Sequences
 CONSTANTS MaxSentences, MaxLines
 
 VARIABLES page, phone, mic, phoneSentence, toMac, toPhone, mac, macSentence, bar, isBlocked, hasSession, lines,
-          openedByTap, heard, approvals
+          openedByTap, ear, card, locked, approved, actedInABlock, ranAlone
 
 phoneSide == <<page, phone, mic, phoneSentence, openedByTap>>
-macSide == <<mac, macSentence, bar, heard, approvals>>
+request == <<card, locked, approved>>
+faults == <<actedInABlock, ranAlone>>
+ask == <<ear, request, faults>>
+macSide == <<mac, macSentence, bar, ask>>
 wire == <<toMac, toPhone>>
 world == <<isBlocked, hasSession, lines>>
 vars == <<phoneSide, macSide, wire, world>>
@@ -28,8 +31,12 @@ TypeOK ==
     /\ hasSession \in BOOLEAN
     /\ lines \in 0..MaxLines
     /\ openedByTap \in BOOLEAN
-    /\ heard \in {"none", "allowed", "late"}
-    /\ approvals = 0
+    /\ ear \in {"empty", "phone"}
+    /\ card \in {"none", "phone", "hand"}
+    /\ locked \in BOOLEAN
+    /\ approved \in {"no", "hand", "voice"}
+    /\ actedInABlock \in BOOLEAN
+    /\ ranAlone \in BOOLEAN
 
 Init ==
     /\ page = FALSE
@@ -45,10 +52,15 @@ Init ==
     /\ hasSession = FALSE
     /\ lines = 0
     /\ openedByTap = FALSE
-    /\ heard = "none"
-    /\ approvals = 0
+    /\ ear = "empty"
+    /\ card = "none"
+    /\ locked = FALSE
+    /\ approved = "no"
+    /\ actedInABlock = FALSE
+    /\ ranAlone = FALSE
 
 MayListen == ~isBlocked /\ ~hasSession
+MayTalk == MayListen /\ card # "hand"
 
 Tap ==
     /\ phone = "off"
@@ -61,9 +73,9 @@ Tap ==
     /\ phoneSentence' = 1
     /\ macSentence' = 1
     /\ toMac' = <<>>
-    /\ mac' = IF MayListen THEN "open" ELSE "off"
-    /\ toPhone' = <<[kind |-> IF MayListen THEN "state" ELSE "ended", sentence |-> 1]>>
-    /\ UNCHANGED <<mic, bar, isBlocked, hasSession, heard, approvals>>
+    /\ mac' = IF MayTalk THEN "open" ELSE "off"
+    /\ toPhone' = <<[kind |-> IF MayTalk THEN "state" ELSE "ended", sentence |-> 1]>>
+    /\ UNCHANGED <<mic, bar, isBlocked, hasSession, ask>>
 
 EndPhone ==
     /\ phone' = "off"
@@ -103,16 +115,61 @@ MacReads ==
     /\ toMac # <<>>
     /\ toMac' = Tail(toMac)
     /\ LET message == Head(toMac)
-       IN IF mac = "off" THEN UNCHANGED <<mac, bar, heard, toPhone>>
+       IN IF mac = "off" THEN UNCHANGED <<mac, bar, ear, toPhone>>
           ELSE IF message.kind = "closed"
-          THEN EndMac(FALSE) /\ UNCHANGED <<bar, heard>>
+          THEN EndMac(FALSE) /\ UNCHANGED <<bar, ear>>
           ELSE IF ~MayListen
-          THEN EndMac(TRUE) /\ UNCHANGED <<bar, heard>>
+          THEN EndMac(TRUE) /\ ear' = "empty" /\ UNCHANGED bar
           ELSE /\ bar' = TRUE
-               /\ heard' = IF message.sentence < macSentence THEN heard
-                           ELSE IF MayListen THEN "allowed" ELSE "late"
+               /\ ear' = IF message.sentence < macSentence THEN ear ELSE "phone"
                /\ UNCHANGED <<mac, toPhone>>
-    /\ UNCHANGED <<phoneSide, macSentence, approvals, world>>
+    /\ UNCHANGED <<phoneSide, macSentence, request, faults, world>>
+
+UseWord ==
+    /\ ear = "phone"
+    /\ MayListen
+    /\ ear' = "empty"
+    /\ actedInABlock' = (actedInABlock \/ ~MayListen)
+    /\ locked' = TRUE
+    /\ UNCHANGED <<phoneSide, mac, macSentence, bar, ranAlone, wire, world>>
+
+SayRequest ==
+    /\ UseWord
+    /\ card' = "phone"
+    /\ approved' = "no"
+
+SayYes ==
+    /\ UseWord
+    /\ card # "none"
+    /\ UNCHANGED <<card, approved>>
+
+TypeRequest ==
+    /\ card = "none"
+    /\ MayListen
+    /\ card' = "hand"
+    /\ locked' = FALSE
+    /\ approved' = "no"
+    /\ UNCHANGED <<phoneSide, mac, macSentence, bar, ear, faults, wire, world>>
+
+ChangeRequest ==
+    /\ card # "none"
+    /\ approved' = "no"
+    /\ UNCHANGED <<phoneSide, mac, macSentence, bar, ear, card, locked, faults, wire, world>>
+
+ClickDoIt ==
+    /\ card # "none"
+    /\ approved' = "hand"
+    /\ UNCHANGED <<phoneSide, mac, macSentence, bar, ear, card, locked, faults, wire, world>>
+
+RunStep(next) ==
+    /\ card # "none"
+    /\ approved # "no" \/ ~locked
+    /\ MayListen
+    /\ actedInABlock' = (actedInABlock \/ ~MayListen)
+    /\ ranAlone' = (ranAlone \/ (card = "phone" /\ approved # "hand"))
+    /\ card' = next
+    /\ approved' = "no"
+    /\ UNCHANGED <<phoneSide, mac, macSentence, bar, ear, locked, wire, world>>
 
 Cut ==
     /\ mac = "open"
@@ -121,12 +178,13 @@ Cut ==
     /\ Len(toPhone) < 2
     /\ macSentence' = macSentence + 1
     /\ toPhone' = Append(toPhone, [kind |-> "state", sentence |-> macSentence + 1])
-    /\ UNCHANGED <<phoneSide, mac, bar, heard, approvals, toMac, world>>
+    /\ UNCHANGED <<phoneSide, mac, bar, ask, toMac, world>>
 
 StopOnTheMac ==
     /\ mac = "open"
     /\ EndMac(TRUE)
-    /\ UNCHANGED <<phoneSide, macSentence, bar, heard, approvals, toMac, world>>
+    /\ ear' = "empty"
+    /\ UNCHANGED <<phoneSide, macSentence, bar, request, faults, toMac, world>>
 
 Block ==
     /\ ~isBlocked
@@ -152,7 +210,8 @@ MacNoticesTheBlock ==
     /\ mac = "open"
     /\ ~MayListen
     /\ EndMac(TRUE)
-    /\ UNCHANGED <<phoneSide, macSentence, bar, heard, approvals, toMac, world>>
+    /\ ear' = "empty"
+    /\ UNCHANGED <<phoneSide, macSentence, bar, request, faults, toMac, world>>
 
 LoseTheNetwork ==
     /\ phone # "off" \/ mac # "off"
@@ -160,7 +219,7 @@ LoseTheNetwork ==
     /\ mac' = "off"
     /\ toMac' = <<>>
     /\ toPhone' = <<>>
-    /\ UNCHANGED <<page, phoneSentence, macSentence, bar, heard, approvals, world>>
+    /\ UNCHANGED <<page, phoneSentence, macSentence, bar, ask, world>>
 
 Next ==
     \/ Tap
@@ -168,6 +227,13 @@ Next ==
     \/ Speak
     \/ LeavePage
     \/ MacReads
+    \/ SayRequest
+    \/ SayYes
+    \/ TypeRequest
+    \/ ChangeRequest
+    \/ ClickDoIt
+    \/ RunStep("none")
+    \/ RunStep(card)
     \/ Cut
     \/ StopOnTheMac
     \/ Block
@@ -189,11 +255,11 @@ NoMicrophoneWithNoPage == mic => page /\ phone = "open"
 
 OnlyATapOpensTheMicrophone == mic => openedByTap
 
-NoWordActsInABlockOrASession == heard # "late"
+NoWordActsInABlockOrASession == ~actedInABlock
 
 ABlockEndsTheLine == (mac = "open" /\ ~MayListen) ~> (mac = "off" \/ MayListen)
 
-WordsApproveNothing == approvals = 0
+WordsApproveNothing == ~ranAlone
 
 EachEndClosesTheMicrophone == (mac = "off" /\ mic) ~> ~mic
 
