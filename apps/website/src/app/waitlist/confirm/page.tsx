@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { CleanAddress } from "@/components/clean-address";
 import { SiteFrame } from "@/components/site-frame";
 import { Button } from "@/components/ui/button";
 import { WaitlistConfirmPanel } from "@/components/waitlist-confirm-panel";
@@ -31,6 +32,7 @@ export default async function WaitlistConfirmPage({
   if (!env.ok) {
     return (
       <SiteFrame>
+        <CleanAddress />
         <main className="mx-auto max-w-2xl px-4 py-20 md:px-6" id="content">
           <div className="rounded-[20px] border border-border bg-surface-elevated p-8">
             <p className="font-mono text-xs font-medium text-caution">Temporarily unavailable</p>
@@ -55,6 +57,7 @@ export default async function WaitlistConfirmPage({
     const expired = verified?.reason === "expired";
     return (
       <SiteFrame>
+        <CleanAddress />
         <main className="mx-auto max-w-2xl px-4 py-20 md:px-6" id="content">
           <div className="rounded-[20px] border border-border bg-surface-elevated p-8">
             <p className="font-mono text-xs font-medium text-caution">
@@ -81,6 +84,7 @@ export default async function WaitlistConfirmPage({
 
   return (
     <SiteFrame>
+      <CleanAddress />
       <main className="mx-auto max-w-4xl px-4 py-14 md:px-6 md:py-20" id="content">
         <WaitlistConfirmPanel email={verified.claim.email} plate={plate} token={rawToken.trim()} />
       </main>
