@@ -67,7 +67,7 @@ extension PlanDetails {
     }
 
     var subscriptionLabel: LocalizedStringResource {
-        hasRenewingSubscription ? PersonalUpgradeCopy.cancelLabel : PersonalUpgradeCopy.manageLabel
+        hasSubscriptionToCancel ? PersonalUpgradeCopy.cancelLabel : PersonalUpgradeCopy.manageLabel
     }
 
     func pageLine(_ style: PlanDateStyle) -> LocalizedStringResource {

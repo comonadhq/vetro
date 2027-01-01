@@ -47,7 +47,7 @@ struct PersonalUpgradeSheetView: View {
             KitScrollPage {
                 headline(state)
                 planSection(state)
-                PlanDisclosureView(sentences: disclosure(state))
+                PlanDisclosureView(offers: state.offers, plan: store.planDetails, style: dateStyle)
                 if store.payment.restoreMessage == nil {
                     checkout(state)
                 } else {
@@ -67,7 +67,7 @@ struct PersonalUpgradeSheetView: View {
                 }
                 KitScrollPage {
                     planSection(state)
-                    PlanDisclosureView(sentences: disclosure(state))
+                    PlanDisclosureView(offers: state.offers, plan: store.planDetails, style: dateStyle)
                     restoreCard
                 }
             }
@@ -82,7 +82,7 @@ struct PersonalUpgradeSheetView: View {
                 headline(state)
                 benefits(state)
                 planSection(state)
-                PlanDisclosureView(sentences: disclosure(state))
+                PlanDisclosureView(offers: state.offers, plan: store.planDetails, style: dateStyle)
                 restoreCard
             }
             .safeAreaBar(edge: .bottom, spacing: 0) {
@@ -260,10 +260,6 @@ struct PersonalUpgradeSheetView: View {
 
     private func selectedOffer(in offers: [PaymentOffer]) -> PaymentOffer? {
         offers.first { $0.productID == selectedID } ?? offers.first
-    }
-
-    private func disclosure(_ state: PaymentPageState) -> [LocalizedStringResource] {
-        PlanDisclosureCopy.sentences(for: state.offers, plan: store.planDetails, style: dateStyle)
     }
 
     private func close() {

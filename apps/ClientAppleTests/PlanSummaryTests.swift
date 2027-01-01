@@ -82,22 +82,28 @@ struct PlanSummaryTests {
     func planSummaryFitsThePlan(row: SummaryCase) {
         let style = PlanDateStyle(locale: Locale(identifier: "en_GB"), calendar: london)
         let sentences = PlanDisclosureCopy.sentences(for: row.offers, plan: row.plan, style: style)
+        let isCancelNamed = PlanDisclosureCopy.namesCancellation(for: row.offers, plan: row.plan)
+        #expect(isCancelNamed == row.sentences.contains(Self.cancel))
         #expect(sentences.map { text($0) } == ["Vetro plan."] + row.sentences)
     }
 
     @Test(
         "Each language names the real button to cancel and the free days of the App Store",
-        arguments: ["en-GB", "de", "es", "fr", "it", "ja", "ko", "pt-BR", "zh-Hans"]
+        arguments: [
+            ("en-GB", "1 free day."), ("de", "1 kostenlosen Tag."), ("es", "1 día gratis."), ("fr", "1 jour gratuit."),
+            ("it", "1 giorno gratis."), ("ja", "1日間の無料期間"), ("ko", "1일 무료"), ("pt-BR", "1 dia grátis."),
+            ("zh-Hans", "1 天免费")
+        ]
     )
-    func planSummaryNamesTheRealButton(language: String) {
+    func planSummaryNamesTheRealButton(language: String, freeDays: String) {
         let style = PlanDateStyle(locale: Locale(identifier: language), calendar: london)
         let sentences = PlanDisclosureCopy.sentences(for: [yearly(freeDays: 1)], plan: .none, style: style)
             .map { text($0, in: language) }
         let button = text(PersonalUpgradeCopy.cancelLabel, in: language)
         #expect(sentences.count == 4)
         #expect(sentences[2].contains(button), "\(sentences[2]) has no \(button)")
-        #expect(sentences[1].contains("$24.99") && sentences[1].contains("1") && !sentences[1].contains("3"))
-        #expect(!sentences[1].contains("1 free days") && !sentences[1].contains("%"))
+        #expect(sentences[1].contains("$24.99") && sentences[1].contains(freeDays), "\(sentences[1])")
+        #expect(!sentences[1].contains("%"))
         #expect(PlanDisclosureCopy.cancelPath == "https://vetro.comonad.co.uk/terms#cancel")
         #expect(PlanDisclosureCopy.refundPath == "https://reportaproblem.apple.com")
     }

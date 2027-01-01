@@ -19,13 +19,17 @@ enum PlanDisclosureCopy {
     ) -> [LocalizedStringResource] {
         var sentences: [LocalizedStringResource] = ["Vetro plan."]
         sentences += offers.map { sentence(for: $0, style: style) }
-        if plan.hasRenewingSubscription, !plan.hasFailedPayment {
+        if plan.isRenewingSubscription {
             sentences.append(goesOnLine)
         }
-        if plan.hasRenewingSubscription || offers.contains(where: { $0.productID == .personalYearly }) {
+        if namesCancellation(for: offers, plan: plan) {
             sentences.append(cancelLine)
         }
         return sentences + [refundLine]
+    }
+
+    static func namesCancellation(for offers: [PaymentOffer], plan: PlanDetails) -> Bool {
+        plan.hasSubscriptionToCancel || offers.contains { $0.productID == .personalYearly }
     }
 
     private static let goesOnLine: LocalizedStringResource = "Your yearly subscription goes on until you cancel it."
