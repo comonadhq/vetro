@@ -102,7 +102,7 @@ struct PictureLiftTests {
             let deadline = ContinuousClock.now + .seconds(3)
             while shownY != y || store.screenState.pictureTarget != nil, ContinuousClock.now < deadline {
                 window.layoutIfNeeded()
-                try? await Task.sleep(for: .milliseconds(10))
+                try? await Task.sleep(for: .milliseconds(2))
             }
             return shownY == y
         }

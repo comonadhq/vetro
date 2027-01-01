@@ -75,7 +75,7 @@ This document gives the rules for a coding agent on the Mac that asks for the pe
 | AGENT-6 | `host-agent-pause-time` | `apps/HostMacTests/HostAgentHookSettingsTests.swift` |
 | AGENT-7 | `agent-hidden-marks`, `agent-unusual-signs`, `agent-long-line` | `Tests/CoreProtocolTests/AgentCommandTests.swift` |
 | AGENT-7 | `approval-read-first` | `Tests/CoreProtocolTests/ApprovalInboxTests.swift` |
-| AGENT-7 | `approval-command-end`, `approval-command-low-screen`, `approval-command-text`, `approval-command-rows`, `approval-command-strip`, `approval-command-ended` | `apps/ClientAppleTests/ApprovalPanelTests.swift` |
+| AGENT-7 | `approval-command-low-screen`, `approval-command-text`, `approval-command-rows`, `approval-command-ended` | `apps/ClientAppleTests/ApprovalPanelTests.swift` |
 | AGENT-7 | `approval-command-words`, `approval-command-long-word`, `approval-command-signs` | `apps/ClientAppleTests/ApprovalExactLineTests.swift` |
 
 ## Formal model

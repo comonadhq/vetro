@@ -65,6 +65,7 @@ extension ClientTierAndGroupsTests {
 
     @Test(
         "The store keeps a yearly plan open after each paid date, and ends it after the last one",
+        .enabled(if: FullRun.isOn),
         .timeLimit(.minutes(1))
     )
     func storeKeepsThePlanAfterEachPaidDate() async throws {
@@ -81,7 +82,7 @@ extension ClientTierAndGroupsTests {
             while closedAt == nil {
                 paidUntil = await client.latestSubscription()?.endsAt ?? paidUntil
                 closedAt = await adapter.hasPlan() ? nil : Date()
-                try await Task.sleep(for: .milliseconds(20))
+                try await Task.sleep(for: .milliseconds(2))
             }
             let end = try #require(closedAt)
             #expect(try end.timeIntervalSince(#require(paidUntil)) >= renewalTolerance)

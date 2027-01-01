@@ -133,6 +133,9 @@
                     store.openApproval(request.id)
                     store.approvals.problem = nil
                     store.approvals.canApprove = true
+                    if store.needsBiometricCheckForMacAction {
+                        store.grantForegroundBiometricTrust()
+                    }
                 }
             }
             return store

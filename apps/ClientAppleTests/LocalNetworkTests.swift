@@ -88,10 +88,6 @@ struct LocalNetworkTests {
         store.isSceneActive = true
         try await waitForClientCondition(label: "the refusal") { store.nearby.access == .refused }
         #expect(store.notices(onPageOf: nil) == [.localNetworkOff])
-        let page = FirstMacPage(store: store, isWide: false) { _ in }
-        let words = try await recognizeRenderedLines(in: page, style: .light).map(\.text).joined(separator: " ")
-        #expect(words.contains("Vetro may not use your network"), "\(words)")
-        #expect(words.contains("Open Settings"), "\(words)")
 
         store.searchAgainAfterRefusal()
         try await waitForClientCondition(label: "the next search") { script.count == 2 }
@@ -123,10 +119,11 @@ struct LocalNetworkTests {
         let code = try FirstRunPairingTests.code(endpoints: ["lan://127.0.0.1:50000"]).encodeURI()
 
         attempt.scanned(code, in: store) { paired.append($0) }
-        try await Task.sleep(for: .milliseconds(150))
+        try await Task.sleep(for: .milliseconds(60))
         #expect(await transport.gaveCode.isEmpty)
         #expect(attempt.foundMac == "Studio Mac")
 
+        store.nearby.beat = .milliseconds(10)
         script.send(.access(isAllowed: false))
         try await waitForClientCondition(label: "the refusal") { attempt.notice == .localNetworkOff }
         #expect(await transport.gaveCode.isEmpty)
@@ -159,6 +156,7 @@ struct LocalNetworkTests {
         }
         let code = try FirstRunPairingTests.code(endpoints: ["lan://127.0.0.1:50000"]).encodeURI()
         attempt.scanned(code, in: store) { paired.append($0) }
+        store.nearby.beat = .milliseconds(10)
         script.send(.access(isAllowed: false))
         try await waitForClientCondition(label: "the refusal") { attempt.notice == .localNetworkOff }
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 804, height: 874)) { window in

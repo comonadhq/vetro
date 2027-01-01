@@ -107,73 +107,27 @@ struct ClientReleaseComplianceTests {
         }
     }
 
-    @Test("Notice copy audit rejects self-build tokens and non-Apache URLs")
-    func noticeAuditRejectsSelfBuildAndDisallowedURLs() {
-        let leakyCatalog = ThirdPartyNoticeCatalog(
+    @Test("The audit of the licenses finds a planted web link")
+    func noticeAuditFindsAPlantedLink() {
+        let link = "https://example.com/plans"
+        let planted = ThirdPartyNoticeEntry(
+            id: "planted",
+            name: "Planted",
+            version: "1.0",
+            license: "MIT",
+            category: .goModule,
+            notice: "Read \(link)",
+            sourceModule: nil,
+            licenseText: "MIT License"
+        )
+        let catalog = ThirdPartyNoticeCatalog(
             schemaVersion: 1,
-            goVersion: "1.27.4",
-            entries: [
-                ThirdPartyNoticeEntry(
-                    id: "bad-link",
-                    name: "Bad",
-                    version: "1.0",
-                    license: "MIT",
-                    category: .goModule,
-                    notice: "Build with VETRO_DISABLE_BILLING",
-                    sourceModule: "example.com/bad",
-                    licenseText: "Visit https://example.com/self-build for downloads."
-                )
-            ],
+            goVersion: "",
+            entries: [planted],
             unlinkedGoModules: []
         )
-        let copyViolations = ThirdPartyNoticeAudit.auditAppStoreCopyCompliance(catalog: leakyCatalog)
-        let expectedBilling = ThirdPartyNoticeViolation.forbiddenSelfBuildOrWebLink(
-            entryID: "bad-link",
-            token: "VETRO_DISABLE_BILLING"
-        )
-        let expectedURL = ThirdPartyNoticeViolation.forbiddenSelfBuildOrWebLink(
-            entryID: "bad-link",
-            token: "https://example.com/self-build"
-        )
-        #expect(copyViolations.contains(expectedBilling))
-        #expect(copyViolations.contains(expectedURL))
-    }
-
-    @Test("Notice copy audit inspects sourceModule, uppercase schemes, and restricts Apache URLs to licenseText")
-    func noticeAuditInspectsSourceModuleAndUppercaseURLs() {
-        let edgeCatalog = ThirdPartyNoticeCatalog(
-            schemaVersion: 1,
-            goVersion: "1.27.4",
-            entries: [
-                ThirdPartyNoticeEntry(
-                    id: "edge-link",
-                    name: "Edge",
-                    version: "1.0",
-                    license: "Apache-2.0",
-                    category: .goModule,
-                    notice: "http://www.apache.org/licenses/",
-                    sourceModule: "HTTPS://example.com/module",
-                    licenseText: "See HTTPS://EXAMPLE.COM/UPPER for details."
-                )
-            ],
-            unlinkedGoModules: []
-        )
-        let edgeViolations = ThirdPartyNoticeAudit.auditAppStoreCopyCompliance(catalog: edgeCatalog)
-        #expect(
-            edgeViolations.contains(
-                .forbiddenSelfBuildOrWebLink(entryID: "edge-link", token: "http://www.apache.org/licenses/")
-            )
-        )
-        #expect(
-            edgeViolations.contains(
-                .forbiddenSelfBuildOrWebLink(entryID: "edge-link", token: "HTTPS://example.com/module")
-            )
-        )
-        #expect(
-            edgeViolations.contains(
-                .forbiddenSelfBuildOrWebLink(entryID: "edge-link", token: "HTTPS://EXAMPLE.COM/UPPER")
-            )
-        )
+        #expect(ThirdPartyNoticeAudit.auditAppStoreCopyCompliance(catalog: catalog)
+            == [.forbiddenSelfBuildOrWebLink(entryID: "planted", token: link)])
     }
 
     @Test("ClientAppBootstrap isolates test stores under DEBUG [control:client-debug-test-bootstrap]")

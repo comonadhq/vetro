@@ -109,7 +109,7 @@ struct NearbyMacTests {
         let port = stranger == .answers ? copy.port : silent.port
         let copied = record(of: mac, port: port, name: "A Studio Mac")
 
-        let alone = await lock(mac, nearby: [[copied]], timeoutSeconds: 1)
+        let alone = await lock(mac, nearby: [[copied]], timeoutSeconds: 0.3)
         #expect(!alone.isLocked)
         #expect(mac.lockCount == 0)
 

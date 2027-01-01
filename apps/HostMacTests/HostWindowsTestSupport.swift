@@ -44,7 +44,7 @@ struct WindowMac {
     let displays: FakeDisplayAreas
     let activated: ActivatedApps
 
-    static func start() async throws -> Self {
+    static func start(waits: HostWaits = .short) async throws -> Self {
         let port = FakeWindows([
             FakeWindows.Window(id: 1, processID: 101, title: "Inbox", frame: frame(x: 10)),
             FakeWindows.Window(id: 2, processID: 102, title: "Apple", frame: frame(x: 400)),
@@ -68,7 +68,8 @@ struct WindowMac {
                 port: port,
                 displays: displays,
                 activate: { activated.processIDs.append($0) }
-            ))
+            )),
+            waits: waits
         )
         _ = try await harness.awaitNextSurfaceOutcome()
         return Self(harness: harness, port: port, displays: displays, activated: activated)

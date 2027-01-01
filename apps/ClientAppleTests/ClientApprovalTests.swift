@@ -34,7 +34,7 @@ extension ClientBiometricUnlockTests {
 
     @Test(
         "A check that does not match sends nothing, and the person can try again [control:client-approval-no-match]",
-        arguments: [BiometricUnlockClientOutcome.cancelled, .failed, .unavailable], AppLock.allCases
+        arguments: [(BiometricUnlockClientOutcome.cancelled, AppLock.off), (.failed, .on), (.unavailable, .on)]
     )
     func checkThatDoesNotMatchSendsNothing(outcome: BiometricUnlockClientOutcome, lock: AppLock) async throws {
         let phone = try await approvalPhone(lock)
@@ -123,11 +123,10 @@ extension ClientBiometricUnlockTests {
     }
 
     @Test(
-        "On a locked Mac, a waiting request leaves Unlock in reach [control:client-approval-unlock]",
-        arguments: AppLock.allCases
+        "On a locked Mac, a waiting request leaves Unlock in reach [control:client-approval-unlock]"
     )
-    func requestLeavesUnlockInReach(lock: AppLock) async throws {
-        let phone = try await approvalPhone(lock)
+    func requestLeavesUnlockInReach() async throws {
+        let phone = try await approvalPhone()
         try await phone.transport.enqueueControl(.hostLockState(Self.lockedHostState))
         try await waitForCondition { phone.store.canOfferBiometricMacUnlock }
         try phone.store.applyApprovalControl(.approvalRequest(.sample()))
@@ -257,10 +256,11 @@ extension ClientBiometricUnlockTests {
     func requestWithNoAnswerEnds(lock: AppLock) async throws {
         let phone = try await approvalPhone(lock)
         let request = try ApprovalRequest.sample(seconds: 3)
-        phone.store.applyApprovalControl(.approvalRequest(request))
+        phone.store.applyApprovalControl(.approvalRequest(request), at: .now - .milliseconds(900))
         phone.store.openApproval(request.id)
+        #expect(phone.store.approvalCard?.phase == .asking)
 
-        try await waitForCondition(attempts: 1000) { phone.store.approvalCard?.phase == .ended(.expired) }
+        try await waitForCondition { phone.store.approvalCard?.phase == .ended(.expired) }
 
         await phone.store.disconnect(reason: "test complete")
     }
@@ -394,7 +394,7 @@ extension ClientBiometricUnlockTests {
 
     @Test(
         "A request that a person opened never goes away with no message [control:client-approval-opened]",
-        arguments: LeftRequest.allCases, AppLock.allCases
+        arguments: [(LeftRequest.read, AppLock.off), (.approved, .on), (.lostSession, .on)]
     )
     func openedRequestKeepsItsEnd(left: LeftRequest, lock: AppLock) async throws {
         let phone = try await approvalPhone(lock)
@@ -439,7 +439,7 @@ extension ClientBiometricUnlockTests {
     }
 }
 
-enum LeftRequest: CaseIterable {
+enum LeftRequest {
     case read
     case approved
     case lostSession

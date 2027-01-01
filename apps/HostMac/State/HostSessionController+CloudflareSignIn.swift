@@ -42,9 +42,9 @@ extension HostSessionController {
         let attemptID = UUID()
         cloudflareSignInAttemptID = attemptID
         let subdomain = preferredCloudflareSubdomain
-        let task = Task { @MainActor [weak self] in
+        let task = Task { @MainActor [weak self, limit = waits.teardown] in
             if let lastTask {
-                _ = await TeardownDeadline.wait(for: lastTask, until: .now + .milliseconds(750))
+                _ = await TeardownDeadline.wait(for: lastTask, until: .now + limit)
             }
             guard let self, isSignInAttemptCurrent(attemptID) else {
                 return

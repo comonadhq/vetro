@@ -5,6 +5,7 @@ final class PhoneKeyboardInputView: UITextView, UITextViewDelegate, PhoneTextInp
     private var store: WorkspaceStore
     private var typed = PhoneKeyboardText()
     var hasHideKey = UIDevice.current.userInterfaceIdiom == .pad
+    var syllablePause = Duration.milliseconds(600)
     private var isChangingText = false
     private(set) var isLeaving = false
     private var place = CGRect.zero
@@ -15,7 +16,6 @@ final class PhoneKeyboardInputView: UITextView, UITextViewDelegate, PhoneTextInp
     private static let room: CGFloat = 1000
     private static let pointsPerColumn: CGFloat = 9
     private static let pointsPerRow: CGFloat = 22
-    private static let syllablePause: Duration = .milliseconds(600)
 
     init(store: WorkspaceStore) {
         self.store = store
@@ -186,7 +186,10 @@ final class PhoneKeyboardInputView: UITextView, UITextViewDelegate, PhoneTextInp
             return
         }
         syllableTimer = Task { [weak self] in
-            try? await Task.sleep(for: Self.syllablePause)
+            guard let pause = self?.syllablePause else {
+                return
+            }
+            try? await Task.sleep(for: pause)
             if !Task.isCancelled {
                 self?.settle(isFinished: true)
             }

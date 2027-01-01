@@ -257,7 +257,8 @@ extension HostPasswordFillTests {
             initialScreenLocked: false,
             expectedPasswordToUnlock: nil,
             windows: [sharedWindow],
-            productivityServices: HostProductivityServices(frontmostAppObserver: observer)
+            productivityServices: HostProductivityServices(frontmostAppObserver: observer),
+            waits: HostWaits().with { $0.textFocusRead = .milliseconds(5) }
         )
         defer { Task { await harness.stop() } }
         harness.controller.focusedPasswordRecipientReader = { recipientBox.current }
@@ -305,7 +306,7 @@ extension HostPasswordFillTests {
             sessionID: #require(harness.controller.activeSessionID),
             on: #require(harness.controller.sessionArbiter)
         )
-        try await Task.sleep(for: .milliseconds(150))
+        try await waitUntilMain { harness.controller.productivity.textFocus.readTask == nil }
     }
 
     @Test("Focused password recipient reader rejects Accessibility elements belonging to another PID")
@@ -355,7 +356,8 @@ extension HostPasswordFillTests {
             productivityServices: HostProductivityServices(
                 frontmostAppObserver: observer,
                 textFocusPort: textFocus
-            )
+            ),
+            waits: HostWaits().with { $0.textFocusRead = .milliseconds(5) }
         )
         defer { Task { await harness.stop() } }
         _ = try await harness.awaitNextSurfaceOutcome()

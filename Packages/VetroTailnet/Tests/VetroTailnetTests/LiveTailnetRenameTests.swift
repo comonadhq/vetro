@@ -9,7 +9,10 @@ import TransportCore
 struct LiveTailnetRenameTests {
     private static let maxReconnects = 10
 
-    @Test("After a pair, a Host rename and a restart, the Client reaches the same stable node ID with 0 new Pairings")
+    @Test(
+        "After a pair, a Host rename and a restart, the Client reaches the same stable node ID with 0 new Pairings",
+        .enabled(if: FullRun.isOn)
+    )
     func renamedHostKeepsItsNodeIDAndPairings() async throws {
         try await withTailnetPair { pair in
             let renamed = try TailnetNodeName(validating: "studio-vetro")

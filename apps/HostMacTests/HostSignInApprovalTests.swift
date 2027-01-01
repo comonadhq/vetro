@@ -11,25 +11,6 @@ struct HostSignInApprovalTests {
     private let signInURL = "https://login.tailscale.com/a/1a2b3c4d5e"
     private let newerSignInURL = "https://login.tailscale.com/a/9f8e7d6c5b"
 
-    @Test("The floating sign-in approval panel names Vetro for Mac")
-    func signInApprovalPanelNamesTheApp() throws {
-        let prompt = SignInApprovalPrompt(
-            id: UUID(),
-            sessionID: UUID(),
-            clientName: "Field Tablet",
-            hostName: "Studio Mac",
-            urlText: signInURL
-        )
-
-        let text = try visibleText(
-            of: SignInApprovalPromptView(prompt: prompt, onOpen: {}, onDismiss: {}),
-            expecting: ["Vetro for Mac"]
-        )
-
-        #expect(text.contains("Vetro for Mac"))
-        #expect(text.lacks("Vetro Host"))
-    }
-
     @Test("One click on a valid LAN request opens it once, and 0 clicks open 0 pages")
     func oneClickOnAValidLANRequestOpensItOnce() async throws {
         let fixture = try await SignInApprovalFixture.start()

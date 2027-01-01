@@ -1,27 +1,12 @@
-import AppKit
-import SwiftUI
+import CoreGraphics
 import Testing
 @testable import VetroHost
 
 extension DesktopAskTests {
-    private func sampleChart() throws -> CGImage {
-        let chart = VStack(alignment: .leading, spacing: 30) {
-            HStack(spacing: 80) {
-                Circle().fill(.blue).frame(width: 44, height: 44)
-                Rectangle().fill(.orange).frame(width: 54, height: 54)
-            }
-            Rectangle().fill(.red).frame(width: 260, height: 20)
-            Rectangle().fill(.red).frame(width: 128, height: 20)
-            Circle().stroke(.blue, lineWidth: 4).frame(width: 44, height: 44)
-        }.padding(30).background(.white)
-        let data = try hostPNG(of: chart, in: .aqua)
-        return try #require(NSBitmapImageRep(data: data)?.cgImage)
-    }
-
     @Test("Flat color marks keep their positions on offset displays and ignore outlines")
     func colorRegions() async throws {
         let frame = CGRect(x: -900, y: 80, width: 640, height: 664)
-        let chart = try sampleChart()
+        let chart = try DesktopPictures.chart()
         let scan = await DesktopColors.scan(chart, frame: frame, while: { true })
         let colors = try #require(scan)
         #expect(colors.marks.count == 4)
@@ -57,7 +42,7 @@ extension DesktopAskTests {
         ask.words = "Show colors and shapes"
         await ask.find(on: mac)
         try #require(ask.phase == .readConsent)
-        let chart = try sampleChart()
+        let chart = try DesktopPictures.chart()
         #expect(ask.canInspectColors(on: mac) == (sample != .revoked))
         await ask.explain(
             on: mac,
@@ -78,9 +63,6 @@ extension DesktopAskTests {
             try #require(sample == .allowed)
             #expect(ask.statusLine == "Colors & Shapes")
             #expect(reading.answer(ask.words).rows.count == 4)
-            try requestImage(mac, name: "colors", height: 610, expected: [
-                "Colors & Shapes", "Blue circle", "Orange square", "Red bar", "Reading Options", "Stop"
-            ])
             ask.reviewReading(on: mac)
             #expect(ask.phase == .readConsent)
         } else {
@@ -98,7 +80,7 @@ extension DesktopAskTests {
         ask.mode = .read
         await ask.find(on: mac)
         try #require(ask.canInspectColors(on: mac))
-        let image = try sampleChart()
+        let image = try DesktopPictures.chart()
         await ask.explain(on: mac, input: .colors, capture: { _, _, _ in image })
         guard case let .reading(result) = ask.phase else {
             Issue.record("No results from the window")

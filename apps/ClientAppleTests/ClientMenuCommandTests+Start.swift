@@ -54,34 +54,12 @@ extension ClientMenuCommandTests {
         #expect(phone.store.menus.recent.isEmpty)
     }
 
-    @Test("The start page has one order and opens no keyboard over it [control:client-menu-start-page]")
-    func startPageHasOneOrder() async throws {
+    @Test("The start page opens no keyboard over its commands [control:client-menu-start-page]")
+    func startPageOpensNoKeyboard() async throws {
         let phone = try await MenuPhone.start(keeping: ["Close"])
-        try phone.store.productivity.menus.ran(phone.command("Save"))
-        let key = try #require(phone.store.activeConnectedHostPublicKeyHex)
-        let window = try WindowDescriptor(
-            identity: WindowIdentity(windowID: 1, ownerPID: 9, catalogRevision: 1),
-            title: "Notes",
-            applicationName: "Editor",
-            bundleID: MenuPhone.appID().value,
-            availability: .visible
-        )
-        phone.store.firstScreen.windows[key] = RecentWindows(
-            all: [RecentWindow(window)], frontApp: nil, atUnixSeconds: phone.store.clock()
-        )
-        #expect(phone.store.nameOfTheFrontApp == "Editor")
-
-        let lines = try await recognizeRenderedLines(in: sheet(phone.store), style: .light)
-        let places = ["Editor", "Pinned", "Close", "Recent", "Save", "Ask Vetro", "Dictate"].map { name in
-            lines.first { $0.text.contains(name) }?.midYFromTop
-        }
-        #expect(!places.contains(nil), "\(lines.map(\.text))")
-        #expect(places.compactMap(\.self) == places.compactMap(\.self).sorted(), "\(lines.map(\.text))")
-
-        #expect(try await opensTheKeyboard(sheet(phone.store)) == false)
-        phone.store.productivity.menus = ClientMenuState()
+        #expect(try await opensTheKeyboard(sheet(phone.store), within: .milliseconds(250)) == false)
         try phone.store.setKept(false, phone.command("Close"))
-        #expect(try await opensTheKeyboard(sheet(phone.store)))
+        #expect(try await opensTheKeyboard(sheet(phone.store), within: .seconds(5)))
         await phone.stop()
     }
 
@@ -126,7 +104,7 @@ extension ClientMenuCommandTests {
         )
     }
 
-    private func opensTheKeyboard(_ sheet: CommandsSheetView) async throws -> Bool {
+    private func opensTheKeyboard(_ sheet: CommandsSheetView, within time: Duration) async throws -> Bool {
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
             window.rootViewController = UIHostingController(rootView: sheet)
             window.makeKeyAndVisible()
@@ -134,8 +112,15 @@ extension ClientMenuCommandTests {
             try await waitForClientCondition(label: "the search field") {
                 FoldablePoseLayoutTests.firstSubview(ofType: UITextField.self, in: window) != nil
             }
-            try await Task.sleep(for: .milliseconds(600))
-            return FoldablePoseLayoutTests.firstSubview(ofType: UITextField.self, in: window)?.isFirstResponder == true
+            let end = ContinuousClock.now + time
+            while ContinuousClock.now < end {
+                let field = FoldablePoseLayoutTests.firstSubview(ofType: UITextField.self, in: window)
+                if field?.isFirstResponder == true {
+                    return true
+                }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            return false
         }
     }
 }

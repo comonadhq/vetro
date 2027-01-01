@@ -404,7 +404,7 @@ extension HostSessionArbiter {
         else {
             return false
         }
-        holdWatches[sessionID]?.lastHeard = .now
+        holdWatches[sessionID]?.lastHeard = waitClock.now()
         guard var heartbeat = sessionHeartbeats[sessionID] else {
             if case let .ping(timestampMs) = message {
                 sendHeartbeatPong(timestampMs: timestampMs, forSession: sessionID)

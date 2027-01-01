@@ -15,8 +15,6 @@ private extension InputEvent {
 }
 
 extension HostSessionController {
-    private static let inputBlockLookInterval = Duration.milliseconds(500)
-
     var manualInputBlock: InputBlockReason? {
         if power.powerControlPort.isScreenLockedForInput() {
             return .screenLocked
@@ -77,9 +75,9 @@ extension HostSessionController {
         if surfaceState.lastObservedSecureInput {
             prepareVirtualKeyboardInBackground()
         }
-        Task { [weak self] in
+        Task { [weak self, pause = waits.inputBlockLook] in
             while true {
-                try? await Task.sleep(for: Self.inputBlockLookInterval)
+                try? await Task.sleep(for: pause)
                 guard let self, self.isHosting, self.activeSessionID == sessionID, self.activeSessionWelcomeSent else {
                     return
                 }

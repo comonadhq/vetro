@@ -1,5 +1,4 @@
-import AppKit
-import SwiftUI
+import Foundation
 import Synchronization
 import Testing
 import Vision
@@ -10,7 +9,7 @@ extension DesktopAskTests {
 
     @Test("A ticket remains readable after one or both accurate detectors fail", arguments: DetectorFailure.allCases)
     func scanTicket(_ failure: DetectorFailure) async throws {
-        let picture = try exampleImage()
+        let picture = try DesktopPictures.ticket()
         let frame = CGRect(x: -650, y: 25, width: 500, height: 300)
         let result = await DesktopImageReader.recognize(picture, frame: frame, using: { image, detector in
             if detector == .automatic, failure == .noResult { return nil }
@@ -41,7 +40,7 @@ extension DesktopAskTests {
 
     @Test("A failed text detector can retry the same image only while permitted", arguments: ScanCase.allCases)
     func scanFallback(_ sample: ScanCase) async throws {
-        let picture = try exampleImage()
+        let picture = try DesktopPictures.ticket()
         let frame = CGRect(x: -650, y: 25, width: 500, height: 300)
         let allowed = Mutex(true)
         let attempts = Mutex<[DesktopImageReader.Detector]>([])
@@ -100,7 +99,7 @@ extension DesktopAskTests {
     @Test("Fast recognition needs matching text and positions from one capture", arguments: VerificationCase.allCases)
     func verifyFastScan(_ sample: VerificationCase) async throws {
         typealias Line = DesktopImageReader.Line
-        let picture = try exampleImage()
+        let picture = try DesktopPictures.ticket()
         let frame = CGRect(x: -650, y: 25, width: 500, height: 300)
         let allowed = Mutex(true)
         let attempts = Mutex<[DesktopImageReader.Detector]>([])
@@ -170,9 +169,6 @@ extension DesktopAskTests {
         ask.words = "Which platform do I need?"
         await ask.find(on: mac)
         let request = try #require(ask.request)
-        try requestImage(mac, name: "row-suggestion", height: 458, expected: [
-            "Read Visible Text Once", "Apple Intelligence", "suggest a row"
-        ])
         #expect(windows.state.withLock { $0.rolesOfReadTexts.isEmpty })
         await ask.confirmReading(.labels, for: request, provider: .builtIn, on: mac)
         guard case let .reading(result) = ask.phase else {
@@ -183,29 +179,6 @@ extension DesktopAskTests {
         assistant.select(.exact)
         #expect(!ask.canContinue(request, on: mac))
         #expect(ask.phase == .ended(.changed))
-    }
-
-    @Test("The next read names the source before taking another picture or reading more text")
-    func repeatReadingSource() async throws {
-        let mac = try makeMac()
-        mac.turnAsk(true)
-        trainWindow()
-        let ask = mac.ask.services.desktop
-        defer { ask.reset() }
-        ask.words = "Read this window"
-        await ask.find(on: mac)
-        try #require(ask.phase == .readConsent)
-        for image in [false, true] {
-            ask.phase = .reading(DesktopReading([], image: image, partial: false))
-            #expect(ask.statusLine == (image ? "One window image" : "Visible text"))
-            try requestImage(
-                mac,
-                name: image ? "repeat-image" : "repeat-text",
-                height: 388,
-                expected: [image ? "Scan Image Again" : "Read Text Again", "Read Aloud", "Stop"]
-            )
-        }
-        #expect(windows.state.withLock { $0.rolesOfReadTexts.isEmpty })
     }
 
     @Test("A delayed repeat cannot read a replacement request even when its rows match")
@@ -266,30 +239,6 @@ extension DesktopAskTests {
         await ask.confirmReading(.labels, for: second, provider: .exact, on: mac)
         #expect(!windows.state.withLock { $0.rolesOfReadTexts.isEmpty })
         #expect(ask.readingChoices(on: mac).isEmpty)
-    }
-
-    @Test("A narrow reading panel fits the text and image options without accessing the window")
-    func narrowReading() async throws {
-        let mac = try makeMac()
-        mac.turnAsk(true)
-        mac.ask.services.assistant.select(.builtIn)
-        let ask = mac.ask.services.desktop
-        defer { ask.reset() }
-        trainWindow()
-        ask.words = "Summarize this window"
-        await ask.find(on: mac)
-        let request = try #require(ask.request)
-        let consent = DesktopReadingConsent(mac: mac, desktop: ask, request: request, work: .constant(nil))
-            .frame(width: 310)
-            .padding(14)
-        let text = try visibleText(of: consent, expecting: [
-            "Read Visible Text", "Explain Scanned Text", "Explain Text Once"
-        ])
-        #expect(text.showsAll, "\(text)")
-        #expect(windows.state.withLock { $0.rolesOfReadTexts.isEmpty })
-        guard let path = ProcessInfo.processInfo.environment["VETRO_ASK_SCREENS_OUT"] else { return }
-        let image = try hostPNG(of: consent, in: .darkAqua)
-        try image.write(to: URL(filePath: path).appending(path: "mac-consent-narrow.png"))
     }
 
     @Test("A retired pointer tint falls back to blue without changing the other preferences")

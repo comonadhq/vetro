@@ -232,7 +232,7 @@ let package = Package(
         ),
         .testTarget(
             name: "VirtualDisplayRuntimeTests",
-            dependencies: ["VirtualDisplayRuntime", "CapturePipeline", "CoreProtocol", "VetroDisplayProbe"],
+            dependencies: ["VirtualDisplayRuntime", "CapturePipeline", "CoreProtocol"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]

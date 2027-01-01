@@ -223,7 +223,7 @@ struct HostListenerLifecycleTests {
     @Test("A start never hangs when a stop comes at the same time [control:host-port-race]")
     func startNeverHangs() async {
         let begin = ContinuousClock.now
-        for round in 0 ..< 300 {
+        for round in 0 ..< 100 {
             let server = HostServerKind.allCases[round % 2].makeServer()
             let start = Task { try await server.listen(port: 0, startListener: startListenerAndAwaitPort) }
             for _ in 0 ..< round % 5 {

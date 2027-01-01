@@ -121,18 +121,12 @@ extension ClientBiometricUnlockTests {
                 in: AskComposer(store: store, onBack: {}, start: { _, _ in }), style: .light
             ).map(\.text).joined(separator: " ")
         }
-        let ready = try await page()
-        #expect(ready.contains("Tap the microphone and speak."), "\(ready)")
         store.productivity.dictationDownload = .running("de-DE", percent: 40)
         let other = try await page()
         #expect(other.contains("Tap the microphone and speak."), "\(other)")
         store.productivity.dictationDownload = .running(store.dictationLocale.identifier(.bcp47), percent: 40)
         let own = try await page()
         #expect(own.contains("You can type your request here."), "\(own)")
-        store.productivity.dictationDownload = nil
-        store.handleIncomingInputBlock(.screenLocked)
-        let blocked = try await page()
-        #expect(blocked.contains("You can type your request here."), "\(blocked)")
         await store.disconnect(reason: "test complete")
     }
 

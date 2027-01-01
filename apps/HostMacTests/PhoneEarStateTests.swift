@@ -42,8 +42,7 @@ extension DesktopAskTests {
         try await waitUntil { lent.phone.newest?.sentence == 2 }
         #expect(lent.phone.newest?.dropsBefore == 2)
         try await waitUntil { lent.desktop.talk.ear.phase == .listening }
-        try lent.phone.say("nonsense two", sentence: 2)
-        try await waitUntil { lent.phone.newest?.sentence == 3 }
+        try await speak("nonsense two", sentence: 2, to: lent)
         #expect(lent.phone.newest?.dropsBefore == 2)
         await lent.stop()
     }
@@ -56,7 +55,7 @@ extension DesktopAskTests {
         try await waitUntil { !lent.desktop.talk.ear.isRecording }
         let sentence = try #require(lent.phone.newest?.sentence)
         try lent.phone.say("Open Notes", sentence: sentence)
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(30))
         front.front = try FrontApp(
             processID: 77,
             app: MenuApp(bundleID: FrontmostAppBundleID("com.example.other"), name: "Other"),
@@ -95,7 +94,7 @@ extension DesktopAskTests {
         if loss == .network {
             try await waitUntil { lent.desktop.awaitsApproval }
         } else {
-            try await Task.sleep(for: .milliseconds(150))
+            try await Task.sleep(for: .milliseconds(40))
             #expect(lent.desktop.phase == .idle && lent.desktop.words.isEmpty, "\(lent.desktop.phase)")
         }
         #expect(windows.pressed.isEmpty && !lent.desktop.runsUnasked(on: mac))

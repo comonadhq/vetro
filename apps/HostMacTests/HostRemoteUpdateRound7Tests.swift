@@ -31,7 +31,7 @@ struct HostRemoteUpdateRound7Tests {
         var recvTimeout = timeval(tv_sec: 1, tv_usec: 0)
         _ = Darwin.setsockopt(clientFD, SOL_SOCKET, SO_RCVTIMEO, &recvTimeout, socklen_t(MemoryLayout<timeval>.size))
 
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(30))
         server.stop()
 
         let readResult: Int = await withCheckedContinuation { continuation in
@@ -342,6 +342,7 @@ private extension HostRemoteUpdateRound7Tests {
             enableBonjour: false,
             peerStore: peerStore,
             captureSource: StubDisplayCaptureSource(displays: [display]),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: accessibilityChecker,
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),

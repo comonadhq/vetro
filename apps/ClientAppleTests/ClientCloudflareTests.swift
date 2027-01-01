@@ -338,13 +338,7 @@ private func makeCloudflareStore(
 
 @MainActor
 private func waitUntilConnected(_ store: WorkspaceStore) async throws {
-    for _ in 0 ..< 100 {
-        if store.connectionState.isConnected {
-            return
-        }
-        try await Task.sleep(for: .milliseconds(20))
-    }
-    Issue.record("Timed out waiting for Client WorkspaceStore connected state")
+    try await waitForClientCondition(label: "the connection") { store.connectionState.isConnected }
 }
 
 private func installWelcomeHandler(on arbiter: HostSessionArbiter, hostName: String) async {

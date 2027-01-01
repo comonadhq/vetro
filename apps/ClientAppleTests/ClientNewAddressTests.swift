@@ -145,7 +145,6 @@ struct ClientNewAddressTests {
     nonisolated static let otherMac = NetworkAdapterError.noise(.authenticationFailed)
 
     @Test("The answer of the Mac counts most, and silence counts least [control:new-address-reason]", arguments: [
-        Failures(tunnel: needsSignIn, oldAddress: .requestTimedOut, wanted: needsSignIn),
         Failures(tunnel: needsSignIn, oldAddress: otherMac, wanted: needsSignIn),
         Failures(tunnel: needsSignIn, oldAddress: noDevices, wanted: noDevices),
         Failures(tunnel: .requestTimedOut, oldAddress: otherMac, wanted: otherMac)

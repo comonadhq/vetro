@@ -9,28 +9,30 @@ import UIKit
 @MainActor
 @Suite("The cover hides what the Privacy setting says", .timeLimit(.minutes(1)))
 struct PrivacyCoverTests {
-    struct Setting {
-        let strength: CoverStrength
-        let zoom: Double
-        let columns: Int?
-    }
-
-    nonisolated static let settings = [
-        Setting(strength: .soft, zoom: 1, columns: 24),
-        Setting(strength: .soft, zoom: 3, columns: 8),
-        Setting(strength: .soft, zoom: 8, columns: 8),
-        Setting(strength: .strong, zoom: 1, columns: 8),
-        Setting(strength: .plain, zoom: 1, columns: nil)
-    ]
-
-    @Test("The cover follows the strength and the zoom [control:privacy-cover-cells]", arguments: settings)
-    func coverFollowsTheSetting(setting: Setting) async throws {
-        let store = try await privacyStore(with: privacyLock(isOn: false))
-        store.privacy.cover = setting.strength
-        store.cursorState.setZoomScale(CGFloat(setting.zoom))
+    @Test("The cover follows the strength and the zoom [control:privacy-cover-cells]")
+    func coverFollowsTheSetting() async throws {
+        struct Setting {
+            let strength: CoverStrength
+            let zoom: CGFloat
+            let columns: Int?
+        }
+        let settings = [
+            Setting(strength: .soft, zoom: 1, columns: 24),
+            Setting(strength: .soft, zoom: 3, columns: 8),
+            Setting(strength: .soft, zoom: 8, columns: 8),
+            Setting(strength: .strong, zoom: 1, columns: 8),
+            Setting(strength: .plain, zoom: 1, columns: nil)
+        ]
         try await withPrivacyWindow { window in
-            let cover = try await cover(of: store, in: window)
-            #expect(cover.frost?.cells.columns == setting.columns)
+            try await waitForDrawing(of: window)
+            for setting in settings {
+                let store = try await privacyStore(with: privacyLock(isOn: false))
+                store.privacy.cover = setting.strength
+                store.cursorState.setZoomScale(setting.zoom)
+                let cover = try cover(of: store, in: window)
+                #expect(cover.frost?.cells.columns == setting.columns, "\(setting)")
+                cover.removeFromSuperview()
+            }
         }
     }
 
@@ -49,7 +51,7 @@ struct PrivacyCoverTests {
         let isOn = Mutex(false)
         let covers = WindowPrivacyCoverCoordinator(hidesShapes: { isOn.withLock { $0 } })
         try await withPrivacyWindow { window in
-            try await Task.sleep(for: .milliseconds(100))
+            try await waitForDrawing(of: window)
             covers.installCoversSynchronously(in: [window], cells: 8)
             let cover = try #require(window.subviews.last as? PrivacyCoverView)
             try #require(cover.frost != nil && !cover.subviews.isEmpty)
@@ -83,7 +85,8 @@ struct PrivacyCoverTests {
         let store = try await privacyStore(with: privacyLock(isOn: false))
         store.privacy.cover = .plain
         try await withPrivacyWindow { window in
-            _ = try await cover(of: store, in: window)
+            try await waitForDrawing(of: window)
+            _ = try cover(of: store, in: window)
             let page = UIViewController()
             page.view.backgroundColor = .red
             page.modalPresentationStyle = .fullScreen
@@ -103,13 +106,13 @@ struct PrivacyCoverTests {
         #expect(await store.unlockWithFaceID())
         try await withPrivacyWindow { window in
             window.rootViewController?.view.backgroundColor = .orange
-            try await Task.sleep(for: .milliseconds(100))
+            try await waitForDrawing(of: window)
             _ = store.applyScenePhaseChangeSynchronously(.background, targetWindows: [window])
             let first = try #require(store.privacyCoverCoordinator.frost)
             _ = store.applyScenePhaseChangeSynchronously(.active, targetWindows: [window])
             store.privacyCoverCoordinator.removeCovers()
             window.rootViewController?.view.backgroundColor = .blue
-            try await Task.sleep(for: .milliseconds(100))
+            try await Task.sleep(for: .milliseconds(40))
             _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [window])
             #expect(store.faceIDLockController.isLocked)
             #expect(store.privacyCoverCoordinator.frost == first)
@@ -120,7 +123,7 @@ struct PrivacyCoverTests {
     func usedCoverGivesItsBlurBack() async throws {
         let covers = WindowPrivacyCoverCoordinator(hidesShapes: { false })
         try await withPrivacyWindow { window in
-            try await Task.sleep(for: .milliseconds(100))
+            try await waitForDrawing(of: window)
             covers.installCoversSynchronously(in: [window], cells: 8)
             let first = try #require(covers.frost)
             covers.forgetFrost()
@@ -142,7 +145,7 @@ struct PrivacyCoverTests {
         #expect(restarted.privacyChoice.cover == strength)
     }
 
-    @Test("The blur waits for the first picture, for 900 ms at most [control:privacy-cover-waits]")
+    @Test("The blur waits for the first picture, but not longer than its limit [control:privacy-cover-waits]")
     func blurWaitsForThePicture() async throws {
         let phone = try await makeDisplayFocusClientFixture(lock: privacyLock(isOn: false))
         let store = phone.store
@@ -150,15 +153,16 @@ struct PrivacyCoverTests {
         #expect(!store.videoRenderer.isWaitingForPicture)
         store.videoRenderer.blankForPrivacy()
         #expect(store.videoRenderer.isWaitingForPicture)
+        #expect(PrivacyRuntime.longestPictureWait == .milliseconds(900))
         let start = ContinuousClock.now
-        await store.waitForPicture()
+        await store.waitForPicture(longest: .milliseconds(60))
         let waited = start.duration(to: .now)
-        #expect(waited >= .milliseconds(850) && waited < .seconds(3))
+        #expect(waited >= .milliseconds(60) && waited < .seconds(3))
         await store.disconnect(reason: "test complete")
         #expect(!store.connectionState.isConnected)
         let second = ContinuousClock.now
-        await store.waitForPicture()
-        #expect(second.duration(to: .now) < .milliseconds(500))
+        await store.waitForPicture(longest: .seconds(5))
+        #expect(second.duration(to: .now) < .seconds(4))
     }
 
     @Test("Customize stays open after a search showed App Lock [control:privacy-customize-open]")
@@ -172,16 +176,21 @@ struct PrivacyCoverTests {
             size: size,
             style: .light,
             waitUntil: {
-                if start.duration(to: .now) > .milliseconds(300) { store.shownFunction = nil }
-                return start.duration(to: .now) > .milliseconds(900)
+                if start.duration(to: .now) > .milliseconds(50) { store.shownFunction = nil }
+                return start.duration(to: .now) > .milliseconds(200)
             }
         )
         #expect(store.shownFunction == nil)
         #expect(lines.contains { $0.text.contains("Soft Blur") })
     }
 
-    private func cover(of store: WorkspaceStore, in window: UIWindow) async throws -> PrivacyCoverView {
-        try await Task.sleep(for: .milliseconds(100))
+    private func waitForDrawing(of window: UIWindow) async throws {
+        try await waitForClientCondition(label: "the first drawing") {
+            PrivacyFrostSampler.frost(of: window, cells: 1, picture: nil) != nil
+        }
+    }
+
+    private func cover(of store: WorkspaceStore, in window: UIWindow) throws -> PrivacyCoverView {
         _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [window])
         return try #require(window.subviews.last as? PrivacyCoverView)
     }
@@ -189,7 +198,7 @@ struct PrivacyCoverTests {
     private func tint(of page: some View, in window: UIWindow) async throws -> Float {
         window.rootViewController = UIHostingController(rootView: page)
         window.layoutIfNeeded()
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(30))
         let drawn = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }

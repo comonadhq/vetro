@@ -77,6 +77,7 @@ struct SessionEndHarness {
         )
         store.wakeEntitlementStatusProvider = { .granted }
         store.wakeHasLocalNetworkOverride = { true }
+        store.privacy.cover = .strong
         await store.loadPairedHosts()
         try await store.connect(to: host, preferredRoute: .localNetwork(host: "192.168.1.40", port: 54321))
         try await waitUntilFailoverCondition { store.connectionState.isConnected }

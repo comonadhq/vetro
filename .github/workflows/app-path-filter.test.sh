@@ -463,6 +463,11 @@ result=$(sed -n 's/^ *path: \${{ runner.temp }}\///p' <<<"$film")
 cleanup=$(sed -n '/name: Free the space of the VetroClient build/,/^$/p' "$root/.github/workflows/ci.yml")
 grep -F -q "if: \${{ always() && !cancelled() && steps.client-build.outcome != 'skipped' }}" <<<"$cleanup" || fail "the job must still free the client build folder after a failed test"
 grep -F -q "rm -rf \"\$RUNNER_TEMP/ios-dd\" \"\$RUNNER_TEMP/$result\"" <<<"$cleanup" || fail "the job must free the space of the result"
+# [control:ci-full-run]
+for name in VETRO_FULL_TESTS TEST_RUNNER_VETRO_FULL_TESTS; do
+  grep -F -q "      $name: \${{ github.event_name != 'pull_request' && '1' || '' }}" "$root/.github/workflows/ci.yml" ||
+    fail "the run at night and a manual run must set $name"
+done
 # Go setup must also run for package-only diffs because VetroTailnetTests compiles the Go test control.
 go_setup=$(sed -n '/name: Install Go/,/^$/p' "$root/.github/workflows/ci.yml")
 grep -F -q "needs.changes.outputs.packages == 'true'" <<<"$go_setup" || fail "Install Go must run when packages scope is true"

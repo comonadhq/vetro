@@ -48,11 +48,11 @@ struct ConnectionCheckEngineTests {
         let combinedResult = await combinedEngine.diagnoseRoute(
             .localNetwork(host: "slow-then-stall.local", port: 54321),
             hostPublicKey: hostKey,
-            timeoutSeconds: 0.30
+            timeoutSeconds: 0.2
         )
         #expect(probeReturned.withLock { $0 } == false)
         let recordedTimeout = try #require(observedProbeTimeout.withLock { $0 })
-        #expect(recordedTimeout < 0.27)
+        #expect(recordedTimeout < 0.17)
         #expect(combinedResult.status == .unreachable(.timedOut))
     }
 

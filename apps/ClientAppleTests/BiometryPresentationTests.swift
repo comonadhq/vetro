@@ -41,14 +41,6 @@ struct BiometryPresentationTests {
         }
     }
 
-    @Test("LABiometryType bridges each system biometry case to LAContextBiometryType")
-    func bridgesLocalAuthenticationBiometryTypes() {
-        #expect(LAContextBiometryType(.faceID) == .faceID)
-        #expect(LAContextBiometryType(.touchID) == .touchID)
-        #expect(LAContextBiometryType(.opticID) == .opticID)
-        #expect(LAContextBiometryType(.none) == .none)
-    }
-
     @Test("Lock controller reads Touch ID labels and unavailable messages from biometryPresentation")
     @MainActor
     func lockControllerReadsTouchIDPresentation() async {

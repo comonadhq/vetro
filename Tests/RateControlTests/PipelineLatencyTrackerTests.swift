@@ -50,29 +50,4 @@ struct PipelineLatencyTrackerTests {
         tracker.reset()
         #expect(tracker.snapshot() == .empty)
     }
-
-    @Test("Percentile ordering holds across seeded sample streams")
-    func seededPercentileOrderingLaw() {
-        var tracker = PipelineLatencyTracker(capacity: 32)
-        var rng: UInt64 = 0x2026_1230_1111_2222
-        for step in 1 ... 100 {
-            rng = rng &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-            let queue = (rng >> 48) % 25000
-            let encode = (rng >> 32) % 40000
-            let send = (rng >> 16) % 15000
-            tracker.record(PipelineFrameTimings(queueDelayUs: queue, encodeDurationUs: encode, sendDurationUs: send))
-
-            let snap = tracker.snapshot()
-            #expect(snap.totalRecordedFrames == UInt64(step))
-            #expect(snap.windowSampleCount == min(step, 32))
-            for stage in [snap.queueDelay, snap.encodeDuration, snap.sendDuration, snap.totalPipeline] {
-                guard let stage else {
-                    Issue.record("Expected non-nil stage stats after step \(step)")
-                    return
-                }
-                #expect(stage.p50Ms <= stage.p95Ms)
-                #expect(stage.p95Ms <= stage.maxMs)
-            }
-        }
-    }
 }

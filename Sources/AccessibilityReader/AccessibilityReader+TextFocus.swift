@@ -130,7 +130,7 @@ public extension AccessibilityReader {
 
     func watchFocus(of processID: Int32, onChange: @escaping @Sendable () -> Void) async -> FocusWatch? {
         for wait in Self.watchWaits {
-            guard await (try? Task.sleep(for: wait)) != nil else {
+            guard await (try? pause(wait)) != nil else {
                 return nil
             }
             do {

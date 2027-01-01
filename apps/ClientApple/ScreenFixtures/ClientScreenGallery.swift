@@ -13,6 +13,7 @@
 
         init(screen: ClientScreen) {
             _screen = State(initialValue: screen)
+            ScreenNotice.start()
         }
 
         private var capturesOpenedURLs: Bool {
@@ -43,6 +44,7 @@
                         screen = requested
                     }
                 }
+                .modifier(ScreenNotice { screen = $0 })
         }
 
         @ViewBuilder private var galleryContent: some View {

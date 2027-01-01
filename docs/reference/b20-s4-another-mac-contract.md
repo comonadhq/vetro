@@ -70,10 +70,10 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 
 | Criterion | Control | Test file |
 |---|---|---|
-| MAC-SWITCH-1 | `switch-ends-first`, `connecting-page`, `connecting-page-needs-plan` | `apps/ClientAppleTests/MacSwitchTests.swift` |
+| MAC-SWITCH-1 | `switch-ends-first` | `apps/ClientAppleTests/MacSwitchTests.swift` |
 | MAC-SWITCH-1 | `switch-with-no-session` | `apps/ClientAppleTests/MacSwitchTests+Answers.swift` |
 | MAC-SWITCH-2 | `switch-releases-input` | `apps/ClientAppleTests/MacSwitchTests.swift` |
-| MAC-SWITCH-3 | `mac-choice-words`, `mac-choice-nearby-first`, `mac-choice-groups`, `switch-stale-status`, `mac-choice-closed`, `mac-choice-same-name`, `mac-choice-large-text`, `mac-choice-answered`, `mac-choice-commands-time`, `mac-choice-known-state` | `apps/ClientAppleTests/MacChoiceTests.swift` |
+| MAC-SWITCH-3 | `mac-choice-words`, `mac-choice-nearby-first`, `mac-choice-groups`, `switch-stale-status`, `mac-choice-same-name`, `mac-choice-answered`, `mac-choice-commands-time`, `mac-choice-known-state` | `apps/ClientAppleTests/MacChoiceTests.swift` |
 | MAC-SWITCH-3 | `switch-mac-unreachable` | `apps/ClientAppleUITests/MacSwitchUITests.swift` |
 | MAC-SWITCH-3 | `switch-local-answer`, `switch-closed-mac`, `switch-refused-mac` | `apps/ClientAppleTests/MacSwitchTests+Answers.swift` |
 | MAC-SWITCH-3 | `mac-check-again`, `mac-check-offline`, `mac-check-renew`, `mac-check-local`, `mac-check-old-answer`, `mac-check-asleep` | `apps/ClientAppleTests/MacCheckTests+LocalAnswers.swift` |

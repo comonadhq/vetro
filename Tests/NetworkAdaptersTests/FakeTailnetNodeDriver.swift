@@ -55,7 +55,6 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
     private var holdArrivals: [HeldCall: CheckedContinuation<Void, Never>] = [:]
     private var holdReleases: [HeldCall: CheckedContinuation<Void, Never>] = [:]
     private var scriptedStatus: TailnetNodeStatus
-    private var pingResults: [TailnetStableNodeID: TailnetPingResult] = [:]
     private var packetPathPorts: [TailnetStableNodeID: UInt16] = [:]
     private var peerLookups: [String: Result<TailscalePeerIdentity, NetworkAdapterError>] = [:]
     private var logoutFailure: TailnetDriverError?
@@ -63,12 +62,12 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
     private var waitingStatusRead: CheckedContinuation<Result<TailnetNodeStatus, TailnetDriverError>, Never>?
     private var statusReadArrival: CheckedContinuation<Void, Never>?
     private var flowCloseWaiters: [UInt16: [CheckedContinuation<Void, Never>]] = [:]
-    private let relaySources: Mutex<[UInt16: TailnetEndpoint]>
+    private let relaySources: Mutex<RelaySources>
     private let classified = Mutex<Set<UInt16>>([])
 
     init(
         status: TailnetNodeStatus = FakeTailnetNodeDriver.stoppedStatus,
-        relaySources: [UInt16: TailnetEndpoint] = [:]
+        relaySources: RelaySources = .none
     ) {
         scriptedStatus = status
         self.relaySources = Mutex(relaySources)
@@ -78,7 +77,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
         classified.withLock { $0 }
     }
 
-    nonisolated func reassignRelaySources(_ sources: [UInt16: TailnetEndpoint]) {
+    nonisolated func reassignRelaySources(_ sources: RelaySources) {
         relaySources.withLock { $0 = sources }
     }
 
@@ -104,10 +103,6 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
 
     func scriptStatus(_ status: TailnetNodeStatus) {
         scriptedStatus = status
-    }
-
-    func scriptPing(_ result: TailnetPingResult, for node: TailnetStableNodeID) {
-        pingResults[node] = result
     }
 
     func scriptPacketPath(loopbackPort: UInt16, for node: TailnetStableNodeID) {
@@ -215,10 +210,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
 
     func ping(_ node: TailnetStableNodeID) async throws(TailnetDriverError) -> TailnetPingResult {
         calls.append(.ping(node))
-        guard let result = pingResults[node] else {
-            throw .peerNotFound(node)
-        }
-        return result
+        throw .peerNotFound(node)
     }
 
     func logout() async throws(TailnetDriverError) {
@@ -297,7 +289,20 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
     }
 }
 
-func everyLoopbackPort(from address: String) -> [UInt16: TailnetEndpoint] {
-    let source = TailnetEndpoint(address: address, port: 41641)
-    return Dictionary(uniqueKeysWithValues: (1 ... UInt16.max).map { ($0, source) })
+enum RelaySources: Sendable {
+    case none
+    case port(UInt16, TailnetEndpoint)
+    case everyPort(TailnetEndpoint)
+
+    subscript(port: UInt16) -> TailnetEndpoint? {
+        switch self {
+        case .none: nil
+        case let .port(known, source): known == port ? source : nil
+        case let .everyPort(source): source
+        }
+    }
+}
+
+func everyLoopbackPort(from address: String) -> RelaySources {
+    .everyPort(TailnetEndpoint(address: address, port: 41641))
 }

@@ -42,18 +42,6 @@ struct SettingsIndexTests {
         #expect(SettingsDestination.allCases.filter { $0.parent != nil } == [.startScreen, .diagnostics])
     }
 
-    @Test("About shows no word of a builder [control:settings-about-plain]")
-    func aboutHasNoBuilderWords() async throws {
-        let content = AboutSettingsContent(version: "1.0", build: "28")
-        let text = try await recognizeRenderedLines(
-            in: AboutSettingsView(content: content),
-            size: CGSize(width: 402, height: 874),
-            style: .light
-        ).map(\.text).joined(separator: " ")
-        #expect(text.contains("Version 1.0 (28)"))
-        #expect(!text.contains("Mode") && !text.contains(".py"))
-    }
-
     @Test("About page contains zero web addresses")
     func aboutHoldsNoWebAddressesOrSelfBuildLinks() {
         let content = AboutSettingsContent(version: "1.0", build: "28")

@@ -97,6 +97,6 @@ ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-p
 | PAGE-5 | `client-restore-results`, `plan-page-old-result` | `apps/ClientAppleTests/ClientTierAndGroupsTests+Payment.swift` |
 | PAGE-6 | `payment-price-size` | `apps/ClientAppleTests/PaymentPageLayoutTests.swift` |
 | PAGE-7 | `plan-opens-mac`, `plan-keeps-way`, `plan-renewed-mac`, `plan-wish-ends`, `plan-mac-after-page` | `apps/ClientAppleTests/MacAfterPlanTests.swift` |
-| PAGE-8 | `plan-page-intro`, `plan-page-paired`, `plan-page-silent`, `plan-page-pending` | `apps/ClientAppleTests/MacAfterPlanTests.swift` |
+| PAGE-8 | `plan-page-intro`, `plan-page-silent`, `plan-page-pending` | `apps/ClientAppleTests/MacAfterPlanTests.swift` |
 
 Two more tests in `PaymentPageLayoutTests.swift` hold the page of an iPhone on its side and the order at the largest text size.

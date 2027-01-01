@@ -7,25 +7,26 @@ final class MacSwitchUITests: XCTestCase {
     }
 
     // [control:switch-mac-unreachable]
-    func testAnUnreachableMacShowsItsReasonAndDoesNothing() {
-        let app = XCUIApplication()
-        app.launchArguments = ["--vetro-ui-test-screen", "workspace-mac-choices"]
-        app.launch()
-        let ready = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "MacBook Pro")).firstMatch
-        XCTAssertTrue(ready.waitForExistence(timeout: 20))
+    func testAReadyMacOpensAndAnUnreachableMacSaysWhy() throws {
+        try requirePhone()
+        let app = XCUIApplication.showing("workspace-mac-choices")
+        let ready = app.button(startingWith: "MacBook Pro")
+        XCTAssertTrue(ready.appears())
         XCTAssertTrue(ready.label.contains("Ready"))
 
         let isServer = NSPredicate(format: "label BEGINSWITH %@", "Server")
         let server = app.descendants(matching: .any).matching(isServer).firstMatch
-        XCTAssertTrue(server.exists)
         XCTAssertTrue(server.label.contains("Server doesn’t answer on this network."))
         XCTAssertEqual(app.buttons.matching(isServer).count, 0)
         server.tap()
         XCTAssertTrue(ready.exists)
 
-        let present = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label BEGINSWITH %@", "Studio Mac, ")).firstMatch
-        XCTAssertTrue(present.isSelected)
-        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Studio Mac, ")).count, 0)
+        let isPresent = NSPredicate(format: "label BEGINSWITH %@", "Studio Mac, ")
+        XCTAssertTrue(app.descendants(matching: .any).matching(isPresent).firstMatch.isSelected)
+        XCTAssertEqual(app.buttons.matching(isPresent).count, 0)
+
+        ready.tap()
+        XCTAssertTrue(app.scrollViews["workspace.macPanel"].disappears())
+        XCTAssertTrue(app.text(containing: "MacBook Pro").appears(), "the other Mac did not open")
     }
 }

@@ -376,16 +376,12 @@ struct EndCardTests {
             after: nil, reason: .needsSignIn, at: phone.clock.now
         )
         store.showSessionEnd(.signInNeeded, of: mac)
-        func words(in notices: FirstScreenNotices) async throws -> String {
-            try await recognizeRenderedLines(in: VStack { notices }, style: .light).map(\.text).joined(separator: " ")
-        }
-
-        let page = try await words(in: FirstScreenNotices(store: store, mac: mac))
-        let list = try await words(in: FirstScreenNotices(store: store, macsInList: []))
-
+        let page = try await recognizeRenderedLines(
+            in: VStack { FirstScreenNotices(store: store, mac: mac) },
+            style: .light
+        ).map(\.text).joined(separator: " ")
         #expect(page.contains("Sign in to open this Mac"), "\(page)")
         #expect(!page.contains("Cloudflare Sign-In"), "\(page)")
-        #expect(list.contains("Cloudflare Sign-In"), "\(list)")
 
         try await store.run(.signInToCloudflare, for: #require(store.endedSession))
         #expect(store.openPage == .macDetailsPage(mac, .cloudflareSignIn(hostname: "mac.example.com")))

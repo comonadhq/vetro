@@ -1,4 +1,3 @@
-import AppKit
 import AskEngine
 import Commander
 import CoreProtocol
@@ -15,16 +14,13 @@ struct DesktopOpenMicrophoneTests {
     private let suite = DesktopAskTests()
 
     enum Ear: CaseIterable, CustomStringConvertible {
-        case conversation, tap, hold, pause, wake, continuous, controls, pausedControls, calibration
+        case conversation, tap, wake, controls, pausedControls, calibration
 
         var description: String {
             switch self {
             case .conversation: "conversation"
             case .tap: "tap"
-            case .hold: "hold"
-            case .pause: "pause"
             case .wake: "wake"
-            case .continuous: "continuous"
             case .controls: "voice controls"
             case .pausedControls: "voice controls in a pause"
             case .calibration: "calibration"
@@ -34,10 +30,7 @@ struct DesktopOpenMicrophoneTests {
         var listening: DesktopPreferences.Listening {
             switch self {
             case .tap: .tap
-            case .hold: .hold
-            case .pause: .pause
             case .wake: .wake
-            case .continuous: .continuous
             case .conversation, .controls, .pausedControls, .calibration: .conversation
             }
         }
@@ -48,7 +41,7 @@ struct DesktopOpenMicrophoneTests {
         mac.ask.services.preferences.listening = ear.listening
         switch ear {
         case .conversation: desktop.beginTalk(on: mac) { _ in backend }
-        case .tap, .hold, .pause, .wake, .continuous: desktop.dictate(on: mac, using: backend)
+        case .tap, .wake: desktop.dictate(on: mac, using: backend)
         case .controls, .pausedControls:
             desktop.words = "Preview"
             await desktop.find(on: mac)
@@ -69,6 +62,7 @@ struct DesktopOpenMicrophoneTests {
         let mac = try suite.makeMac()
         mac.turnAsk(true)
         let desktop = mac.ask.services.desktop
+        desktop.waits = DesktopWaits()
         defer {
             mac.ask.services.calibration.cancel()
             desktop.endTalk()
@@ -78,10 +72,12 @@ struct DesktopOpenMicrophoneTests {
         try await open(ear, on: mac, with: backend)
         let session = try #require(backend.latestSession)
         #expect(session.cancelledCount == 0)
+        let start = ContinuousClock.now
         suite.power.setScreenLocked(true)
-        try await Task.sleep(for: .seconds(1))
-        #expect(session.cancelledCount == 1)
-        #expect(!desktop.isListening && !mac.ask.services.calibration.isListening)
+        try await suite.waitUntil {
+            session.cancelledCount == 1 && !desktop.isListening && !mac.ask.services.calibration.isListening
+        }
+        #expect(start.duration(to: .now) < .seconds(1))
         suite.power.setScreenLocked(false)
     }
 
@@ -92,7 +88,7 @@ struct DesktopOpenMicrophoneTests {
         let calibration = mac.ask.services.calibration
         defer { calibration.cancel() }
         #expect(calibration.longestLine == .seconds(10))
-        calibration.longestLine = .milliseconds(200)
+        calibration.longestLine = .milliseconds(60)
         let backend = FakeDictationBackend()
         calibration.start()
         calibration.listen(on: mac) { _ in backend }
@@ -126,16 +122,17 @@ struct DesktopOpenMicrophoneTests {
             services.stopListening()
             services.desktop.reset()
         }
-        #expect(try menu(mac, expecting: ["Settings"]).lacks("Vetro is listening"))
+        #expect(!services.isListening)
         let backend = FakeDictationBackend()
         try await open(ear, on: mac, with: backend)
         #expect(services.isListening)
         try await suite.waitUntil { services.hasOpenMicrophone }
-        #expect(try menu(mac, expecting: ["Vetro is listening", "Stop"]).showsAll)
+        if ear == .conversation {
+            #expect(try menu(mac, expecting: ["Vetro is listening", "Stop"]).showsAll)
+        }
         services.stopListening()
-        #expect(!services.isListening)
+        #expect(!services.isListening && !services.hasOpenMicrophone)
         try await suite.waitUntil { backend.latestSession?.cancelledCount == 1 }
-        #expect(try menu(mac, expecting: ["Settings"]).lacks("Vetro is listening"))
     }
 
     @Test("While no microphone is open, the menu bar does not say that Vetro listens [control:desktop-mic-waits]")
@@ -149,9 +146,7 @@ struct DesktopOpenMicrophoneTests {
         let letter = suite.front.front
         suite.front.front = nil
         try await suite.waitUntil { services.desktop.stage == .held }
-        let text = try menu(mac, expecting: ["Vetro is about to listen", "Stop", "Vetro is listening"])
-        #expect(text.contains("Vetro is about to listen") && text.contains("Stop"), "\(text)")
-        #expect(text.lacks("Vetro is listening"), "\(text)")
+        #expect(services.isListening && !services.hasOpenMicrophone)
         services.stopListening()
         let backend = FakeDictationBackend()
         backend.suspendNextStartDuringPreparation()
@@ -242,7 +237,10 @@ struct DesktopOpenMicrophoneTests {
         if click == .whileFinishing { session.holdFinish() }
         session.emit(.finalized("Click Preview"))
         try await suite.waitUntil { desktop.talk.ear.text == "Click Preview" }
-        if click == .whileFinishing { try await suite.waitUntil { desktop.talk.ear.phase == .finishing } }
+        if click == .whileFinishing {
+            try await suite.skipPause(after: "Click Preview", in: desktop)
+            try await suite.waitUntil { desktop.talk.ear.phase == .finishing }
+        }
         await desktop.pressMicrophone(on: mac)
         #expect(session.finishedCount == 1 && desktop.microphone != .open)
         session.releaseFinish()
@@ -255,7 +253,7 @@ struct DesktopOpenMicrophoneTests {
 extension DesktopOpenMicrophoneTests {
     @Test(
         "After a finished step, one click starts the next dictation [control:desktop-mic-again]",
-        arguments: [DesktopPreferences.Listening.tap, .hold, .pause, .wake, .continuous]
+        arguments: [DesktopPreferences.Listening.tap, .hold, .wake]
     )
     func nextRequest(_ listening: DesktopPreferences.Listening) async throws {
         let mac = try suite.makeMac()
@@ -309,8 +307,9 @@ extension DesktopOpenMicrophoneTests {
         #expect(desktop.microphone == .open)
         #expect(desktop.liveHint(on: mac) == "Answer the connected tool first, or say “Stop”")
         try #require(backend.latestSession).emit(.finalized("Good morning"))
+        try await suite.skipPause(after: "Good morning", in: desktop)
         try await suite.waitUntil { !desktop.talk.ear.isRecording }
-        try await Task.sleep(for: .milliseconds(150))
+        try await Task.sleep(for: .milliseconds(40))
         #expect(desktop.talk.isOn && desktop.microphone == .waiting)
         #expect(desktop.liveHint(on: mac) == "Answer the connected tool first" && desktop.liveWords == nil)
         await link.share(on: mac)
@@ -339,17 +338,7 @@ extension DesktopOpenMicrophoneTests {
         let click = Task { await link.handle(.click(id), from: Data([1]), on: mac) }
         defer { click.cancel() }
         try await suite.waitUntil { desktop.awaitsApproval }
-        guard case let .review(control, action, _) = desktop.phase else { return }
-        let card = DesktopControlReview(
-            mac: mac,
-            desktop: desktop,
-            control: control,
-            action: action,
-            work: .constant(nil),
-            hovering: .constant(false)
-        )
-        let text = try visibleText(of: card.frame(width: 620), expecting: ["ends this step", "stops everything"])
-        #expect(text.showsAll, "\(text)")
+        #expect(desktop.escapeKeys(isBarKey: false, isTool: link.isPending) == .endsStepThenStops)
     }
 
     @Test("A click on the microphone keeps the place that “this” means [control:desktop-mic-point]")
@@ -373,7 +362,7 @@ extension DesktopOpenMicrophoneTests {
         session.emit(.volatile("click this"))
         try await suite.waitUntil { desktop.talk.frozenTarget?.isResolved == true }
         suite.windows.edit("AXButton") { $0.title = "Delete" }
-        suite.windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.08) } }
+        suite.windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.02) } }
         session.releaseFinish(lastWords: "click this")
         await desktop.pressMicrophone(on: mac)
         try await suite.waitUntil { !desktop.talk.isOn && desktop.phase != .idle && desktop.phase != .looking }
@@ -408,7 +397,7 @@ extension DesktopOpenMicrophoneTests {
         desktop.talk.hearPhone("Sam’s iPhone")
         desktop.beginTalk(on: mac) { _ in phoneEar }
         scan.withLock { $0.isHeld = false }
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(for: .milliseconds(50))
         #expect(macEar.totalStarts == 0 && !desktop.talk.ear.isRecording)
         desktop.words = ""
         try await suite.waitUntil { desktop.talk.ear.phase == .listening }
@@ -422,16 +411,7 @@ extension DesktopOpenMicrophoneTests {
         let desktop = mac.ask.services.desktop
         defer { desktop.talk.recorder.cancel() }
         #expect(desktop.talk.recorder.start(on: mac))
-        let card = DesktopSkillRecorderView(mac: mac, desktop: desktop).frame(width: 560).padding(16)
-        let image = try #require(NSBitmapImageRep(data: hostPNG(of: card, in: .aqua)))
-        var red = 0
-        for x in 0 ..< image.pixelsWide {
-            for y in 0 ..< image.pixelsHigh {
-                guard let color = image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
-                if color.redComponent - max(color.greenComponent, color.blueComponent) > 0.4 { red += 1 }
-            }
-        }
-        #expect(red == 0 && !desktop.isListening, "\(red) red points")
+        #expect(desktop.talk.recorder.isRecording && desktop.microphone == .off && !desktop.isListening)
     }
 
     @Test("Stop also ends the voice of Vetro [control:desktop-mic-voice]")

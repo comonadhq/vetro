@@ -103,7 +103,7 @@ struct PointerArrowTests {
                 let deadline = ContinuousClock.now + .seconds(3)
                 while hasArrow(window) != expected, ContinuousClock.now < deadline {
                     window.layoutIfNeeded()
-                    try? await Task.sleep(for: .milliseconds(10))
+                    try? await Task.sleep(for: .milliseconds(2))
                 }
                 return hasArrow(window) == expected
             }

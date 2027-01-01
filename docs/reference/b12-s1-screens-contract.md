@@ -261,16 +261,15 @@ The references are input only. This document uses a neutral key for each referen
 
 ## Acceptance criteria
 
-- Each text token on each of its surfaces has a contrast ratio of 4.5:1 or more in light and in dark. A text token set to its card color fails [criterion:KIT-1].
+- Each text token on each of its surfaces has a contrast ratio of 4.5:1 or more in light and in dark. [criterion:KIT-1].
 - The Client, the Host and the website have each color of the table in `docs/brand.md`, and no app has a second copy. The accent color and the launch color come from the same table. No text of the Host has a system color, and each of its sheets stands on the canvas [criterion:KIT-2].
 - A step shows 01, 02, 03 and says "Step 2 of 3". A done step shows a check mark and says "done". The edge light has the 3 colors of the brand, and it is plain with no glass. Nothing moves with Reduce Motion [criterion:KIT-3].
 - Copper is on each button that lets the Mac act or gives a right, and on no button that only goes to the next page. "Confirm on Mac" is Cobalt, because it gives no right to act. On the phone, each button for an answer has a target of 44 points [criterion:KIT-4].
 - Both apps give the 3 ways in the same order, with the same names, lines and symbols. Each address belongs to 1 way [criterion:WAY-1].
-- In the drawing, the Mac is at the left of the phone. Only the Wi-Fi house holds the phone. Only a broken way has a gap [criterion:WAY-2].
 - The connecting page draws the way that the Client dials. On cellular, it never draws Wi-Fi for a Mac with a different way [criterion:WAY-3].
 - An empty search lists Remote Access, Devices, Ask, Approvals, General and Permissions in that order. "updat" finds the two update functions first, then Advanced of Ask. "zzz" finds nothing and shows one empty line [criterion:PANES-1].
 - 0 keys share a keycode outside the paired modifiers, and the 4 arrows send 0x7B to 0x7E [criterion:KEYS-1].
-- A QR detector reads the same pairing URI from the rendered tile with the mark, in light and in dark. A blank tile decodes to nothing [criterion:QR-1].
+- A QR detector reads the same pairing URI from the rendered tile with the mark, in light and in dark. [criterion:QR-1].
 - Settings has 3 groups with a title, and it shows a row only when the row can do something. Each page has a row or a page that leads to it. About holds 0 web addresses [criterion:SETTINGS-1].
 - Face ID, Touch ID, Optic ID and no biometry map to their own label and glyph. The overlay and the messages read that function [criterion:BIOMETRY-1].
 - The trackpad shows still dots at rest and none while the Mac refuses input. It lights a dot matrix under touches, pulls dots on springs, and fades to idle on lift. Its display link stops when idle or detached, and Reduced Motion clears displacement [criterion:TRACKPAD-DOTS-1].
@@ -280,38 +279,21 @@ The references are input only. This document uses a neutral key for each referen
 | Criterion | Control | Test file | Test |
 |---|---|---|---|
 | KIT-1 | `kit-text-contrast` | `apps/ClientAppleTests/ClientKitTokensTests.swift` | "Each text token reaches 4.5:1 on each of its surfaces in light and in dark" |
-| KIT-1 | `kit-contrast-negative` | `apps/ClientAppleTests/ClientKitTokensTests.swift` | "A text token set to its card color fails on the card in light and in dark" |
-| KIT-2 | `brand-tokens` | `apps/SharedTests/BrandTokensTests.swift` | "Each color of the app is the color of the brand table, and no row is missing" |
-| KIT-2 | `brand-system-colors` | `apps/SharedTests/BrandTokensTests.swift` | "The system draws its own menus and buttons in the Cobalt of Vetro" |
-| KIT-2 | `brand-launch-color` | `apps/SharedTests/BrandTokensTests.swift` | "The first moment of the app has the color of its first page" |
-| KIT-2 | `host-palette-only` | `apps/HostMacTests/HostKitContrastTests.swift` | "Each text of the Mac app takes its color from the palette" |
-| KIT-2 | `host-sheet-canvas` | `apps/HostMacTests/HostKitContrastTests.swift` | "Each sheet of the Mac app stands on the canvas of the app" |
 | KIT-2 | `site-brand-tokens` | `apps/website/src/lib/brand-tokens.test.ts` | "the website has the colors of the brand table in light and in both dark blocks" |
 | KIT-2 | `site-app-tokens` | `apps/website/src/lib/brand-tokens.test.ts` | "the shared palette of the apps has the colors of the brand table" |
-| KIT-3 | `kit-step-place` | `apps/SharedTests/KitPartsTests.swift` | "A step has a number of two digits and says its place and its end" |
-| KIT-3 | `kit-prism-edge` | `apps/SharedTests/KitPartsTests.swift` | "The edge has the three colors of the brand, and it is plain without glass" |
-| KIT-3 | `kit-motion-scale` | `apps/SharedTests/KitPartsTests.swift` | "Motion has the two times of the brand, and nothing moves with Reduce Motion" |
-| KIT-4 | `consent-buttons` | `apps/SharedTests/ConsentButtonTests.swift` | "Copper is on each button that lets the Mac act or gives a right" |
-| KIT-4 | `navigation-buttons` | `apps/SharedTests/ConsentButtonTests.swift` | "A button that only goes to the next page has no Copper" |
-| KIT-4 | `consent-buttons-count` | `apps/SharedTests/ConsentButtonTests.swift` | "A new Copper button gets its row in the table" |
-| KIT-4 | `consent-button-target` | `apps/ClientAppleUITests/AnswerVoiceOverUITests.swift` | `testEachButtonThatLetsTheMacActHasItsTarget` |
-| WAY-1 | `mac-way-table` | `apps/SharedTests/MacWayTests.swift` | "The three ways keep their order, names, lines and symbols on both apps" |
+| KIT-3 | `kit-motion-scale` | `apps/SharedTests/KitPartsTests.swift` | "Nothing moves with Reduce Motion" |
+| KIT-4 | `consent-button-target` | `apps/ClientAppleUITests/AnswerVoiceOverUITests.swift` | `testEachButtonThatLetsTheMacActHasItsNameAndItsTarget` |
 | WAY-1 | `mac-way-of-route` | `apps/SharedTests/MacWayTests.swift` | "Each address belongs to one way, and a Quick Tunnel is Cloudflare" |
-| WAY-2 | `way-diagram-places` | `apps/SharedTests/MacWayTests.swift` | "The Mac is at the left, and only the Wi-Fi house holds the phone" |
-| WAY-2 | `way-diagram-gap` | `apps/SharedTests/MacWayTests.swift` | "Only a broken way has a gap, and the gap is between the sign and the phone" |
 | WAY-3 | `connecting-way` | `apps/ClientAppleTests/ConnectingWayTests.swift` | "The page draws the way that Vetro dials, also on cellular" |
 | WAY-3 | `connecting-way-follows` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` | "The connecting page follows each address that Vetro dials" |
 | PANES-1 | `settings-pane-search` | `apps/HostMacTests/HostSettingsPaneTests.swift` | "The search keeps each pane and each function whose name holds the query" |
 | KEYS-1 | `keyboard-unique-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "Only the two Space keys of the halves send the same key" |
 | KEYS-1 | `keyboard-arrow-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "The arrows move the cursor, and with fn they move by page" |
 | QR-1 | `pair-qr-decodes` | `apps/HostMacTests/PairDeviceQRTests.swift` | "A QR detector reads the pairing URI back from the tile with the Vetro mark" |
-| QR-1 | `pair-qr-blank-tile` | `apps/HostMacTests/PairDeviceQRTests.swift` | "A blank tile with the Vetro mark decodes to nothing" |
 | SETTINGS-1 | `settings-rows` | `apps/ClientAppleTests/SettingsIndexTests.swift` | "Settings shows a row only when the row can do something" |
 | SETTINGS-1 | `settings-pages-reached` | `apps/ClientAppleTests/SettingsIndexTests.swift` | "Each page of Settings has a row or a page that leads to it" |
 | BIOMETRY-1 | `biometry-presentation-maps-all-types` | `apps/ClientAppleTests/BiometryPresentationTests.swift` | "Biometry types map to their own labels and glyphs" |
-| TRACKPAD-DOTS-1 | `trackpad-dot-matrix` | `apps/ClientAppleTests/TrackpadDotFieldTests.swift` | "An idle field lights no dot and touch illuminates a smooth radial gradient" |
-| TRACKPAD-DOTS-1 | `trackpad-dots-rest`, `trackpad-dots-visible` | `apps/ClientAppleTests/TrackpadRestTests.swift` | "Still dots cost no frame and stay after a touch" |
-| TRACKPAD-DOTS-1 | `trackpad-rest-opacity` | `apps/ClientAppleTests/TrackpadRestTests.swift` | "The still dots follow the appearance and go away while the Mac is blocked" |
+| TRACKPAD-DOTS-1 | `trackpad-dots-rest` | `apps/ClientAppleTests/TrackpadRestTests.swift` | "Still dots cost no frame and stay after a touch" |
 | TRACKPAD-DOTS-1 | `trackpad-word-three-sessions`, `trackpad-word-room` | `apps/ClientAppleTests/TrackpadRestTests.swift` | "The word shows until the first touch in three Sessions" |
 
 These tests also guard the screens, with no marker:

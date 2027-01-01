@@ -53,6 +53,13 @@ struct ProtocolFeatureNegotiationTests {
         }
     }
 
+    @Test("No two features share a bit, because a shared bit leaves a hole in the set of all features")
+    func noTwoFeaturesShareABit() {
+        let all = ProtocolFeatureSet.v1Baseline.union([.microphone, .directGamepad])
+        let used = (0 ... 50).filter { $0 != 21 && $0 != 25 }
+        #expect(all.rawValue == used.reduce(into: UInt64(0)) { $0 |= UInt64(1) << $1 })
+    }
+
     @Test(
         "Hello and Welcome round-trip known and unknown future feature bits [control:proto-feature-roundtrip]",
         arguments: [

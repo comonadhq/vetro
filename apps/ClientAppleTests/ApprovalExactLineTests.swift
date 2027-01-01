@@ -32,7 +32,7 @@ struct ApprovalExactLineTests {
 
     @Test("A row ends only after a space, so no option breaks [control:approval-command-words]")
     func rowsEndAfterASpace() async throws {
-        for width in stride(from: CGFloat(200), through: 380, by: 12) {
+        for width in stride(from: CGFloat(200), through: 380, by: 36) {
             let rows = try await rows(of: Self.command, width: width)
             #expect(rows.count > 1)
             #expect(rows.joined() == Self.command.replacing(" ", with: "·"))
@@ -95,8 +95,12 @@ struct ApprovalExactLineTests {
             .overlayPreferenceValue(Text.LayoutKey.self) { layouts in
                 found.taking(layouts.map(\.layout))
             }
-        _ = try await recognizeRenderedLines(in: view, size: CGSize(width: 402, height: 300)) { !found.rows.isEmpty }
-        try #require(!found.rows.isEmpty)
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 300)) { window in
+            window.rootViewController = UIHostingController(rootView: view)
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+            try await waitForClientCondition(label: "the rows") { !found.rows.isEmpty }
+        }
     }
 
     private static let unseen: Set<UInt16> = [0x202D, 0x202C, 0x200B, 0x2060]

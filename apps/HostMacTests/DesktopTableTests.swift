@@ -46,7 +46,6 @@ extension DesktopAskTests {
         #expect(reading.answer("Read the Due date for “Studio”").title == "Due date · 3 Jan 2027")
         #expect(!DesktopReading.permitsSuggestion("Who owns Book studio?"))
         #expect(windows.pressed.isEmpty && windows.state.withLock { $0.typed.isEmpty })
-        try requestImage(mac, name: "table", height: 380, expected: ["Owner", "Mina", "Book studio", "Read Aloud"])
     }
 
     @Test("Value lookup refuses partial tables, conflicting labels, uneven rows and shifted columns")

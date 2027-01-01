@@ -13,6 +13,13 @@ swiftlint lint --strict
 swiftformat --lint .
 ```
 
+Run the checks of the change before each merge, and all tests before each release:
+
+```sh
+scripts/check.sh quick
+scripts/check.sh full
+```
+
 Check plans, ADRs, and prose with `astack`:
 
 ```sh

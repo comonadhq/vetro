@@ -269,7 +269,7 @@ The report checks the first choice of control. A correct result includes a refus
 | Criterion | Control | Test file |
 |---|---|---|
 | ASK-1 | `client-ask-start`, `client-ask-refused`, `client-ask-one-session` | `apps/ClientAppleTests/ClientAskTests.swift` |
-| ASK-1 | `ask-plan-words`, `ask-plan-screen`, `ask-draft-voice`, `ask-draft-cancel`, `client-ask-continue`, `client-ask-discard` | `apps/ClientAppleTests/AskPlanTests.swift` |
+| ASK-1 | `ask-plan-words`, `ask-draft-voice`, `ask-draft-cancel`, `client-ask-continue`, `client-ask-discard` | `apps/ClientAppleTests/AskPlanTests.swift` |
 | ASK-2 | `client-ask-do-it`, `client-ask-old-picture`, `ask-frame-place` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-2 | `ask-picture-frame`, `ask-shown-window` | `Tests/InputEngineTests/PictureFrameTests.swift` |
 | ASK-3 | `ask-press-exact`, `ask-press-time`, `ask-press-right`, `ask-press-hidden`, `ask-press-question`, `ask-press-new-question`, `ask-press-limits`, `ask-press-new-text`, `ask-press-moving-bar`, `ask-read-controls`, `ask-unnamed-buttons`, `ask-read-limits`, `ask-read-slow-question`, `ask-point-owner` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
@@ -291,7 +291,7 @@ The report checks the first choice of control. A correct result includes a refus
 | ASK-6 | `ask-exact-name`, `ask-longest-name`, `ask-two-targets`, `ask-three-answers`, `ask-model-input`, `ask-model-state`, `ask-refusal` | `Tests/AskEngineTests/AskFinderTests.swift` |
 | ASK-6 | `ask-page-tab` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
 | ASK-6 | `ask-download-hosts`, `ask-download-cancel`, `ask-download-install`, `ask-local-pick`, `ask-download-digest` | `Packages/VetroLocalModel/Tests/VetroLocalModelTests/ModelTests.swift` |
-| ASK-6 | `host-ask-choose`, `host-ask-model`, `host-ask-show-only`, `host-ask-settings`, `host-ask-button-text`, `host-ask-no-model`, `host-ask-busy` | `apps/HostMacTests/HostAskTests.swift` |
+| ASK-6 | `host-ask-choose`, `host-ask-model`, `host-ask-show-only`, `host-ask-button-text`, `host-ask-no-model`, `host-ask-busy` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-6 | `client-ask-choose`, `ask-panel-choices`, `ask-panel-request` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-7 | `ask-stop-word` | `Tests/AskEngineTests/AskFinderTests.swift` |
 | ASK-7 | `host-ask-ends`, `host-ask-pointer-move`, `host-ask-late-stop`, `host-ask-last-right`, `host-ask-press-result`, `host-ask-no-names`, `host-ask-request-ends` | `apps/HostMacTests/HostAskTests.swift` |
@@ -301,7 +301,6 @@ The report checks the first choice of control. A correct result includes a refus
 | ASK-8 | `host-ask-readiness`, `host-ask-readiness-newest`, `host-ask-readiness-older` | `apps/HostMacTests/HostAskReadinessTests.swift` |
 | ASK-8 | `client-ask-off`, `client-ask-off-next-mac` | `apps/ClientAppleTests/AskReadinessTests.swift` |
 | ASK-8 | `client-ask-off-check`, `client-ask-off-plan`, `client-ask-wait`, `client-ask-older-mac` | `apps/ClientAppleTests/AskReadinessTests.swift` |
-| ASK-8 | `client-ask-off-row` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | ASK-9 | `host-ask-step` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-10 | `ask-wire`, `ask-limits`, `ask-direction` | `Tests/CoreProtocolTests/AskProtocolTests.swift` |
 | ASK-10 | `ask-readiness-bytes`, `ask-readiness-direction` | `Tests/CoreProtocolTests/AskReadinessProtocolTests.swift` |
@@ -311,7 +310,7 @@ The report checks the first choice of control. A correct result includes a refus
 | ASK-12 | `companion-shortcut-layout` | `Tests/InputEngineTests/DrawnKeyInputTests.swift` |
 | ASK-12 | `client-companion-open`, `client-companion-voice`, `client-companion-block` | `apps/ClientAppleTests/CompanionTests.swift` |
 | ASK-12 | `host-companion-install`, `host-companion` | `apps/HostMacTests/CompanionTests.swift` |
-| ASK-13 | `ask-words-choose`, `ask-words-never-press`, `ask-one-field`, `ask-examples` | `apps/HostMacTests/DesktopOneFieldTests.swift` |
+| ASK-13 | `ask-words-choose`, `ask-words-never-press`, `ask-examples` | `apps/HostMacTests/DesktopOneFieldTests.swift` |
 | ASK-14 | `ask-verbs`, `ask-verbs-guard`, `ask-verbs-plan`, `ask-verbs-menu`, `ask-read-each-time` | `apps/HostMacTests/DesktopOneFieldTests.swift` |
 
 ## Formal model

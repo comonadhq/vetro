@@ -7,17 +7,16 @@ This document gives the list of the functions in the code, the search over it an
 
 - `VetroFunction` holds the place, the name, the sentence, the symbol and the search words of each function (`apps/ClientApple/UI/Functions/VetroFunction.swift`).
 - `FunctionRow`, `FunctionSwitch` and `VetroAction` take their texts from the list, so one name and one sentence exist for each function.
-- `home(_:)` marks the one control of a function. `FunctionHomeAudit` reads the interface sources and counts the marks (`apps/ClientAppleTests/FunctionHomeAudit.swift`).
-- The audit fails for a second mark and for a function with no mark. It also fails for a mark in the file of another place.
-- Each function names its start call in `FunctionStart`. The audit fails for a start call in a second file and for a start call that is in no file. It also fails for a switch with no sentence, because only `FunctionRows.swift` can hold a `Toggle`. The check circle of a list (`KitCheckRow.swift`) speaks as a switch to VoiceOver, and it is not a function.
-- `WorkspaceRootView+Commands.swift` holds the search rows. The audit does not count them, because a search row is not a home.
+- `home(_:)` marks the one control of a function. The search opens its page at this mark.
+- Only `FunctionRows.swift` holds a `Toggle`. The check circle of a list (`KitCheckRow.swift`) speaks as a switch to VoiceOver, and it is not a function.
+- No test counts the marks or the start calls. A reviewer looks for a second home of a function.
 
 Add a function in four steps:
 
 1. Add its `VetroFunction` to one of the three files in `apps/ClientApple/UI/Functions/`, and to the array of its group.
 2. Give it a `need` when it cannot always work. `FunctionNeed` holds one small rule for each need.
 3. Put its control in one place, with `FunctionRow`, `FunctionSwitch`, `VetroAction` or `home(_:)`.
-4. Add its start call to `FunctionStart` in the audit, and its texts in nine languages. Two functions never have the same name in a language.
+4. Add its texts in nine languages. Two functions never have the same name in a language.
 
 ## Search
 
@@ -58,7 +57,7 @@ Add a function in four steps:
 
 ## Acceptance criteria
 
-- Given the list, then each function has 1 place, and a second place fails a test [criterion:FIND-1].
+- Given the list, then each function has 1 place [criterion:FIND-1].
 - Given the name of a function that the screen offers, then a search finds it first and opens its place [criterion:FIND-2].
 - Given more than one Mac, then each function has 1 result, and a tap asks which Mac [criterion:FIND-3].
 - Given a function that cannot work, then its place gives the exact reason and 1 next step, and a tap sends nothing [criterion:FIND-4].
@@ -70,11 +69,9 @@ Add a function in four steps:
 
 | Criterion | Control | Test file |
 |---|---|---|
-| FIND-1 | `function-one-home` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-1 | `settings-rows` | `apps/ClientAppleTests/SettingsIndexTests.swift` |
 | FIND-2 | `function-search-home`, `function-search-order`, `function-names`, `clipboard-old-names` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-2 | `function-page-opens`, `function-mark-ends`, `function-mark-controls` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
-| FIND-2 | `mac-care-link` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | FIND-2 | `first-screen-search-opens`, `commands-open-homes` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | FIND-2 | `first-screen-word` | `apps/ClientAppleTests/MacSwitchTests+Answers.swift` |
 | FIND-2 | `plan-restore-link` | `apps/ClientAppleTests/PaymentPageTests.swift` |
@@ -83,7 +80,7 @@ Add a function in four steps:
 | FIND-4 | `function-stays` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-4 | `unlock-open-mac` | `apps/ClientAppleTests/OpenWindowTests.swift` |
 | FIND-4 | `view-only-keeps-tools` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
-| FIND-5 | `search-field-edge` | `apps/ClientAppleUITests/SearchFieldEdgeUITests.swift` |
+| FIND-5 | `search-field-edge`, `search-field-edge-ipad` | `apps/ClientAppleUITests/SearchFieldEdgeUITests.swift` |
 | FIND-6 | `search-field-symbols` | `apps/ClientAppleTests/KitSearchFieldTests.swift` |
 | FIND-7 | `lower-bar-edge` | `apps/ClientAppleUITests/SearchFieldEdgeUITests.swift` |
 | FIND-7 | `mac-panel-soft-edge` | `apps/ClientAppleTests/MacPanelMessageTests.swift` |

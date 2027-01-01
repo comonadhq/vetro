@@ -170,7 +170,7 @@ struct HostSessionEndTests {
             initialScreenLocked: false,
             expectedPasswordToUnlock: nil,
             sleepObserver: sleep,
-            sleepNoticeLife: wakes ? .seconds(30) : .milliseconds(50)
+            sleepNoticeLife: wakes ? .seconds(30) : .milliseconds(20)
         )
         defer { Task { await harness.stop() } }
         _ = try await harness.awaitNextSurfaceOutcome()
@@ -304,7 +304,7 @@ struct HostSessionEndTests {
     func hangingEndDoesNotHoldTheMac() async {
         let hanging = HostBoundedPauseGate()
         let isAllowed = Mutex(false)
-        let relay = SystemSleepRelay(limit: .milliseconds(200)) { _ in await hanging.pauseOnce() }
+        let relay = SystemSleepRelay(limit: .milliseconds(50)) { _ in await hanging.pauseOnce() }
         relay.setPermission { _ in isAllowed.withLock { $0 = true } }
 
         let took = await ContinuousClock().measure {
@@ -313,7 +313,7 @@ struct HostSessionEndTests {
         hanging.release()
 
         #expect(isAllowed.withLock { $0 })
-        #expect(took >= .milliseconds(200))
+        #expect(took >= .milliseconds(50))
         #expect(took < .seconds(2))
         #expect(SystemSleepObserver.messageLimit == .seconds(2))
         #expect(HostPowerState(enableBonjour: true).sleepObserver is SystemSleepObserver)

@@ -12,7 +12,7 @@
             return ["Save As…", "Save"].compactMap { try? MenuCommandName(app: app, path: ["File", $0]) }
         }
 
-        static func state(isSheetPresented: Bool, hasWord: Bool) -> ClientMenuState {
+        static func state(hasWord: Bool) -> ClientMenuState {
             guard let bundleID = try? FrontmostAppBundleID(appID),
                   let app = try? MenuApp(bundleID: bundleID, name: "TextEdit")
             else {
@@ -27,7 +27,7 @@
             ].compactMap(\.self)
             let matches = try? MenuMatches(app: app, rows: rows, hasMore: true)
             return ClientMenuState(
-                isSheetPresented: isSheetPresented,
+                isSheetPresented: true,
                 word: hasWord ? "sa" : "",
                 outcome: hasWord ? matches.map(MenuSearchOutcome.found) : nil,
                 keptRows: Dictionary(uniqueKeysWithValues: rows.prefix(2).map { row in

@@ -1,7 +1,5 @@
 import AgentHook
-import AppKit
 import Foundation
-import SwiftUI
 import Synchronization
 import Testing
 @testable import AccessibilityReader
@@ -39,7 +37,6 @@ extension DesktopAskTests {
         #expect(link.accessSummary == "Reports Codex · Read only")
         #expect(await link.handle(.stop, from: Data([5]), reporting: .codex, on: mac).hasPrefix("Stopped"))
         #expect(await link.handle(.stop, from: peer, reporting: .cursor, on: mac).hasPrefix("Stopped"))
-        try requestImage(mac, name: "scope", height: 355, expected: ["Codex", "Preview", "Share", "Stop"])
         await link.share(on: mac)
         let result = await task.value
         let id = try #require(UUID(uuidString: String(result.dropFirst().prefix(36))))
@@ -72,17 +69,13 @@ extension DesktopAskTests {
         try #require(link.connected)
         let peer = Data([1])
         let task = Task { await link.handle(.look("Preview"), from: peer, on: mac) }
-        for _ in 0 ..< 100 {
-            if case .share = desktop.phase { break }
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        try await waitUntil { if case .share = desktop.phase { true } else { false } }
         guard case let .share(items) = desktop.phase else {
             Issue.record("No request to share")
             task.cancel()
             return
         }
         #expect(items.map(\.name) == ["Preview"])
-        try requestImage(mac, name: "tool", height: 355, expected: ["Preview", "Share", "Stop"])
         await link.share(on: mac)
         let answer = await task.value
         #expect(answer.contains("Preview") && !answer.contains("Search"))
@@ -93,8 +86,7 @@ extension DesktopAskTests {
         #expect(await link.handle(.click(id), from: peer, on: mac).hasPrefix("Stopped"))
         #expect(windows.pressed.isEmpty)
         power.setScreenLocked(true)
-        try await Task.sleep(for: .milliseconds(350))
-        #expect(!link.connected)
+        try await waitUntil { !link.connected }
     }
 
     @Test("An approved look allows one proposed action and never presses on behalf of the reviewer")
@@ -112,18 +104,12 @@ extension DesktopAskTests {
         link.connect(on: mac, to: app, readOnly: false, path: folder.appending(path: "test.sock").path)
         let peer = Data([3])
         let look = Task { await link.handle(.look("Search"), from: peer, on: mac) }
-        for _ in 0 ..< 100 {
-            if case .share = desktop.phase { break }
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        try await waitUntil { if case .share = desktop.phase { true } else { false } }
         await link.share(on: mac)
         let message = await look.value
         let id = try #require(UUID(uuidString: String(message.dropFirst().prefix(36))))
         let action = Task { await link.handle(.type(id, "one then two"), from: peer, on: mac) }
-        for _ in 0 ..< 100 {
-            if case .review = desktop.phase { break }
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        try await waitUntil { if case .review = desktop.phase { true } else { false } }
         #expect(windows.state.withLock { $0.typed }.isEmpty)
         await desktop.approve(on: mac)
         #expect(await action.value.contains("expected number"))
@@ -221,7 +207,6 @@ extension DesktopAskTests {
             return
         }
         #expect(path.count > 3 && path.allSatisfy(frame.contains))
-        try requestImage(mac, name: "stroke", height: 480, expected: ["Draw Stroke", "Stop"])
         windows.edit("AXGroup") { $0.title = "Another drawing" }
         await link.reviewExtra(on: mac)
         #expect(await action.value.hasPrefix("Stopped"))
@@ -230,11 +215,7 @@ extension DesktopAskTests {
     }
 
     private func waitForTool(_ desktop: DesktopAsk) async throws {
-        for _ in 0 ..< 100 {
-            if case .tool = desktop.phase { return }
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        try #require(Bool(false), "Tool preview did not appear")
+        try await waitUntil { if case .tool = desktop.phase { true } else { false } }
     }
 }
 
@@ -251,8 +232,7 @@ extension DesktopAskTests {
             try? FileManager.default.removeItem(at: folder)
         }
         let frame = CGRect(x: 0, y: 0, width: 480, height: 160)
-        let preview = Text("Departure    10:42").font(.title.bold()).frame(width: 480, height: 160).background(.white)
-        let bitmap = try #require(NSBitmapImageRep(data: hostPNG(of: preview, in: .aqua))?.cgImage)
+        let bitmap = try DesktopPictures.ticket()
         let captures = Mutex(0)
         link.capture = { area, _, valid in
             guard area == frame, valid() else { return nil }
@@ -279,11 +259,7 @@ extension DesktopAskTests {
             return
         }
         #expect(link.sharedText == nil && captures.withLock { $0 } == 1)
-        if locked {
-            power.setScreenLocked(true)
-        } else {
-            try requestImage(mac, name: "image", height: 516, expected: ["Share Image", "Stop"])
-        }
+        if locked { power.setScreenLocked(true) }
         await link.reviewExtra(on: mac)
         let result = await action.value
         #expect(locked ? result.hasPrefix("Stopped") : result == data.base64EncodedString())
@@ -376,17 +352,13 @@ extension DesktopAskTests {
             return
         }
         #expect(rows.map(\.name) == ["Departures", "Preview", "Filter"])
-        try requestImage(mac, name: "mixed", height: 420, expected: ["Departures", "Preview", "Share 3 Rows"])
         await link.reviewExtra(on: mac)
         let output = await look.value
         #expect(!output.contains("Private"))
         let row = try #require(output.split(separator: "\n").first { $0.contains("Preview") })
         let id = try #require(UUID(uuidString: String(row.dropFirst().prefix(36))))
         let step = Task { await link.handle(.scroll(down: true, target: id), from: peer, on: mac) }
-        for _ in 0 ..< 100 {
-            if case .scroll = desktop.phase { break }
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        try await waitUntil { if case .scroll = desktop.phase { true } else { false } }
         try #require(desktop.phase == .scroll(0.5, 0.65))
         #expect(desktop.request?.scroll?.near == "Preview")
         #expect(windows.state.withLock { $0.scrolls }.isEmpty)

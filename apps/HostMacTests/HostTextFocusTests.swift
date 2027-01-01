@@ -104,7 +104,10 @@ struct HostTextFocusTests {
 
     @Test("Secure input that ends late does not hide the next field [control:host-text-focus-late-end]")
     func lateEndOfSecureInput() async throws {
-        let mac = try await FocusMac.start(features: .v1Baseline.subtracting(.passwordTextFocus))
+        let mac = try await FocusMac.start(
+            features: .v1Baseline.subtracting(.passwordTextFocus),
+            waits: HostWaits().with { $0.textFocusRead = .milliseconds(40) }
+        )
         defer { Task { await mac.harness.stop() } }
         mac.harness.powerPort.setSecureEventInputEnabled(true)
         let reads = mac.focus.state.withLock(\.readCount)
@@ -210,7 +213,12 @@ struct HostTextFocusTests {
     @Test("A new window is read again, also after an app that stayed silent [control:host-text-focus-new-window]")
     func newWindowIsReadAfterASilentApp() async throws {
         let frame = CGRect(x: 40, y: 40, width: 800, height: 600)
-        let mac = try await FocusMac.start(window: frame, of: 71, showsWindow: false)
+        let mac = try await FocusMac.start(
+            window: frame,
+            of: 71,
+            showsWindow: false,
+            waits: .short.with { $0.silentAppReads = Array(repeating: .milliseconds(5), count: 3) }
+        )
         defer { Task { await mac.harness.stop() } }
         let reads = { mac.focus.state.withLock(\.readCount) }
         let first = reads()
@@ -222,6 +230,7 @@ struct HostTextFocusTests {
         )
         try await waitUntilMain(timeout: .seconds(8)) { reads() >= first + 4 }
         mac.focus.state.withLock { $0.failure = nil }
+        mac.harness.controller.waits = .short
 
         try await mac.showFirstWindow()
         try await waitUntilMain { reads() > first + 4 }
@@ -248,6 +257,7 @@ struct HostTextFocusTests {
         defer { Task { await mac.harness.stop() } }
         mac.focus.focus(1, frame: Self.field)
         #expect(try await mac.nextReport() != nil)
+        try await waitUntilMain { mac.harness.controller.productivity.textFocus.readTask == nil }
         let reads = mac.focus.state.withLock(\.readCount)
 
         mac.observer.frontmostProcessID = ProcessInfo.processInfo.processIdentifier
@@ -295,7 +305,8 @@ private struct FocusMac {
         features: ProtocolFeatureSet = .v1Baseline,
         window: CGRect? = nil,
         of owner: Int32 = 71,
-        showsWindow: Bool = true
+        showsWindow: Bool = true,
+        waits: HostWaits = .short
     ) async throws -> Self {
         let focus = FakeFocus()
         let observer = FakeFrontmostAppObserver(initialBundleID: "com.example.editor")
@@ -305,11 +316,13 @@ private struct FocusMac {
             expectedPasswordToUnlock: nil,
             windows: window.map { try [entry(at: $0, of: owner)] } ?? [],
             sendHello: false,
-            productivityServices: HostProductivityServices(frontmostAppObserver: observer, textFocusPort: focus)
+            productivityServices: HostProductivityServices(frontmostAppObserver: observer, textFocusPort: focus),
+            waits: waits
         )
         let hello = HelloPayload(deviceName: "Owner iPhone", supportsHEVC: true, features: features)
         try await send(.hello(hello), on: harness)
         let revision = try await harness.awaitNextSurfaceOutcome().surfaceRevision
+        try await waitUntilMain { harness.controller.activeSessionWelcomeSent }
         try await send(.clientActivity(.foreground), on: harness)
         try await send(.ping(timestampMs: 1), on: harness)
         try await harness.awaitPong(timestampMs: 1)

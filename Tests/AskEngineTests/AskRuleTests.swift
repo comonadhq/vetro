@@ -11,19 +11,26 @@ struct AskRuleTests {
         let file = try #require(Bundle.module.url(forResource: name, withExtension: "txt"))
         let samples = try AskSamples.load(String(contentsOf: file, encoding: .utf8))
         try #require(!samples.isEmpty)
-        var table: [AskVerdict: Int] = [:]
-        for sample in samples {
-            let finding = await AskFinder(model: nil).find(sample.request, in: sample.reading)
-            let verdict = sample.verdict(on: finding)
-            table[verdict, default: 0] += 1
-            #expect(verdict != .wrong, "\(sample.request) | \(sample.expected ?? "-") | \(finding)")
-            if case let .choose(controls, _) = finding {
-                #expect(
-                    controls.contains { $0.name == sample.expected },
-                    "\(sample.request) | \(sample.expected ?? "-") | \(controls.map(\.name))"
-                )
+        let lanes = 4
+        await withTaskGroup(of: Void.self) { group in
+            for lane in 0 ..< lanes {
+                group.addTask {
+                    for index in stride(from: lane, to: samples.count, by: lanes) {
+                        await checkTheRules(on: samples[index])
+                    }
+                }
             }
         }
-        print("RULES", name, AskVerdict.allCases.map { "\($0.rawValue) \(table[$0] ?? 0)" }.joined(separator: ", "))
+    }
+
+    private func checkTheRules(on sample: AskSample) async {
+        let finding = await AskFinder(model: nil).find(sample.request, in: sample.reading)
+        #expect(sample.verdict(on: finding) != .wrong, "\(sample.request) | \(sample.expected ?? "-") | \(finding)")
+        if case let .choose(controls, _) = finding {
+            #expect(
+                controls.contains { $0.name == sample.expected },
+                "\(sample.request) | \(sample.expected ?? "-") | \(controls.map(\.name))"
+            )
+        }
     }
 }

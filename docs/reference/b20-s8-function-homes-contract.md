@@ -154,27 +154,26 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 | HOME-7 | `mac-panel-form` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
 | HOME-8 | `mac-panel-over-full` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
 | HOME-9 | `mac-tiles-order`, `mac-tiles-shown`, `mac-tiles-blocked` | `apps/ClientAppleTests/MacTileTests.swift` |
-| HOME-9 | `mac-tiles-page`, `mac-tiles-on`, `mac-care-page` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+| HOME-9 | `mac-care-page` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | HOME-10 | `page-cut` | `apps/ClientAppleTests/MacTileTests.swift` |
-| HOME-10 | `mac-panel-cut`, `mac-panel-fits` | `apps/ClientAppleTests/MacPanelMessageTests.swift` |
 | HOME-11 | `mac-ways-table`, `mac-ways-tailscale`, `mac-ways-answer-wins`, `mac-ways-several`, `mac-ways-sentence`, `mac-ways-awake`, `mac-ways-due` | `apps/ClientAppleTests/MacWaysTests.swift` |
 | HOME-11 | `mac-ways-asleep`, `mac-ways-live`, `mac-ways-one-state`, `mac-ways-one-miss`, `mac-ways-old-network`, `mac-ways-use` | `apps/ClientAppleTests/MacWaysCheckTests.swift` |
-| HOME-11 | `mac-ways-voice`, `mac-ways-voice-states` | `apps/ClientAppleUITests/MacWaysUITests.swift` |
+| HOME-11 | `mac-ways-voice`, `mac-ways-voice-states` | `apps/ClientAppleUITests/VoiceOverUITests.swift` |
 | HOME-3 | `mac-panel-switches` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-3 | `switch-off-works` | `apps/ClientAppleTests/FunctionSwitchTests.swift` |
-| HOME-4 | `mac-details-one-mac`, `wake-not-in-session`, `wake-not-in-build` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
-| HOME-5 | `device-groups-page` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+| HOME-4 | `mac-details-one-mac`, `wake-not-in-build` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-5 | `device-groups-spacing` | `apps/ClientAppleTests/KitListTests.swift` |
 | HOME-6 | `remote-access-asks`, `device-name-waits` | `apps/ClientAppleTests/TailscaleSessionSettingsTests.swift` |
-| HOME-7 | `sheet-title-fits`, `switch-words-whole`, `shortcut-editor-large-text`, `dictation-list-large-text` | `apps/ClientAppleTests/KitSheetTests.swift` |
+| HOME-7 | `sheet-title-fits` | `apps/ClientAppleUITests/SheetLayoutUITests.swift` |
+| HOME-7 | `shortcut-editor-large-text`, `dictation-list-large-text` | `apps/ClientAppleTests/KitSheetTests.swift` |
 
 `remote-access-asks` proves the decision. No test reads the question on the screen.
 
-`VoiceOverUITests` reads the first screen, This Mac, Mac Details and Device Groups. `MacWaysUITests` reads the ways to a Mac.
+`VoiceOverUITests` reads the first screen, This Mac, Mac Details, the ways to a Mac and Device Groups.
 
 ## Limits
 
-- `docs/reference/b20-s9-function-search-contract.md` holds the list in the code and the test that fails for a second home.
+- `docs/reference/b20-s9-function-search-contract.md` holds the list in the code.
 - The website still names the old places. `apps/website/src/lib/guides.ts`, `workspace-guides.ts` and `guide-screens.ts` need new texts and pictures with the release of this version.
 - The privacy policy names Add Mac, Enter Details Instead, Cloudflare Sign-In, Clear Saved Credentials and Remove Mac. The owner approves a change of these names first.
 - No person walked the new places yet.

@@ -4,8 +4,6 @@ import Foundation
 import NetworkAdapters
 
 extension HostSessionController {
-    private static let fieldLookInterval = Duration.milliseconds(50)
-
     func handleLeaveFieldMessage(_ message: LeaveFieldMessage, sessionID: UUID, on host: HostSessionArbiter) {
         guard case let .leave(number) = message else {
             return
@@ -73,7 +71,7 @@ extension HostSessionController {
         await fieldLeave.appSwitch.bringToFront(next.processID)
         let end = ContinuousClock.now + fieldLeave.timeToClose
         while power.powerControlPort.isSecureEventInputEnabled() {
-            guard ContinuousClock.now < end, await (try? Task.sleep(for: Self.fieldLookInterval)) != nil else {
+            guard ContinuousClock.now < end, await (try? Task.sleep(for: waits.openFieldLook)) != nil else {
                 return .stillOpen
             }
         }

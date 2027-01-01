@@ -236,7 +236,10 @@ struct HostMacPromptApprovalTests {
             }
             let sender = AlertRecorder()
             let harness = try await BiometricUnlockTestHarness.start(
-                initialScreenLocked: false, expectedPasswordToUnlock: nil, sendHello: false
+                initialScreenLocked: false,
+                expectedPasswordToUnlock: nil,
+                sendHello: false,
+                waits: HostWaits().with { $0.phoneLook = .milliseconds(5) }
             )
             defer { Task { await harness.stop() } }
             harness.useAlerts(sender)

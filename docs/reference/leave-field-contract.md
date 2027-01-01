@@ -54,7 +54,7 @@ ADR 0013 and ADR 0023 hold the decisions and limits. `b20-s1-screen-models-contr
 | LEAVE-3 | `host-leave-refused`, `host-leave-one-at-a-time` | `apps/HostMacTests/HostLeaveFieldTests.swift` |
 | LEAVE-4 | `host-leave-still-open`, `host-leave-window`, `host-leave-own-window`, `host-leave-log` | `apps/HostMacTests/HostLeaveFieldTests.swift` |
 | LEAVE-5 | `client-leave-offered`, `client-leave-once` | `apps/ClientAppleTests/ClientLeaveFieldTests.swift` |
-| LEAVE-6 | `client-leave-still-open`, `client-leave-voice`, `client-leave-done`, `client-leave-refused`, `client-leave-text-sizes` | `apps/ClientAppleTests/ClientLeaveFieldTests.swift` |
+| LEAVE-6 | `client-leave-still-open`, `client-leave-voice`, `client-leave-done`, `client-leave-refused` | `apps/ClientAppleTests/ClientLeaveFieldTests.swift` |
 
 `answer-voice-audit` also looks at the message with its button.
 

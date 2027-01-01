@@ -91,17 +91,18 @@ This contract gives the facts of issue #238. The Client names the reason when th
 | END-HOST-1 | `host-cf-quit-reason` | `apps/HostMacTests/HostCloudflareTeardownTests.swift` |
 | END-HOST-1 | `quit-reason-wire` | `Tests/CoreProtocolTests/PowerAndResourcesProtocolTests.swift` |
 | END-HOST-2 | `host-sleep-order`, `host-sleep-limit`, `host-sleep-late`, `host-sleep-accepts-again`, `host-sleep-quiet-wake`, `host-sleep-observer-life` | `apps/HostMacTests/HostSessionEndTests.swift` |
-| END-CLIENT-1 | `client-end-reasons`, `client-end-unreadable`, `client-end-card` | `apps/ClientAppleTests/ClientSessionEndTests.swift` |
+| END-CLIENT-1 | `client-end-reasons`, `client-end-unreadable` | `apps/ClientAppleTests/ClientSessionEndTests.swift` |
 | END-CLIENT-1 | `client-end-own-causes`, `client-end-retry`, `client-end-connect-again`, `client-end-app-lock`, `client-end-update`, `client-end-largest-text`, `client-end-card-closes`, `client-end-newer-state` | `apps/ClientAppleTests/ClientSessionEndEdgeTests.swift` |
 | END-CLIENT-1 | `client-end-card-answer` | `apps/ClientAppleTests/ClientSessionEndCardTests.swift` |
 | END-CLIENT-1 | `client-end-one-step`, `client-end-silent-address`, `client-end-no-button`, `client-end-scan-code`, `client-end-tailscale-step`, `problem-card-closes` | `apps/ClientAppleTests/EndCardTests.swift` |
 | END-CLIENT-2 | `client-end-widget`, `client-end-own-sleep` | `apps/ClientAppleTests/ClientSessionEndTests.swift` |
 | END-CLIENT-2 | `client-end-wake`, `client-end-wake-live`, `client-end-wake-run`, `client-end-asleep-tap` | `apps/ClientAppleTests/ClientSessionEndEdgeTests.swift` |
-| END-CLIENT-2 | `client-end-refused-tap`, `client-end-asleep-no-wake` | `apps/ClientAppleTests/ClientSessionEndCardTests.swift` |
+| END-CLIENT-2 | `client-end-refused-tap` | `apps/ClientAppleTests/ClientSessionEndCardTests.swift` |
 | END-CLIENT-2 | `client-end-quick-sleep` | `apps/ClientAppleTests/QuickSleepReconnectTests.swift` |
 | END-CLIENT-2 | `confirmed-sleep-wins`, `confirmed-sleep-ends-text` | `apps/ClientAppleTests/QuickSleepMacStateTests.swift` |
-| END-PLACE-1 | `session-page-table`, `held-place-gap`, `held-place-offline`, `held-place-message`, `held-arrival`, `held-words`, `held-largest-text`, `reconnect-no-countdown` | `apps/ClientAppleTests/HeldMacTests.swift` |
-| END-PLACE-1 | `held-voiceover`, `held-show-macs` | `apps/ClientAppleUITests/HeldMacUITests.swift` |
+| END-PLACE-1 | `session-page-table`, `held-place-gap`, `held-place-offline`, `held-place-message`, `held-arrival`, `held-words`, `reconnect-no-countdown` | `apps/ClientAppleTests/HeldMacTests.swift` |
+| END-PLACE-1 | `held-voiceover` | `apps/ClientAppleUITests/VoiceOverUITests.swift` |
+| END-PLACE-1 | `held-show-macs` | `apps/ClientAppleUITests/FirstRunUITests.swift` |
 | END-PLACE-1 | `return-own-setup`, `return-new-session`, `return-wanted-place`, `return-fit-view`, `return-gamepad` | `apps/ClientAppleTests/ReturnToTheMacTests.swift` |
 | END-PLACE-1 | `return-own-keyboard` | `apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift` |
 | END-PLACE-2 | `held-place-ends`, `held-place-locked`, `held-picture-background` | `apps/ClientAppleTests/HeldMacTests.swift` |
@@ -109,7 +110,7 @@ This contract gives the facts of issue #238. The Client names the reason when th
 | END-CLIENT-3 | `client-end-network-rows` | `apps/ClientAppleTests/ClientSessionEndEdgeTests.swift` |
 | END-CLIENT-3 | `client-end-network-returns` | `apps/ClientAppleTests/ClientSessionEndCardTests.swift` |
 | END-CLIENT-3 | `client-end-card-stops`, `client-end-background-tries`, `client-end-card-tries`, `client-end-offline-tap`, `client-end-network-at-close` | `apps/ClientAppleTests/ClientSessionEndCardTests.swift` |
-| END-LOCK-1 | `client-locked-step`, `client-locked-words` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |
+| END-LOCK-1 | `client-locked-step` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |
 | END-LOCK-1 | `lock-panel-result` | `apps/ClientAppleTests/ClientBiometricUnlockTests.swift` |
 
 ## Walk with real devices

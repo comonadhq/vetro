@@ -83,4 +83,21 @@ extension DesktopAskTests {
         try await waitUntil { !window.collectionBehavior.contains(.canJoinAllSpaces) }
         #expect(window.collectionBehavior.contains(.moveToActiveSpace))
     }
+
+    @Test("A shortcut of macOS fills in the request and starts nothing [control:desktop-intent-draft]")
+    func intentDraft() async throws {
+        let mac = try makeMac()
+        #expect(throws: AskIntentDoor.Refusal.notReady) { try AskIntentDoor.draft("Preview", on: mac) }
+        mac.turnAsk(true)
+        defer { mac.ask.services.closeDesktop() }
+        try AskIntentDoor.draft("Preview", on: mac)
+        let desktop = mac.ask.services.desktop
+        #expect(desktop.words == "Preview" && desktop.phase == .idle && !desktop.talk.isOn)
+        #expect(windows.pressed.isEmpty)
+        await desktop.find(on: mac)
+        #expect(throws: AskIntentDoor.Refusal.notReady) { try AskIntentDoor.draft("Send", on: mac) }
+        #expect(desktop.words == "Preview")
+        power.setScreenLocked(true)
+        #expect(throws: AskIntentDoor.Refusal.notReady) { try AskIntentDoor.draft("Send", on: mac) }
+    }
 }

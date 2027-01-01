@@ -47,12 +47,11 @@ Body text on Cobalt (`4.65:1`) and Copper (`4.98:1`) must use pure `#FFFFFF`.
 
 Copper fills a button only when the click lets the Mac act now, or gives a standing right to act. Cobalt fills the one next step. A page has one filled button.
 A refusal such as Deny is an equal answer, so it uses `textPrimary` and not the colour of a link.
-`apps/SharedTests/ConsentButtonTests.swift` names each Copper button of both apps.
 
 ## Cross-platform palette
 
 All text tokens meet WCAG AA (`>= 5.10:1`) on canvas, card, badge, and bar button surfaces in both appearances.
-This table is the source. `apps/Shared/KitPalette.swift` holds the same values for both apps, and `globals.css` holds them for the website. A test on each side reads this table.
+This table is the source. `apps/Shared/KitPalette.swift` holds the same values for both apps, and `globals.css` holds them for the website. The tests of the website compare both files with this table.
 `textReady` is for the apps only. A warning and an approval have different colours: `textCaution` says that something needs care, and `textConsent` says that your hand decides.
 
 | Token | Light | Dark |

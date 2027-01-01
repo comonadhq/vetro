@@ -93,7 +93,7 @@ private extension FaceIDLockColdLaunchAndDisableTests {
                 return (video, trackpad)
             }
             try Task.checkCancellation()
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 
@@ -112,7 +112,7 @@ private extension FaceIDLockColdLaunchAndDisableTests {
                 return removed
             }
             try Task.checkCancellation()
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 

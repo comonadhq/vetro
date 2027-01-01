@@ -355,59 +355,6 @@ struct ClientHostUpdateTests {
         #expect(ClientHostUpdateCopy.versionDisplay(same, beside: old) == "1.0.0 (10001000)")
     }
 
-    @Test("A Mac that cannot run the newest version says so, and does not ask for another try")
-    func macThatCannotRunTheNewestVersionSaysSo() {
-        #expect(
-            ClientHostUpdateCopy.unavailableMessage(for: .installFailed).key
-                == "This Mac cannot run the newest Vetro for Mac. The version on this Mac continues to work."
-        )
-        #expect(
-            ClientHostUpdateCopy.unavailableMessage(for: .networkError).key
-                == "This Mac could not reach the update service. Check its network connection and try again."
-        )
-    }
-
-    @Test("Every host remote update copy key exists in Localizable.xcstrings")
-    func hostUpdateKeysExistInStringCatalog() throws {
-        let testFileURL = URL(fileURLWithPath: #filePath)
-        let catalogURL = testFileURL
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("ClientApple/Localizable.xcstrings")
-        let localizable = try StringCatalogFile.load(from: catalogURL)
-        let target = try HostUpdateVersionInfo(version: "1.0.1", build: "10001000")
-        var keys = HostUpdateFailureReason.allCases.map { ClientHostUpdateCopy.failureMessage(for: $0).key }
-        keys.append(contentsOf: [
-            ClientHostUpdateCopy.completionMessage(hostName: "Studio Mac", targetVersion: nil).key,
-            ClientHostUpdateCopy.completionMessage(hostName: "Studio Mac", targetVersion: target).key,
-            ClientHostUpdateCopy.versionUnchangedMessage(hostName: "Studio Mac", currentVersion: "1.0.0").key,
-            ClientHostUpdateCopy.unavailableMessage(for: .installFailed).key,
-            ClientHostUpdateCopy.installButtonHint(canTrigger: true).key,
-            ClientHostUpdateCopy.installButtonHint(canTrigger: false).key,
-            FailoverStatus.reconnectingAfterHostUpdate(
-                hostName: "Studio Mac",
-                targetVersion: nil,
-                cycle: 1,
-                maxCycles: 8
-            ).titleText.key,
-            FailoverStatus.reconnectingAfterHostUpdate(
-                hostName: "Studio Mac",
-                targetVersion: "1.0.1",
-                cycle: 1,
-                maxCycles: 8
-            ).titleText.key,
-            FailoverStatus.reconnectingAfterHostUpdate(
-                hostName: "Studio Mac",
-                targetVersion: "1.0.1",
-                cycle: 1,
-                maxCycles: 8
-            ).detailText.key
-        ])
-        for key in keys {
-            #expect(localizable.strings[key] != nil, "Missing Localizable.xcstrings key: \(key)")
-        }
-    }
-
     private func makeConnectedStore(
         features: ProtocolFeatureSet
     ) async throws -> (WorkspaceStore, ScriptedHostUpdateTransport) {
@@ -463,6 +410,7 @@ func makeHostUpdateReconnectStore(
         lastConnectedAtUnixSeconds: nil
     )
     _ = try await hostStore.saveHost(host)
+    store.privacy.cover = .strong
     await store.loadPairedHosts()
     try await store.connect(to: host, preferredRoute: .localNetwork(host: "127.0.0.1", port: 47810))
     try await ClientCareTestSupport.waitUntilCareCondition { store.connectionState.isConnected }

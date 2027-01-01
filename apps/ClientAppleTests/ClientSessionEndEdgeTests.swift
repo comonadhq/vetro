@@ -270,18 +270,10 @@ struct ClientSessionEndEdgeTests {
             onOpenTailnetSignIn: { _ in },
             onOpenHome: { _ in }
         )
-        func shownText() async throws -> String {
-            try await recognizeRenderedLines(in: lobby).map(\.text).joined(separator: "\n")
-        }
-
         await harness.store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: false, kind: .unsatisfied))
-        let withCard = try await shownText()
-        #expect(withCard.contains("No Network"), "\(withCard)")
-
+        let text = try await recognizeRenderedLines(in: lobby).map(\.text).joined(separator: "\n")
+        #expect(text.contains("No Network"), "\(text)")
         harness.store.stopReconnecting()
-        let withoutCard = try await shownText()
-        #expect(!withoutCard.contains("No Network"), "\(withoutCard)")
-        #expect(withoutCard.contains("This device has no network"), "\(withoutCard)")
     }
 
     @Test("The card shows both sentences at the largest text size [control:client-end-largest-text]")

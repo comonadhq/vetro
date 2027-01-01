@@ -109,6 +109,7 @@ final class HostSessionController {
     @ObservationIgnored var hostingStopTask: Task<Void, Never>?
     @ObservationIgnored var hostingStopToken: UUID?
     @ObservationIgnored var teardownStepCap: Duration = .milliseconds(150)
+    @ObservationIgnored var waits = HostWaits()
     @ObservationIgnored var pairingOfferEpoch: UInt64 = 0
     @ObservationIgnored var pendingPairingInvalidationTask: Task<Void, Never>?
     @ObservationIgnored var pendingPairingInvalidationToken: UUID?
@@ -386,7 +387,7 @@ extension HostSessionController {
         stopped: StoppedHostingSnapshot? = nil
     ) async {
         let isBounded = teardownDeadline != nil
-        let deadline = teardownDeadline ?? (ContinuousClock.now + .milliseconds(750))
+        let deadline = teardownDeadline ?? (ContinuousClock.now + waits.teardown)
         let stopped = stopped ?? markHostingStopped()
         let stopToken = UUID()
         let previousStop = hostingStopTask

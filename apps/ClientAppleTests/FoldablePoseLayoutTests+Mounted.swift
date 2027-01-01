@@ -173,7 +173,7 @@ extension FoldablePoseLayoutTests {
                 Issue.record("Timed out waiting for foldable layout view frames")
                 throw ProtocolError.invalidState(expected: "layout frames ready", actual: "timeout")
             }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 }

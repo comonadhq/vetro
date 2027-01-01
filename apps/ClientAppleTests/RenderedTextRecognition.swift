@@ -38,7 +38,7 @@ func recognizeRenderedLines(
             while !ready(), clock.now < deadline {
                 try Task.checkCancellation()
                 await Task.yield()
-                try await Task.sleep(for: .milliseconds(10))
+                try await Task.sleep(for: .milliseconds(2))
             }
             window.layoutIfNeeded()
             CATransaction.flush()

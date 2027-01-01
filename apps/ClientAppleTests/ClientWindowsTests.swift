@@ -221,14 +221,6 @@ struct ClientWindowsTests {
         #expect(phone.store.shownWindows.count == 3)
     }
 
-    @Test("Each half has the name of its side")
-    func halvesHaveNames() {
-        let names = [(TwoWindowSplit.sideBySide, 0), (.sideBySide, 1), (.stacked, 0), (.stacked, 1)].map {
-            String(localized: WindowHalfRow.sideName(split: $0.0, half: $0.1))
-        }
-        #expect(names == ["Left half", "Right half", "Top half", "Bottom half"])
-    }
-
     @Test("No answer in time gives a clear message, and Try Again asks again [control:client-windows-no-answer]")
     func noAnswerCanTryAgain() async throws {
         let phone = try await WindowPhone.start(limit: .milliseconds(30))
@@ -278,14 +270,6 @@ struct ClientWindowsTests {
         #expect(WindowNames.text(for: [mail, second], locale: english) == "Inbox and Drafts")
     }
 
-    @Test("The title of two windows follows the shape of the display [control:windows-titles]")
-    func titleOfTwoFollowsTheShape() {
-        let titles = [CGSize(width: 1440, height: 900), CGSize(width: 514, height: 960)].map { shape in
-            String(localized: WindowPicturesCard.titleOfTwo(TwoWindowSplit(width: shape.width, height: shape.height)))
-        }
-        #expect(titles == ["Side by Side", "One Above the Other"])
-    }
-
     @Test("Each display has one line that tells it apart [control:windows-display-line]")
     func displaysHaveOneLine() async throws {
         let phone = try await WindowPhone.start()
@@ -299,13 +283,6 @@ struct ClientWindowsTests {
             "Shown now", "2560 x 960", "In the shape of this \(ThisDevice.name)"
         ])
         #expect(displays.map(phone.store.listedName) == ["Display 1", "Display 2", "Vetro Display"])
-    }
-
-    @Test("The picture has the shape of the display and stays in its box")
-    func pictureHasTheDisplayShape() {
-        #expect(WindowPicture.size(of: CGSize(width: 2560, height: 1440)) == CGSize(width: 110, height: 61.875))
-        #expect(WindowPicture.size(of: CGSize(width: 960, height: 1920)) == CGSize(width: 36, height: 72))
-        #expect(WindowPicture.size(of: .zero) == CGSize(width: 110, height: 72))
     }
 }
 

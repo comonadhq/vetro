@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import VetroClient
 
@@ -116,12 +117,8 @@ struct DictationLanguagesTests {
         }
     }
 
-    @Test("The language key has a name, makes no sound and is never selected [control:dictation-chip-spoken]")
-    func languageKeyIsNamed() {
-        let face = MacKeyboardKeyFace(role: .dictationLanguage("DE"))
-        #expect(face.text == "DE")
-        #expect(face.spokenName.key == "Dictation Language")
-        #expect(KeySound.heard(for: .dictationLanguage("DE")) == nil)
+    @Test("VoiceOver never says Selected for the key that changes the language [control:dictation-chip-spoken]")
+    func languageKeyIsNeverSelected() {
         #expect(MacKeyboardView.accessibilityTraits(of: .dictationLanguage("DE"), isActive: true) == .isButton)
         #expect(MacKeyboardView.accessibilityTraits(of: .dictation, isActive: true) == [.isButton, .isSelected])
     }

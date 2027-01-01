@@ -419,9 +419,9 @@ extension HostSessionArbiter {
         await channel.setDisconnectHandler {
             verifierTask.cancel()
         }
-        let expiryTask = Task {
+        let expiryTask = Task { [waitClock] in
             do {
-                try await Task.sleep(for: .seconds(remainingSeconds))
+                try await waitClock.sleepUntil(waitClock.now() + .seconds(remainingSeconds))
                 verifierTask.cancel()
             } catch {
                 return

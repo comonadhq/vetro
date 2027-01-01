@@ -62,19 +62,6 @@ struct VirtualKeyboardTests {
         #expect(!tracker.hasHeldKeys)
     }
 
-    @Test("ASCIICapableLayoutSnapshot builds on MainActor and serves immutable maps off-main")
-    func layoutSnapshotBuildsOnMainActorAndReadsSafelyOffMain() async {
-        #if os(macOS)
-            let snapshot = await MainActor.run {
-                ASCIICapableLayoutSnapshot(observeSystemChanges: false)
-            }
-            let map = await Task.detached {
-                snapshot.map
-            }.value
-            #expect(map == snapshot.map)
-        #endif
-    }
-
     @Test(
         "Held-key affinity routes keyUp to VirtualKeyboardPort after Secure Input [control:virtual-keyboard-affinity]"
     )

@@ -163,16 +163,16 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 | DISP-FIT-1 | `fit-steps`, `fit-total`, `fit-larger-display`, `fit-steps-no-display` | `apps/ClientAppleTests/FitStateTests.swift` |
 | DISP-FIT-1 | `client-fit-one-tap`, `client-fit-closed-page`, `client-fit-switch-off`, `client-fit-too-large` | `apps/ClientAppleTests/ClientFitTests.swift` |
 | DISP-FIT-1 | `fit-device-name` | `apps/ClientAppleTests/FitOfferTests.swift` |
-| DISP-FIT-1 | `windows-fit-first` | `apps/ClientAppleUITests/FitUITests.swift` |
+| DISP-FIT-1 | `windows-fit-first` | `apps/ClientAppleUITests/VoiceOverUITests.swift` |
 | DISP-FIT-2 | `fit-never-empty`, `fit-steps-back`, `fit-steps-none`, `fit-leave-view`, `fit-keeps-only-display`, `fit-monitor-gone` | `apps/ClientAppleTests/FitStateTests.swift` |
 | DISP-FIT-2 | `client-fit-monitor-gone` | `apps/ClientAppleTests/ClientFitNoDisplayTests.swift` |
 | DISP-FIT-2 | `client-fit-refused`, `client-fit-no-window`, `client-fit-locked`, `client-fit-other-display`, `client-fit-other-window` | `apps/ClientAppleTests/ClientFitTests.swift` |
 | DISP-FIT-2 | `client-fit-window-new-name`, `client-fit-window-no-list` | `apps/ClientAppleTests/ClientFitTapTests.swift` |
 | DISP-FIT-3 | `client-fit-undo` | `apps/ClientAppleTests/ClientFitTests.swift` |
-| DISP-FIT-3 | `fit-message-undo` | `apps/ClientAppleUITests/FitUITests.swift` |
+| DISP-FIT-3 | `fit-message-undo` | `apps/ClientAppleUITests/VoiceOverUITests.swift` |
 | DISP-FIT-4 | `fit-offer-rule`, `fit-offer-sessions`, `fit-offer-key` | `apps/ClientAppleTests/FitOfferTests.swift` |
 | DISP-FIT-4 | `session-places-fit-pill` | `apps/ClientAppleTests/SessionPlacesTests+Pills.swift` |
-| DISP-FIT-4 | `fit-pill-hit` | `apps/ClientAppleUITests/FitUITests.swift` |
+| DISP-FIT-4 | `fit-pill-hit` | `apps/ClientAppleUITests/VoiceOverUITests.swift` |
 | DISP-MAC-1 | `host-display-set-waits`, `host-display-set-late`, `host-display-set-area`, `host-display-set-welcome`, `host-display-set-list`, `host-display-set-first` | `apps/HostMacTests/HostDisplaySetTests.swift` |
 | DISP-MAC-1 | `host-vetro-window-closes`, `host-vetro-window-start`, `host-vetro-window-gone` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
 | DISP-STOP-1 | `host-display-set-stop` | `apps/HostMacTests/HostDisplaySetTests.swift` |

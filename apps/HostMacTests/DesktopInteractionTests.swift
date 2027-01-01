@@ -1,5 +1,5 @@
-import AppKit
 import CoreProtocol
+import Foundation
 import Testing
 @testable import AccessibilityReader
 @testable import VetroHost
@@ -122,15 +122,7 @@ extension DesktopAskTests {
         let desktop = mac.ask.services.desktop
         desktop.words = "Preview"
         await desktop.find(on: mac)
-        windows.state.withLock { state in
-            state.afterPress = { [windows] in
-                Task {
-                    try? await Task.sleep(for: .milliseconds(110))
-                    windows.changeFirst([.window("Letter", [.button("Done")])])
-                }
-            }
-        }
-        defer { windows.state.withLock { $0.afterPress = nil } }
+        duringPause(2, of: desktop) { [windows] in windows.changeFirst([.window("Letter", [.button("Done")])]) }
         await desktop.approve(on: mac)
         #expect(desktop.feedback == .changed)
         #expect(windows.pressed == ["Preview"])
@@ -209,6 +201,7 @@ extension DesktopAskTests {
         let desk = mac.ask.services.desktop
         defer { desk.reset() }
         mac.ask.services.preferences.listening = .continuous
+        desk.draft.reopenPause = .milliseconds(120)
         let backend = FakeDictationBackend()
         desk.dictate(on: mac, using: backend)
         try await waitUntil { desk.draft.phase == .listening }
@@ -228,6 +221,8 @@ extension DesktopAskTests {
     @Test("Loss of the target discards dictation even without a window observer", arguments: [false, true])
     func lostDictationTarget(recovering: Bool) async throws {
         let draft = AskDraft()
+        #expect(draft.reopenPause == .milliseconds(300))
+        draft.reopenPause = .milliseconds(120)
         let backend = FakeDictationBackend()
         let mac = try makeMac()
         let app = try #require(front.front)

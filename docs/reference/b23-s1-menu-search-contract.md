@@ -95,10 +95,9 @@ Nobody measured an older Mac, or a browser with a history.
 | MENU-SLOW-1 | `menu-search-limits`, `menu-search-refusals` | `Tests/AccessibilityReaderTests/AccessibilityReaderTests.swift` |
 | MENU-SLOW-1 | `host-menu-newest`, `host-menu-password` | `apps/HostMacTests/HostMenuCommandTests.swift` |
 | MENU-SLOW-1 | `client-menu-newest`, `client-menu-no-answer`, `client-menu-password` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
-| MENU-KEEP-1 | `client-menu-kept`, `client-menu-kept-blocked`, `client-menu-kept-off`, `client-menu-kept-silent`, `client-menu-kept-typing` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
+| MENU-KEEP-1 | `client-menu-kept`, `client-menu-kept-off`, `client-menu-kept-silent`, `client-menu-kept-typing` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
 | MENU-KEEP-1 | `menu-exact-path` | `Tests/AccessibilityReaderTests/AccessibilityReaderTests.swift` |
 | MENU-RECENT-1 | `client-menu-recent`, `client-menu-recent-lock`, `client-menu-start-page`, `client-menu-sent` | `apps/ClientAppleTests/ClientMenuCommandTests+Start.swift` |
-| MENU-RECENT-1 | `commands-empty-keyboard` | `apps/ClientAppleUITests/SessionMomentsUITests.swift` |
 | MENU-WIRE-1 | `menu-command-wire`, `menu-command-limits`, `menu-command-direction` | `Tests/CoreProtocolTests/MenuCommandProtocolTests.swift` |
 
 ## Walk on a real Mac

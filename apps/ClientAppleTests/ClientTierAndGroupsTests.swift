@@ -325,7 +325,7 @@ extension ClientTierAndGroupsTests {
     ) async throws {
         while await !condition() {
             try Task.checkCancellation()
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 }

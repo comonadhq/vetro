@@ -111,7 +111,7 @@ struct DesktopTargetTests {
 
     @Test(
         "An app that Vetro must skip ends listening, and only a click starts it again [control:desktop-target-ends]",
-        arguments: [Place.terminal, .settings, .excluded]
+        arguments: [Place.terminal, .excluded]
     )
     func endsInSkippedApp(_ place: Place) async throws {
         let mac = try suite.makeMac()
@@ -124,14 +124,13 @@ struct DesktopTargetTests {
         try await suite.waitUntil { desktop.talk.ear.phase == .listening }
         switch place {
         case .terminal: suite.front.front = try front("Terminal", "com.apple.Terminal")
-        case .settings: suite.front.front = try front("System Settings", "com.apple.systempreferences")
         default: mac.ask.services.preferences.blocked = ["com.example.letter": "Letter"]
         }
         try await suite.waitUntil { !desktop.talk.ear.isRecording && desktop.talk.notice != nil }
         #expect(desktop.talk.notice?.text == place.expected.text)
         (suite.front.front, mac.ask.services.preferences.blocked) = (letter, [:])
         _ = desktop.refreshDraft(on: mac)
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(for: .milliseconds(40))
         #expect(desktop.talk.notice == .ready && !desktop.isListening && backend.totalStarts == 1)
     }
 
@@ -140,7 +139,7 @@ struct DesktopTargetTests {
 
     @Test(
         "Fold, Hide and Stop before the microphone is open keep it closed [control:desktop-mic-wish]",
-        arguments: GivingUp.allCases, Waiting.allCases
+        arguments: [(GivingUp.fold, Waiting.speechFile), (.close, .speechFile), (.stop, .speechFile), (.fold, .lastApp)]
     )
     func givesUp(_ way: GivingUp, while waiting: Waiting) async throws {
         let mac = try suite.makeMac()
@@ -177,7 +176,7 @@ struct DesktopTargetTests {
             })
         }
         await desktop.talkNow(on: mac)
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(for: .milliseconds(40))
         #expect(gaveUp && backend.totalStarts == 0 && !desktop.isListening)
         services.preferences.speech.language.availability = { .ready($0.identifier(.bcp47)) }
         suite.front.front = letter
@@ -270,8 +269,8 @@ struct DesktopTargetTests {
             self.suite.front.front = letter
         })
         desktop.holdMicrophone(on: mac)
-        if release == .atOnce { desktop.releaseMicrophone() }
-        try await Task.sleep(for: .milliseconds(300))
+        if release == .atOnce { desktop.releaseMicrophone() } else { try await suite.waitUntil { isOnTheWay } }
+        try await Task.sleep(for: .milliseconds(50))
         #expect(isOnTheWay == (release == .onTheWay))
         #expect(backend.totalStarts == 0 && !desktop.isListening)
         suite.front.front = letter

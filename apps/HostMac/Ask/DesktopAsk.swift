@@ -58,6 +58,7 @@ final class DesktopAsk {
     let commands = AskDraft()
     let picture = DesktopWindowPicture()
     let talk = DesktopTalk()
+    @ObservationIgnored var waits = DesktopWaits()
     var commandID = UUID()
     var missedCommand = false
     var audioInput: MacAudioInput?

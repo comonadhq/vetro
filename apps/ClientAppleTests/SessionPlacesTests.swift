@@ -260,37 +260,18 @@ struct SessionPlacesTests {
         }
     }
 
-    @Test("The label of a locked drag stays clear of the V button [control:session-places-drop-label]")
-    func dropLabelLeavesTheButtons() throws {
-        for screen in Self.screens {
-            for (places, name) in setups(of: screen) {
-                let picture = try #require(places.frame(of: .picture))
-                let buttons = places.buttons.offsetBy(dx: -picture.minX, dy: -picture.minY)
-                for x in stride(from: CGFloat(0), through: picture.width, by: 24) {
-                    for y in stride(from: CGFloat(0), through: picture.height, by: 24) {
-                        let center = DropLabelPlace.center(
-                            for: CGPoint(x: x, y: y),
-                            width: 160,
-                            in: picture.size,
-                            clearOf: buttons
-                        )
-                        let label = CGRect(
-                            x: center.x - 80,
-                            y: center.y - DropLabelPlace.height / 2,
-                            width: 160,
-                            height: DropLabelPlace.height
-                        )
-                        #expect(!label.intersects(buttons), "\(name): \(x), \(y)")
-                    }
-                }
-            }
-        }
+    struct SetupName {
+        let view: ScreenView
+        let keys: Keys
+        let setup: Setup
     }
 
-    func setups(of screen: Screen) -> [(places: SessionPlaces, name: String)] {
+    func setups(of screen: Screen) -> [(places: SessionPlaces, name: SetupName)] {
         ScreenView.allCases.flatMap { view in
             Keys.allCases.flatMap { keys in
-                (Setup.all + Setup.devices).map { (screen.places(view, keys, $0), "\(view), keys \(keys), \($0)") }
+                (Setup.all + Setup.devices).map { setup in
+                    (screen.places(view, keys, setup), SetupName(view: view, keys: keys, setup: setup))
+                }
             }
         }
     }
@@ -330,6 +311,46 @@ extension SessionPlacesTests {
 
     func touchesTheFold(_ frame: CGRect, of screen: Screen) -> Bool {
         screen.crease?.intersects(frame) == true
+    }
+
+    @Test("The label of a locked drag stays clear of the V button [control:session-places-drop-label]")
+    func dropLabelLeavesTheButtons() throws {
+        struct Picture: Hashable {
+            let size: CGSize
+            let buttons: CGRect
+        }
+        let pictures = try Set(Self.screens.flatMap { screen in
+            try setups(of: screen).map { places, _ in
+                let picture = try #require(places.frame(of: .picture))
+                return Picture(
+                    size: picture.size,
+                    buttons: places.buttons.offsetBy(dx: -picture.minX, dy: -picture.minY)
+                )
+            }
+        })
+        for picture in pictures {
+            let covering = points(in: picture.size, every: 48).first { point in
+                let center = DropLabelPlace.center(
+                    for: point,
+                    width: 160,
+                    in: picture.size,
+                    clearOf: picture.buttons
+                )
+                return CGRect(
+                    x: center.x - 80,
+                    y: center.y - DropLabelPlace.height / 2,
+                    width: 160,
+                    height: DropLabelPlace.height
+                ).intersects(picture.buttons)
+            }
+            #expect(covering == nil, "\(picture)")
+        }
+    }
+
+    private func points(in size: CGSize, every step: CGFloat) -> [CGPoint] {
+        stride(from: 0, through: size.width, by: step).flatMap { x in
+            stride(from: 0, through: size.height, by: step).map { CGPoint(x: x, y: $0) }
+        }
     }
 
     @Test("The password bar stays visible, clear of the buttons and fold across screens", arguments: screens)

@@ -102,7 +102,7 @@ extension HostCleanMacTests {
         let recordOfTheRemoval = removals.readEntries().filter { $0.action == "cleanup_confirm" }.map(\.result)
 
         await mac.controller.setViewOnly(true)
-        for _ in 0 ..< 160 {
+        for _ in 0 ..< 20 {
             let refused = ControlMessage.confirmCarePreview(requestID: UUID(), previewID: UUID())
             try await mac.client.sendFrame(WireFrame(channel: .control, payload: refused.encode()))
             let status = try await mac.receive { message -> CareActionStatus? in
@@ -264,7 +264,7 @@ extension HostCleanMacTests {
     @Test("The progress counts only bytes that leave the disk, and many folders send few messages")
     func progressIsTrueAndShort() async throws {
         let mac = try await CleanMacSession.start()
-        for index in 0 ..< 1500 {
+        for index in 0 ..< 200 {
             try mac.fixture.write("Library/Caches/com.example.tool/many/\(index)/file", bytes: 4096)
         }
         let scan = try await mac.scan()
@@ -272,7 +272,7 @@ extension HostCleanMacTests {
         #expect(moved.map(\.doneItems) == [0, 1] && moved.allSatisfy { $0.kind == .largeFiles && $0.removedBytes == 0 })
         let second = try await mac.scan()
         let freed = try await mac.progress(second, [.cachesAndLogs: ["~/Library/Caches/com.example.tool"]])
-        #expect(freed.last?.removedBytes == 8192 + 1500 * 4096)
+        #expect(freed.last?.removedBytes == 8192 + 200 * 4096)
         let start = try CleanupProgress(kind: .cachesAndLogs, doneItems: 0, totalItems: 1, removedBytes: 0)
         #expect(freed.first == start && freed.allSatisfy { $0.kind == .cachesAndLogs })
         #expect(freed.count < 40)

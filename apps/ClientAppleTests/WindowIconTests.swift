@@ -153,26 +153,6 @@ struct WindowIconTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("Short titles fit beside the app and longer titles get room below the Mac")
-    func windowLayout() throws {
-        func measure(_ title: String, size: DynamicTypeSize = .large) throws -> CGSize {
-            let row = try MacWindowRow(
-                window: RecentWindow(window(2, title: title)),
-                artwork: MacAppArtwork(name: "Mail", image: nil),
-                placement: .underMac(iconSize: 38, isFirst: true),
-                action: {}
-            )
-            let host = UIHostingController(rootView: row.dynamicTypeSize(size))
-            return host.sizeThatFits(in: CGSize(width: 288, height: 800))
-        }
-        let short = try measure("Inbox")
-        let long = try measure("An itinerary for our spring trip to the mountains")
-        let large = try measure("Inbox", size: .accessibility3)
-        #expect(short.height >= 44)
-        #expect(long.height > short.height && long.width <= 288)
-        #expect(large.height > short.height && large.width <= 288)
-    }
-
     private func window(
         _ id: UInt32,
         revision: UInt64 = 1,

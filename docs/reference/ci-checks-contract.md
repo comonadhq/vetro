@@ -11,11 +11,20 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
   2. The Go tests and the proof of the Go library (`go`, plus `packages` and `release_packaging` for Go installation).
   3. The SwiftPM cache restore, the package tests, the fuzz smoke, the tailnet package, and the local model package (`packages`).
   4. Xcode project setup, Xcode Cloud setup (`client` and `release_packaging`), and Host tests (`host`). It also runs the Host DMG, profile, and HID probe scripts (`host` and `release_packaging`).
-  5. All unit tests and UI tests of the Client on the newest iPhone simulator (`client`). It then runs the Client self-build tests (`client`) and the Release archive (`client` and `release_packaging`).
+  5. The unit tests and UI tests of the Client on the newest iPhone simulator (`client`). It then runs the Client self-build tests (`client`) and the Release archive (`client` and `release_packaging`).
 - The Mac job stops on the first failed step, so a broken run frees the Mac quickly.
 - The job still runs its failure uploads (`VetroTailnetGo-xcframework` and `client-tests`) and deletes each build folder that ran, because the disk of the Mac is small.
 - When a phone test fails, the job keeps its film, its pictures and its screen text for 3 days. The artifact is `client-tests`. A job with no failed phone test keeps nothing.
 - `formal/FailedTestFilm.tla` models these steps. Without its own condition, GitHub skips the upload and the cleanup after a failure.
+
+## Quick set and full set
+
+- The quick set has each test of the behavior. The full set adds the slow tests, such as real video, real voices, large files and the long journeys.
+- A test of the full set reads the variable `VETRO_FULL_TESTS` (`FullRun.swift` in each test folder). Without it, the test skips itself.
+- A pull request runs the quick set. The run at night and a manual run set `VETRO_FULL_TESTS=1` for `swift test`. They also set `TEST_RUNNER_VETRO_FULL_TESTS=1`, because `xcodebuild` gives a test only the variables with this prefix.
+- `scripts/check.sh quick` runs the quick set on a Mac of a person before a merge, and only the parts that the change touches. `scripts/check.sh full` runs each test and each release check before a release.
+- The interface tests of the iPad run only with `scripts/check.sh`. The pictures of `ScreenGalleryUITests` are not a part of a set.
+- With two iPhone simulators, `scripts/check.sh` runs the unit tests in two parts. The second part has the suites from S to Z, and the first part has each other suite. So a new suite always runs.
 
 ## Fast path for locally verified pull requests
 
@@ -77,6 +86,7 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 - Given an exported function of the library, then the apps use it [criterion:CI-LIBRARY-4].
 - Given a failed phone test, then the job keeps its film. Given no failure, then it keeps nothing [criterion:CI-FILM-1].
 - Given a library with a new checksum, then the job fails and gives the checksum file that proves this library [criterion:CI-LIBRARY-5].
+- Given the run at night or a manual run, then it sets the variable of the full set for `swift test` and for `xcodebuild`. A pull request does not [criterion:CI-FULL-1].
 - Given a server on a port that a client used before, then two TCP dials of a test connect to it [criterion:CI-NETWORK-1].
 
 ## Tests
@@ -85,6 +95,7 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 |---|---|---|
 | CI-MAC-1 | `ci-one-mac-at-a-time` | `.github/workflows/app-path-filter.test.sh` |
 | CI-FILM-1 | `ci-failed-test-film` | `.github/workflows/app-path-filter.test.sh` |
+| CI-FULL-1 | `ci-full-run` | `.github/workflows/app-path-filter.test.sh` |
 | CI-LIBRARY-1 | `ci-library-check` | `scripts/build-tailnet-xcframework.test.sh` |
 | CI-LIBRARY-2 | `ci-library-once` | `scripts/build-tailnet-xcframework.test.sh` |
 | CI-LIBRARY-3 | `ci-library-parts` | `Packages/VetroTailnet/Tests/VetroTailnetTests/TailnetLibraryPartsTests.swift` |

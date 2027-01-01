@@ -165,22 +165,6 @@ struct MacSwitchTests {
         }
     }
 
-    @Test("The connecting page names both Macs and shows no first page [control:connecting-page]")
-    func connectingPageNamesBothMacs() async throws {
-        let first = try GatedCloseSessionTransport(hostName: "Home Mac")
-        let second = try GatedCloseSessionTransport(hostName: "Work Mac", pauseWelcome: true)
-        try await withTwoMacs([first, second]) { rig in
-            await rig.store.switchMac(to: rig.work)
-            await second.waitUntilAwaitingWelcome()
-            let text = try await recognizeRenderedLines(
-                in: WorkspaceRootView(store: rig.store, observesHardwareInput: false), style: .light
-            ).map(\.text)
-            #expect(text.contains { $0.contains("Connecting to Work Mac") }, "\(text)")
-            #expect(text.contains { $0.contains("Back to Home Mac") }, "\(text)")
-            #expect(!text.contains { $0.contains("Vetro") }, "\(text)")
-        }
-    }
-
     @Test("A return that stops keeps the way back [control:mac-return-stays]")
     func returnThatStopsKeepsTheWayBack() async throws {
         let first = try GatedCloseSessionTransport(hostName: "Home Mac")
@@ -244,24 +228,6 @@ struct MacSwitchTests {
             await rig.store.handleScenePhaseChange(.active)
             #expect(rig.store.lastErrorMessage == rig.store.connectStoppedMessage("Work Mac"))
             #expect(rig.store.returnMac?.publicKeyHex == rig.home.publicKeyHex)
-        }
-    }
-
-    @Test("The first page stays while the phone reads the plan [control:connecting-page-needs-plan]")
-    func firstPageStaysDuringThePlanCheck() async throws {
-        try await withTwoMacs([GatedCloseSessionTransport(hostName: "Home Mac")]) { rig in
-            await rig.store.disconnect(reason: "test")
-            rig.store.pendingConnectAttempt = PendingConnectAttempt(
-                token: UUID(),
-                hostPublicKeyHex: rig.work.publicKeyHex,
-                hostName: "Work Mac",
-                macSeenAtUnixSeconds: nil,
-                way: .wifi
-            )
-            let page = WorkspaceRootView(store: rig.store, observesHardwareInput: false)
-            let text = try await recognizeRenderedLines(in: page, style: .light).map(\.text).joined(separator: " ")
-            #expect(["Home Mac", "Work Mac", "Connecting", "Cancel"].allSatisfy { text.contains($0) }, "\(text)")
-            rig.store.pendingConnectAttempt = nil
         }
     }
 

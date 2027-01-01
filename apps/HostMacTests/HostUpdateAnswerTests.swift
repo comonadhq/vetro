@@ -36,7 +36,7 @@ struct HostUpdateAnswerTests {
             driver.emitEvent(.upToDate)
             #expect(await fullConnection.waitUntilEntered())
             try await phone.sendFrame(check)
-            try await Task.sleep(for: .milliseconds(200))
+            try await Task.sleep(for: .milliseconds(50))
             #expect(driver.startCheckCalls == 1)
         }
         try await waitUntilMain { driver.startCheckCalls == 2 }
@@ -59,6 +59,7 @@ struct HostUpdateAnswerTests {
                 PairedPeer(id: "phone", name: "iPhone", publicKey: phone, pairedAtUnixSeconds: 1000)
             ]),
             captureSource: StubDisplayCaptureSource(displays: [display]),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),

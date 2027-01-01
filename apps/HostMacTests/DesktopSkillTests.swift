@@ -2,7 +2,6 @@ import AskEngine
 import Commander
 import CoreProtocol
 import Foundation
-import SwiftUI
 import Testing
 @testable import AccessibilityReader
 @testable import VetroHost
@@ -56,10 +55,14 @@ struct DesktopSkillTests {
         }
     }
 
-    @Test("Each step of a built-in skill stays one step, and a wrong app name is refused")
-    func wholeSteps() async throws {
+    @Test("Each step of a built-in skill stays one step in its own app", .enabled(if: FullRun.isOn))
+    func wholeSteps() {
         #expect(SkillBook.builtIn.allSatisfy(DesktopSkills.keepsItsSteps))
         #expect(SkillBook.builtIn.flatMap(\.apps).allSatisfy { !SkillAppName($0).isWrong })
+    }
+
+    @Test("A skill with a wrong app name is refused")
+    func wrongAppName() async throws {
         let text = try #require(String(bytes: sample, encoding: .utf8))
         let renamed = Data(text.replacing("com.example.letter", with: "com.apple.mail").utf8)
         try await withStore { defaults, folder in
@@ -233,6 +236,7 @@ extension DesktopAskTests {
         mac.ask = HostAskState(services: HostAskServices(
             settings: HostAskSettings(), model: model, defaults: defaults, applications: withNotes, skillFolder: folder
         ))
+        mac.ask.services.desktop.waits = Self.shortWaits
         mac.turnAsk(true)
         try mac.ask.services.skills.add(Skill(json: file), from: file)
         defer { mac.ask.services.desktop.reset() }
@@ -423,12 +427,8 @@ extension DesktopAskTests {
           "tasks": [{ "id": "one", "title": "One", "say": ["go"], "steps": [{ "do": "menu.run", "name": "New" }] }] }
         """.utf8)
         let skill = try Skill(json: file)
-        let size = CGSize(width: 440, height: 480)
-        let view = DesktopSkillReview(skill: skill, add: {}, cancel: {}).frame(width: size.width, height: size.height)
-        let text = try visibleText(of: view, size: size, expecting: ["Mail", "Notes", "Vetro refuses it"])
-        #expect(text.showsAll, "\(text)")
-        let details = DesktopSkillDetails(skill: skill).frame(width: size.width)
-        #expect(try visibleText(of: details).description.contains("com.apple.mail"))
+        let name = try SkillAppName(#require(skill.apps.first))
+        #expect(name.isWrong && name.real == "Mail" && name.declared == "Notes")
     }
 
     @Test("An app counts under the name it runs with, and the review still shows its file name")

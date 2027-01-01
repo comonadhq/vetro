@@ -1,7 +1,6 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
-import SwiftUI
 import Testing
 @testable import VetroClient
 
@@ -256,43 +255,5 @@ extension ClientCareTests {
         })
 
         await store.disconnect(reason: "test complete")
-    }
-
-    @Test("A confirm that does not leave the phone keeps the preview and says so")
-    func failedConfirmSendShowsErrorBannerBesideRetainedPreview() async throws {
-        let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
-
-        _ = try #require(await store.openRemoveAppSheet())
-        let sketch = try InstalledAppDescriptor(
-            name: "Sketch",
-            bundleID: "com.bohemiancoding.sketch3",
-            bundlePath: "/Applications/Sketch.app",
-            sizeBytes: 120_000_000,
-            denialReason: nil
-        )
-        let uninstallReq = try #require(await store.requestUninstallPreview(for: sketch))
-        let uninstallID = UUID()
-        let uninstallPreview = try ClientCareTestSupport.makeSketchUninstallPreview(
-            requestID: uninstallReq,
-            previewID: uninstallID
-        )
-        try await ClientCareTestSupport.enqueueControl(.carePreview(uninstallPreview), on: transport)
-        try await ClientCareTestSupport.waitUntilCareCondition {
-            store.careState.uninstallPreview?.previewID == uninstallID
-        }
-        await transport.failNextSend()
-        #expect(await store.confirmUninstallPreview(previewID: uninstallID) == nil)
-        let uninstallText = try await renderedVisibleText(
-            for: RemoveAppSheetView(store: store, hostName: "Studio Mac") {}
-        )
-        #expect(uninstallText.contains("Sketch"))
-        #expect(uninstallText.contains("Move Sketch to Trash"))
-        #expect(uninstallText.contains("The Mac didn’t get the request. Try again."))
-
-        await store.disconnect(reason: "test complete")
-    }
-
-    func renderedVisibleText(for view: some View) async throws -> String {
-        try await recognizeRenderedLines(in: view).map(\.text).joined(separator: " ")
     }
 }

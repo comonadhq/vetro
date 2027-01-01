@@ -254,7 +254,7 @@ func makeFailoverWelcomeFrame(hostName: String) throws(NetworkAdapterError) -> W
 func waitUntilFailoverCondition(condition: @MainActor () async -> Bool) async throws {
     while await !condition() {
         do {
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         } catch {
             Issue.record("The failover condition did not hold before the suite time limit cancelled the test")
             throw error

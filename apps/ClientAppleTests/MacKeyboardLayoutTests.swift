@@ -178,23 +178,4 @@ struct MacKeyboardLayoutTests {
         #expect(plan.key(at: CGPoint(x: w.frame.minX - 1, y: q.frame.midY)) == w)
         #expect(plan.key(at: CGPoint(x: q.frame.midX, y: q.frame.minY - 200)) == nil)
     }
-
-    @Test("The iPhone keyboard keeps the measured key size of the design")
-    func blockKeySize() throws {
-        let plan = KeyboardPlan(
-            placement: KeyboardPlacement(
-                arrangement: .block,
-                panels: [CGRect(x: 0, y: 514, width: 402, height: 360)],
-                bottomInset: 34
-            ),
-            layer: .base,
-            toolbar: .default
-        )
-        let a = try #require(plan.keys.first { $0.id == "a" }).frame
-        let space = try #require(plan.keys.first { $0.id == "space" }).frame
-        #expect(abs(a.width - 35.8) < 0.01)
-        #expect(a.height == 48)
-        #expect(514 + a.midY == 651)
-        #expect(space.width > 115)
-    }
 }

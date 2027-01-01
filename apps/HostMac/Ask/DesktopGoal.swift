@@ -280,11 +280,12 @@ extension DesktopAsk {
 
 extension DesktopAsk.Request {
     func readForPlanning(on mac: HostSessionController) async -> ScreenAnswer {
+        let desktop = mac.ask.services.desktop
         var result = await read(on: mac, retry: false, labels: false)
         for delay in Self.readinessDelays {
             guard case .refused(.noWindow) = result else { break }
-            guard permission(on: mac)(), await (try? Task.sleep(for: .milliseconds(delay))) != nil,
-                  mac.ask.services.desktop.canContinue(self, on: mac), permission(on: mac)() else {
+            guard permission(on: mac)(), await (try? desktop.waits.app(.milliseconds(delay))) != nil,
+                  desktop.canContinue(self, on: mac), permission(on: mac)() else {
                 return .refused(.changed)
             }
             result = await read(on: mac, retry: false, labels: false)

@@ -358,7 +358,7 @@ extension HostSessionArbiter {
         else {
             return true
         }
-        holdWatches[sessionID]?.lastHeard = .now
+        holdWatches[sessionID]?.lastHeard = waitClock.now()
         let action: SessionAction
         do throws(ProtocolError) {
             if frame.channel == .control,

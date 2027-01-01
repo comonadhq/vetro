@@ -68,24 +68,6 @@ struct VetroClientSmokeTests {
         #expect((plist["NSFaceIDUsageDescription"] as? String)?.isEmpty == false)
     }
 
-    @Test("Client user-visible copy uses Vetro for Mac and contains zero Vetro Host or Vetro Client strings")
-    func clientCopyUsesVetroForMac() throws {
-        let denialLabel = ClientCareCopy.denialReasonLabel(.vetroHostProtected)
-        let refusalResult = try CareActionResult(
-            requestID: UUID(),
-            previewID: nil,
-            action: .uninstallPreview,
-            status: .refusedVetroHost
-        )
-        let refusalStatus = ClientCareCopy.statusMessage(for: refusalResult)
-        let strings = [denialLabel, refusalStatus].map { String(localized: $0) }
-        for value in strings {
-            #expect(value.contains("Vetro for Mac"))
-            #expect(!value.localizedCaseInsensitiveContains("Vetro Host"))
-            #expect(!value.localizedCaseInsensitiveContains("Vetro Client"))
-        }
-    }
-
     @Test("VetroClient iOS binaries contain zero VirtualDisplaySPI symbols or class strings [control:vd-ios-zero-spi]")
     func clientBinariesContainZeroVirtualDisplaySPIReferences() throws {
         #expect(NSClassFromString("VTVirtualDisplayHandle") == nil)

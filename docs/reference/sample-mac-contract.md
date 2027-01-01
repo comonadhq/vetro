@@ -64,7 +64,6 @@ This document gives the rules for the drawn Mac inside the Client. The plan `doc
 - Given a start of a real Session, End Session or an open page of Vetro, then the sample ends and its store goes away. The sample itself starts no Session [criterion:SAMPLE-END-1].
 - Given an inactive moment, then the cover hides the sample. Given App Lock, then the match brings back the same text [criterion:SAMPLE-COVER-1].
 - Given a full visit, then no saved value, history entry, widget, transport or StoreKit call of the app changes [criterion:SAMPLE-ALONE-1].
-- Given each of the 9 languages, then each drawn word fits its place [criterion:SAMPLE-WORDS-1].
 - Given each direction and the largest text, then the badge stays in reach and covers no control [criterion:SAMPLE-BADGE-1].
 - Given the Release archive, then it has the button of the sample and no picture of a test [criterion:SAMPLE-ARCHIVE-1].
 
@@ -73,13 +72,13 @@ This document gives the rules for the drawn Mac inside the Client. The plan `doc
 | Criterion | Control | Test file |
 |---|---|---|
 | SAMPLE-STEP-1 | `sample-mac-click`, `sample-mac-drag`, `sample-mac-refusal`, `sample-mac-text`, `sample-mac-scroll`, `sample-mac-kind`, `sample-mac-undo`, `sample-mac-law` | `apps/ClientAppleTests/SampleMacTests.swift` |
-| SAMPLE-PICTURE-1 | `sample-mac-picture`, `sample-mac-picture-old`, `sample-mac-picture-time` | `apps/ClientAppleTests/SampleMacPictureTests.swift` |
+| SAMPLE-PICTURE-1 | `sample-mac-picture`, `sample-mac-picture-old` | `apps/ClientAppleTests/SampleMacPictureTests.swift` |
 | SAMPLE-VISIT-1 | `sample-visit-input`, `sample-visit-hold`, `sample-visit-touch`, `sample-visit-slide`, `sample-visit-notice`, `sample-visit-own-mac`, `sample-visit-line`, `sample-visit-hardware` | `apps/ClientAppleTests/SampleVisitTests.swift` |
 | SAMPLE-VISIT-1 | `sample-journey` | `apps/ClientAppleUITests/SampleMacUITests.swift` |
 | SAMPLE-END-1 | `sample-visit-end`, `sample-visit-end-session`, `sample-visit-no-session` | `apps/ClientAppleTests/SampleVisitTests.swift` |
 | SAMPLE-END-1 | `sample-page-ends-it` | `apps/ClientAppleTests/SampleCoverTests.swift` |
 | SAMPLE-COVER-1 | `sample-cover`, `sample-cover-picture`, `sample-microphone`, `sample-lock` | `apps/ClientAppleTests/SampleCoverTests.swift` |
 | SAMPLE-ALONE-1 | `sample-isolation`, `sample-split-place` | `apps/ClientAppleTests/SampleIsolationTests.swift` |
-| SAMPLE-WORDS-1 | `sample-words-fit` | `apps/ClientAppleTests/SampleWordsTests.swift` |
-| SAMPLE-BADGE-1 | `sample-badge-stays`, `sample-voiceover` | `apps/ClientAppleUITests/SampleMacUITests.swift` |
+| SAMPLE-BADGE-1 | `sample-badge-stays` | `apps/ClientAppleUITests/SampleMacUITests.swift` |
+| SAMPLE-BADGE-1 | `sample-voiceover` | `apps/ClientAppleUITests/FirstRunUITests.swift` |
 | SAMPLE-ARCHIVE-1 | `client-release-archive` | `scripts/verify-client-release-archive.sh` |

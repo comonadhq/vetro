@@ -315,6 +315,7 @@ private extension HostLiveAccessibilityEdgeTests {
             peerStore: InMemoryPeerStore(),
             captureSource: captureSource,
             downloadsStaging: downloadsStaging,
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: accessChecker,
             accessibilityObserver: FakeAccessibilityPermissionObserver(),

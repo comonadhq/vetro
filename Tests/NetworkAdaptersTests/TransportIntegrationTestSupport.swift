@@ -138,10 +138,6 @@ final class GateEntryLatch: Sendable {
 
     private let state = Mutex(State())
 
-    var waiterCount: Int {
-        state.withLock { $0.waiters.count }
-    }
-
     func wait(
         timeout: Duration = .seconds(5),
         clock: any Clock<Duration> = ContinuousClock()
@@ -245,10 +241,6 @@ final class GatedWhoisPeerVerifier: TailnetPeerVerifier, Sendable {
 
     private let entryLatch = GateEntryLatch()
     private let state = Mutex(State())
-
-    var enteredWaiterCount: Int {
-        entryLatch.waiterCount
-    }
 
     func waitUntilWhoisEntered(
         timeout: Duration = .seconds(5),

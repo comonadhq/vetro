@@ -123,7 +123,7 @@ struct PairingCodeColumns: View {
     @State private var hasWaitedLong = false
 
     private var offer: ActivePairingOffer? {
-        controller.isHosting && controller.shownDevices.isReadable ? controller.activePairingOffer : nil
+        controller.shownPairingOffer
     }
 
     private var showsManualDetails: Bool {

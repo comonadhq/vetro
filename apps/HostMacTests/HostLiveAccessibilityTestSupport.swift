@@ -92,6 +92,7 @@ struct LiveAccessibilityRig {
             peerStore: InMemoryPeerStore(),
             captureSource: captureDouble,
             downloadsStaging: LocalDownloadsStaging(downloadsDirectory: downloadsDir, availableBytes: { _ in nil }),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: accessChecker,
             accessibilityObserver: accessObserver,

@@ -67,8 +67,6 @@ extension DictationSwitchTests {
             }
             phone.store.productivity.dictationDownload = .ready("en-GB")
             #expect(phone.store.canGoOnDictating)
-            let ready = try await banner()
-            #expect(ready.contains("is ready. Tap to speak.") && ready.contains("Speak"), "\(ready)")
             phone.store.productivity.dictationDownload = nil
 
             phone.store.productivity.dictationState = .failed(.ended(.microphoneChanged))

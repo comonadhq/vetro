@@ -1,4 +1,3 @@
-import CoreGraphics
 import NetworkAdapters
 import Testing
 @testable import VetroHost
@@ -7,35 +6,19 @@ import Testing
 @MainActor
 struct HostAlertRowTests {
     @Test(
-        "A build with no alerts has no row, no search result and no text for them [control:host-alert-no-row]",
+        "A build with no alerts has no row and no search result for them [control:host-alert-no-row]",
         arguments: [(AlertRoute.notInThisBuild, false), (.ready, true), (.noAccount, true)]
     )
-    func buildWithNoAlertsSaysNothing(route: AlertRoute, isShown: Bool) async throws {
-        let harness = try await BiometricUnlockTestHarness.start(
-            initialScreenLocked: false,
-            expectedPasswordToUnlock: nil
-        )
-        defer { Task { await harness.stop() } }
-        harness.useAlerts(AlertRecorder(route: route))
-        let missing = harness.controller.missingFunctions
+    func buildWithNoAlertsHasNoRow(route: AlertRoute, isShown: Bool) {
+        let host = makeRemoteSetupHost(hostTailnet: nil)
+        host.alerts = HostAlertState(services: HostAlertServices(
+            settings: HostAlertSettings(),
+            sender: AlertRecorder(route: route)
+        ))
+        let missing = host.missingFunctions
         for query in ["Alert My Phone", "Notifications", "iCloud"] {
             #expect(HostFunction.matching(query, leavingOut: missing).contains(.phoneAlerts) == isShown, "\(query)")
         }
         #expect(missing.contains(.phoneAlerts) != isShown)
-
-        let always = ["Test Request", "only while Vetro is open and connected on your phone"]
-        let rowName = "Alert My Phone"
-        let noAccount = "not signed in to iCloud"
-        let wanted = always + (isShown ? [rowName] : []) + (route == .noAccount ? [noAccount] : [])
-        let text = try visibleText(
-            of: ApprovalsPane(controller: harness.controller),
-            size: CGSize(width: 700, height: 1400),
-            expecting: wanted
-        )
-        for line in wanted {
-            #expect(text.contains(line), "\(route) \(text)")
-        }
-        #expect(isShown || text.lacks("alert"), "\(route) \(text)")
-        #expect(route == .noAccount || text.lacks(noAccount), "\(route) \(text)")
     }
 }

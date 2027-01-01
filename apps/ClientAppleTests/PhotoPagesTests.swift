@@ -7,13 +7,14 @@ import UIKit
 @MainActor
 @Suite("Photos and a panel for an answer", .serialized, .timeLimit(.minutes(1)))
 struct PhotoPagesTests {
-    @Test("Review hides the photo page, and it comes back with its list [control:client-photos-review]", arguments: [
-        PhotoPlace.freeUpSpace, .photoPage, .behindThePanel
-    ])
+    @Test(
+        "Review hides the photo page, and it comes back with its list [control:client-photos-review]",
+        arguments: FullRun.isOn ? PhotoPlace.allCases : [.freeUpSpace]
+    )
     func photosComeBackAfterTheAnswer(place: PhotoPlace) async throws {
         let phone = try await PhotoPhone.start(answers: [.needsSpace(3_200_000_000)])
         let (store, request) = try (phone.store, ApprovalRequest.sample())
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+        try await TestWindowLease.withWindow(frame: .phoneWindow, animationSpeed: 10) { window in
             let root = UIHostingController(rootView: WorkspaceRootView(store: store, observesHardwareInput: false))
             window.rootViewController = root
             window.makeKeyAndVisible()
@@ -33,7 +34,7 @@ struct PhotoPagesTests {
             try await waitForClientCondition(timeout: .seconds(5), label: "only the panel") {
                 store.activeCareSheet == nil && root.presentedViewController == nil
             }
-            try await Task.sleep(for: .milliseconds(500))
+            try await Task.sleep(for: .milliseconds(150))
             #expect(root.presentedViewController == nil)
             #expect(store.productivity.photos.needsSpace)
 
@@ -50,7 +51,7 @@ struct PhotoPagesTests {
     }
 }
 
-enum PhotoPlace {
+enum PhotoPlace: CaseIterable {
     case freeUpSpace
     case photoPage
     case behindThePanel

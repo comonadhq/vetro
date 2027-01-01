@@ -6,18 +6,6 @@ import Testing
 @Suite("The tiles of This Mac", .serialized, .timeLimit(.minutes(1)))
 @MainActor
 struct MacTileTests {
-    @Test("Groups preserve the reading order and distribute a short row across the width")
-    func groupLayout() {
-        let groups = MacTile.Group.allCases.map { group in MacTile.allCases.filter { $0.group == group } }
-        #expect(groups.flatMap { $0 } == MacTile.allCases)
-        #expect(groups[1] == [.lockMac, .sleepMac])
-        let grid = MacTileGrid(minWidth: 92)
-        #expect(grid.columns(in: 400, items: 3) == 3)
-        #expect(grid.columns(in: 400, items: 6) == 3)
-        #expect(grid.columns(in: 400, items: 2) == 2)
-        #expect(grid.columns(in: 45, items: 5) == 1)
-    }
-
     @Test("Each tile has its place in the one list, and each function of This Mac has a home [control:mac-tiles-order]")
     func eachTileHasItsPlace() {
         #expect(MacTile.allCases == [

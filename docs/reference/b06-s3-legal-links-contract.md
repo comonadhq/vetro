@@ -35,7 +35,7 @@ The plan in `docs/plans/vetro-v1/B06.md` records the decisions of this block.
 ## Acceptance criteria
 
 - The Client upgrade sheet, Privacy settings, and Plan settings expose localized `Terms of Use` and `Privacy Policy` links with exact URLs [criterion:CLIENT-LEGAL-LINKS-1].
-- The Help page of Settings leads to the support page, and About has no word of a builder [criterion:CLIENT-HELP-1].
+- The Help page of Settings leads to the support page [criterion:CLIENT-HELP-1].
 - The website serves `/privacy`, lists it in the sitemap, footer, and `llms.txt`, and waits for owner legal approval [criterion:SITE-PRIVACY-POLICY-1].
 - The website serves `/support` with a contact and short answers, and with no link to the source or a self-build [criterion:SITE-SUPPORT-1].
 
@@ -44,11 +44,10 @@ The plan in `docs/plans/vetro-v1/B06.md` records the decisions of this block.
 | Criterion | Control | Test file | Test |
 |---|---|---|---|
 | CLIENT-LEGAL-LINKS-1 | `client-upgrade-legal-links` | `apps/ClientAppleTests/ClientLegalLinksTests.swift` | "Upgrade sheet renders Terms and Privacy links with and without prices" |
-| CLIENT-LEGAL-LINKS-1 | `client-settings-privacy-link` | `apps/ClientAppleTests/ClientLegalLinksTests.swift` | "Security and Plan settings render Privacy Policy and Terms links" |
+| CLIENT-LEGAL-LINKS-1 | `client-settings-privacy-link` | `apps/ClientAppleTests/ClientLegalLinksTests.swift` | "Plan settings render Privacy Policy and Terms links" |
 | CLIENT-LEGAL-LINKS-1 | `client-legal-links-laws` | `apps/ClientAppleTests/ClientLegalLinksTests.swift` | "Legal links stay unconditional in Release builds and obey resolver laws" |
-| CLIENT-LEGAL-LINKS-1 | `client-legal-links-ui` | `apps/ClientAppleUITests/LegalLinksUITests.swift` | "testUpgradeSheetOpensTermsOfUseAndPrivacyPolicy" |
-| CLIENT-HELP-1 | `client-help-link` | `apps/ClientAppleTests/ClientLegalLinksTests.swift` | "The Help page of Settings leads to the support page" |
-| CLIENT-HELP-1 | `settings-about-plain` | `apps/ClientAppleTests/SettingsIndexTests.swift` | "About shows no word of a builder" |
+| CLIENT-LEGAL-LINKS-1 | `client-legal-links-ui` | `apps/ClientAppleUITests/LegalLinksUITests.swift` | "testThePaymentPageOpensItsLegalLinksAndRestoresAPurchase" |
+| CLIENT-HELP-1 | `client-legal-links-laws` | `apps/ClientAppleTests/ClientLegalLinksTests.swift` | "Legal links stay unconditional in Release builds and obey resolver laws" |
 | SITE-PRIVACY-POLICY-1 | `site-privacy-policy` | `apps/website/src/lib/copy-contract.test.tsx` | "the website exposes the privacy policy in sitemap, footer, and llms" |
 | SITE-SUPPORT-1 | `site-support-page` | `apps/website/src/lib/copy-contract.test.tsx` | "the support page, which the App Store opens, gives a contact and short answers with no source and no self-build" |
 

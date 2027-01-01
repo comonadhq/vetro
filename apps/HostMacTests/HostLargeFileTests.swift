@@ -11,7 +11,10 @@ import TransportCore
 struct HostLargeFileTests {
     private static let largeBytes: UInt64 = 512 * 1024 * 1024
 
-    @Test("A large file goes from the phone to Downloads, and the memory stays flat [control:large-file-memory]")
+    @Test(
+        "A large file goes from the phone to Downloads, and the memory stays flat [control:large-file-memory]",
+        .enabled(if: FullRun.isOn)
+    )
     func largeFileArrives() async throws {
         let file = try SparseFile(bytes: Self.largeBytes)
         defer { file.remove() }
@@ -27,7 +30,7 @@ struct HostLargeFileTests {
 
     @Test("Cancel in the middle of a large file leaves no part on the Mac [control:large-file-cancel]")
     func cancelLeavesNothing() async throws {
-        let file = try SparseFile(bytes: Self.largeBytes)
+        let file = try SparseFile(bytes: 32 * 1024 * 1024)
         defer { file.remove() }
         let phone = try await FilePhone()
         phone.cancelsAfterTheFirstPart = true

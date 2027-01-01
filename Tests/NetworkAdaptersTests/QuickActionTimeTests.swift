@@ -8,7 +8,7 @@ import TransportCore
 
 @Suite("The time of a quick action", .loopbackNetwork, .timeLimit(.minutes(1)))
 struct QuickActionTimeTests {
-    enum Way: CaseIterable {
+    enum Way {
         case localNetwork
         case tunnel
     }
@@ -35,7 +35,7 @@ struct QuickActionTimeTests {
             .lock,
             routes: [.localNetwork(host: "studio.local", port: 51234)],
             hostPublicKey: mac.publicKey,
-            timeoutSeconds: 1
+            timeoutSeconds: 0.5
         )
 
         #expect(sent.attempted == ["192.0.2.1", "192.0.2.2"])
@@ -45,11 +45,14 @@ struct QuickActionTimeTests {
         }
     }
 
-    @Test(
-        "A request that left the phone keeps its own time for the reply [control:quick-reply-time]",
-        arguments: Way.allCases
-    )
-    func replyHasItsOwnTime(way: Way) async throws {
+    @Test("A request that left the phone keeps its own time for the reply [control:quick-reply-time]")
+    func replyHasItsOwnTime() async throws {
+        async let localNetwork = lockStatus(afterSlowReplyOver: .localNetwork)
+        async let tunnel = lockStatus(afterSlowReplyOver: .tunnel)
+        #expect(try await [localNetwork, tunnel] == [.done, .done])
+    }
+
+    private func lockStatus(afterSlowReplyOver way: Way) async throws -> PowerActionStatus {
         let arbiter = HostSessionArbiter(
             hostStaticKey: mac,
             peerStore: InMemoryPeerStore(initialPeers: [
@@ -58,10 +61,10 @@ struct QuickActionTimeTests {
             controlHeartbeatPolicy: .disabled
         )
         await arbiter.setPowerActionHandler { request in
-            try? await Task.sleep(for: .milliseconds(2500))
+            try? await Task.sleep(for: .milliseconds(900))
             return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
         }
-        #expect(try await lock(on: arbiter, over: way).status == .done)
+        return try await lock(on: arbiter, over: way).status
     }
 
     @Test("A quick action starts no address after its total time [control:quick-total-limit]")
@@ -80,13 +83,13 @@ struct QuickActionTimeTests {
             .lock,
             routes: (1 ... 6).map { .localNetwork(host: "192.0.2.\($0)", port: 51234) },
             hostPublicKey: mac.publicKey,
-            timeoutSeconds: 0.5,
-            totalSeconds: 1.2
+            timeoutSeconds: 0.1,
+            totalSeconds: 0.24
         )
 
         let used = limits.withLock(\.self)
         #expect(!used.isEmpty && used.count < 6)
-        #expect(used.reduce(0, +) <= 1.2)
+        #expect(used.reduce(0, +) <= 0.24)
         #expect(outcome == .unreachable(.timedOut))
     }
 
@@ -97,7 +100,12 @@ struct QuickActionTimeTests {
             let port = try await server.listen(port: 0)
             defer { Task { await server.stop() } }
             return try await ClientQuicTransport(clientStaticKey: phone).sendPowerAction(
-                .lock, host: "127.0.0.1", port: port, hostPublicKey: mac.publicKey, timeoutSeconds: 2, replySeconds: 20
+                .lock,
+                host: "127.0.0.1",
+                port: port,
+                hostPublicKey: mac.publicKey,
+                timeoutSeconds: 0.75,
+                replySeconds: 20
             )
         case .tunnel:
             let server = HostDualWebSocketServer(arbiter: arbiter)
@@ -107,7 +115,7 @@ struct QuickActionTimeTests {
                 .lock,
                 endpoint: DualWebSocketEndpoint(loopbackPort: port),
                 hostPublicKey: mac.publicKey,
-                timeoutSeconds: 2,
+                timeoutSeconds: 0.75,
                 replySeconds: 20
             )
         }

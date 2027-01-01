@@ -16,7 +16,7 @@ extension DictationSwitchTests {
             #expect(phone.store.dictationLanguages.active == "de-DE")
             session.releaseFinish()
             await stop.value
-            try await Task.sleep(for: .milliseconds(50))
+            try await Task.sleep(for: .milliseconds(30))
             #expect(phone.backend.totalStarts == 1)
             #expect(!phone.store.isDictationActive)
         }

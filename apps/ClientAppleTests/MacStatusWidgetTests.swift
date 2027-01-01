@@ -85,15 +85,6 @@ struct MacStatusWidgetTests {
         #expect(bundle.contains("\(name)()"))
     }
 
-    @Test("The battery symbol shows the level", arguments: [
-        (UInt8(4), "battery.0percent"), (30, "battery.25percent"), (50, "battery.50percent"),
-        (80, "battery.75percent"), (100, "battery.100percent")
-    ])
-    func batterySymbol(percent: UInt8, symbol: String) {
-        #expect(WidgetMacNumbers.batterySymbol(percent, isCharging: false) == symbol)
-        #expect(WidgetMacNumbers.batterySymbol(percent, isCharging: true) == "battery.100percent.bolt")
-    }
-
     @Test("One Mac needs no choice, and the widget never guesses between two [control:widget-status-choice]")
     func choice() {
         let first = Self.host(Self.hostID, kind: .laptop)

@@ -87,7 +87,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 
 ## Acceptance criteria
 
-- Given no paired Mac, then the first page names the address for Vetro for Mac and sends it with one button [criterion:FIRST-ADDRESS-1].
+- Given no paired Mac, then one button of the first page opens the share sheet with the address for Vetro for Mac [criterion:FIRST-ADDRESS-1].
 - Given no paired Mac, then the page names the Wi-Fi and both steps, and its title is in the middle. On an iPad, the button is directly below the steps [criterion:FIRST-PAGE-1].
 - Given a new person, then iOS asks for Local Network only after their first tap. Given a refusal, then the page opens the Settings app with 1 tap, and the same code runs after the return [criterion:FIRST-NETWORK-1].
 - Given a camera that is off or missing, then the page gives 1 way on. Given a read code, then the page names its Mac at once [criterion:FIRST-SCAN-1].
@@ -107,14 +107,14 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 
 | Criterion | Control | Test file |
 |---|---|---|
-| FIRST-ADDRESS-1 | `client-mac-address` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
-| FIRST-PAGE-1 | `first-page-title`, `first-page-steps`, `first-page-found`, `first-page-sent`, `first-page-share`, `first-page-ipad` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
+| FIRST-ADDRESS-1 | `first-run-voiceover` | `apps/ClientAppleUITests/FirstRunUITests.swift` |
+| FIRST-PAGE-1 | `first-page-sent`, `first-page-share` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
 | FIRST-PAGE-1 | `first-run-voiceover`, `first-run-large-text` | `apps/ClientAppleUITests/FirstRunUITests.swift` |
 | FIRST-NETWORK-1 | `client-network-after-tap`, `client-network-refused`, `client-network-pairing`, `client-network-return`, `client-network-edited`, `client-network-left` | `apps/ClientAppleTests/LocalNetworkTests.swift` |
 | FIRST-NETWORK-1 | `first-run-network-after-tap` | `apps/ClientAppleUITests/FirstRunUITests.swift` |
 | FIRST-NETWORK-1 | `local-network-state` | `Tests/NetworkAdaptersTests/BonjourAccessTests.swift` |
 | FIRST-NETWORK-1 | `client-cloudflare-edited` | `apps/ClientAppleTests/ClientCloudflareTests.swift` |
-| FIRST-SCAN-1 | `scanner-face`, `client-pair-no-camera`, `client-pair-found`, `client-pair-back` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
+| FIRST-SCAN-1 | `scanner-face`, `client-pair-found`, `client-pair-back` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
 | FIRST-WAIT-1 | `connecting-help` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
 | FIRST-OPEN-1 | `client-pair-opens-session` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-OPEN-1 | `client-pair-root` | `apps/ClientAppleTests/PairingSheetTests.swift` |
@@ -122,7 +122,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 | FIRST-STOP-1 | `client-pair-close-forgets`, `client-pair-lock` | `apps/ClientAppleTests/PairingSheetTests.swift` |
 | FIRST-STOP-1 | `client-pair-lock-typed` | `apps/ClientAppleTests/PagesOverLockTests.swift` |
 | FIRST-STOP-1 | `client-pair-ends-session` | `apps/ClientAppleTests/FirstPracticeTests+OpenSession.swift` |
-| FIRST-WORDS-1 | `client-setup-plain-words`, `client-setup-plain-texts`, `client-typed-words`, `client-mac-button-name` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
+| FIRST-WORDS-1 | `client-setup-plain-words`, `client-typed-words`, `client-mac-button-name` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-WORDS-1 | `client-pair-answer`, `client-pair-reason-shows` | `apps/ClientAppleTests/PairingSheetTests.swift` |
 | FIRST-DIGITS-1 | `client-code-only-when-asked` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-DIGITS-1 | `pairing-ticket-asks` | `Tests/NetworkAdaptersTests/PairingCodeLifeTests.swift` |

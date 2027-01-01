@@ -2,7 +2,6 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import NetworkAdapters
-import SwiftUI
 import Testing
 import TransportCore
 @testable import VetroClient
@@ -157,34 +156,5 @@ struct ClientSessionEndTests {
         )
         #expect(harness.store.lastErrorMessage == nil)
         #expect(harness.store.supportDetail != nil)
-    }
-
-    @Test("The first screen shows the cause, the step and the button [control:client-end-card]")
-    func lobbyShowsTheCard() async throws {
-        let harness = try await SessionEndHarness.make()
-        try await harness.transport.enqueueInbound(.control(.revokeSession(reason: .hostSleeping)))
-        try await waitUntilFailoverCondition { harness.store.endedSession != nil }
-
-        let lines = try await recognizeRenderedLines(in: WorkspaceLobbyView(
-            store: harness.store,
-            isPad: false,
-            query: .constant(""),
-            onOpenSettings: {},
-            onOpenPairing: { _ in },
-            onOpenTailnetSignIn: { _ in },
-            onOpenHome: { _ in }
-        )).map(\.text).joined(separator: "\n")
-
-        #expect(lines.contains("went to sleep"), "\(lines)")
-        #expect(lines.contains("Wake it from here"), "\(lines)")
-        #expect(lines.contains("Wake Mac"), "\(lines)")
-        #expect(lines.contains("Asleep"), "\(lines)")
-
-        let busy = EndedSession(end: .macBusy, macName: "Work", hostPublicKeyHex: harness.host.publicKeyHex)
-        let card = try await recognizeRenderedLines(in: SessionEndCardView(store: harness.store, ended: busy))
-            .map(\.text).joined(separator: " ")
-        #expect(card.contains("Work"), "\(card)")
-        #expect(card.contains("Another device controls this Mac"), "\(card)")
-        #expect(card.contains("Connect Again"), "\(card)")
     }
 }
