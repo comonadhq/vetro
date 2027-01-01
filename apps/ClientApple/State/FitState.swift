@@ -63,6 +63,13 @@ enum FitState: Equatable, Sendable {
         }
     }
 
+    var planWithTemporaryView: FitPlan? {
+        switch self {
+        case let .makingDisplay(plan, _), let .bringingWindow(plan, _): plan
+        case .idle, .findingWindow, .fitted, .goingBack: nil
+        }
+    }
+
     func step(_ event: FitEvent) -> Step {
         switch self {
         case .idle: begin(event)

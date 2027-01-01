@@ -76,8 +76,11 @@ struct ReturnToTheMacTests {
         await harness.disconnect()
     }
 
-    @Test("A drop while the Mac makes its display gives back Split and the keyboard [control:return-fit-view]")
-    func dropDuringFitGivesBackTheView() async throws {
+    @Test(
+        "A drop before the end of the fit gives back Split and the keyboard [control:return-fit-view]",
+        arguments: [false, true]
+    )
+    func dropDuringFitGivesBackTheView(isWindowOnItsWay: Bool) async throws {
         let phone = try await SessionPhone.start(reconnects: true)
         let store = phone.store
         store.openMac(phone.studio)
@@ -86,9 +89,20 @@ struct ReturnToTheMacTests {
         store.saveScreenSetup()
         store.displayFitChanged(to: DisplayFit(region: CGSize(width: 402, height: 301), isPad: false))
         let transport = try #require(phone.shelf.last)
-        await transport.answerWindows([11])
+        await transport.answerWindows([11], moves: nil)
         store.startFit(isPad: false)
         try await phone.wait("the whole picture") { store.screenSetup.view == .full }
+        if isWindowOnItsWay {
+            try await phone.wait("the display") { await phone.displayRequests().count == 1 }
+            let request = try #require(store.displayFocusState.pendingRequestID)
+            try await transport.enqueueInbound(TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(
+                info: makeDisplayInfo(id: 77, isVirtual: true, aspect: .viewport, width: 514, height: 960),
+                surfaceRevision: 2,
+                requestID: request
+            ))
+            try await phone.wait("the window") { await transport.windowSteps.last == "one 11 on 77" }
+            #expect(store.screenSetup.view == .full)
+        }
 
         await transport.simulateDrop()
         try await phone.wait("the next Session") { phone.shelf.count == 2 && store.connectionState.isConnected }

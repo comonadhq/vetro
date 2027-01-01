@@ -74,6 +74,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 - When a step fails, the phone goes back. The old view, the display of the Mac before the fit and the reason show. So no person stays on an empty display.
 - Undo goes back in the same way and gives no reason. The windows return to their old places.
 - App Lock during a step also goes back. A tap on a display or a window during a step ends the steps, and that picture stays.
+- When the link drops or the Session ends during a step, the phone gives back the old view and the keyboard.
 - A Mac with no window, a locked Mac and an older Mac app get no request. A person then reads the reason.
 - The setup window of Vetro for Mac is not in the list. When it is the only window, the phone says that the Mac shows no window.
 
