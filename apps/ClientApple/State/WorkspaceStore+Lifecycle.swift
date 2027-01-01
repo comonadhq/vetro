@@ -41,6 +41,7 @@ extension WorkspaceStore {
         reconcileSurfaceLaunchLifecycle(didEnterBackground: false)
         let requiresSubscriptionCheck = entitlementAdapter.entitlementMode.requiresSubscriptionCheck
         if !faceIDLockController.shouldBlockVideoFrames {
+            startWaitingFirstDial()
             performPendingAlertActionIfReady()
             let audioTask = syncAudioLifecycleSynchronously()
             let focusTask: Task<Void, Never>?
@@ -130,7 +131,7 @@ extension WorkspaceStore {
         if didEnterBackground {
             reconfirmCancelTask = endVisit()
             saveLeftOpenMac()
-            if pendingHostUpdateReconnect != nil {
+            if pendingHostUpdateReconnect != nil || (failoverStatus.isReconnecting && !returnsToAVisit) {
                 stopReconnecting()
             } else if failoverStatus == .exhausted {
                 cancelFailover()
