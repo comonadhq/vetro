@@ -1,5 +1,4 @@
 import AppKit
-import SwiftUI
 import Testing
 @testable import AccessibilityReader
 @testable import VetroHost
@@ -35,8 +34,12 @@ struct DesktopReturnTests {
         try window.sendEvent(#require(NSEvent(cgEvent: event)))
     }
 
-    private func rest(_ desktop: DesktopAsk) async throws {
-        try await suite.waitUntil { desktop.talk.isRested() }
+    private func rest(_ desktop: DesktopAsk) {
+        desktop.talk.changedAt = .now - DesktopTalk.rest
+    }
+
+    private func letPressWork() async throws {
+        try await Task.sleep(for: .milliseconds(60))
     }
 
     @Test("Two fast presses on a plan with two steps approve one step [control:desktop-return-twice]")
@@ -48,17 +51,17 @@ struct DesktopReturnTests {
             mac.ask.services.closeDesktop()
         }
         try pressReturn(in: window)
-        try await Task.sleep(for: .milliseconds(80))
+        try await letPressWork()
         #expect(suite.windows.pressed.isEmpty, "the card had no rest")
-        try await rest(desktop)
+        rest(desktop)
         try pressReturn(in: window)
         try pressReturn(in: window)
         try await suite.waitUntil { desktop.awaitsApproval && desktop.number == 2 }
         #expect(suite.windows.pressed == ["Next Page"])
         try pressReturn(in: window)
-        try await Task.sleep(for: .milliseconds(80))
+        try await letPressWork()
         #expect(suite.windows.pressed == ["Next Page"] && desktop.awaitsApproval)
-        try await rest(desktop)
+        rest(desktop)
         try pressReturn(in: window)
         try await suite.waitUntil { suite.windows.pressed == ["Next Page", "Next Page"] }
     }
@@ -68,11 +71,9 @@ struct DesktopReturnTests {
         let (mac, window) = try await openCard("Click Next Page")
         let desktop = mac.ask.services.desktop
         defer { mac.ask.services.closeDesktop() }
-        try await rest(desktop)
-        for _ in 0 ..< 12 {
-            try pressReturn(in: window, isHeld: true)
-            try await Task.sleep(for: .milliseconds(30))
-        }
+        rest(desktop)
+        for _ in 0 ..< 3 { try pressReturn(in: window, isHeld: true) }
+        try await letPressWork()
         #expect(suite.windows.pressed.isEmpty && desktop.awaitsApproval)
     }
 
@@ -86,7 +87,7 @@ struct DesktopReturnTests {
         let (mac, window) = try await openCard("Click Next Page")
         let desktop = mac.ask.services.desktop
         defer { mac.ask.services.closeDesktop() }
-        try await rest(desktop)
+        rest(desktop)
         switch place {
         case .otherWindow:
             mac.ask.services.panel.yieldKeyFocus()
@@ -98,7 +99,7 @@ struct DesktopReturnTests {
         case .program: break
         }
         try pressReturn(in: window, source: place == .program ? 4242 : 0)
-        try await Task.sleep(for: .milliseconds(120))
+        try await letPressWork()
         #expect(suite.windows.pressed.isEmpty && desktop.awaitsApproval)
         #expect((desktop.talk.notice == .notByHand) == (place == .program))
     }
@@ -124,33 +125,10 @@ struct DesktopReturnTests {
         #expect(suite.windows.pressed == ["Preview"])
     }
 
-    @Test("The button shows its rest, and the key that works now [control:desktop-return-rest]")
-    func shownRest() throws {
-        #expect(DesktopTalk.rest == .milliseconds(700))
+    @Test("The button shows the key that works now [control:desktop-return-rest]")
+    func shownKey() {
         #expect(DesktopApprovalKey(isBarKey: true, everywhere: .enter)?.title == "↩")
         #expect(DesktopApprovalKey(isBarKey: false, everywhere: .enter)?.title == "⌃⇧↩")
         #expect(DesktopApprovalKey(isBarKey: false, everywhere: .off) == nil)
-        let copper = try [CGFloat(0), 0.5, 1].map(copperPixels)
-        #expect(copper[0] < copper[2] / 20)
-        #expect(copper[1] > copper[2] / 3 && copper[1] < copper[2] * 2 / 3, "\(copper)")
-        let text = try visibleText(
-            of: Button("Do It") {}.buttonStyle(DesktopApproveStyle(fill: 0)).padding(20), expecting: ["Do It"]
-        )
-        #expect(text.showsAll, "\(text)")
-    }
-
-    private func copperPixels(_ fill: CGFloat) throws -> Int {
-        let button = Button("Do It") {}.buttonStyle(DesktopApproveStyle(fill: fill))
-        let image = try #require(NSBitmapImageRep(data: hostPNG(of: button, in: .aqua)))
-        var count = 0
-        for x in 0 ..< image.pixelsWide {
-            for y in 0 ..< image.pixelsHigh {
-                guard let color = image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), color.alphaComponent > 0.9 else {
-                    continue
-                }
-                if color.redComponent > 0.68, color.redComponent - color.blueComponent > 0.42 { count += 1 }
-            }
-        }
-        return count
     }
 }

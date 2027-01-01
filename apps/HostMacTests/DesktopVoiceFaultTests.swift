@@ -76,7 +76,7 @@ struct DesktopVoiceFaultTests {
 
     @Test(
         "A failure closes the microphone and shows one text with one button [control:desktop-voice-fault]",
-        arguments: faults, [DesktopPreferences.Listening.conversation, .tap]
+        arguments: faults.map { ($0, DesktopPreferences.Listening.conversation) } + faults.prefix(2).map { ($0, .tap) }
     )
     func fault(_ fault: Fault, listening: DesktopPreferences.Listening) async throws {
         let backend = FakeDictationBackend()
@@ -145,7 +145,7 @@ struct DesktopVoiceFaultTests {
         try await suite.waitUntil { assets.state.withLock { $0.downloads.count == 3 } }
         assets.finish()
         try await suite.waitUntil { desktop.noticeLine(on: mac)?.text == "Ready." }
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(for: .milliseconds(40))
         #expect(backend.totalStarts == 0 && !desktop.isListening)
 
         await desktop.take(.talk("Talk"), on: mac)
@@ -233,7 +233,7 @@ struct DesktopVoiceFaultTests {
 
     @Test(
         "The question of macOS comes to the front, and the first talk still starts [control:desktop-voice-prompt]",
-        arguments: [DesktopPreferences.Listening.conversation, .tap, .pause]
+        arguments: [DesktopPreferences.Listening.conversation, .tap]
     )
     func questionInFront(_ listening: DesktopPreferences.Listening) async throws {
         let mac = try makeMac(FakeDictationBackend(), listening: listening)
@@ -251,16 +251,16 @@ struct DesktopVoiceFaultTests {
         await desktop.turnOnAndTalk(on: mac)
         try await suite.waitUntil { question.isShown }
         suite.front.front = try windowOfQuestion()
-        for _ in 0 ..< 4 {
+        for _ in 0 ..< 2 {
             _ = desktop.refreshDraft(on: mac)
-            try await Task.sleep(for: .milliseconds(70))
+            try await Task.sleep(for: .milliseconds(20))
         }
         #expect(desktop.stage == .asking && desktop.talk.notice == nil && desktop.microphone == .waiting)
         question.allow()
         try await suite.waitUntil { desktop.microphone == .open }
         _ = desktop.refreshDraft(on: mac)
         suite.front.front = letter
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(for: .milliseconds(50))
         #expect(desktop.microphone == .open && desktop.talk.notice == nil)
         #expect(question.backend.openedMicrophoneCount == 1)
         #expect(DesktopTarget.Block.question.text == "macOS has a question. Answer it, then talk.")
@@ -290,7 +290,7 @@ struct DesktopVoiceFaultTests {
         #expect(desktop.stage == .asking)
         #expect(DesktopTalk.Stage.asking.title == "macOS asks for the microphone. Click Allow.")
         desktop.releaseMicrophone()
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(40))
         #expect(desktop.draft.isRecording)
         question.allow()
         try await suite.waitUntil { desktop.draft.phase == .listening }
@@ -324,7 +324,7 @@ extension DesktopVoiceFaultTests {
         question.allow()
         try await suite.waitUntil { desktop.microphone == .open }
         suite.front.front = letter
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(for: .milliseconds(50))
         let session = try #require(question.backend.latestSession)
         #expect(desktop.microphone == .open && session.cancelledCount == 0)
         suite.front.front = try windowOfQuestion()

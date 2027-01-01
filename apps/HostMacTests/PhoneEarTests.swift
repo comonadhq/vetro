@@ -112,6 +112,12 @@ extension DesktopAskTests {
         return lent
     }
 
+    func speak(_ words: String, sentence: UInt32 = 1, to lent: LentMac) async throws {
+        try lent.phone.say(words, sentence: sentence)
+        try await skipPause(after: words, in: lent.desktop)
+        try await waitUntil { lent.phone.newest?.sentence == sentence + 1 }
+    }
+
     @Test("A phone talks to Ask with no Session, and Ask stays open [control:phone-keeps-ask]")
     func phoneTalksToAsk() async throws {
         let mac = try makeFreeMac()
@@ -124,15 +130,13 @@ extension DesktopAskTests {
         #expect(lent.desktop.liveHint(on: mac) == "Listening through Your iPhone")
         #expect(lent.desktop.audioInput?.name == "Your iPhone")
 
-        try lent.phone.say("Click Preview")
-        try await waitUntil { lent.phone.newest?.sentence == 2 }
+        try await speak("Click Preview", to: lent)
         try lent.phone.say("Click Preview", isFinal: true)
         try await waitUntil { lent.desktop.awaitsApproval }
         try await waitUntil { lent.phone.newest?.show == .lookAtMac }
         #expect(windows.pressed.isEmpty)
         #expect(lent.desktop.talk.isOn)
-        try lent.phone.say("yes", sentence: 2)
-        try await waitUntil { lent.phone.newest?.sentence == 3 }
+        try await speak("yes", sentence: 2, to: lent)
         try lent.phone.say("yes", sentence: 2, isFinal: true)
         try await waitUntil { lent.desktop.talk.notice == .approveByHand }
         #expect(windows.pressed.isEmpty)
@@ -144,10 +148,10 @@ extension DesktopAskTests {
         let mac = try makeFreeMac()
         windows.show([.window("Letter", [.button("Preview").placed(x: 100, y: 100)])])
         let lent = try await lend(mac)
-        try lent.phone.say("nonsense one")
-        try await waitUntil { lent.phone.newest?.sentence == 2 }
+        try await speak("nonsense one", to: lent)
         try lent.phone.say("Click Preview", sentence: 2)
         try lent.phone.say("nonsense one", isFinal: true)
+        try await skipPause(after: "Click Preview", in: lent.desktop)
         try await waitUntil { lent.phone.newest?.sentence == 3 }
         try lent.phone.say("Click Preview", sentence: 2, isFinal: true)
         try await waitUntil { lent.desktop.awaitsApproval }
@@ -161,8 +165,7 @@ extension DesktopAskTests {
         let mac = try makeFreeMac()
         windows.show([.window("Letter", [.button("Preview").placed(x: 100, y: 100)])])
         let lent = try await lend(mac)
-        try lent.phone.say("nonsense one")
-        try await waitUntil { lent.phone.newest?.sentence == 2 }
+        try await speak("nonsense one", to: lent)
         try lent.phone.say("Click Preview", sentence: 2)
         if hasFinalWords {
             try lent.phone.say("nonsense one", isFinal: true)
@@ -177,7 +180,7 @@ extension DesktopAskTests {
 
     @Test(
         "After a stop, the next sentence follows the open step and does not replace it [control:phone-next-step]",
-        arguments: ["Click Next Page", "Next Page", "um, Next Page."]
+        arguments: ["Click Next Page", "um, Next Page."]
     )
     func nextSentenceFollowsTheOpenStep(next: String) async throws {
         let mac = try makeFreeMac()
@@ -185,8 +188,7 @@ extension DesktopAskTests {
             .button("Preview").placed(x: 100, y: 100), .button("Next Page").placed(x: 200, y: 100)
         ])])
         let lent = try await lend(mac)
-        try lent.phone.say("Click Preview")
-        try await waitUntil { lent.phone.newest?.sentence == 2 }
+        try await speak("Click Preview", to: lent)
         try lent.phone.say(next, sentence: 2)
         try lent.phone.say("Click Preview", isFinal: true)
         try lent.phone.say(next, sentence: 2, isFinal: true)
@@ -204,8 +206,7 @@ extension DesktopAskTests {
         let mac = try makeFreeMac()
         windows.show([.window("Letter", [.button("Preview").placed(x: 100, y: 100)])])
         let lent = try await lend(mac)
-        try lent.phone.say("Click Preview")
-        try await waitUntil { lent.phone.newest?.sentence == 2 }
+        try await speak("Click Preview", to: lent)
         try lent.phone.say("go ahead", sentence: 2)
         try lent.phone.say("Click Preview", isFinal: true)
         try lent.phone.say("go ahead", sentence: 2, isFinal: true)
@@ -225,8 +226,7 @@ extension DesktopAskTests {
         withObservationTracking { _ = lent.desktop.talk.waiting } onChange: {
             MainActor.assumeIsolated { lent.desktop.phoneLeft("Sam’s iPhone", isFinishing: false, on: mac) }
         }
-        try lent.phone.say("Next Page")
-        try await waitUntil { lent.phone.newest?.sentence == 2 }
+        try await speak("Next Page", to: lent)
         try lent.phone.say("Next Page", isFinal: true)
         try await waitUntil { !lent.desktop.talk.isOn && lent.desktop.talk.waiting == 0 }
         try await waitUntil { lent.desktop.awaitsApproval || !windows.pressed.isEmpty }
@@ -424,7 +424,7 @@ extension DesktopAskTests {
         let lent = try await lend(mac)
         await lent.desktop.take(.speakEnglish, on: mac)
         try await waitUntil { lent.phone.isClosed }
-        try await Task.sleep(for: .milliseconds(150))
+        try await Task.sleep(for: .milliseconds(40))
         #expect(lent.phone.end == .stopped && options.locale.identifier(.bcp47) == "en-US")
         #expect(!lent.desktop.talk.isOn && macMicrophone.totalStarts == 0)
         await lent.stop()

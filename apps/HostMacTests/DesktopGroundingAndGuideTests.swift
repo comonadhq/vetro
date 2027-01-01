@@ -61,6 +61,7 @@ struct DesktopGroundingAndGuideTests {
 
         pointer = GroundingPoint(x: otherFrame.midX, y: otherFrame.midY)
         session.emit(.finalized("click this"))
+        try await suite.skipPause(after: "click this", in: desktop)
         try await suite.waitUntil { desktop.phase != .idle && desktop.phase != .looking }
         guard case let .review(control, .press, .exactName) = desktop.phase else {
             Issue.record("Expected Preview review after finalized click this, got \(desktop.phase)")
@@ -282,7 +283,6 @@ extension DesktopGroundingAndGuideTests {
 
         desktop.handleGuideHardwareClick(source: 42, at: formatPoint, isMouseUp: false, on: mac)
         desktop.handleGuideHardwareClick(source: 42, at: formatPoint, isMouseUp: true, on: mac)
-        try await Task.sleep(for: .milliseconds(80))
         #expect(desktop.number == 1 && desktop.isGuidingInteractiveStep)
 
         desktop.handleGuideHardwareClick(source: 0, at: CGPoint(x: 97, y: 110), isMouseUp: false, on: mac)
@@ -290,7 +290,6 @@ extension DesktopGroundingAndGuideTests {
         desktop.handleGuideHardwareClick(source: 0, at: formatPoint, isMouseUp: false, on: mac)
         #expect(desktop.number == 1 && desktop.isGuidingInteractiveStep)
         desktop.handleGuideHardwareClick(source: 0, at: CGPoint(x: 500, y: 500), isMouseUp: true, on: mac)
-        try await Task.sleep(for: .milliseconds(80))
         #expect(desktop.number == 1 && desktop.isGuidingInteractiveStep)
 
         desktop.handleGuideHardwareClick(source: 0, at: formatPoint, isMouseUp: false, on: mac)
@@ -343,7 +342,6 @@ extension DesktopGroundingAndGuideTests {
         let feedPoint = CGPoint(x: 120, y: 110)
         desktop.handleGuideHardwareClick(source: 0, at: feedPoint, isMouseUp: false, on: mac)
         desktop.handleGuideHardwareClick(source: 0, at: feedPoint, isMouseUp: true, on: mac)
-        try await Task.sleep(for: .milliseconds(60))
         #expect(desktop.number == 1 && desktop.canContinueGuideStep)
 
         suite.windows.show([
@@ -396,7 +394,6 @@ extension DesktopGroundingAndGuideTests {
         #expect(desktop.currentMode == .show && !desktop.isGuidingInteractiveStep && desktop.canContinueGuideStep)
         desktop.handleGuideHardwareClick(source: 0, at: fieldPoint, isMouseUp: false, on: mac)
         desktop.handleGuideHardwareClick(source: 0, at: fieldPoint, isMouseUp: true, on: mac)
-        try await Task.sleep(for: .milliseconds(60))
         #expect(desktop.number == 1 && desktop.canContinueGuideStep)
 
         await desktop.next(on: mac)

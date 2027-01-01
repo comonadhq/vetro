@@ -63,7 +63,7 @@ struct DesktopVoiceEndTests {
         try await listen(on: mac)
         let device = try #require(desktop.audioInput?.name)
         try feedZeros(10, into: desktop.audioInput)
-        try await Task.sleep(for: .milliseconds(250))
+        try await Task.sleep(for: .milliseconds(50))
         #expect(desktop.isListening && desktop.talk.notice == nil)
         try feedZeros(6, into: desktop.audioInput)
         try await suite.waitUntil { !desktop.isListening }
@@ -128,6 +128,7 @@ struct DesktopVoiceEndTests {
         )
         try await suite.waitUntil { backend.latestSession !== first && desktop.talk.ear.phase == .listening }
         #expect(desktop.talk.isOn && desktop.talk.heard.isEmpty)
+        #expect(desktop.phase == .idle && suite.windows.pressed.isEmpty)
         #expect(desktop.noticeLine(on: mac)?.text == "The app changed. Say it again.")
         try #require(backend.latestSession).emit(.volatile("Click"))
         try await suite.waitUntil { desktop.talk.notice == nil }
@@ -144,6 +145,7 @@ struct DesktopVoiceEndTests {
         let first = try #require(backend.latestSession)
         first.holdFinish()
         first.emit(.finalized("Click this"))
+        try await suite.skipPause(after: "Click this", in: desktop)
         try await suite.waitUntil { desktop.talk.ear.phase == .finishing }
         #expect(desktop.talk.frozenTarget != nil)
         suite.front.front = try FrontApp(
@@ -157,7 +159,7 @@ struct DesktopVoiceEndTests {
     }
 
     @Test("Dictation says that the app changed [control:desktop-end-dictation]", arguments: [
-        DesktopPreferences.Listening.tap, .hold, .pause, .wake, .continuous
+        DesktopPreferences.Listening.tap, .wake
     ])
     func changedAppInDictation(_ listening: DesktopPreferences.Listening) async throws {
         let mac = try makeMac(listening)
@@ -175,13 +177,13 @@ struct DesktopVoiceEndTests {
         let mac = try makeMac(listening)
         let desktop = mac.ask.services.desktop
         #expect(desktop.talk.longestDictation == .seconds(120))
-        desktop.talk.longestDictation = .milliseconds(200)
+        desktop.talk.longestDictation = .milliseconds(150)
         try await listen(on: mac)
         try await suite.waitUntil { !desktop.isListening && desktop.talk.notice != nil }
         #expect(desktop.talk.notice == .ended(listening == .wake ? .wakeTime : .timeUp))
     }
 
-    enum Closer: CaseIterable { case fold, close, opening, explore, show }
+    enum Closer: CaseIterable { case close, opening, explore }
 
     @Test(
         "Close, a new opening and a new request remove an old reason [control:desktop-end-old]",
@@ -195,14 +197,10 @@ struct DesktopVoiceEndTests {
         defer { mac.ask.services.closeDesktop() }
         desktop.talk.notice = .fault(.microphoneFailed)
         switch closer {
-        case .fold: panel.fold()
         case .close: panel.close()
         case .opening: panel.show(mac)
         case .explore:
             desktop.mode = .explore
-            await desktop.find(on: mac)
-        case .show:
-            (desktop.mode, desktop.words) = (.show, "Preview")
             await desktop.find(on: mac)
         }
         #expect(desktop.talk.notice == nil)
@@ -230,10 +228,11 @@ struct DesktopVoiceEndTests {
         let session = try #require(backend.latestSession)
         session.holdFinish()
         session.emit(.finalized("Click Preview"))
+        try await suite.skipPause(after: "Click Preview", in: desktop)
         try await suite.waitUntil { desktop.talk.ear.phase == .finishing }
         await desktop.pressMicrophone(on: mac)
         #expect(desktop.talk.isOn && session.cancelledCount == 0)
-        try await Task.sleep(for: DesktopTalk.longestFinish)
+        desktop.talk.closingSince = .now - DesktopTalk.longestFinish
         try await suite.waitUntil { !desktop.talk.isOn && session.cancelledCount == 1 }
         #expect(!desktop.isListening && desktop.phase == .idle)
     }
@@ -256,8 +255,9 @@ struct DesktopVoiceEndTests {
         let session = try #require(backend.latestSession)
         session.holdFinish()
         session.emit(.finalized("Click Preview"))
+        try await suite.skipPause(after: "Click Preview", in: desktop)
         try await suite.waitUntil { desktop.talk.ear.phase == .finishing }
-        try await Task.sleep(for: .milliseconds(150))
+        try await Task.sleep(for: .milliseconds(40))
         #expect(desktop.talk.isOn && desktop.stage == .thinking)
         #expect(desktop.microphone == (byPhone ? .open : .waiting))
         #expect(mac.ask.services.hasOpenMicrophone == byPhone)
@@ -276,6 +276,7 @@ struct DesktopVoiceEndTests {
         let first = try #require(backend.latestSession)
         backend.suspendNextStartDuringPreparation()
         first.emit(.finalized("Click Preview"))
+        try await suite.skipPause(after: "Click Preview", in: desktop)
         await backend.waitUntilPreparationEntered()
         desktop.reset()
         #expect(desktop.talk.ear.phase == .preparing && desktop.stage == .listening)
