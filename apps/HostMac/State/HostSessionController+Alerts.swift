@@ -28,7 +28,7 @@ extension HostSessionController {
             return .notAsked(reason)
         }
         guard !Task.isCancelled else { return .notAsked(.noDevice) }
-        let round = AlertRound()
+        let round = AlertRound(isTest: subject == .test)
         alerts.waiting = round
         let end = start + HostAlertState.timeToConnect
         let sending = Task { await sendAlerts(round, until: end) }
@@ -42,7 +42,7 @@ extension HostSessionController {
             }
         }
         guard hasPhone, !Task.isCancelled else {
-            return .notAsked(round.hasArrived && approvalDesk.monotonicNow() >= end ? .nobodyConnected : .noDevice)
+            return .notAsked(round.reasonForNoPhone(isOver: approvalDesk.monotonicNow() >= end))
         }
         let left = start + HostAlertState.timeForAll - approvalDesk.monotonicNow()
         return await askPhone(subject, within: left, requestID: round.alertID, onDeny: onDeny, act: act)
@@ -115,6 +115,9 @@ extension HostSessionController {
                 history.record(.alert, of: nil, reference: alert.id)
                 round.hasArrived = true
                 alerts.recent.use(at: approvalDesk.monotonicNow())
+                if round.isTest, approvalTest == .sendingAlert {
+                    approvalTest = .alerting
+                }
             }
         }
         round.isSent = true

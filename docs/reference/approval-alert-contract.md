@@ -25,6 +25,7 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 - With an open Session, the Mac sends no remote alert.
 - View-Only, a stop of sharing or a second request blocks the alert. The wait ends if the owner turns alerts off, removes a phone or stops control. The request stays closed when control returns.
 - The Mac sends 5 alerts in 10 minutes at most. An alert that no server took does not count.
+- Test Request in Settings says that the Mac sends an alert. It says that the alert is sent only after a server took it. When no server took one, it says so and names the connection of the Mac.
 - With no Session, the Mac sends one record for each paired phone and waits 60 seconds. This covers coding-agent approvals, macOS permission and system dialogs (`MacPromptApproval`), and macOS password or Touch ID prompts. The first phone that connects gets the request or live prompt state in its Session.
 - The request then has the rest of 140 seconds, and 120 at most. This fits in the 150 seconds of the coding agent.
 - The Mac removes its records when a phone connected or the time ended. The request does not wait for that.
@@ -77,7 +78,7 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 |---|---|---|
 | ALERT-1 | `alert-seal`, `alert-key`, `alert-record`, `alert-wire` | `Tests/NetworkAdaptersTests/ApprovalAlertSealTests.swift` |
 | ALERT-2 | `host-alert-connect`, `host-alert-slow` | `apps/HostMacTests/HostApprovalTests.swift`, `apps/HostMacTests/HostMacPromptApprovalTests.swift` |
-| ALERT-3 | `host-alert-off`, `host-alert-session`, `host-alert-limits`, `host-alert-no-server` | `apps/HostMacTests/HostApprovalTests.swift` |
+| ALERT-3 | `host-alert-off`, `host-alert-session`, `host-alert-limits`, `host-alert-no-server`, `host-alert-test-line` | `apps/HostMacTests/HostApprovalTests.swift` |
 | ALERT-4 | `client-alert-open`, `client-alert-lock`, `client-alert-over`, `client-alert-forgotten` | `apps/ClientAppleTests/ClientAlertTests.swift`, `apps/ClientAppleTests/ClientPromptNotificationTests.swift` |
 | ALERT-5 | `host-alert-no-row` | `apps/HostMacTests/HostAlertRowTests.swift` |
 | ALERT-7 | `alert-offer-moment`, `alert-offer-closed`, `alert-offer-no-build`, `alert-offer-ipad`, `alert-page-step` | `apps/ClientAppleTests/AlertOfferTests.swift` |

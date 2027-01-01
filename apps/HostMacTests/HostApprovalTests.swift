@@ -170,7 +170,7 @@ struct HostApprovalTests {
 
         let test = Task { await harness.controller.sendTestApproval() }
         try await waitUntilMain { sender.sent.count == 1 }
-        #expect(harness.controller.approvalTest == .alerting)
+        try await waitUntilMain { harness.controller.approvalTest == .alerting }
         let hostKey = try #require(harness.controller.hostPublicKey)
         let seal = try ApprovalAlertSeal(client: harness.clientKey, host: hostKey)
         let alert = try #require(seal.open(sender.sent[0].sealed))
@@ -257,7 +257,7 @@ struct HostApprovalTests {
         harness.controller.turnAlerts(true)
 
         for count in 1 ... 6 {
-            #expect(await harness.controller.askPhoneAnywhere(.test) { _ in .done } == .notAsked(.noDevice))
+            #expect(await harness.controller.askPhoneAnywhere(.test) { _ in .done } == .notAsked(.alertNotSent))
             #expect(sender.sent.count == count)
         }
     }
@@ -317,6 +317,7 @@ struct HostApprovalTests {
             (.ended(.failed), "This Mac couldn’t finish the request. It did nothing."),
             (.ended(.withdrawn), "The connection or the control of this Mac ended. This Mac did nothing."),
             (.notAsked(.noDevice), "No iPhone or iPad controls this Mac now. Open Vetro there and connect first."),
+            (.notAsked(.alertNotSent), "This Mac couldn’t send the alert. Check its connection, then try again."),
             (
                 .notAsked(.nobodyConnected),
                 "No phone connected in 1 minute. If no alert came, check Alerts From Your Macs there. "
@@ -419,6 +420,33 @@ extension BiometricUnlockTestHarness {
 }
 
 extension HostApprovalTests {
+    @Test(
+        "Settings says that an alert is sent only after a server took it [control:host-alert-test-line]",
+        arguments: [true, false]
+    )
+    func waitsForTheServer(isRefused: Bool) async throws {
+        let sender = AlertRecorder(isStuck: true, isRefused: isRefused)
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false, expectedPasswordToUnlock: nil, sendHello: false
+        )
+        defer { Task { await harness.stop() } }
+        harness.useAlerts(sender)
+        let controller = harness.controller
+        controller.turnAlerts(true)
+
+        let test = Task { await controller.sendTestApproval() }
+        try await waitUntilMain { sender.sent.count == 1 }
+        #expect(controller.approvalTest == .sendingAlert)
+        #expect(controller.approvalTest.line == "This Mac sends an alert to your phone…")
+        sender.release()
+        if !isRefused {
+            try await waitUntilMain { controller.approvalTest == .alerting }
+            harness.clockBox.advance(by: 60)
+        }
+        await test.value
+        #expect(controller.approvalTest == .finished(.notAsked(isRefused ? .alertNotSent : .nobodyConnected)))
+    }
+
     enum EndOfWait: CaseIterable {
         case alertsOff, viewOnly, deadline, cancelled
     }

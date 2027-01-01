@@ -9,6 +9,8 @@ extension HostApprovalTest {
             "Shows on your iPhone or iPad what a request looks like. Nothing changes on this Mac."
         case let .waiting(deviceName):
             "Waiting for the answer on \(deviceName)."
+        case .sendingAlert:
+            "This Mac sends an alert to your phone…"
         case .alerting:
             "This Mac sent an alert to your phone. Open Vetro there to answer."
         case let .finished(outcome):
@@ -27,6 +29,7 @@ private extension ApprovalOutcome {
         case .ended(.changed): "The request changed before the answer. This Mac did nothing."
         case .ended(.failed): "This Mac couldn’t finish the request. It did nothing."
         case .notAsked(.noDevice): "No iPhone or iPad controls this Mac now. Open Vetro there and connect first."
+        case .notAsked(.alertNotSent): "This Mac couldn’t send the alert. Check its connection, then try again."
         case .notAsked(.nobodyConnected):
             "No phone connected in 1 minute. If no alert came, check Alerts From Your Macs there. "
                 + "If one came, check the connection of the phone."

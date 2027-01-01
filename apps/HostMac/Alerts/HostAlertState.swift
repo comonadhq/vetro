@@ -37,16 +37,26 @@ struct HostAlertServices {
 @MainActor
 final class AlertRound {
     let alertID: UUID
+    let isTest: Bool
     var recordIDs: [UUID] = []
     var hasArrived = false
     var isSent = false
 
-    init(alertID: UUID = UUID()) {
+    init(alertID: UUID = UUID(), isTest: Bool = false) {
         self.alertID = alertID
+        self.isTest = isTest
     }
 
     var canBringAPhone: Bool {
         hasArrived || !isSent
+    }
+
+    func reasonForNoPhone(isOver: Bool) -> ApprovalNotAsked {
+        if hasArrived {
+            isOver ? .nobodyConnected : .noDevice
+        } else {
+            isSent && !recordIDs.isEmpty ? .alertNotSent : .noDevice
+        }
     }
 }
 

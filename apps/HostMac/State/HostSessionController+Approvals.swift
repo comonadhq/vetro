@@ -5,12 +5,13 @@ import NetworkAdapters
 enum HostApprovalTest: Equatable, Sendable {
     case notSent
     case waiting(deviceName: String)
+    case sendingAlert
     case alerting
     case finished(ApprovalOutcome)
 
     var isWaiting: Bool {
         switch self {
-        case .waiting, .alerting: true
+        case .waiting, .sendingAlert, .alerting: true
         case .notSent, .finished: false
         }
     }
@@ -31,7 +32,7 @@ extension HostSessionController {
         if let sessionID = activeSessionID, let peer = approvingPeer(sessionID: sessionID) {
             approvalTest = .waiting(deviceName: peer.deviceName)
         } else if alerts.canSend {
-            approvalTest = .alerting
+            approvalTest = .sendingAlert
         }
         approvalTest = await .finished(askPhoneAnywhere(.test) { _ in .done })
     }
