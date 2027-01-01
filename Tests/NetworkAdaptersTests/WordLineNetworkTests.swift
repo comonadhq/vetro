@@ -164,6 +164,32 @@ struct WordLineNetworkTests {
         await mac.server.stop()
     }
 
+    @Test("In Tailscale, each dial has its own path, so an older Mac is not away [control:word-old-mac-tailscale]")
+    func olderMacInTailscale() async throws {
+        let mac = try await LineMac.start(takesWords: false)
+        let relays = Mutex<[SilentRelay]>([])
+        let client = WordLineClient(
+            clientStaticKey: mac.phoneKey,
+            hostAddressResolver: { [$0] },
+            tailnetDialEndpoint: { [port = mac.port] _ in
+                let relay = SilentRelay(admitsOnePhone: true)
+                relays.withLock { $0.append(relay) }
+                return (try? relay.start(to: port)).map { QuicDialEndpoint(host: "127.0.0.1", port: $0) }
+            }
+        )
+        let answer = try await client.open(
+            routes: [.tailnet(TailnetRoute(magicDNSName: "mac-vetro.tail1a2b3.ts.net"))],
+            hostPublicKey: mac.hostKey.publicKey,
+            timeoutSeconds: 3
+        )
+        relays.withLock { $0.forEach { $0.stop() } }
+        await mac.server.stop()
+        guard case .refused(.hostTooOld) = answer else {
+            Issue.record("The phone does not know that the Mac is too old: \(answer)")
+            return
+        }
+    }
+
     @Test("Only a paired phone opens a line [control:word-only-paired]")
     func strangersOpenNoLine() async throws {
         let mac = try await LineMac.start()
