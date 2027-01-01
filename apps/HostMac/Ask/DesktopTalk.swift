@@ -405,13 +405,8 @@ extension DesktopTalk {
         textEditMonitor = NSEvent.addGlobalMonitorForEvents(
             matching: [.keyDown, .leftMouseDown, .rightMouseDown]
         ) { event in
-            if event.type == .keyDown {
-                let mods = event.modifierFlags.intersection([.control, .option, .command, .shift])
-                let isVetroKey = event.keyCode == 53
-                    || (mods == [.control, .option] && event.keyCode == 6)
-                    || (mods == [.control, .shift] && [9, 36, 49].contains(event.keyCode))
-                if isVetroKey { return }
-            }
+            if event.type == .keyDown,
+               event.keyCode == 53 || DesktopShortcut.isAskKey(event.keyCode, with: event.modifierFlags) { return }
             counter.bump()
         }
     }

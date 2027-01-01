@@ -96,11 +96,11 @@ struct AskPaneTests {
         let mac = makeRemoteSetupHost(hostTailnet: nil)
         mac.turnAsk(true)
         var typing: [DesktopShortcut.Key] = []
-        let accept: DesktopShortcut.Register = { _, _ in true }
+        let accept: DesktopShortcut.Register = { _, _, _ in true }
         let shortcut = DesktopShortcut(
             defaults: defaults,
             register: accept,
-            registerTyping: { key, _ in
+            registerTyping: { key, _, _ in
                 typing.append(key)
                 return true
             },
@@ -169,7 +169,7 @@ struct AskPaneTests {
     func shortcutLineFollowsTheListenMode() {
         let mac = makeRemoteSetupHost(hostTailnet: nil)
         mac.turnAsk(true)
-        let accept: DesktopShortcut.Register = { _, _ in true }
+        let accept: DesktopShortcut.Register = { _, _, _ in true }
         let shortcut = DesktopShortcut(defaults: nil, register: accept)
         for listening in DesktopPreferences.Listening.allCases {
             #expect(shortcut.line(for: listening) == "Choose a key that opens Ask from any app.")

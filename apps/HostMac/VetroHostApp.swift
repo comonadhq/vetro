@@ -172,7 +172,8 @@ enum HostAppBootstrap {
         configureLiveServices(
             on: controller,
             defaults: liveDefaults,
-            promptMouse: HostMousePort.live()
+            promptMouse: HostMousePort.live(),
+            keys: layoutSnapshot
         )
         return controller
     }
@@ -200,7 +201,8 @@ enum HostAppBootstrap {
     private static func configureLiveServices(
         on controller: HostSessionController,
         defaults: UserDefaults,
-        promptMouse: (any VirtualMousePort)?
+        promptMouse: (any VirtualMousePort)?,
+        keys: ASCIICapableLayoutSnapshot
     ) {
         controller.history = NotificationHistory(defaults: defaults)
         controller.alerts = HostAlertState(services: .live(defaults: defaults))
@@ -210,6 +212,9 @@ enum HostAppBootstrap {
         controller.sharing.setup.services = .live()
         controller.sharing.screenServices = HostScreenServices(check: .live)
         AskScreen.owner.mac = controller
+        keys.follow { [weak controller] layout in
+            if let controller { controller.ask.services.shortcut.useLayout(layout, on: controller) }
+        }
     }
 
     @MainActor

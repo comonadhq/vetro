@@ -34,6 +34,7 @@ public struct ASCIICapableLayoutMap: Equatable, Sendable {
         private let current: Mutex<ASCIICapableLayoutMap>
         private let currentKeys: Mutex<MacKeyLayout>
         private let observer: Mutex<LayoutObserverToken?>
+        @MainActor private var follower: (@MainActor (MacKeyLayout) -> Void)?
 
         @MainActor
         public init(observeSystemChanges: Bool = true) {
@@ -79,6 +80,13 @@ public struct ASCIICapableLayoutMap: Equatable, Sendable {
             current.withLock { $0 = updated }
             let updatedKeys = MacKeyLayout.currentSystem()
             currentKeys.withLock { $0 = updatedKeys }
+            follower?(updatedKeys)
+        }
+
+        @MainActor
+        public func follow(_ use: @escaping @MainActor (MacKeyLayout) -> Void) {
+            follower = use
+            use(keyLayout)
         }
     }
 
