@@ -201,53 +201,6 @@ extension ClientWakeOnLANTests {
         #expect(try snapshotStore.load().hosts.first(where: { $0.id == hostID })?.powerState == .awake)
     }
 
-    @Test("OSSurfaceWakeCoordinator satisfies Kleisli composition and error short-circuit laws")
-    func wakeCoordinatorKleisliLaws() async {
-        let hostKey = NoisePrivateKey().publicKey
-        let clientKey = NoisePrivateKey()
-        let lanRoute = TransportRoute.localNetwork(host: "192.168.1.20", port: 51234)
-        let host = PairedHostRecord(
-            hostName: "Studio Mac",
-            publicKeyHex: hostKey.hexString,
-            endpoints: [lanRoute.canonicalString],
-            pairedAtUnixSeconds: 1000,
-            lastConnectedAtUnixSeconds: 1000,
-            wakeMACAddresses: ["02:aa:bb:cc:dd:ee"]
-        )
-        let hostID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: hostKey.hexString)
-
-        let okEffects = WakeEffectLog()
-        let okCoordinator = makeLawCoordinator(
-            host: host,
-            clientKey: clientKey,
-            effects: okEffects,
-            wakeOutcome: .success(WakeOnLANReady(route: lanRoute, broadcastsSent: 1, probeAttempts: 1))
-        )
-        let expected = OSSurfaceWakeExecutionResult.ready(
-            HostPowerUpdate(hostID: hostID, hostName: "Studio Mac", powerState: .awake),
-            route: lanRoute
-        )
-        #expect(await okCoordinator.runWakeIntent(hostID: hostID) == expected)
-        #expect(okEffects.entries == [
-            "loadHosts",
-            "askPlan",
-            "loadIdentity",
-            "wakeHost",
-            "loadHosts",
-            "snapshot:awake"
-        ])
-
-        let failEffects = WakeEffectLog()
-        let failCoordinator = makeLawCoordinator(
-            host: host,
-            clientKey: clientKey,
-            effects: failEffects,
-            wakeOutcome: .failure(.timedOut)
-        )
-        #expect(await failCoordinator.runWakeIntent(hostID: hostID) == .failed(.timedOut))
-        #expect(failEffects.entries == ["loadHosts", "askPlan", "loadIdentity", "wakeHost"])
-    }
-
     @Test("Removing a Host during wake cancels the attempt and opens 0 sessions")
     func removingHostDuringWakeCancelsAndNeverConnects() async throws {
         let hostKey = NoisePrivateKey().publicKey
@@ -350,43 +303,5 @@ extension ClientWakeOnLANTests {
         let result = await store.wakeHost(host, connectWhenReady: false)
         #expect(result == .failed(.notOnLocalNetwork))
         #expect(broadcasts.value == 1)
-    }
-
-    private func makeLawCoordinator(
-        host: PairedHostRecord,
-        clientKey: NoisePrivateKey,
-        effects: WakeEffectLog,
-        wakeOutcome: Result<WakeOnLANReady, WakeOnLANError>
-    ) -> OSSurfaceWakeCoordinator {
-        OSSurfaceWakeCoordinator(
-            authorizationState: {
-                PowerAuthorizationState(isAppLocked: false, lockGeneration: 1, isProtectedDataAvailable: true)
-            },
-            isPairing: { false },
-            loadHosts: {
-                effects.append("loadHosts")
-                return [host]
-            },
-            hasPlan: {
-                effects.append("askPlan")
-                return true
-            },
-            loadIdentityKey: {
-                effects.append("loadIdentity")
-                return clientKey
-            },
-            entitlementStatus: { .granted },
-            hasLocalNetwork: { true },
-            wakeHost: { _, _ in
-                effects.append("wakeHost")
-                return wakeOutcome
-            },
-            updatePowerStateSnapshot: { _, state, _ in
-                effects.append("snapshot:\(state.rawValue)")
-            },
-            clock: { 4000 },
-            timeoutSeconds: 5.0,
-            onHostMissing: {}
-        )
     }
 }

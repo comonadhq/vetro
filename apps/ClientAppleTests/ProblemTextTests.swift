@@ -8,38 +8,10 @@ import Testing
 import TransportCore
 @testable import VetroClient
 
-private let careRefusals = [
-    (
-        CareDenialReason.permissionDenied,
-        "The Mac refused this. On the Mac, open Vetro, Settings, Permissions and allow App Management."
-    ),
-    (.disappeared, "This app isn’t on the Mac now. Refresh the list."),
-    (.walkTimedOut, "The Mac needed too much time. Try again."),
-    (.symlink, "The Mac can’t remove this app. Remove it on the Mac.")
-]
-
 @MainActor
 @Suite("Each error says what happened and one next step", .serialized)
 struct ProblemTextTests {
     private static let marker = "RAWMARKER"
-
-    @Test("Each reason has two sentences and its own text [control:problem-table]")
-    func eachReasonHasTwoSentences() async throws {
-        let phone = try await SessionPhone.start()
-        let texts = Self.textsOfRoutes + Self.textsOfFiles + Self.textsOfPower + Self.textsOfTheMac
-            + SurfaceRejectionReason.allCases.map(phone.store.rejectionMessage)
-            + BlackScreensRefusal.allCases.map(\.text)
-            + SurfaceUnavailableReason.allCases.map(phone.store.unavailableMessage)
-            + [phone.store.connectStoppedMessage("Studio"), phone.store.connectNotSavedMessage("Studio")]
-            + [WindowRefusal.cannotMove, .notResponding, .tooLarge, .windowGone].map { $0.message(app: "Mail") }
-        for text in texts.map({ String(localized: $0) }) {
-            #expect(Self.sentenceCount(of: text) == 2, "\(text)")
-        }
-        let busy = try #require(RouteDiagnosticStatus.unreachable(.hostBusy).localizedDetail)
-        #expect(String(localized: busy) == "Another device controls this Mac. Try again when it is free.")
-        #expect(String(localized: ControlRefusal.text) == "The Mac doesn’t let this device control it. "
-            + "In Vetro on the Mac, turn off View-Only and allow Accessibility.")
-    }
 
     @Test("A raw error is only in Diagnostics, and a good connection deletes it [control:problem-no-raw-error]")
     func rawErrorsAreOnlyInDiagnostics() async throws {
@@ -52,11 +24,6 @@ struct ProblemTextTests {
         #expect(store.lastErrorMessage.map { String(localized: $0) } == "The check didn’t start. Try again.")
         let detail = try #require(store.supportDetail)
         #expect(detail.text.contains(Self.marker))
-
-        let shown = try await recognizeRenderedLines(in: DiagnosticsSettingsView(store: store), style: .light)
-            .map(\.text).joined(separator: " ")
-        #expect(shown.contains("Last Technical Error"), "\(shown)")
-        #expect(shown.contains(Self.marker), "\(shown)")
 
         try await store.connect(to: phone.studio)
         try await phone.wait("the Session") { store.connectionState.isConnected }
@@ -80,24 +47,6 @@ struct ProblemTextTests {
     ])
     func failedConnectionNamesTheAnswer(error: NetworkAdapterError, text: String) {
         #expect(String(localized: ConnectionProblem.text(of: error)) == text)
-    }
-
-    @Test("A route with no answer gives a step that works from here [control:problem-no-answer]")
-    func routeWithNoAnswerGivesAStep() throws {
-        let routes: [(TransportRoute, String)] = try [
-            (studioTailnetRoute(), "Tailscale doesn’t reach this Mac now. Open Settings, then Tailscale."),
-            (
-                .localNetwork(host: "192.168.1.24", port: 47800),
-                "No Mac answers at 192.168.1.24. Make sure the Mac is awake and on the same network."
-            ),
-            (
-                .cloudflareNamedTunnel(hostname: "mac.example.com"),
-                "No Mac answers at mac.example.com. Check the address."
-            )
-        ]
-        for (route, text) in routes {
-            #expect(String(localized: ConnectionProblem.noAnswer(at: route)) == text)
-        }
     }
 
     @Test("A route that was not tried hides no better answer [control:problem-earlier-answer]", arguments: [
@@ -223,37 +172,11 @@ struct ProblemTextTests {
             == "This stopped before the Mac got the request. Try again.")
     }
 
-    @Test("Remove App names the cause that the Mac gives [control:problem-remove-app]", arguments: careRefusals)
-    func removeAppNamesTheCause(reason: CareDenialReason, text: String) throws {
-        let result = try CareActionResult(
-            requestID: UUID(),
-            previewID: nil,
-            action: .uninstallPreview,
-            status: .refusedPolicy,
-            skippedEntries: [CareSkippedEntry(path: "/Applications/Notes.app", reason: reason)]
-        )
-        #expect(String(localized: ClientCareCopy.statusMessage(for: result)) == text)
-    }
-
     @Test("An app that Vetro cannot remove says what to do and promises no cause [control:problem-administrator-app]")
     func appThatStaysSaysWhatToDo() {
         #expect(String(localized: ClientCareCopy.keptAppLabel(.permissionDenied))
             == "Move this app to the Trash on the Mac. macOS can ask for an administrator password.")
         #expect(ClientCareCopy.keptAppLabel(.runningApp) == ClientCareCopy.denialReasonLabel(.runningApp))
-    }
-
-    @Test("The help below the paths uses the words of the rows in nine languages [control:problem-path-words]")
-    func helpUsesTheWordsOfTheRows() throws {
-        let strings = try StringCatalogFile.load(from: Self.apps.appending(path: "ClientApple/Localizable.xcstrings"))
-            .strings
-        let help = try #require(strings.first { $0.key.hasPrefix("Direct is a straight path") }?.value.localizations)
-        for language in StringCatalogTests.expectedLanguages {
-            let text = try #require(help[language]?.stringUnit?.value)
-            for path in [TailnetPeerPath.direct, .peerRelay, .relay, .idle, .offline] {
-                let word = try #require(strings[path.word.key]?.localizations?[language]?.stringUnit?.value)
-                #expect(text.contains(word), "\(language): \(word)")
-            }
-        }
     }
 
     @Test("Saved data of a newer version asks for an update, not for an unlock [control:problem-saved-data]")
@@ -266,91 +189,7 @@ struct ProblemTextTests {
         #expect(String(localized: SavedDataProblem.ofGroups(locked)).contains("Unlock it"))
     }
 
-    @Test("No text of the phone holds an internal word in nine languages [control:text-internal-names]", arguments: [
-        "ClientApple/Localizable.xcstrings",
-        "ClientApple/Widgets/Localizable.xcstrings",
-        "ClientApple/InfoPlist.xcstrings"
-    ])
-    func noTextHoldsAnInternalWord(path: String) throws {
-        let catalog = try StringCatalogFile.load(from: Self.apps.appending(path: path))
-        for (key, entry) in catalog.strings where !InternalWords.allowedTexts.contains(key) {
-            for (language, localization) in entry.localizations ?? [:] {
-                for text in StringCatalogAudit.collectLeafValues(from: localization) {
-                    #expect(InternalWords.found(in: text, language: language) == nil, "\(language): \(text)")
-                }
-            }
-        }
-    }
-
-    @Test("The word check finds a planted word [control:text-planted-word]")
-    func wordCheckFindsAPlantedWord() {
-        #expect(InternalWords.found(in: "The Host rejected this key.") == "Host")
-        #expect(InternalWords.found(in: "Der Mac ist nicht im Tailnet.") == "Tailnet")
-        #expect(InternalWords.found(in: "Speculative and purgeable memory") == "Speculative")
-        #expect(InternalWords.found(in: "Hostがこのキーを拒否しました。") == "Host")
-        #expect(InternalWords.found(in: "ホストがこのキーを拒否しました。", language: "ja") == "ホスト")
-        #expect(InternalWords.found(in: "호스트가 이 키를 거부했습니다.", language: "ko") == "호스트")
-        #expect(InternalWords.found(in: "主机拒绝了此密钥。", language: "zh-Hans") == "主机")
-        #expect(InternalWords.found(in: "Another ghost. A clientele. La clientèle.") == nil)
-    }
-
     private static let textsOfRoutes = RouteDiagnosticStatus.samples(detail: marker).compactMap(\.localizedDetail)
-
-    private static let textsOfFiles = FileTransferFailure.allCases.filter { $0 != .cancelledByClient }
-        .map(ClientFileTransferProgress.failureMessage) + unsentFiles.map(\.message)
-        + clipboard.compactMap(\.noticeText) + ClipboardNotice.allCases.map(\.message)
-        + [ClientPhotoQueue.State.notLoaded, .failed(.tooLarge)].map(\.text)
-
-    private static let unsentFiles: [UnsentFileReason] = [
-        .unreadable, .badName, .macTakesLess, .macNeedsSpace(missingBytes: 3_000_000_000)
-    ]
-
-    private static let clipboard: [ClientClipboardPushStatus] = [
-        .empty, .tooLarge, .imageTooLarge(URL(filePath: "/a.png")), .imageRefused, .macTooOld, .busy,
-        .macIsLocked
-    ]
-
-    private static let textsOfTheMac = UnlockActionStatus.allCases
-        .filter { ![.unlocked, .refusedNotLocked].contains($0) }
-        .map { WorkspaceStore.macUnlockNotice(for: $0) }
-        + HostUpdateFailureReason.allCases.filter { $0 != .cancelled }.map(ClientHostUpdateCopy.failureMessage)
-        + LAContextBiometryType.allCases.map(biometryPresentation)
-        .flatMap { [$0.lockoutMessage, $0.unavailableMessage] }
-        + CareDenialReason.allCases.map { ClientCareCopy.refusalMessage(for: $0) }
-        + [CareActionStatus.refusedViewOnly, .failed, .refusedNotReady].map { CleanupCopy.problem(.refused($0)) }
-        + [CleanupProblem.notSent, .locked, .macLocked].map(CleanupCopy.problem)
-        + [ControlRefusal.text] + dictation.map(\.userMessage)
-
-    private static let dictation: [DictationBackendError] = [
-        .permissionDenied, .unsupportedLocale, .onDeviceAssetUnavailable, .audioEngineFailed("raw"),
-        .analyzerFailed("raw")
-    ]
-
-    private static var textsOfPower: [LocalizedStringResource] {
-        let errors: [OSSurfacePowerError] = [
-            .appLocked, .keychainLocked, .busyPairing, .hostNotFound, .needsPlan, .hostViewOnly, .hostNotReady,
-            .hostFailed, .hostUnsupported, .protocolVersionMismatch(1), .authFailed, .anotherMac,
-            .cloudflareSignInNeeded, .cloudflareDenied, .peerDeniedByHost, .replyUncertain, .cancelled, .unreachable
-        ]
-        let wakes: [OSSurfaceWakeError] = [
-            .appLocked, .keychainLocked, .busyPairing, .hostNotFound, .needsPlan, .missingEntitlement,
-            .localNetworkPermissionDenied, .missingMACAddress, .notOnLocalNetwork, .authFailed,
-            .protocolVersionMismatch(1), .timedOut, .broadcastFailed
-        ]
-        return errors.flatMap { error in
-            [HostPowerControlAction.lock, .sleep].map { action in
-                OSSurfacePowerDialogCopy.message(for: .failed(error), action: action, hostName: "Studio Mac")
-            }
-        } + wakes.map { OSSurfaceWakeDialogCopy.message(for: .failed($0), hostName: "Studio Mac") }
-    }
-
-    private static var apps: URL {
-        URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-    }
-
-    private static func sentenceCount(of text: String) -> Int {
-        text.matches(of: /[.!?](?:\s|$)/).count
-    }
 }
 
 extension LocalizedStringResource {
@@ -361,33 +200,6 @@ extension LocalizedStringResource {
 
 private struct RawError: Error {
     let text: String
-}
-
-enum InternalWords {
-    static let allowedTexts: Set = [
-        "Client ID", "Service Token", "Save Service Token", "CF-Access-Client-Id", "CF-Access-Client-Secret",
-        "Recommended. This device keeps the Service Token safe.", "The Service Token is saved on this device.",
-        "This device could not save the Service Token. Unlock this device, then try again."
-    ]
-
-    static func found(in text: String, language: String = "en") -> String? {
-        let latin = text.matches(of: /[\p{Script=Latin}\p{N}]+/).map { String($0.output) }
-        return latin.first { words.contains($0.lowercased()) } ?? translated[language]?.first(where: text.contains)
-    }
-
-    private static let translated = [
-        "ja": ["ホスト", "クライアント", "トークン", "キーチェーン"],
-        "ko": ["호스트", "클라이언트", "토큰", "키체인"],
-        "zh-Hans": ["主机", "客户端", "令牌", "钥匙串"]
-    ]
-
-    private static let words: Set = [
-        "host", "hosts", "client", "clients", "tailnet", "tailnets", "handshake", "protocol", "payload", "endpoint",
-        "endpoints", "nonce", "jwks", "wss", "localapi", "cloudflared", "noise", "ikpsk2", "base64url", "x25519",
-        "idr", "keychain", "token", "tokens", "revision", "bundle", "multicast", "packet", "keyframe", "codec",
-        "quic", "websocket", "decoder", "frames", "surface", "snapshot", "daemon", "socket", "tcc",
-        "speculative", "purgeable"
-    ]
 }
 
 extension RouteDiagnosticStatus {

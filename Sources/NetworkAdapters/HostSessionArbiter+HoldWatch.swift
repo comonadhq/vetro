@@ -14,21 +14,21 @@ extension HostSessionArbiter {
         guard holdWatches[sessionID] == nil else {
             return
         }
-        let limit = silenceLimit
+        let (limit, clock) = (silenceLimit, waitClock)
         let task = Task { [weak self] in
             var rest: Duration? = limit
-            while let time = rest, await (try? Task.sleep(for: time)) != nil {
+            while let time = rest, await (try? clock.sleepUntil(clock.now() + time)) != nil {
                 rest = await self?.checkSilence(of: sessionID)
             }
         }
-        holdWatches[sessionID] = HoldWatch(lastHeard: .now, task: task)
+        holdWatches[sessionID] = HoldWatch(lastHeard: clock.now(), task: task)
     }
 
     private func checkSilence(of sessionID: UUID) async -> Duration? {
         guard let watch = holdWatches[sessionID] else {
             return nil
         }
-        let left = silenceLimit - (.now - watch.lastHeard)
+        let left = silenceLimit - (waitClock.now() - watch.lastHeard)
         guard left <= .zero else {
             return left
         }

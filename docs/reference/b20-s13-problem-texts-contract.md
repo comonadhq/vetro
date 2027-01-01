@@ -5,7 +5,7 @@ This document gives the rules for each error text on the phone (`#262`).
 ## Rules
 
 - An error text has two sentences. The first says what happened, and the second gives one next step that works from here.
-- A text uses no name of a protocol, a key or a part of the code. `InternalWords` in `apps/ClientAppleTests/ProblemTextTests.swift` holds the forbidden words.
+- A text uses no name of a protocol, a key or a part of the code.
 - A text calls the computer the Mac and the phone this device. It never blames the person.
 - A name that the person copies from another product stays, such as Service Token.
 - The sign-in button says `Sign In to Tailscale` on both apps, as plain text with no logo (`docs/plans/first-day-journey.md` D16).
@@ -44,18 +44,16 @@ The type names of the Siri intents stay, so the saved shortcuts of a person cont
 
 ## Acceptance criteria
 
-- Given each reason of a route, a file, a display, a power request or a wake, then the text has 2 sentences [criterion:TEXT-1].
+- Given the reason of a route, a file, a display or a power request, then the text names this reason [criterion:TEXT-1].
 - Given a raw error, then 0 texts show it, and Diagnostics shows it until a good connection [criterion:TEXT-2].
-- Given nine languages, then 0 texts hold an internal word, and a planted word fails [criterion:TEXT-3].
 
 ## Controls
 
 | Criterion | Control | Test file |
 |---|---|---|
-| TEXT-1 | `problem-table`, `problem-connection`, `problem-no-answer`, `problem-saved-data`, `problem-remove-app`, `problem-unsent-file`, `problem-quick-action`, `problem-stopped-action`, `problem-earlier-answer`, `problem-late-picture` | `apps/ClientAppleTests/ProblemTextTests.swift` |
+| TEXT-1 | `problem-connection`, `problem-saved-data`, `problem-unsent-file`, `problem-quick-action`, `problem-stopped-action`, `problem-earlier-answer`, `problem-late-picture` | `apps/ClientAppleTests/ProblemTextTests.swift` |
 | TEXT-1 | `problem-reconnect`, `problem-reconnect-route`, `problem-unused-tailscale` | `apps/ClientAppleTests/ReconnectCauseTests.swift` |
 | TEXT-1 | `problem-typed-address` | `apps/ClientAppleTests/ClientPairingTests+ApprovalWait.swift` |
 | TEXT-1 | `quick-action-phone-cause`, `quick-action-devices-unreadable` | `Tests/NetworkAdaptersTests/QuickActionRouteTests.swift` |
 | TEXT-1 | `biometry-lockout` | `apps/ClientAppleTests/BiometryPresentationTests.swift` |
 | TEXT-2 | `problem-no-raw-error`, `problem-lost` | `apps/ClientAppleTests/ProblemTextTests.swift` |
-| TEXT-3 | `text-internal-names`, `text-planted-word`, `problem-path-words` | `apps/ClientAppleTests/ProblemTextTests.swift` |

@@ -74,6 +74,9 @@ jobs:
     timeout-minutes: 150
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      # A pull request runs the quick set. The run at night and a manual run also run the slow tests.
+      VETRO_FULL_TESTS: ${{ github.event_name != 'pull_request' && '1' || '' }}
+      TEST_RUNNER_VETRO_FULL_TESTS: ${{ github.event_name != 'pull_request' && '1' || '' }}
     steps:
       - name: Fail if change detection failed
         if: needs.changes.result != 'success'
@@ -164,7 +167,7 @@ jobs:
         run: swift test --no-parallel -Xswiftc -warnings-as-errors
 
       - name: Build the self-build mode and run its tests
-        if: ${{ needs.changes.outputs.packages == 'true' }}
+        if: ${{ needs.changes.outputs.packages == 'true' && (github.event_name != 'pull_request' || needs.changes.outputs.release_packaging == 'true') }}
         run: swift test --no-parallel -Xswiftc -warnings-as-errors -Xswiftc -DVETRO_DISABLE_BILLING --filter SessionStateMachineTests
 
       - name: Run deterministic fuzz smoke (25k iterations)
@@ -200,7 +203,7 @@ jobs:
         run: xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHost -destination 'platform=macOS' -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm-source-packages" -parallel-testing-enabled NO COMPILER_INDEX_STORE_ENABLE=NO
 
       - name: Build the self-build VetroHost and run its tests
-        if: ${{ needs.changes.outputs.host == 'true' }}
+        if: ${{ needs.changes.outputs.host == 'true' && (github.event_name != 'pull_request' || needs.changes.outputs.release_packaging == 'true') }}
         run: xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHostSelfHosted -destination 'platform=macOS' -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm-source-packages" -parallel-testing-enabled NO COMPILER_INDEX_STORE_ENABLE=NO -only-testing:VetroHostTests/VetroHostSmokeTests
 
       - name: Verify VetroHost Release settings and unsigned DMG packaging
@@ -254,7 +257,7 @@ jobs:
 
       - name: Build VetroClientSelfHosted
         id: client-self-build
-        if: ${{ needs.changes.outputs.client == 'true' }}
+        if: ${{ needs.changes.outputs.client == 'true' && (github.event_name != 'pull_request' || needs.changes.outputs.release_packaging == 'true') }}
         run: xcodebuild build-for-testing -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination 'generic/platform=iOS Simulator' -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm-source-packages" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO -derivedDataPath "$RUNNER_TEMP/ios-dd"
 
       - name: Run the tests that depend on the self-build mode

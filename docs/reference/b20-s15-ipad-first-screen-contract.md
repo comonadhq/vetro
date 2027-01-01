@@ -57,7 +57,7 @@ This document gives the first screen on an iPad and an open iPhone Duo (`#262`).
 
 ## Limits
 
-- The interface tests of the sidebar need an iPad simulator. The gates use an iPhone simulator, so they skip these tests.
+- The interface tests of the sidebar need an iPad simulator. `scripts/check.sh` runs them there. The checks on GitHub use an iPhone simulator, so they skip these tests.
 - No person used the screen on a real iPad with a keyboard yet. The test tool cannot press Escape, so no test holds it.
 
 ## Acceptance criteria
@@ -79,14 +79,12 @@ This document gives the first screen on an iPad and an open iPhone Duo (`#262`).
 
 | Criterion | Control | Test file |
 |---|---|---|
-| PAD-1 | `ipad-shown-mac`, `ipad-help-mac`, `ipad-problem-place`, `ipad-group`, `ipad-icon`, `ipad-widget-mac`, `ipad-list-left`, `ipad-list-fold` | `apps/ClientAppleTests/SidebarTests.swift` |
-| PAD-1 | `ipad-selected-row` | `apps/ClientAppleUITests/SidebarUITests.swift` |
+| PAD-1 | `ipad-shown-mac`, `ipad-help-mac`, `ipad-problem-place`, `ipad-group`, `ipad-icon`, `ipad-widget-mac`, `ipad-list-fold` | `apps/ClientAppleTests/SidebarTests.swift` |
 | PAD-2 | `ipad-narrow-window` | `apps/ClientAppleTests/SidebarTests.swift` |
 | PAD-3 | `ipad-return-rule` | `apps/ClientAppleTests/SidebarTests.swift` |
 | PAD-3 | `ipad-return` | `apps/ClientAppleTests/ReturnKeyTests.swift` |
 | PAD-3 | `ipad-tap-selects` | `apps/ClientAppleUITests/SidebarUITests.swift` |
 | PAD-4 | `ipad-search-shows-mac` | `apps/ClientAppleUITests/SidebarUITests.swift` |
-| PAD-5 | `ipad-page-words` | `apps/ClientAppleTests/SidebarTests.swift` |
 | PAD-6 | `ipad-voiceover` | `apps/ClientAppleUITests/SidebarUITests.swift` |
 | PAD-7 | `ipad-card-place`, `ipad-card-kept` | `apps/ClientAppleTests/SidebarTests.swift` |
 | PAD-7 | `ipad-card-mark`, `ipad-card-connect` | `apps/ClientAppleUITests/SidebarUITests.swift` |

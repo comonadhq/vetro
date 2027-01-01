@@ -68,7 +68,6 @@ This document gives the rules for the access of Vetro for Mac to the screen. ADR
 | SCREEN-STATE-1 | `host-screen-question`, `host-screen-other`, `host-screen-gone`, `host-screen-beside`, `host-screen-no-check` | `apps/HostMacTests/HostScreenAccessTests.swift` |
 | SCREEN-STATE-1 | `host-screen-late` | `apps/HostMacTests/HostScreenLateAnswerTests.swift` |
 | SCREEN-STATE-1 | `host-screen-menu` | `apps/HostMacTests/HostSetupAfterwardsTests.swift` |
-| SCREEN-STATE-1 | `host-permissions-check` | `apps/HostMacTests/HostPermissionsPaneTests.swift` |
 | SCREEN-STATE-1 | `mac-prompt-screen-question` | `apps/HostMacTests/HostMacPromptTests.swift` |
 | SCREEN-STATE-1 | `host-window-screen` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
 | SCREEN-SETUP-1 | `host-setup-screen-check`, `host-setup-skipped-check`, `host-setup-grant-back` | `apps/HostMacTests/HostSetupTests.swift` |

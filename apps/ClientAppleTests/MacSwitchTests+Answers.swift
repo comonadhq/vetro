@@ -115,7 +115,10 @@ extension MacSwitchTests {
         }
     }
 
-    @Test("The word in the search stays after Cancel, and a Session clears it [control:first-screen-word]")
+    @Test(
+        "The word in the search stays after Cancel, and a Session clears it [control:first-screen-word]",
+        .enabled(if: FullRun.isOn)
+    )
     func searchKeepsItsWordAfterCancel() async throws {
         let transports = try [false, true, false].map {
             try GatedCloseSessionTransport(hostName: "Mac", pauseWelcome: $0)

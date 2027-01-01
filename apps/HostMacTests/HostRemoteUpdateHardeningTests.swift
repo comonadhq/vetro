@@ -397,6 +397,7 @@ private extension HostRemoteUpdateHardeningTests {
             enableBonjour: false,
             peerStore: peerStore,
             captureSource: StubDisplayCaptureSource(displays: [display]),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: accessibilityChecker,
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),

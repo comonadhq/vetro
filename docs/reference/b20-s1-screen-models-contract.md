@@ -177,14 +177,13 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-ZOOM-1 | `zoom-pill-hit` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
 | SM-TOOL-1 | `screen-tool-changes-one-thing` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | SM-TOOL-1 | `tool-button-place` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
-| SM-TOOL-1 | `tool-list-fits`, `tool-fan-short-window`, `tool-fan-names` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
+| SM-TOOL-1 | `tool-list-fits`, `tool-fan-names` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
 | SM-TOOL-1 | `fan-options` | `apps/ClientAppleTests/ToolFanTests.swift` |
 | SM-TOOL-1 | `banner-clear-of-controls`, `banner-clear-of-crease`, `banner-target`, `banner-buttons-below` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
 | SM-FREE-1 | `session-places-table`, `session-places-free`, `session-places-room`, `session-places-drop-label` | `apps/ClientAppleTests/SessionPlacesTests.swift` |
 | SM-FREE-2 | `banner-largest-text`, `banner-long-time`, `practice-full-touch` | `apps/ClientAppleTests/SessionMessageTests.swift` |
 | SM-FREE-2 | `session-places-message` | `apps/ClientAppleTests/SessionPlacesTests.swift` |
 | SM-FREE-2 | `message-spot`, `message-spot-picture`, `message-spot-finger`, `message-pill`, `message-start` | `apps/ClientAppleTests/SessionPlacesTests+Messages.swift` |
-| SM-FREE-2 | `message-picture-free` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
 | SM-FREE-2 | `session-message-hit` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
 | SM-FREE-3 | `session-places-tools` | `apps/ClientAppleTests/SessionPlacesTests.swift` |
 | SM-FREE-4 | `tools-open-no-key` | `apps/ClientAppleTests/PhoneKeyboardInputTests+Compositions.swift` |
@@ -212,12 +211,12 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-BLOCK-1 | `input-block-wire` | `Tests/CoreProtocolTests/InputBlockReasonTests.swift` |
 | SM-BLOCK-1 | `host-input-block-reasons` | `apps/HostMacTests/HostInputBlockTests.swift` |
 | SM-BLOCK-1 | `client-input-block-notice`, `client-view-only-modifier` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |
-| SM-BLOCK-1 | `blocked-panel-texts`, `blocked-panel-unlock`, `blocked-panel-stays`, `blocked-panel-old-news`, `blocked-panel-mac-asks`, `blocked-panel-new-field`, `controls-block-reason` | `apps/ClientAppleTests/BlockedPanelTests.swift` |
+| SM-BLOCK-1 | `blocked-panel-texts`, `blocked-panel-unlock`, `blocked-panel-stays`, `blocked-panel-old-news`, `blocked-panel-mac-asks`, `blocked-panel-new-field` | `apps/ClientAppleTests/BlockedPanelTests.swift` |
 | SM-BLOCK-1 | `blocked-panel-places`, `blocked-panel-message`, `blocked-panel-zoom` | `apps/ClientAppleTests/SessionPlacesTests+Blocked.swift` |
 | SM-BLOCK-1 | `blocked-panel-keyboard` | `apps/ClientAppleTests/PhoneKeyboardMountedTests.swift` |
 | SM-BLOCK-1 | `password-bar-shows`, `client-password-autofill`, `password-sent-truthful` | `apps/ClientAppleTests/ClientPasswordInputTests.swift` |
 | SM-BLOCK-1 | `blocked-panel-audit` | `apps/ClientAppleUITests/AnswerVoiceOverUITests.swift` |
-| SM-BLOCK-2 | `host-input-block-watch` | `apps/HostMacTests/HostInputBlockTests.swift` |
+| SM-BLOCK-2 | `host-input-block-watch`, `host-input-block-end` | `apps/HostMacTests/HostInputBlockTests.swift` |
 | SM-STOP-1 | `host-user-stop-input`, `host-user-stop-display-change`, `host-user-stop-reconnect`, `host-user-stop-new-surface`, `host-stop-ends-picture` | `apps/HostMacTests/HostInputBlockTests.swift` |
 | SM-STOP-1 | `host-user-stop-streams`, `host-user-stop-next-session` | `apps/HostMacTests/HostSharingStopTests.swift` |
 | SM-STOP-1 | `capture-user-stop-first` | `Tests/CapturePipelineTests/CaptureUserStopPropagationTests.swift` |

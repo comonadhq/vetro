@@ -17,7 +17,7 @@ for script in \
   test -x "$script"
 done
 
-xcodegen generate --project apps
+[ -n "${VETRO_HAS_PROJECT:-}" ] || xcodegen generate --project apps
 
 RELEASE_SETTINGS=$(
   xcodebuild -project apps/Vetro.xcodeproj \

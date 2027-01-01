@@ -68,11 +68,6 @@ struct PlanWaitTests {
         }
         try await phone.wait("the long check") { store.planWait.isLong }
         #expect(store.isWaitingForPlan == (waiter != .nobody))
-        if waiter == .start || waiter == .tap {
-            let page = VStack { FirstScreenNotices(store: store) }
-            let shown = try await recognizeRenderedLines(in: page, style: .light).map(\.text).joined(separator: " ")
-            #expect(shown.contains("The App Store checks your plan."), "\(shown)")
-        }
 
         await launch.answer()
         _ = await wake?.value

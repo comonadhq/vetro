@@ -5,7 +5,6 @@ import CryptoNoise
 import Foundation
 import InputEngine
 import NetworkAdapters
-import SwiftUI
 import Testing
 @testable import AccessibilityReader
 @testable import VetroHost
@@ -32,14 +31,15 @@ struct DesktopAskTests {
         access: any AccessibilityPermissionChecking = StubAccessibilityChecker(trusted: true),
         applications: DesktopApplications = .init(
             running: { [] }, activate: { _, _ in false }, isFrontmost: { _ in true }
-        )
+        ),
+        voiceprints: (any VoiceprintStore)? = nil
     ) throws -> HostSessionController {
         front.front = try FrontApp(
             processID: menus == nil ? FakeJobWindows.processID : FakeMenus.processID,
             app: MenuApp(bundleID: FrontmostAppBundleID("com.example.letter"), name: "Letter"),
             opensWebPages: false
         )
-        return HostSessionController(
+        let mac = HostSessionController(
             hostStaticKey: NoisePrivateKey(),
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
@@ -58,9 +58,12 @@ struct DesktopAskTests {
                 defaults: askDefaults,
                 vision: vision,
                 applications: applications,
-                labels: labels
+                labels: labels,
+                voiceprintStore: voiceprints
             )
         )
+        mac.ask.services.desktop.waits = Self.shortWaits
+        return mac
     }
 
     @Test("Show Me and Explore stay read-only even for a control that Ask can press")
@@ -175,15 +178,6 @@ struct DesktopAskTests {
         desktop.edit(on: mac)
         #expect(try desktop.preview.get().steps.map(\.value) == ["missing control", "Search"])
         #expect(windows.pressed == ["Preview"])
-    }
-
-    func waitUntil(
-        _ condition: () -> Bool,
-        sourceLocation: SourceLocation = #_sourceLocation
-    ) async throws {
-        let deadline = ContinuousClock.now + .seconds(3)
-        while !condition(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
-        try #require(condition(), sourceLocation: sourceLocation)
     }
 
     @Test("A Mac with no sharing or pairing asks for each step once [control:desktop-ask-local]")

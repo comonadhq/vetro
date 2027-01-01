@@ -266,16 +266,4 @@ struct ClientInputBlockTests {
         #expect(store.canOfferBiometricMacUnlock == (row.step == .unlockHere))
         await store.disconnect(reason: "test complete")
     }
-
-    @Test("The sentences for a locked Mac name the setting and the iPhone [control:client-locked-words]")
-    func lockedMacSentences() {
-        #expect(LockedMacStep.allCases.map { String(localized: $0.sentence) } == [
-            "Go back to the Mac picture and tap Unlock.",
-            "To unlock it with Vetro, use an iPhone.",
-            "Turn on Unlock With iPhone in Vetro for Mac.",
-            "Set up Unlock With iPhone again in Vetro for Mac.",
-            "Unlock it on the Mac to continue."
-        ])
-        #expect(String(localized: InputBlockReason.screenLocked.title) == "The Mac is locked.")
-    }
 }

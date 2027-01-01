@@ -25,10 +25,31 @@ extension View {
     }
 
     func showingFunctions(of store: WorkspaceStore) -> some View {
-        environment(store)
+        modifier(ShownFunctionEnd(store: store))
+    }
+}
+
+struct FunctionMarkTimes {
+    var speech = Duration.milliseconds(700)
+    var mark = Duration.seconds(1)
+    var longest = Duration.seconds(4)
+}
+
+extension EnvironmentValues {
+    @Entry var functionMarkTimes = FunctionMarkTimes()
+}
+
+private struct ShownFunctionEnd: ViewModifier {
+    let store: WorkspaceStore
+
+    @Environment(\.functionMarkTimes) private var times
+
+    func body(content: Content) -> some View {
+        content
+            .environment(store)
             .task(id: store.shownFunction) {
                 if let function = store.shownFunction {
-                    try? await Task.sleep(for: .seconds(4))
+                    try? await Task.sleep(for: times.longest)
                     store.endShowing(function)
                 }
             }
@@ -42,6 +63,7 @@ private struct FunctionHome: ViewModifier {
 
     @Environment(WorkspaceStore.self) private var store: WorkspaceStore?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.functionMarkTimes) private var times
     @AccessibilityFocusState private var hasVoiceOver: Bool
     @State private var isMarked = false
 
@@ -59,9 +81,9 @@ private struct FunctionHome: ViewModifier {
                     return
                 }
                 mark(true)
-                try? await Task.sleep(for: .milliseconds(700))
+                try? await Task.sleep(for: times.speech)
                 hasVoiceOver = !Task.isCancelled
-                try? await Task.sleep(for: .seconds(1))
+                try? await Task.sleep(for: times.mark)
                 mark(false)
                 store.endShowing(function)
             }

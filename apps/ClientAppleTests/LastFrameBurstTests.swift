@@ -16,6 +16,7 @@ struct LastFrameBurstTests {
 
     @Test(
         "A busy phone keeps the last frame of each burst [control:client-video-burst-last-frame]",
+        .enabled(if: FullRun.isOn),
         arguments: [VideoCodec.hevc, VideoCodec.h264]
     )
     func lastFrameOfEachBurstStays(codec: VideoCodec) async throws {

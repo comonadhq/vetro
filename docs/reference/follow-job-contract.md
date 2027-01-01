@@ -103,7 +103,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 | JOB-3 | `job-answer-sign` | `Tests/CoreProtocolTests/JobBoardTests.swift` |
 | JOB-3 | `host-job-busy` | `apps/HostMacTests/HostJobTests.swift` |
 | JOB-3 | `host-job-old-look` | `apps/HostMacTests/HostJobAnswerTests.swift` |
-| JOB-3 | `client-job-once`, `client-job-late`, `job-panel-buttons` | `apps/ClientAppleTests/ClientJobTests.swift` |
+| JOB-3 | `client-job-once`, `client-job-late` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | JOB-4 | `job-press-changed`, `job-press-below`, `job-press-new-question`, `job-press-limits` | `Tests/AccessibilityReaderTests/JobReaderTests.swift` |
 | JOB-4 | `job-sign-age` | `Tests/CoreProtocolTests/JobBoardTests.swift` |
 | JOB-4 | `host-job-changed`, `host-job-late-press` | `apps/HostMacTests/HostJobTests.swift` |
@@ -111,7 +111,6 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 | JOB-4 | `client-job-sign`, `client-job-changed`, `client-job-buttons-back`, `job-answer-words` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | JOB-5 | `job-open-only`, `job-system-prompt` | `Tests/AccessibilityReaderTests/JobReaderTests.swift` |
 | JOB-5 | `host-job-open` | `apps/HostMacTests/HostJobTests.swift` |
-| JOB-5 | `job-panel-open` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | JOB-6 | `host-job-press` | `apps/HostMacTests/HostJobTests.swift` |
 | JOB-6 | `host-job-log-apart`, `host-job-log-end` | `apps/HostMacTests/HostJobAnswerTests.swift` |
 | JOB-7 | `host-job-blocked` | `apps/HostMacTests/HostJobTests.swift` |

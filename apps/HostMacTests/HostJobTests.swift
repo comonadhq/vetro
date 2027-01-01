@@ -59,7 +59,7 @@ struct HostJobTests {
         mac.windows.state.withLock { $0.failureAfterPress = .noAnswer }
         #expect(try await mac.answer(.press(button: 0), to: dialog.id) == .done)
 
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(for: .milliseconds(60))
         mac.windows.changeFirst([.window("Film.mov", [.bar(70)])])
         mac.windows.state.withLock { $0.failure = nil }
         #expect(try await mac.nextPhase() == .running(.percent(70)))

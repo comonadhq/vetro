@@ -103,7 +103,6 @@
         let showsFullPicture: Bool
         let showsUnlabeledButtonControl: Bool
         let plantsUnlabeledSheetButton: Bool
-        let showsKeptCommands: Bool
         let isLeftHanded: Bool
         let showsSpeedCard: Bool
         let hasLockedDrag: Bool
@@ -114,7 +113,6 @@
             showsFullPicture = arguments.contains("--vetro-ui-test-full-picture")
             showsUnlabeledButtonControl = arguments.contains("--vetro-ui-test-unlabeled-button")
             plantsUnlabeledSheetButton = arguments.contains("--vetro-ui-test-unlabeled-sheet-button")
-            showsKeptCommands = arguments.contains("--vetro-ui-test-kept-command")
             isLeftHanded = arguments.contains("--vetro-ui-test-left-handed")
             showsSpeedCard = arguments.contains("--vetro-ui-test-speed-card")
             hasTwoDisplays = arguments.contains("--vetro-ui-test-two-displays")
@@ -342,7 +340,7 @@
                 }
                 store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
             }
-            showCommands(for: fixture, flags: flags, in: store)
+            showCommands(for: fixture, in: store)
             fixture.showNotice(of: host, in: store)
             return store
         }
@@ -406,25 +404,18 @@
             }
         }
 
-        private static func showCommands(
-            for fixture: WorkspaceFixture,
-            flags: WorkspaceFixtureFlags,
-            in store: WorkspaceStore
-        ) {
+        private static func showCommands(for fixture: WorkspaceFixture, in store: WorkspaceStore) {
             if fixture == .shortcutEditor {
                 store.setShortcutBarVisible(true)
                 store.handleIncomingFrontmostApp(try? FrontmostAppBundleID("com.apple.Safari"))
                 store.openShortcutEditor()
             }
-            guard [.commands, .commandsStart, .commandsAskOff].contains(fixture) || flags.showsKeptCommands else {
+            guard [.commands, .commandsStart, .commandsAskOff].contains(fixture) else {
                 return
             }
             store.screenState.isAskOnMac = fixture != .commandsAskOff
             store.setShortcutBarVisible(true)
-            store.productivity.menus = MenuFixture.state(
-                isSheetPresented: !flags.showsKeptCommands,
-                hasWord: fixture == .commands
-            )
+            store.productivity.menus = MenuFixture.state(hasWord: fixture == .commands)
             MenuFixture.pinned.forEach { store.setKept(true, $0) }
             if fixture == .commandsStart { MenuFixture.showStart(in: store) }
             store.productivity.frontmostAppBundleID = try? FrontmostAppBundleID(MenuFixture.appID)

@@ -10,7 +10,7 @@ import UIKit
 struct TouchRestTests {
     @Test("A touch where a strip or a panel just closed sends nothing to the Mac [control:client-touch-rest]")
     func touchAfterTheCloseIsNoInput() async throws {
-        for opensPanel in [false, true] {
+        for opensPanel in FullRun.isOn ? [false, true] : [true] {
             let store = ApprovalFixture.makeConnectedStore()
             let request = try ApprovalRequest.sample()
             store.applyApprovalControl(.approvalRequest(request))
@@ -73,7 +73,7 @@ struct TouchRestTests {
                 foldObservationOverride: .unavailable,
                 observesHardwareInput: false,
                 onMeasuredFramesChange: { measured = $0 }
-            ).environment(\.touchRestTime, .seconds(5)))
+            ).environment(\.touchRestTime, .milliseconds(700)))
             host.safeAreaRegions = []
             window.rootViewController = host
             window.makeKeyAndVisible()

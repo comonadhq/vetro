@@ -63,7 +63,7 @@ extension HostSessionController {
         ask.services.closeDesktop()
         let assistant = Task { await ask.services.assistant.shutdown() }
         let speech = Task { await ask.services.preferences.speech.shutdown() }
-        let deadline = ContinuousClock.now + .milliseconds(750)
+        let deadline = ContinuousClock.now + waits.teardown
         let reason = quitReason
         let stopped = markHostingStopped()
         await endConnection(ofSession: stopped.sessionID, reason: reason, until: subDeadline(within: deadline))
@@ -254,6 +254,10 @@ extension HostSessionController {
             return .keyMissing
         }
         return [lastError, keyProblem].contains(.savedByANewerVersion) ? .savedByANewerVersion : sharing.devices
+    }
+
+    var shownPairingOffer: ActivePairingOffer? {
+        isHosting && shownDevices.isReadable ? activePairingOffer : nil
     }
 
     var hasUnusableKey: Bool {

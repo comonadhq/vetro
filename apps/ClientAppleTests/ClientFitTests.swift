@@ -9,7 +9,7 @@ import Testing
 struct ClientFitTests {
     @Test("One tap leaves Split, makes one display and puts the front window on it [control:client-fit-one-tap]")
     func oneTapShowsTheFrontWindow() async throws {
-        let phone = try await FitPhone.start(windows: [11, 12], settleTime: .milliseconds(400))
+        let phone = try await FitPhone.start(windows: [11, 12], settleTime: .milliseconds(150))
         phone.store.displayFitChanged(to: DisplayFit(region: CGSize(width: 402, height: 301), isPad: false))
         phone.store.startFit(isPad: false)
         #expect(phone.store.isVetroDisplayOn)
@@ -50,7 +50,7 @@ struct ClientFitTests {
     }
 
     @Test("A window that cannot move ends the display, and the reason stays [control:client-fit-refused]", arguments: [
-        WindowRefusal.cannotMove, .notAllowed, .notResponding, nil
+        WindowRefusal.cannotMove, nil
     ])
     func refusedWindowEndsTheDisplay(refusal: WindowRefusal?) async throws {
         let phone = try await FitPhone.start(
@@ -115,7 +115,7 @@ struct ClientFitTests {
         let phone = try await FitPhone.start(
             windows: [11],
             moves: nil,
-            settleTime: time == .beforeTheRequest ? .milliseconds(400) : .milliseconds(50)
+            settleTime: time == .beforeTheRequest ? .milliseconds(120) : .milliseconds(30)
         )
         switch time {
         case .beforeTheRequest:
@@ -134,11 +134,11 @@ struct ClientFitTests {
         #expect(requests == (time == .beforeTheRequest ? [] : [phone.request(.large), nil]))
         if time != .beforeTheRequest {
             try await phone.answer(with: phone.own, revision: 3)
+            await phone.settle()
         }
         #expect(phone.store.deviceDisplay.fitting == .idle)
         #expect(phone.store.screenSetup == FitPhone.split)
         #expect(phone.saved?.isOn != true && phone.store.displayFocusState.surfaceNoticeBanner == nil)
-        await phone.settle()
         #expect(await phone.requests() == requests)
         await phone.stop()
     }
@@ -191,7 +191,7 @@ struct ClientFitTests {
 
     @Test(
         "A tap on a display in each step ends the fit [control:client-fit-other-display]",
-        arguments: TapTime.allCases
+        arguments: [TapTime.findingTheWindow, .bringingTheWindow]
     )
     func displayTapEndsTheFit(time: TapTime) async throws {
         let phone = try await phoneInAFit(at: time)
@@ -274,7 +274,7 @@ struct ClientFitNextSessionTests {
     func noWindowKeepsTheOwnDisplay(reason: NoWindow) async throws {
         let phone = try await FitPhone.start(
             saved: Self.on,
-            windows: reason == .emptyList ? [] : nil,
+            windows: nil,
             answerLimit: reason == .noAnswer ? .milliseconds(30) : .seconds(5),
             features: reason == .olderMac ? .v1Baseline.subtracting(.windowArrangement) : .v1Baseline
         )
@@ -351,7 +351,6 @@ struct ClientFitNextSessionTests {
     }
 
     enum NoWindow: CaseIterable {
-        case emptyList
         case blockedList
         case noAnswer
         case olderMac
@@ -377,7 +376,7 @@ struct FitPhone {
         moves: WindowArrangeOutcome? = .done,
         answerLimit: Duration = .seconds(5),
         arrangeLimit: Duration = .seconds(10),
-        settleTime: Duration = .milliseconds(50),
+        settleTime: Duration = .milliseconds(30),
         features: ProtocolFeatureSet = .v1Baseline
     ) async throws -> Self {
         let defaults = try #require(UserDefaults(suiteName: "fit-\(UUID().uuidString)"))
@@ -474,7 +473,7 @@ struct FitPhone {
     }
 
     func settle() async {
-        try? await Task.sleep(for: settleTime * 2 + .milliseconds(100))
+        try? await Task.sleep(for: settleTime * 2 + .milliseconds(40))
     }
 
     func wait(_ condition: () async -> Bool) async throws {

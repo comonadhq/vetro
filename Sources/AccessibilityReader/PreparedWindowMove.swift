@@ -129,7 +129,7 @@ public struct PreparedWindowMove: Equatable, Sendable {
 
     @concurrent
     public func confirmed(restoring: Bool) async -> Bool {
-        do { try await Task.sleep(for: .milliseconds(240)) } catch { return false }
-        return isCurrent(restoring: !restoring)
+        await windows.pause(for: .milliseconds(240))
+        return !Task.isCancelled && isCurrent(restoring: !restoring)
     }
 }

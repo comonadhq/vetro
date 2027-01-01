@@ -189,16 +189,23 @@ extension GamepadTests {
             try await setInput(true, on: phone)
             try await waitForClientCondition(label: "the offer") { store.gamepad.offersController }
 
+            let frame = Duration.milliseconds(40)
             for reason in [InputBlockReason.screenLocked, .passwordField] {
+                try await waitForClientCondition(label: "no block on the screen") { canOfferOnScreen == true }
+                try await Task.sleep(for: frame)
                 store.endGamepadForSessionEnd()
                 store.handleIncomingInputBlock(reason)
                 store.controllerConnected(true)
                 #expect(!store.gamepad.offersController, "\(reason)")
                 try await waitForClientCondition(label: "the block on the screen") { canOfferOnScreen == false }
+                try await Task.sleep(for: frame)
                 store.handleIncomingInputBlock(nil)
                 try await waitForClientCondition(label: "the offer after \(reason)") { store.gamepad.offersController }
+                try await Task.sleep(for: frame)
                 store.handleIncomingInputBlock(reason)
                 #expect(!store.openMessages.contains { $0.id.kind == .controllerOffer }, "\(reason)")
+                try await waitForClientCondition(label: "the next block on the screen") { canOfferOnScreen == false }
+                try await Task.sleep(for: frame)
                 store.handleIncomingInputBlock(nil)
             }
         }

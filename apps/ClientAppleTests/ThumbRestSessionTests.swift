@@ -114,14 +114,14 @@ struct ThumbRestSessionTests {
     )
     func pinchEndsTheRest(surface: ScreenSurface, isComplete: Bool) async throws {
         try await withScreen(model: .pointer, surface: surface) { screen in
-            let rest = isComplete ? Duration.zero : .milliseconds(60)
+            let rest = isComplete ? Duration.zero : .milliseconds(30)
             screen.store.thumbRest.delays = ThumbRestRuntime.Delays(ring: .zero, rest: rest)
             let thumbs = screen.land()
             if isComplete {
                 #expect(await screen.becomes(true))
             }
             screen.pinch()
-            try await Task.sleep(for: .milliseconds(90))
+            try await Task.sleep(for: .milliseconds(50))
             #expect(!screen.store.screenSetup.isKeyboardShown)
             #expect(screen.store.thumbRest.changeCount == (isComplete ? 1 : 0))
             screen.lift(thumbs, after: 1)
@@ -191,13 +191,11 @@ struct ThumbRestSessionTests {
 
     @Test(
         "Nothing changes while a hand is busy or the Mac refuses input [control:thumb-rest-off]",
-        arguments: Obstacle.allCases,
-        ScreenSurface.allCases
+        arguments: Obstacle.allCases
     )
-    func busyHandStopsTheRest(obstacle: Obstacle, surface: ScreenSurface) async throws {
-        try await withScreen(model: .pointer, surface: surface) { screen in
+    func busyHandStopsTheRest(obstacle: Obstacle) async throws {
+        try await withScreen(model: .pointer, surface: .trackpad) { screen in
             let store = screen.store
-            store.thumbRest.delays = ThumbRestRuntime.Delays(ring: .zero, rest: .milliseconds(40))
             switch obstacle {
             case .narrowScreen: store.thumbRest.hasKeyHalves = false
             case .lockedDrag: #expect(store.lockDrag())
@@ -235,7 +233,6 @@ struct ThumbRestSessionTests {
     func toolStopsTheRest(tool: Tool, surface: ScreenSurface) async throws {
         try await withScreen(model: .touch, surface: surface) { screen in
             let store = screen.store
-            store.thumbRest.delays = ThumbRestRuntime.Delays(ring: .zero, rest: .milliseconds(40))
             #expect(store.canRestThumbs)
             store.productivity.devices.simulator = .ready
             switch tool {
@@ -251,9 +248,8 @@ struct ThumbRestSessionTests {
         let store = screen.store
         #expect(!store.canRestThumbs)
         let thumbs = screen.land()
-        try await Task.sleep(for: .milliseconds(15))
+        try await Task.sleep(for: .milliseconds(20))
         #expect(store.thumbRest.rings.isEmpty)
-        try await Task.sleep(for: .milliseconds(60))
         #expect(!store.screenSetup.isKeyboardShown)
         #expect(store.thumbRest.changeCount == 0)
         screen.lift(thumbs, after: 1)

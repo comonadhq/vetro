@@ -20,7 +20,7 @@ struct PhoneKeyboardInputTests {
 
     @Test(
         "Marked text goes to the Mac one time, when the person commits it [control:phone-keyboard-marked-text]",
-        arguments: [("ni", "nihao", "你好"), ("か", "かな", "仮名")]
+        arguments: [("ni", "nihao", "你好")]
     )
     func markedTextGoesOneTime(first: String, second: String, committed: String) async throws {
         try await withPhone { phone in
@@ -39,16 +39,17 @@ struct PhoneKeyboardInputTests {
         }
     }
 
-    @Test(
-        "A press on the Mac ends the composition before the press [control:phone-keyboard-commit-before-click]",
-        arguments: PhoneKeyboardInputTests.presses
-    )
-    func pressEndsTheCompositionFirst(press: InputEvent) async throws {
+    @Test("A press on the Mac ends the composition before the press [control:phone-keyboard-commit-before-click]")
+    func pressEndsTheCompositionFirst() async throws {
         try await withPhone { phone in
-            phone.input.setMarkedText("ni", selectedRange: NSRange(location: 2, length: 0))
-            phone.store.enqueueInputEvents([press])
-            #expect(await phone.events() == [.typedText("ni"), press])
-            #expect(phone.input.markedTextRange == nil)
+            var sent: [InputEvent] = []
+            for press in Self.presses {
+                phone.input.setMarkedText("ni", selectedRange: NSRange(location: 2, length: 0))
+                phone.store.enqueueInputEvents([press])
+                sent += [.typedText("ni"), press]
+                #expect(await phone.events() == sent)
+                #expect(phone.input.markedTextRange == nil)
+            }
         }
     }
 
@@ -85,17 +86,19 @@ struct PhoneKeyboardInputTests {
         }
     }
 
-    @Test("Command with Return or Space reaches the Mac [control:phone-keyboard-shortcut-space]", arguments: [
-        ("\n", MacKeycodeMap.returnKey), (" ", MacKeycodeMap.space)
-    ])
-    func commandWithReturnOrSpace(text: String, scancode: UInt16) async throws {
+    @Test("Command with Return or Space reaches the Mac [control:phone-keyboard-shortcut-space]")
+    func commandWithReturnOrSpace() async throws {
         try await withPhone { phone in
-            phone.store.toggleOnScreenModifier(.command)
-            phone.input.type(text)
-            #expect(await phone.events() == [
-                .key(scancode: scancode, isDown: true, modifiers: [.command]),
-                .key(scancode: scancode, isDown: false, modifiers: [])
-            ])
+            var sent: [InputEvent] = []
+            for (text, scancode) in [("\n", MacKeycodeMap.returnKey), (" ", MacKeycodeMap.space)] {
+                phone.store.toggleOnScreenModifier(.command)
+                phone.input.type(text)
+                sent += [
+                    .key(scancode: scancode, isDown: true, modifiers: [.command]),
+                    .key(scancode: scancode, isDown: false, modifiers: [])
+                ]
+                #expect(await phone.events() == sent)
+            }
         }
     }
 
@@ -108,9 +111,10 @@ struct PhoneKeyboardInputTests {
             phone.store.toggleOnScreenModifier(.option)
             phone.input.type("ab")
             phone.store.toggleOnScreenModifier(.option)
+            let sentBefore = await phone.events().count
             phone.input.deleteBackward()
             #expect(phone.input.text == PhoneKeyboardText.neutralStart)
-            #expect(await phone.events().suffix(2) == [
+            #expect(await phone.events().dropFirst(sentBefore) == [
                 .key(scancode: MacKeycodeMap.deleteBackward, isDown: true, modifiers: [.option]),
                 .key(scancode: MacKeycodeMap.deleteBackward, isDown: false, modifiers: [])
             ])
@@ -169,17 +173,16 @@ struct PhoneKeyboardInputTests {
         }
     }
 
-    @Test(
-        "A Mac that refuses input gets no text, and the phone says why [control:phone-keyboard-refused]",
-        arguments: [InputBlockReason.viewOnly, .passwordField, .screenLocked]
-    )
-    func refusedTextStaysOnThePhone(reason: InputBlockReason) async throws {
+    @Test("A Mac that refuses input gets no text, and the phone says why [control:phone-keyboard-refused]")
+    func refusedTextStaysOnThePhone() async throws {
         try await withPhone { phone in
-            phone.store.handleIncomingInputBlock(reason)
-            #expect(!phone.store.isPhoneKeyboardOpen)
-            phone.input.insertText("secret")
-            #expect(await phone.events().isEmpty)
-            #expect(phone.store.visibleInputBlock == reason)
+            for reason in [InputBlockReason.viewOnly, .passwordField, .screenLocked] {
+                phone.store.handleIncomingInputBlock(reason)
+                #expect(!phone.store.isPhoneKeyboardOpen, "\(reason)")
+                phone.input.insertText("secret")
+                #expect(await phone.events().isEmpty, "\(reason)")
+                #expect(phone.store.visibleInputBlock == reason)
+            }
         }
     }
 

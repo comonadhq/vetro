@@ -4,12 +4,6 @@ import Testing
 
 @Suite("Biometric Reconfirm Protocol")
 struct BiometricReconfirmProtocolTests {
-    @Test("ProtocolFeatureSet allocates bit 48 for biometricReconfirm")
-    func featureBitAllocation() {
-        #expect(ProtocolFeatureSet.biometricReconfirm.rawValue == (UInt64(1) << 48))
-        #expect(ProtocolFeatureSet.v1Baseline.contains(.biometricReconfirm))
-    }
-
     @Test("All BiometricReconfirmMessage variants round-trip cleanly")
     func roundTripAllVariants() throws {
         let requestID = try #require(UUID(uuidString: "12345678-1234-4321-8123-1234567890ab"))

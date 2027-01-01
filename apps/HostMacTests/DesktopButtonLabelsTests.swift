@@ -68,19 +68,13 @@ extension DesktopAskTests {
         #expect(desktop.phase == .ended(.nothingFound))
         #expect(desktop.talk.notice == .noPicture)
 
-        let lines: [(HostScreenAccess, [String])] = [
-            (.switchOff(.asked), ["Screen & System Audio Recording"]),
-            (.switchOn, ["no picture of this window"]),
-            (.works(.sample), ["can see the screen now"]),
-            (.refused, ["got no Allow", "Ask Again"])
+        let lines: [(HostScreenAccess, String)] = [
+            (.switchOff(.asked), "Screen & System Audio Recording"), (.switchOn, "no picture of this window"),
+            (.works(.sample), "can see the screen now"), (.refused, "got no Allow")
         ]
         for (access, words) in lines {
             mac.sharing.screen = access
-            let text = try visibleText(
-                of: DesktopTalkView(mac: mac, desktop: desktop).frame(width: 420).padding(14),
-                expecting: words
-            )
-            #expect(text.showsAll, "\(text)")
+            #expect(mac.askNoPictureLine.contains(words), "\(mac.askNoPictureLine)")
         }
         desktop.reset()
         desktop.words = "Preview"

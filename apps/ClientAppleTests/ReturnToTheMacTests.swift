@@ -164,12 +164,12 @@ struct ReturnToTheMacTests {
         let store = phone.store
         store.setGamepad(isOn: true)
         store.handleIncomingInputBlock(.screenLocked)
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+        try await TestWindowLease.withWindow(frame: .phoneWindow, animationSpeed: 10) { window in
             let root = UIHostingController(rootView: WorkspaceRootView(store: store, observesHardwareInput: false))
             window.rootViewController = root
             window.makeKeyAndVisible()
             window.layoutIfNeeded()
-            try await Task.sleep(for: .milliseconds(300))
+            try await Task.sleep(for: .milliseconds(50))
             store.setGamepadSheet(isPresented: true)
             try await waitForClientCondition(timeout: .seconds(8), label: "the settings") {
                 root.presentedViewController != nil

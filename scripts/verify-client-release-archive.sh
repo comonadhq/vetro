@@ -2588,7 +2588,7 @@ verify_client_archive() {
     archive_path="${2:?missing archive path after --signed-archive}"
     is_signed_archive=1
   else
-    xcodegen generate --project apps --quiet
+    [ -n "${VETRO_HAS_PROJECT:-}" ] || xcodegen generate --project apps --quiet
     archive_path="$TMP_ROOT/VetroClient.xcarchive"
     xcodebuild archive \
       -project apps/Vetro.xcodeproj \

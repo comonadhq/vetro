@@ -341,6 +341,7 @@ extension DirectPictureTouchTests {
             biometricState: windowCheck == nil ? nil : pairedBiometrics
         )
         try await store.hostStore.saveHost(record)
+        store.privacy.cover = .strong
         await store.loadPairedHosts()
         try await store.connect(to: record)
         let deadline = ContinuousClock.now + .seconds(2)

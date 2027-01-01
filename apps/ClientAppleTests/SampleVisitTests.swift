@@ -39,8 +39,9 @@ struct SampleVisitTests {
         let store = visit.store
         let start = visit.mac.desktop.frame(of: .budget)
         let grip = CGPoint(x: start.maxX - 40, y: start.minY + 20)
+        store.productivity.deviceTouches.holdSign.interval = .milliseconds(5)
         Self.press(at: grip, isDown: true, in: store)
-        try await Task.sleep(for: .milliseconds(2300))
+        try await Task.sleep(for: .milliseconds(100))
         Self.move(to: CGPoint(x: grip.x + 60, y: grip.y + 30), in: store)
         let moved = visit.mac.desktop.frame(of: .budget)
         #expect(abs(moved.minX - start.minX - 60) < 0.01 && abs(moved.minY - start.minY - 30) < 0.01)

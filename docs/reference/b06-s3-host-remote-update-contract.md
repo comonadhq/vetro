@@ -54,7 +54,7 @@ The ADR in `docs/adr/0011-protocol-versions-for-v1-features.md` records the wire
 
 | Criterion | Control | Test file | Test |
 |---|---|---|---|
-| HOST-UPDATE-WIRE-1 | `proto-host-update-bit9` | `Tests/CoreProtocolTests/HostRemoteUpdateProtocolTests.swift` | "ProtocolFeatureSet allocates bit 9 for hostRemoteUpdate inside v1Baseline" |
+| HOST-UPDATE-WIRE-1 | `biometric-unlock-protocol` | `Tests/CoreProtocolTests/BiometricUnlockProtocolTests.swift` | "A feature keeps its bit for older phones and Macs" |
 | HOST-UPDATE-WIRE-1 | `wire-host-update-tags` | `Tests/CoreProtocolTests/HostRemoteUpdateProtocolTests.swift` | "ControlMessage tags 41 to 44 round-trip across every state and reason" |
 | HOST-UPDATE-WIRE-1 | `session-host-update-gate` | `Tests/CoreProtocolTests/HostRemoteUpdateProtocolTests.swift` | "SessionStateMachine gates tags 41 to 44 on direction, hello/welcome, and negotiated bit 9" |
 | HOST-UPDATE-WIRE-1 | `arbiter-host-update-gate` | `Tests/NetworkAdaptersTests/HostRemoteUpdateArbiterTests.swift` | "Arbiter authorizes host update only when active, negotiated bit 9, and input enabled" |

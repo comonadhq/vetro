@@ -82,7 +82,7 @@ struct PagesOverLockTests {
 
     @Test(
         "After the unlock, Use It Anywhere is at its sign-in again [control:away-lock-returns]",
-        arguments: [false, true]
+        arguments: FullRun.isOn ? [false, true] : [false]
     )
     func awaySignInReturns(isInMacDetails: Bool) async throws {
         let driver = signedOutDriver()
@@ -118,7 +118,7 @@ struct PagesOverLockTests {
     ) async throws {
         await store.startDiscoveryAndLoad()
         await store.handleScenePhaseChange(.active)
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+        try await TestWindowLease.withWindow(frame: .phoneWindow, animationSpeed: 10) { window in
             let root = UIHostingController(rootView: WorkspaceRootView(store: store))
             window.rootViewController = root
             window.makeKeyAndVisible()
@@ -141,7 +141,7 @@ struct PagesOverLockTests {
             try await waitForClientCondition(timeout: .seconds(8), label: "the new sign-in") {
                 await signIns(of: driver) == 2
             }
-            try await Task.sleep(for: .milliseconds(500))
+            try await Task.sleep(for: .milliseconds(100))
             #expect(await signIns(of: driver) == 2)
             #expect(isBack())
         }
@@ -182,7 +182,7 @@ struct PagesOverLockTests {
         await store.handleScenePhaseChange(.background)
         store.pairingEntry = PairingEntry()
         store.leftPages.pairing = typed
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+        try await TestWindowLease.withWindow(frame: .phoneWindow, animationSpeed: 10) { window in
             let root = UIHostingController(rootView: WorkspaceRootView(store: store))
             window.rootViewController = root
             window.makeKeyAndVisible()
@@ -205,6 +205,6 @@ struct PagesOverLockTests {
         try await waitForClientCondition(timeout: .seconds(8), label: "the pairing sheet") {
             root.presentedViewController?.isBeingPresented == false
         }
-        try await Task.sleep(for: .milliseconds(300))
+        try await Task.sleep(for: .milliseconds(30))
     }
 }

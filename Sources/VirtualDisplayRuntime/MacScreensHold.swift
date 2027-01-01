@@ -10,7 +10,7 @@
         private let executableURL: URL
         private let arguments: @Sendable (UInt32) -> [String]
         private let startLimit: Duration
-        private let returnLimit: Duration
+        let returnLimit: Duration
         private var helpers: [UInt32: HelperProcess] = [:]
 
         public init(

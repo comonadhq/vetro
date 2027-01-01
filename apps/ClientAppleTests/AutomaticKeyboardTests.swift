@@ -23,13 +23,13 @@ struct AutomaticKeyboardTests {
     @Test("A move from field to field keeps the keyboard open")
     func nextFieldKeepsTheKeyboard() async throws {
         try await withMac { store in
-            store.keyboardFollow.delays.close = .milliseconds(200)
+            store.keyboardFollow.delays.close = .milliseconds(20)
             store.handleIncomingTextFocus(field(1))
             #expect(await becomes(true, store))
             store.handleIncomingTextFocus(nil)
             store.handleIncomingTextFocus(field(2))
             await store.keyboardFollow.settling?.value
-            try await Task.sleep(for: .milliseconds(250))
+            try await Task.sleep(for: .milliseconds(40))
             #expect(store.screenSetup.isKeyboardShown)
         }
     }
@@ -218,35 +218,25 @@ struct AutomaticKeyboardTests {
         }
     }
 
-    @Test("The keyboard does not open before the time of a double tap is over [control:auto-keyboard-second-tap]")
-    func keyboardWaitsForTheSecondTap() async throws {
-        try await withMac { store in
-            store.keyboardFollow.delays.secondTap = .milliseconds(400)
-            let start = ContinuousClock.now
-            store.macKeysChanged(isDown: true)
-            store.macKeysChanged(isDown: false)
-            store.handleIncomingTextFocus(field(1))
-            #expect(await becomes(true, store))
-            #expect(ContinuousClock.now - start >= .milliseconds(400))
-            #expect(KeyboardFollowRuntime.Delays().secondTap == .milliseconds(500))
-        }
-    }
-
     @Test("A second touch during the wait starts the wait again [control:auto-keyboard-second-touch]")
     func secondTouchStartsTheWaitAgain() async throws {
         try await withMac { store in
-            store.keyboardFollow.delays.secondTap = .seconds(1)
+            let usual = KeyboardFollowRuntime.Delays()
+            #expect(usual.secondTap == .milliseconds(500) && usual.afterLift == .milliseconds(250))
+            #expect(usual.close == .milliseconds(300))
+            store.keyboardFollow.delays.secondTap = .milliseconds(200)
             store.macKeysChanged(isDown: true)
             store.macKeysChanged(isDown: false)
             store.handleIncomingTextFocus(field(1))
-            try await Task.sleep(for: .milliseconds(100))
-            #expect(!store.screenSetup.isKeyboardShown)
-            let start = ContinuousClock.now
+            let first = try #require(store.keyboardFollow.earliestStep)
+            try await Task.sleep(for: .milliseconds(20))
             store.macKeysChanged(isDown: true)
             store.macKeysChanged(isDown: false)
+            let second = try #require(store.keyboardFollow.earliestStep)
+            #expect(second > first)
             await store.keyboardFollow.settling?.value
             #expect(store.screenSetup.isKeyboardShown)
-            #expect(ContinuousClock.now - start >= .seconds(1))
+            #expect(ContinuousClock.now >= second)
         }
     }
 
@@ -304,7 +294,7 @@ struct AutomaticKeyboardTests {
     private func becomes(_ isShown: Bool, _ store: WorkspaceStore) async -> Bool {
         let deadline = ContinuousClock.now + .seconds(2)
         while store.screenSetup.isKeyboardShown != isShown, ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(5))
+            try? await Task.sleep(for: .milliseconds(2))
         }
         return store.screenSetup.isKeyboardShown == isShown
     }

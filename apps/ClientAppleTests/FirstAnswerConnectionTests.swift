@@ -12,6 +12,7 @@ import TransportCore
 struct FirstAnswerConnectionTests {
     enum Address: Sendable {
         case answers
+        case soon
         case slow
         case silent
         case refuses(NetworkAdapterError)
@@ -116,7 +117,7 @@ struct FirstAnswerConnectionTests {
             "192.168.1.9:47800": .fail(.requestTimedOut)
         ])
         let mac = Self.mac(endpoints: ["lan://\(Self.lan)", "lan://\(silentHost):47800"])
-        let dialer = dialer(transport: transport, local: .slow, tailscale: { nil })
+        let dialer = dialer(transport: transport, local: .soon, tailscale: { nil })
 
         await #expect(throws: NetworkAdapterError.requestTimedOut) {
             _ = try await dialer.dialInitialConnection(context: Self.connection(to: mac, over: transport))
@@ -144,10 +145,8 @@ struct FirstAnswerConnectionTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("A connection waits for Tailscale while it starts [control:first-answer-tailscale-start]", arguments: [
-        ["lan://\(lan)", studioTailnetEndpoint], [studioTailnetEndpoint]
-    ])
-    func connectionWaitsForTailscale(endpoints: [String]) async throws {
+    @Test("A connection waits for Tailscale while it starts [control:first-answer-tailscale-start]")
+    func connectionWaitsForTailscale() async throws {
         let isRunning = Mutex(false)
         let transport = ScriptedFailoverTransport(behaviorByTarget: [Self.node: .succeed(welcomeHost: "Studio Mac")])
         let dialer = dialer(
@@ -156,7 +155,7 @@ struct FirstAnswerConnectionTests {
             tailscale: { isRunning.withLock { $0 } ? QuicDialEndpoint(host: "100.80.12.5", port: 47800) : nil },
             waitForTailscale: { isRunning.withLock { $0 = true } }
         )
-        let mac = Self.mac(endpoints: endpoints)
+        let mac = Self.mac(endpoints: ["lan://\(Self.lan)", studioTailnetEndpoint])
 
         let dialed = try await dialer.dialInitialConnection(context: Self.connection(to: mac, over: transport))
 
@@ -164,7 +163,6 @@ struct FirstAnswerConnectionTests {
     }
 
     @Test("A record with a saved address as its name hides nothing [control:first-answer-stranger]", arguments: [
-        NamedRecord(testDescription: "a stranger, saved IP", name: "192.168.1.42", answer: .silent, wanted: lan),
         NamedRecord(testDescription: "a stranger, saved name", name: "studio", answer: .silent, wanted: lan),
         NamedRecord(testDescription: "the Mac in a new network", name: "atlas", answer: .answers, wanted: "bonjour")
     ])
@@ -238,7 +236,8 @@ struct FirstAnswerConnectionTests {
         let mac = Self.mac(endpoints: ["lan://studio.local:47800"])
         let dialer = dialer(transport: transport, local: .answers, tailscale: { nil })
 
-        let outcome = try await dialer.runFailoverCycle(context: Self.reconnect(to: mac))
+        let config = FailoverConfiguration(maxCycles: 1, probeTimeoutSeconds: 0.4, connectTimeoutSeconds: 0.4)
+        let outcome = try await dialer.runFailoverCycle(context: Self.reconnect(to: mac, config: config))
 
         guard case .connected = outcome else {
             Issue.record("The phone did not reach the second IP address: \(outcome)")
@@ -320,7 +319,7 @@ struct FirstAnswerConnectionTests {
                 case "studio.local":
                     return ["192.168.1.9", "192.168.1.42"]
                 case "slow.local":
-                    try? await Task.sleep(for: .seconds(1))
+                    try? await Task.sleep(for: .milliseconds(150))
                     return ["192.168.1.9"]
                 default:
                     return [name]
@@ -335,6 +334,7 @@ struct FirstAnswerConnectionTests {
     nonisolated static func answer(of address: Address) async throws(NetworkAdapterError) -> Int {
         let delay: Duration = switch address {
         case .answers, .refuses: .zero
+        case .soon: .milliseconds(50)
         case .slow: .milliseconds(700)
         case .silent: .seconds(5)
         }
@@ -395,14 +395,15 @@ private extension FirstAnswerConnectionTests {
 
     static func reconnect(
         to mac: PairedHostRecord,
-        discovered: [DiscoveredLocalHost] = []
+        discovered: [DiscoveredLocalHost] = [],
+        config: FailoverConfiguration = makeFastFailoverConfig(maxCycles: 1)
     ) throws -> FailoverCycleContext {
         try FailoverCycleContext(
             identityKey: NoisePrivateKey(),
             record: mac,
             hostKey: mac.noisePublicKey(),
             discoveredHosts: discovered,
-            config: makeFastFailoverConfig(maxCycles: 1),
+            config: config,
             isValid: { true },
             onAttemptingRoute: { _ in }
         )

@@ -10,7 +10,10 @@ struct ReturnKeyTests {
     func returnOpensTheShownMac() async throws {
         let phone = try await SessionPhone.start()
         let store = phone.store
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 1032, height: 1376)) { window in
+        try await TestWindowLease.withWindow(
+            frame: CGRect(x: 0, y: 0, width: 1032, height: 1376),
+            animationSpeed: 10
+        ) { window in
             let root = UIHostingController(rootView: WorkspaceRootView(
                 store: store,
                 isPadOverride: true,

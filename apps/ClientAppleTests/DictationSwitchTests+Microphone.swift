@@ -21,11 +21,11 @@ extension DictationSwitchTests {
                 phone.backend.answerMicrophoneQuestion(.granted)
             } else {
                 phone.backend.answerMicrophoneQuestion(.granted)
-                try await Task.sleep(for: .milliseconds(60))
+                try await Task.sleep(for: .milliseconds(30))
                 #expect(phone.backend.openedMicrophoneCount == 0)
                 await phone.store.handleScenePhaseChange(.active)
             }
-            try await Task.sleep(for: .milliseconds(60))
+            try await Task.sleep(for: .milliseconds(30))
             #expect(phone.backend.openedMicrophoneCount == 0)
             await phone.store.setWorkspaceFocused(true)
             await start.value
@@ -45,7 +45,7 @@ extension DictationSwitchTests {
             phone.backend.answerMicrophoneQuestion(.granted)
             await phone.store.handleScenePhaseChange(.active)
             await start.value
-            try await Task.sleep(for: .milliseconds(60))
+            try await Task.sleep(for: .milliseconds(30))
             #expect(phone.backend.openedMicrophoneCount == 0)
             #expect(!phone.store.dictationState.isActive)
         }
@@ -102,7 +102,7 @@ extension DictationSwitchTests {
             #expect(phone.store.visibleInputBlock == reason)
             session.emit(.finalized("a secret"))
             await phone.store.startDictation()
-            try await Task.sleep(for: .milliseconds(60))
+            try await Task.sleep(for: .milliseconds(30))
             #expect(phone.backend.openedMicrophoneCount == 1)
             #expect(session.cancelledCount == 1)
             #expect(await phone.sentWords.isEmpty)
@@ -144,7 +144,7 @@ extension DictationSwitchTests {
             await phone.store.dispatchDictatedInput(
                 .dictatedText("a queued secret"), dictationEpoch: phone.store.productivity.dictationEpoch
             )
-            try await Task.sleep(for: .milliseconds(60))
+            try await Task.sleep(for: .milliseconds(30))
             #expect(phone.backend.openedMicrophoneCount == 1 && session.cancelledCount == 1)
             #expect(await phone.sentWords.isEmpty)
             await report(isSecure: false)

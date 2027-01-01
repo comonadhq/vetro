@@ -123,7 +123,7 @@ extension FaceIDLockTests {
     private func waitUntilPrivacyCondition(condition: @MainActor () -> Bool) async throws {
         while !autoreleasepool(invoking: condition) {
             try Task.checkCancellation()
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 }

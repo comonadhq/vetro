@@ -40,7 +40,7 @@ struct ClientTailnetRouteDenialTests {
         let deadline = ContinuousClock.now + .seconds(5)
         while store.tailnetStatus == nil || store.tailnetReach(for: record) == .findingRoute,
               ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
 
         #expect(store.tailnetReach(for: record) == .wrongAccount(TailnetAccountMismatch(

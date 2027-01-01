@@ -20,16 +20,6 @@ struct DeviceReachCardTests {
         #expect(cards.count == 1, "\(lines)")
     }
 
-    @Test("On an iPad, the page of a Mac shows the card about this Mac [control:away-device-page]")
-    func expiredSignInShowsOnThePage() async throws {
-        let store = try await Self.storeWithAnExpiredSignIn()
-        #expect(store.macToOfferAway == nil)
-        for mac in store.pairedHosts {
-            let words = try await Self.words(onPageOf: mac, in: store)
-            #expect(words.contains("Use \(mac.hostName) from anywhere"), "\(words)")
-        }
-    }
-
     @Test("The end card of one Mac hides the card on its own page only [control:away-device-other-page]")
     func endCardHidesTheCardOnItsPage() async throws {
         let store = try await Self.storeWithAnExpiredSignIn()

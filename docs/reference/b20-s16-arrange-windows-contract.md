@@ -113,7 +113,7 @@ Fit to iPhone also sends One, but it never shows a refused window alone. The own
 | WIN-ONE-1 | `client-windows-tap`, `client-windows-from-window`, `client-windows-lost-display`, `client-windows-other-display`, `client-windows-old-answer`, `client-windows-free` | `apps/ClientAppleTests/ClientWindowsTests.swift` |
 | WIN-TWO-1 | `windows-two` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
 | WIN-TWO-1 | `host-windows-arrange`, `host-windows-again` | `apps/HostMacTests/HostWindowsTests.swift` |
-| WIN-TWO-1 | `client-windows-half`, `windows-titles` | `apps/ClientAppleTests/ClientWindowsTests.swift` |
+| WIN-TWO-1 | `client-windows-half` | `apps/ClientAppleTests/ClientWindowsTests.swift` |
 | WIN-TWO-1 | `client-windows-new-names` | `apps/ClientAppleTests/ClientFitTapTests.swift` |
 | WIN-ALL-1 | `windows-wire`, `windows-limits` | `Tests/CoreProtocolTests/WindowsProtocolTests.swift` |
 | WIN-ALL-1 | `windows-list` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |

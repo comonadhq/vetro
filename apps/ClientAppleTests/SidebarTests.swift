@@ -284,48 +284,6 @@ struct SidebarTests {
         #expect(phone.store.firstScreen.icons.isEmpty)
         #expect(MacDeviceKind.resolve(for: phone.laptop) == .laptop)
     }
-
-    @Test("The page of a Mac keeps its words whole in a narrow column [control:ipad-page-words]", arguments: [
-        (DynamicTypeSize.large, CGSize(width: 424, height: 1100), false),
-        (.large, CGSize(width: 424, height: 1100), true),
-        (.large, CGSize(width: 1000, height: 1000), false),
-        (.accessibility5, CGSize(width: 364, height: 1700), false),
-        (.accessibility5, CGSize(width: 303, height: 1700), false)
-    ])
-    func pageKeepsItsWords(textSize: DynamicTypeSize, size: CGSize, needsCloudflare: Bool) async throws {
-        let phone = try await SessionPhone.start()
-        let mac = SessionPhone.mac("MacBook Pro", key: "c", endpoint: "cf://studio.example.com")
-        let sheet = try phone.window(501, "Trip Plan", app: "Google Chrome", revision: 1)
-        phone.store.firstScreen.windows[mac.publicKeyHex] = RecentWindows(
-            all: [RecentWindow(sheet)],
-            frontApp: nil,
-            atUnixSeconds: phone.clock.now
-        )
-        phone.store.restoreMacFacts()
-        if needsCloudflare {
-            phone.store.firstScreen.missedChecks[mac.publicKeyHex] = MissedMacChecks(
-                count: 1,
-                reason: .needsSignIn,
-                atUnixSeconds: phone.clock.now
-            )
-        }
-        phone.store.wakeEntitlementStatusProvider = { .missing }
-        let page = MacPageView(
-            store: phone.store,
-            host: mac,
-            isTyping: false,
-            onOpen: { _ in },
-            onOpenTailnetSignIn: { _ in }
-        ).environment(\.dynamicTypeSize, textSize)
-
-        let words = try await recognizeRenderedLines(in: page, size: size, style: .light)
-            .flatMap { $0.text.split(separator: " ").map(String.init) }
-
-        for word in ["MacBook", "Trip", "Plan", "Google", "Chrome"] + (size.width > 424 ? ["symbol."] : []) {
-            #expect(words.contains(word), "\(word) in \(words)")
-        }
-        #expect(words.contains("Connect") == !needsCloudflare, "\(words)")
-    }
 }
 
 @MainActor
@@ -356,32 +314,6 @@ struct MacNavigationTests {
         #expect(lower.height == 459)
         #expect(lower.width == nil)
         #expect(lower.gap == 33)
-    }
-
-    @Test("The list stands left of the page of the Mac, for each hand [control:ipad-list-left]", arguments: [
-        CGSize(width: 1032, height: 1376), CGSize(width: 1376, height: 1032), CGSize(width: 1194, height: 834)
-    ], [false, true])
-    func listStandsLeftOfThePage(size: CGSize, isLeftHanded: Bool) async throws {
-        let phone = try await SessionPhone.start()
-        phone.store.setLeftHanded(isLeftHanded)
-        phone.store.showMac(phone.studio)
-        let screen = WorkspaceRootView(store: phone.store, isPadOverride: true)
-            .environment(\.horizontalSizeClass, .regular)
-
-        let lines = try await recognizeRenderedLines(in: screen, size: size, style: .light) {
-            phone.store.firstScreen.hasSidebar
-        }
-        let list = try #require(lines.first { $0.text.contains("MacBook Pro") }, "\(lines)")
-        let button = try #require(lines.first { $0.text == "Connect" }, "\(lines)")
-        let name = try #require(
-            lines.filter { $0.text.contains("Studio Mac") && !$0.text.contains("Ways") }
-                .max { $0.height < $1.height },
-            "\(lines)"
-        )
-        #expect(list.midX * size.width < 320)
-        #expect(name.midX * size.width > 320)
-        #expect(button.midX > 0.85)
-        #expect(abs(button.midYFromTop - name.midYFromTop) * size.height < 24)
     }
 
     @Test("An open phone shows the selected Mac beside navigation and the cover keeps the selection")

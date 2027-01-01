@@ -32,6 +32,8 @@ final class AskDraft {
     private var end: DictationCancellationReason?
     private var quiet: Task<Void, Never>?
     private var language = ""
+    @ObservationIgnored var reopenPause = Duration.milliseconds(300)
+    @ObservationIgnored var retryPause = Duration.milliseconds(600)
 
     var isRecording: Bool { recording != nil }
     var problem: LocalizedStringResource? { failure?.userMessage }
@@ -112,7 +114,7 @@ final class AskDraft {
             } catch {
                 guard case .audioEngineFailed = error, attempts == 1, current() else { throw error }
                 attempts += 1
-                try? await Task.sleep(for: .milliseconds(600))
+                try? await Task.sleep(for: retryPause)
                 continue
             }
             guard current() else {
@@ -134,7 +136,7 @@ final class AskDraft {
             session = nil
             phase = .preparing
             recover()
-            try? await Task.sleep(for: .milliseconds(300))
+            try? await Task.sleep(for: reopenPause)
         }
     }
 

@@ -152,7 +152,6 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 | TYPE-MARKED-1 | `phone-text-korean`, `phone-text-korean-delete` | `apps/ClientAppleTests/PhoneKeyboardTextTests.swift` |
 | TYPE-MARKED-1 | `phone-keyboard-marked-text`, `phone-keyboard-commit-before-click`, `phone-keyboard-new-field` | `apps/ClientAppleTests/PhoneKeyboardInputTests.swift` |
 | TYPE-MARKED-1 | `phone-keyboard-slow-syllable`, `phone-keyboard-old-text`, `phone-keyboard-commit-on-leave`, `phone-keyboard-old-text-click`, `phone-keyboard-old-text-shift`, `phone-keyboard-gamepad`, `phone-keyboard-shift-composition`, `phone-keyboard-app-lock` | `apps/ClientAppleTests/PhoneKeyboardInputTests+Compositions.swift` |
-| TYPE-MARKED-1 | `phone-keyboard-composition-place` | `apps/ClientAppleTests/PhoneKeyboardMountedTests.swift` |
 | TYPE-REFUSED-1 | `phone-keyboard-refused` | `apps/ClientAppleTests/PhoneKeyboardInputTests.swift` |
 | TYPE-REFUSED-1 | `phone-keyboard-fallback` | `apps/ClientAppleTests/PhoneKeyboardMountedTests.swift` |
 | TYPE-REFUSED-1 | `host-typed-text-refused` | `apps/HostMacTests/HostTypedTextTests.swift` |
@@ -177,7 +176,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 | FOCUS-REPORT-1 | `host-text-focus`, `host-text-focus-hidden-field`, `host-text-focus-watch`, `host-text-focus-after-input`, `host-text-focus-own-window`, `host-text-focus-hidden-cursor`, `host-text-focus-window`, `host-text-focus-selection`, `host-text-focus-silent-app`, `host-text-focus-new-window` | `apps/HostMacTests/HostTextFocusTests.swift` |
 | FOCUS-REPORT-1 | `text-cursor-place`, `text-cursor-place-window`, `text-field-shown` | `Tests/InputEngineTests/CursorPlaceTests.swift` |
 | FOCUS-KEYBOARD-1 | `keyboard-follow-field`, `keyboard-follow-person` | `apps/ClientAppleTests/KeyboardFollowTests.swift` |
-| FOCUS-KEYBOARD-1 | `auto-keyboard-open`, `auto-keyboard-finger`, `auto-keyboard-not-saved`, `auto-keyboard-busy-hand`, `auto-keyboard-second-tap`, `auto-keyboard-gamepad`, `auto-keyboard-second-touch` | `apps/ClientAppleTests/AutomaticKeyboardTests.swift` |
+| FOCUS-KEYBOARD-1 | `auto-keyboard-open`, `auto-keyboard-finger`, `auto-keyboard-not-saved`, `auto-keyboard-busy-hand`, `auto-keyboard-gamepad`, `auto-keyboard-second-touch` | `apps/ClientAppleTests/AutomaticKeyboardTests.swift` |
 | FOCUS-KEYBOARD-1 | `auto-keyboard-dictation`, `auto-keyboard-language-change`, `auto-keyboard-late-picture`, `auto-keyboard-late-answer`, `auto-keyboard-reconnect`, `auto-keyboard-reconnect-waiting`, `auto-keyboard-reconnect-no-field` | `apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift` |
 | FOCUS-KEYBOARD-2 | `keyboard-follow-closed` | `apps/ClientAppleTests/KeyboardFollowTests.swift` |
 | FOCUS-KEYBOARD-2 | `auto-keyboard-closed-by-hand` | `apps/ClientAppleTests/AutomaticKeyboardTests.swift` |
@@ -187,7 +186,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 | FOCUS-KEYBOARD-3 | `password-bar-no-setting` | `apps/ClientAppleTests/ClientPasswordInputTests.swift` |
 | TYPE-PLACE-1 | `phone-keyboard-split-place`, `phone-keyboard-ipad-sides`, `phone-keyboard-full-place`, `phone-keyboard-display-size`, `phone-keyboard-book`, `phone-keyboard-side-inset`, `phone-keyboard-shortcut-bar`, `phone-keyboard-card-place` | `apps/ClientAppleTests/FoldablePoseLayoutTests+PhoneKeyboard.swift` |
 | TYPE-PLACE-1 | `text-cursor-visible` | `apps/ClientAppleTests/AutomaticKeyboardTests.swift` |
-| TYPE-PLACE-1 | `phone-keyboard-banner-place`, `phone-keyboard-square-window` | `apps/ClientAppleTests/PhoneKeyboardMountedTests.swift` |
+| TYPE-PLACE-1 | `phone-keyboard-square-window` | `apps/ClientAppleTests/PhoneKeyboardMountedTests.swift` |
 | TYPE-PLACE-1 | `picture-lift-text-cursor`, `picture-zoom-text-cursor` | `apps/ClientAppleTests/PictureLiftTests+TextCursor.swift` |
 | TYPE-PLACE-1 | `phone-keyboard-voiceover`, `keyboard-focus-after-update` | `apps/ClientAppleTests/PhoneKeyboardInputTests.swift` |
 | TYPE-PLACE-1 | `mac-keys-covered-side`, `banner-covered-side`, `phone-keyboard-laptop-bar` | `apps/ClientAppleTests/FoldablePoseLayoutTests+CoveredSides.swift` |

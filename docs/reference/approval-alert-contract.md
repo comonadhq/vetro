@@ -81,7 +81,7 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 | ALERT-3 | `host-alert-off`, `host-alert-session`, `host-alert-limits`, `host-alert-no-server`, `host-alert-test-line` | `apps/HostMacTests/HostApprovalTests.swift` |
 | ALERT-4 | `client-alert-open`, `client-alert-lock`, `client-alert-over`, `client-alert-forgotten` | `apps/ClientAppleTests/ClientAlertTests.swift`, `apps/ClientAppleTests/ClientPromptNotificationTests.swift` |
 | ALERT-5 | `host-alert-no-row` | `apps/HostMacTests/HostAlertRowTests.swift` |
-| ALERT-7 | `alert-offer-moment`, `alert-offer-closed`, `alert-offer-no-build`, `alert-offer-ipad`, `alert-page-step` | `apps/ClientAppleTests/AlertOfferTests.swift` |
+| ALERT-7 | `alert-offer-moment`, `alert-offer-closed`, `alert-offer-no-build`, `alert-offer-ipad` | `apps/ClientAppleTests/AlertOfferTests.swift` |
 | ALERT-5 | `client-alert-no-row`, `client-alert-switch`, `client-alert-kept`, `client-alert-slow` | `apps/ClientAppleTests/ClientAlertTests.swift` |
 | ALERT-6 | `history-rows`, `history-row-words`, `history-old-entries`, `history-forget-mac` | `apps/ClientAppleTests/HistoryRowTests.swift` |
 | ALERT-6 | `history-names-its-mac`, `history-late-end`, `history-tap`, `history-tap-locked`, `history-tap-alert` | `apps/ClientAppleTests/ClientHistoryTests.swift` |

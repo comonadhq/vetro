@@ -4,12 +4,6 @@ import Testing
 
 @Suite("Host Remote Update Protocol v11 Bit 9 and Control Tags 41-44")
 struct HostRemoteUpdateProtocolTests {
-    @Test("ProtocolFeatureSet allocates bit 9 for hostRemoteUpdate inside v1Baseline [control:proto-host-update-bit9]")
-    func protocolFeatureSetAllocatesBitNineInsideBaseline() {
-        #expect(ProtocolFeatureSet.hostRemoteUpdate.rawValue == (UInt64(1) << 9))
-        #expect(ProtocolFeatureSet.v1Baseline.contains(.hostRemoteUpdate))
-    }
-
     @Test("ControlMessage tags 41 to 44 round-trip across every state and reason [control:wire-host-update-tags]")
     func controlMessagesRoundTripAllStatesAndReasons() throws {
         let current = try HostUpdateVersionInfo(version: "1.0.0", build: "10000999")

@@ -9,9 +9,11 @@ import TransportCore
 
 @Suite("Cloudflare Access JWKS and WebSocket Codec", .timeLimit(.minutes(1)))
 struct CloudflareAccessJWKSTests {
-    @Test("RS256 and ES256 Cloudflare Access JWTs validate against JWKS and policy")
+    @Test(
+        "RS256 and ES256 Cloudflare Access JWTs validate, also with a zero byte before the key"
+    )
     func rs256AndEs256ValidateAgainstJWKS() async throws {
-        let rsaFixture = try await makeRS256Fixture(kid: "rsa-key-1")
+        let rsaFixture = try await makeRS256Fixture(kid: "rsa-key-1", bits: 2048, zeroBytes: 1)
         let ecFixture = try makeES256Fixture(kid: "ec-key-1")
         let jwksPayload = try encodeJWKS([rsaFixture.jwk, ecFixture.jwk])
         let fetcher = StubJWKSFetcher(responses: [.success(jwksPayload)])
@@ -396,7 +398,7 @@ private func makeES256Fixture(kid: String) throws -> SignedJWKFixture {
     }
 }
 
-func makeRS256Fixture(kid: String, bits: Int = 2048, zeroBytes: Int = 0) async throws -> SignedJWKFixture {
+func makeRS256Fixture(kid: String, bits: Int, zeroBytes: Int) async throws -> SignedJWKFixture {
     try await withCheckedThrowingContinuation { continuation in
         DispatchQueue.global(qos: .utility).async {
             do {

@@ -63,8 +63,53 @@ extension ClientTierAndGroupsTests {
         #expect(end?.timeIntervalSince1970 == row.endsAt)
     }
 
+    @Test("A renewal keeps a yearly plan open, and its last paid date ends it [control:client-plan-renewal]")
+    func renewalKeepsThePlanAndTheLastPaidDateEndsIt() async throws {
+        try await withCleanStoreKitSession { session in
+            let client = LiveStoreKitBillingClient()
+            try await buyYearlyPlan(in: session, then: .cancelImmediately)
+            var lastPaidDate: Date?
+            try await waitForClientCondition(label: "the plan that ended") {
+                lastPaidDate = await client.latestSubscription()?.endsAt
+                return lastPaidDate != nil
+            }
+            let paidUntil = try #require(lastPaidDate)
+            #expect(await hasPlan(at: paidUntil.addingTimeInterval(59)))
+            #expect(await !hasPlan(at: paidUntil.addingTimeInterval(60)))
+            #expect(await !hasPlan(at: .now))
+
+            try await removeAllTransactions(of: session)
+            try await buyYearlyPlan(in: session, then: .renewUntilNow)
+            try await waitForClientCondition(label: "the plan that renewed") { await hasPlan(at: .now) }
+            let renewed = try #require(await client.latestSubscription())
+            #expect(renewed.endsAt > .now)
+            #expect(!renewed.isFreeTrial)
+        }
+    }
+
+    /// After 400 days, the 3 free days and the first paid year are over.
+    private func buyYearlyPlan(
+        in session: SKTestSession,
+        then renewalBehavior: Product.PurchaseOption.SubscriptionRenewalBehavior
+    ) async throws {
+        let firstDay = Date.now.addingTimeInterval(-400 * 86400)
+        try await session.buyProduct(
+            identifier: StoreKitProductID.personalYearly.rawValue,
+            options: [.purchaseDate(firstDay, renewalBehavior: renewalBehavior)]
+        )
+    }
+
+    private func hasPlan(at now: Date) async -> Bool {
+        await StoreKitEntitlementAdapter(
+            entitlementMode: .storeKitManaged,
+            billingClient: LiveStoreKitBillingClient(currentDate: { now }),
+            currentDate: { now }
+        ).hasPlan()
+    }
+
     @Test(
         "The store keeps a yearly plan open after each paid date, and ends it after the last one",
+        .enabled(if: FullRun.isOn),
         .timeLimit(.minutes(1))
     )
     func storeKeepsThePlanAfterEachPaidDate() async throws {
@@ -81,7 +126,7 @@ extension ClientTierAndGroupsTests {
             while closedAt == nil {
                 paidUntil = await client.latestSubscription()?.endsAt ?? paidUntil
                 closedAt = await adapter.hasPlan() ? nil : Date()
-                try await Task.sleep(for: .milliseconds(20))
+                try await Task.sleep(for: .milliseconds(2))
             }
             let end = try #require(closedAt)
             #expect(try end.timeIntervalSince(#require(paidUntil)) >= renewalTolerance)

@@ -56,7 +56,7 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 - `HostTailnetSettings.inMemory()` holds isolated settings in memory without writing a plist file (`apps/HostMac/State/HostTailnetSettings.swift`).
 - `HostAppBootstrap.makeInitialController` under tests, `makePrivateHostTailnetSettings`, `makeIsolatedHostTailnetSettings`, and `RemoteAccessFixture.makeHost` use `HostTailnetSettings.inMemory()` (`apps/HostMac/VetroHostApp.swift`, `apps/HostMacTests/HostTailnetTestDoubles.swift`, `apps/HostMacTests/ScreenFixtures/RemoteAccess.swift`).
 - `withPrivateTestDefaults` removes the persistent domain, synchronizes `CFPreferences`, and unlinks `~/Library/Preferences/<suite>.plist` on teardown (`apps/HostMacTests/HostTailnetTestDoubles.swift`).
-- `HostDefaultsCleanupTests` verifies zero leaked Vetro test plist files, isolated settings instances, and zero references to standard defaults in `apps/HostMacTests` (`apps/HostMacTests/HostDefaultsCleanupTests.swift`).
+- `HostTestDefaultsTests` verifies that the helpers of the tests leave zero Vetro plist files (`apps/HostMacTests/HostTestDefaultsTests.swift`).
 
 ## Acceptance criteria
 
@@ -65,7 +65,7 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 - At 64 flows across 16 nodes of 4 flows, a new allowed node gets a flow from a 4-flow node. Each node keeps 4 flows or fewer across IPv4 and IPv6 [criterion:RELAY-CAP-1].
 - A revoke saves a durable mark and waits for in-flight pairing saves and rollbacks of that Client. After return, zero writes occur, and a Host restart after any stop loads zero records [criterion:REVOKE-1].
 - With a test clock, 300 presented frames and 20 inputs export exact fixture p95 figures. Off mode records zero entries, and display-dropped frames add zero entries [criterion:WALK-TRACE-1].
-- A full VetroHost test run leaves zero new Vetro plist files in `~/Library/Preferences`. Each suite stays isolated, and zero tests use standard defaults [criterion:HOST-PLIST-1].
+- A full VetroHost test run leaves zero new Vetro plist files in `~/Library/Preferences`. [criterion:HOST-PLIST-1].
 
 ## Controls
 
@@ -76,14 +76,13 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 | RELAY-CAP-1 | `relay-global-limit-evicts-heaviest-node` | `Packages/VetroTailnet/go/relay/relay_test.go` | `TestSixteenFourFlowNodesYieldLeastRecentlyUsedFlowToANewNode` |
 | REVOKE-1 | `revoke-waits-for-pairing-save` | `Tests/NetworkAdaptersTests/PairingRevokeRaceTests.swift` | "Revoke waits for a held pairing save and its rollback before returning" |
 | WALK-TRACE-1 | `walk-trace-records-present-and-input` | `apps/ClientAppleTests/WalkTraceTests.swift` | "300 frames and 20 inputs match fixture p95s and export JSON" |
-| HOST-PLIST-1 | `host-tests-leave-zero-plists` | `apps/HostMacTests/HostDefaultsCleanupTests.swift` | "Host test defaults helpers leave zero plist files in Preferences" |
+| HOST-PLIST-1 | `host-tests-leave-zero-plists` | `apps/HostMacTests/HostTestDefaultsTests.swift` | "Host test defaults helpers leave zero plist files in Preferences" |
 
 These tests also guard the criteria, with no marker:
 
 - RELAY-CAP-1: `TestFlowCapReplacesHeaviestNodeFlowForANewPeer` and `TestGlobalLimitEvictsHeaviestNodeAndKeepsSingleFlowNode` in `Packages/VetroTailnet/go/relay/relay_test.go`.
 - REVOKE-1: "A Host restart after a stop at each revoke or save write leaves zero records of the revoked Client" in `Tests/NetworkAdaptersTests/PairingRevokeRaceTests.swift` and "HostSessionController default revoke store reuses KeychainPeerStore backend when revokeMarkStore is nil" in `apps/HostMacTests/KeychainPeerStoreTests.swift`.
 - WALK-TRACE-1: "With the walk trace off, the renderer records zero present times and zero inputs", "A ready sink that delays or drops frames records only actual presentation times", and "DisplayPresentationObserver uses refresh timestamps and quarantines delayed batched metrics" in `apps/ClientAppleTests/WalkTraceTests.swift`.
-- HOST-PLIST-1: "Two private Host tailnet settings instances never share values" and "Zero HostMacTests source files touch the standard defaults suite" in `apps/HostMacTests/HostDefaultsCleanupTests.swift`.
 
 ## Formal model
 

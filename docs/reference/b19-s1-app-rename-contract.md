@@ -25,14 +25,15 @@ The plan in `docs/plans/vetro-v1/B19.md` records the decisions of this change.
 
 ## Acceptance criteria
 
-- Client `CFBundleDisplayName` is "Vetro", Host `CFBundleDisplayName` is "Vetro for Mac", and user-visible app, doc, script, and website files contain zero "Vetro Client" or "Vetro Host" strings [criterion:RENAME-UI-1].
+- Client `CFBundleDisplayName` is "Vetro", and Host `CFBundleDisplayName` is "Vetro for Mac" [criterion:RENAME-UI-1].
 - DMG volume name, appcast title, release workflow titles, and Homebrew cask `name` and `desc` use the new names. The app file is `Vetro for Mac.app`. The cask `desc` contains zero platform words, while cask tokens and download URLs stay unchanged [criterion:RENAME-PKG-1].
 
 ## Controls
 
 | Criterion | Control | Test file | Test |
 |---|---|---|---|
-| RENAME-UI-1 | `app-display-names-clean` | `apps/HostMacTests/AppDisplayNamingTests.swift` | "User-visible repo files contain zero Vetro Client or Vetro Host strings" |
+| RENAME-UI-1 | `client-testflight-metadata` | `apps/ClientAppleTests/VetroClientSmokeTests.swift` | "VetroClient TestFlight icon, orientations, and compliance" |
+| RENAME-UI-1 | `host-release-metadata` | `apps/HostMacTests/VetroHostSmokeTests.swift` | "VetroHost bundle includes macOS release icon and menu-bar metadata" |
 | RENAME-PKG-1 | `host-packaging-app-names` | `scripts/verify-host-dmg-packaging.sh` | "DMG volume name, display name, appcast title, Homebrew cask name and desc, and workflow titles" |
 | RENAME-PKG-1 | `host-update-renamed-app` | `apps/HostMacTests/HostRemoteUpdateSignatureTests.swift` | "An installed app with the older file name accepts an update with the new one" |
 

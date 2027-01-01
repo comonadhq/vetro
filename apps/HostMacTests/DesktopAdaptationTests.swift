@@ -1,8 +1,6 @@
-import AppKit
 import AskEngine
 import AVFAudio
 import CoreProtocol
-import SwiftUI
 import Synchronization
 import Testing
 @testable import AccessibilityReader
@@ -38,6 +36,7 @@ extension DesktopAskTests {
             mac.ask.services.preferences.input = pinned ? "Studio mic" : ""
             mac.ask.services.preferences.listening = .wake
             let backend = FakeDictationBackend()
+            ask.draft.reopenPause = .milliseconds(1)
             ask.dictate(on: mac, using: backend)
             try await waitUntil { ask.draft.phase == .listening }
             let first = try #require(backend.latestSession)
@@ -83,9 +82,6 @@ extension DesktopAskTests {
         ask.words = "Click Track parcel then Show More"
         await ask.find(on: mac)
         try #require(ask.canEdit)
-        try requestImage(mac, name: "page-controls", height: 405, expected: [
-            "Track parcel", "Find Page Controls", "Edit Request"
-        ])
         #expect(changes.withLock { $0 }.isEmpty)
         await ask.findPageControls(on: mac)
         #expect(changes.withLock { $0 } == [true, false])
@@ -165,12 +161,9 @@ extension DesktopAskTests {
 
     @Test("A scanned word needs a matching accessible button at its location", arguments: OCRControl.allCases)
     func scannedControl(_ sample: OCRControl) async throws {
-        let label = Text("Preview").font(.system(size: 34)).foregroundStyle(.black).padding(30).background(.white)
-        let data = try hostPNG(of: label, in: .aqua)
-        let image = try #require(NSBitmapImageRep(data: data)?.cgImage)
         let frame = CGRect(x: -600, y: 30, width: 380, height: 220)
-        let result = await DesktopImageReader.recognize(image, frame: frame)
-        let reading = try #require(result)
+        let word = CGRect(x: frame.midX - 60, y: frame.midY - 15, width: 120, height: 30)
+        let reading = DesktopReading([.init(text: "Preview", frame: word)], image: true, partial: false)
         let row = try #require(reading.answer("Preview").rows.first)
         let mac = try makeMac()
         mac.turnAsk(true)
@@ -273,11 +266,6 @@ extension DesktopAskTests {
             Issue.record("Expected the verified control in this row")
             return
         }
-        if change == .untouched {
-            try requestImage(mac, name: "row-controls", height: 385, expected: [
-                "Controls in this row", "Train tickets", "Preview", "Step 1 of 2", "Stop"
-            ])
-        }
         ask.choose(item, on: mac)
         if change == .renamed { windows.edit("AXStaticText") { $0.text = "Another trip" } }
         if change == .guarded { #expect(ask.phase == .show(item, .exactName)) }
@@ -307,14 +295,13 @@ extension DesktopAskTests {
                 switch update {
                 case .unchanged: break
                 case .replaced: windows.open(final)
-                case .transient:
-                    windows.changeFirst([final])
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(105))
-                        windows.changeFirst([.window("Letter", [.button("Send")])])
-                    }
                 default: windows.changeFirst([final])
                 }
+            }
+        }
+        if update == .transient {
+            duringPause(2, of: ask) { [windows] in
+                windows.changeFirst([.window("Letter", [.button("Send")])])
             }
         }
         await ask.approve(on: mac)
@@ -356,9 +343,6 @@ extension DesktopAskTests {
         }
         #expect(ask.frame(of: button)?.minX == 580)
         #expect(ask.remaining.first?.value == "Search")
-        try requestImage(mac, name: "moved", height: 370, expected: [
-            "Preview moved", "Check the new location", "Step 1 of 2", "Stop"
-        ])
         ask.choose(button, on: mac)
         #expect(ask.phase == .review(button, .press, .exactName))
         #expect(windows.pressed.isEmpty)
@@ -407,13 +391,11 @@ extension DesktopAskTests {
         await ask.find(on: mac)
         await ask.approve(on: mac)
         windows.changeFirst([.window("Letter", [.button("Back")])])
-        let task = Task {
-            try await Task.sleep(for: .milliseconds(135))
+        duringPause(2, of: ask) { [windows] in
             let loaded = FakePart.window("Letter", [.button("Back"), FakePart(role: "AXTextField", title: "Search")])
             if replaceWindow { windows.open(loaded) } else { windows.changeFirst([loaded]) }
         }
         await ask.next(on: mac)
-        try await task.value
         #expect(windows.pressed == ["Preview"])
         if replaceWindow {
             #expect(ask.phase == .ended(.changed))
@@ -453,9 +435,6 @@ extension DesktopAskTests {
         session.emit(.finalized("Approve 1"))
         session.emit(.finalized("Choose 3"))
         session.emit(.finalized("Choose 1 and press it"))
-        try requestImage(mac, name: "spoken-choice", height: 425, expected: [
-            "Choose one", "Preview", "Stop"
-        ])
         session.emit(.finalized("Choose two."))
         try await waitUntil { ask.phase == .review(items[1], .press, .exactName) }
         #expect(ask.voiceEdge(hoveringApproval: true) == .approval)

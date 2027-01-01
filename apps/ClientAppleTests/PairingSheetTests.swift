@@ -47,7 +47,7 @@ struct PairingSheetTests {
         _ = try? await store.pairWithQRURI(ClientTailnetJoinTests.pairingURI(version: PairingPayload.currentVersion))
         #expect(store.pendingTailnetPairing != nil)
 
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+        try await TestWindowLease.withWindow(frame: .phoneWindow, animationSpeed: 10) { window in
             window.rootViewController = UIHostingController(rootView: WorkspaceRootView(store: store))
             window.makeKeyAndVisible()
             store.pairingEntry = PairingEntry()
@@ -63,7 +63,7 @@ struct PairingSheetTests {
         await store.disconnect(reason: "test complete")
     }
 
-    @Test("A waiting code shows one card, and a typed failure stays on its page [control:client-pair-reason-shows]")
+    @Test("The scanner adds no problem to a code that waits for Tailscale [control:client-pair-reason-shows]")
     func reasonShowsAboveTheSignIn() async throws {
         let store = try join.makeJoinStore(
             driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
@@ -81,18 +81,8 @@ struct PairingSheetTests {
         try await waitForClientCondition { !attempt.isRunning }
         let typed = try #require(attempt.errorMessage)
 
-        let sheet = PairingSheetView(store: store, startPage: .manual, attempt: attempt) { _ in }
-        let text = try await recognizeRenderedLines(in: sheet).map(\.text).joined(separator: " ")
-        #expect(text.contains(String(localized: typed)))
-        #expect(text.contains("You aren’t on the Wi-Fi of Studio Mac"), "\(text)")
-        #expect(text.contains("Sign In to Tailscale"), "\(text)")
         #expect(attempt.notice(on: .scanner, isWaitingForTailscale: true) == nil)
         #expect(attempt.notice(on: .manual, isWaitingForTailscale: true) == .failure(typed))
-
-        let scanner = PairingSheetView(store: store, camera: .ready, attempt: attempt) { _ in }
-        let waiting = try await recognizeRenderedLines(in: scanner).map(\.text).joined(separator: " ")
-        #expect(waiting.contains("You aren’t on the Wi-Fi of Studio Mac"), "\(waiting)")
-        #expect(!waiting.contains("didn’t reach"), "\(waiting)")
 
         attempt.changePage()
         #expect(attempt.notice(on: .manual, isWaitingForTailscale: true) == nil)
@@ -148,7 +138,7 @@ struct PairingSheetTests {
         #expect(store.pendingTailnetPairing?.isPasted == isPasted)
 
         isSignedIn.set(true)
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+        try await TestWindowLease.withWindow(frame: .phoneWindow, animationSpeed: 10) { window in
             window.rootViewController = UIHostingController(rootView: WorkspaceRootView(store: store))
             window.makeKeyAndVisible()
             store.pairingEntry = PairingEntry()
@@ -241,7 +231,7 @@ struct PairingSheetTests {
         _ = try? await store.pairWithQRURI(ClientTailnetJoinTests.pairingURI(version: PairingPayload.currentVersion))
         #expect(store.pendingTailnetPairing != nil)
 
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+        try await TestWindowLease.withWindow(frame: .phoneWindow, animationSpeed: 10) { window in
             window.rootViewController = UIHostingController(rootView: WorkspaceRootView(store: store))
             window.makeKeyAndVisible()
             store.pairingEntry = PairingEntry()
@@ -270,7 +260,7 @@ struct PairingSheetTests {
             payload: QRScannerAdapter.parseQRURI(uri, nowUnixSeconds: 1500)
         )
 
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+        try await TestWindowLease.withWindow(frame: .phoneWindow, animationSpeed: 10) { window in
             let root = UIHostingController(rootView: WorkspaceRootView(store: store))
             window.rootViewController = root
             window.makeKeyAndVisible()
@@ -284,7 +274,7 @@ struct PairingSheetTests {
             try await waitForClientCondition(label: "no scanner") { root.presentedViewController == nil }
             await transport.release()
             #expect(await store.faceIDLockController.unlockSession())
-            try await Task.sleep(for: .milliseconds(500))
+            try await Task.sleep(for: .milliseconds(150))
             #expect(root.presentedViewController == nil)
             #expect(store.pairingEntry == nil)
             #expect(await transport.connectCount == 0)

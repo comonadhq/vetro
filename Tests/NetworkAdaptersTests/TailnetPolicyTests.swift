@@ -302,7 +302,7 @@ struct PolicyHost {
     let relayServer: HostQuicServer
     let relayPort: UInt16
 
-    static let fastPolling = TailnetStatusPolling(interval: .milliseconds(10), maxBackoff: .milliseconds(80))
+    static let fastPolling = TailnetStatusPolling(interval: .milliseconds(1), maxBackoff: .milliseconds(80))
 
     static func serve(
         driver: FakeTailnetNodeDriver,

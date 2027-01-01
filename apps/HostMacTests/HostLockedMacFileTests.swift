@@ -160,19 +160,26 @@ struct HostLockedMacFileTests {
 extension HostLockedMacFileTests {
     @Test("A Mac copy during a permission prompt never leaves even before prompt notification")
     func permissionPromptPausesHostClipboardSync() async throws {
-        let phone = try await FilePhone(features: .v1Baseline.subtracting(.macPrompts))
+        let clock = HostManualClock()
+        let phone = try await FilePhone(
+            features: .v1Baseline.subtracting(.macPrompts),
+            clipboardClock: clock,
+            waits: HostWaits().with { $0.inputBlockLook = .seconds(60) }
+        )
         defer { Task { await phone.end() } }
         let prompt = MutableMacPromptFinder(.permission)
+        try await waitUntilMain { phone.controller.surfaceState.lastSentPasswordFillState != nil }
         phone.controller.macPromptFinder = prompt
-        #expect(phone.controller.surfaceState.lastSentMacPrompt == nil)
-        #expect(phone.controller.hostClipboardSyncPausedForMac)
         try await phone.send(.clientActivity(.foreground))
         try await phone.send(.setClipboardSync(enabled: true, generation: 1))
+        await clock.waitForSleeps(1)
         phone.pasteboard.simulateLocalCopy("secret-during-prompt")
-        try await Task.sleep(for: .milliseconds(500))
+        clock.advance(by: .milliseconds(400))
+        await clock.waitForSleeps(2)
+        #expect(phone.controller.surfaceState.lastSentMacPrompt == nil)
         prompt.set(nil)
-        try await waitUntilMain { !phone.controller.hostClipboardSyncPausedForMac }
         phone.pasteboard.simulateLocalCopy("after-prompt")
+        clock.advance(by: .milliseconds(400))
         let text = try await phone.next { message -> String? in
             if case let .clipboardFromHost(_, _, text) = message { text } else { nil }
         }
@@ -181,7 +188,7 @@ extension HostLockedMacFileTests {
 
     @Test("A permission prompt that opens and closes mid-upload invalidates a clipboard image write")
     func permissionPromptMidUploadInvalidatesClipboardImage() async throws {
-        let phone = try await FilePhone()
+        let phone = try await FilePhone(waits: .short)
         defer { Task { await phone.end() } }
         let prompt = MutableMacPromptFinder(nil)
         phone.controller.macPromptFinder = prompt

@@ -147,7 +147,9 @@ struct FirstSessionMessageTests {
 
     @Test("A tunnel Session that comes back still ends when its phone is silent [control:heartbeat-comes-back]")
     func heartbeatComesBack() async throws {
-        let mac = try await LimitedMac.start(controlHeartbeatPolicy: .default)
+        let mac = try await LimitedMac.start(
+            controlHeartbeatPolicy: ControlHeartbeatPolicy(interval: .milliseconds(150), timeout: .milliseconds(300))
+        )
         defer { mac.stop() }
         let arbiter = mac.arbiter
         let route = await mac.directRoute(over: .cloudflareNamedTunnel)

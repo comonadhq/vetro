@@ -91,8 +91,8 @@ struct HostCloudflareTeardownTests {
     }
 
     @Test("A quit waits for the cleanup of a sign-in, but not forever [control:host-cf-quit-cleanup]", arguments: [
-        (cleanup: Duration.milliseconds(100), isCancelledFirst: false, isClean: true),
-        (cleanup: Duration.milliseconds(100), isCancelledFirst: true, isClean: true),
+        (cleanup: Duration.milliseconds(30), isCancelledFirst: false, isClean: true),
+        (cleanup: Duration.milliseconds(30), isCancelledFirst: true, isClean: true),
         (cleanup: Duration.seconds(30), isCancelledFirst: false, isClean: false)
     ])
     func quitWaitsForTheCleanupOfASignIn(cleanup: Duration, isCancelledFirst: Bool, isClean: Bool) async throws {
@@ -102,6 +102,7 @@ struct HostCloudflareTeardownTests {
             configStore: HostCloudflareConfigStore(backend: InMemoryHostCFKeychain()),
             provisioner: provisioner
         )
+        controller.waits.teardown = isClean ? .milliseconds(750) : .milliseconds(100)
         try await controller.startHosting(port: 0)
         let signIn = Task { await controller.signInToCloudflare(loopbackPort: 0) }
         for await _ in provisioner.started {
@@ -120,7 +121,7 @@ struct HostCloudflareTeardownTests {
 
     @Test("A quit waits for each sign-in that still cleans up [control:host-cf-quit-retry]")
     func quitWaitsForEachSignInThatStillCleansUp() async throws {
-        let provisioner = SlowCleanupProvisioner(cleanup: .milliseconds(200), nextCleanup: .zero)
+        let provisioner = SlowCleanupProvisioner(cleanup: .milliseconds(60), nextCleanup: .zero)
         let controller = try makeSignInController(
             runner: StubHostCloudflaredRunner(stderrLines: []),
             configStore: HostCloudflareConfigStore(backend: InMemoryHostCFKeychain()),
@@ -165,8 +166,11 @@ struct HostCloudflareTeardownTests {
         try await waitUntilMain { !controller.sharing.hasNetwork }
         network.yield(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
         try await waitUntilMain { controller.sharing.hasNetwork }
-        try await Task.sleep(for: .milliseconds(100))
-
+        if tunnelFailed {
+            try await waitUntilMain { runner.launches.count == 2 }
+        } else {
+            try await Task.sleep(for: .milliseconds(50))
+        }
         #expect(runner.launches.count == (tunnelFailed ? 2 : 1))
         await controller.shutdownForTermination()
     }
@@ -279,7 +283,7 @@ private final class SlowCleanupProvisioner: CloudflaredSignInProvisioning {
         defer { runningCount.withLock { $0 -= 1 } }
         startedContinuation.yield()
         while !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(5))
+            try? await Task.sleep(for: .milliseconds(2))
         }
         let slowEnd = Task { try? await Task.sleep(for: cleanup) }
         await slowEnd.value

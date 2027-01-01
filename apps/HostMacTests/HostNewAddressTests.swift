@@ -3,7 +3,6 @@ import CryptoNoise
 import Foundation
 import NetworkAdapters
 import Security
-import SwiftUI
 import Synchronization
 import Testing
 import TransportCore
@@ -66,10 +65,10 @@ struct HostNewAddressTests {
         show()
         try await host.startHosting(port: 0)
         #expect(host.currentAddressList?.pausedKinds.contains(.tunnel) == true)
-        #expect(try visibleText(of: tunnelPage(of: host), expecting: ["Sign Out"]).contains("Sign Out"))
+        #expect(host.cloudflareState.ownsNamedTunnel)
         await host.confirmCloudflareSignOut()
         #expect(host.currentAddressList?.pausedKinds.contains(.tunnel) == false)
-        #expect(try visibleText(of: tunnelPage(of: host)).lacks("Sign Out"))
+        #expect(!host.cloudflareState.ownsNamedTunnel)
         await host.stopHosting()
 
         try store.save(config: tunnel, tunnelToken: "token")
@@ -128,15 +127,11 @@ struct HostNewAddressTests {
 
         let phone = try await connect(phoneKey, to: hostKey, port: port, features: .v1Baseline)
         #expect(try await nextList(on: phone)?.addresses == [home])
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(50))
         host.cloudflareState.activeRoute = .cloudflareNamedTunnel(hostname: "mac.example.com")
         #expect(try await nextList(on: phone)?.addresses == [home, "cf://mac.example.com"])
         await phone.close()
         await host.stopHosting()
-    }
-
-    private func tunnelPage(of host: HostSessionController) -> some View {
-        VStack(spacing: 8) { HostCloudflareSectionView(controller: host) }.frame(width: 640)
     }
 
     private func expect(_ host: HostSessionController, _ addresses: [String], _ paused: HostAddressKinds) throws {
@@ -195,6 +190,7 @@ struct HostNewAddressTests {
                 PairedPeer(id: "phone-\(index)", name: "iPhone \(index)", publicKey: key, pairedAtUnixSeconds: 1000)
             }),
             captureSource: StubDisplayCaptureSource(displays: [display]),
+            encoderFactory: instantEncoder,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),

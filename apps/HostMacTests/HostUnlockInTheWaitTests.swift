@@ -9,7 +9,7 @@ import Testing
 struct HostUnlockInTheWaitTests {
     @Test(
         "An unlock with no open Session ends the wait, also for a person who only reads [control:session-end-unlock]",
-        arguments: [SessionEndAction.lock, .sleep], [true, false]
+        arguments: [(SessionEndAction.lock, true), (.sleep, false)]
     )
     func unlockEndsTheWait(choice: SessionEndAction, isPhoneConnected: Bool) async throws {
         let mac = try await EndingMac.start(choice)

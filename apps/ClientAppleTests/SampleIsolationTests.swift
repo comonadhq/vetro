@@ -50,7 +50,7 @@ struct SampleIsolationTests {
             store.closeGuideCard()
             store.setDictationLanguages(DictationLanguages())
             store.openPage = .ownMac
-            try await Task.sleep(for: .milliseconds(300))
+            try await Task.sleep(for: .milliseconds(100))
             store.openPage = nil
             #expect(billing.callCount == 0)
             _ = live.applyScenePhaseChangeSynchronously(.background, targetWindows: [window])

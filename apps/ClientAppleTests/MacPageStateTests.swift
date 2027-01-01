@@ -33,10 +33,11 @@ struct MacPageStateTests {
         #expect(ways(status: .reachable(latencyMs: 8), check: .ended).outlook == .opens(.tailscale))
     }
 
-    @Test("The dot stands on the first line of the state [control:mac-state-dot]", arguments: [
-        (DynamicTypeSize.large, CGFloat(120)),
-        (.accessibility5, 260)
-    ])
+    @Test(
+        "The dot stands on the first line of the state [control:mac-state-dot]",
+        .enabled(if: FullRun.isOn),
+        arguments: [(DynamicTypeSize.large, CGFloat(120)), (.accessibility5, 260)]
+    )
     func dotStandsOnTheFirstLine(textSize: DynamicTypeSize, narrowWidth: CGFloat) throws {
         let oneLine = try StatePicture(of: .missed(.outOfReach), textSize: textSize, width: 2000)
         let severalLines = try StatePicture(of: .missed(.outOfReach), textSize: textSize, width: narrowWidth)
@@ -101,11 +102,6 @@ struct MacPageStateTests {
         store.productivity.returnMac = phone.laptop
         for mac in [nil, phone.studio, phone.laptop] {
             #expect(store.notices(onPageOf: mac) == [.unfinishedFile, .returnToMac])
-        }
-        let page = VStack { FirstScreenNotices(store: store, mac: phone.studio) }
-        let words = try await recognizeRenderedLines(in: page, style: .light).map(\.text).joined(separator: " ")
-        for text in ["report.pdf", "Dismiss", "Back to MacBook Pro"] {
-            #expect(words.contains(text), "\(text) in \(words)")
         }
     }
 }

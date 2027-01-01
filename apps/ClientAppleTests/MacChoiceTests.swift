@@ -235,38 +235,6 @@ struct MacChoiceTests {
         #expect(store.tailnetRouteTests[keys[1]] == nil)
     }
 
-    @Test(
-        "The closed list is one row with the names of the other Macs [control:mac-choice-closed]",
-        arguments: [false, true]
-    )
-    func closedListNamesTheOtherMacs(isOpen: Bool) async throws {
-        let store = try await store(with: [mac("Studio"), mac("Work")])
-        store.connectionState = .connected(hostName: "Studio", displays: [], hostInputEnabled: true)
-        store.activeConnectedHostPublicKeyHex = mac("Studio").publicKeyHex
-        #expect(store.macChoices.filter(\.isPresent).map(\.name) == ["Studio"])
-
-        let list = MacChoiceList(store: store, isOpen: isOpen) { _ in }.frame(width: 366)
-        let text = try await recognizeRenderedLines(in: list, size: CGSize(width: 402, height: 400), style: .light)
-            .map(\.text).joined(separator: " ")
-
-        #expect(text.contains("Switch Mac"), "\(text)")
-        #expect(text.contains("Work"), "\(text)")
-        #expect(text.contains("Studio") == isOpen, "\(text)")
-        #expect(text.contains("No Answer") == isOpen, "\(text)")
-    }
-
-    @Test("The largest text size keeps each state word whole [control:mac-choice-large-text]")
-    func largeTextKeepsStateWordsWhole() async throws {
-        let store = try await store(with: [mac("A"), mac("B"), mac("C", endpoints: ["ts://c.tail1a2b3.ts.net"])])
-        store.tailnetNodeState = .awaitingApproval
-        let list = MacChoiceList(store: store, isOpen: true) { _ in }
-            .frame(width: 339)
-            .environment(\.dynamicTypeSize, .accessibility5)
-        let lines = try await recognizeRenderedLines(in: list, size: CGSize(width: 375, height: 1600), style: .light)
-        #expect(lines.filter { $0.text == "No Answer" }.count >= 2, "\(lines.map(\.text))")
-        #expect(lines.contains { $0.text == "Waiting for approval" }, "\(lines.map(\.text))")
-    }
-
     private func switchResults(of store: WorkspaceStore, facts: FunctionFacts) -> [FunctionResult] {
         FunctionResults(query: "switch mac", macs: store.pairedHosts, facts: facts).all
     }

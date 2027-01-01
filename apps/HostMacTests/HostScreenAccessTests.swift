@@ -180,8 +180,8 @@ struct HostScreenCheckTests {
         }
         #expect(host.sharing.screenServices.questionTime == .seconds(2))
         #expect(host.sharing.screenServices.checkTime == .seconds(10))
-        host.sharing.screenServices.questionTime = .milliseconds(10)
-        host.sharing.screenServices.checkTime = .milliseconds(200)
+        host.sharing.screenServices.questionTime = .milliseconds(5)
+        host.sharing.screenServices.checkTime = .milliseconds(25)
         host.macPromptFinder = ScriptedPrompts(first: nil, later: .aboutTheScreen)
         await host.recheckPermissions()
         let check = Task { await host.checkScreen() }
@@ -189,7 +189,7 @@ struct HostScreenCheckTests {
         try await waitUntilMain { host.sharing.screen.isAsking }
         #expect(host.missingPermission?.step == nil)
         #expect(host.missingPermission?.detail?.contains("choose Allow") == true)
-        try await Task.sleep(for: .milliseconds(500))
+        try await Task.sleep(for: .milliseconds(80))
         #expect(host.sharing.screenCheck == .running)
         await host.checkScreen()
         #expect(checks.withLock { $0 } == 1)
@@ -440,13 +440,13 @@ extension HostScreenCheckTests {
             return .failed
         }
         host.sharing.screenServices.questionTime = .milliseconds(5)
-        host.sharing.screenServices.checkTime = .milliseconds(50)
+        host.sharing.screenServices.checkTime = .milliseconds(20)
         host.macPromptFinder = prompts
         await host.recheckPermissions()
         host.noteScreen(.captureWaits)
         let check = Task { await host.checkScreen() }
         await gate.waitUntilPaused()
-        try await Task.sleep(for: .milliseconds(300))
+        try await Task.sleep(for: .milliseconds(70))
         #expect(host.sharing.screenCheck == .running)
         #expect(host.sharing.screen.isAsking)
 

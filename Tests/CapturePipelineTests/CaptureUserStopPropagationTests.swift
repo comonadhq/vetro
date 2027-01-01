@@ -46,13 +46,12 @@
         init(
             displays: [DisplayDescriptor],
             windows: [AdvertisedWindowEntry],
-            signalCallbackBeforeThrow: Bool = true,
-            thrownError: CaptureError = .encoderInvalidated
+            signalCallbackBeforeThrow: Bool
         ) {
             self.displays = displays
             self.windows = windows
             self.signalCallbackBeforeThrow = signalCallbackBeforeThrow
-            self.thrownError = thrownError
+            thrownError = signalCallbackBeforeThrow ? .encoderInvalidated : .userStopped
         }
 
         func listDisplays() async throws(CaptureError) -> [DisplayDescriptor] { displays }
@@ -187,10 +186,17 @@
             #expect(ScreenCaptureKitSource.mapError(userDeclined) == .screenRecordingPermissionDenied)
         }
 
-        @Test("Display start propagates .userStopped when source signals user stop then throws")
-        func displayStartPropagatesUserStoppedOnThrowAfterSignal() async {
+        @Test(
+            "Display start propagates .userStopped when the source signals it, and when it only throws it",
+            arguments: [true, false]
+        )
+        func displayStartPropagatesUserStopped(hasSignal: Bool) async {
             let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
-            let source = UserStopThrowingCaptureSource(displays: [display], windows: [])
+            let source = UserStopThrowingCaptureSource(
+                displays: [display],
+                windows: [],
+                signalCallbackBeforeThrow: hasSignal
+            )
             let coordinator = CaptureSessionCoordinator(
                 captureSource: source,
                 encoderFactory: { _ in NoOpUserStopEncoder() }
@@ -210,8 +216,11 @@
             #expect(await coordinator.requestKeyframe(ownerID: ownerID) == .inactiveUserStopped)
         }
 
-        @Test("Window start propagates .userStopped when source signals user stop then throws")
-        func windowStartPropagatesUserStoppedOnThrowAfterSignal() async throws {
+        @Test(
+            "Window start propagates .userStopped when the source signals it, and when it only throws it",
+            arguments: [true, false]
+        )
+        func windowStartPropagatesUserStopped(hasSignal: Bool) async throws {
             let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
             let identity = try WindowIdentity(windowID: 77, ownerPID: 42, catalogRevision: 1)
             let entry = try AdvertisedWindowEntry(
@@ -225,7 +234,11 @@
                 windowFrameGlobalPoints: SurfaceRect(x: 0, y: 0, width: 800, height: 600),
                 scaleFactor: 2
             )
-            let source = UserStopThrowingCaptureSource(displays: [display], windows: [entry])
+            let source = UserStopThrowingCaptureSource(
+                displays: [display],
+                windows: [entry],
+                signalCallbackBeforeThrow: hasSignal
+            )
             let coordinator = CaptureSessionCoordinator(
                 captureSource: source,
                 encoderFactory: { _ in NoOpUserStopEncoder() }
@@ -335,87 +348,6 @@
                 inputEngine: inputEngine,
                 onEncodedPacket: { _ in }
             )
-        }
-
-        @Test("Display start records .inactiveUserStopped on direct .userStopped throw without callback")
-        func displayStartDirectUserStoppedWithoutCallback() async {
-            let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
-            let source = UserStopThrowingCaptureSource(
-                displays: [display],
-                windows: [],
-                signalCallbackBeforeThrow: false,
-                thrownError: .userStopped
-            )
-            let coordinator = CaptureSessionCoordinator(
-                captureSource: source,
-                encoderFactory: { _ in NoOpUserStopEncoder() }
-            )
-            let ownerID = UUID()
-
-            do {
-                _ = try await coordinator.start(ownerID: ownerID, displayID: 1, onEncodedPacket: { _ in })
-                Issue.record("Expected CaptureError.userStopped")
-            } catch {
-                #expect(error == .userStopped)
-            }
-            #expect(await coordinator.requestKeyframe(ownerID: ownerID) == .inactiveUserStopped)
-        }
-
-        @Test("Window start records .inactiveUserStopped on direct .userStopped throw without callback")
-        func windowStartDirectUserStoppedWithoutCallback() async throws {
-            let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
-            let identity = try WindowIdentity(windowID: 78, ownerPID: 42, catalogRevision: 1)
-            let entry = try AdvertisedWindowEntry(
-                descriptor: WindowDescriptor(
-                    identity: identity,
-                    title: "Terminal",
-                    applicationName: "Terminal",
-                    bundleID: "com.apple.Terminal",
-                    availability: .visible
-                ),
-                windowFrameGlobalPoints: SurfaceRect(x: 0, y: 0, width: 800, height: 600),
-                scaleFactor: 2
-            )
-            let source = UserStopThrowingCaptureSource(
-                displays: [display],
-                windows: [entry],
-                signalCallbackBeforeThrow: false,
-                thrownError: .userStopped
-            )
-            let coordinator = CaptureSessionCoordinator(
-                captureSource: source,
-                encoderFactory: { _ in NoOpUserStopEncoder() }
-            )
-            let inputEngine = InputEngine(
-                injector: NoOpUserStopInjector(),
-                permissionChecker: TrustedUserStopAccess(),
-                sessionSecurityChecker: UnlockedUserStopSecurity()
-            )
-            let ownerID = UUID()
-            await inputEngine.activateSession(ownerID, inputEnabled: true)
-            let request = WindowSurfaceStartRequest(
-                ownerID: ownerID,
-                streamID: UUID(),
-                entry: entry,
-                codec: .hevc,
-                profile: .localNetwork,
-                callbacks: WindowSurfaceCallbacks(
-                    onWindowInactive: { _, _ in },
-                    onWindowGeometryChanged: { _, _, _ in }
-                )
-            )
-
-            do {
-                _ = try await coordinator.startWindowSurface(
-                    request,
-                    inputEngine: inputEngine,
-                    onEncodedPacket: { _ in }
-                )
-                Issue.record("Expected CaptureError.userStopped")
-            } catch {
-                #expect(error == .userStopped)
-            }
-            #expect(await coordinator.requestKeyframe(ownerID: ownerID) == .inactiveUserStopped)
         }
     }
 #endif

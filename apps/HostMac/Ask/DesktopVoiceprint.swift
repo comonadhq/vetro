@@ -95,6 +95,7 @@ final class DesktopVoiceprint {
     private(set) var lastVerification: VoiceprintVerification?
     var failure: String?
     var captureLineAudio: LiveCapture = DesktopVoiceprint.recordLiveLine
+    @ObservationIgnored var judge = VoiceprintVerifier.verify(samples:sampleRate:against:)
 
     var isEnrolled: Bool { profile != nil }
 
@@ -282,7 +283,7 @@ final class DesktopVoiceprint {
             lastVerification = nil
             return .insufficientAudio
         }
-        let result = VoiceprintVerifier.verify(samples: samples, sampleRate: sampleRate, against: profile)
+        let result = judge(samples, sampleRate, profile)
         lastVerification = result
         return result
     }
@@ -358,9 +359,9 @@ final class DesktopPhraseCalibration {
             },
             while: { [weak mac] in mac.map(DesktopVoiceprint.canEnroll) ?? false }
         )
-        watch = Task { [weak self, weak mac, longestLine] in
+        watch = Task { [weak self, weak mac, longestLine, waits = mac.ask.services.desktop.waits] in
             var opened: ContinuousClock.Instant?
-            while await (try? Task.sleep(for: .milliseconds(100))) != nil {
+            while await (try? waits.watch(.milliseconds(100))) != nil {
                 guard let self, self.isListening else { return }
                 guard let mac, DesktopVoiceprint.canEnroll(on: mac) else { return self.cancel() }
                 if opened == nil, self.ear.phase == .listening { opened = .now }

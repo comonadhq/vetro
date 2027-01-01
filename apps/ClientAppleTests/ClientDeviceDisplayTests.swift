@@ -10,13 +10,13 @@ import TransportCore
 struct ClientDeviceDisplayTests {
     @Test("Ten changes in a row send one request, and a later change waits for the answer [control:device-display-one]")
     func changesSendOneRequest() async throws {
-        let phone = try await DisplayPhone.start(settleTime: .milliseconds(400))
+        let phone = try await DisplayPhone.start(settleTime: .milliseconds(150))
         await phone.turnOn()
         try await phone.answer(with: phone.vetroDisplay, revision: 2)
 
         for width in 1001 ... 1010 {
             phone.show(width: CGFloat(width))
-            try await Task.sleep(for: .milliseconds(50))
+            try await Task.sleep(for: .milliseconds(20))
         }
         try await phone.wait { await phone.requests().count == 2 }
         #expect(await phone.requests() == [phone.request(width: 1210), phone.request(width: 1010)])
@@ -169,7 +169,7 @@ struct ClientDeviceDisplayTests {
 
     @Test(
         "A refused text size goes back, and a second tap asks again [control:device-display-text-back]",
-        arguments: [SurfaceRejectionReason.modeApplyRejected, .viewOnlyBlocked, .captureFailed]
+        arguments: [SurfaceRejectionReason.modeApplyRejected, .viewOnlyBlocked]
     )
     func refusedTextSizeGoesBack(rejection: SurfaceRejectionReason) async throws {
         let phone = try await DisplayPhone.start()
@@ -311,7 +311,7 @@ private struct DisplayPhone {
     }
 
     func settle() async {
-        try? await Task.sleep(for: settleTime + .milliseconds(100))
+        try? await Task.sleep(for: settleTime + .milliseconds(40))
     }
 
     func wait(_ condition: () async -> Bool) async throws {

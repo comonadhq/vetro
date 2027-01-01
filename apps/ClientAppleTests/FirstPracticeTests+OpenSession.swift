@@ -28,7 +28,7 @@ extension FirstPracticeTests {
             store.productivity.menus.notice = "TextEdit did not run the command."
             store.selectScreenTool(.pointer)
             store.noteUse(of: .tool(.pointer))
-            try await Task.sleep(for: .milliseconds(500))
+            try await Task.sleep(for: .milliseconds(400))
             #expect(store.visibleGuideCard == .hint(.tool(.pointer)))
             #expect(!store.touchAndToolbar.shownHints.contains(.tool(.pointer)))
         }

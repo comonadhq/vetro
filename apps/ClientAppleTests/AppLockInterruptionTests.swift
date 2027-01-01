@@ -183,6 +183,8 @@ struct AppLockInterruptionTests {
     func endOfAQuestionBringsTheCover() async throws {
         let store = try await privacyStore(with: privacyLock())
         #expect(await store.unlockWithFaceID())
+        #expect(store.privacy.lookPause == .milliseconds(250))
+        store.privacy.lookPause = .milliseconds(20)
         try await withPrivacyWindow { window in
             store.payment.isAtTheStore = true
             _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [window])
@@ -283,7 +285,10 @@ struct AppLockInterruptionTests {
         let port = GatedBiometricAuthPort()
         let lock = privacyLock(port: port, isOn: false)
         lock.saveLockEnabled(true)
+        #expect(lock.returnLimit == .seconds(1))
+        lock.returnLimit = .milliseconds(60)
         let store = try await privacyStore(with: lock)
+        store.privacy.lookPause = .milliseconds(20)
         let change = Task { await store.setPrivacy(PrivacyLevel.relaxed.choice) }
         await port.waitUntilPromptStarted()
         await store.handleScenePhaseChange(.inactive)

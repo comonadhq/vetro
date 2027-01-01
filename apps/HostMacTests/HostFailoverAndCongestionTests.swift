@@ -205,6 +205,7 @@ struct HostFailoverAndCongestionTests {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             captureSource: StubDisplayCaptureSource(displays: [display]),
+            encoderFactory: instantEncoder,
             inputInjector: injector,
             accessibilityChecker: accessChecker,
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),

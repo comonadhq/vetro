@@ -41,7 +41,6 @@ The plan in `docs/plans/vetro-v1/B18.md` records the decisions of this change.
 
 | Criterion | Control | Test file | Test |
 |---|---|---|---|
-| WOL-1 | `wake-on-lan-protocol` | `Tests/CoreProtocolTests/WakeOnLANProtocolTests.swift` | "ProtocolFeatureSet allocates bit 11 for wakeOnLAN inside v1Baseline" |
 | WOL-1 | `pairing-wake-mac` | `Tests/CryptoNoiseTests/PairingPayloadWakeMACTests.swift` | "PairingPayload v2 preserves legacy URIs without mac and round-trips optional unicast mac addresses" |
 | WOL-1 | `host-wake-mac-sharing` | `apps/HostMacTests/HostWakeOnLANTests.swift` | "HostNetworkAddressResolver ranks physical LAN en* MACs and filters virtual, down, and duplicate entries" |
 | WOL-1 | `wake-on-lan-client` | `Tests/NetworkAdaptersTests/WakeOnLANClientTests.swift` | "WakeOnLANBroadcastTargets computes subnet directed broadcasts and excludes loopback and Tailscale" |

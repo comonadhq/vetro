@@ -328,6 +328,7 @@ func makeDisplayFocusClientFixture(
         surfaceRequestTimeout: surfaceRequestTimeout,
         productivityConfig: productivityConfig
     )
+    store.privacy.cover = .strong
     await store.loadPairedHosts()
     try await store.connect(to: record)
     try await waitForClientCondition {
@@ -355,7 +356,7 @@ func waitForClientCondition(
         if await condition() {
             return
         }
-        try await Task.sleep(for: .milliseconds(10))
+        try await Task.sleep(for: .milliseconds(2))
     }
     Issue.record("Timed out waiting for \(label)")
 }

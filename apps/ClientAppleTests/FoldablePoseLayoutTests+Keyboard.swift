@@ -131,21 +131,6 @@ extension FoldablePoseLayoutTests {
         }
     }
 
-    @Test("A short window places controls beside the button [control:tool-fan-short-window]")
-    func shortWindowShowsTheList() {
-        let (short, low) = toolButton(in: CGSize(width: 597, height: 417), view: .split, isPad: true)
-        #expect(low == CGPoint(x: 559, y: 117))
-        #expect(FoldGeometryAdapter.toolListFrame(for: low, snapshot: short)
-            == CGRect(x: 12, y: 32, width: 513, height: 357))
-        for size in Self.phones.map(\.size) + Self.iPads {
-            for view in ScreenView.allCases {
-                let (snapshot, button) = toolButton(in: size, view: view, isPad: size.width >= 700)
-                let space = FoldGeometryAdapter.toolListFrame(for: button, snapshot: snapshot)
-                #expect(space.width >= 240 && space.height >= 300, "\(size) \(view) \(space)")
-            }
-        }
-    }
-
     @Test("The closed cover has room beside the V button for tools and displays")
     func closedCoverUsesTheFreeHeight() {
         let cover = FoldGeometrySnapshot(

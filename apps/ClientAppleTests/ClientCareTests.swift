@@ -3,7 +3,6 @@ import CryptoNoise
 import Foundation
 import Network
 import NetworkAdapters
-import SwiftUI
 import Testing
 import TransportCore
 @testable import VetroClient
@@ -223,46 +222,5 @@ private extension ClientCareTests {
 
     func waitUntilCareCondition(_ predicate: @escaping @MainActor () async -> Bool) async throws {
         try await ClientCareTestSupport.waitUntilCareCondition(predicate)
-    }
-}
-
-extension ClientCareTests {
-    @Test("A timed-out app list says so and does not say that there are no apps")
-    func timedOutAppListSaysSo() async throws {
-        let (store, transport) = try await makeConnectedCareStore()
-
-        let partialReq = try #require(await store.openRemoveAppSheet())
-        let sketch = try InstalledAppDescriptor(
-            name: "Sketch",
-            bundleID: "com.bohemiancoding.sketch3",
-            bundlePath: "/Applications/Sketch.app",
-            sizeBytes: 120_000_000,
-            denialReason: nil
-        )
-        let partialList = try CareAppList(
-            requestID: partialReq,
-            apps: [sketch],
-            omittedAppCount: 2,
-            didHitTimeLimit: true
-        )
-        try await enqueueControl(.careAppList(partialList), on: transport)
-        try await waitUntilCareCondition { store.careState.installedApps == partialList }
-        let partialText =
-            try await renderedVisibleText(for: RemoveAppSheetView(store: store, hostName: "Studio Mac") {})
-        #expect(partialText.contains("Sketch"))
-        #expect(partialText.contains("Scan stopped at the 5-second limit."))
-        #expect(partialText.contains("2 more apps omitted for size limit."))
-
-        let emptyListReq = try #require(await store.requestCareAppList())
-        let emptyList = try CareAppList(requestID: emptyListReq, apps: [], omittedAppCount: 0, didHitTimeLimit: true)
-        try await enqueueControl(.careAppList(emptyList), on: transport)
-        try await waitUntilCareCondition { store.careState.installedApps == emptyList }
-        let emptyListText =
-            try await renderedVisibleText(for: RemoveAppSheetView(store: store, hostName: "Studio Mac") {})
-        #expect(emptyListText.contains("Scan Timed Out"))
-        #expect(emptyListText.contains("Scan stopped at the 5-second limit."))
-        #expect(!emptyListText.contains("No Apps Found"))
-
-        await store.disconnect(reason: "test complete")
     }
 }

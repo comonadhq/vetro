@@ -109,19 +109,19 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 | MACS-1 | `battery-age` | `apps/ClientAppleTests/MacCheckTests.swift` |
 | MACS-2 | `mac-check-scope`, `mac-check-pull`, `mac-check-route`, `mac-check-reconnect`, `mac-check-old` | `apps/ClientAppleTests/MacCheckTests.swift` |
 | MACS-1 | `mac-windows-hide` | `apps/ClientAppleTests/AsleepTryTests.swift` |
-| MACS-2 | `asleep-try-in-list`, `asleep-try-other-mac`, `asleep-try-from-session`, `asleep-try-row` | `apps/ClientAppleTests/AsleepTryTests.swift` |
+| MACS-2 | `asleep-try-in-list`, `asleep-try-other-mac`, `asleep-try-from-session` | `apps/ClientAppleTests/AsleepTryTests.swift` |
 | MACS-3 | `session-end-state`, `session-end-older-mac` | `apps/ClientAppleTests/MacStateTests.swift` |
 | MACS-3 | `mac-state-restart` | `apps/ClientAppleTests/MacCheckTests.swift` |
 | MACS-4 | `app-switcher-cover`, `app-switcher-waiting-mac`, `app-switcher-chosen-cover`, `app-switcher-pair-page` | `apps/ClientAppleTests/AppSwitcherCoverTests.swift` |
 | MACS-4 | `app-switcher-no-mac` | `apps/ClientAppleUITests/PrivacySnapshotUITests.swift` |
 | MACS-5 | `session-screen-on`, `session-screen-off` | `apps/ClientAppleTests/AppSwitcherCoverTests.swift` |
-| MACS-6 | `first-screen-voice` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
-| MACS-7 | `first-screen-checking` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+| MACS-6 | `first-screen-voice` | `apps/ClientAppleUITests/VoiceOverUITests.swift` |
+| MACS-7 | `first-screen-checking` | `apps/ClientAppleUITests/VoiceOverUITests.swift` |
 | MACS-9 | `away-name`, `away-asks-first`, `away-tap`, `away-card`, `away-one-card`, `away-network-card` | `apps/ClientAppleTests/AwayAccessTests.swift` |
 | MACS-10 | `away-reminder`, `away-offer`, `away-offer-cloudflare`, `away-vpn` | `apps/ClientAppleTests/AwayAccessTests.swift` |
 | MACS-11 | `away-step`, `away-in-session`, `away-connect`, `away-silent-mac` | `apps/ClientAppleTests/AwayAccessTests.swift` |
-| MACS-11 | `away-page`, `away-page-words`, `away-page-answer`, `away-details`, `tailnet-sheet-page`, `no-tailnet-word` | `apps/ClientAppleTests/AwayAccessTests+Pages.swift` |
-| MACS-11 | `away-device-card`, `away-device-page`, `away-device-other-page` | `apps/ClientAppleTests/DeviceReachCardTests.swift` |
+| MACS-11 | `away-page`, `away-page-answer`, `tailnet-sheet-page` | `apps/ClientAppleTests/AwayAccessTests+Pages.swift` |
+| MACS-11 | `away-device-card`, `away-device-other-page` | `apps/ClientAppleTests/DeviceReachCardTests.swift` |
 | MACS-11 | `tailnet-sheet-asks` | `apps/ClientAppleTests/SignInApprovalSenderTests.swift` |
 | MACS-8 | `mac-hardware-wire` | `Tests/CoreProtocolTests/WindowsProtocolTests.swift` |
 | MACS-8 | `host-hardware-icon` | `apps/HostMacTests/WindowIconTests.swift` |

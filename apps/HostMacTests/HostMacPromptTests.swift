@@ -11,7 +11,8 @@ struct HostMacPromptTests {
     func phoneLearnsOfThePrompt() async throws {
         let harness = try await BiometricUnlockTestHarness.start(
             initialScreenLocked: false,
-            expectedPasswordToUnlock: nil
+            expectedPasswordToUnlock: nil,
+            waits: .short
         )
         defer { Task { await harness.stop() } }
         let finder = PromptBox()

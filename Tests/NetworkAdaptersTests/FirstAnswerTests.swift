@@ -81,9 +81,8 @@ struct FirstAnswerTests {
         arguments: cases
     )
     func bestAnswerWins(example: Case) async {
-        let begin = ContinuousClock.now
-        let outcome = await ask(example.answers)
-        #expect(ContinuousClock.now - begin < .seconds(5))
+        let (outcome, time) = await ask(example.answers)
+        #expect(time < .seconds(5))
         guard case let .selected(index, _, remaining) = outcome else {
             Issue.record("No address was selected: \(outcome)")
             return
@@ -94,12 +93,12 @@ struct FirstAnswerTests {
 
     @Test("A refusal of the real Mac ends the search, and only silence gives no answer [control:first-answer-refusal]")
     func refusalEndsTheSearch() async {
-        let refused = await ask([.never, .refusal(.unauthorizedPeer), .never])
+        let (refused, _) = await ask([.never, .refusal(.unauthorizedPeer), .never])
         guard case .terminal(.unauthorizedPeer) = refused else {
             Issue.record("The refusal did not end the search: \(refused)")
             return
         }
-        let failed = await ask([.refusal(.requestTimedOut), .refusal(.connectionFailed("closed"))])
+        let (failed, _) = await ask([.refusal(.requestTimedOut), .refusal(.connectionFailed("closed"))])
         guard case .exhausted(.connectionFailed("closed")) = failed else {
             Issue.record("The search has no last reason: \(failed)")
             return
@@ -121,16 +120,11 @@ struct FirstAnswerTests {
 
     @Test("A silent remote address does not win against a slow local Mac [control:first-answer-silent-remote]")
     func silentRemoteAddressNeverWins() async throws {
-        let outcome = try await OrderedRouteProbe.firstAnswer(
+        let outcome = try await firstAnswer(
             of: [Self.lan, .parse("ts://studio.tail1234.ts.net")],
-            remoteLimit: .seconds(5),
-            isHostWideTerminal: OrderedRouteProbe.defaultHostWideTerminal
-        ) { index, _ throws(NetworkAdapterError) in
-            try? await Task.sleep(for: index == 0 ? .milliseconds(700) : .seconds(5))
-            guard index == 0 else {
-                throw .requestTimedOut
-            }
-        }
+            answersAfter: [.milliseconds(700), nil],
+            remoteLimit: .seconds(5)
+        ).outcome
         guard case let .selected(index, _, _) = outcome else {
             Issue.record("No address was selected: \(outcome)")
             return
@@ -157,28 +151,17 @@ struct FirstAnswerTests {
 
     @Test("The question at the only remote address costs little [control:first-answer-cost]", arguments: costs)
     func questionAwayFromHomeCostsLittle(example: Cost) async throws {
-        let clock = ManualTestClock()
-        let origin = ContinuousClock.now
-        let time = makeTailnetWaitClock(clock: clock, origin: origin)
-        let routes = try [Self.lan, .parse("ts://studio.tail1234.ts.net")]
+        let (outcome, time) = try await firstAnswer(
+            of: [Self.lan, .parse("ts://studio.tail1234.ts.net")],
+            answersAfter: [nil, example.question],
+            remoteLimit: .seconds(15)
+        )
 
-        let selectedAt = await withTaskExecutorPreference(IdleTimeExecutor(clock: clock)) {
-            let outcome = await OrderedRouteProbe.firstAnswer(
-                of: routes,
-                remoteLimit: .seconds(15),
-                now: origin,
-                sleepUntil: time.sleepUntil,
-                isHostWideTerminal: OrderedRouteProbe.defaultHostWideTerminal
-            ) { index, deadline throws(NetworkAdapterError) in
-                try? await time.sleepUntil(index == 0 ? deadline : time.now() + example.question)
-                guard index == 1 else {
-                    throw .requestTimedOut
-                }
-            }
-            return if case .selected(1, _, _) = outcome { clock.now.offset } else { Duration?.none }
+        guard case .selected(1, _, _) = outcome else {
+            Issue.record("The remote address did not win: \(outcome)")
+            return
         }
-
-        #expect(selectedAt == OrderedRouteProbe.defaultHoldBack + example.cost)
+        #expect(time == OrderedRouteProbe.defaultHoldBack + example.cost)
     }
 
     @Test("A question opens no Session and spends no pairing code [control:first-answer-code]")
@@ -215,40 +198,73 @@ struct FirstAnswerTests {
 
     private func asked(of routes: [TransportRoute], silent: [TransportRoute]) async -> Set<TransportRoute> {
         let asked = Mutex<Set<TransportRoute>>([])
-        _ = await OrderedRouteProbe.firstAnswer(
+        _ = await firstAnswer(
             of: routes,
-            remoteLimit: .seconds(5),
-            isHostWideTerminal: OrderedRouteProbe.defaultHostWideTerminal
-        ) { index, _ throws(NetworkAdapterError) in
-            asked.withLock { _ = $0.insert(routes[index]) }
-            if silent.contains(routes[index]) {
-                try? await Task.sleep(for: .seconds(5))
-                throw .requestTimedOut
-            }
-        }
+            answersAfter: routes.map { silent.contains($0) ? nil : .zero },
+            remoteLimit: .seconds(5)
+        ) { route in asked.withLock { _ = $0.insert(route) } }
         return asked.withLock { $0 }
     }
 
-    private func ask(_ answers: [Answer]) async -> OrderedProbeOutcome<Int> {
-        let now = ContinuousClock.now
-        let schedule = answers.indices.map { index in
-            ScheduledRouteProbe(
-                route: .localNetwork(host: "10.0.0.\(index)", port: 47800),
-                startAt: now,
-                deadline: now + .seconds(20)
-            )
-        }
-        return await OrderedRouteProbe.preferred(schedule) { index, _ throws(NetworkAdapterError) in
-            switch answers[index] {
-            case let .after(delay):
-                try? await Task.sleep(for: delay)
-                return index
-            case let .refusal(error):
-                throw error
-            case .never:
-                try? await Task.sleep(for: .seconds(20))
-                throw .requestTimedOut
+    private func firstAnswer(
+        of routes: [TransportRoute],
+        answersAfter delays: [Duration?],
+        remoteLimit: Duration,
+        onQuestion: @escaping @Sendable (TransportRoute) -> Void = { _ in }
+    ) async -> (outcome: OrderedProbeOutcome<Void>, time: Duration) {
+        await inIdleTime { time in
+            await OrderedRouteProbe.firstAnswer(
+                of: routes,
+                remoteLimit: remoteLimit,
+                now: time.now(),
+                sleepUntil: time.sleepUntil,
+                isHostWideTerminal: OrderedRouteProbe.defaultHostWideTerminal
+            ) { index, deadline throws(NetworkAdapterError) in
+                onQuestion(routes[index])
+                try? await time.sleepUntil(delays[index].map { time.now() + $0 } ?? deadline)
+                guard delays[index] != nil else {
+                    throw .requestTimedOut
+                }
             }
+        }
+    }
+
+    private func ask(_ answers: [Answer]) async -> (outcome: OrderedProbeOutcome<Int>, time: Duration) {
+        await inIdleTime { time in
+            let now = time.now()
+            let schedule = answers.indices.map { index in
+                ScheduledRouteProbe(
+                    route: .localNetwork(host: "10.0.0.\(index)", port: 47800),
+                    startAt: now,
+                    deadline: now + .seconds(20)
+                )
+            }
+            return await OrderedRouteProbe.preferred(
+                schedule,
+                sleepUntil: time.sleepUntil
+            ) { index, item throws(NetworkAdapterError) in
+                switch answers[index] {
+                case let .after(delay):
+                    try? await time.sleepUntil(time.now() + delay)
+                    return index
+                case let .refusal(error):
+                    throw error
+                case .never:
+                    try? await time.sleepUntil(item.deadline)
+                    throw .requestTimedOut
+                }
+            }
+        }
+    }
+
+    /// The clock jumps to the next deadline when no task has work, so a test waits for no real time.
+    private func inIdleTime<Value: Sendable>(
+        _ work: @escaping @Sendable (WaitClock) async -> OrderedProbeOutcome<Value>
+    ) async -> (outcome: OrderedProbeOutcome<Value>, time: Duration) {
+        let clock = ManualTestClock()
+        let time = makeWaitClock(clock: clock, origin: .now)
+        return await withTaskExecutorPreference(IdleTimeExecutor(clock: clock)) {
+            await (outcome: work(time), time: clock.now.offset)
         }
     }
 }

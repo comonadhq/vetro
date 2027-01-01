@@ -93,7 +93,7 @@ struct HostBeforeFirstPictureTests {
     @Test("A locked Mac still offers Unlock before the first picture [control:host-first-picture-unlock]")
     func lockedMacOffersUnlockInTheWait() async throws {
         let pasteboard = FakeHostPasteboard(initialText: "on the Mac")
-        let harness = try await start(isLocked: true, pasteboard: pasteboard)
+        let harness = try await start(isLocked: true, pasteboard: pasteboard, waits: .short)
         defer { Task { await harness.stop() } }
 
         #expect(try await sayHello(on: harness).inputEnabled)
@@ -112,15 +112,17 @@ struct HostBeforeFirstPictureTests {
     private func start(
         isLocked: Bool = false,
         pasteboard: FakeHostPasteboard = FakeHostPasteboard(),
-        failure: CaptureError? = nil
+        failure: CaptureError? = nil,
+        waits: HostWaits = HostWaits()
     ) async throws -> BiometricUnlockTestHarness {
         let harness = try await BiometricUnlockTestHarness.start(
             initialScreenLocked: isLocked,
             expectedPasswordToUnlock: nil,
             sendHello: false,
-            productivityServices: HostProductivityServices(pasteboard: pasteboard)
+            productivityServices: HostProductivityServices(pasteboard: pasteboard),
+            waits: waits
         )
-        harness.controller.firstPictureTime = .milliseconds(100)
+        harness.controller.firstPictureTime = .milliseconds(20)
         await harness.captureSource.holdNextStart(throwing: failure)
         return harness
     }

@@ -117,7 +117,7 @@ struct ClientFeatureNegotiationTests {
 
         let deadline = ContinuousClock.now + .seconds(3)
         while !store.connectionState.isConnected, ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(5))
+            try? await Task.sleep(for: .milliseconds(2))
         }
         #expect(store.connectionState.isConnected)
         #expect(await transport.sentHelloPayloads.first?.features == clientFeatures)

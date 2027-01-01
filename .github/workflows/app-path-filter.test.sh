@@ -179,14 +179,17 @@ assert_scopes true false false true true false \
 assert_scopes true false false true true false \
   apps/ClientAppleTests/SparseFile.swift
 
-assert_scopes true false false false true true \
+assert_scopes true false false false true false \
   apps/ClientApple/Localizable.xcstrings
 
-assert_scopes true false false false true true \
+assert_scopes true false false false true false \
   apps/ClientApple/Intents/VetroAppIntents.swift
 
 assert_scopes true false false false true true \
   apps/ClientApple/VetroClientApp.swift
+
+assert_scopes true false false false true true \
+  apps/ClientApple/Widgets/PrivacyInfo.xcprivacy
 
 assert_scopes true false false false true true \
   apps/ClientApple/UI/ClientLegalLinks.swift
@@ -194,10 +197,10 @@ assert_scopes true false false false true true \
 assert_scopes true false false false true true \
   apps/ClientApple/UI/PersonalUpgradeSheetView.swift
 
-assert_scopes true false false false true true \
+assert_scopes true false false false true false \
   apps/ClientApple/ScreenFixtures/ClientScreen.swift
 
-assert_scopes true false false false true true \
+assert_scopes true false false false true false \
   apps/ClientApple/Sample/SampleDesktop.swift
 
 assert_scopes true true false false true true \
@@ -463,6 +466,11 @@ result=$(sed -n 's/^ *path: \${{ runner.temp }}\///p' <<<"$film")
 cleanup=$(sed -n '/name: Free the space of the VetroClient build/,/^$/p' "$root/.github/workflows/ci.yml")
 grep -F -q "if: \${{ always() && !cancelled() && steps.client-build.outcome != 'skipped' }}" <<<"$cleanup" || fail "the job must still free the client build folder after a failed test"
 grep -F -q "rm -rf \"\$RUNNER_TEMP/ios-dd\" \"\$RUNNER_TEMP/$result\"" <<<"$cleanup" || fail "the job must free the space of the result"
+# [control:ci-full-run]
+for name in VETRO_FULL_TESTS TEST_RUNNER_VETRO_FULL_TESTS; do
+  grep -F -q "      $name: \${{ github.event_name != 'pull_request' && '1' || '' }}" "$root/.github/workflows/ci.yml" ||
+    fail "the run at night and a manual run must set $name"
+done
 # Go setup must also run for package-only diffs because VetroTailnetTests compiles the Go test control.
 go_setup=$(sed -n '/name: Install Go/,/^$/p' "$root/.github/workflows/ci.yml")
 grep -F -q "needs.changes.outputs.packages == 'true'" <<<"$go_setup" || fail "Install Go must run when packages scope is true"

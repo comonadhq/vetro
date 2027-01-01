@@ -119,8 +119,9 @@ extension WorkspaceStore {
             return
         }
         let session = activeSessionToken
+        let longestArrival = firstScreen.longestArrival
         Task { [weak self] in
-            let end = ContinuousClock.now + HeldPlace.longestArrival
+            let end = ContinuousClock.now + longestArrival
             while let self, activeSessionToken == session, waitsForTheFirstPicture, end > .now {
                 try? await Task.sleep(for: .milliseconds(16))
             }

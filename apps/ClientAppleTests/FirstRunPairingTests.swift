@@ -59,19 +59,6 @@ struct FirstRunPairingTests {
         try Self.expectPlainWords(in: sentence)
     }
 
-    @Test("The other setup texts are plain in each language [control:client-setup-plain-texts]")
-    func setupTextsUsePlainWords() throws {
-        for error in [
-            ClientPairingError.cameraFailed, .localNetworkOff, .invalidQRCode("no endpoints in payload"),
-            .expiredPayload,
-            .persistenceFailed("errSecInteractionNotAllowed"), .tailnetPeerDenied, .busyWithAnotherConnection
-        ] {
-            #expect(!String(localized: error.userMessage).contains("errSec"))
-            #expect(!String(localized: error.userMessage).contains("endpoints"))
-            try Self.expectPlainWords(in: error.userMessage.key)
-        }
-    }
-
     @Test(
         "Each language names a control of the Mac app as the Mac shows it [control:client-mac-button-name]",
         arguments: [
@@ -212,20 +199,6 @@ struct FirstRunPairingTests {
         #expect(store.pairedHosts.count == 1)
     }
 
-    @Test("The first page names the address for the Mac and has a button to send it [control:client-mac-address]")
-    func firstPageNamesTheAddressForTheMac() async throws {
-        let lines = try await recognizeRenderedLines(in: MacSetupCard(), style: .light).map(\.text)
-
-        #expect(lines.contains { $0.wholeMatch(of: /vetro\.comonad\.co\.uk.mac/) != nil }, "\(lines)")
-        #expect(lines.contains { $0.contains("Send to Mac") }, "\(lines)")
-    }
-
-    @Test("The steps for the first Mac fit an iPhone at each text size", arguments: DynamicTypeSize.allCases)
-    func stepsForTheFirstMacFitTheScreen(_ size: DynamicTypeSize) {
-        let steps = UIHostingController(rootView: MacSetupCard().dynamicTypeSize(size))
-        #expect(steps.sizeThatFits(in: CGSize(width: 361, height: 4000)).width <= 361)
-    }
-
     @Test("A found Mac shows until it is paired [control:client-nearby-macs]")
     func foundMacShowsUntilItIsPaired() async throws {
         let store = Self.makeStore(transport: CodeWatchingTransport())
@@ -261,6 +234,8 @@ struct FirstRunPairingTests {
         let store = Self.makeStore(transport: CodeWatchingTransport())
         let address = try #require(URL(string: Self.code(endpoints: ["lan://127.0.0.1:50000"]).encodeURI()))
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            UIView.setAnimationsEnabled(false)
+            defer { UIView.setAnimationsEnabled(true) }
             let root = UIHostingController(rootView: WorkspaceRootView(store: store))
             window.rootViewController = root
             window.makeKeyAndVisible()

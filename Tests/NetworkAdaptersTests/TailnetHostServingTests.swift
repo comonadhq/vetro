@@ -15,7 +15,7 @@ struct TailnetHostServingTests {
     func relayFlowWithoutTailnetPeerFailsBeforeNoise(relaySource: TailnetEndpoint?) async throws {
         let driver = try FakeTailnetNodeDriver(
             status: runningStatus(),
-            relaySources: relaySourcesForAnyClientPort(relaySource)
+            relaySources: relaySource.map(RelaySources.everyPort) ?? .none
         )
         let host = try await ServedHostTailnet.start(driver: driver)
         let client = ClientQuicTransport(clientStaticKey: host.clientKey)
@@ -41,7 +41,7 @@ struct TailnetHostServingTests {
     )
     func onlyLoopbackSourceClaimsRelayFlowPort(sourceHost: String, expectedPeer: TailnetEndpoint?) {
         let relayFlowPort: NWEndpoint.Port = 50123
-        let driver = FakeTailnetNodeDriver(relaySources: [relayFlowPort.rawValue: relayFlowPeer])
+        let driver = FakeTailnetNodeDriver(relaySources: .port(relayFlowPort.rawValue, relayFlowPeer))
 
         let flow = classifyRelayFlow(.hostPort(host: NWEndpoint.Host(sourceHost), port: relayFlowPort), driver: driver)
 
@@ -52,7 +52,7 @@ struct TailnetHostServingTests {
     func rejectedDialClosesTheRelayFlowOfItsAcceptedPeer() async throws {
         let driver = try FakeTailnetNodeDriver(
             status: runningStatus(),
-            relaySources: relaySourcesForAnyClientPort(relayFlowPeer)
+            relaySources: .everyPort(relayFlowPeer)
         )
         let host = try await ServedHostTailnet.start(driver: driver)
         let client = ClientQuicTransport(clientStaticKey: host.clientKey)
@@ -61,7 +61,7 @@ struct TailnetHostServingTests {
             try await client.connect(host: "127.0.0.1", port: host.relayPort, hostPublicKey: host.hostKey.publicKey)
         }
         await driver.untilHeld()
-        driver.reassignRelaySources(relaySourcesForAnyClientPort(TailnetEndpoint(address: "100.64.0.3", port: 41641)))
+        driver.reassignRelaySources(.everyPort(TailnetEndpoint(address: "100.64.0.3", port: 41641)))
         await driver.releaseHeld()
 
         await #expect(throws: NetworkAdapterError.tailscalePeerDenied("remote Tailscale peer denied by host policy")) {
@@ -80,7 +80,7 @@ struct TailnetHostServingTests {
     func noiseFailureKeepsTheRelayFlowOfAnAllowedPeer() async throws {
         let driver = try FakeTailnetNodeDriver(
             status: runningStatus(),
-            relaySources: relaySourcesForAnyClientPort(relayFlowPeer)
+            relaySources: .everyPort(relayFlowPeer)
         )
         await driver.scriptWhois(onlinePeer("owner@example.com"), for: relayFlowPeer.address)
         let host = try await ServedHostTailnet.start(driver: driver)
@@ -123,13 +123,13 @@ struct TailnetHostServingTests {
     ) async throws {
         let driver = try FakeTailnetNodeDriver(
             status: runningStatus(),
-            relaySources: relaySourcesForAnyClientPort(relayFlowPeer)
+            relaySources: .everyPort(relayFlowPeer)
         )
         var whoisTimeoutSeconds: TimeInterval = 3
         var handshakeTimeoutSeconds: TimeInterval = 5
         switch reject {
         case .clientHandshakeTimeout:
-            handshakeTimeoutSeconds = 0.2
+            handshakeTimeoutSeconds = 0.1
         case .whoisTimeout:
             await driver.holdNext(.whois)
             whoisTimeoutSeconds = 0.05
@@ -168,7 +168,7 @@ struct TailnetHostServingTests {
     func nodeLeavingRunningEndsTheTailnetSession() async throws {
         let driver = try FakeTailnetNodeDriver(
             status: runningStatus(),
-            relaySources: relaySourcesForAnyClientPort(TailnetEndpoint(address: "100.64.0.2", port: 41641))
+            relaySources: .everyPort(TailnetEndpoint(address: "100.64.0.2", port: 41641))
         )
         await driver.scriptWhois(onlinePeer("owner@example.com"), for: "100.64.0.2")
         let host = try await ServedHostTailnet.start(driver: driver)
@@ -307,13 +307,6 @@ private func runningStatus() throws -> TailnetNodeStatus {
         homeRelayRegion: "lhr",
         peers: []
     )
-}
-
-private func relaySourcesForAnyClientPort(_ source: TailnetEndpoint?) -> [UInt16: TailnetEndpoint] {
-    guard let source else {
-        return [:]
-    }
-    return Dictionary(uniqueKeysWithValues: (1 ... UInt16.max).map { ($0, source) })
 }
 
 private func whoisAddresses(in calls: [FakeTailnetNodeDriver.Call]) -> [String] {

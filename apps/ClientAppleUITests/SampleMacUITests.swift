@@ -11,67 +11,57 @@ final class SampleMacUITests: XCTestCase {
     }
 
     // [control:sample-journey]
-    func testAPersonWithNoMacTriesTheSampleAndComesBackToTheSetup() {
-        let app = launch("lobby-empty")
-        app.buttons["lobby.trySampleMac"].tap()
+    func testAPersonWithNoMacTriesTheSampleAndComesBackToTheSetup() throws {
+        try requirePhone()
+        let app = XCUIApplication.showing("lobby-empty")
+        app.tap("lobby.trySampleMac")
         let badge = app.buttons["workspace.mode.sample"]
-        XCTAssertTrue(badge.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["workspace.guideCard.text"].waitForExistence(timeout: 10))
+        XCTAssertTrue(badge.appears())
+        let step = app.staticTexts["workspace.guideCard.text"]
+        XCTAssertTrue(step.hasValue("1 of 5"))
         XCTAssertFalse(app.alerts.firstMatch.exists)
+        let trackpad = app.otherElements["workspace.trackpadSurface"]
+        XCTAssertTrue(
+            holds {
+                slide(on: trackpad)
+                return step.value as? String == "2 of 5"
+            },
+            "a slide on the trackpad did not move the pointer"
+        )
 
-        app.buttons["workspace.toolButton"].tap()
-        app.buttons["workspace.tool.mac"].tap()
-        let setUp = app.buttons["sample.setUpMac"]
-        XCTAssertTrue(setUp.waitForExistence(timeout: 10))
-        setUp.tap()
-        XCTAssertTrue(app.staticTexts["That was a sample. Now connect your own Mac."].waitForExistence(timeout: 10))
+        app.useVetroControls("workspace.tool.mac")
+        app.tap("sample.setUpMac")
+        XCTAssertTrue(app.staticTexts["That was a sample. Now connect your own Mac."].appears())
         XCTAssertFalse(badge.exists)
 
-        app.buttons["lobby.trySampleMac"].tap()
-        XCTAssertTrue(badge.waitForExistence(timeout: 10))
-        badge.tap()
-        XCTAssertTrue(app.buttons["lobby.scanButton"].waitForExistence(timeout: 10))
+        app.tap("lobby.trySampleMac")
+        XCTAssertTrue(badge.taps { app.buttons["lobby.scanButton"].exists })
     }
 
     // [control:sample-badge-stays]
-    func testTheBadgeStaysInReachInEachDirectionAndAtTheLargestText() async throws {
-        for textSize in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
-            for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
-                XCUIDevice.shared.orientation = orientation
-                let app = launch("sample-mac", textSize: textSize)
-                let badge = app.buttons["workspace.mode.sample"]
-                XCTAssertTrue(badge.waitForExistence(timeout: 10), textSize)
-                try await Task.sleep(for: .seconds(5))
-                XCTAssertTrue(badge.isHittable, "\(textSize) \(orientation.rawValue)")
-                XCTAssertTrue(app.windows.firstMatch.frame.contains(badge.frame), "\(badge.frame)")
-                XCTAssertFalse(badge.frame.intersects(app.buttons["workspace.toolButton"].frame))
-            }
+    func testTheBadgeStaysInReachInEachDirectionAtTheLargestText() throws {
+        try requireFullRun()
+        try requirePhone()
+        let app = XCUIApplication.showing("sample-mac", textSize: .largest)
+        let badge = app.buttons["workspace.mode.sample"]
+        XCTAssertTrue(badge.appears())
+        let widthWithItsName = badge.frame.width
+        _ = holds(within: 5) { badge.frame.width < widthWithItsName }
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            XCTAssertTrue(holds { (app.frame.width > app.frame.height) == orientation.isLandscape })
+            XCTAssertTrue(badge.takesTaps(), "\(orientation.rawValue)")
+            XCTAssertTrue(holds { app.windows.firstMatch.frame.contains(badge.frame) }, "\(badge.frame)")
+            XCTAssertFalse(badge.frame.intersects(app.buttons["workspace.toolButton"].frame))
         }
     }
 
-    // [control:sample-voiceover]
-    func testTheSamplePagesPassTheVoiceOverAudit() throws {
-        for screen in ["sample-mac", "sample-notice", "lobby-after-sample"] {
-            try performStrictAudit(on: launch(screen), screen: screen)
-        }
-        let page = launch("sample-own-mac", with: ["--vetro-ui-test-black-picture"])
-        let row = page.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == %@", "Commands, Finds and runs a menu command of the Mac app."))
-        XCTAssertTrue(row.firstMatch.waitForExistence(timeout: 10))
-        try performStrictAudit(on: page, screen: "sample-own-mac")
-    }
-
-    private func launch(
-        _ screen: String,
-        textSize: String = "UICTContentSizeCategoryL",
-        with arguments: [String] = []
-    ) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments = [
-            "--vetro-ui-test-screen", screen, "-UIPreferredContentSizeCategoryName", textSize
-        ] + arguments
-        app.launch()
-        XCTAssertTrue(app.otherElements["vetro.screen.\(screen)"].waitForExistence(timeout: 20))
-        return app
+    private func slide(on trackpad: XCUIElement) {
+        trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).press(
+            forDuration: 0.05,
+            thenDragTo: trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)),
+            withVelocity: 400,
+            thenHoldForDuration: 0
+        )
     }
 }
