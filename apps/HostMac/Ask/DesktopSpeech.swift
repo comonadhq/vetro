@@ -99,6 +99,13 @@ final class DesktopSpeech {
 
     func pause() { transfer?.cancel() }
 
+    func cancelDownload(for engine: Engine) {
+        switch engine {
+        case .apple: language.cancel()
+        case .whisper: pause()
+        }
+    }
+
     func stopDownloads() {
         language.cancel()
         pause()

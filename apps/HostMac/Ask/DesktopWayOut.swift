@@ -28,7 +28,7 @@ enum DesktopWayOut: Equatable {
     case microphone(DictationMicrophone)
     case speechFile(String)
     case whisperFile(String)
-    case cancelDownload
+    case cancelDownload(DesktopSpeech.Engine)
     case talkWithWhisper
     case speakEnglish
 
@@ -75,7 +75,7 @@ extension DesktopAsk {
             await options.speech.language.checkOnce(options.locale)
             options.speech.language.download()
         case .whisperFile: options.speech.download()
-        case .cancelDownload: options.speech.stopDownloads()
+        case let .cancelDownload(engine): options.speech.cancelDownload(for: engine)
         case .talkWithWhisper:
             options.speech.select(.whisper)
             await pressMicrophone(on: mac)

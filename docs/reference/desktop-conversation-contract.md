@@ -97,7 +97,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 
 ## When voice does not start
 
-- Turning Ask on checks the speech language and starts the download of a missing file. The card shows the progress and **Cancel**. The person can type in the meantime.
+- Turning Ask on checks the speech language and starts the download of a missing file. The card shows the progress and **Cancel**. **Cancel** stops only the download of that card. The person can type in the meantime.
 - After the download, the card says “Ready.” with the button **Talk**. Vetro never opens the microphone by itself after a download or an interruption.
 - With the file present, **Turn On and Talk** listens at once, because the click asks for it.
 - While macOS asks about the microphone, the card says “macOS asks for the microphone. Click Allow.” The window of that question does not end listening. Each later question of macOS does, also in the first sentence. After the answer, the window of the first question has 2 seconds to close (`MicrophonePrompt`). Vetro knows this question only by the process of macOS that shows it. A question of a different process ends listening at once. A person who holds the button can let go to click **Allow**. Vetro then listens as after a click.
@@ -281,7 +281,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-8 | `desktop-approval-tool`, `desktop-approval-phone` | `apps/HostMacTests/DesktopTrustTests.swift` |
 | TALK-9 | `desktop-mic-lock`, `desktop-mic-calibration` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
 | TALK-10 | `desktop-target-reason`, `desktop-target-follows`, `desktop-target-off`, `desktop-target-return`, `desktop-hold-release`, `desktop-target-ends`, `desktop-target-skip`, `desktop-target-window`, `desktop-mic-wish` | `apps/HostMacTests/DesktopTargetTests.swift` |
-| TALK-11 | `desktop-voice-fault`, `desktop-voice-first`, `desktop-voice-file`, `desktop-voice-settings`, `desktop-voice-question`, `desktop-voice-language`, `desktop-voice-key`, `desktop-voice-prompt`, `desktop-voice-later`, `desktop-voice-other`, `desktop-voice-answered` | `apps/HostMacTests/DesktopVoiceFaultTests.swift` |
+| TALK-11 | `desktop-voice-fault`, `desktop-voice-first`, `desktop-voice-file`, `desktop-voice-cancel`, `desktop-voice-settings`, `desktop-voice-question`, `desktop-voice-language`, `desktop-voice-key`, `desktop-voice-prompt`, `desktop-voice-later`, `desktop-voice-other`, `desktop-voice-answered` | `apps/HostMacTests/DesktopVoiceFaultTests.swift` |
 | TALK-12 | `desktop-end-quiet`, `desktop-end-silent`, `desktop-end-iphone`, `desktop-end-closed`, `desktop-end-app`, `desktop-end-dictation`, `desktop-end-time`, `desktop-end-old`, `desktop-end-late`, `desktop-end-page`, `desktop-end-stalled` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
 | TALK-1 | `desktop-talk-between` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
 | TALK-17 | `desktop-mic-closed` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |

@@ -126,9 +126,9 @@ struct DesktopVoiceFaultTests {
         progress(40)
         var line = try #require(desktop.noticeLine(on: mac))
         #expect(line.text == "Getting English (United Kingdom) speech from Apple. You can type in the meantime.")
-        #expect(line.percent == 40 && line.ways == [.cancelDownload])
+        #expect(line.percent == 40 && line.ways == [.cancelDownload(.apple)])
 
-        await desktop.take(.cancelDownload, on: mac)
+        await desktop.take(.cancelDownload(.apple), on: mac)
         line = try #require(desktop.noticeLine(on: mac))
         #expect(line.ways.map(\.title) == ["Download"] && line.percent == nil)
         assets.finish()
@@ -151,6 +151,25 @@ struct DesktopVoiceFaultTests {
         await desktop.take(.talk("Talk"), on: mac)
         try await suite.waitUntil { desktop.talk.ear.phase == .listening }
         #expect(desktop.talk.notice == nil && backend.openedMicrophoneCount == 1)
+    }
+
+    @Test("Cancel stops only the download that its card names [control:desktop-voice-cancel]")
+    func cancelsItsOwnDownload() async throws {
+        let backend = FakeDictationBackend()
+        let mac = try makeMac(backend)
+        let (desktop, setup) = (mac.ask.services.desktop, mac.ask.services.preferences.speech.language)
+        defer { backend.assets.finish() }
+        await desktop.turnOn(on: mac)
+        try await suite.waitUntil { backend.assets.state.withLock { $0.downloads == ["en-GB"] } }
+        let files = DesktopSpeech.Files(language: setup.status, whisper: .downloading(10))
+        let whisper = DesktopVoiceFault.unknownLanguage(knownToWhisper: true).line(files)
+        #expect(whisper.ways.map(\.title) == ["Cancel"])
+        await desktop.take(whisper.ways[0], on: mac)
+        #expect(setup.status == .downloading("en-GB", 0) && setup.busy)
+        let apple = DesktopVoiceFault.speechFile("en-GB").line(files)
+        #expect(apple.ways.map(\.title) == ["Cancel"] && apple.ways != whisper.ways)
+        await desktop.take(apple.ways[0], on: mac)
+        #expect(setup.status == .missing("en-GB") && !setup.busy)
     }
 
     @Test("Turning Ask on in Settings gets the file and opens no microphone [control:desktop-voice-settings]")

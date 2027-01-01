@@ -77,7 +77,7 @@ extension DesktopVoiceFault {
         case let .downloading(_, percent):
             DesktopNoticeLine(
                 text: "Getting \(title) speech from Apple. You can type in the meantime.",
-                ways: [.cancelDownload],
+                ways: [.cancelDownload(.apple)],
                 percent: percent
             )
         case .ready: DesktopNoticeLine(text: "Ready.", ways: [.talk("Talk")])
@@ -103,7 +103,9 @@ extension DesktopVoiceFault {
             )
         case let .downloading(percent):
             DesktopNoticeLine(
-                text: "Getting Whisper Base. You can type in the meantime.", ways: [.cancelDownload], percent: percent
+                text: "Getting Whisper Base. You can type in the meantime.",
+                ways: [.cancelDownload(.whisper)],
+                percent: percent
             )
         case .ready: DesktopNoticeLine(text: "Ready.", ways: [.talkWithWhisper])
         case let .failed(reason): DesktopNoticeLine(text: reason, ways: [.whisperFile("Try Again")])
