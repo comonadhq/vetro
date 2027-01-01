@@ -139,10 +139,7 @@ struct ClientCloudflareSettingsTests {
         #expect(await stuckTransport.wasClosed)
         #expect(await replacementTransport.dualWSSDialCount == 1)
         #expect(store.activeTransportRoute == cfRoute)
-        for _ in 0 ..< 100 where !store.connectionState.isConnected {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(store.connectionState.isConnected)
+        try await waitForClientCondition(label: "the connection") { store.connectionState.isConnected }
         #expect(store.operationState == .idle)
         await store.disconnect(reason: "test complete")
     }
@@ -152,8 +149,7 @@ struct ClientCloudflareSettingsTests {
         let store = try await privacyStore(with: privacyLock(isOn: false))
         let (id, secret) = ("left.access", "typed-secret")
         for isSecondVisit in [false, true] {
-            try await withForm(of: store) { clientID, clientSecret in
-                #expect(clientID.text == (isSecondVisit ? id : ""))
+            try await withForm(of: store, showing: isSecondVisit ? id : "") { clientID, clientSecret in
                 #expect(clientSecret.text?.isEmpty != false)
                 type(id, into: clientID)
                 type(secret, into: clientSecret)
@@ -172,30 +168,30 @@ struct ClientCloudflareSettingsTests {
         try await store.saveCloudflareServiceToken(
             clientID: saved, clientSecret: secret, forHostname: "mac.example.com"
         )
-        try await withForm(of: store) { clientID, clientSecret in
-            #expect(clientID.text == saved && clientSecret.text == secret)
+        try await withForm(of: store, showing: saved) { clientID, clientSecret in
+            #expect(clientSecret.text == secret)
             type(edited, into: clientID)
             try await waitForClientCondition(label: "the edited ID") {
                 store.leftPages.cloudflareClientIDs == ["mac.example.com": edited]
             }
         }
-        try await withForm(of: store) { clientID, clientSecret in
-            #expect(clientID.text == edited)
+        try await withForm(of: store, showing: edited) { _, clientSecret in
             #expect(clientSecret.text?.isEmpty != false)
         }
         store.leftPages.cloudflareClientIDs = ["mac.example.com": saved + " "]
-        try await withForm(of: store) { clientID, clientSecret in
-            #expect(clientID.text == saved && clientSecret.text == secret)
+        try await withForm(of: store, showing: saved) { _, clientSecret in
+            #expect(clientSecret.text == secret)
         }
         store.leftPages.cloudflareClientIDs = ["mac.example.com": edited]
         store.leftPages.show(nil)
-        try await withForm(of: store) { clientID, clientSecret in
-            #expect(clientID.text == saved && clientSecret.text == secret)
+        try await withForm(of: store, showing: saved) { _, clientSecret in
+            #expect(clientSecret.text == secret)
         }
     }
 
     private func withForm(
         of store: WorkspaceStore,
+        showing clientID: String,
         _ body: @MainActor (_ clientID: UITextField, _ clientSecret: UITextField) async throws -> Void
     ) async throws {
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
@@ -204,8 +200,10 @@ struct ClientCloudflareSettingsTests {
             )
             window.makeKeyAndVisible()
             window.layoutIfNeeded()
-            try await waitForClientCondition(label: "both fields") { fields(in: window).count == 2 }
-            try await Task.sleep(for: .milliseconds(300))
+            try await waitForClientCondition(label: "both fields with \(clientID)") {
+                fields(in: window).count == 2 && (fields(in: window)[0].text ?? "") == clientID
+            }
+            try await Task.sleep(for: .milliseconds(100))
             try await body(fields(in: window)[0], fields(in: window)[1])
         }
     }
