@@ -178,7 +178,7 @@ extension DesktopAsk {
         words = "Launch “\(from.app)”"
         talk.isUndoing = true
         talk.pendingUndoCommit = true
-        await find(on: mac, trusted: trusted)
+        await find(on: mac, trusted: trusted, isTyped: false)
     }
 
     private func startUndoScroll(_ context: UndoStepContext, on mac: HostSessionController) async {

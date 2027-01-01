@@ -35,6 +35,7 @@ extension DesktopAsk {
         case let .words(steps, run):
             let plain = (try? DesktopPlan.make(said).steps.map(\.value)) ?? [said]
             let all = steps + keeping.map(\.words)
+            if talk.isHeardByPhone { talk.rememberPhone(all.joined(separator: " ")) }
             if all != plain {
                 words = all.joined(separator: "; ")
                 talk.understood = all.map { CapabilityCall($0, apps: talk.apps)?.title ?? $0 }

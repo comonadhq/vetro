@@ -137,6 +137,7 @@ final class DesktopTalk {
     var isHeardByPhone = false
     var isPhoneRequest = false
     var phoneDraft = PhoneDraft.none
+    var phoneMemory = PhoneMemory()
     var isUndoing = false
     var pendingUndoCommit = false
     var halts = 0

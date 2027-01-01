@@ -50,7 +50,7 @@ extension DesktopAskTests {
     func newRequestEndsTheLock(isTyped: Bool) async throws {
         let mac = try makeFreeMac()
         defer { windows.state.withLock { $0.afterPress = nil } }
-        turnsPages()
+        turnsPages(withSearch: true)
         let desktop = mac.ask.services.desktop
         defer { desktop.reset() }
         desktop.talk.hearPhone("Sam’s iPhone")
@@ -58,12 +58,13 @@ extension DesktopAskTests {
         desktop.talk.leavePhone()
         desktop.reset()
         if isTyped {
-            desktop.words = "Next Page"
+            desktop.words = "Search"
             await desktop.find(on: mac, trusted: true)
+            #expect(desktop.isBusy && desktop.runsUnasked(on: mac), "\(desktop.phase)")
         } else {
             await desktop.take(utterance: "Next Page", on: mac)
+            #expect(windows.pressed == ["Next Page"], "\(desktop.phase)")
         }
-        #expect(windows.pressed == ["Next Page"], "\(desktop.phase)")
     }
 
     @Test(
@@ -87,7 +88,7 @@ extension DesktopAskTests {
     func wordsStayLockedInTheField() async throws {
         let mac = try makeFreeMac()
         defer { windows.state.withLock { $0.afterPress = nil } }
-        turnsPages()
+        turnsPages(withSearch: true)
         let desktop = mac.ask.services.desktop
         defer { desktop.reset() }
         desktop.talk.hearPhone("Sam’s iPhone")
@@ -99,9 +100,78 @@ extension DesktopAskTests {
         #expect(windows.pressed.isEmpty && desktop.awaitsApproval, "\(desktop.phase)")
 
         desktop.revise(on: mac)
-        desktop.replaceWords("Next Page")
+        desktop.replaceWords("Search")
         await desktop.find(on: mac, trusted: true)
-        #expect(windows.pressed == ["Next Page"], "\(desktop.phase)")
+        #expect(desktop.isBusy && desktop.runsUnasked(on: mac), "\(desktop.phase)")
+    }
+
+    enum NewPlace: CaseIterable { case replacement, clearedBar, intent }
+
+    @Test(
+        "A new request with the words of a phone keeps the lock, and other words run [control:phone-hand-paste]",
+        arguments: NewPlace.allCases
+    )
+    func pastedWordsKeepTheLock(place: NewPlace) async throws {
+        let (mac, desktop) = try await changedPhoneRequest("Next Page")
+        defer { endRequest(of: desktop) }
+        await desktop.find(on: mac, trusted: true)
+        for (words, isFree) in [("Next Page", false), ("Search", true)] {
+            switch place {
+            case .replacement:
+                desktop.beginReplacement(on: mac)
+                desktop.replacement = words
+                await desktop.startReplacement(on: mac, trusted: true)
+            case .clearedBar:
+                desktop.reset()
+                desktop.words = words
+                await desktop.find(on: mac, trusted: true)
+            case .intent:
+                desktop.reset()
+                desktop.replaceWords(words)
+                await desktop.find(on: mac, trusted: true)
+            }
+            #expect(desktop.isBusy && desktop.runsUnasked(on: mac) == isFree, "\(words) \(desktop.phase)")
+        }
+        #expect(windows.pressed.isEmpty)
+    }
+
+    @Test("Return before Vetro reads the words of a phone keeps the lock [control:phone-hand-early]")
+    func earlyReturnKeepsTheLock() async throws {
+        let mac = try makeFreeMac()
+        turnsPages()
+        let desktop = mac.ask.services.desktop
+        defer { endRequest(of: desktop) }
+        let (names, arrive) = AsyncStream.makeStream(of: [String].self)
+        desktop.talk.namesReadAt = nil
+        desktop.talk.catalog = { await names.first { _ in true } ?? [] }
+        desktop.talk.hearPhone("Sam’s iPhone")
+        let spoken = Task { await desktop.take(utterance: "Next Page", on: mac) }
+        try await waitUntil { desktop.words == "Next Page" }
+        await desktop.find(on: mac, trusted: true)
+        arrive.finish()
+        await spoken.value
+        #expect(windows.pressed.isEmpty && desktop.awaitsApproval, "\(desktop.phase)")
+        #expect(!desktop.runsUnasked(on: mac))
+    }
+
+    @Test("Vetro knows each word of a phone for 5 minutes after its last use [control:phone-hand-memory]")
+    func memoryOfThePhone() {
+        let start = ContinuousClock.now
+        let (later, end) = (start + .seconds(60), start + PhoneMemory.longest)
+        #expect(PhoneMemory.longest == .seconds(300))
+        var memory = PhoneMemory()
+        #expect(!memory.isPart(of: "Open Notes", at: start) && !memory.isPart(of: "", at: start))
+        memory.hear(PhoneDraft.words(in: "Open Résumé and Notes"), at: start)
+        let once = memory
+        memory.hear(PhoneDraft.words(in: "notes, OPEN resume"), at: start)
+        #expect(memory == once)
+        for words in ["open Calendar", "Search then resume", "NOTES"] {
+            #expect(memory.isPart(of: words, at: later), "\(words)")
+        }
+        #expect(!memory.isPart(of: "Search and then Preview", at: later))
+        memory.hear(["notes"], at: later)
+        #expect(memory.isPart(of: "Notes", at: end) && !memory.isPart(of: "Open", at: end))
+        #expect(!memory.isPart(of: "Notes", at: later + PhoneMemory.longest))
     }
 
     @Test("A step put in front of the words of a phone keeps their lock [control:phone-hand-front]")
@@ -172,15 +242,19 @@ extension DesktopAskTests {
         #expect(desktop.isBusy && desktop.runsUnasked(on: mac), "\(desktop.phase)")
     }
 
-    @Test("A draft that the change of the app dropped locks nothing [control:phone-hand-dropped]")
-    func droppedDraftLocksNothing() async throws {
+    @Test("A draft that the change of the app dropped locks only its own words [control:phone-hand-dropped]")
+    func droppedDraftLocksItsOwnWords() async throws {
         let (mac, desktop) = try await changedPhoneRequest("Next Page")
         defer { endRequest(of: desktop) }
         desktop.cancel()
         #expect(desktop.words.isEmpty)
         desktop.words = "Next Page"
         await desktop.find(on: mac, trusted: true)
-        #expect(windows.pressed == ["Next Page"], "\(desktop.phase)")
+        #expect(windows.pressed.isEmpty && desktop.awaitsApproval, "\(desktop.phase)")
+        desktop.reset()
+        desktop.words = "Search"
+        await desktop.find(on: mac, trusted: true)
+        #expect(desktop.isBusy && desktop.runsUnasked(on: mac), "\(desktop.phase)")
     }
 
     @Test("Words of a phone that are no request leave a typed request as it was [control:phone-hand-noise]")

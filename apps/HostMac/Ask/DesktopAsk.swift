@@ -75,10 +75,11 @@ final class DesktopAsk {
         on mac: HostSessionController,
         pending: CapabilityCall? = nil,
         keeping: [DesktopTalk.Planned] = [],
-        trusted: Bool = false
+        trusted: Bool = false,
+        isTyped: Bool = true
     ) async {
         guard !isBusy, remaining.isEmpty, !draft.isRecording else { return }
-        let trusted = noteHand(trusted)
+        let trusted = noteHand(trusted, isTyped: isTyped)
         if mode == .review, await handleWatchLearn(words, on: mac, trusted: trusted) { return }
         if mode == .review, !talk.isUndoing, isSingleSessionUndo(words) {
             await undoLastAction(on: mac, trusted: trusted, spoken: words)

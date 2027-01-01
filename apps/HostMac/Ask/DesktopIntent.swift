@@ -16,26 +16,28 @@ extension DesktopAsk {
 
     func replaceWords(_ text: String) {
         goals = nil
-        talk.phoneDraft = .none
+        talk.endPhoneDraft()
         words = text
     }
 
     func forgetWords() {
         words = ""
-        talk.phoneDraft = .none
+        talk.endPhoneDraft()
     }
 
     func dropDraft() {
         draft.clear()
-        talk.phoneDraft = .none
+        talk.endPhoneDraft()
     }
 
-    func noteHand(_ isHand: Bool) -> Bool {
+    func noteHand(_ isHand: Bool, isTyped: Bool) -> Bool {
         let holdsPhoneWords = talk.phoneDraft.isPart(of: words) || goals != nil && talk.phoneDraft != .none
+            || isTyped && talk.phoneMemory.isPart(of: words)
         talk.isTrusted = isHand && !holdsPhoneWords
+        if holdsPhoneWords { talk.isHeardByPhone = true }
         if talk.isTrusted {
             (talk.isHeardByPhone, talk.isPhoneRequest) = (false, false)
-            talk.phoneDraft = .none
+            talk.endPhoneDraft()
         }
         return talk.isTrusted
     }
@@ -268,7 +270,7 @@ extension DesktopAsk {
                 self.talk.isSpoken = false
                 return
             }
-            await self.find(on: mac, trusted: startedEmpty && speechTrusted)
+            await self.find(on: mac, trusted: startedEmpty && speechTrusted, isTyped: !startedEmpty)
             self.talk.isSpoken = false
         }
     }

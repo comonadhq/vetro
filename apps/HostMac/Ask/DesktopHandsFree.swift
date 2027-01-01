@@ -270,8 +270,10 @@ extension DesktopAsk {
         restorePreservedGrounding(preserved)
         mode = mac.ask.services.assistant.showOnly ? .show : .review
         applySpokenOrigin(verified: boundVerified && keptVerified)
-        words = mac.ask.services.preferences.correcting(phrase)
-        await find(on: mac, pending: pending, keeping: rest, trusted: isOwn)
+        let request = mac.ask.services.preferences.correcting(phrase)
+        if byPhone { talk.rememberPhone(request) }
+        words = request
+        await find(on: mac, pending: pending, keeping: rest, trusted: isOwn, isTyped: false)
         talk.isSpoken = false
         speakQuestion(on: mac)
     }

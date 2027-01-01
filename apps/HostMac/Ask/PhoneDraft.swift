@@ -1,3 +1,4 @@
+import Commander
 import Foundation
 
 enum PhoneDraft: Equatable {
@@ -21,7 +22,7 @@ enum PhoneDraft: Equatable {
         }
     }
 
-    private static func words(in text: String) -> Set<String> {
+    static func words(in text: String) -> Set<String> {
         var words: Set<String> = []
         text.enumerateSubstrings(in: text.startIndex..., options: .byWords) { word, _, _, _ in
             if let word {
@@ -32,5 +33,29 @@ enum PhoneDraft: Equatable {
             }
         }
         return words.subtracting(joints)
+    }
+}
+
+struct PhoneMemory: Equatable {
+    static let longest = Conversation.longestPause
+
+    private var marks: [Int: ContinuousClock.Instant] = [:]
+
+    mutating func hear(_ words: Set<String>, at now: ContinuousClock.Instant = .now) {
+        marks = marks.filter { $0.value > now }
+        for word in words { marks[word.hashValue] = now + Self.longest }
+    }
+
+    func isPart(of text: String, at now: ContinuousClock.Instant = .now) -> Bool {
+        PhoneDraft.words(in: text).contains { word in marks[word.hashValue].map { $0 > now } ?? false }
+    }
+}
+
+extension DesktopTalk {
+    func rememberPhone(_ text: String) { phoneMemory.hear(PhoneDraft.words(in: text)) }
+
+    func endPhoneDraft() {
+        if case let .kept(words) = phoneDraft { phoneMemory.hear(words) }
+        phoneDraft = .none
     }
 }
