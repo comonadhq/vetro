@@ -60,6 +60,8 @@ rung R4
 - A picture outside a list, for example in a chat, counts as a map. A scroll there works as before.
 - A map that an app draws by itself can have other roles. It then zooms, until `MapRule` knows its roles.
 
+> Amended 2027-01-01: The seven runs of the probe had no board of Freeform and no sideways scroll on a page with an earlier page. D1 gives both no phases, unless `MapRule` finds a map there. macOS uses the phases for the swipe between two pages. So a sideways scroll in Safari possibly goes back no page any more. Nobody tried one of the two on a real Mac yet. Row L4 of `docs/reference/first-day-device-walk.md` does this, and its two results come here.
+
 ## Alternatives considered
 
 - **A rest between the steps.** Each length of rest gave other wrong distances.
