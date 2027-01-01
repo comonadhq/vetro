@@ -164,6 +164,9 @@ struct HostKeychainPartitionTests {
         #expect(controller.emptyDevicesLine == message)
         #expect(controller.connectStatus(needsLoginItemApproval: false).line.contains("Update Vetro for Mac."))
         #expect(controller.remoteSetupNextStep == message)
+        controller.isHosting = true
+        controller.activePairingOffer = try PairDeviceFixture.qrCode.makeOffer(mode: .qrCode)
+        #expect(controller.shownPairingOffer == nil)
         #expect(keychain.data(for: .identity, in: .login) == SimulatedDualKeychain.markerByte)
     }
 
@@ -211,7 +214,10 @@ struct HostKeychainPartitionTests {
 
         try await controller.startHosting(port: 0)
         _ = try await controller.beginPairing(mode: .qrCode)
-        try #require(controller.activePairingOffer != nil)
+        let offer = try #require(controller.activePairingOffer)
+        #expect(controller.shownPairingOffer == nil)
+        controller.sharing.devices = .loaded(count: 1)
+        #expect(controller.shownPairingOffer == offer)
         await controller.requestTailnetSignOut()
         await controller.stopHosting()
 

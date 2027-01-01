@@ -256,6 +256,10 @@ extension HostSessionController {
         return [lastError, keyProblem].contains(.savedByANewerVersion) ? .savedByANewerVersion : sharing.devices
     }
 
+    var shownPairingOffer: ActivePairingOffer? {
+        isHosting && shownDevices.isReadable ? activePairingOffer : nil
+    }
+
     var hasUnusableKey: Bool {
         [.savedByANewerVersion, .keyMissing].contains(shownDevices)
     }
