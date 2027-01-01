@@ -100,7 +100,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 - Turning Ask on checks the speech language and starts the download of a missing file. The card shows the progress and **Cancel**. The person can type in the meantime.
 - After the download, the card says “Ready.” with the button **Talk**. Vetro never opens the microphone by itself after a download or an interruption.
 - With the file present, **Turn On and Talk** listens at once, because the click asks for it.
-- While macOS asks about the microphone, the card says “macOS asks for the microphone. Click Allow.” The window of that question does not end listening. Each later question of macOS does, also in the first sentence. After the answer, the window of the first question has 2 seconds to close (`MicrophonePrompt`). A person who holds the button can let go to click **Allow**. Vetro then listens as after a click.
+- While macOS asks about the microphone, the card says “macOS asks for the microphone. Click Allow.” The window of that question does not end listening. Each later question of macOS does, also in the first sentence. After the answer, the window of the first question has 2 seconds to close (`MicrophonePrompt`). Vetro knows this question only by the process of macOS that shows it. A question of a different process ends listening at once. A person who holds the button can let go to click **Allow**. Vetro then listens as after a click.
 - `DesktopVoiceFault` maps each `DictationBackendError` to one text with one button. A different language removes the fault of the old one.
 - When another app uses the key, the offer stays, names that key and gives the other one.
 
@@ -207,6 +207,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 
 - The follow-ups know English. Exact names, menus and the present commands work in the other languages.
 - Vetro listens while it speaks, and it drops its own words. Nobody tested this with speakers in a room.
+- macOS gives no name to a question. After the answer for the microphone, the same process of macOS can show a second question. Listening then ends only after the 2 seconds. No step runs while a question is open.
 - The Mac cannot see if a skill does what its title says. The person looks at each step.
 - When the person changes a step of a skill, that step becomes their own request, and it follows **Ask for Approval**. The steps that they leave as they are keep the limits of the skill.
 - A misheard value can look correct. The person reads the exact text.
@@ -280,7 +281,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-8 | `desktop-approval-tool`, `desktop-approval-phone` | `apps/HostMacTests/DesktopTrustTests.swift` |
 | TALK-9 | `desktop-mic-lock`, `desktop-mic-calibration` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
 | TALK-10 | `desktop-target-reason`, `desktop-target-follows`, `desktop-target-off`, `desktop-target-return`, `desktop-hold-release`, `desktop-target-ends`, `desktop-target-skip`, `desktop-mic-wish` | `apps/HostMacTests/DesktopTargetTests.swift` |
-| TALK-11 | `desktop-voice-fault`, `desktop-voice-first`, `desktop-voice-file`, `desktop-voice-settings`, `desktop-voice-question`, `desktop-voice-language`, `desktop-voice-key`, `desktop-voice-prompt`, `desktop-voice-later`, `desktop-voice-answered` | `apps/HostMacTests/DesktopVoiceFaultTests.swift` |
+| TALK-11 | `desktop-voice-fault`, `desktop-voice-first`, `desktop-voice-file`, `desktop-voice-settings`, `desktop-voice-question`, `desktop-voice-language`, `desktop-voice-key`, `desktop-voice-prompt`, `desktop-voice-later`, `desktop-voice-other`, `desktop-voice-answered` | `apps/HostMacTests/DesktopVoiceFaultTests.swift` |
 | TALK-12 | `desktop-end-quiet`, `desktop-end-silent`, `desktop-end-iphone`, `desktop-end-closed`, `desktop-end-app`, `desktop-end-dictation`, `desktop-end-time`, `desktop-end-old`, `desktop-end-late`, `desktop-end-page`, `desktop-end-stalled` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
 | TALK-1 | `desktop-talk-between` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
 | TALK-17 | `desktop-mic-closed` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |

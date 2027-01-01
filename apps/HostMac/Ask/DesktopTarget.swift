@@ -100,11 +100,11 @@ extension DesktopAsk {
 
     func stays(in front: FrontApp, on mac: HostSessionController) -> Bool {
         let place = target(on: mac)
-        let isQuestion = place == .blocked(.question)
+        let asking = place == .blocked(.question) ? mac.frontmostAppObserver.frontApp()?.processID : nil
         if talk.prompt != .none {
-            talk.prompt = talk.prompt.next(mac.ask.services.preferences.microphones.access(), isShown: isQuestion)
+            talk.prompt = talk.prompt.next(mac.ask.services.preferences.microphones.access(), shownBy: asking)
         }
-        return place == .ready(front) || isQuestion && talk.prompt != .none
+        return place == .ready(front) || asking != nil && talk.prompt != .none
     }
 
     func availableTarget(on mac: HostSessionController) -> FrontApp? {

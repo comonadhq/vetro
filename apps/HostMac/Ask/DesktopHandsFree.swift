@@ -13,9 +13,9 @@ extension DesktopAsk {
         if talk.ear.phase == .finishing { return .thinking }
         if !(talk.ear.text + talk.ear.partial).isEmpty { return .hearing }
         if awaitsApproval { return .review }
-        guard talk.isOn else { return draft.phase == .preparing && talk.prompt == .open ? .asking : .off }
+        guard talk.isOn else { return draft.phase == .preparing && talk.prompt.isOpen ? .asking : .off }
         if case .blocked = talk.notice { return .held }
-        if talk.ear.phase == .preparing, talk.prompt == .open { return .asking }
+        if talk.ear.phase == .preparing, talk.prompt.isOpen { return .asking }
         return talk.ear.phase == .listening || talk.hasListened ? .listening : .starting
     }
 

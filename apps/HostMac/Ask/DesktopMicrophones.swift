@@ -70,21 +70,25 @@ enum MicrophonePrompt: Equatable {
     static let longestClose = Duration.seconds(2)
 
     case none
-    case open
-    case closes(before: ContinuousClock.Instant)
+    case open(by: Int32?)
+    case closes(by: Int32, before: ContinuousClock.Instant)
 
     init(_ access: DesktopMicrophones.Access) {
-        self = access == .notAsked ? .open : .none
+        self = access == .notAsked ? .open(by: nil) : .none
     }
 
+    var isOpen: Bool { if case .open = self { true } else { false } }
+
     func next(
-        _ access: DesktopMicrophones.Access, isShown: Bool, at now: ContinuousClock.Instant = .now
+        _ access: DesktopMicrophones.Access, shownBy process: Int32?, at now: ContinuousClock.Instant = .now
     ) -> Self {
         switch self {
-        case .none: .none
-        case .open where access == .notAsked: .open
-        case .open: isShown ? .closes(before: now + Self.longestClose) : .none
-        case let .closes(limit): isShown && now < limit ? self : .none
+        case .none: return .none
+        case let .open(seen) where access == .notAsked: return .open(by: process ?? seen)
+        case let .open(seen):
+            guard let process, process == seen ?? process else { return .none }
+            return .closes(by: process, before: now + Self.longestClose)
+        case let .closes(own, limit): return process == own && now < limit ? self : .none
         }
     }
 }

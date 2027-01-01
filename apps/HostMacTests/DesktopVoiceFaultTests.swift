@@ -244,12 +244,12 @@ struct DesktopVoiceFaultTests {
         #expect(DesktopTarget.Block.question.text == "macOS has a question. Answer it, then talk.")
     }
 
-    private func windowOfQuestion() throws -> FrontApp {
+    private func windowOfQuestion(
+        from name: String = "UserNotificationCenter", process: Int32 = 88
+    ) throws -> FrontApp {
         try FrontApp(
-            processID: 88,
-            app: MenuApp(
-                bundleID: FrontmostAppBundleID("com.apple.UserNotificationCenter"), name: "UserNotificationCenter"
-            ),
+            processID: process,
+            app: MenuApp(bundleID: FrontmostAppBundleID("com.apple." + name), name: name),
             opensWebPages: false
         )
     }
@@ -310,6 +310,35 @@ extension DesktopVoiceFaultTests {
         #expect(desktop.microphone != .open && question.backend.openedMicrophoneCount == 1)
     }
 
+    @Test(
+        "A question of another part of macOS closes the microphone at once [control:desktop-voice-other]",
+        arguments: [DesktopPreferences.Listening.conversation, .tap]
+    )
+    func otherQuestion(_ listening: DesktopPreferences.Listening) async throws {
+        let mac = try makeMac(FakeDictationBackend(), listening: listening)
+        let options = mac.ask.services.preferences
+        options.speech.language.availability = { .ready($0.identifier(.bcp47)) }
+        let question = MicrophoneQuestion()
+        options.speech.openInput = { _ in question }
+        options.microphones.access = { question.access }
+        let desktop = mac.ask.services.desktop
+        defer {
+            desktop.endTalk()
+            desktop.draft.clear()
+        }
+        await desktop.turnOnAndTalk(on: mac)
+        try await suite.waitUntil { question.isShown }
+        suite.front.front = try windowOfQuestion()
+        try await suite.waitUntil { desktop.talk.prompt == .open(by: 88) }
+        question.allow()
+        try await suite.waitUntil { desktop.microphone == .open }
+        let session = try #require(question.backend.latestSession)
+        let start = ContinuousClock.now
+        suite.front.front = try windowOfQuestion(from: "CoreLocationAgent", process: 89)
+        try await suite.waitUntil { session.cancelledCount == 1 }
+        #expect(start.duration(to: .now) < .seconds(1) && desktop.microphone != .open)
+    }
+
     @Test("After the answer, the question has 2 seconds to close [control:desktop-voice-answered]")
     func promptSteps() {
         #expect(MicrophonePrompt.longestClose == .seconds(2))
@@ -317,19 +346,24 @@ extension DesktopVoiceFaultTests {
         let limit = now + MicrophonePrompt.longestClose
         let (none, open, closes) = (
             MicrophonePrompt.none,
-            MicrophonePrompt.open,
-            MicrophonePrompt.closes(before: limit)
+            MicrophonePrompt.open(by: 88),
+            MicrophonePrompt.closes(by: 88, before: limit)
         )
-        #expect(MicrophonePrompt(.notAsked) == open)
+        #expect(MicrophonePrompt(.notAsked) == .open(by: nil))
         #expect(MicrophonePrompt(.allowed) == none && MicrophonePrompt(.refused) == none)
-        #expect(none.next(.notAsked, isShown: true, at: now) == none)
-        for isShown in [true, false] {
-            #expect(open.next(.notAsked, isShown: isShown, at: now) == open)
-            #expect(open.next(.allowed, isShown: isShown, at: now) == (isShown ? closes : none))
+        #expect(none.next(.notAsked, shownBy: 88, at: now) == none)
+        for start in [MicrophonePrompt.open(by: nil), open] {
+            #expect(start.next(.notAsked, shownBy: 88, at: now) == open)
+            #expect(start.next(.notAsked, shownBy: nil, at: now) == start)
+            #expect(start.next(.allowed, shownBy: 88, at: now) == closes)
+            #expect(start.next(.allowed, shownBy: nil, at: now) == none)
         }
-        #expect(closes.next(.allowed, isShown: true, at: now + .seconds(1)) == closes)
-        #expect(closes.next(.allowed, isShown: false, at: now + .seconds(1)) == none)
-        #expect(closes.next(.allowed, isShown: true, at: limit) == none)
+        #expect(open.next(.allowed, shownBy: 89, at: now) == none)
+        #expect(closes.next(.allowed, shownBy: 88, at: now + .seconds(1)) == closes)
+        for process in [89, nil] as [Int32?] {
+            #expect(closes.next(.allowed, shownBy: process, at: now + .seconds(1)) == none)
+        }
+        #expect(closes.next(.allowed, shownBy: 88, at: limit) == none)
     }
 }
 
