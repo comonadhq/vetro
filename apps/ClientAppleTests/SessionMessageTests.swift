@@ -21,7 +21,7 @@ struct SessionMessageTests {
     @Test(
         "At the largest text, a message scrolls and leaves the V button free [control:banner-largest-text]",
         arguments: FullRun.isOn ? screens : Array(screens.prefix(1)),
-        LongMessage.allCases
+        FullRun.isOn ? LongMessage.allCases : [.passwordField]
     )
     func largestTextLeavesTheButtonFree(size: CGSize, message: LongMessage) async throws {
         for view in ScreenView.allCases {

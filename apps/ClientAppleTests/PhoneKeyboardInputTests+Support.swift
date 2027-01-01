@@ -65,6 +65,8 @@ extension PhoneKeyboardInputTests {
             window.rootViewController = controller
             window.makeKeyAndVisible()
             defer { responder.removeFromSuperview() }
+            // With an input view of its own, the text takes the focus and no system keyboard loads.
+            responder.phoneInput.inputView = UIView()
             let phone = Phone(store: store, responder: responder, transport: fixture.transport)
             phone.sync()
             #expect(phone.input.isFirstResponder)
