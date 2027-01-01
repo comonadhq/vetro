@@ -236,6 +236,27 @@ struct WordLineNetworkTests {
         await mac.server.stop()
     }
 
+    @Test("A phone keeps its way open until the Mac has the last words [control:word-last-way]")
+    func closeWaitsForTheMac() async throws {
+        let mac = try await LineMac.start()
+        let phone = try await mac.openLine()
+        let line = try #require(await mac.nextLine())
+        let isGone = Mutex(false)
+        await phone.send(.hears(LineMac.finalWords))
+        let closing = Task {
+            await phone.close(saying: .closed(.stopped))
+            isGone.withLock { $0 = true }
+        }
+        #expect(await line.line.next() == .hears(LineMac.finalWords))
+        #expect(await line.line.next() == .closed(.stopped))
+        let keepsItsWay = isGone.withLock { !$0 }
+        #expect(keepsItsWay)
+        await line.line.close()
+        await closing.value
+        try await mac.waitForNoLine()
+        await mac.server.stop()
+    }
+
     @Test("A phone never sends words through a tunnel, and says which way is missing [control:word-local-way]")
     func tunnelIsNoWay() async {
         let dials = Mutex<[String]>([])

@@ -153,9 +153,12 @@ actor WordLineLink<Outgoing: WordLineMessage, Incoming: WordLineMessage> {
     }
 
     private func read() async {
-        while phase == .open {
+        while phase != .closed {
             do throws(NetworkAdapterError) {
                 let ciphertext = try await channel.readEncryptedFrame(maxCiphertextBytes: Self.maxCiphertextBytes)
+                guard phase == .open else {
+                    continue
+                }
                 guard await isAllowed(), phase == .open, let message = decrypt(ciphertext) else {
                     break
                 }
@@ -166,26 +169,20 @@ actor WordLineLink<Outgoing: WordLineMessage, Incoming: WordLineMessage> {
                 break
             }
         }
-        if phase == .open {
-            await abort()
-        }
+        await abort()
     }
 
     private func write() async {
         while phase != .closed {
             guard let message = outbox.take() else {
                 guard phase == .open else {
-                    return await abort()
+                    return
                 }
                 await waitForWork()
                 continue
             }
             guard await isAllowed(), phase != .closed, let ciphertext = encrypt(message) else {
                 return await abort()
-            }
-            if phase == .closing, outbox.waiting.isEmpty {
-                finish()
-                return await channel.closeWithFinalFrame(ciphertext)
             }
             latest = message
             guard await (try? channel.sendEncryptedFrame(ciphertext, performAuthorizedSubmit: nil)) == true else {

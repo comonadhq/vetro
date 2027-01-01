@@ -18,8 +18,15 @@ extension ClientQuicTransport {
                 let session = try await completeShortHandshake(.words, hostPublicKey: hostPublicKey, on: channel)
                 return WordLineLink<PhoneWords, MacEar>(channel: channel, transport: session, timing: timing)
             }
-            Task { await link.run() }
-            return link.line
+            let running = Task { await link.run() }
+            return WordLine(
+                next: { await link.next() },
+                send: { await link.send($0) },
+                close: { last in
+                    await link.close(saying: last)
+                    await running.value
+                }
+            )
         } catch {
             if error == .noise(.authenticationFailed) {
                 try await checkOlderHostQuickPowerSupport(
