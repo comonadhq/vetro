@@ -102,7 +102,7 @@ extension HostCleanMacTests {
         let recordOfTheRemoval = removals.readEntries().filter { $0.action == "cleanup_confirm" }.map(\.result)
 
         await mac.controller.setViewOnly(true)
-        for _ in 0 ..< 20 {
+        for _ in 0 ..< 160 {
             let refused = ControlMessage.confirmCarePreview(requestID: UUID(), previewID: UUID())
             try await mac.client.sendFrame(WireFrame(channel: .control, payload: refused.encode()))
             let status = try await mac.receive { message -> CareActionStatus? in
@@ -114,6 +114,7 @@ extension HostCleanMacTests {
         #expect(recordOfTheRemoval == ["started", "done"])
         #expect(removals.readEntries().map(\.action) == ["cleanup_confirm", "cleanup_confirm"])
         #expect(requests.readEntries().last?.result == "refused_view_only")
+        #expect(requests.readEntries().count < 160, "The refusals must push the oldest ones out of their own log")
         await mac.end()
     }
 
