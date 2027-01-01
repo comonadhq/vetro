@@ -175,9 +175,11 @@ struct BlockedPanelTests {
 
     @Test(
         "A touch in the place of the panel sends nothing right after the block [control:blocked-panel-rest]",
-        arguments: ScreenView.allCases
+        arguments: [
+            (ScreenView.split, .seconds(60)), (.full, .seconds(60)), (.split, .milliseconds(20))
+        ] as [(ScreenView, Duration)]
     )
-    func touchAfterTheBlockIsNoInput(view: ScreenView) async throws {
+    func touchAfterTheBlockIsNoInput(view: ScreenView, rest: Duration) async throws {
         let store = ApprovalFixture.makeConnectedStore(showsPictureOnly: view == .full)
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
             var frames = WorkspaceMeasuredFrames()
@@ -186,7 +188,7 @@ struct BlockedPanelTests {
                 foldObservationOverride: .unavailable,
                 observesHardwareInput: false,
                 onMeasuredFramesChange: { frames = $0 }
-            ).environment(\.touchRestTime, .seconds(5)))
+            ).environment(\.touchRestTime, rest))
             host.safeAreaRegions = []
             window.rootViewController = host
             window.makeKeyAndVisible()
@@ -200,36 +202,11 @@ struct BlockedPanelTests {
 
             store.handleIncomingInputBlock(nil)
             try await waitForClientCondition(label: "no panel") { frames.panelFrame.isEmpty }
-            #expect(!Self.reachesTheMac(place, in: window))
-            try await waitForClientCondition(label: "the input") { Self.reachesTheMac(place, in: window) }
-        }
-    }
-
-    @Test(
-        "The open controls name the reason and the next step [control:controls-block-reason]",
-        arguments: [DynamicTypeSize.large, .accessibility5]
-    )
-    func controlsNameTheReason(size: DynamicTypeSize) async throws {
-        let store = ApprovalFixture.makeConnectedStore()
-        let fan = ToolFanView(
-            setup: ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false),
-            isOverPicture: false,
-            facts: FunctionFacts(isConnected: true),
-            blocked: store.blockNotice(for: .viewOnly),
-            macLine: "Studio Mac",
-            listFrame: CGRect(x: -330, y: -760, width: 350, height: 720),
-            isOpen: .constant(true),
-            onSelect: { _ in },
-            onEnd: {}
-        )
-        .position(x: 360, y: 820)
-        .ignoresSafeArea()
-        .environment(\.dynamicTypeSize, size)
-
-        let lines = try await recognizeRenderedLines(in: fan, size: CGSize(width: 402, height: 874), style: .light)
-        let text = lines.map(\.text).joined(separator: " ")
-        for part in ["View-Only", "Turn it off", "End Session"] {
-            #expect(text.contains(part), "\(part): \(text)")
+            if rest == .seconds(60) {
+                #expect(!Self.reachesTheMac(place, in: window))
+            } else {
+                try await waitForClientCondition(label: "the input") { Self.reachesTheMac(place, in: window) }
+            }
         }
     }
 

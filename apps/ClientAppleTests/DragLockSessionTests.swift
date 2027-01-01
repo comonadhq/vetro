@@ -213,7 +213,7 @@ struct DragLockSessionTests {
 
     @Test("The phone gives a sign of life while a button is down, and none after it [control:held-button-ping]")
     func heldButtonSendsPings() async throws {
-        try await withLockedDrag { rig in
+        try await withLockedDrag(signInterval: .milliseconds(40)) { rig in
             try await waitForClientCondition(label: "the first sign of life") {
                 await rig.transport.pingCount >= 1
             }
@@ -229,7 +229,7 @@ struct DragLockSessionTests {
 
     @Test("A Mac that gives no answer ends the lock on the phone too [control:drag-lock-silent-mac]")
     func silentMacEndsTheLock() async throws {
-        try await withLockedDrag { rig in
+        try await withLockedDrag(signInterval: .milliseconds(20)) { rig in
             await rig.transport.stopAnsweringPings()
             await rig.store.productivity.deviceTouches.holdSign.task?.value
             #expect(rig.store.dragLock == .none)
@@ -292,12 +292,13 @@ struct DragLockSessionTests {
 
     func withLockedDrag(
         model: ScreenModel = .pointer,
+        signInterval: Duration = .milliseconds(100),
         prepare: @MainActor (WorkspaceStore) -> Void = { _ in },
         _ body: @MainActor (SpaceMouseButtonTests.Rig) async throws -> Void
     ) async throws {
         let rig = try await SpaceMouseButtonTests().makeRig()
         rig.store.applyScreenSetup(ScreenSetup(model: model, view: .split, isKeyboardShown: true))
-        rig.store.productivity.deviceTouches.holdSign.interval = .milliseconds(100)
+        rig.store.productivity.deviceTouches.holdSign.interval = signInterval
         prepare(rig.store)
         rig.store.lockItem()
         #expect(await buttons(rig) == [true])
