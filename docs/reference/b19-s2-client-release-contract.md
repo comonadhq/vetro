@@ -53,6 +53,7 @@ The plan in `docs/plans/vetro-v1/B19.md` records the decisions of this change.
 | CLIENT-PRIVACY-1 | `client-privacy-manifest` | `apps/ClientAppleTests/ClientReleaseComplianceTests.swift` | "PrivacyInfo.xcprivacy declares required-reason APIs and zero tracking" |
 | CLIENT-PRIVACY-1 | `client-release-archive` | `scripts/verify-client-release-archive.sh` | "VetroClient Release archive verified" |
 | CLIENT-NOTICES-1 | `client-third-party-notices` | `apps/ClientAppleTests/ClientReleaseComplianceTests.swift` | "Notices cover SwiftPM dependencies with zero self-build links" |
+| CLIENT-NOTICES-1 | `client-notice-audit` | `apps/ClientAppleTests/ClientReleaseComplianceTests.swift` | "The audit of the licenses finds each planted link" |
 | CLIENT-NOTICES-1 | `client-go-notices-coverage` | `Packages/VetroTailnet/go/capi/notices_test.go` | "TestThirdPartyNoticesCoverAllLinkedIOSGoModulesAndGoMod" |
 | CLIENT-NOTICES-1 | `client-release-archive` | `scripts/verify-client-release-archive.sh` | "VetroClient Release archive verified" |
 | CLIENT-ISOLATION-1 | `client-release-audit-isolation` | `scripts/verify-client-release-archive.sh` | "VetroClient Release archive verified" |
