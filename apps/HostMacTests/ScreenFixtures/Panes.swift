@@ -212,7 +212,7 @@ struct AgentHookSheetFixture: View {
 }
 
 enum AskSheetFixture: View {
-    case microphone, skippedApps, advanced(AskAdvancedSheet.Page)
+    case microphone, skippedApps, assistants(DesktopClient), advanced(AskAdvancedSheet.Page)
 
     var body: some View {
         let host = makeRemoteSetupHost(hostTailnet: nil)
@@ -222,6 +222,10 @@ enum AskSheetFixture: View {
             AskMicrophoneSheet(mac: host.withAsk(), options: options)
         case .skippedApps:
             AskSkippedAppsSheet(mac: host.withAsk(), options: options.skippingForScreens())
+        case let .assistants(client):
+            AskAssistantsSheet(
+                mac: host.withAsk(), setup: DesktopToolSetup(bundle: "/Applications/Vetro for Mac.app"), client: client
+            )
         case let .advanced(page):
             AskAdvancedSheet(mac: host.withAsk(), options: options, page: page)
         }

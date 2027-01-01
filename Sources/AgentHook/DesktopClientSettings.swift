@@ -1,15 +1,23 @@
 import Foundation
 
+public enum ShellWord {
+    public static func quoted(_ text: String) -> String {
+        "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+}
+
 public enum DesktopClient: String, CaseIterable, Codable, Sendable {
     case codex = "Codex"
+    case openCode = "OpenCode"
+    case claude = "Claude Code"
     case cursor = "Cursor"
     case code = "Visual Studio Code"
-    case claude = "Claude Code"
 
     init?(reportedName: String) {
         guard reportedName.utf8.count <= 64 else { return nil }
         switch reportedName.lowercased() {
         case "codex", "codex-mcp-client", "codex_cli_rs": self = .codex
+        case "opencode": self = .openCode
         case "cursor", "cursor-vscode": self = .cursor
         case "vscode", "visual studio code", "vs code": self = .code
         case "claude-code", "claude code": self = .claude
@@ -17,9 +25,33 @@ public enum DesktopClient: String, CaseIterable, Codable, Sendable {
         }
     }
 
-    public var location: String {
+    public struct Commands: Equatable, Sendable {
+        public let add: String
+        public let check: String
+        public let remove: String?
+    }
+
+    public func commands(helper: String) -> Commands? {
+        let server = "vetro -- \(ShellWord.quoted(helper)) --mcp"
+        return switch self {
+        case .codex:
+            Commands(add: "codex mcp add \(server)", check: "codex mcp list", remove: "codex mcp remove vetro")
+        case .openCode:
+            Commands(add: "opencode mcp add --global \(server)", check: "opencode mcp list", remove: nil)
+        case .claude:
+            Commands(
+                add: "claude mcp add --scope user \(server)",
+                check: "claude mcp list",
+                remove: "claude mcp remove --scope user vetro"
+            )
+        case .cursor, .code: nil
+        }
+    }
+
+    public var settingsFile: String? {
         switch self {
         case .codex: ".codex/config.toml"
+        case .openCode: nil
         case .cursor: ".cursor/mcp.json"
         case .code: "Library/Application Support/Code/User/mcp.json"
         case .claude: ".claude.json"
@@ -39,7 +71,8 @@ public enum DesktopClient: String, CaseIterable, Codable, Sendable {
     public func edit(data: Data?, helper: String) throws -> Edit {
         guard helper.hasPrefix("/"), helper.hasSuffix(AgentHookSettings.helperPath),
               helper.rangeOfCharacter(from: .controlCharacters) == nil,
-              !helper.contains("$" + "{"), (data?.count ?? 0) <= 4_194_304 else { throw Problem.unsupported }
+              !helper.contains("$" + "{"), (data?.count ?? 0) <= 4_194_304, settingsFile != nil
+        else { throw Problem.unsupported }
         if self == .codex { return try toml(data ?? Data(), helper: helper) }
         return try json(data ?? Data("{}\n".utf8), helper: helper)
     }

@@ -191,7 +191,7 @@ struct DesktopCommandBar: View {
             if mac.ask.services.link.connected {
                 Button { mac.ask.services.link.disconnect() } label: {
                     Image(systemName: "link.circle.fill").font(.title2).foregroundStyle(palette.textAction.color)
-                }.buttonStyle(.plain).help("Disconnect local tool").accessibilityLabel("Disconnect local tool")
+                }.buttonStyle(.plain).help("Disconnect assistant").accessibilityLabel("Disconnect assistant")
             }
             if mac.ask.isOn, mac.activeSessionID == nil { DesktopMicButton(mac: mac, desktop: desktop) }
             options
@@ -283,9 +283,9 @@ struct DesktopCommandBar: View {
     private var options: some View {
         Menu {
             if mac.ask.services.link.connected {
-                Button("Disconnect Local Tool") { mac.ask.services.link.disconnect() }
+                Button("Disconnect Assistant") { mac.ask.services.link.disconnect() }
             } else if canType, target != nil, !desktop.draft.isRecording {
-                Button("Connect Local Tool…") { connecting = true }
+                Button("Connect an Assistant…") { connecting = true }
             }
             if desktop.canShowPicture(on: mac) {
                 Button("Capture Window Preview for 10 Seconds") {

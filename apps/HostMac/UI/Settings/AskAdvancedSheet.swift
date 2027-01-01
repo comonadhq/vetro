@@ -5,7 +5,7 @@ private let palette = KitPalette.standard
 
 struct AskAdvancedSheet: View {
     enum Page: String, CaseIterable, Identifiable {
-        case understanding, voice, highlight, tools, skills, history
+        case understanding, voice, highlight, skills, history
 
         var id: Self { self }
 
@@ -14,7 +14,6 @@ struct AskAdvancedSheet: View {
             case .understanding: "Understanding"
             case .voice: "Voice"
             case .highlight: "Highlight"
-            case .tools: "Local Tools"
             case .skills: "Skills"
             case .history: "History"
             }
@@ -52,7 +51,6 @@ struct AskAdvancedPage: View {
         case .understanding: AskUnderstandingPage(mac: mac, options: options)
         case .voice: AskVoicePage(mac: mac, options: options)
         case .highlight: AskHighlightPage(options: options)
-        case .tools: AskToolsPage(mac: mac)
         case .skills: DesktopSkillRows(mac: mac, skills: mac.ask.services.skills)
         case .history: AskHistoryPage(activity: options.activity)
         }
@@ -243,25 +241,6 @@ private struct DesktopPointerSample: View {
             .padding(.top, 20)
             .frame(maxWidth: .infinity, minHeight: 88)
             .accessibilityLabel("Highlight preview")
-    }
-}
-
-struct AskToolsPage: View {
-    let mac: HostSessionController
-
-    private var link: DesktopLink { mac.ask.services.link }
-
-    var body: some View {
-        KitSectionHeader(title: "Local MCP Apps")
-        KitCard {
-            if let front = link.front {
-                KitRow(title: front.app.name, subtitle: link.accessSummary) {
-                    Button("Disconnect") { link.disconnect() }.buttonStyle(.kit())
-                }
-            }
-            DesktopClientView(link: link, setup: DesktopToolSetup(bundle: Bundle.main.bundlePath)).kitRowInset()
-        }
-        KitFooter(text: "Start a connection from the Ask bar. Each request needs your review.")
     }
 }
 

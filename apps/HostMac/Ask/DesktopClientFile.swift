@@ -5,8 +5,17 @@ import Foundation
 struct DesktopClientFile: Sendable {
     typealias Problem = DesktopClient.Problem
     let client: DesktopClient
+    let location: String
     let home: URL
     let helper: String
+
+    init?(client: DesktopClient, home: URL, helper: String) {
+        guard let location = client.settingsFile else { return nil }
+        self.client = client
+        self.location = location
+        self.home = home
+        self.helper = helper
+    }
 
     struct Plan: Sendable {
         fileprivate let source: DesktopClientFile
@@ -15,6 +24,7 @@ struct DesktopClientFile: Sendable {
         var adding: Bool { next.adding }
         var preview: String { next.preview }
         var client: DesktopClient { source.client }
+        var location: String { source.location }
 
         @concurrent
         func apply() async throws {
@@ -42,7 +52,7 @@ struct DesktopClientFile: Sendable {
         let inode: ino_t
     }
 
-    private var name: String { URL(filePath: client.location).lastPathComponent }
+    private var name: String { URL(filePath: location).lastPathComponent }
 
     @concurrent
     func preview() async throws -> Plan {
@@ -57,7 +67,7 @@ struct DesktopClientFile: Sendable {
         let flags = O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW
         var folder = open(home.path, flags)
         guard folder >= 0 else { throw Problem.unsupported }
-        for part in client.location.split(separator: "/").dropLast() {
+        for part in location.split(separator: "/").dropLast() {
             let component = String(part)
             var next = openat(folder, component, flags)
             if next < 0, errno == ENOENT {

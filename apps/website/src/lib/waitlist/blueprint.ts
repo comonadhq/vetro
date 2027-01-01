@@ -1,5 +1,6 @@
 import type { MacRelease } from "@/lib/mac-release";
 import { fact, releaseText, whileMacBeta, whilePhoneBeta } from "@/lib/release-copy";
+import { site } from "@/lib/site";
 import type {
   ClientDevice,
   MacHardware,
@@ -231,9 +232,15 @@ function buildSteps(choices: PlateChoices, release: MacRelease): readonly PlateS
           "In Vetro for Mac, open Settings → Approvals, click Set Up beside Commands of Claude Code, then Turn On. While your session is connected, review each Bash command and folder on your phone, scroll to the end, and approve it with Face ID or Touch ID. No answer in two minutes denies the command.",
       },
       {
-        title: "Turn on Mac voice (Vetro 1.0)",
+        title: "Turn on Ask Vetro and Mac voice (beta)",
         detail:
           `${releaseText(whileMacBeta("Turn on Find a Step on the Screen in Settings → Approvals", "Turn on Ask Vetro in Settings → Ask"), release)}, then open Ask Vetro on This Mac in the menu bar. Dictate locally with Apple Speech or optional Whisper Base (148 MB) and confirm each step with a click.`,
+      },
+      {
+        title: "Connect Codex or OpenCode (beta)",
+        detail:
+          "A coding assistant on your Mac can look at one app and propose a step, and you review each request. " +
+          `The commands and the version you need are in this guide: ${site.url}/guides/connect-codex-or-opencode`,
       },
     );
   } else if (choices.workflow === "care") {

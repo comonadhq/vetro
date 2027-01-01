@@ -3,9 +3,10 @@ import Foundation
 import Testing
 
 struct DesktopClientSettingsTests {
+    private static let clients = DesktopClient.allCases.filter { $0.settingsFile != nil }
     let helper = "/Applications/Owner’s \"Test\" Vetro.app" + AgentHookSettings.helperPath
 
-    @Test("New user configurations only add the local stdio helper", arguments: DesktopClient.allCases)
+    @Test("New user configurations only add the local stdio helper", arguments: clients)
     func create(client: DesktopClient) throws {
         let plan = try client.edit(data: nil, helper: helper)
         #expect(plan.adding)
@@ -30,7 +31,7 @@ struct DesktopClientSettingsTests {
 
     @Test("Adding and removing the helper preserves every byte of unrelated client entries")
     func roundTrip() throws {
-        for client in DesktopClient.allCases {
+        for client in Self.clients {
             let key = client == .code ? "servers" : "mcpServers"
             let sample = client == .codex
                 ? "model = 'existing'\n# Leave this alone\n[mcp_servers.docs]\ncommand = 'check'\n"

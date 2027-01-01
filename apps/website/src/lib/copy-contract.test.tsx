@@ -19,6 +19,7 @@ import { HomeSections } from "@/components/home/home-sections";
 import { Specs } from "@/components/home/specs";
 import { RichText } from "@/components/rich-text";
 import { SiteFooter } from "@/components/site-footer";
+import { nextNotes } from "@/lib/changelog";
 import { plans } from "@/lib/features";
 import { faqAnswerText, faqs } from "@/lib/faq";
 import { guideScreenPath, guideScreens } from "@/lib/guide-screens";
@@ -53,6 +54,8 @@ import { support } from "@/lib/support";
 import { lockScreenRule } from "@/lib/technical-copy";
 import { dmgUrl, releasePageUrl, site } from "@/lib/site";
 import { publicRelease } from "@/lib/test-release";
+import { buildPlate } from "@/lib/waitlist/blueprint";
+import { defaultPlateChoices, workflowFocusOptions } from "@/lib/waitlist/schema";
 import sitemap from "@/app/sitemap";
 
 import nextConfig from "../../next.config";
@@ -288,7 +291,10 @@ test("the texts about the Mac app change with its release, and the phone app kee
     assert.match(after, words);
     assert.doesNotMatch(before, words);
   }
-  assert.doesNotMatch(after, /Start Hosting|macOS 26|\bbeta\b/i);
+  assert.doesNotMatch(after, /Start Hosting|macOS 26|public beta/i);
+  for (const sentence of after.split(/[<>\n]|(?<=[.!?])\s+/).filter((part) => /\bbeta\b/i.test(part))) {
+    assert.match(sentence, /\bAsk\b|^Voice on your Mac · Beta$|^Connect Codex or OpenCode \(beta\)$/, sentence);
+  }
   const phone = /iOS: "(\d+)\.0"/.exec(readFileSync("../../project.yml", "utf8"))?.[1];
   assert.equal(String(site.minimumIOS), phone);
   for (const text of [before, after]) {
@@ -353,6 +359,42 @@ test("a guide finishes the sign-in on the phone, and names the page on the Mac o
     assert.match(text, /tap Connect This iPhone and finish the sign-in on the iPhone with the same account\./);
     assert.match(text, /If Vetro asks you to click Open Sign-In Page on the Mac, finish it there instead\./);
   }
+});
+
+test("each place that presents Ask says that it is in beta, before and after 1.0 [control:site-ask-beta]", () => {
+  for (const shown of [macBeta, macFinal]) {
+    const home = visibleText(renderToStaticMarkup(<HomeSections release={shown} />));
+    assert.match(home, /Voice on your Mac · Beta/);
+    assert.match(home, /Ask Vetro is in beta\. It can choose the wrong control, so look at each step before you approve it\./);
+    assert.match(home, /Exact-name Ask · Beta/);
+    assert.match(home, /Ask Vetro and Mac voice \(beta\)/);
+  }
+  const voice = nextNotes.groups.find(({ title }) => title === "Voice and approvals");
+  assert.ok(voice?.items.some((item) => /^Ask Vetro is in beta\./.test(item)));
+});
+
+test("the guide for a coding assistant gives both exact commands and says beta [control:site-assistant-guide]", () => {
+  const slug = "connect-codex-or-opencode";
+  const helper = '"/Applications/Vetro for Mac.app/Contents/Helpers/VetroAsk" --mcp';
+  for (const shown of [macBeta, macFinal]) {
+    const page = visibleText(guideMarkup(slug, shown));
+    for (const copy of [page, llmsFullTxt(shown)]) {
+      assert.ok(copy.includes(`codex mcp add vetro -- ${helper}`));
+      assert.ok(copy.includes(`opencode mcp add --global vetro -- ${helper}`));
+    }
+    assert.match(page, /Ask Vetro is in beta\./);
+    assert.match(page, /newer than 1\.0\.0-rc\.15/);
+    assert.match(page, /Approval of commands on your phone is a different function, and it works with Claude Code only\./);
+  }
+  const guide = guideBySlug(slug);
+  assert.ok(guide);
+  assert.equal(guidePublished(guide), "2027-01-01");
+  const address = `${site.url}/guides/${slug}`;
+  assert.ok(sitemap().some(({ url }) => url === address));
+  const linked = workflowFocusOptions.filter((workflow) =>
+    buildPlate({ ...defaultPlateChoices, workflow }, release).steps.some(({ detail }) => detail.includes(address)),
+  );
+  assert.deepEqual(linked, ["agents"]);
 });
 
 test("a guide shows a picture only when the offered app has that page [control:site-guide-pictures]", () => {

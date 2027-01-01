@@ -17,7 +17,7 @@ export const guideTopics = [
     title: "Controls and displays",
     featured: "use-iphone-as-mac-trackpad-and-keyboard",
     screen: guideScreens.trackpad,
-    slugs: ["vetro-display-and-windows", "control-mac-mini-without-a-monitor", "mac-audio-files-and-dictation"],
+    slugs: ["vetro-display-and-windows", "control-mac-mini-without-a-monitor", "mac-audio-files-and-dictation", "connect-codex-or-opencode"],
   },
   {
     title: "Mac power and care",

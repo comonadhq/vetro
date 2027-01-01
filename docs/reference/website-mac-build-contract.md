@@ -32,6 +32,8 @@ It maps the criteria of that change to automated controls.
 - The section of the next version has the download button only when the site offers one of its builds.
 - After a stable release, move its text from `nextNotes` to `releaseNotes` under its version. Give each candidate of that version its own short text too. Then start the next text.
 - The text of 1.0 starts with the advice to update both apps together for a tunnel. No text promises a function that is off or waits for a permission [criterion:SITE-CHANGELOG-1].
+- The website calls Ask a beta wherever it offers it. No other function of 1.0 has this word [criterion:SITE-ASK-1].
+- The guide for Codex and OpenCode has the exact commands of the app. It says what a connection needs and when it ends [criterion:SITE-ASK-2].
 
 ## First page and the self-build guide
 
@@ -108,6 +110,8 @@ It maps the criteria of that change to automated controls.
 | SITE-RELEASE-5 | `site-guide-pictures` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-SUPPORT-2 | `site-support-tracking` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-SUPPORT-3 | `site-support-restore` | `apps/website/src/lib/copy-contract.test.tsx` |
+| SITE-ASK-1 | `site-ask-beta` | `apps/website/src/lib/copy-contract.test.tsx` |
+| SITE-ASK-2 | `site-assistant-guide` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-CHANGELOG-1 | `site-changelog-complete`, `site-changelog-next`, `site-changelog-truth`, `site-changelog-links` | `apps/website/src/lib/changelog.test.tsx` |
 | SITE-HOME-1 | `site-home-no-self-build` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-CLIP-1 | `site-clip-still-first`, `site-clip-motion`, `site-clip-failure` | `apps/website/src/lib/hero-clip.test.tsx` |

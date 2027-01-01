@@ -151,10 +151,11 @@ The references are input only. This document uses a neutral key for each referen
 | Host | `sign-in-approval` | M1 | The sign-in approval panel with a header glyph, a title, one line and 2 buttons. |
 | Host | `general` | M3 | The General pane with the update card, the channel picker and Start With the Mac. |
 | Host | `devices` | P2, M2 | The Devices pane. Each paired device has one plain state line and Remove. |
-| Host | `ask`, `ask-off` | `UT-5` | The Ask pane with its five rows and Advanced, with Ask on and off. |
+| Host | `ask`, `ask-off` | `UT-5` | The Ask pane with the mark Beta, its five rows, Connect an Assistant and Advanced, with Ask on and off. |
+| Host | `ask-assistants`, `ask-assistants-file` | none | The steps to connect an assistant with a command, and one that needs an entry in its settings file. |
 | Host | `ask-sheet` | `UT-4` | The page with the nine facts before Turn On. |
 | Host | `ask-microphone`, `ask-skipped-apps` | `UT-5` | The two small pages of the Ask pane, which the Ask bar also opens. |
-| Host | `ask-advanced`, `ask-advanced-voice`, `ask-advanced-highlight`, `ask-advanced-tools`, `ask-advanced-skills`, `ask-advanced-history` | `UT-5`, `VI-14` | The six pages of Advanced, with the cards of the other panes. |
+| Host | `ask-advanced`, `ask-advanced-voice`, `ask-advanced-highlight`, `ask-advanced-skills`, `ask-advanced-history` | `UT-5`, `VI-14` | The five pages of Advanced, with the cards of the other panes. |
 | Host | `approvals-alerts-on` | `UT-1` | The Approvals pane with alerts on, which names the switch on the phone. |
 | Host | `biometric-reconfirm` | `TR-10` | The window that asks the owner to trust the Face ID or Touch ID of a phone. |
 | Host | `approvals` | `UT-12` | The Approvals pane with Unlock and Passwords as its second card. |

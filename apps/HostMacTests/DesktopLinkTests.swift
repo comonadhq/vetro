@@ -310,19 +310,6 @@ extension DesktopAskTests {
 }
 
 extension DesktopAskTests {
-    @Test("A local client can copy a path with spaces and quotes as JSON or one shell command")
-    func toolSetup() throws {
-        let setup = DesktopToolSetup(bundle: "/Applications/Owner's Vetro.app")
-        let data = try #require(setup.configuration?.data(using: .utf8))
-        let root = try #require(JSONSerialization.jsonObject(with: data) as? [String: [String: [String: Any]]])
-        let entry = try #require(root["mcpServers"]?["vetro"])
-        #expect(entry["command"] as? String == setup.path)
-        #expect(entry["args"] as? [String] == ["--mcp"])
-        #expect(setup.command == "'/Applications/Owner'\\''s Vetro.app" + AgentHookSettings.helperPath + "' --mcp")
-    }
-}
-
-extension DesktopAskTests {
     @Test("A reviewed window combines text with references and targets only the containing scroll area")
     func scrollArea() async throws {
         let mac = try makeMac()

@@ -247,6 +247,20 @@ The report checks the first choice of control. A correct result includes a refus
 - Rows of a list, text in a document and items of an open menu are not targets.
 - Some apps expose page controls only on request. In the Mac development build, **Find Page Controls** offers a separate lookup after a miss. It checks the same window and title and searches only the page. Vetro tries to restore any setting it changed, even on cancellation. A failure to restore it stops the request. Page buttons still need a manual click. The phone and local tools cannot start this lookup.
 
+## Beta
+
+Ask is a beta function. It stays off until a person turns it on. The mark Beta stands beside its name in the settings, in the menu bar and on both start pages of the Mac. On the phone, it is in Commands. One line says what it means: Ask can choose the wrong control, so a person looks at each step. The texts for the App Store do not use the word, because rule 2.2 of App Review sends a beta app to TestFlight.
+
+## Assistants on the Mac
+
+An assistant on the same Mac, such as Codex or OpenCode, can use Ask through the helper `VetroAsk --mcp`.
+
+- **Settings** → **Ask** → **Connect an Assistant** has the steps. Codex, OpenCode and Claude Code have a command that adds Vetro. Vetro can also edit the settings file of Codex, Claude Code, Cursor and Visual Studio Code after a preview. It never edits the file of OpenCode, because that file can have comments.
+- A connection is for one app. It ends when another app comes to the front, and terminals are never a target. So a person asks in the terminal first, clicks the app and then clicks Connect.
+- For this, the first request waits 2 minutes at most for that click. Only `look`, `screenshot` and `open` can start a connection, and only they wait. Codex gives a tool 5 minutes, and OpenCode gives it 12 hours.
+- The wait gives the assistant no access. The person still chooses the app, clicks Connect and reviews each request.
+- The phone approval of commands is a different function, and it knows only Claude Code (`agent-permission-contract.md`).
+
 ## Acceptance criteria
 
 - Given a request from a phone, then the Mac reads nothing before a match of this visit with the biometrics of the Pairing [criterion:ASK-1].
@@ -262,6 +276,9 @@ The report checks the first choice of control. A correct result includes a refus
 - Given a Mac with no Session, then only a local approval can act on the selected control. A stop or a new Session cancels the request [criterion:ASK-11].
 - Given a request in the one field, then its words choose a step, a list, a reading or the menus. No word of a list, a reading or the menus gives a press [criterion:ASK-13].
 - Given a miss, then the card offers the other ways as verbs. Each reading asks for consent again [criterion:ASK-14].
+- Given each place where a person starts Ask, then it shows the mark Beta and says what it means [criterion:ASK-15].
+- Given an assistant on the Mac, then Vetro gives its exact command and the steps to connect it to one app [criterion:ASK-16].
+- Given a first request of an assistant with no connection, then it waits 2 minutes at most for the click on Connect. Each other request ends at once [criterion:ASK-17].
 - Given a paired phone and bit 39, then the phone can open the signed app and type a line in the selected field. A block or a different field stops the action. The shortcut of the app has the same sign on each layout of the Mac [criterion:ASK-12].
 
 ## Controls
@@ -312,6 +329,11 @@ The report checks the first choice of control. A correct result includes a refus
 | ASK-12 | `host-companion-install`, `host-companion` | `apps/HostMacTests/CompanionTests.swift` |
 | ASK-13 | `ask-words-choose`, `ask-words-never-press`, `ask-examples` | `apps/HostMacTests/DesktopOneFieldTests.swift` |
 | ASK-14 | `ask-verbs`, `ask-verbs-guard`, `ask-verbs-plan`, `ask-verbs-menu`, `ask-read-each-time` | `apps/HostMacTests/DesktopOneFieldTests.swift` |
+| ASK-15 | `ask-beta-mark` | `apps/HostMacTests/AskAssistantsTests.swift` |
+| ASK-15 | `client-ask-beta` | `apps/ClientAppleTests/AskBetaTests.swift` |
+| ASK-16 | `assistant-commands`, `assistant-command-quotes`, `assistant-open-code` | `Tests/AgentHookTests/DesktopConnectionTests.swift` |
+| ASK-16 | `ask-assistant-steps` | `apps/HostMacTests/AskAssistantsTests.swift` |
+| ASK-17 | `assistant-waits-for-connect`, `assistant-wait-ends`, `assistant-wait-first`, `assistant-instructions` | `Tests/AgentHookTests/DesktopConnectionTests.swift` |
 
 ## Formal model
 

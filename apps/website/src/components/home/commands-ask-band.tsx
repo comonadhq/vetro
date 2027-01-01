@@ -156,7 +156,7 @@ export function CommandsAskBand() {
             <article className="flex h-full flex-col justify-between overflow-hidden rounded-[20px] border border-border bg-background p-6 sm:p-7">
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-mono text-xs font-medium text-action">Exact-name Ask</p>
+                  <p className="font-mono text-xs font-medium text-action">Exact-name Ask · Beta</p>
                   <span className="rounded-md bg-badge px-2 py-0.5 font-mono text-[11px] text-badge-foreground">
                     Off by default · Face ID
                   </span>

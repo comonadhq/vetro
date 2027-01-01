@@ -1,6 +1,6 @@
 {
   "1.0.0": [
-    "Choose Ask Vetro on This Mac from the menu bar to talk to your Mac without a phone. Say “Open Notes and put it on the left”, then “no, the right side”. You approve each step. In Settings, Ask, you can choose to be asked only before destructive steps.",
+    "Choose Ask Vetro on This Mac from the menu bar to talk to your Mac without a phone. Say “Open Notes and put it on the left”, then “no, the right side”. You approve each step. In Settings, Ask, you can choose to be asked only before destructive steps. Ask is in beta. The same page has the steps to connect Codex, OpenCode and other assistants.",
     "Switch displays from the Vetro button on iPhone or iPad. For alerts outside a session, use the same Apple Account and turn on alerts in Approvals on the Mac and Security on your mobile device. Open Vetro to review and answer.",
     "This update needs Apple silicon and macOS 27 or later. Installation restarts Vetro and ends the session. If you use Cloudflare Tunnel, update both apps to 1.0 together and keep another way to reach your Mac. Confirm setup on the Mac if prompted."
   ],

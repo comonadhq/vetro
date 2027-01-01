@@ -2,7 +2,7 @@ import SwiftUI
 
 struct AskPane: View {
     enum Page: Identifiable {
-        case setup, microphone, skippedApps, advanced
+        case setup, microphone, skippedApps, assistants, advanced
 
         var id: Self { self }
     }
@@ -24,12 +24,13 @@ struct AskPane: View {
                 AskShortcutRow(controller: controller).disabled(!isOn).home(.askShortcut)
                 skippedAppsRow.disabled(!isOn).home(.askSkippedApps)
             }
-            KitFooter(text: "Ask looks for exact names first. This works offline and needs no model.")
+            KitFooter(text: "\(AskBeta.line) It looks for exact names first, which works offline and needs no model.")
             KitCard {
+                assistantsRow.home(.askAssistants)
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "slider.horizontal.3", tint: .gray),
                     title: HostFunction.askAdvanced.title,
-                    subtitle: "Models, listening, replies, the highlight, local tools, skills and history."
+                    subtitle: "Models, listening, replies, the highlight, skills and history."
                 ) {
                     Button("Open…") { page = .advanced }.buttonStyle(.kit()).accessibilityLabel("Open Advanced")
                 }
@@ -46,6 +47,7 @@ struct AskPane: View {
         case .setup: AskConsentSheet(controller: controller)
         case .microphone: AskMicrophoneSheet(mac: controller, options: options)
         case .skippedApps: AskSkippedAppsSheet(mac: controller, options: options)
+        case .assistants: AskAssistantsSheet(mac: controller)
         case .advanced: AskAdvancedSheet(mac: controller, options: options)
         }
     }
@@ -55,6 +57,7 @@ struct AskPane: View {
         return KitRow(
             glyph: KitRowGlyph(systemImage: "sparkle.magnifyingglass", tint: .purple),
             title: HostFunction.screenSteps.title,
+            isBeta: true,
             subtitle: next.line
         ) {
             switch next {
@@ -74,6 +77,19 @@ struct AskPane: View {
             ))
             .labelsHidden().toggleStyle(.switch)
             .accessibilityIdentifier("ask.switch")
+        }
+    }
+
+    private var assistantsRow: some View {
+        KitRow(
+            glyph: KitRowGlyph(systemImage: "terminal.fill", tint: .gray),
+            title: HostFunction.askAssistants.title,
+            subtitle: services.link.connected
+                ? services.link.accessSummary : "Steps for Codex, OpenCode, Claude Code, Cursor and Visual Studio Code."
+        ) {
+            Button("Set Up…") { page = .assistants }
+                .buttonStyle(.kit()).accessibilityLabel("Set Up an Assistant")
+                .accessibilityIdentifier("ask.assistants")
         }
     }
 

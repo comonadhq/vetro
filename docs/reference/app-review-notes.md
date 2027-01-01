@@ -44,7 +44,7 @@ TAILSCALE AND CLOUDFLARE (optional, for use away from home)
 Vetro is not a VPN (5.4). It adds no VPN profile and no Network Extension. It carries only its own connection to the user's Mac, and no traffic of other apps. The user first signs in to their own Tailscale account. The connection runs while Vetro is open. It also runs for a few seconds when the user locks a Mac, puts it to sleep or refreshes its status from Siri, Shortcuts or a widget.
 
 ASK AND APPROVALS
-The user says or types a request. The Mac looks for the control on its own screen, and the user approves the step. Ask runs on the Mac. Vetro sends nothing to an AI service.
+The user says or types a request. The Mac looks for the control on its own screen, and the user approves the step. Ask runs on the Mac. Vetro sends nothing to an AI service. In the app, Ask has the mark Beta. The function is complete, and the mark tells the user that it can choose the wrong control. In Vetro for Mac, a user can also connect an assistant such as Codex, which gets only what the user shares.
 Commands > Dictate to a Mac App types the user's words into the ChatGPT app on their Mac. The user sends them there. Vetro is not made by OpenAI.
 
 ALSO

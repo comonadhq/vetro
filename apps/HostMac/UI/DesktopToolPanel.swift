@@ -86,7 +86,7 @@ struct DesktopToolReview: View {
     }
 
     private var warning: some View {
-        Label("The connected tool can send this information to another service.", systemImage: "hand.raised")
+        Label("The assistant can send this information to another service.", systemImage: "hand.raised")
             .font(.callout.weight(.medium))
     }
 

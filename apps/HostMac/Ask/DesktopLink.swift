@@ -36,15 +36,16 @@ final class DesktopLink {
     var accessSummary: String {
         let scope = readOnly ? "Read only" : "Review each step"
         if let reportedClient { return "Reports \(reportedClient.rawValue) · \(scope)" }
-        if peer != nil { return "Unknown app · \(scope)" }
+        if peer != nil { return "Unknown assistant · \(scope)" }
         if let client = options.client { return "Waiting for \(client.rawValue) · \(scope)" }
-        return "Waiting for an app · \(scope)"
+        return "Waiting for an assistant · \(scope)"
     }
 
     var reviewNotice: String {
-        if let reportedClient { return "Tool reports \(reportedClient.rawValue). Check what it will receive or change."
+        if let reportedClient { return "An assistant says that it is \(reportedClient.rawValue). "
+            + "Check what it will receive or change."
         }
-        return "Connected tool request · Check what the tool will receive or change."
+        return "Request of an assistant · Check what it will receive or change."
     }
 
     var failed = false
@@ -150,12 +151,9 @@ final class DesktopLink {
         guard pending == nil, desktop.phase == .idle, desktop.words.isEmpty, !desktop.draft.isRecording,
               desktop.remaining.isEmpty else { return "Stopped. Ask Vetro is busy." }
         if peer == nil {
-            switch call {
-            case .look, .inspect, .screenshot, .open:
-                peer = identity
-                reportedClient = client
-            default: return Self.stopped
-            }
+            guard call.startsConnection else { return Self.stopped }
+            peer = identity
+            reportedClient = client
         }
         guard peer == identity, let text = description(of: call) else { return Self.stopped }
         let current = DesktopAsk.Request(front, words: text)
@@ -207,7 +205,7 @@ final class DesktopLink {
         case .screenshot: text = "Review a window image"
         case .drag: text = "Review a drawing"
         case let .open(name): text = "Open " + name
-        case .click, .type: text = "Review a connected tool’s step"
+        case .click, .type: text = "Review a step of the assistant"
         case let .scroll(down, _): text = down ? "Scroll down" : "Scroll up"
         case let .press(command): text = "Menu " + command
         case .stop: return nil

@@ -110,7 +110,7 @@ export function MacVoiceBand({ release }: { readonly release: MacRelease }) {
         <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
           <Reveal>
             <div>
-              <p className="font-mono text-xs font-medium text-action">Voice on your Mac · Vetro 1.0</p>
+              <p className="font-mono text-xs font-medium text-action">Voice on your Mac · Beta</p>
               <h2 className="mt-2.5 font-display text-[clamp(2.2rem,4.75vw,4rem)] leading-[0.96] font-semibold tracking-[-0.04em] text-balance">
                 Say the step. Approve it with a click.
               </h2>
@@ -255,15 +255,9 @@ export function MacVoiceBand({ release }: { readonly release: MacRelease }) {
                   </MacWindowFrame>
                 </div>
 
-                <p className="mt-4 text-center text-xs leading-5 text-muted-foreground">
-                  {releaseText(
-                    whileMacBeta(
-                      "In Settings → Approvals, turn on Find a Step on the Screen.",
-                      "In Settings → Ask, turn on Ask Vetro.",
-                    ),
-                    release,
-                  )}{" "}
-                  End any remote session before you start.
+                <p className="mt-4 max-w-[60ch] text-center text-xs leading-5 text-balance text-muted-foreground">
+                  <strong className="font-semibold text-foreground">Ask Vetro is in beta.</strong> It can choose the
+                  wrong control, so look at each step before you approve it. End any remote session before you start.
                 </p>
               </div>
             </div>

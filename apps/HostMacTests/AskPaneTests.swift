@@ -37,7 +37,8 @@ struct AskPaneTests {
         for (name, function) in [
             ("Find a Step on the Screen", "screenSteps"), ("Every step", "askApproval"),
             ("Voice, Pointer & Privacy", "askMicrophone"), ("Pause and Type", "askShortcut"),
-            ("App Access", "askSkippedApps"), ("Command Model", "askAdvanced")
+            ("App Access", "askSkippedApps"), ("Command Model", "askAdvanced"),
+            ("Manage MCP Apps", "askAssistants"), ("Local Tools", "askAssistants"), ("OpenCode", "askAssistants")
         ] {
             let found = HostFunction.matching(name).first
             #expect(found?.id == function && found?.pane == .ask, "\(name)")

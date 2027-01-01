@@ -1,7 +1,10 @@
+import { lastVersionWithoutAssistants } from "@/lib/changelog";
 import { guideScreens as screens } from "@/lib/guide-screens";
 import { illustratedStep as show, type Guide } from "@/lib/guide-types";
 import { whileMacBeta, whilePhoneBeta } from "@/lib/release-copy";
-import { text } from "@/lib/rich-text";
+import { code, text } from "@/lib/rich-text";
+
+const assistantHelper = '"/Applications/Vetro for Mac.app/Contents/Helpers/VetroAsk" --mcp';
 
 export const workspaceGuides: readonly Guide[] = [
   {
@@ -157,6 +160,60 @@ export const workspaceGuides: readonly Guide[] = [
         links: [
           { href: "/guides/how-vetro-encryption-works", label: "Read how Vetro encrypts a session" },
           { href: "/guides/mac-power-and-resources", label: "Lock your Mac remotely" },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "connect-codex-or-opencode",
+    title: "Connect Codex or OpenCode to your Mac with Vetro",
+    documentTitle: "Connect Codex or OpenCode to your Mac | Vetro",
+    description: "Ask Vetro, now in beta, lets a coding assistant on your Mac look at one app and propose a step. You review each request.",
+    published: "2027-01-01",
+    updated: "2027-01-01",
+    blocks: [
+      {
+        kind: "answer",
+        runs: [text(`Ask Vetro lets a coding assistant on the same Mac look at one app and propose a step. You review each request on the Mac, and nothing goes to the assistant before you share it. What you share can go to the AI service behind the assistant. Ask Vetro is in beta. You need a version of Vetro for Mac that is newer than ${lastVersionWithoutAssistants}.`)],
+      },
+      {
+        kind: "steps",
+        heading: "Set up Codex",
+        items: [
+          [text("In Vetro for Mac, open Settings → Ask and turn on Ask Vetro. It's off until you do this.")],
+          [text("On the same page, find Connect an Assistant. It has the exact command for this Mac, with a Copy button. This is the best way, because the path of the app can differ. Claude Code, Cursor and Visual Studio Code also work, and the same page sets them up.")],
+          [text("Run the command for Codex in Terminal. With Vetro for Mac in the Applications folder, it is "), code(`codex mcp add vetro -- ${assistantHelper}`)],
+          [text("To check it, run "), code("codex mcp list"), text(". To remove Vetro from Codex later, run "), code("codex mcp remove vetro"), text(".")],
+        ],
+      },
+      {
+        kind: "steps",
+        heading: "Set up OpenCode",
+        items: [
+          [text("With Ask Vetro on, copy the command for OpenCode from Connect an Assistant, and run it in Terminal. With Vetro for Mac in the Applications folder, it is "), code(`opencode mcp add --global vetro -- ${assistantHelper}`)],
+          [text("To check it, run "), code("opencode mcp list"), text(". It says “vetro connected”. The first call after the start can say that there are no servers. Then run it again.")],
+          [text("OpenCode has no command to remove a server. To remove Vetro later, open "), code("~/.config/opencode/opencode.json"), text(" or "), code("opencode.jsonc"), text(" in the same folder, and delete "), code("vetro"), text(" below "), code("mcp"), text(", "), code("servers"), text(".")],
+        ],
+      },
+      {
+        kind: "steps",
+        heading: "Connect the assistant to one app",
+        items: [
+          [text("Start a new session of the assistant and ask for something in one app. For example: “Use Vetro to look at the Preview window and go to the next page.”")],
+          [text("Click a window of that app, in this example Preview. Open Ask Vetro from the menu bar. Click the button with three dots, then Connect an Assistant… in the menu.")],
+          [text("If the assistant must do more than look, allow proposals for actions. Then click Connect to Preview. The request waits up to 2 minutes for this click.")],
+          [text("Review each request on the Mac. Stay in the app while the assistant works, because the connection ends when you go to another app.")],
+        ],
+      },
+      {
+        kind: "limits",
+        runs: [text("The connection is for one app. It ends after 1, 5 or 10 minutes, as you choose. It also ends when you go to another app, when the Mac locks, or when you click Disconnect Assistant. It never works in System Settings, or in the terminals and password apps that Vetro knows. Approval of commands on your phone is a different function, and it works with Claude Code only.")],
+      },
+      {
+        kind: "next",
+        links: [
+          { href: "/guides/install-vetro-on-mac", label: "Install Vetro on a Mac" },
+          { href: "/guides/how-vetro-encryption-works", label: "How Vetro keeps a session private" },
         ],
       },
     ],

@@ -28,7 +28,10 @@ struct HostMenuBarView: View {
                 Button {
                     controller.ask.services.panel.show(controller)
                 } label: {
-                    Label("Ask Vetro on This Mac", systemImage: "sparkle.magnifyingglass")
+                    HStack(spacing: 6) {
+                        Label("Ask Vetro on This Mac", systemImage: "sparkle.magnifyingglass")
+                        KitBetaMark()
+                    }
                 }
                 .buttonStyle(.kit())
                 .accessibilityIdentifier("host.desktopAsk")
@@ -136,7 +139,7 @@ struct HostMenuBarView: View {
                 KitValueRow(title: "Connection", value: routeName)
             }
             if let app = controller.ask.services.link.front {
-                KitRow(title: "Local Tool · \(app.app.name)", subtitle: controller.ask.services.link.accessSummary) {
+                KitRow(title: "Assistant · \(app.app.name)", subtitle: controller.ask.services.link.accessSummary) {
                     Button("Disconnect") { controller.ask.services.link.disconnect() }
                         .buttonStyle(.kit())
                         .accessibilityIdentifier("desktopAsk.disconnect")
