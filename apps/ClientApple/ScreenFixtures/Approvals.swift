@@ -74,6 +74,11 @@
             pairedMac: PairedHostRecord? = nil
         ) -> WorkspaceStore {
             let backend = InMemoryClientKeychainBackend()
+            let takesAnswers = ProcessInfo.processInfo.arguments.contains("--vetro-ui-test-approves")
+            let pairedMac = pairedMac ?? (takesAnswers ? Self.pairedMac : nil)
+            if takesAnswers {
+                save(pairedMac, in: backend)
+            }
             let state = pairedMac?.biometricBinding.legacyStateHashData
             let store = WorkspaceStore(
                 hostStore: PairedHostStore(backend: backend),
@@ -86,7 +91,7 @@
                 ),
                 macUnlockAuthenticator: state.map { state in
                     MacUnlockBiometricAuthenticator(
-                        evaluateBiometrics: { _ in .cancelled },
+                        evaluateBiometrics: { _ in takesAnswers ? .authenticated : .cancelled },
                         readBiometricState: { state }
                     )
                 } ?? MacUnlockBiometricAuthenticator(),
@@ -99,6 +104,9 @@
             let display = DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2)
             store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: true)
             store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
+            if takesAnswers {
+                store.activeTransport = QuietTransport()
+            }
             store.applyScreenSetup(ScreenSetup(
                 model: .pointer,
                 view: showsPictureOnly ? .full : .split,
@@ -110,6 +118,17 @@
                 desktop: desktop
             )
             return store
+        }
+
+        private static func save(_ mac: PairedHostRecord?, in backend: InMemoryClientKeychainBackend) {
+            guard let mac, let saved = try? JSONEncoder().encode([mac]) else {
+                return
+            }
+            try? backend.writeData(
+                saved,
+                service: PairedHostStore.defaultService,
+                account: PairedHostStore.defaultAccount
+            )
         }
     }
 

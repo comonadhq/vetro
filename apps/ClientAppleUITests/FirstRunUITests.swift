@@ -3,68 +3,88 @@ import XCTest
 @MainActor
 final class FirstRunUITests: XCTestCase {
     private static let screens = [
-        "lobby-empty", "lobby-sent", "lobby-found", "lobby-network-off", "pair-mac-camera-off", "pair-mac-no-camera",
-        "pair-mac-digits", "pair-mac-manual", "upgrade-after-pairing", "workspace-connecting-slow",
-        "lobby-same-wifi", "lobby-away", "lobby-back", "away-access", "away-access-here", "tailnet-sign-in",
-        "tailnet-signed-in", "lobby-asleep-no-wake", "lobby-trying", "lobby-pair-again", "lobby-tailscale-off"
+        "lobby-empty": "lobby.scanButton", "lobby-sent": "lobby.scanButton", "lobby-found": "lobby.foundMac",
+        "lobby-network-off": "settings.open", "lobby-away": "lobby.mac", "lobby-asleep-no-wake": "lobby.mac",
+        "lobby-pair-again": "lobby.mac", "lobby-tailscale-off": "lobby.mac", "away-access": "Close",
+        "tailnet-sign-in": "Close", "pair-mac-camera-off": "Enter Details Instead", "pair-mac-digits": "Close",
+        "pair-mac-manual": "pairing.values", "upgrade-after-pairing": "upgrade.buy",
+        "workspace-connecting-slow": "connecting.stop", "sample-mac": "workspace.mode.sample",
+        "sample-notice": "Dismiss", "lobby-after-sample": "lobby.trySampleMac"
     ]
 
     override func setUp() async throws {
-        continueAfterFailure = true
-    }
-
-    // [control:first-run-voiceover]
-    func testFirstRunPagesVoiceOverAudit() throws {
-        for screen in Self.screens {
-            try performStrictAudit(on: launch(screen), screen: screen)
-        }
-    }
-
-    // [control:first-run-large-text]
-    func testTheOneButtonStaysInReachAtTheLargestTextSize() {
-        for (screen, button) in [
-            ("lobby-empty", "lobby.scanButton"), ("lobby-network-off", "settings.open"),
-            ("upgrade-after-pairing", "upgrade.buy")
-        ] {
-            let app = launch(screen, textSize: "UICTContentSizeCategoryAccessibilityXXXL")
-            let target = app.buttons[button]
-            XCTAssertTrue(target.waitForExistence(timeout: 10), screen)
-            for _ in 0 ..< 8 where !target.isHittable {
-                app.swipeUp()
-            }
-            XCTAssertTrue(target.isHittable, "\(button) on \(screen)")
-        }
+        continueAfterFailure = false
     }
 
     // [control:first-run-network-after-tap]
-    func testTheLocalNetworkQuestionWaitsForTheFirstTap() {
-        let app = launch("lobby-empty")
+    func testTheFirstTapOpensTheCodePage() throws {
+        try requirePhone()
+        let app = XCUIApplication.showing("lobby-empty")
         let question = app.staticTexts["localNetwork.question"]
-        XCTAssertFalse(question.waitForExistence(timeout: 2))
-        app.buttons["lobby.scanButton"].tap()
-        XCTAssertTrue(question.waitForExistence(timeout: 10))
+        XCTAssertFalse(question.exists, "iOS asked before the first tap")
+        app.tap("lobby.scanButton")
+        XCTAssertTrue(app.staticTexts["Pair Mac"].appears())
+        XCTAssertTrue(question.appears())
+        app.tap("Enter Details Instead")
+        XCTAssertTrue(app.staticTexts["Enter Details"].appears())
+        XCTAssertTrue(app.buttons["pairing.values"].exists)
+        app.tap("Close")
+        XCTAssertTrue(app.buttons["lobby.scanButton"].takesTaps())
     }
 
-    func testSendToMacOpensTheShareSheet() {
-        let app = launch("lobby-empty")
-        app.buttons["lobby.sendToMac"].tap()
-        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 10))
-    }
-
-    func testTheStepsJoinTheFoundMac() {
-        let app = launch("lobby-found")
-        app.buttons["Set Up Another Mac"].tap()
-        XCTAssertTrue(app.buttons["lobby.sendToMac"].waitForExistence(timeout: 10))
+    // [control:first-run-voiceover] [control:sample-voiceover]
+    func testTheFirstRunPassesTheAudit() throws {
+        try requireFullRun()
+        try requirePhone()
+        continueAfterFailure = true
+        let app = XCUIApplication.showing("lobby-empty")
+        for (screen, button) in Self.screens.sorted(by: { $0.key < $1.key }) {
+            try audit(screen, in: app, buttons: [button: nil])
+        }
+        try app.go(to: "lobby-found")
+        app.tap("Set Up Another Mac")
+        XCTAssertTrue(app.buttons["lobby.sendToMac"].appears())
         XCTAssertTrue(app.buttons["lobby.foundMac"].exists)
+        app.tap("lobby.sendToMac")
+        XCTAssertTrue(app.otherElements["ActivityListView"].appears())
+
+        let page = XCUIApplication.showing("sample-own-mac", ["--vetro-ui-test-black-picture"])
+        XCTAssertTrue(page.text(containing: "Commands, Finds and runs a menu command of the Mac app.").appears())
+        try performStrictAudit(on: page, screen: "sample-own-mac")
     }
 
-    private func launch(_ screen: String, textSize: String = "UICTContentSizeCategoryL") -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments = [
-            "--vetro-ui-test-screen", screen, "-UIPreferredContentSizeCategoryName", textSize
-        ]
-        app.launch()
-        XCTAssertTrue(app.otherElements["vetro.screen.\(screen)"].waitForExistence(timeout: 20))
-        return app
+    // [control:first-run-large-text] [control:held-show-macs]
+    func testTheOneButtonStaysInReachAtTheLargestText() throws {
+        try requireFullRun()
+        try requirePhone()
+        let app = XCUIApplication.showing("lobby-empty", textSize: .largest)
+        for (screen, button) in [
+            ("lobby-empty", "lobby.scanButton"), ("lobby-network-off", "settings.open"),
+            ("upgrade-after-pairing", "upgrade.buy"), ("lend-microphone-words", "microphone.button")
+        ] {
+            try app.go(to: screen)
+            XCTAssertTrue(app.buttons[button].scrollsIntoReach(in: app), "\(button) on \(screen)")
+        }
+        let words = app.staticTexts["microphone.words"]
+        XCTAssertTrue(words.appears())
+        XCTAssertLessThanOrEqual(words.frame.maxY, app.buttons["microphone.button"].frame.minY)
+
+        try app.go(to: "lobby-waiting")
+        let status = app.descendants(matching: .any).matching(identifier: "lobby.reconnection")
+        XCTAssertTrue(status.firstMatch.hasLabel("This device has no network."))
+        XCTAssertEqual(status.count, 1)
+        let cancel = app.buttons.matching(identifier: "lobby.reconnection.cancel")
+        XCTAssertEqual(cancel.count, 1)
+        XCTAssertTrue(cancel.firstMatch.isHittable)
+        XCTAssertGreaterThanOrEqual(cancel.firstMatch.frame.height, 44)
+        XCTAssertFalse(app.buttons["lobby.connect"].exists)
+        cancel.firstMatch.tap()
+        XCTAssertTrue(status.firstMatch.disappears())
+
+        try app.go(to: "workspace-held")
+        let macs = app.buttons["workspace.showMacs"]
+        XCTAssertTrue(macs.scrollsIntoReach(in: app))
+        macs.tap()
+        XCTAssertTrue(status.firstMatch.appears())
     }
 }

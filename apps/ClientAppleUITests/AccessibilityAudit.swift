@@ -1,5 +1,14 @@
 import XCTest
 
+extension XCUIApplication {
+    var systemKeyboardTop: CGFloat {
+        [otherElements["SystemInputAssistantView"], keyboards.firstMatch]
+            .filter(\.exists)
+            .map(\.frame.minY)
+            .min() ?? .infinity
+    }
+}
+
 extension XCUIAccessibilityAuditType {
     static let vetro: Self = [.sufficientElementDescription, .trait, .hitRegion, .elementDetection]
 }
@@ -13,12 +22,35 @@ enum AuditFixture {
 
 @MainActor
 extension XCTestCase {
+    func audit(
+        _ screen: String,
+        in app: XCUIApplication,
+        buttons: [String: String?] = [:],
+        types: XCUIAccessibilityAuditType = .vetro
+    ) throws {
+        try app.go(to: screen)
+        for (identifier, label) in buttons {
+            let button = app.buttons[identifier].firstMatch
+            XCTAssertTrue(button.appears(), "\(screen): \(identifier)")
+            XCTAssertFalse(button.label.isEmpty, "\(screen): \(identifier)")
+            if let label {
+                XCTAssertEqual(button.label, label, screen)
+            }
+        }
+        try performStrictAudit(
+            on: app,
+            screen: screen,
+            types: types,
+            systemKeyboardTop: app.systemKeyboardTop.nextDown
+        )
+    }
+
     func performSheetAudit(
         on app: XCUIApplication,
         screen: String,
         systemKeyboardTop: CGFloat = .infinity
     ) throws {
-        XCTAssertTrue(app.buttons[AuditFixture.unlabeledButton].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons[AuditFixture.unlabeledButton].appears())
         let plantedIssues = try performStrictAudit(
             on: app,
             screen: screen,

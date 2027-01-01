@@ -1,82 +1,94 @@
 import XCTest
 
-// [control:approval-panel-race]
 @MainActor
 final class AnswerPanelUITests: XCTestCase {
-    private let app = XCUIApplication()
-
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
 
-    func testAQuestionThatEndsWhileItOpensDoesNotStay() {
-        show("approval-brief")
-        XCTAssertTrue(app.descendants(matching: .any)["approval.panel"].waitForNonExistence(timeout: 10))
-        waitUntilHittable(app.buttons["workspace.toolButton"])
+    func testApproveAndDenySendTheAnswer() throws {
+        try requirePhone()
+        let denied = XCUIApplication.showing("approval-strip", ["--vetro-ui-test-approves"])
+        denied.tap("approval.review")
+        let deny = denied.buttons["approval.deny"]
+        XCTAssertTrue(deny.takesTaps())
+        XCTAssertEqual(deny.label, "Deny")
+        XCTAssertTrue(denied.buttons["approval.approve"].isHittable)
+        XCTAssertTrue(denied.descendants(matching: .any)["approval.time"].exists)
+        XCTAssertTrue(deny.taps { denied.staticTexts["Denied"].exists }, "Deny sent no answer")
+
+        let approved = XCUIApplication.showing("approval-command", ["--vetro-ui-test-approves"])
+        XCTAssertTrue(approved.descendants(matching: .any)["Command to run"].appears())
+        let approve = approved.buttons["approval.approve"]
+        XCTAssertTrue(approve.taps { approved.text(containing: "Answer sent.").exists }, "Approve sent no answer")
+        XCTAssertFalse(approved.buttons["approval.deny"].exists)
     }
 
-    func testAPageThatStillOpensDoesNotStayOverAQuestion() {
-        show("approval-over-page")
-        waitUntilHittable(app.buttons["approval.deny"])
-    }
+    // [control:approval-panel-race]
+    func testAPanelThatStillOpensGivesWay() throws {
+        try requireFullRun()
+        try requirePhone()
+        let app = XCUIApplication.showing("approval-brief", isStill: false)
+        let wasOpening = app.otherElements["approval.wasOpening"]
+        let panel = app.descendants(matching: .any)["approval.panel"]
+        XCTAssertTrue(wasOpening.appears(), "a question that ends")
+        XCTAssertTrue(panel.disappears())
+        XCTAssertTrue(app.buttons["workspace.toolButton"].takesTaps())
 
-    func testAppLockCoversAQuestionThatStillOpens() {
-        show("approval-locked")
-        waitUntilHittable(app.buttons["Unlock with Face ID"])
-        XCTAssertTrue(app.descendants(matching: .any)["approval.panel"].waitForNonExistence(timeout: 10))
+        try app.go(to: "approval-over-page")
+        XCTAssertTrue(wasOpening.appears(), "a page below a question")
+        XCTAssertTrue(app.buttons["approval.deny"].takesTaps())
+
+        try app.go(to: "approval-locked")
+        XCTAssertTrue(wasOpening.appears(), "a question below App Lock")
+        XCTAssertTrue(app.buttons["Unlock with Face ID"].takesTaps())
+        XCTAssertTrue(panel.disappears())
         XCTAssertFalse(app.buttons["approval.deny"].exists)
         XCTAssertFalse(app.buttons["approval.approve"].exists)
     }
 
-    func testReviewFromNotificationsOpensThePendingQuestionWithoutAnswering() throws {
-        launch("approval-in-mac-panel")
-        let bell = app.buttons["notifications.open"]
-        waitUntilHittable(bell)
-        bell.tap()
-        let history = app.navigationBars["Notifications"]
-        XCTAssertTrue(history.waitForExistence(timeout: 5))
-        let reviews = app.buttons.matching(identifier: "approval.review")
+    // [control:history-opens-details]
+    func testNotificationsOpenTheQuestionAndTheDetailsOfAMac() throws {
+        try requireFullRun()
+        try requirePhone()
+        let waiting = XCUIApplication.showing("approval-in-mac-panel")
+        waiting.tap("notifications.open")
+        let history = waiting.navigationBars["Notifications"]
+        XCTAssertTrue(history.appears())
+        let reviews = waiting.buttons.matching(identifier: "approval.review")
+        XCTAssertTrue(reviews.firstMatch.appears())
         let tappable = reviews.allElementsBoundByIndex.filter(\.isHittable)
         XCTAssertEqual(tappable.count, 1)
         let review = try XCTUnwrap(tappable.first)
         XCTAssertEqual(review.label, "Review")
         XCTAssertGreaterThanOrEqual(review.frame.height, 43.99)
         review.tap()
-        XCTAssertTrue(history.waitForNonExistence(timeout: 5))
-        waitUntilHittable(app.buttons["approval.deny"])
-        XCTAssertTrue(app.descendants(matching: .any)["approval.time"].exists)
-        XCTAssertFalse(app.buttons["approval.approve"].exists)
-        XCTAssertFalse(app.buttons["approval.done"].exists)
-    }
+        XCTAssertTrue(history.disappears())
+        XCTAssertTrue(waiting.buttons["approval.deny"].takesTaps())
+        XCTAssertTrue(waiting.descendants(matching: .any)["approval.time"].exists)
+        XCTAssertFalse(waiting.buttons["approval.approve"].exists)
+        XCTAssertFalse(waiting.buttons["approval.done"].exists)
 
-    // [control:history-opens-details]
-    func testAFinishedRowOpensTheDetailsOfItsMacAndClosesThePanel() {
-        launch("workspace-mac-panel", extraArguments: ["--vetro-ui-test-notifications"])
+        let app = XCUIApplication.showing("workspace-mac-panel", ["--vetro-ui-test-notifications"])
         let bell = app.buttons["notifications.open"]
-        waitUntilHittable(bell)
+        XCTAssertTrue(bell.hasValue("Unread"))
         bell.tap()
         let row = app.buttons.matching(identifier: "notifications.row").firstMatch
-        waitUntilHittable(row)
+        XCTAssertTrue(row.takesTaps())
         XCTAssertTrue(row.label.contains("Studio Mac"), row.label)
         row.tap()
-        XCTAssertTrue(app.staticTexts["Ways to Studio Mac"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Ways to Studio Mac"].appears())
         XCTAssertFalse(app.navigationBars["Notifications"].exists)
         XCTAssertFalse(app.scrollViews["workspace.macPanel"].exists)
-    }
 
-    private func launch(_ screen: String, extraArguments: [String] = []) {
-        app.launchArguments = ["--vetro-ui-test-screen", screen] + extraArguments
-        app.launch()
-        XCTAssertTrue(app.otherElements["vetro.screen.\(screen)"].waitForExistence(timeout: 20))
-    }
-
-    private func show(_ screen: String) {
-        launch(screen)
-        XCTAssertTrue(app.otherElements["approval.wasOpening"].waitForExistence(timeout: 10), screen)
-    }
-
-    private func waitUntilHittable(_ element: XCUIElement) {
-        let isHittable = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: element)
-        wait(for: [isHittable], timeout: 10)
+        app.tap("Close")
+        app.useVetroControls("workspace.tool.mac")
+        app.tap("notifications.open")
+        app.tap("notifications.clear")
+        let isConfirm = NSPredicate(format: "label == 'Clear History' AND identifier != 'notifications.clear'")
+        let confirm = app.buttons.matching(isConfirm).firstMatch
+        XCTAssertTrue(confirm.takesTaps())
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts["Nothing yet"].appears())
     }
 }
