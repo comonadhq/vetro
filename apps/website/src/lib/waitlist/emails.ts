@@ -1,3 +1,4 @@
+import { companyDetails } from "@/lib/company";
 import { site } from "@/lib/site";
 import type { SetupPlate } from "@/lib/waitlist/blueprint";
 
@@ -70,6 +71,7 @@ function renderEmailShell({
             <td style="padding:18px 28px;border-top:1px solid #dedcd5;background:#f4f3ef;font-size:12px;line-height:1.6;color:#5b5d64;">
               <p style="margin:0 0 8px 0;">${footerNote}</p>
               <p style="margin:0;">Comonad Limited &middot; <a href="${escapeHtml(privacyHref)}" style="color:#1b46c8;text-decoration:underline;">Privacy policy</a> &middot; <a href="mailto:${escapeHtml(site.securityEmail)}" style="color:#1b46c8;text-decoration:underline;">${escapeHtml(site.securityEmail)}</a></p>
+              <p style="margin:8px 0 0 0;">${escapeHtml(companyDetails)}</p>
             </td>
           </tr>
         </table>
@@ -125,6 +127,7 @@ export function renderVerificationEmail({
     "If you did not request this email, you can safely ignore it.",
     "",
     `Comonad Limited — ${new URL("/privacy", site.url).toString()}`,
+    companyDetails,
   ].join("\n");
 
   return {
@@ -219,6 +222,7 @@ export function renderWelcomePlateEmail({
     "",
     `Download Vetro for Mac (free): ${safeDownloadUrl}`,
     `Unsubscribe any time using the link in future release notes, or email ${site.securityEmail} to delete your contact record.`,
+    companyDetails,
   ].join("\n");
 
   return {
