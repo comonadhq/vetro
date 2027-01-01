@@ -15,6 +15,15 @@ protocol RunningVoice: AnyObject {
     func stop()
 }
 
+struct CallMicrophone {
+    var capture: (any VoiceCapturing)?
+    var badge: any MicrophoneBadgeShowing = MicrophoneBadgeWindow()
+
+    var features: ProtocolFeatureSet {
+        capture == nil ? [] : .microphone
+    }
+}
+
 struct ClientMicrophone {
     static let restSeconds: TimeInterval = TapRest.time / .seconds(1)
 
@@ -130,8 +139,8 @@ extension WorkspaceStore {
         productivity.devices.microphone.startNumber += 1
         productivity.devices.microphone.badgeRest.start()
         let number = productivity.devices.microphone.startNumber
-        guard let capture = productivityConfig.voiceCapture, canUseMicrophone,
-              productivityConfig.microphoneBadge.show(for: self)
+        guard let capture = productivityConfig.callMicrophone.capture, canUseMicrophone,
+              productivityConfig.callMicrophone.badge.show(for: self)
         else {
             voiceEnded(hasProblem: true, startNumber: number)
             return
@@ -164,7 +173,7 @@ extension WorkspaceStore {
         productivity.devices.microphone.starting = nil
         productivity.devices.microphone.voice?.stop()
         productivity.devices.microphone.voice = nil
-        productivityConfig.microphoneBadge.hide()
+        productivityConfig.callMicrophone.badge.hide()
     }
 
     private func voiceEnded(hasProblem: Bool, startNumber: Int) {

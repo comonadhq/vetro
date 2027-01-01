@@ -276,8 +276,8 @@ extension WorkspaceStore {
         ]
     }
 
-    private var deviceMessages: [OpenMessage?] {
-        [
+    private var microphoneMessage: OpenMessage? {
+        #if VETRO_CALL_MICROPHONE
             microphoneQuestion.map { question in
                 OpenMessage(
                     .microphoneAsks,
@@ -287,7 +287,15 @@ extension WorkspaceStore {
                         hasProblem: productivity.devices.microphone.hasProblem
                     )
                 )
-            },
+            }
+        #else
+            nil
+        #endif
+    }
+
+    private var deviceMessages: [OpenMessage?] {
+        [
+            microphoneMessage,
             gamepad.offersController && canOfferController
                 ? OpenMessage(.controllerOffer, words: String(localized: GamepadOffer.question), endsByItself: true)
                 : nil,

@@ -123,7 +123,7 @@ extension WorkspaceRootView {
             showsShortcutBar: store.isShortcutBarVisible,
             phoneKeyboardHeight: store.shownKeyboard == .phone ? phoneKeyboardHeight(on: screen) : nil,
             isLeftHanded: store.isLeftHanded,
-            badgeRow: store.isMicrophoneRunning ? store.screenState.topRow + MicrophoneBadge.height : 0
+            badgeRow: store.isMicrophoneRunning ? store.screenState.topRow + FoldGeometryAdapter.badgeSize.height : 0
         )
     }
 

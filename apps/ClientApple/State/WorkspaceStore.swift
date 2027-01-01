@@ -353,7 +353,7 @@ final class WorkspaceStore {
         sessionBiometricTrust = SessionBiometricTrust.load(from: resolvedProductivity.toolbarDefaults)
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
         start.choices = StartPreference.load(from: resolvedProductivity.toolbarDefaults)
-        localProtocolFeatures.formUnion(resolvedProductivity.voiceCapture == nil ? [] : .microphone)
+        localProtocolFeatures.formUnion(resolvedProductivity.callMicrophone.features)
         loadPrivacyChoice()
         nearby.events = enableBonjour ? BonjourDiscoveryBrowser.events : nil
         installInitialObservers()

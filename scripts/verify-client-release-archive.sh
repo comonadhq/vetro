@@ -221,6 +221,19 @@ if check_legal_links == "1":
         if marker in binary_and_symbol_corpus:
             isolation_errors.append(f"archived Release artifact embeds forbidden self-build token: {marker}")
 
+    left_out_markers = (
+        "MicrophonePageView",
+        "LentMicrophone",
+        "LongEar",
+        "MicrophoneBannerView",
+    )
+    for marker in left_out_markers:
+        if marker in binary_and_symbol_corpus:
+            isolation_errors.append(f"archived Release artifact embeds a part that is not ready: {marker}")
+    for folder, _, names in os.walk(app_dir):
+        if any(os.path.splitext(name)[0] == "WordLine" for name in names):
+            isolation_errors.append(f"archived Release artifact embeds the texts of a part that is not ready: {folder}")
+
     if isolation_errors:
         sys.exit("\n".join(isolation_errors))
 
@@ -1464,6 +1477,33 @@ OBJC
     echo "Expected forbidden self-build token error, got: $self_build_leak_err" >&2
     exit 1
   fi
+
+  local part=""
+  local part_leak_err=""
+  for part in MicrophonePageView LentMicrophone LongEar MicrophoneBannerView; do
+    build_synthetic_release_probe "" "static __attribute__((used, noinline)) int ${part}(void) { return 5; }" 1
+    if part_leak_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 "$synthetic_dsym" 2>&1); then
+      echo "Expected leaked part ${part} negative control to fail" >&2
+      exit 1
+    fi
+    if [[ "$part_leak_err" != *"embeds a part that is not ready: ${part}"* ]]; then
+      echo "Expected an unfinished part error for ${part}, got: $part_leak_err" >&2
+      exit 1
+    fi
+  done
+  build_synthetic_release_probe "" "" 1
+  mkdir -p "$synthetic_app/de.lproj"
+  touch "$synthetic_app/de.lproj/WordLine.strings"
+  if part_leak_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 "$synthetic_dsym" 2>&1); then
+    echo "Expected leaked part texts negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$part_leak_err" != *"texts of a part that is not ready"* ]]; then
+    echo "Expected an unfinished part text error, got: $part_leak_err" >&2
+    exit 1
+  fi
+  rm "$synthetic_app/de.lproj/WordLine.strings"
+  rmdir "$synthetic_app/de.lproj"
 
   # Widget extension negative controls
   local synthetic_widget="$TMP_ROOT/synthetic.appex"
