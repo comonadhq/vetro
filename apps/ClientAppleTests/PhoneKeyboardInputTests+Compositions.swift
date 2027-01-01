@@ -213,6 +213,7 @@ extension PhoneKeyboardInputTests {
     )
     func slowSyllableIsThereOneTime(hasCompletion: Bool, change: [InputEvent]) async throws {
         try await withPhone { phone in
+            #expect(phone.input.syllablePause == .milliseconds(600))
             phone.input.syllablePause = .milliseconds(40)
             phone.store.handleIncomingTextFocus(oneLine(hasCompletion: false))
             phone.input.insertText("네")

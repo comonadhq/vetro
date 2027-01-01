@@ -162,6 +162,7 @@ struct ClientPhotoRetryTests {
 struct ConnectionEchoTests {
     @Test("The shortest of three answers is the time of the connection [control:client-round-trip]")
     func shortestAnswerWins() async throws {
+        #expect(ConnectionEcho().answerLimit == .seconds(1))
         let echo = ConnectionEcho(answerLimit: .milliseconds(300))
         var tags: [UInt64] = []
         let time = await echo.shortestRoundTrip { tag in

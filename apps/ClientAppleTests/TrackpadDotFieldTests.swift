@@ -51,10 +51,6 @@ struct TrackpadDotFieldTests {
         }
     }
 
-    private func distance(_ lhs: CGPoint, _ rhs: CGPoint) -> CGFloat {
-        hypot(lhs.x - rhs.x, lhs.y - rhs.y)
-    }
-
     @Test("The trackpad stops its display link under heat or in the background and resumes with fresh touches")
     func trackpadBudget() {
         let renderer = TrackpadDotFieldRenderer(isReduceMotionEnabled: { false })

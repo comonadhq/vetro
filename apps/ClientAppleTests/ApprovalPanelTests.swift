@@ -145,6 +145,8 @@ extension ApprovalPanelTests {
     func shortResultsClose() async throws {
         for end in [ApprovalEnd.done, .denied] {
             let (store, card) = try openPanel()
+            let panel = ApprovalPanelView(store: store, card: card, height: 560, bottomInset: 34, trailingInset: 0)
+            #expect(panel.shortResultTime == .seconds(2))
             try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 560)) { window in
                 window.rootViewController = UIHostingController(
                     rootView: LivePanel(store: store, shortResultTime: .milliseconds(20))

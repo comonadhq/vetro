@@ -266,7 +266,7 @@ extension WorkspaceStore {
         }
     }
 
-    func waitForPicture(longest: Duration = .milliseconds(900)) async {
+    func waitForPicture(longest: Duration = PrivacyRuntime.longestPictureWait) async {
         let end = ContinuousClock.now + longest
         let shown = shownStore
         while shown.connectionState.isConnected, shown.videoRenderer.isWaitingForPicture, !Task.isCancelled,

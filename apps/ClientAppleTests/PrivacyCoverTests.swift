@@ -153,6 +153,7 @@ struct PrivacyCoverTests {
         #expect(!store.videoRenderer.isWaitingForPicture)
         store.videoRenderer.blankForPrivacy()
         #expect(store.videoRenderer.isWaitingForPicture)
+        #expect(PrivacyRuntime.longestPictureWait == .milliseconds(900))
         let start = ContinuousClock.now
         await store.waitForPicture(longest: .milliseconds(60))
         let waited = start.duration(to: .now)

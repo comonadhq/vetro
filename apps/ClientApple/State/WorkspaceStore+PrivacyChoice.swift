@@ -2,6 +2,7 @@ import Foundation
 
 struct PrivacyRuntime {
     static let coverKey = "uk.co.comonad.vetro.client.privacyCover"
+    static let longestPictureWait = Duration.milliseconds(900)
 
     var cover: CoverStrength?
     var settleTask: Task<Void, Never>?

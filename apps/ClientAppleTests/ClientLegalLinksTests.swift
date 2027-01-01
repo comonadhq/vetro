@@ -68,6 +68,8 @@ struct ClientLegalLinksTests {
         #expect(allResolved.count == ClientLegalLinkKind.allCases.count)
         #expect(allResolved.allSatisfy { $0.url.scheme == "https" })
 
+        #expect(ClientLegalLinks.settingsHelpLinks.map(\.url.absoluteString) == ["https://vetro.comonad.co.uk/support"])
+
         let single = ClientLegalLinks.links(for: [.privacyPolicy])
         #expect(single.map(\.kind) == [.privacyPolicy])
         #expect(single.map(\.url.absoluteString) == [Self.expectedPrivacyURL])

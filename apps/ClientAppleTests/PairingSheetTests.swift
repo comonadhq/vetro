@@ -63,7 +63,7 @@ struct PairingSheetTests {
         await store.disconnect(reason: "test complete")
     }
 
-    @Test("A waiting code shows one card, and a typed failure stays on its page [control:client-pair-reason-shows]")
+    @Test("The scanner adds no problem to a code that waits for Tailscale [control:client-pair-reason-shows]")
     func reasonShowsAboveTheSignIn() async throws {
         let store = try join.makeJoinStore(
             driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),

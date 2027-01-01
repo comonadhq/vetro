@@ -183,6 +183,7 @@ struct AppLockInterruptionTests {
     func endOfAQuestionBringsTheCover() async throws {
         let store = try await privacyStore(with: privacyLock())
         #expect(await store.unlockWithFaceID())
+        #expect(store.privacy.lookPause == .milliseconds(250))
         store.privacy.lookPause = .milliseconds(20)
         try await withPrivacyWindow { window in
             store.payment.isAtTheStore = true

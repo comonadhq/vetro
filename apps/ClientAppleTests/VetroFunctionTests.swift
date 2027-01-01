@@ -155,6 +155,8 @@ struct VetroFunctionTests {
     @Test("A mark with no control on the screen goes away [control:function-mark-ends]")
     func aMarkWithNoControlGoesAway() async throws {
         let phone = try await makeDisplayFocusClientFixture()
+        let usual = FunctionMarkTimes()
+        #expect(usual.speech == .milliseconds(700) && usual.mark == .seconds(1) && usual.longest == .seconds(4))
         let times = FunctionMarkTimes(speech: .seconds(60), longest: .milliseconds(50))
         try await TestWindowLease.withWindow(frame: .phoneWindow) { window in
             window.rootViewController = UIHostingController(

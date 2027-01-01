@@ -299,6 +299,13 @@ struct AskPanelTests {
     private static let size = CGSize(width: 402, height: 560)
     private static let keyboardHeight: CGFloat = 320
 
+    @Test("Two controls with one name say different places [control:ask-panel-choices]")
+    func choicesSayTheirPlace() throws {
+        let places = try [(6000, 6000), (60000, 6000), (30000, 30000), (6000, 60000)]
+            .map { try AskTarget.sample("Delete", x: $0.0, y: $0.1).line }
+        #expect(places == ["Button · Top left", "Button · Top right", "Button · Middle", "Button · Bottom left"])
+    }
+
     @Test("A step with text says that the text goes after the old text [control:ask-type-note]")
     func typingSaysWhereTheTextGoes() throws {
         for (action, isInWebPage, words) in [

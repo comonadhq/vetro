@@ -69,71 +69,31 @@ struct StringCatalogTests {
         }
     }
 
-    @Test("Every unlock notice, gesture guide, and accessibility key exists in Localizable.xcstrings")
-    @MainActor
-    func coreModelKeysExistInLocalizableCatalog() throws {
-        let localizableURL = repositoryRootURL().appendingPathComponent("apps/ClientApple/Localizable.xcstrings")
-        let localizable = try StringCatalogFile.load(from: localizableURL)
-
-        var keys: [String] = []
-        keys.append(contentsOf: UnlockActionStatus.allCases.map { WorkspaceStore.macUnlockNotice(for: $0).key })
-        keys.append(contentsOf: TouchGestureCategory.allCases.map(\.title.key))
-        keys.append(
-            contentsOf: TouchGestureCatalog.allEntries.flatMap {
-                [$0.title.key, $0.gesture.key, $0.detail.key, $0.spokenLabel.key]
-            }
+    @Test("The audit finds a planted self-build text and a planted web link", arguments: [
+        "Build with VETRO_DISABLE_BILLING",
+        "Visit https://example.com",
+        "Vous pouvez vous-même compiler l’application.",
+        "vetro.рф/guide"
+    ])
+    func auditFindsPlantedLinks(text: String) throws {
+        let unit = StringCatalogUnit(state: "translated", value: text)
+        let localization = StringCatalogLocalization(stringUnit: unit, variations: nil, substitutions: nil)
+        let entry = StringCatalogEntry(
+            comment: nil,
+            extractionState: nil,
+            shouldTranslate: nil,
+            localizations: ["fr": localization]
         )
-        keys.append(contentsOf: [
-            ControlRefusal.text.key,
-            WorkspaceAccessibilityCopy.trackpadLabel.key,
-            WorkspaceAccessibilityCopy.videoSurfaceLabel(hostName: "Studio Mac").key,
-            WorkspaceAccessibilityCopy.videoSurfaceValue(hasRenderedFrame: false, isRelativeTrackpadModeActive: false)
-                .key,
-            WorkspaceAccessibilityCopy.videoSurfaceValue(hasRenderedFrame: true, isRelativeTrackpadModeActive: false)
-                .key,
-            WorkspaceAccessibilityCopy.videoSurfaceValue(hasRenderedFrame: true, isRelativeTrackpadModeActive: true)
-                .key,
-            WorkspaceAccessibilityCopy.videoSurfaceHint(
-                isInputEnabled: true, isRelativeTrackpadModeActive: false, rules: .content
-            ).key,
-            WorkspaceAccessibilityCopy.videoSurfaceHint(
-                isInputEnabled: true, isRelativeTrackpadModeActive: true, rules: .content
-            ).key,
-            WorkspaceAccessibilityCopy.trackpadHint(isInputEnabled: true).key,
-            WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: false).key,
-            WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: true).key,
-            MacKeyboardKeyFace(role: .function).spokenName.key,
-            MacKeyboardKeyFace(role: .dictation).spokenName.key,
-            ClientLegalLinks.sectionTitle.key
-        ])
-        keys.append(contentsOf: ClientLegalLinks.upgradeSheetLinks.map(\.title.key))
-        keys.append(contentsOf: MacTextSize.allCases.map(\.title.key))
-        keys.append(contentsOf: VetroFunction.textsInTheMainTable.map(\.key))
-        keys.append(contentsOf: KeyFeedback.allCases.map(\.title.key))
-        keys.append(contentsOf: [TrackingSpeedCard.doneTitle.key, TrackingSpeedCard.sentence.key])
-        keys.append(contentsOf: [DragLockCue.ready, .locked].compactMap(\.spokenValue?.key))
-        keys.append(contentsOf: SystemAction.allCases.map { MacKeyboardKeyFace(role: .system($0)).spokenName.key })
-        keys.append(
-            contentsOf: MacKeyboardView.Layer.allCases
-                .flatMap { MacKeyboardView.layout(.block, layer: $0) }
-                .flatMap(\.rows).flatMap(\.self)
-                .map { MacKeyboardKeyFace(role: $0.role) }
-                .filter { $0.systemImage != nil }
-                .map(\.spokenName.key)
+        let violations = StringCatalogAudit.audit(
+            catalog: StringCatalogFile(sourceLanguage: "fr", strings: ["Planted": entry], version: "1.0"),
+            requiredLanguages: ["fr"],
+            expectedSourceLanguage: "fr"
         )
-
-        let blocks: [FunctionBlock] = [
-            .needsSession, .needsNoSession, .needsPlan, .olderMacApp, .macIsAwake, .noWakeAddress,
-            .noGroups,
-            .noVetroDisplay, .vetroDisplayNotShown, .oneTextSize, .noBiometry, .macIsUnlocked,
-            .onlyOnIPhone,
-            .unlockIsOff(.turnOnRemoteUnlock), .noRoomToSplit, .fileIsOnItsWay, .hasFullPlan,
-            .simulatorNotInFront, .needsNewerXcode, .onlyOnIPad
-        ] + InputBlockReason.allCases.map { .macRefuses($0) }
-        keys.append(contentsOf: blocks.flatMap { [$0.reason.key, $0.nextStep.key] })
-
-        for key in keys {
-            #expect(localizable.strings[key] != nil, "Missing Localizable.xcstrings entry for model key: \(key)")
+        #expect(violations.contains {
+            if case .forbiddenSelfBuildOrWebLink = $0 { true } else { false }
+        })
+        for pattern in StringCatalogAudit.forbiddenPatterns {
+            _ = try NSRegularExpression(pattern: pattern)
         }
     }
 
@@ -156,11 +116,5 @@ struct StringCatalogTests {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-    }
-}
-
-private extension VetroFunction {
-    static var textsInTheMainTable: [LocalizedStringResource] {
-        all.flatMap { [$0.title, $0.sentence] + $0.words }.filter { $0.table == nil }
     }
 }

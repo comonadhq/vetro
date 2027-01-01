@@ -136,7 +136,8 @@ struct FirstMacPageTests {
             way: .wifi,
             hasPlan: true
         )
-        #expect(ConnectingView(store: Self.makeStore(), attempt: attempt).helpTime == .seconds(4))
+        let usual = ConnectingView(store: Self.makeStore(), attempt: attempt)
+        #expect(usual.helpTime == .seconds(4) && usual.secondTapTime == .milliseconds(600))
         for (helpTime, asks) in [(Duration.zero, true), (.seconds(60), false)] {
             var end: ContinuousClock.Instant?
             let view = ConnectingView(

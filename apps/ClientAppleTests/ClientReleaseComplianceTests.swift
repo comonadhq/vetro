@@ -107,6 +107,29 @@ struct ClientReleaseComplianceTests {
         }
     }
 
+    @Test("The audit of the licenses finds a planted web link")
+    func noticeAuditFindsAPlantedLink() {
+        let link = "https://example.com/plans"
+        let planted = ThirdPartyNoticeEntry(
+            id: "planted",
+            name: "Planted",
+            version: "1.0",
+            license: "MIT",
+            category: .goModule,
+            notice: "Read \(link)",
+            sourceModule: nil,
+            licenseText: "MIT License"
+        )
+        let catalog = ThirdPartyNoticeCatalog(
+            schemaVersion: 1,
+            goVersion: "",
+            entries: [planted],
+            unlinkedGoModules: []
+        )
+        #expect(ThirdPartyNoticeAudit.auditAppStoreCopyCompliance(catalog: catalog)
+            == [.forbiddenSelfBuildOrWebLink(entryID: "planted", token: link)])
+    }
+
     @Test("ClientAppBootstrap isolates test stores under DEBUG [control:client-debug-test-bootstrap]")
     @MainActor
     func clientAppBootstrapIsolatesTestStoresInDebug() {

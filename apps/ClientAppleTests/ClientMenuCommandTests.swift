@@ -292,6 +292,7 @@ struct MenuPhone {
         defaults: UserDefaults? = nil,
         lock: FaceIDLockController? = nil
     ) async throws -> Self {
+        #expect(ClientProductivityConfiguration().menuTypingPause == .milliseconds(150))
         let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore(
             productivityConfig: ClientProductivityConfiguration(
                 toolbarDefaults: defaults,

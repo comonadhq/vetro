@@ -221,6 +221,9 @@ struct AutomaticKeyboardTests {
     @Test("A second touch during the wait starts the wait again [control:auto-keyboard-second-touch]")
     func secondTouchStartsTheWaitAgain() async throws {
         try await withMac { store in
+            let usual = KeyboardFollowRuntime.Delays()
+            #expect(usual.secondTap == .milliseconds(500) && usual.afterLift == .milliseconds(250))
+            #expect(usual.close == .milliseconds(300))
             store.keyboardFollow.delays.secondTap = .milliseconds(200)
             store.macKeysChanged(isDown: true)
             store.macKeysChanged(isDown: false)
