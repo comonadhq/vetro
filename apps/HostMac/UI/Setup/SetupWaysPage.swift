@@ -25,7 +25,7 @@ struct SetupWaysPage: View {
                 SetupWayCard(
                     way: .wifi,
                     title: "At home: Wi-Fi",
-                    isReady: isHomeReady,
+                    isReady: controller.isHomeWayReady,
                     text: "Your phone finds this Mac on your own network. Nothing to set up."
                 ) {
                     EmptyView()
@@ -67,10 +67,6 @@ struct SetupWaysPage: View {
             .keyboardShortcut(.defaultAction)
         }
         .followsRemoteSetup(of: controller)
-    }
-
-    private var isHomeReady: Bool {
-        controller.sharing.wish != .off && controller.sharing.localNetwork != .refused
     }
 
     private var stage: TailscaleSignInStage {

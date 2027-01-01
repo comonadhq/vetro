@@ -58,6 +58,10 @@ extension HostSessionController {
         sharing.setup.isOpen && (pairedDeviceCount ?? 0) == 0
     }
 
+    var isHomeWayReady: Bool {
+        isHosting && sharing.hasNetwork && sharing.localNetwork != .refused
+    }
+
     func saveOpenSetup() {
         if sharing.setup.isOpen, sharing.settings.setupProgress == nil {
             sharing.settings.setSetupProgress(.open)

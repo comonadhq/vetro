@@ -10,7 +10,7 @@ This document gives the rules for the setup, the start, the sharing and the stat
 - The page of a permission looks at it each second. When control comes or the first picture works, the step gets its mark, and the next page follows after 0.8 seconds. With VoiceOver, the person clicks Continue.
 - Show the Code turns sharing on and starts the listener, so macOS can ask about the local network then. The code shows when Bonjour accepts the name of the Mac, or after 8 seconds.
 - A refusal of the local network shows only after 20 seconds, because macOS gives the same answer while its question is open. The code stays, because Tailscale can still work.
-- In the first Session, the page has the practice field. Next opens the last page. A phone that can only watch gets no practice. After a choice on the last page, that page stays.
+- In the first Session, the page has the practice field. Next opens the last page. A phone that can only watch gets no practice. After a choice on the last page, that page stays. Its card for Wi-Fi has the ready mark only while the Mac listens, has a network and may use the local network.
 - Before the first read of the paired devices, the page waits and starts no code. While the setup has no phone yet, Pair Device opens the setup window.
 - Done saves the switch for the start with the Mac, on or off. When macOS refuses that, the page stays one time and gives Open Login Items. The next Done ends the setup.
 - While the setup is open, Vetro has a Dock icon. After each start its window comes to the front. A second click on the app also shows it.
@@ -89,7 +89,7 @@ This document gives the rules for the setup, the start, the sharing and the stat
 | SELF-SETUP-1 | `host-setup-page`, `host-setup-rail`, `host-setup-open`, `host-app-place`, `host-app-move` | `apps/HostMacTests/HostSetupPageTests.swift` |
 | SELF-SETUP-1 | `host-setup-code`, `host-setup-done`, `host-setup-skip`, `host-setup-texts`, `host-setup-close` | `apps/HostMacTests/HostSetupTests.swift` |
 | SELF-SETUP-1 | `host-setup-tailscale`, `host-remote-pages`, `host-local-network`, `host-local-network-news`, `host-setup-login-item`, `host-setup-login-off`, `host-tailscale-cancelled` | `apps/HostMacTests/HostSetupPartsTests.swift` |
-| SELF-SETUP-1 | `host-setup-one-primary`, `host-setup-other-code`, `host-setup-no-listener`, `host-pair-network-back` | `apps/HostMacTests/HostSetupAfterwardsTests.swift` |
+| SELF-SETUP-1 | `host-setup-one-primary`, `host-setup-other-code`, `host-setup-no-listener`, `host-setup-home-ready`, `host-pair-network-back` | `apps/HostMacTests/HostSetupAfterwardsTests.swift` |
 | SELF-SETUP-2 | `host-setup-later-restart` | `apps/HostMacTests/HostSetupAfterwardsTests.swift` |
 | SELF-SETUP-2 | `host-setup-return`, `host-setup-live-check`, `host-setup-place`, `host-setup-window` | `apps/HostMacTests/HostSetupTests.swift` |
 | SELF-SETUP-2 | `host-keeper-jobs`, `host-keeper-reopen`, `host-keeper-screen`, `host-keeper-screen-answer` | `apps/HostMacTests/HostSetupPartsTests.swift` |

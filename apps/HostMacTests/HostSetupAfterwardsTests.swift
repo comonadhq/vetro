@@ -101,6 +101,23 @@ struct HostSetupAfterwardsTests {
         try await waitUntilMain { host.activePairingOffer != nil }
     }
 
+    @Test("The way at home is ready only with a listener and a network [control:host-setup-home-ready]")
+    func homeNeedsAListenerAndANetwork() async throws {
+        let host = makeRemoteSetupHost(hostTailnet: nil, sharingSettings: .inMemory(wish: .on))
+        #expect(!host.isHomeWayReady)
+        try await host.startHosting(port: 0)
+        defer { Task { await host.stopHosting() } }
+        #expect(host.isHomeWayReady)
+
+        host.sharing.hasNetwork = false
+        #expect(!host.isHomeWayReady)
+        host.sharing.hasNetwork = true
+        host.sharing.localNetwork = .refused
+        #expect(!host.isHomeWayReady)
+        host.sharing.localNetwork = .registered
+        #expect(host.isHomeWayReady)
+    }
+
     @Test("The page of the code says why this Mac does not listen [control:host-setup-no-listener]")
     func codePageNamesTheFailure() throws {
         let host = makeRemoteSetupHost(hostTailnet: nil, sharingSettings: .inMemory(wish: .on))
