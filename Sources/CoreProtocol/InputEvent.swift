@@ -20,6 +20,8 @@ public struct KeyModifiers: OptionSet, Equatable, Hashable, Sendable {
     public static let option = Self(rawValue: 1 << 2)
     public static let command = Self(rawValue: 1 << 3)
     public static let capsLock = Self(rawValue: 1 << 4)
+
+    static let all: Self = [.shift, .control, .option, .command, .capsLock]
 }
 
 public enum SystemAction: UInt8, CaseIterable, Equatable, Sendable {
@@ -112,7 +114,7 @@ public enum InputEvent: Equatable, Sendable {
     case pointerMove(normalizedX: Float, normalizedY: Float)
     case pointerButton(button: MouseButton, isDown: Bool, normalizedX: Float, normalizedY: Float)
     case scroll(deltaX: Float, deltaY: Float, isPrecise: Bool, phase: ScrollGesturePhase = .none)
-    case key(scancode: UInt16, isDown: Bool, modifiers: KeyModifiers)
+    case key(scancode: UInt16, isDown: Bool, modifiers: KeyModifiers, names: KeyName = .position)
     case dictatedText(String)
     case systemAction(SystemAction)
     case contentZoom(phase: ContentZoomPhase, magnificationDelta: Float)
@@ -128,6 +130,7 @@ public enum InputEvent: Equatable, Sendable {
         case systemAction = 6
         case contentZoom = 7
         case typedText = 8
+        case labelKey = 9
     }
 
     public func encode() throws(ProtocolError) -> Data {
@@ -157,8 +160,9 @@ public enum InputEvent: Equatable, Sendable {
             writer.writeBool(isPrecise)
             writer.writeUInt8(phase.scrollPhaseByte)
             writer.writeUInt8(phase.momentumPhaseByte)
-        case let .key(scancode, isDown, modifiers):
-            writer.writeUInt8(Tag.key.rawValue)
+        case let .key(scancode, isDown, modifiers, names):
+            try Self.validateKey(scancode, modifiers: modifiers, names: names)
+            writer.writeUInt8((names == .position ? Tag.key : .labelKey).rawValue)
             writer.writeUInt16(scancode)
             writer.writeBool(isDown)
             writer.writeUInt8(modifiers.rawValue)
@@ -229,11 +233,13 @@ public enum InputEvent: Equatable, Sendable {
             let rawMomentum = try reader.readUInt8()
             let phase = try ScrollGesturePhase.decode(scrollByte: rawPhase, momentumByte: rawMomentum)
             return .scroll(deltaX: dx, deltaY: dy, isPrecise: isPrecise, phase: phase)
-        case .key:
+        case .key, .labelKey:
             let scancode = try reader.readUInt16()
             let isDown = try reader.readBool()
-            let rawModifiers = try reader.readUInt8()
-            return .key(scancode: scancode, isDown: isDown, modifiers: KeyModifiers(rawValue: rawModifiers))
+            let modifiers = try KeyModifiers(rawValue: reader.readUInt8())
+            let names: KeyName = tag == .key ? .position : .usLabel
+            try validateKey(scancode, modifiers: modifiers, names: names)
+            return .key(scancode: scancode, isDown: isDown, modifiers: modifiers, names: names)
         case .dictatedText:
             return try .dictatedText(reader.readString(maxBytes: maxDictatedBytes))
         case .systemAction:
@@ -254,6 +260,22 @@ public enum InputEvent: Equatable, Sendable {
             let text = try reader.readString(maxBytes: maxDictatedBytes)
             try validateTyped(text, deleting: deleteCount)
             return .typedText(text, deleting: deleteCount)
+        }
+    }
+
+    private static func validateKey(
+        _ scancode: UInt16,
+        modifiers: KeyModifiers,
+        names: KeyName
+    ) throws(ProtocolError) {
+        guard names == .usLabel else {
+            return
+        }
+        guard KeyName(drawnKey: scancode) == .usLabel else {
+            throw .valueOutOfRange("key \(scancode) has no US label")
+        }
+        guard modifiers.isSubset(of: .all) else {
+            throw .valueOutOfRange("unknown key modifiers \(modifiers.rawValue)")
         }
     }
 

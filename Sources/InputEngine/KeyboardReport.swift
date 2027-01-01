@@ -109,6 +109,11 @@ public enum KeyboardReport {
         return bits
     }
 
+    static func heldModifierBits(_ heldBits: UInt8, in modifiers: KeyModifiers) -> UInt8 {
+        let wanted = hidModifiers(for: modifiers)
+        return heldBits & (wanted | wanted << 4)
+    }
+
     public static func hidUsage(forMacScancode scancode: UInt16) -> UInt8? {
         macScancodeToHIDUsage[scancode]
     }
@@ -165,7 +170,7 @@ public struct VirtualKeyboardTracker: Equatable, Sendable {
         if !activeUsages.contains(usage), activeUsages.count < KeyboardReportState.maxSimultaneousKeys {
             activeUsages.append(usage)
         }
-        let heldBits = heldModifierBits
+        let heldBits = KeyboardReport.heldModifierBits(heldModifierBits, in: modifiers)
         let reportModifiers = heldBits | KeyboardReport.transientModifierBits(for: modifiers, heldBits: heldBits)
         return recordEmitted(KeyboardReportState(modifiers: reportModifiers, usages: activeUsages))
     }

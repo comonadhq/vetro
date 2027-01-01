@@ -290,7 +290,7 @@ struct WorkspaceStoreConcurrencyTests {
         await disconnectTask.value
 
         let sentKeyStates = await gatedTransport.sentInputEvents.compactMap { event -> Bool? in
-            if case let .key(scancode, isDown, _) = event, scancode == MacKeycodeMap.keyA {
+            if case let .key(scancode, isDown, _, _) = event, scancode == MacKeycodeMap.keyA {
                 return isDown
             }
             return nil

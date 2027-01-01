@@ -1,0 +1,162 @@
+#if os(macOS)
+    import CoreGraphics
+    import CoreProtocol
+    import Foundation
+    import Synchronization
+    import Testing
+    @testable import InputEngine
+
+    @MainActor
+    @Suite("Drawn Keys and Hardware Keys in the Input Engine")
+    struct DrawnKeyInputTests {
+        private let phase = SessionPhase.active(peerID: "phone", inputEnabled: true, activeDisplayID: 1)
+
+        @Test("A hardware key keeps its position, and a drawn key follows its label [control:hardware-key-position]")
+        func hardwareKeysKeepTheirPosition() async throws {
+            let mac = try LayoutMac(SystemLayout("French").keys)
+            let engine = engine(of: mac)
+            for event in Self.tap(0x00, names: .position) + Self.tap(0x00, names: .usLabel) {
+                try await engine.handleInput(event, sessionPhase: phase)
+            }
+            #expect(mac.takeActions() == [
+                .key(scancode: 0x00, isDown: true, modifiers: []), .key(scancode: 0x00, isDown: false, modifiers: []),
+                .key(scancode: 0x0C, isDown: true, modifiers: []), .key(scancode: 0x0C, isDown: false, modifiers: [])
+            ])
+            #expect(await !engine.hasHeldInputs)
+        }
+
+        @Test("A release lifts the pressed key after a change of the layout [control:drawn-key-layout-change]")
+        func releaseLiftsThePressedKey() async throws {
+            let french = try SystemLayout("French").keys
+            let mac = LayoutMac(french)
+            let engine = engine(of: mac)
+            try await engine.handleInput(Self.press(0x00), sessionPhase: phase)
+            try mac.select(SystemLayout("US").keys)
+            try await engine.handleInput(Self.lift(0x00), sessionPhase: phase)
+            #expect(mac.takeActions() == [
+                .key(scancode: 0x0C, isDown: true, modifiers: []), .key(scancode: 0x0C, isDown: false, modifiers: [])
+            ])
+
+            mac.select(french)
+            try await engine.handleInput(Self.press(0x00), sessionPhase: phase)
+            try mac.select(SystemLayout("US").keys)
+            try await engine.handleInput(Self.press(0x00), sessionPhase: phase)
+            await engine.releaseAllInputs(reason: .disconnect)
+            let actions = mac.takeActions()
+            #expect(actions.contains(.key(scancode: 0x0C, isDown: false, modifiers: [])))
+            #expect(MacKeyLayoutTests.keysLeftDown(by: actions).isEmpty)
+            try await engine.handleInput(Self.lift(0x00), sessionPhase: phase)
+            #expect(mac.takeActions().isEmpty)
+            #expect(await !engine.hasHeldInputs)
+        }
+
+        @Test("Both output paths press the French 1 with Shift and lift both [control:drawn-key-output-paths]")
+        func bothOutputPathsAddTheShift() throws {
+            let layout = try SystemLayout("French").keys
+            let keyboard = KeyboardLog()
+            let events = Mutex<[PostedKey]>([])
+            let injector = CGEventInjector(
+                virtualKeyboard: keyboard,
+                keyLayoutProvider: { layout },
+                postKeyboardCGEvent: { event in events.withLock { $0.append(PostedKey(event)) } }
+            )
+            for isSecure in [false, true] {
+                var tracker = HeldInputTracker()
+                for event in Self.tap(0x12, names: .usLabel) {
+                    for action in tracker.translate(event, mappedPoint: nil, layout: injector.keyLayout) {
+                        try injector.inject(action, secureInputActive: isSecure)
+                    }
+                }
+            }
+            #expect(events.withLock(\.self) == [
+                PostedKey(scancode: 0x12, isDown: true, hasShift: true),
+                PostedKey(scancode: 0x12, isDown: false, hasShift: false)
+            ])
+            #expect(keyboard.states == [KeyboardReportState(modifiers: 0x02, usages: [0x1E]), .neutral])
+        }
+
+        @Test("A held Shift waits while a drawn mark needs none [control:drawn-key-held-shift]")
+        func heldShiftComesBack() throws {
+            let layout = try SystemLayout("French").keys
+            let keyboard = KeyboardLog()
+            let injector = CGEventInjector(virtualKeyboard: keyboard, postKeyboardCGEvent: { _ in })
+            var tracker = HeldInputTracker()
+            let events: [InputEvent] = [
+                .key(scancode: 0x38, isDown: true, modifiers: .shift),
+                .key(scancode: 0x12, isDown: true, modifiers: .shift, names: .usLabel),
+                .key(scancode: 0x12, isDown: false, modifiers: .shift, names: .usLabel),
+                .key(scancode: 0x38, isDown: false, modifiers: [])
+            ]
+            for event in events {
+                for action in tracker.translate(event, mappedPoint: nil, layout: layout) {
+                    try injector.inject(action, secureInputActive: true)
+                }
+            }
+            #expect(keyboard.states == [
+                KeyboardReportState(modifiers: 0x02),
+                KeyboardReportState(modifiers: 0, usages: [0x25]),
+                KeyboardReportState(modifiers: 0x02),
+                .neutral
+            ])
+        }
+
+        @Test("The snapshot holds the keys of the layout that the Mac uses now [control:drawn-key-live-layout]")
+        func snapshotHoldsTheSelectedLayout() {
+            let snapshot = ASCIICapableLayoutSnapshot(observeSystemChanges: false)
+            #expect(snapshot.keyLayout == .currentSystem())
+            #expect(snapshot.keyLayout != MacKeyLayout())
+            snapshot.refresh()
+            #expect(snapshot.keyLayout == .currentSystem())
+        }
+
+        private func engine(of mac: LayoutMac) -> InputEngine {
+            InputEngine(injector: mac, permissionChecker: mac, sessionSecurityChecker: mac)
+        }
+
+        private static func press(_ label: UInt16) -> InputEvent {
+            .key(scancode: label, isDown: true, modifiers: [], names: .usLabel)
+        }
+
+        private static func lift(_ label: UInt16) -> InputEvent {
+            .key(scancode: label, isDown: false, modifiers: [], names: .usLabel)
+        }
+
+        private static func tap(_ scancode: UInt16, names: KeyName) -> [InputEvent] {
+            [true, false].map { .key(scancode: scancode, isDown: $0, modifiers: [], names: names) }
+        }
+    }
+
+    private struct PostedKey: Equatable, Sendable {
+        let scancode: Int64
+        let isDown: Bool
+        let hasShift: Bool
+
+        init(scancode: Int64, isDown: Bool, hasShift: Bool) {
+            self.scancode = scancode
+            self.isDown = isDown
+            self.hasShift = hasShift
+        }
+
+        init(_ event: CGEvent) {
+            self.init(
+                scancode: event.getIntegerValueField(.keyboardEventKeycode),
+                isDown: event.type == .keyDown,
+                hasShift: event.flags.contains(.maskShift)
+            )
+        }
+    }
+
+    private final class KeyboardLog: VirtualKeyboardPort {
+        private let reports = Mutex<[Data]>([])
+
+        var states: [KeyboardReportState?] {
+            reports.withLock(\.self).map(KeyboardReport.decode)
+        }
+
+        func send(_ report: Data) {
+            reports.withLock { $0.append(report) }
+        }
+
+        func close() {}
+    }
+#endif

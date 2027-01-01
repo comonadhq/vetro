@@ -14,6 +14,8 @@ extension InputEvent {
         switch self {
         case let .pointerButton(button, _, _, _):
             button.isKnown(to: features)
+        case .key(_, _, _, names: .usLabel):
+            features?.contains(.keyLabels) == true
         case .typedText:
             features?.contains(.textEntry) == true
         case let .device(input):
@@ -21,5 +23,14 @@ extension InputEvent {
         case .pointerMove, .scroll, .key, .dictatedText, .systemAction, .contentZoom:
             true
         }
+    }
+}
+
+public extension InputEvent {
+    func written(for features: ProtocolFeatureSet?) -> Self {
+        guard case let .key(scancode, isDown, modifiers, .usLabel) = self, !isKnown(to: features) else {
+            return self
+        }
+        return .key(scancode: scancode, isDown: isDown, modifiers: modifiers)
     }
 }

@@ -13,7 +13,7 @@ extension PhoneKeyboardInputTests {
             #expect(await phone.events() == [.typedText("한")])
             phone.input.type("c")
             #expect(await phone.events().dropFirst().first
-                == .key(scancode: MacKeycodeMap.keyC, isDown: true, modifiers: [.command]))
+                == .key(scancode: MacKeycodeMap.keyC, isDown: true, modifiers: [.command], names: .usLabel))
         }
     }
 

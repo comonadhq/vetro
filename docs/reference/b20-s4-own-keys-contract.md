@@ -20,6 +20,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 - The bar and its keys are there before the Mac names its front app. The bar is on for a person who made no choice. A saved choice stays, also after an update.
 - An older Mac app has no Menu Commands. Then the bar hides these keys, and they stay saved.
 - With View Only, a key sends nothing, and the reason shows.
+- A key does what its signs say on each layout of the Mac. Undo is Command-Z in French and in German too (`b20-s4-typing-contract.md`).
 
 ## Editor
 

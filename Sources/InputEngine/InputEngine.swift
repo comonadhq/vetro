@@ -150,7 +150,10 @@ public actor InputEngine {
             )
             return
         }
-        try inject(tracker.translate(event, bounds: displayBounds), secureInputActive: secureInputActive)
+        try inject(
+            tracker.translate(event, bounds: displayBounds, layout: injector.keyLayout),
+            secureInputActive: secureInputActive
+        )
     }
 
     func inject(_ actions: [InjectedHIDAction], secureInputActive: Bool = false) throws(InputEngineError) {

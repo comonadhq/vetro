@@ -202,9 +202,9 @@ struct ClientDictationClipboardShortcutTests {
         #expect(await waitUntilCondition { await transport.sentInputs.count == 2 })
         let sent = await transport.sentInputs
         let expectedShortcut = try [
-            SurfaceInput(surfaceRevision: 7, event: .key(scancode: 0x1F, isDown: true, modifiers: [.command, .shift])),
-            SurfaceInput(surfaceRevision: 7, event: .key(scancode: 0x1F, isDown: false, modifiers: []))
-        ]
+            InputEvent.key(scancode: 0x1F, isDown: true, modifiers: [.command, .shift], names: .usLabel),
+            .key(scancode: 0x1F, isDown: false, modifiers: [], names: .usLabel)
+        ].map { try SurfaceInput(surfaceRevision: 7, event: $0) }
         #expect(sent == expectedShortcut)
         #expect(store.keyboardForwarder.onScreenModifiers.isEmpty)
 

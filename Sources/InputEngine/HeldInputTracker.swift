@@ -8,7 +8,7 @@ public struct HeldInputTracker: Equatable, Sendable {
     private static let deleteScancode: UInt16 = 0x33
     private static let maxZoomStepsPerEvent = 4
 
-    public private(set) var heldKeys: Set<UInt16> = []
+    public internal(set) var heldKeys: Set<UInt16> = []
     public internal(set) var activeModifiers: KeyModifiers = []
     public internal(set) var heldMouseButtons: Set<MouseButton> = []
     public internal(set) var lastPointerX: Double = 0
@@ -16,6 +16,7 @@ public struct HeldInputTracker: Equatable, Sendable {
     var fingerGesture = FingerGesture.none
     var heldPen = HeldPen.away
     var gamepad = GamepadState.neutral
+    var heldLabels: [UInt16: UInt16] = [:]
     private var pendingContentZoomDelta: Double = 0
     private var scroll = OpenScroll()
     private var scrollSum = ScrollSum()
@@ -35,7 +36,11 @@ public struct HeldInputTracker: Equatable, Sendable {
             || fingerGesture != .none || heldPen != .away || gamepad != .neutral
     }
 
-    public mutating func translate(_ event: InputEvent, bounds: DisplayBounds) -> [InjectedHIDAction] {
+    public mutating func translate(
+        _ event: InputEvent,
+        bounds: DisplayBounds,
+        layout: MacKeyLayout = MacKeyLayout()
+    ) -> [InjectedHIDAction] {
         switch event {
         case let .pointerMove(normalizedX, normalizedY):
             let coords = bounds.point(normalizedX: normalizedX, normalizedY: normalizedY)
@@ -44,13 +49,14 @@ public struct HeldInputTracker: Equatable, Sendable {
             let coords = bounds.point(normalizedX: normalizedX, normalizedY: normalizedY)
             return translatePointerButton(button: button, isDown: isDown, x: coords.x, y: coords.y)
         case .scroll, .key, .dictatedText, .typedText, .systemAction, .contentZoom, .device:
-            return translateNonPointer(event)
+            return translateNonPointer(event, layout: layout)
         }
     }
 
     public mutating func translate(
         _ event: InputEvent,
-        mappedPoint: GlobalPointerPoint?
+        mappedPoint: GlobalPointerPoint?,
+        layout: MacKeyLayout = MacKeyLayout()
     ) -> [InjectedHIDAction] {
         switch event {
         case .pointerMove:
@@ -68,7 +74,7 @@ public struct HeldInputTracker: Equatable, Sendable {
                 deltaX: step.x, deltaY: step.y, isPrecise: isPrecise, location: mappedPoint, phase: phase
             ))]
         case .key, .dictatedText, .typedText, .systemAction, .contentZoom, .device:
-            return translateNonPointer(event)
+            return translateNonPointer(event, layout: layout)
         }
     }
 
@@ -107,18 +113,13 @@ public struct HeldInputTracker: Equatable, Sendable {
         return [.mouseButton(button: button, isDown: isDown, x: x, y: y, modifiers: activeModifiers)]
     }
 
-    private mutating func translateNonPointer(_ event: InputEvent) -> [InjectedHIDAction] {
+    private mutating func translateNonPointer(_ event: InputEvent, layout: MacKeyLayout) -> [InjectedHIDAction] {
         switch event {
         case .scroll:
             return translate(event, mappedPoint: nil)
-        case let .key(scancode, isDown, modifiers):
-            if isDown {
-                heldKeys.insert(scancode)
-            } else {
-                heldKeys.remove(scancode)
-            }
+        case let .key(scancode, isDown, modifiers, names):
             activeModifiers = modifiers.union(modifiersOfTheFingers)
-            return [.key(scancode: scancode, isDown: isDown, modifiers: activeModifiers)]
+            return translateKey(scancode, isDown: isDown, names: names, on: layout)
         case let .dictatedText(rawText):
             let sanitized = Self.stripLineBreaks(rawText)
             return sanitized.isEmpty ? [] : [.unicodeText(sanitized)]
@@ -221,6 +222,7 @@ public struct HeldInputTracker: Equatable, Sendable {
             actions.append(.scroll(ScrollInjection(deltaX: 0, deltaY: 0, isPrecise: true, phase: end)))
         }
         heldKeys.removeAll()
+        heldLabels.removeAll()
         activeModifiers = []
         fingerGesture = .none
         pendingContentZoomDelta = 0

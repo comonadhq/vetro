@@ -368,7 +368,7 @@ extension WorkspaceStore {
 private extension InputEvent {
     var isGameLift: Bool {
         switch self {
-        case .key(_, isDown: false, _), .device(.gameMouse(.button(_, isDown: false))): true
+        case .key(_, isDown: false, _, _), .device(.gameMouse(.button(_, isDown: false))): true
         case .key, .pointerMove, .pointerButton, .scroll, .dictatedText, .typedText, .systemAction, .contentZoom,
              .device:
             false

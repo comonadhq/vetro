@@ -222,7 +222,7 @@ struct KeyFeedbackTests {
         func keyDowns() async -> Int {
             await store.sendQueueTail?.value
             return await transport.sentInputEvents
-                .count { if case .key(_, isDown: true, _) = $0 { true } else { false } }
+                .count { if case .key(_, isDown: true, _, _) = $0 { true } else { false } }
         }
     }
 

@@ -144,7 +144,8 @@ enum HostAppBootstrap {
                 gamepad: gamepad,
                 virtualMouse: virtualMouse,
                 virtualKeyboard: virtualKeyboard,
-                layoutMapProvider: { layoutSnapshot.map }
+                layoutMapProvider: { layoutSnapshot.map },
+                keyLayoutProvider: { layoutSnapshot.keyLayout }
             ),
             enableNativeMagnifyEvents: liveDefaults.bool(forKey: Self.enableNativeMagnifyEventsKey),
             virtualDisplayManager: onlyThisDisplay.map { VetroDisplayManager(driver: $0) } ?? VetroDisplayManager(),
