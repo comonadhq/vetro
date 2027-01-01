@@ -348,9 +348,10 @@ extension OpenWindowTests {
         await phone.shelf.last?.simulateDrop()
         try await phone.wait("the second dial") { phone.shelf.count == 2 }
         let second = try #require(phone.shelf.last)
-        await second.armStallNextControlWrite()
+        await second.armStall { if case .clientActivity = $0 { true } else { false } }
         await second.openGate()
         try await phone.wait("the first messages") { await second.isWriteStalled }
+        #expect(phone.store.connectionState.isConnected)
         await second.simulateDrop()
         try await phone.wait("the third Session") {
             phone.shelf.count == 3 && phone.store.connectionState.isConnected

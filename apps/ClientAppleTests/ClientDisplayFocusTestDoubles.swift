@@ -21,6 +21,7 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
     private var stallNextControlWrite = false
     private var stallNextBulkWrite = false
     private var stallNextWrite = false
+    private var stalledMessage: (@Sendable (ControlMessage) -> Bool)?
     private var stalledWriteContinuation: CheckedContinuation<Void, any Error>?
     private var receiveContinuation: CheckedContinuation<WireFrame, any Error>?
     private var isDropped = false
@@ -87,6 +88,19 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
         stallNextControlWrite = true
     }
 
+    func armStall(of message: @escaping @Sendable (ControlMessage) -> Bool) {
+        stalledMessage = message
+    }
+
+    private func stalls(_ frame: WireFrame) -> Bool {
+        guard let stalledMessage, frame.channel == .control,
+              let message = try? ControlMessage.decode(frame.payload), stalledMessage(message) else {
+            return false
+        }
+        self.stalledMessage = nil
+        return true
+    }
+
     func armStallNextWrite() {
         stallNextWrite = true
     }
@@ -151,7 +165,7 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
             throw .connectionClosed
         }
         if stallNextWrite || (frame.channel == .control && stallNextControlWrite)
-            || (frame.channel == .bulk && stallNextBulkWrite) {
+            || (frame.channel == .bulk && stallNextBulkWrite) || stalls(frame) {
             stallNextWrite = false
             if frame.channel == .bulk {
                 stallNextBulkWrite = false
