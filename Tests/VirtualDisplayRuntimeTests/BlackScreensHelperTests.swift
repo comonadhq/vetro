@@ -116,7 +116,8 @@
             kill(macApp.processIdentifier, SIGKILL)
             #expect(!isEarly && end.wait(timeout: .now() + 20) == .success)
 
-            macApp.waitUntilExit()
+            let limit = ContinuousClock.now + .seconds(20)
+            while kill(macApp.processIdentifier, 0) == 0, ContinuousClock.now < limit { usleep(5000) }
             let late = BlackScreensHelper.followEnd(of: macApp.processIdentifier) { end.signal() }
             defer { late.cancel() }
             #expect(end.wait(timeout: .now() + 20) == .success)
