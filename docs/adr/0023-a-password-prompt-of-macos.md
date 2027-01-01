@@ -92,6 +92,8 @@ rung R4
 
 - A person knows at once why nothing happens and where the answer is.
 - The two parts of `#200` with a password stay open until the probe. The issue stays open for them.
+
+> Amended 2027-01-01: `#200` is closed. Pull request #319 built both parts. Row R1 of `docs/reference/first-day-device-walk.md` replaces the probe, and it stops the release.
 - `com.apple.UserNotificationCenter` shows also other questions of macOS, and `CoreServicesUIAgent` shows the progress of a check. The phone says "macOS shows a message" for this reason, and not "a permission" or "a question".
 - A new version of macOS can move a prompt to another system app. Then the phone gives no message, and nothing else changes.
 

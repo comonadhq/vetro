@@ -47,8 +47,9 @@ This document gives the rules for a coding agent on the Mac that asks for the pe
 - Vetro does not know what a command does. A letter of another alphabet that looks like a different letter has no mark. The same holds for a few letters of living scripts that look like a sign.
 - Vetro sees only commands of the Bash tool. Other tools of the agent ask at the Mac.
 - An agent with another settings folder needs that folder in the setup.
-- A request reaches a phone only in an open Session. `#199` adds the alert for a closed app.
-- Nobody tested the hook with a live session of the agent yet.
+- With no open Session, a request reaches a phone only when alerts are on in both apps. The Mac then waits 60 seconds for a phone (`approval-alert-contract.md`).
+- When no phone connects in that time, the agent gets no decision and asks at the Mac.
+- Nobody tested the hook with a live session of the agent yet. Rows R3 and R4 of `first-day-device-walk.md` do this.
 
 ## Acceptance criteria
 

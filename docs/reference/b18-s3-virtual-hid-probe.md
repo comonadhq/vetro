@@ -3,6 +3,13 @@
 This document tells how the Host uses `com.apple.developer.hid.virtual.device`, which functions it can add, and which rows the probe must measure.
 The plan in `docs/plans/vetro-v1/B18.md` holds the decisions and open questions.
 
+## State of the probe
+
+- Nobody ran the 12 rows. Version 1.0 does not wait for them.
+- ADR 0023 selected the virtual keyboard for the password prompts of macOS on 30 December 2026. So the product itself types there, and a person must look at the product.
+- Row R1 of `first-day-device-walk.md` has the password prompt and the locked window of a password manager. Row H2 has the Lock Screen. Both rows use a second keyboard layout, and both stop the release.
+- The probe stays ready for a later function, for example the Globe key.
+
 ## Paired upgrade on 28 December 2026
 
 HID-UPDATE-1 passed. The phone connected to public RC9 on a separate Mac mini with System Integrity Protection on. A local Developer ID build of RC10 (10000510) replaced RC9 at the same path. The test kept a verified backup of RC9.
@@ -33,7 +40,7 @@ A device from this grant always reports `HIDVirtualDevice` and the transport `Vi
 | Function | `CGEvent` today | Virtual HID | Verdict |
 |---|---|---|---|
 | Type at the Lock Screen | Works in signed `VetroHost.app` (PR `#202`) | Expected to work | No gain |
-| Type in a Mac password prompt (`SecurityAgent`, `#200`) | Not measured, and reports conflict | One third-party report with a different device type | Probe decides |
+| Type in a Mac password prompt (`SecurityAgent`, `#200`) | Not measured, and reports conflict | The Host uses it (ADR 0023). No person saw it at a real prompt yet | Row R1 of the walk proves it |
 | Type in a password field of a normal app | The Host gate of PR `#227` stops it | The same gate stops it | Policy, not technology |
 | Globe key alone and Globe window shortcuts | Partial in third-party reports | Works in third-party reports | Candidate |
 | Direct touch on the Mac picture from iPhone or iPad | Not possible | One third-party report on macOS 27, with a private property | Research only |
@@ -129,7 +136,7 @@ Give the report to the person who maintains plan B18. That person puts the two r
 - Given no profile, a wrong profile or no `--run`, when the script runs, then it makes no device and names the reason [criterion:HID-PROBE-2].
 - Given each row, then the app holds the rules of the last section [criterion:HID-PROBE-3].
 - Given a finished or stopped run, then the script leaves no app, no process and no permission, and it keeps the report. The app has no Keychain call [criterion:HID-PROBE-4].
-- The criterion HID-PROBE-1 of plan B18 stays open until the owner runs the probe.
+- Rows H2 and R1 of `first-day-device-walk.md` replace the criterion HID-PROBE-1 of plan B18.
 
 | Criterion | Control | Test file |
 |---|---|---|

@@ -49,7 +49,8 @@ The plan in `docs/plans/vetro-v1/B15.md`, ADR 0007, and ADR 0011 record the deci
 - A stop of the input, a locked screen or a password field drops the steps that wait.
 - A list has no rubber band at its end.
 - Two limits: a picture outside a list, for example in a chat, counts as a map. A map with other roles zooms, until `MapRule` knows its roles.
-- No person felt this on a real device yet. The owner tries Finder, Mail, Notes, Safari and Maps.
+- A sideways scroll in Safari possibly goes back no page any more, and nobody tried Freeform (ADR 0028).
+- No person felt this on a real device yet. Rows L3 and L4 of `first-day-device-walk.md` do this.
 
 ## Acceptance criteria
 

@@ -69,10 +69,11 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 ## Limits
 
 - A question that opens on another Space can give no alert, because macOS does not list its window.
-- Follow works only while Vetro is open and connected. `#199` adds the alert for a closed app.
+- Follow works only while Vetro is open and connected, because the Mac ends the watch with the Session. The alerts for a closed app cover approvals and prompts of macOS, and no followed window (`approval-alert-contract.md`).
+- iOS stops Vetro some seconds after it leaves the screen. Until then, a question gives one local notice when alerts are on. The end of a job gives none.
 - A job in a terminal shows its title, and a progress bar only when the app has one for Accessibility.
 - A command of a terminal that asks for text needs the keyboard of the phone.
-- Nobody followed a real export from another room yet.
+- Nobody followed a real export from another room yet. Row R6 of `first-day-device-walk.md` does this.
 
 ## Acceptance criteria
 
