@@ -63,6 +63,8 @@ During these questions, an inactive moment shows no cover and does not count for
 
 The iPhone keyboard in a password field of the Mac also keeps the page sharp, because AutoFill makes Vetro inactive (ADR 0023). The 60 seconds count there.
 
+iOS does not say when the question about the local network ends. So this question ends at the first return to Vetro after it, also when the line about it still shows (`NearbySearch`).
+
 A question that ends while Vetro is not active gets the cover in 1 second, and the 60 seconds start. A match for a new Privacy setting is valid for 1 second in that case. The background covers and locks in each case.
 
 ## Check that starts by itself
@@ -96,7 +98,7 @@ A question that ends while Vetro is not active gets the cover in 1 second, and t
 | PRIV-COVER-1 | `privacy-frost-cells`, `privacy-frost-odd-zoom`, `privacy-frost-averages`, `privacy-frost-place`, `privacy-frost-sizes`, `privacy-frost-smooth`, `privacy-cover-cells`, `privacy-cover-plain`, `privacy-cover-above`, `privacy-cover-kept`, `privacy-cover-reused` | `apps/ClientAppleTests/PrivacyFrostTests.swift`, `apps/ClientAppleTests/PrivacyCoverTests.swift` |
 | PRIV-COVER-2 | `privacy-cover-waits` | `apps/ClientAppleTests/PrivacyCoverTests.swift` |
 | PRIV-LOCK-1 | `applock-interruption`, `applock-interruptions-apart`, `applock-background`, `applock-background-question`, `applock-visit-end`, `applock-absence-after-question`, `applock-late-match` | `apps/ClientAppleTests/AppLockInterruptionTests.swift` |
-| PRIV-LOCK-2 | `applock-own-question`, `applock-own-question-end`, `applock-payment-question`, `applock-silent-alerts` | `apps/ClientAppleTests/AppLockInterruptionTests.swift` |
+| PRIV-LOCK-2 | `applock-own-question`, `applock-own-question-end`, `applock-payment-question`, `applock-network-answered`, `applock-silent-alerts` | `apps/ClientAppleTests/AppLockInterruptionTests.swift` |
 | PRIV-LOCK-3 | `applock-automatic`, `applock-automatic-again` | `apps/ClientAppleTests/AppLockInterruptionTests.swift` |
 | PRIV-LOCK-4 | `applock-passcode-no-trust`, `applock-passcode-away`, `applock-passcode-strict`, `applock-passcode-no-face`, `privacy-passcode-choice` | `apps/ClientAppleTests/PrivacyPasscodeTests.swift` |
 | PRIV-LOCK-5 | `lock-page-returns` | `apps/ClientAppleTests/OpeningPageTests.swift` |
@@ -114,6 +116,7 @@ A question that ends while Vetro is not active gets the cover in 1 second, and t
 
 - Nobody tried the return of a page above the blur on a real iPhone yet.
 - The code of a new device stays in memory while Vetro is locked. It works one time and for approximately 2 minutes.
+- When iOS shows no question about the local network, one interruption in the first 2 seconds after the tap counts as that question.
 - Nobody tried Use Passcode on a real device yet. The simulator has no passcode.
 - Nobody measured the time to draw the cover on the oldest iPhone with iOS 27 yet. The held picture has the same limit.
 - When a drop comes a long time after the return from the background, the last frame can be gone. The blur then has a dark area in place of the Mac. Nobody tried this on a real iPhone yet.

@@ -156,6 +156,29 @@ struct AppLockInterruptionTests {
         }
     }
 
+    @Test("After the answer about the network, the next interruption hides the Mac [control:applock-network-answered]")
+    func answerAboutTheNetworkEndsTheQuestion() async throws {
+        let clock = InterruptionClock()
+        let store = try await privacyStore(with: privacyLock(clock: clock))
+        #expect(await store.unlockWithFaceID())
+        try await withPrivacyWindow { window in
+            store.nearby.beat = .seconds(3600)
+            OwnQuestion.localNetwork.ask(store, true)
+            store.pairingEntry = nil
+            _ = store.applyScenePhaseChangeSynchronously(.active, targetWindows: [window])
+            _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [window])
+            #expect(!store.privacyCoverCoordinator.hasInstalledCover)
+            _ = store.applyScenePhaseChangeSynchronously(.active, targetWindows: [window])
+            #expect(store.nearby.access == .asking)
+
+            _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [window])
+            #expect(store.privacyCoverCoordinator.hasInstalledCover)
+            clock.pass(.seconds(61))
+            _ = store.applyScenePhaseChangeSynchronously(.active, targetWindows: [window])
+            #expect(store.faceIDLockController.isLocked)
+        }
+    }
+
     @Test("A question that ends while Vetro is inactive gets the cover [control:applock-own-question-end]")
     func endOfAQuestionBringsTheCover() async throws {
         let store = try await privacyStore(with: privacyLock())

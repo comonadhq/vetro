@@ -27,6 +27,7 @@ extension WorkspaceStore {
     private func applySceneDidBecomeActive() -> Task<Void, Never>? {
         enqueueTailnetPolicy(presence: .foreground)
         isSceneActive = true
+        nearby.sceneChanged(isActive: true)
         if let alertDelivery { Task { await alertDelivery.resume() } }
         clearLeftOpenMac()
         let wasLocked = faceIDLockController.isLocked
@@ -100,7 +101,7 @@ extension WorkspaceStore {
             || payment.isAtTheStore
             || alerts.isAsking
             || shownStore.isMicrophoneQuestionOpen
-            || nearby.access == .asking
+            || nearby.isQuestionOpen
             || (pairingEntry != nil && firstScreen.isCameraQuestionDue())
     }
 
@@ -108,6 +109,7 @@ extension WorkspaceStore {
         didEnterBackground: Bool,
         targetWindows: [UIWindow]?
     ) -> Task<Void, Never>? {
+        nearby.sceneChanged(isActive: false)
         let preservesLiveOverlay = !didEnterBackground && keepsLiveScreenDuringTransientInactive
         rememberOpenMac()
         finishPhoneText()

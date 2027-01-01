@@ -16,15 +16,34 @@ enum FirstMacPreference {
 }
 
 struct NearbySearch {
+    fileprivate enum Question {
+        case ahead
+        case onScreen
+        case answered
+    }
+
     fileprivate(set) var access = LocalNetworkAccess.unknown
     fileprivate(set) var hasSentAddress = false
     var events: NearbyMacEvents?
     var beat = Duration.milliseconds(400)
+    fileprivate var question = Question.answered
     fileprivate var search: Task<Void, Never>?
     fileprivate var settling: Task<Void, Never>?
 
     var isSearching: Bool {
         search != nil
+    }
+
+    var isQuestionOpen: Bool {
+        access == .asking && question != .answered
+    }
+
+    mutating func sceneChanged(isActive: Bool) {
+        switch (question, isActive) {
+        case (.ahead, false): question = .onScreen
+        case (.onScreen, true): question = .answered
+        case (.ahead, true), (.onScreen, false), (.answered, _): break
+        }
     }
 }
 
@@ -62,6 +81,7 @@ extension WorkspaceStore {
             return
         }
         nearby.access = .asking
+        nearby.question = .ahead
         startNearbySearch()
         settleLocalNetwork(as: .unknown)
     }
