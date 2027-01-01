@@ -203,6 +203,7 @@ struct HostWindowsTests {
         mac.displays.list = late
         await mac.harness.controller.setViewOnly(true)
         mac.displays.list = wide
+        try await waitUntilMain { mac.harness.controller.surfaceState.pendingSurfaceActivationTokens.isEmpty }
         await mac.harness.controller.windows.enqueue {}.value
         #expect(mac.port.effects.count == effects)
     }

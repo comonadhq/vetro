@@ -326,7 +326,7 @@ extension HostFirstPictureTests {
         let rig = try await BlackScreensRig.start { rig in
             let controller = rig.harness.controller
             controller.firstPictureTime = .milliseconds(20)
-            controller.blackScreens?.hideLimit = .milliseconds(50)
+            controller.blackScreens?.hideLimit = .milliseconds(150)
             await rig.harness.captureSource.holdNextStart()
             choice = Task {
                 try await waitUntilMain { controller.activeSessionWelcomeSent }

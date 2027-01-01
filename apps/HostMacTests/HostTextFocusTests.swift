@@ -230,6 +230,7 @@ struct HostTextFocusTests {
         )
         try await waitUntilMain(timeout: .seconds(8)) { reads() >= first + 4 }
         mac.focus.state.withLock { $0.failure = nil }
+        mac.harness.controller.waits = .short
 
         try await mac.showFirstWindow()
         try await waitUntilMain { reads() > first + 4 }
@@ -321,6 +322,7 @@ private struct FocusMac {
         let hello = HelloPayload(deviceName: "Owner iPhone", supportsHEVC: true, features: features)
         try await send(.hello(hello), on: harness)
         let revision = try await harness.awaitNextSurfaceOutcome().surfaceRevision
+        try await waitUntilMain { harness.controller.activeSessionWelcomeSent }
         try await send(.clientActivity(.foreground), on: harness)
         try await send(.ping(timestampMs: 1), on: harness)
         try await harness.awaitPong(timestampMs: 1)
