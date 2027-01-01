@@ -452,13 +452,8 @@ struct DesktopHand {
 
     static func sender(of event: NSEvent?, now: TimeInterval, hasAssistant: Bool) -> Source {
         let pressed: Set<NSEvent.EventType> = [.leftMouseDown, .leftMouseUp, .keyDown, .keyUp]
-        let last = event.flatMap { pressed.contains($0.type) ? $0.cgEvent : nil }
-        if let last, last.getIntegerValueField(.eventSourceUnixProcessID) != 0 {
-            return .program
-        }
-        if last != nil, let event, now - event.timestamp < eventLife {
-            return .hardware
-        }
-        return hasAssistant ? .assistive : .program
+        guard let event, pressed.contains(event.type), now - event.timestamp < eventLife, let sent = event.cgEvent
+        else { return hasAssistant ? .assistive : .program }
+        return sent.getIntegerValueField(.eventSourceUnixProcessID) == 0 ? .hardware : .program
     }
 }
