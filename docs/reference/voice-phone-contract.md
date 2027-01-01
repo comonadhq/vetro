@@ -11,6 +11,7 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 - The microphone never opens while the app is inactive.
 - The background, App Lock and the end of the Session stop the start.
 - After a refusal, one sentence and Open Settings show. Typing always works.
+- While no keyboard shows, the row Dictation in Controls starts the same dictation. No keyboard opens for it. The row has no red, because the message of the open microphone shows it.
 
 ## Page for the ChatGPT app
 
@@ -88,7 +89,7 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 
 ## Acceptance criteria
 
-- Given a first tap on a microphone and Allow, then Vetro listens one time and only in an active app. Given the background or a refusal, then it opens no microphone [criterion:VOICE-ASK-1].
+- Given a first tap on a microphone and Allow, then Vetro listens one time and only in an active app. It needs no keyboard. Given the background or a refusal, then it opens no microphone [criterion:VOICE-ASK-1].
 - Given a card, then no voice approves it. The sentence about the card goes away with the card [criterion:VOICE-CARD-1].
 - Given a stop word and open work, then the work stops one time. Given no open work, then "Pause the music" is one request and "Stop" is none [criterion:VOICE-HALT-1].
 - Given a block, a locked Mac or a password field, then the microphone closes and 0 later words go out. The phone says why [criterion:VOICE-BLOCK-1].
@@ -103,7 +104,8 @@ This document gives the rules for the microphone on the iPhone and iPad. Two fun
 
 | Criterion | Control | Test file |
 |---|---|---|
-| VOICE-ASK-1 | `voice-question-key`, `voice-question-background`, `voice-question-refused` | `apps/ClientAppleTests/DictationSwitchTests+Microphone.swift` |
+| VOICE-ASK-1 | `voice-question-key`, `voice-question-background`, `voice-question-refused`, `voice-start-no-keyboard` | `apps/ClientAppleTests/DictationSwitchTests+Microphone.swift` |
+| VOICE-ASK-1 | `dictation-in-controls` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | VOICE-ASK-1 | `voice-question-ask` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 | VOICE-ASK-1 | `voice-question-companion`, `voice-words-companion` | `apps/ClientAppleTests/CompanionTests.swift` |
 | VOICE-CARD-1 | `voice-card-notice` | `apps/ClientAppleTests/AskVoiceTests.swift` |

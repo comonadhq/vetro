@@ -200,9 +200,11 @@ struct VetroFunctionTests {
                 isOverPicture: true,
                 facts: FunctionFacts(isConnected: true),
                 blockedReason: nil,
+                macLine: "Studio Mac",
                 listFrame: CGRect(x: -150, y: -300, width: compact ? 240 : 300, height: 600),
                 isOpen: .constant(true),
-                onSelect: { _ in }
+                onSelect: { _ in },
+                onEnd: {}
             ).environment(phone.store))
             window.makeKeyAndVisible()
             phone.store.shownFunction = .splitView

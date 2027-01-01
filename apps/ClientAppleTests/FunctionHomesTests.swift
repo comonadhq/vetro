@@ -58,38 +58,44 @@ struct FunctionHomesTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("End Session shows with no scroll on the smallest iPhone [control:mac-panel-end-visible]", arguments: [
-        DynamicTypeSize.large, .accessibility5
-    ])
-    func endSessionShowsWithNoScroll(size: DynamicTypeSize) async throws {
+    @Test(
+        "A function of Care opens the page Care, and This Mac else shows its tiles [control:mac-care-link]",
+        arguments: [VetroFunction.freeUpSpace, .lockMac, nil]
+    )
+    func careFunctionOpensCare(function: VetroFunction?) async throws {
         let phone = try await makeDisplayFocusClientFixture()
+        phone.store.shownFunction = function
         let panel = MacPanelView(
             store: phone.store,
             hostName: "Studio Mac",
             actions: MacPanelActions(openFileImporter: {}, openMacDetails: {}, openSettings: {}),
             closeThen: { $0() }
-        ).environment(\.dynamicTypeSize, size)
+        )
 
-        let lines = try await recognizeRenderedLines(in: panel, size: CGSize(width: 375, height: 600), style: .light)
+        let text = try await recognizeRenderedLines(in: panel, size: CGSize(width: 402, height: 874), style: .light)
+            .map(\.text).joined(separator: " ")
 
-        let end = lines.filter { $0.text.contains("End Session") }
-        #expect(!end.isEmpty, "\(lines.map(\.text))")
-        #expect(end.allSatisfy { $0.midYFromTop > 0.8 }, "\(end)")
+        let isCare = function == .freeUpSpace
+        #expect(text.contains("Free Up Space") == isCare, "\(text)")
+        #expect(text.contains("Finds files that the Mac") == isCare, "\(text)")
+        #expect(text.contains("Send to Mac") != isCare, "\(text)")
+        #expect(text.contains("Lock Mac") != isCare, "\(text)")
+        #expect(!text.contains("End Session"), "\(text)")
         await phone.store.disconnect(reason: "test complete")
     }
 
     @Test("This Mac opens as high as it can, and a message never makes it lower")
     func thisMacUsesTheFullScreenWhenItMust() {
         func height(_ page: CGFloat, message: CGFloat = 0, rows: Set<PageRow> = []) -> Set<PresentationDetent> {
-            MacPanelView.detents(page: page, message: message, endBar: 100, screenHeight: 750, rows: rows)
+            MacPanelView.detents(page: page, message: message, screenHeight: 650, rows: rows)
         }
-        #expect(height(640) == [.height(740), .large])
-        #expect(height(641) == [.height(740), .large])
+        #expect(height(640) == [.height(640), .large])
+        #expect(height(641) == [.height(640), .large])
         let rows: Set = [PageRow(top: 560, bottom: 630), PageRow(top: 640, bottom: 710)]
-        #expect(height(900, rows: rows) == [.height(712.5), .large])
-        #expect(height(600, message: 40) == [.height(740), .large])
-        #expect(height(900, message: 20, rows: rows) == [.height(732.5), .large])
-        #expect(height(630, message: 90, rows: [PageRow(top: 460, bottom: 530)]) == [.height(740), .large])
+        #expect(height(900, rows: rows) == [.height(612.5), .large])
+        #expect(height(600, message: 40) == [.height(640), .large])
+        #expect(height(900, message: 20, rows: rows) == [.height(632.5), .large])
+        #expect(height(630, message: 90, rows: [PageRow(top: 460, bottom: 530)]) == [.height(640), .large])
     }
 
     @Test(

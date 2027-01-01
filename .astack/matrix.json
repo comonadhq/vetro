@@ -722,6 +722,7 @@
     "apps/ClientAppleTests/MacWaysTests.swift",
     "apps/ClientAppleTests/MacWaysCheckTests.swift",
     "apps/ClientAppleUITests/MacWaysUITests.swift",
+    "apps/ClientAppleTests/ToolFanTests.swift",
     "apps/ClientAppleTests/PictureRoomTests.swift",
     "apps/ClientAppleTests/FoldablePoseLayoutTests+Zoom.swift",
     "apps/ClientAppleTests/ClientZoomControlsTests.swift",
@@ -2589,7 +2590,8 @@
         "tool-fan-names",
         "banner-target",
         "banner-buttons-below",
-        "banner-dictation-limit"
+        "banner-dictation-limit",
+        "fan-options"
       ]
     },
     {
@@ -3959,7 +3961,8 @@
     {
       "criterion": "HOME-2",
       "controls": [
-        "mac-panel-end-visible"
+        "fan-end-visible",
+        "end-session-two-taps"
       ]
     },
     {
@@ -4014,14 +4017,16 @@
         "mac-tiles-shown",
         "mac-tiles-blocked",
         "mac-tiles-page",
-        "mac-tiles-on"
+        "mac-tiles-on",
+        "mac-care-page"
       ]
     },
     {
       "criterion": "HOME-10",
       "controls": [
         "page-cut",
-        "mac-panel-cut"
+        "mac-panel-cut",
+        "mac-panel-fits"
       ]
     },
     {
@@ -4490,7 +4495,6 @@
         "mac-choice-nearby-first",
         "mac-choice-groups",
         "switch-stale-status",
-        "switch-mac-end-visible",
         "mac-choice-same-name",
         "mac-choice-large-text",
         "mac-choice-answered",
@@ -4505,7 +4509,8 @@
         "mac-check-renew",
         "mac-check-local",
         "mac-check-old-answer",
-        "mac-check-asleep"
+        "mac-check-asleep",
+        "mac-choice-closed"
       ]
     },
     {
@@ -4559,6 +4564,7 @@
         "function-mark-controls",
         "plan-restore-link",
         "first-screen-word",
+        "mac-care-link",
         "clipboard-old-names"
       ]
     },
@@ -6171,7 +6177,9 @@
         "client-gamepad-tap",
         "client-gamepad-other-app",
         "client-gamepad-again",
-        "client-gamepad-sheet"
+        "client-gamepad-sheet",
+        "gamepad-page-returns",
+        "client-gamepad-speed-card"
       ]
     },
     {
@@ -6224,7 +6232,9 @@
         "client-gamepad-after",
         "client-gamepad-turn-waits",
         "client-gamepad-turn-covered",
-        "client-gamepad-next-session"
+        "client-gamepad-next-session",
+        "client-gamepad-pages",
+        "client-gamepad-leave"
       ]
     },
     {
@@ -7188,7 +7198,9 @@
         "voice-question-refused",
         "voice-question-ask",
         "voice-question-companion",
-        "voice-words-companion"
+        "voice-words-companion",
+        "voice-start-no-keyboard",
+        "dictation-in-controls"
       ]
     },
     {

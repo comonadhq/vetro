@@ -14,7 +14,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 
 | Function | Home |
 |---|---|
-| Pointer, Touch, Split View, Keyboard, Commands | Controls |
+| Pointer, Touch, Split View, Keyboard, Commands, End Session | Controls |
 | Device Keyboard | Controls and the round button beside the V button when a keyboard is open |
 | Keep as Key | Commands |
 | Zoom | The zoom pill beside the V button (`b20-s1-screen-models-contract.md`) |
@@ -26,16 +26,16 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Simulator Fingers | This Mac, a tile that shows only with the iPhone Simulator in front |
 | Paste to Mac, Send File, Send Photos | This Mac |
 | Tracking Speed | This Mac. The tile opens a card over the trackpad |
-| Mac Resources, Free Up Space, Remove App, Mac App Update | This Mac |
+| Mac Resources, Free Up Space, Remove App, Mac App Update | This Mac, the page Care |
 | Open Apps, Quit App | Mac Resources |
-| Lock Mac, Sleep Mac, End Session | This Mac |
-| Dictation, the change of its language | The Mac keyboard |
+| Lock Mac, Sleep Mac | This Mac |
+| Dictation, the change of its language | The Mac keyboard. While no keyboard shows, a row in Controls also starts Dictation |
 | Unlock Mac | The message on the Mac picture |
 | Answer a request of the Mac | The message on the Mac picture and in each open page |
 | Find This on the Screen (Ask) | Commands, below the matches |
 | Press a button of a followed window | The message on the Mac picture and in each open page |
 | Connect | First screen, the row of the Mac |
-| Switch Mac | This Mac, the list at the top |
+| Switch Mac | This Mac, one closed row at the top that opens the list |
 | Pairing | First screen, Add Mac. With no Mac, Scan the Code |
 | Connection Check | Mac Details, the button Check Again in Ways to the Mac |
 | Cloudflare Sign-In | Mac Details, the row below Cloudflare in Ways to the Mac |
@@ -61,7 +61,9 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 
 - Each switch has one sentence that says what it does (`FunctionSwitch` in `apps/ClientApple/UI/Functions/FunctionRows.swift`).
 - Mac Details and Settings open from this panel. The panel closes first, and the Session stays.
-- End Session stays at the bottom edge on the plain color of the page, so its shape shows. The other controls scroll above it.
+- End Session is the last row of Controls and not in This Mac. So This Mac has no bar at its lower edge.
+- At the standard text size, the page fits an iPhone of 402 x 874 points with no scroll. This holds for one Mac and for more Macs.
+- The tile Care opens the page Care in the same sheet, with a Back button (`MacCarePage`). Each row there has its sentence, or its reason and its next step. A search for one of its functions opens this page.
 - The card has only the three settings that a person changes and then stays on the page: Mac Sound, Copy From Mac and Shortcut Bar.
 - A mode is a tile: Gamepad, Draw With Pencil and Simulator Fingers. A tap turns it on or off and closes the page, because the person uses it on the picture. The badge on the picture ends it too.
 - A tile of a mode that is on is filled and has a check mark, so it does not need a color. VoiceOver says that it is selected. A mode that cannot work stays off with its reason below the tiles, and a mode that is on always goes off.
@@ -70,9 +72,9 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
   1. Paste to Mac, Send Photos, Send File
   2. Lock Mac, Sleep Mac
   3. Tracking Speed, Gestures, Gamepad, Draw With Pencil, Simulator Fingers
-  4. Mac Resources, Free Up Space, Remove App
-  5. Mac App Update, Mac Details, Settings
+  4. Care, Mac Details, Settings
 - The tile Gestures is a link. Its home stays in Settings, and both open the same page.
+- The groups have the names Send to Mac, Power, Control and More.
 - A tile that this device or this Mac cannot have stays out. While a file is on its way, one tile cancels it in the place of Send File. The search has its own order.
 - When the page is higher than the screen, its lower edge cuts a row and never lies between two rows (`PageCut`). The cut is at least a quarter of the row or 24 points inside it. So a person sees that more follows. The page can then open fully with its grabber.
 - A message never makes the page lower.
@@ -124,7 +126,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 ## Acceptance criteria
 
 - Given a Session, then Settings and Mac Details open over it, the Session stays, and the Mac gets 0 keys [criterion:HOME-1].
-- Given the smallest iPhone and the largest text size, then End Session shows with no scroll [criterion:HOME-2].
+- Given the smallest iPhone and the largest text size, then End Session shows in Controls with no scroll. It needs 2 taps [criterion:HOME-2].
 - Given each switch and each mode of This Mac, then it changes one state, and 1 sentence says what it does [criterion:HOME-3].
 - Given two Macs and a Session, then Mac Details shows and changes only its own Mac [criterion:HOME-4].
 - Given the Device Groups page, then a person adds and deletes a group with no second sheet [criterion:HOME-5].
@@ -132,7 +134,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 - Given the largest text size, then a sheet shows its full title, and the words of a switch and a row stay whole [criterion:HOME-7].
 - Given the full picture, when a person opens This Mac fully, then the page reaches the top and rests there [criterion:HOME-8].
 - Given This Mac, then its tiles have the one order, and a mode shows with more than a color that it is on [criterion:HOME-9].
-- Given a page that is higher than the screen, then its lower edge cuts a row [criterion:HOME-10].
+- Given an iPhone of 402 x 874 points at the standard text size, then This Mac shows each tile with no scroll. A page that is higher than the screen cuts a row at its lower edge [criterion:HOME-10].
 - Given Mac Details, then 1 section shows the 3 ways in 1 order with a live state. A Mac known as asleep gets 0 checks until the person asks [criterion:HOME-11].
 
 ## Controls
@@ -141,13 +143,14 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 |---|---|---|
 | HOME-1 | `settings-in-session` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-1 | `mac-panel-opens-homes` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
-| HOME-2 | `mac-panel-end-visible` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
+| HOME-2 | `fan-end-visible` | `apps/ClientAppleTests/ToolFanTests.swift` |
+| HOME-2 | `end-session-two-taps` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
 | HOME-7 | `mac-panel-form` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
 | HOME-8 | `mac-panel-over-full` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
 | HOME-9 | `mac-tiles-order`, `mac-tiles-shown`, `mac-tiles-blocked` | `apps/ClientAppleTests/MacTileTests.swift` |
-| HOME-9 | `mac-tiles-page`, `mac-tiles-on` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+| HOME-9 | `mac-tiles-page`, `mac-tiles-on`, `mac-care-page` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | HOME-10 | `page-cut` | `apps/ClientAppleTests/MacTileTests.swift` |
-| HOME-10 | `mac-panel-cut` | `apps/ClientAppleTests/MacPanelMessageTests.swift` |
+| HOME-10 | `mac-panel-cut`, `mac-panel-fits` | `apps/ClientAppleTests/MacPanelMessageTests.swift` |
 | HOME-11 | `mac-ways-table`, `mac-ways-tailscale`, `mac-ways-answer-wins`, `mac-ways-several`, `mac-ways-sentence`, `mac-ways-awake`, `mac-ways-due` | `apps/ClientAppleTests/MacWaysTests.swift` |
 | HOME-11 | `mac-ways-asleep`, `mac-ways-live`, `mac-ways-one-state`, `mac-ways-one-miss`, `mac-ways-old-network`, `mac-ways-use` | `apps/ClientAppleTests/MacWaysCheckTests.swift` |
 | HOME-11 | `mac-ways-voice`, `mac-ways-voice-states` | `apps/ClientAppleUITests/MacWaysUITests.swift` |

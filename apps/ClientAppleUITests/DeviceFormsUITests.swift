@@ -29,36 +29,68 @@ final class DeviceFormsUITests: XCTestCase {
                 XCTAssertEqual(control.value as? String ?? "", key, name)
             }
         }
-        for name in ["Touch the Mac Picture", "Gamepad Settings", "Vetro Controls"] {
-            let button = app.buttons[name]
-            XCTAssertTrue(button.isHittable, name)
-            XCTAssertGreaterThanOrEqual(button.frame.height, Self.minTargetPoints, name)
-        }
+        XCTAssertFalse(app.buttons["Touch the Mac Picture"].exists)
         try performStrictAudit(on: app, screen: "workspace-gamepad")
+
+        app.buttons["Vetro Controls"].tap()
+        let rows = [
+            ("workspace.gamepad.leave", "Leave Gamepad"),
+            ("workspace.gamepad.touches", "Touch the Mac Picture"),
+            ("workspace.gamepad.settings", "Gamepad Settings"),
+            ("workspace.tool.windows", "Windows"),
+            ("workspace.tool.mac", "This Mac"),
+            ("workspace.disconnectButton", "End Session")
+        ]
+        for (id, name) in rows {
+            let row = app.buttons[id]
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "no \(name)")
+            XCTAssertEqual(row.label, name)
+            XCTAssertTrue(row.isHittable, name)
+            XCTAssertGreaterThanOrEqual(row.frame.height, Self.minTargetPoints, name)
+        }
+        XCTAssertFalse(app.buttons["workspace.tool.commands"].exists)
+        try performStrictAudit(
+            on: app,
+            screen: "workspace-gamepad-fan",
+            types: .vetro.subtracting(.elementDetection)
+        )
+    }
+
+    // [control:gamepad-page-returns]
+    func testAPageOpensOverTheGamepadAndLeaveGamepadEndsIt() {
+        let app = launch("workspace-gamepad")
+        let jump = app.descendants(matching: .any)["gamepad.a"]
+        XCTAssertTrue(jump.waitForExistence(timeout: 10))
+        useVetroControls("workspace.tool.mac", in: app)
+        XCTAssertTrue(app.scrollViews["workspace.macPanel"].waitForExistence(timeout: 5))
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(jump.waitForExistence(timeout: 5))
+        useVetroControls("workspace.gamepad.leave", in: app)
+        XCTAssertTrue(jump.waitForNonExistence(timeout: 5))
     }
 
     func testTheGamepadHidesItsControlsAndShowsThemAgain() {
         let app = launch("workspace-gamepad")
         let trigger = app.descendants(matching: .any)["gamepad.rightTrigger"]
         XCTAssertTrue(trigger.waitForExistence(timeout: 10))
-        app.buttons["Touch the Mac Picture"].tap()
+        useVetroControls("Touch the Mac Picture", in: app)
         XCTAssertTrue(trigger.waitForNonExistence(timeout: 5))
-        app.buttons["Show the Gamepad"].tap()
+        useVetroControls("Show the Gamepad", in: app)
         XCTAssertTrue(trigger.waitForExistence(timeout: 5))
     }
 
     func testTheGamepadSheetPassesTheAudit() throws {
         let app = launch("workspace-gamepad", extraArguments: AuditFixture.sheetArguments)
-        app.buttons["Touch the Mac Picture"].tap()
+        useVetroControls("Touch the Mac Picture", in: app)
         XCTAssertTrue(app.descendants(matching: .any)["gamepad.a"].waitForNonExistence(timeout: 5))
-        app.buttons["Gamepad Settings"].tap()
+        useVetroControls("Gamepad Settings", in: app)
         XCTAssertTrue(app.staticTexts["Keys on the Mac"].waitForExistence(timeout: 10))
         try performSheetAudit(on: app, screen: "workspace-gamepad-settings")
     }
 
     func testDirectGamepadHidesTheKeyMapAndRestoresIt() {
         let app = launch("workspace-gamepad")
-        app.buttons["Gamepad Settings"].tap()
+        useVetroControls("Gamepad Settings", in: app)
         let direct = app.switches["Use a Virtual Gamepad"].firstMatch
         XCTAssertTrue(direct.waitForExistence(timeout: 5))
         let keys = app.staticTexts["Keys on the Mac"]
@@ -84,6 +116,13 @@ final class DeviceFormsUITests: XCTestCase {
         }
         XCTAssertFalse(badge.exists)
         XCTAssertEqual(picture.value as? String, "Touch")
+    }
+
+    private func useVetroControls(_ name: String, in app: XCUIApplication) {
+        let row = app.buttons[name]
+        app.buttons["Vetro Controls"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "no \(name)")
+        row.tap()
     }
 
     private func launch(_ screen: String, extraArguments: [String] = []) -> XCUIApplication {

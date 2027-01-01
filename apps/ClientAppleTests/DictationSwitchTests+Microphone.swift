@@ -61,6 +61,22 @@ extension DictationSwitchTests {
         }
     }
 
+    @Test("Dictation starts with no keyboard, and none opens for it [control:voice-start-no-keyboard]")
+    func dictationNeedsNoKeyboard() async throws {
+        try await withDictation { phone in
+            phone.store.applyScreenSetup(ScreenSetup(model: .touch, view: .full, isKeyboardShown: false))
+            #expect(phone.store.shownKeyboard == nil)
+            await phone.store.toggleDictation()
+            #expect(phone.backend.openedMicrophoneCount == 1)
+            #expect(phone.store.dictationState.isMicrophoneOpen)
+            #expect(phone.store.shownKinds.contains(.openMicrophone))
+            phone.store.settleWaitingKeyboard()
+            #expect(phone.store.shownKeyboard == nil)
+            await phone.store.toggleDictation()
+            #expect(!phone.store.dictationState.isActive)
+        }
+    }
+
     enum Interruption: CaseIterable {
         case left, page, taken
 

@@ -104,6 +104,7 @@ struct FunctionStart {
             in: "WorkspaceRootView+Workspace.swift",
             of: ["pointer", "touch", "splitView", "keyboard", "commands"]
         ),
+        Self("store.disconnect(", in: "WorkspaceRootView+Tools.swift", of: ["endSession"]),
         Self("ZoomScaleControlView(", in: "WorkspaceRootView+ZoomPill.swift", of: ["zoom"]),
         Self("MacKeyboardView(", in: "WorkspaceRootView+Workspace.swift", of: ["dictation"]),
         Self("store.openShortcutEditor", in: "ShortcutBarView.swift", of: ["editShortcutBar"]),
@@ -138,8 +139,7 @@ struct FunctionStart {
             "store.macAction(of:",
             in: "MacPanelView.swift",
             of: [
-                "sendClipboard", "lockMac", "sleepMac", "trackingSpeed", "gamepad", "pencil", "simulatorFingers",
-                "macResources", "freeUpSpace", "removeApp", "macAppUpdate"
+                "sendClipboard", "lockMac", "sleepMac", "trackingSpeed", "gamepad", "pencil", "simulatorFingers"
             ]
         ),
         Self("pushClipboardToHost(", in: "VetroAction.swift", of: ["sendClipboard"]),
@@ -151,8 +151,7 @@ struct FunctionStart {
         Self("openRemoveAppSheet(", in: "VetroAction.swift", of: ["removeApp"]),
         Self("openHostUpdateSheet(", in: "VetroAction.swift", of: ["macAppUpdate"]),
         Self("requestLockMac(", in: "VetroAction.swift", of: ["lockMac"]),
-        Self("presentSleepConfirmation(", in: "VetroAction.swift", of: ["sleepMac"]),
-        Self("store.disconnect(", in: "MacPanelView.swift", of: ["endSession"])
+        Self("presentSleepConfirmation(", in: "VetroAction.swift", of: ["sleepMac"])
     ]
 
     private static let ofOneMac = [

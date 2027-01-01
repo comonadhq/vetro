@@ -61,7 +61,7 @@ enum FunctionBlock: Equatable, Sendable {
     var nextStep: LocalizedStringResource {
         switch self {
         case .needsSession: "Tap a Mac on the first screen."
-        case .needsNoSession: "End the Session in This Mac."
+        case .needsNoSession: "Tap the V button, then End Session."
         case .needsPlan: "Open Settings, then Plan."
         case let .macRefuses(reason, lockedMac): reason.nextStep(lockedMac: lockedMac)
         case .olderMacApp: "Update Vetro on the Mac."

@@ -51,6 +51,7 @@ final class VoiceOverUITests: XCTestCase {
             "pointer": "Pointer",
             "touch": "Touch",
             "split": "Split View",
+            "full": "Full Picture",
             "keyboard": "Keyboard",
             "commands": "Commands",
             "windows": "Windows",
@@ -63,6 +64,10 @@ final class VoiceOverUITests: XCTestCase {
         }
         XCTAssertTrue(app.buttons["workspace.tool.pointer"].isSelected)
         XCTAssertFalse(app.buttons["workspace.tool.touch"].isSelected)
+        let end = app.buttons["workspace.disconnectButton"]
+        XCTAssertEqual(end.label, "End Session")
+        XCTAssertEqual(end.value as? String, "Studio Mac · Connected on this network")
+        XCTAssertTrue(end.isHittable)
         try performStrictAudit(on: app, screen: "workspace-fan", types: .vetro.subtracting(.elementDetection))
 
         tapCenter(of: app.buttons["workspace.tool.touch"])
@@ -77,9 +82,7 @@ final class VoiceOverUITests: XCTestCase {
         let list = app.scrollViews.containing(.button, identifier: "workspace.tool.mac").firstMatch
         if list.exists, !list.frame.contains(mac.frame) { list.swipeUp() }
         tapCenter(of: mac)
-        XCTAssertTrue(app.buttons["workspace.disconnectButton"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons["workspace.disconnectButton"].label, "End Session")
-        XCTAssertTrue(app.buttons["workspace.disconnectButton"].isHittable)
+        XCTAssertTrue(app.scrollViews["workspace.macPanel"].waitForExistence(timeout: 5))
         for name in ["Mac Sound", "Copy From Mac", "Shortcut Bar"] {
             let row = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
             XCTAssertTrue(row.exists, "no \(name) switch")
@@ -307,7 +310,7 @@ final class VoiceOverUITests: XCTestCase {
     }
 
     private func expandSheet(in app: XCUIApplication) {
-        XCTAssertTrue(app.buttons["workspace.disconnectButton"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.scrollViews["workspace.macPanel"].waitForExistence(timeout: 5))
         let grabber = app.buttons["Sheet Grabber"]
         if grabber.exists {
             grabber.tap()

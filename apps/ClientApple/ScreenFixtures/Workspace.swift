@@ -18,6 +18,7 @@
         case macPanel
         case macPanelViewOnly
         case macPanelBlackScreens
+        case macCare
         case commands
         case commandsStart
         case shortcutEditor
@@ -36,6 +37,7 @@
         case simulator
         case pencil
         case gamepad
+        case gamepadFan
         case gamepadPlaces
         case gamepadSettings
         case macPanelSimulator
@@ -54,7 +56,7 @@
 
         fileprivate var scene: SampleDesktop.Scene {
             switch self {
-            case .gamepad, .gamepadPlaces, .gamepadSettings: .walk
+            case .gamepad, .gamepadFan, .gamepadPlaces, .gamepadSettings: .walk
             case .pencil: .drawing
             default: .windows
             }
@@ -64,12 +66,12 @@
             switch self {
             case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .locked, .fan, .macPanel,
                  .macPanelViewOnly, .commands, .commandsStart, .shortcutEditor, .practice, .macPanelBlackScreens,
-                 .macPanelSimulator, .macPrompt, .held, .heldLong, .heldOffline, .heldPlain:
+                 .macPanelSimulator, .macCare, .macPrompt, .held, .heldLong, .heldOffline, .heldPlain:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
             case .splitTouch: ScreenSetup(model: .touch, view: .split, isKeyboardShown: false)
             case .splitTouchKeyboard: ScreenSetup(model: .touch, view: .split, isKeyboardShown: true)
             case .splitTrackpad: ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false)
-            case .gamepad, .gamepadPlaces, .gamepadSettings:
+            case .gamepad, .gamepadFan, .gamepadPlaces, .gamepadSettings:
                 ScreenSetup(model: .touch, view: .full, isKeyboardShown: false, hasGamepad: true)
             case .fullTouch, .practiceTouch, .hold, .holdCorner, .hint, .simulator, .pencil:
                 ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
@@ -145,9 +147,9 @@
                     store: store,
                     foldObservationOverride: foldObservation(in: proxy.size),
                     observesHardwareInput: false,
-                    isToolFanOpen: fixture == .fan,
+                    isToolFanOpen: [.fan, .gamepadFan].contains(fixture),
                     isMacPanelPresented: [
-                        .macPanel, .macPanelViewOnly, .macPanelBlackScreens, .macPanelSimulator
+                        .macPanel, .macPanelViewOnly, .macPanelBlackScreens, .macPanelSimulator, .macCare
                     ].contains(fixture)
                 )
             }
@@ -248,7 +250,7 @@
         }
 
         private static func showDevices(for fixture: WorkspaceFixture, in store: WorkspaceStore) {
-            guard [.simulator, .macPanelSimulator, .pencil, .gamepad, .gamepadPlaces, .gamepadSettings]
+            guard [.simulator, .macPanelSimulator, .pencil, .gamepad, .gamepadFan, .gamepadPlaces, .gamepadSettings]
                 .contains(fixture)
             else {
                 return
@@ -314,7 +316,8 @@
                 size: fixture == .fullDisplay ? CGSize(width: 1608, height: 3000) : CGSize(width: 2560, height: 1600),
                 scene: fixture.scene
             )
-            if fixture == .macPanel || fixture == .macPanelViewOnly {
+            if fixture == .macCare { store.shownFunction = .freeUpSpace }
+            if [.macPanel, .macPanelViewOnly, .macCare].contains(fixture) {
                 if ProcessInfo.processInfo.arguments.contains("--vetro-ui-test-notifications") {
                     let (past, mac) = (Date.now.addingTimeInterval(-90000), host.publicKeyHex)
                     let (denied, approved) = (UUID(), UUID())

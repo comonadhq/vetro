@@ -37,7 +37,7 @@ Add a function in four steps:
 - Return opens nothing.
 - The word on the first screen stays after Cancel and after a failed connection. A Session clears it (`WorkspaceRootView`).
 - No letter shows behind or below a search field. The page fades to its color above the field, and it stays plain from there to the bottom edge (`KitBottomEdge`).
-- Each other lower bar with a button has the same edge. In This Mac, the page fades only while more tiles follow. On an iPhone on its side, the bar of the plan page has the plain color and no fade.
+- Each other lower bar with a button has the same edge. This Mac has no bar with a button. Its page fades only while more tiles follow. On an iPhone on its side, the bar of the plan page has the plain color and no fade.
 
 ## Functions that cannot work
 
@@ -45,9 +45,9 @@ Add a function in four steps:
 - The function stays in its place and is dim. A tap starts nothing.
 - `Only This Display` and `Black Screens` are exceptions, because the Mac app does not offer them yet. With no offer from the Mac, no page and no search shows them.
 - `docs/reference/b20-s5-only-this-display-contract.md` and `docs/reference/b22-s4-black-screens-contract.md` hold their rules. The search in Vetro for Mac leaves out `Black Screens` in the same way.
-- This Mac shows each reason one time below the tiles, with the names of the functions.
+- This Mac shows each reason one time below the tiles, with the names of the functions. The page Care shows the reason in the row of each function.
 - The reasons of a blocked Mac are the texts of `InputBlockReason`. For a locked Mac that this iPhone can unlock, the next step is Unlock on the Mac picture.
-- In Controls, Split View stays and is dim when the screen is too low. VoiceOver reads the reason there, and Commands shows it, because the fan has no room for a sentence.
+- In Controls, Split View stays and is dim when the screen is too low. Controls shows the next step below it, and VoiceOver reads the reason and the next step. Commands shows both.
 - While a file is on its way, This Mac shows Cancel Transfer in the place of Send File.
 - Unlock Mac is off on an iPad, also with no Session. On an iPhone, a message says when the Mac is not locked, and it ends when the Mac locks. With an older Mac app, the message says only that the app is too old.
 - A locked Mac reports only the lock. When its input is also off, the phone cannot see if View-Only or a missing permission stops it. The reason is then View-Only.
@@ -74,6 +74,7 @@ Add a function in four steps:
 | FIND-1 | `settings-rows` | `apps/ClientAppleTests/SettingsIndexTests.swift` |
 | FIND-2 | `function-search-home`, `function-search-order`, `function-names`, `clipboard-old-names` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-2 | `function-page-opens`, `function-mark-ends`, `function-mark-controls` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
+| FIND-2 | `mac-care-link` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | FIND-2 | `first-screen-search-opens`, `commands-open-homes` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | FIND-2 | `first-screen-word` | `apps/ClientAppleTests/MacSwitchTests+Answers.swift` |
 | FIND-2 | `plan-restore-link` | `apps/ClientAppleTests/PaymentPageTests.swift` |

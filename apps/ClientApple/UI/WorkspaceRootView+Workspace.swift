@@ -289,7 +289,7 @@ extension WorkspaceRootView {
                 .accessibilityHidden(isToolFanOpen)
             keyboardHandles(places: places)
             zoomPill(places: places)
-            toolButton(places: places)
+            toolButton(places: places, hostName: hostName)
         }
         Color.clear
             .frame(width: 0, height: 0)
@@ -324,13 +324,14 @@ extension WorkspaceRootView {
         }
     }
 
-    private func toolButton(places: SessionPlaces) -> some View {
+    private func toolButton(places: SessionPlaces, hostName: String) -> some View {
         let button = places.frame(of: .toolButton) ?? .zero
         return ToolFanView(
             setup: store.shownScreenSetup,
             isOverPicture: places.layout.pose == .full,
             facts: functionFacts(in: places.snapshot),
             blockedReason: store.inputBlockReason?.title,
+            macLine: macLine(of: hostName),
             listFrame: places.toolList.offsetBy(dx: -button.midX, dy: -button.midY),
             isLeftHanded: store.isLeftHanded,
             isOpen: toolFan,
@@ -339,8 +340,11 @@ extension WorkspaceRootView {
                     selectTool(tool)
                 }
             },
+            onEnd: { store.runUnlessPalm(endSession) },
             displays: displayChoices,
-            keyboardChoice: keyboardChoice
+            keyboardChoice: keyboardChoice,
+            speak: speakChoice,
+            gamepad: gamepadTools
         )
         .gesture(PalmGuard(store: store))
         .background(measureRegionFrame { WorkspaceMeasuredFrames(toolButtonFrame: $0) })
@@ -382,10 +386,8 @@ extension WorkspaceRootView {
         store.finishPhoneText()
         switch tool {
         case .mac:
-            store.endGamepad()
             isMacPanelPresented = true
         case .windows:
-            store.endGamepad()
             store.displayFocusState.isDisplayFocusSheetPresented = true
         case .commands:
             store.endGamepad()

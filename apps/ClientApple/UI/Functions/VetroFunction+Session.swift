@@ -3,16 +3,16 @@ import Foundation
 extension VetroFunction {
     static let controls = [
         pointer, touch, splitView, keyboard, deviceKeyboard, commands, keepAsKey, editShortcutBar, dictation,
-        unlockMac, zoom
+        unlockMac, zoom, endSession
     ]
     static let windows = [
         vetroDisplay, textSize, onlyThisDisplay, blackScreens, displays, arrangeWindows, followWindow
     ]
     static let thisMac = [
         switchMac, macSound, clipboardSync, shortcutBar, gamepad, pencil, simulatorFingers, sendClipboard, sendFile,
-        sendPhotos, trackingSpeed, macResources, freeUpSpace, removeApp, macAppUpdate, lockMac, sleepMac,
-        endSession
+        sendPhotos, trackingSpeed, macResources, freeUpSpace, removeApp, macAppUpdate, lockMac, sleepMac
     ]
+    static let care = [macResources, freeUpSpace, removeApp, macAppUpdate]
 
     static let pointer = VetroFunction(
         id: "pointer",
@@ -303,10 +303,10 @@ extension VetroFunction {
     )
     static let endSession = VetroFunction(
         id: "endSession",
-        place: .thisMac,
+        place: .controls,
         title: "End Session",
         sentence: "Disconnects from this Mac.",
-        glyph: KitRowGlyph(systemImage: "xmark.circle", tint: .red),
+        glyph: KitRowGlyph(systemImage: "xmark.circle", tint: .gray),
         words: ["Disconnect"]
     )
 }

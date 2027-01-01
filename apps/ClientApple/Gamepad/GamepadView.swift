@@ -46,8 +46,10 @@ struct GamepadView: View {
                 }
                 .accessibilityHidden(true)
             }
-            GamepadBar(store: store)
-                .placed(in: isMoving ? layout.movingBarFrame : layout.topBarFrame)
+            if isMoving {
+                GamepadBar(store: store)
+                    .placed(in: layout.movingBarFrame)
+            }
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: store.showsGamepadControls)
         .closingSheet(isPresented: Binding(
@@ -108,38 +110,12 @@ private struct GamepadBar: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            if store.gamepad.isMoving {
-                word("Original Places") {
-                    store.changeGamepadSettings { $0.moves = [:] }
-                }
-                word("Done", isMain: true) { store.setGamepadMoving(false) }
-            } else {
-                let touchesPicture = store.gamepad.touchesPicture
-                symbol(
-                    touchesPicture ? "gamecontroller.fill" : "hand.point.up.left.fill",
-                    label: touchesPicture ? "Show the Gamepad" : "Touch the Mac Picture",
-                    action: store.switchGamepadTouches
-                )
-                symbol("slider.horizontal.3", label: "Gamepad Settings") { store.setGamepadSheet(isPresented: true) }
+            word("Original Places") {
+                store.changeGamepadSettings { $0.moves = [:] }
             }
+            word("Done", isMain: true) { store.setGamepadMoving(false) }
         }
         .foregroundStyle(.white)
-    }
-
-    private func symbol(
-        _ systemImage: String,
-        label: LocalizedStringResource,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: 17, weight: .semibold))
-                .frame(width: 44, height: 44)
-                .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .modifier(GamepadPlate(isPressed: false, isRound: true))
-        .accessibilityLabel(Text(label))
     }
 
     private func word(

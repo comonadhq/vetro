@@ -141,6 +141,21 @@ extension DragLockSessionTests {
         })
     }
 
+    @Test("Leave Gamepad asks for the drop first, and then it ends the form [control:client-gamepad-leave]")
+    func leaveGamepadWaitsForTheDrop() async throws {
+        try await withLockedDrag(prepare: { $0.setGamepad(isOn: true) }, { rig in
+            rig.store.useGamepadTool(.leave)
+            #expect(rig.store.screenSetup.hasGamepad)
+            #expect(rig.store.menus.notice?.key == Self.dropFirst)
+            #expect(rig.store.dragLock == .locked)
+
+            rig.store.dropLockedItem()
+            rig.store.useGamepadTool(.leave)
+            #expect(!rig.store.screenSetup.hasGamepad)
+            #expect(await buttons(rig) == [true, false])
+        })
+    }
+
     @Test("The end of the move of the controls keeps the item [control:drag-lock-places]")
     func endOfTheMoveKeepsTheItem() async throws {
         try await withLockedDrag(prepare: { store in

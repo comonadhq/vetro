@@ -8,7 +8,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 
 - `ScreenSetup` holds the model, the view and the keyboard (`apps/ClientApple/State/ScreenModel.swift`). It replaces the input mode, the deck visibility and the full-screen Trackpad mode.
 - `ScreenSetup.routing(on:)` is the only gesture table. On the picture, Touch touches the Mac and Pointer moves the pointer. The trackpad always moves the pointer.
-- `ScreenSetup.selecting(_:)` changes one thing for each tool. Windows and This Mac change nothing.
+- `ScreenSetup.selecting(_:)` changes one thing for each tool. Windows and This Mac change nothing, also in the `Gamepad` form.
 - `WorkspaceStore.applyScreenSetup(_:)` cancels scroll momentum, drags and touches when the model or the view changes (`apps/ClientApple/State/WorkspaceStore+Screen.swift`).
 - `ScreenSetupPreference` stores the setup for each paired Mac. With no stored setup, an iPad starts in Full with Touch, and an iPhone starts in Split with Pointer.
 - On an iPad, a hardware keyboard or pointer opens Full. On an iPhone, a hardware keyboard does the same. The old setup returns when the person removes it, unless they selected Split View or Keyboard in that time. Pointer and Touch also change the old setup. A second keyboard or mouse event changes nothing. `docs/reference/b20-s12-start-contract.md` gives each new Session.
@@ -33,13 +33,16 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 ## Controls
 
 - `ToolFanView` shows one button. In Split it stays on the trackpad. In Full it floats at the lower right corner, or between the two key halves, and it fades after 3 seconds (`apps/ClientApple/UI/Deck/ToolFanView.swift`).
-- The panel groups Pointer with Touch and Split View with Keyboard. A check mark shows each active tool. Commands, Windows and This Mac have one row each.
-- The panel sits above the button or beside it in a short window. Large text and narrow windows put the tools in one column. The panel scrolls when space is short.
+- A choice and a switch look different. Pointer or Touch is one choice, and Split View or Full Picture is the other one (`FanSegments`). The selected part is filled. Keyboard is a switch with a check mark. A tap on the selected part changes nothing.
+- One sentence below Pointer and Touch says what the finger does. When the screen is too low for Split View, one line gives the next step.
+- Commands, Windows and This Mac have one row each, with one short line. Dictation has a row above them while no keyboard shows (`voice-phone-contract.md`).
+- The panel sits above the button or beside it in a short window. Large text and narrow windows put the tools in one column. On a phone on its side, the panel has two columns, so it does not scroll there with no keyboard. The panel scrolls when space is short.
 - The display buttons show above the tools. The keyboard of the device can open directly from Controls when the Mac accepts text.
 - An open panel is modal. Assistive tools cannot reach the picture, the keyboard or the trackpad behind it. When the panel closes, its tools leave the screen. No new key goes to the Mac, also not from the keyboard of the device or a hardware keyboard. An open composition goes out before that. A Mac key that a finger already holds still completes.
 - `MacPanelView` replaces the top strip, the deck bar and both More menus (`apps/ClientApple/UI/Deck/MacPanelView.swift`). `docs/reference/b20-s8-function-homes-contract.md` gives its content and the place of each function.
-- The panel opens as high as its content, and End Session stays at its bottom edge.
-- End Session needs 2 taps, because the panel opens first.
+- End Session is the last row of the V menu, behind a line. It does not scroll. Its second line gives the name of the Mac and the way to it.
+- End Session needs 2 taps: the V button and the row. It asks no question. It has the color of the text, because red shows an open microphone or a step that deletes something. `WorkspaceRootView.endSession()` is its one call.
+- `MacPanelView` opens as high as its content.
 
 ## Zoom pill
 
@@ -161,6 +164,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-TOOL-1 | `screen-tool-changes-one-thing` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | SM-TOOL-1 | `tool-button-place` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
 | SM-TOOL-1 | `tool-list-fits`, `tool-fan-short-window`, `tool-fan-names` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
+| SM-TOOL-1 | `fan-options` | `apps/ClientAppleTests/ToolFanTests.swift` |
 | SM-TOOL-1 | `banner-clear-of-controls`, `banner-clear-of-crease`, `banner-target`, `banner-buttons-below` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
 | SM-FREE-1 | `session-places-table`, `session-places-free`, `session-places-room`, `session-places-drop-label` | `apps/ClientAppleTests/SessionPlacesTests.swift` |
 | SM-FREE-2 | `banner-largest-text`, `banner-long-time`, `practice-full-touch` | `apps/ClientAppleTests/SessionMessageTests.swift` |

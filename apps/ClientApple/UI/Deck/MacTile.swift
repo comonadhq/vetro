@@ -4,18 +4,17 @@ enum MacTile: CaseIterable {
     case sendClipboard, sendPhotos, sendFile
     case lockMac, sleepMac
     case trackingSpeed, gestures, gamepad, pencil, simulatorFingers
-    case macResources, freeUpSpace, removeApp
-    case macAppUpdate, macDetails, settings
+    case care, macDetails, settings
 
     enum Group: CaseIterable {
-        case send, power, controls, manage
+        case send, power, controls, more
 
-        var title: LocalizedStringResource? {
+        var title: LocalizedStringResource {
             switch self {
             case .send: "Send to Mac"
-            case .power: nil
+            case .power: "Power"
             case .controls: "Control"
-            case .manage: "This Mac"
+            case .more: "More"
             }
         }
     }
@@ -25,7 +24,7 @@ enum MacTile: CaseIterable {
         case .sendClipboard, .sendPhotos, .sendFile: .send
         case .lockMac, .sleepMac: .power
         case .trackingSpeed, .gestures, .gamepad, .pencil, .simulatorFingers: .controls
-        case .macResources, .freeUpSpace, .removeApp, .macAppUpdate, .macDetails, .settings: .manage
+        case .care, .macDetails, .settings: .more
         }
     }
 
@@ -40,11 +39,7 @@ enum MacTile: CaseIterable {
         case .gamepad: .gamepad
         case .pencil: .pencil
         case .simulatorFingers: .simulatorFingers
-        case .macResources: .macResources
-        case .freeUpSpace: .freeUpSpace
-        case .removeApp: .removeApp
-        case .macAppUpdate: .macAppUpdate
-        case .gestures, .macDetails, .settings: nil
+        case .gestures, .care, .macDetails, .settings: nil
         }
     }
 }
@@ -56,8 +51,7 @@ extension WorkspaceStore {
             case .sendPhotos: fileTransferMenuMode == .send
             case .gamepad, .pencil, .simulatorFingers: macAction(of: tile) != nil
             case .macDetails: hasMacDetails
-            case .sendClipboard, .sendFile, .lockMac, .sleepMac, .trackingSpeed, .gestures, .macResources,
-                 .freeUpSpace, .removeApp, .macAppUpdate, .settings:
+            case .sendClipboard, .sendFile, .lockMac, .sleepMac, .trackingSpeed, .gestures, .care, .settings:
                 true
             }
         }
@@ -70,7 +64,9 @@ extension WorkspaceStore {
     var notedInThisMac: [VetroFunction] {
         let modes = MacMode.allCases.map(\.function)
         let shown = macModes.map(\.function)
-        return VetroFunction.thisMac.filter { !modes.contains($0) || shown.contains($0) }
+        return VetroFunction.thisMac.filter { function in
+            !VetroFunction.care.contains(function) && (!modes.contains(function) || shown.contains(function))
+        }
     }
 }
 

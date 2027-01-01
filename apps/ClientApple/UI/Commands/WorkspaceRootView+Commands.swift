@@ -43,10 +43,10 @@ extension WorkspaceRootView {
         }
         let sendFile = VetroAction(.sendFile) { showingFileImporter = true }
         let sendPhotos = VetroAction(.sendPhotos) { store.openPhotoPicker() }
-        let endSession = VetroAction(.endSession) { await store.disconnect(reason: "user disconnected") }
+        let end = VetroAction(.endSession) { endSession() }
         let editKeys = VetroAction(.editShortcutBar) { store.openShortcutEditor() }
         return tools + store.macSwitches + store.macModes + [store.sendClipboardAction, sendFile, sendPhotos]
-            + store.macToolActions + [editKeys, endSession]
+            + store.macToolActions + [editKeys, end]
     }
 
     func commandsSheet(facts: FunctionFacts) -> some View {

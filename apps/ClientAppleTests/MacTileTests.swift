@@ -24,10 +24,9 @@ struct MacTileTests {
             .sendClipboard, .sendPhotos, .sendFile,
             .lockMac, .sleepMac,
             .trackingSpeed, .gestures, .gamepad, .pencil, .simulatorFingers,
-            .macResources, .freeUpSpace, .removeApp,
-            .macAppUpdate, .macDetails, .settings
+            .care, .macDetails, .settings
         ])
-        let elsewhere: [VetroFunction] = [.switchMac, .macSound, .clipboardSync, .shortcutBar, .endSession]
+        let elsewhere = [.switchMac, .macSound, .clipboardSync, .shortcutBar] + VetroFunction.care
         let functions = MacTile.allCases.compactMap(\.function)
         #expect(Set(functions.map(\.id)).count == functions.count)
         #expect(Set((functions + elsewhere).map(\.id)) == Set(VetroFunction.thisMac.map(\.id)))

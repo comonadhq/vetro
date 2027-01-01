@@ -97,8 +97,7 @@ final class SearchFieldEdgeUITests: XCTestCase {
     func testNoLetterShowsBelowTheOtherLowerBars() throws {
         let bars = [
             ("lobby-empty", "lobby.scanButton"),
-            ("upgrade", "upgrade.buy"),
-            ("workspace-mac-panel", "workspace.disconnectButton")
+            ("upgrade", "upgrade.buy")
         ]
         for (screen, name) in bars {
             let app = XCUIApplication()
@@ -109,10 +108,9 @@ final class SearchFieldEdgeUITests: XCTestCase {
             app.launch()
             let button = app.buttons[name]
             XCTAssertTrue(button.waitForExistence(timeout: 20), screen)
-            let panel = app.scrollViews["workspace.macPanel"]
             for step in 1 ... 3 {
                 let bar = button.frame
-                let gap = min(app.frame.maxY, panel.exists ? panel.frame.maxY : .infinity) - bar.maxY
+                let gap = app.frame.maxY - bar.maxY
                 // The home indicator can cover the lower half of the gap on a landscape iPad.
                 let below = CGRect(
                     x: bar.minX + 12,

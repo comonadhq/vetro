@@ -168,10 +168,14 @@ extension FoldablePoseLayoutTests {
 
     @Test("Each tool has one named place in the controls [control:tool-fan-names]")
     func controlsKeepEveryTool() {
-        let tools = SessionToolGroup.input + SessionToolGroup.layout + SessionToolGroup.pages
-        #expect(tools == ScreenTool.allCases)
-        let names = tools.map { String(localized: $0.title) }
-        #expect(Set(names).count == tools.count)
+        let facts = FunctionFacts(isConnected: true)
+        let setup = ScreenSetup.firstUse(isPad: false)
+        let options = facts.fingerOptions(in: setup) + facts.viewOptions(in: setup)
+        let rows = [ScreenTool.keyboard] + SessionToolGroup.pages
+        #expect(options.compactMap { ScreenTool(rawValue: $0.id) } + rows == ScreenTool.allCases)
+        #expect(SessionToolGroup.pages.allSatisfy { $0.detail != nil })
+        let names = (options.map(\.title) + rows.map(\.title)).map { String(localized: $0) }
+        #expect(Set(names).count == ScreenTool.allCases.count + 1)
         #expect(names.allSatisfy { !$0.isEmpty })
     }
 

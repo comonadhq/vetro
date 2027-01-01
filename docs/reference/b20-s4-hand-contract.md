@@ -9,7 +9,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions.
 - The step changes the pointer on the trackpad and on the picture in Pointer. Scrolling, a mouse, a Pencil and direct touches do not change.
 - A card holds the slider. It sits at the top of the trackpad, or at the top of the picture when no trackpad shows. The trackpad stays in use, so the person feels each step at once.
 - This Mac opens the card. Commands finds it by its name.
-- Mac Details and Settings are tiles in the same grid. When the panel is higher than the screen, each tile scrolls above the End Session bar.
+- Mac Details and Settings are tiles in the same grid. When the panel is higher than the screen, each tile scrolls.
 - The card is not a sheet. It hides the practice card, a banner at the same place and the keyboard button until the person taps Done. A search result that opens a keyboard closes the card.
 
 ## Left-Handed Controls

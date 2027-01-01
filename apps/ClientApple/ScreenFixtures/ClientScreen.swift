@@ -20,6 +20,7 @@
         case workspaceMacPanel = "workspace-mac-panel"
         case workspaceMacPanelViewOnly = "workspace-mac-panel-view-only"
         case workspaceMacPanelBlackScreens = "workspace-mac-panel-black-screens"
+        case workspaceMacCare = "workspace-mac-care"
         case workspaceCommands = "workspace-commands"
         case workspaceCommandsStart = "workspace-commands-start"
         case workspaceCommandsEmpty = "workspace-commands-empty"
@@ -45,6 +46,7 @@
         case workspacePencil = "workspace-pencil"
         case workspacePencilOffer = "workspace-pencil-offer"
         case workspaceGamepad = "workspace-gamepad"
+        case workspaceGamepadFan = "workspace-gamepad-fan"
         case workspaceGamepadPlaces = "workspace-gamepad-places"
         case workspaceGamepadSettings = "workspace-gamepad-settings"
         case workspaceMacPanelSimulator = "workspace-mac-panel-simulator"
@@ -279,6 +281,7 @@
             case .workspaceMacPanel: WorkspaceFixture.macPanel
             case .workspaceMacPanelViewOnly: WorkspaceFixture.macPanelViewOnly
             case .workspaceMacPanelBlackScreens: WorkspaceFixture.macPanelBlackScreens
+            case .workspaceMacCare: WorkspaceFixture.macCare
             case .workspaceCommands: WorkspaceFixture.commands
             case .workspaceCommandsStart: WorkspaceFixture.commandsStart
             case .workspaceCommandsEmpty: SessionMomentFixture.commandsEmpty
@@ -304,6 +307,7 @@
             case .workspacePencil: WorkspaceFixture.pencil
             case .workspacePencilOffer: SessionMomentFixture.pencilOffer
             case .workspaceGamepad: WorkspaceFixture.gamepad
+            case .workspaceGamepadFan: WorkspaceFixture.gamepadFan
             case .workspaceGamepadPlaces: WorkspaceFixture.gamepadPlaces
             case .workspaceGamepadSettings: WorkspaceFixture.gamepadSettings
             case .workspaceMacPanelSimulator: WorkspaceFixture.macPanelSimulator
