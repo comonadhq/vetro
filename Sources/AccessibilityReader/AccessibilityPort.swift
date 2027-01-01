@@ -81,6 +81,7 @@ public enum SelectedFilesResult: Equatable, Sendable {
 
 public protocol AccessibilityPort: Sendable {
     var now: ContinuousClock.Instant { get }
+    func pause(for duration: Duration) async throws
     func menuBar(of processID: Int32) throws(AccessibilityFailure) -> AccessibilityElement?
     func menuNode(_ element: AccessibilityElement) throws(AccessibilityFailure) -> MenuNode
     func isFrontmost(_ processID: Int32) throws(AccessibilityFailure) -> Bool
@@ -108,6 +109,7 @@ public protocol AccessibilityPort: Sendable {
 }
 
 public extension AccessibilityPort {
+    func pause(for duration: Duration) async throws { try await Task.sleep(for: duration) }
     func processID(of element: AccessibilityElement) -> Int32? { element.processID }
     func pageAccess(in _: FrontApp) -> PageAccess? { nil }
     func helpText(_: AccessibilityElement) throws(AccessibilityFailure) -> String? { nil }

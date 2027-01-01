@@ -54,10 +54,10 @@ struct DesktopBargeInAndMicTests {
 
         let session = try #require(backend.latestSession)
         session.emit(.volatile("The"))
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(40))
         #expect(desktop.readingAnswer && voice.isSpeaking)
         session.emit(.volatile("The Preview button is at the top"))
-        try await Task.sleep(for: .milliseconds(160))
+        try await Task.sleep(for: .milliseconds(40))
         #expect(desktop.readingAnswer && voice.isSpeaking)
         #expect(desktop.talk.heard.isEmpty && desktop.phase == .idle)
 
@@ -86,6 +86,7 @@ struct DesktopBargeInAndMicTests {
         session.emit(.volatile("Click Preview"))
         try await suite.waitUntil { !desktop.readingAnswer && !voice.isSpeaking }
         session.emit(.finalized("Click Preview"))
+        try await suite.skipPause(after: "Click Preview", in: desktop)
         try await suite.waitUntil {
             guard case let .review(control, .press, .exactName) = desktop.phase else { return false }
             return control.name == "Preview"
@@ -107,7 +108,7 @@ struct DesktopBargeInAndMicTests {
         desktop.beginSpeaking("I found the Preview button near the top of this window.", using: voice)
         let session = try #require(backend.latestSession)
         session.emit(.volatile("top"))
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(40))
         #expect(desktop.readingAnswer && desktop.talk.ear.partial.isEmpty && desktop.talk.heard.isEmpty)
 
         desktop.stopSpeaking()
@@ -118,11 +119,12 @@ struct DesktopBargeInAndMicTests {
             isSpeaking: false
         )
         session.emit(.finalized("top"))
-        try await Task.sleep(for: .milliseconds(160))
+        try await Task.sleep(for: .milliseconds(40))
         #expect(desktop.talk.ear.text.isEmpty && desktop.phase == .idle && suite.windows.pressed.isEmpty)
         #expect(desktop.talk.suppressedEchoReply == nil)
 
         session.emit(.finalized("Click Preview"))
+        try await suite.skipPause(after: "Click Preview", in: desktop)
         try await suite.waitUntil {
             guard case let .review(control, .press, .exactName) = desktop.phase else { return false }
             return control.name == "Preview"
@@ -132,7 +134,7 @@ struct DesktopBargeInAndMicTests {
         desktop.beginSpeaking("You can scroll down to see the Preview button.", using: voice)
         let nextSession = try #require(backend.latestSession)
         nextSession.emit(.volatile("scroll down"))
-        try await Task.sleep(for: .milliseconds(80))
+        try await Task.sleep(for: .milliseconds(40))
         desktop.stopSpeaking()
         let expired = ContinuousClock.now - .seconds(5)
         desktop.talk.recentSpeech = SpeechEchoFilter.RecentSpeech(
@@ -229,6 +231,7 @@ struct DesktopBargeInAndMicTests {
         mac.turnAsk(true)
         mac.ask.services.preferences.input = "custom-mic-uid"
         let desktop = mac.ask.services.desktop
+        desktop.talk.ear.reopenPause = .milliseconds(1)
         defer { desktop.endTalk() }
         let backend = FakeDictationBackend()
         desktop.beginTalk(on: mac) { _ in backend }

@@ -394,10 +394,11 @@ public struct PreparedAsk: Sendable {
 
     public func confirmSwitch(
         _ result: AskEnd,
-        pause: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        pause: (@Sendable (Duration) async throws -> Void)? = nil,
         while allowed: @Sendable () -> Bool
     ) async -> AskEnd {
         guard result == .unconfirmed, let expected = expectedSwitch else { return result }
+        let pause = pause ?? { try await port.pause(for: $0) }
         for delay in [50, 100, 200] {
             guard allowed(), await (try? pause(.milliseconds(delay))) != nil,
                   allowed(), (try? port.isFrontmost(look.processID)) == true else { break }

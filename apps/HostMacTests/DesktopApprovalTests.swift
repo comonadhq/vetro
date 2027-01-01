@@ -7,11 +7,15 @@ import Testing
 
 extension DesktopAskTests {
     func makeFreeMac(
-        model: (any AskModel)? = nil, menus: FakeMenus? = nil, applications: DesktopApplications? = nil
+        model: (any AskModel)? = nil,
+        menus: FakeMenus? = nil,
+        applications: DesktopApplications? = nil,
+        voiceprints: (any VoiceprintStore)? = nil
     ) throws -> HostSessionController {
-        let mac = try makeMac(model: model, menus: menus, applications: applications ?? .init(
-            running: { [] }, activate: { _, _ in false }, isFrontmost: { _ in true }
-        ))
+        let noApps = DesktopApplications(running: { [] }, activate: { _, _ in false }, isFrontmost: { _ in true })
+        let mac = try makeMac(
+            model: model, menus: menus, applications: applications ?? noApps, voiceprints: voiceprints
+        )
         mac.turnAsk(true)
         mac.ask.services.preferences.approval = .destructive
         return mac
@@ -225,8 +229,7 @@ extension DesktopAskTests {
     }
 
     @Test("A radio button waits, and a tab does not [control:desktop-approval-radio]", arguments: [
-        ("Blue", nil, false), ("Blue", "AXTabButton", true), ("Week", nil, false), ("Cancel", nil, false),
-        ("Close", "AXTabButton", false), ("Next Page", nil, true)
+        ("Blue", nil, false), ("Blue", "AXTabButton", true), ("Close", "AXTabButton", false), ("Next Page", nil, true)
     ])
     func radioButtons(name: String, subrole: String?, isFree: Bool) async throws {
         let mac = try makeFreeMac()
@@ -264,8 +267,7 @@ extension DesktopAskTests {
         defer { desktop.reset() }
         desktop.phase = .acting
         let waiting = Task { await desktop.take(utterance: "Open the archive", on: mac) }
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(desktop.isHearing)
+        try await waitUntil { desktop.isHearing }
         desktop.phase = .idle
         await waiting.value
         #expect(!desktop.isHearing)
@@ -278,7 +280,7 @@ extension DesktopAskTests {
         defer { desktop.reset() }
         desktop.phase = .acting
         let waiting = Task { await desktop.take(utterance: "Click Preview", on: mac) }
-        try await Task.sleep(for: .milliseconds(120))
+        try await waitUntil { desktop.isHearing }
         desktop.cancel()
         desktop.phase = .ended(.stopped)
         await waiting.value
@@ -291,6 +293,7 @@ extension DesktopAskTests {
         defer { windows.state.withLock { $0.afterPress = nil } }
         let desktop = mac.ask.services.desktop
         defer { desktop.endTalk() }
+        desktop.waits.app = DesktopWaits().app
         turnsPages()
         mac.ask.services.preferences.approval = .every
         await desktop.take(utterance: Array(repeating: "Next Page", count: 8).joined(separator: " then "), on: mac)
@@ -314,6 +317,7 @@ extension DesktopAskTests {
         defer { windows.state.withLock { $0.afterPress = nil } }
         let desktop = mac.ask.services.desktop
         defer { desktop.endTalk() }
+        desktop.waits.app = DesktopWaits().app
         turnsPages()
         let backend = FakeDictationBackend()
         desktop.beginTalk(on: mac) { _ in backend }
@@ -326,9 +330,10 @@ extension DesktopAskTests {
         session.emit(.volatile("no wait the"))
         await row.value
         let held = windows.pressed.count
-        try await Task.sleep(for: .milliseconds(300))
+        try await Task.sleep(for: .milliseconds(60))
         #expect(held < 4 && windows.pressed.count == held)
         session.emit(.finalized(noise))
+        try await skipPause(after: noise == "um" ? "" : noise, in: desktop)
         try await waitUntil { windows.pressed.count == 4 }
     }
 

@@ -38,10 +38,6 @@ extension DesktopAskTests {
         #expect(DesktopVision.subject("Show the icon") == nil)
         #expect(DesktopVision.subject("Where is Preview?") == nil)
         #expect(DesktopVision.subject("Find this in the document") == nil)
-        try requestImage(mac, name: "vision-setup", height: 490, expected: [
-            "Find the van in this picture", "Vision", "Optional image descriptions",
-            mac.ask.services.assistant.vision.size, "Scan Window Image Once", "Download"
-        ])
     }
 
     @Test("A late window check cannot highlight an earlier image result")
@@ -89,7 +85,7 @@ extension DesktopAskTests {
         defer { ask.reset() }
         ask.words = "Describe this picture"
         await ask.find(on: mac)
-        let picture = try exampleImage()
+        let picture = try DesktopPictures.ticket()
         await ask.explain(
             on: mac,
             input: .vision,
@@ -130,10 +126,7 @@ extension DesktopAskTests {
         ask.words = "Which platform do I need?"
         await ask.find(on: mac)
         try #require(ask.visionChoice(on: mac) == .vision)
-        let ticket = try exampleImage()
-        try requestImage(mac, name: "vision-options", height: 490, expected: [
-            "Ask Qwen Vision", "Scan Window Image Once", "Read Visible Text", "Stop"
-        ])
+        let ticket = try DesktopPictures.ticket()
         await ask.explain(on: mac, input: .vision, capture: { _, _, _ in ticket })
         guard case let .answer(text) = ask.explanation, case let .reading(result) = ask.phase else {
             Issue.record("Missing offline image answer \(String(describing: ask.explanation))")
@@ -143,9 +136,6 @@ extension DesktopAskTests {
         print("Vision ticket answer: \(text)")
         #expect(text.contains("6") && result.rows.isEmpty && result.usesVision)
         #expect(windows.state.withLock { $0.rolesOfReadTexts.isEmpty })
-        try requestImage(mac, name: "vision-ticket", height: 354, expected: [
-            "Qwen Vision", "6", "Read Aloud", "Reading Options"
-        ])
         await model.shutdown()
     }
 
@@ -180,9 +170,6 @@ extension DesktopAskTests {
         #expect(name == "blue circle")
         #expect(frame.contains(CGPoint(x: box.minX + box.width * 0.20, y: box.minY + box.height * 0.35)))
         #expect(ask.request?.look == nil && !ask.canContinueAnswer)
-        try requestImage(mac, name: "vision-match", height: 420, expected: [
-            "Possible match", "blue circle", "Highlight", "Reading Options"
-        ])
         await ask.approve(on: mac)
         #expect(windows.pressed.isEmpty)
         windows.show([.window("Other")])

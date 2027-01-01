@@ -96,7 +96,7 @@ extension DesktopAsk {
         let (halts, limit) = (talk.halts, ContinuousClock.now + DesktopTalk.longestFinish)
         Task {
             while talk.ear.isRecording || talk.waiting > 0 || holdsEar || phase == .looking, limit > .now {
-                guard await (try? Task.sleep(for: .milliseconds(40))) != nil else { return }
+                guard await (try? waits.watch(.milliseconds(40))) != nil else { return }
             }
             guard talk.halts == halts, !holdsEar else { return }
             let next = Self.withoutFillers(words)

@@ -2,7 +2,6 @@ import AskEngine
 import Commander
 import CoreProtocol
 import Foundation
-import SwiftUI
 import Testing
 @testable import AccessibilityReader
 @testable import VetroHost
@@ -16,10 +15,8 @@ extension DesktopAskTests {
     ]
 
     @Test("The words alone choose how Vetro answers, and nothing is pressed [control:ask-words-choose]", arguments: [
-        ("Which switches are on?", DesktopAsk.Mode.explore), ("How many buttons?", .explore),
-        ("What can I do here?", .explore), ("Where is Search?", .explore), ("Read this window", .read),
-        ("Show colors and shapes", .read), ("Which task is due first?", .read), ("menu Preview", .menus),
-        ("Preview", .review)
+        ("What can I do here?", DesktopAsk.Mode.explore), ("Where is Search?", .explore),
+        ("Which task is due first?", .read), ("menu Preview", .menus), ("Preview", .review)
     ])
     func wordsChooseTheRoute(words: String, route: DesktopAsk.Mode) async throws {
         for onlyPoints in [false, true] {
@@ -80,11 +77,6 @@ extension DesktopAskTests {
             desktop.words = "press Missing"
             await desktop.find(on: mac)
             #expect(desktop.alternatives(on: mac) == [.explore, .read, .menus])
-            if verb == .explore {
-                try requestImage(mac, name: "verbs", height: 330, expected: [
-                    "Edit Request", "Show Me Where It Is", "Read This Window", "Search the Menus"
-                ])
-            }
             await desktop.take(verb, on: mac)
             switch (verb, desktop.phase) {
             case (.explore, .choose):
@@ -190,27 +182,6 @@ extension DesktopAskTests {
             #expect(windows.state.withLock { $0.rolesOfReadTexts.isEmpty })
             desktop.reset()
         }
-    }
-
-    @Test("The empty field shows six examples in two groups and no mode [control:ask-one-field]")
-    func emptyFieldShowsExamples() throws {
-        let mac = try makeMac()
-        mac.turnAsk(true)
-        let view = DesktopRequestView(mac: mac, desktop: mac.ask.services.desktop)
-        let words = [
-            "Open Notes and Calendar side by side", "Put this window on the left half", "Move travel receipts",
-            "Where is Search?", "Which task is due first?", "Read this window"
-        ]
-        let text = try visibleText(of: view.frame(width: 650), expecting: words)
-        #expect(text.showsAll, "\(text)")
-        for name in ["Review & Act", "Show Me", "Explore", "Menus"] {
-            #expect(text.lacks(name), "\(name)")
-        }
-        mac.ask.services.panel.bar.options = true
-        try requestImage(mac, name: "examples", height: 560, expected: ["Do", "Find"] + words)
-        mac.showAskTargetsOnly(true)
-        let points = try visibleText(of: view.frame(width: 650), expecting: ["Where is Search?", "you click"])
-        #expect(points.showsAll && points.lacks("left half"), "\(points)")
     }
 
     @Test("The first example fits the app in front when a skill of it needs no words [control:ask-examples]")

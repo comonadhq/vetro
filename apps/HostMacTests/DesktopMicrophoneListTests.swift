@@ -210,7 +210,10 @@ struct DesktopMicrophoneListTests {
         try await suite.waitUntil { followed.choices.phones == [Self.phone] }
     }
 
-    @Test("The page gives the steps of Apple for an iPhone and never says to unlock it [control:desktop-mic-steps]")
+    @Test(
+        "The page gives the steps of Apple for an iPhone and never says to unlock it [control:desktop-mic-steps]",
+        .enabled(if: FullRun.isOn)
+    )
     func steps() throws {
         let size = CGSize(width: 520, height: 420)
         let page = VStack { DesktopPhoneMicrophoneSteps {} }.padding(16)

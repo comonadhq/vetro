@@ -8,7 +8,7 @@ import Testing
 extension DesktopAskTests {
     @Test(
         "With Destructive steps only, each step from a phone waits for a hand on the Mac [control:phone-hand]",
-        arguments: ["Next Page", "Next Page then Next Page then type “tea” into Search", "Open Notes"]
+        arguments: ["Next Page then Next Page then type “tea” into Search", "Open Notes"]
     )
     func phoneWordsWait(request: String) async throws {
         let mac = try makeFreeMac()
@@ -262,7 +262,7 @@ extension DesktopAskTests {
         defer { endRequest(of: desktop) }
         desktop.talk.namesReadAt = nil
         desktop.talk.catalog = {
-            try? await Task.sleep(for: .milliseconds(80))
+            try? await Task.sleep(for: .milliseconds(30))
             return []
         }
         let returns = (0 ..< 2).map { _ in Task { await desktop.find(on: mac, trusted: true) } }

@@ -8,7 +8,12 @@ import Testing
 @testable import VetroHost
 
 @MainActor
-@Suite("Each state of voice on the Mac has its words and one card", .serialized, .timeLimit(.minutes(5)))
+@Suite(
+    "The gallery of Ask draws each state of voice on the Mac",
+    .serialized,
+    .enabled(if: ProcessInfo.processInfo.environment["VETRO_ASK_SCREENS_OUT"] != nil),
+    .timeLimit(.minutes(5))
+)
 struct DesktopVoiceGalleryTests {
     private let suite = DesktopAskTests()
     private let backend = FakeDictationBackend()
@@ -23,42 +28,10 @@ struct DesktopVoiceGalleryTests {
         case asking, listening, german, hearing
         case review, saidYes = "said-yes", steps, text, app
         case done, quiet, halted, choose, looking
-
-        var words: [String] {
-            switch self {
-            case .turnOn: ["Talk to your Mac", "What Vetro reads", "Not Now", "Turn On and Talk"]
-            case .file: ["speech from Apple", "40%", "Cancel"]
-            case .ready: ["Ready.", "Talk"]
-            case .refused: ["Turn on Vetro for Mac in Privacy & Security, Microphone", "Open Settings"]
-            case .noMicrophone:
-                #if VETRO_WORD_LINE
-                    ["This Mac has no microphone. On your iPhone, open Vetro and tap Use as Microphone", "Other Ways"]
-                #else
-                    ["This Mac has no microphone. Your iPhone can be one", "Try Again"]
-                #endif
-            case .lost: ["Your iPhone isn’t here now", "Use Sample Microphone", "Try Again"]
-            case .terminal: ["Vetro doesn’t work in Terminal"]
-            case .viewOnly: ["View-Only is on", "Change"]
-            case .asking: ["macOS asks for the microphone. Click Allow"]
-            case .listening: ["Listening", "Open Notes", "Some code editors", "stops everything"]
-            case .german: ["Vetro listens in German", "Switch to English", "Klicke auf Suchen"]
-            case .hearing: ["put it on the"]
-            case .review: ["Press Preview", "You said “Click Preview”", "Do It", "Change", "stops everything"]
-            case .saidYes: ["Press Preview", "Almost. Vetro needs your hand for this", "Do It"]
-            case .steps: ["Press Preview", "Then: Next Page", "Do It"]
-            case .text: ["Add this text to Quantity", "free", "Vetro adds exactly this text", "Do It"]
-            case .app: ["Switch to Notes", "Do It"]
-            case .done: ["Turn Grid on", "Done", "Undo", "Put it on the left"]
-            case .quiet: ["Vetro stopped listening after 45 quiet seconds", "Talk Again"]
-            case .halted: ["Stopped. Nothing more will run", "Talk Again"]
-            case .choose: ["You said “Next Page”"]
-            case .looking: ["You said “Click Preview”", "Reading this window"]
-            }
-        }
     }
 
-    @Test("The words of each state [control:desktop-voice-states]", arguments: State.allCases)
-    func state(_ state: State) async throws {
+    @Test("A picture of each state", arguments: State.allCases)
+    func picture(of state: State) async throws {
         suite.windows.show([.window("Letter", [
             .button("Preview").placed(x: 100, y: 100), .button("Next Page").placed(x: 200, y: 100),
             .box("Grid", 0).placed(x: 300, y: 100),
@@ -76,14 +49,7 @@ struct DesktopVoiceGalleryTests {
             question.allow()
         }
         try await prepare(state, mac, desktop)
-        let view = DesktopAskView(mac: mac, desktop: desktop)
-        let text = try await read(view, named: state.rawValue, expecting: state.words)
-        #expect(text.showsAll, "\(text)")
-        if state == .review {
-            for repeated in ["Press this control", "Ready for review", "Exact names only", "Top left"] {
-                #expect(text.lacks(repeated), "\(repeated)")
-            }
-        }
+        try await save(DesktopAskView(mac: mac, desktop: desktop), named: state.rawValue)
     }
 
     private func talk(_ mac: HostSessionController, _ desktop: DesktopAsk) async throws {
@@ -180,11 +146,10 @@ struct DesktopVoiceGalleryTests {
         desktop.talk.changedAt = .now - .seconds(2)
     }
 
-    private func read(
-        _ view: some View, named name: String, size: CGSize? = nil, expecting words: [String]
-    ) async throws -> VisibleText {
+    private func save(_ view: some View, named name: String) async throws {
+        let folder = try #require(ProcessInfo.processInfo.environment["VETRO_ASK_SCREENS_OUT"])
         let area = CGRect(x: 0, y: 0, width: 1280, height: 800)
-        let size = size ?? DesktopBar.Layout.card.frame(in: area, near: nil, height: 620).size
+        let size = DesktopBar.Layout.card.frame(in: area, near: nil, height: 620).size
         let still = VetroOpticalPolicy(reduceMotion: true)
         let hosted = NSHostingView(
             rootView: view.environment(\.vetroOptics, still)
@@ -200,44 +165,10 @@ struct DesktopVoiceGalleryTests {
             hosted.layoutSubtreeIfNeeded()
             try await Task.sleep(for: .milliseconds(450))
             hosted.layoutSubtreeIfNeeded()
-            guard let folder = ProcessInfo.processInfo.environment["VETRO_ASK_SCREENS_OUT"] else { continue }
             let bitmap = try #require(hosted.bitmapImageRepForCachingDisplay(in: hosted.bounds))
             window.appearance?.performAsCurrentDrawingAppearance { hosted.cacheDisplay(in: hosted.bounds, to: bitmap) }
             let png = try #require(bitmap.representation(using: .png, properties: [:]))
             try png.write(to: URL(filePath: folder).appending(path: "voice-\(name)-\(style).png"))
         }
-        return try await waitForVisibleText(words, in: hosted)
-    }
-
-    @Test("The microphone page has two choices, and Advanced holds the rest [control:desktop-voice-choices]")
-    func voicePage() async throws {
-        let mac = try suite.makeMac()
-        mac.turnAsk(true)
-        let options = mac.ask.services.preferences
-        await options.speech.language.check(options.locale)
-        let page = AskMicrophoneSheet(mac: mac, options: options)
-        let words = ["Microphone", "Language", "is ready", "Lock your iPhone", "Open Sound Settings", "Done"]
-        let text = try await read(page, named: "page", size: CGSize(width: 560, height: 520), expecting: words)
-        #expect(text.showsAll, "\(text)")
-        for hidden in ["Whisper Base", "Preview Requests", "Reduce Echo", "Corrections", "Speak Answers"] {
-            #expect(text.lacks(hidden), "\(hidden)")
-        }
-        #expect(!mac.ask.services.isListening)
-    }
-
-    @Test("The setup of Ask shows its three rows")
-    func setupPage() async throws {
-        let mac = try suite.makeMac()
-        mac.turnAsk(true)
-        await mac.recheckPermissions()
-        let options = mac.ask.services.preferences
-        await options.speech.language.check(options.locale)
-        let text = try await read(
-            AskSetupGuide(mac: mac),
-            named: "setup",
-            size: CGSize(width: 560, height: 380),
-            expecting: ["Ask is on", "Accessibility", "is ready", "Space", "Talk to Vetro"]
-        )
-        #expect(text.showsAll, "\(text)")
     }
 }

@@ -193,9 +193,9 @@ final class DesktopTalk {
 
     func watchSecurityBoundaries(on mac: HostSessionController) {
         guard securityWatch == nil, !undo.isEmpty || !conversation.turns.isEmpty else { return }
-        securityWatch = Task { [weak self, weak mac] in
+        securityWatch = Task { [weak self, weak mac, waits = mac.ask.services.desktop.waits] in
             defer { self?.securityWatch = nil }
-            while await (try? Task.sleep(for: .milliseconds(150))) != nil {
+            while await (try? waits.watch(.milliseconds(150))) != nil {
                 guard !Task.isCancelled, let self, let mac else { return }
                 if self.undo.isEmpty, self.conversation.turns.isEmpty { return }
                 if !mac.ask.isOn || mac.activeSessionID != nil || mac.currentInputBlock != nil {

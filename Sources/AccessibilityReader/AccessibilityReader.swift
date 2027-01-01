@@ -30,12 +30,12 @@ public actor AccessibilityReader {
         port: any AccessibilityPort,
         focusPort: (any TextFocusPort)? = nil,
         inputIdleAge: (@Sendable () -> Duration?)? = nil,
-        pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+        pause: (@Sendable (Duration) async throws -> Void)? = nil
     ) {
         self.port = port
         self.focusPort = focusPort
         self.inputIdleAge = inputIdleAge ?? ScreenCache.systemInputIdleAge
-        self.pause = pause
+        self.pause = pause ?? { try await port.pause(for: $0) }
     }
 
     public func invalidateScreenCache() {

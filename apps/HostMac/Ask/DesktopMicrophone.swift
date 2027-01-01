@@ -78,7 +78,7 @@ extension DesktopAsk {
         await mac.fieldLeave.appSwitch.bringToFront(last.processID)
         let end = ContinuousClock.now + Self.longestReturn
         while target(on: mac) == .blocked(.noWindow), end > .now {
-            guard await (try? Task.sleep(for: .milliseconds(40))) != nil else { return }
+            guard await (try? waits.watch(.milliseconds(40))) != nil else { return }
         }
     }
 

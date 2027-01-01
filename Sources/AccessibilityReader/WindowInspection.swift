@@ -107,7 +107,7 @@ public struct WindowScroll: Sendable {
 
     public func confirmed(while allowed: @Sendable () -> Bool) async -> Bool {
         for delay in [0, 80, 160, 320] {
-            guard allowed(), await (try? Task.sleep(for: .milliseconds(delay))) != nil,
+            guard allowed(), await (try? inspection.port.pause(for: .milliseconds(delay))) != nil,
                   inspection.isCurrent(while: allowed),
                   let value = try? inspection.port.screenPart(bar.element).number else { return false }
             if abs(value - target) < min(0.02, abs(start - target)), allowed() { return true }

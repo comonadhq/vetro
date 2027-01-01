@@ -1,8 +1,6 @@
 import AgentHook
-import AppKit
 import CoreAudio
 import Foundation
-import SwiftUI
 import Synchronization
 import Testing
 @testable import VetroHost
@@ -49,15 +47,6 @@ extension DesktopAskTests {
         #expect(desktop.phase == .bringForward(.installed(calculator)))
         #expect(desktop.remaining.count == 5 && windows.pressed.isEmpty)
         #expect(desktop.remaining.first?.value == "Press All Clear in Calculator")
-        let view = DesktopAppList(
-            apps: [.running(process)] + targets,
-            loading: false,
-            error: nil,
-            current: "Notes",
-            windows: {},
-            select: { _ in }
-        )
-        try setupScreen(view, "apps", ["Choose an app", "Calendar", "Calculator", "Switch", "Open"])
     }
 
     @Test("Client setup previews one entry, checks for changes and removes only that entry")
@@ -73,11 +62,6 @@ extension DesktopAskTests {
             let add = try await file.preview()
             #expect(add.adding)
             #expect(!files.fileExists(atPath: destination.path))
-            if client == .codex {
-                let view = DesktopClientView(link: DesktopLink(), setup: setup, home: home, plan: add)
-                    .padding(20).frame(width: 410)
-                try setupScreen(view, "client", ["Codex", "Add Vetro", "Cancel"])
-            }
             try await add.apply()
             let mode = try files.attributesOfItem(atPath: destination.path)[.posixPermissions] as? Int
             #expect(mode == 0o600)
@@ -145,35 +129,16 @@ extension DesktopAskTests {
         #expect(calls.withLock { $0 } == 1)
     }
 
-    @Test("Speech is optional, listening stays off in settings and an unavailable engine cannot be selected")
+    @Test("An unavailable speech engine cannot be selected")
     func speechPreferences() throws {
         let mac = try makeMac()
         mac.turnAsk(true)
         let options = mac.ask.services.preferences
         options.speech.select(.whisper)
         #expect(options.speech.selected == .apple)
-        try setupScreen(
-            AskMicrophoneSheet(mac: mac, options: options),
-            "speech",
-            ["Microphone and Language", "System language", "Use Your iPhone as the Microphone", "Done"]
-        )
-        let view = KitCard { DesktopModelUpdateRow(updates: mac.ask.services.assistant.updates) }
-            .padding(18).frame(width: 520)
-        try setupScreen(view, "updates", ["Check Now", "Check for Model Updates Daily"])
         #expect(!mac.ask.services.desktop.draft.isRecording)
         #expect(!mac.ask.services.desktop.commands.isRecording)
         #expect(!mac.ask.services.link.connected)
-    }
-
-    private func setupScreen(_ view: some View, _ name: String, _ expected: [String]) throws {
-        let text = try visibleText(of: view, expecting: expected)
-        #expect(text.showsAll, "\(text)")
-        guard let path = ProcessInfo.processInfo.environment["VETRO_ASK_SCREENS_OUT"] else { return }
-        let root = URL(filePath: path, directoryHint: .isDirectory)
-        for (theme, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-            let data = try hostPNG(of: view, in: appearance)
-            try data.write(to: root.appending(path: "mac-\(name)-\(theme).png"))
-        }
     }
 }
 

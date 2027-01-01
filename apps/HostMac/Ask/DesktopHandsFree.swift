@@ -337,7 +337,7 @@ extension DesktopAsk {
                 talk.notice = .missed("Vetro is still busy with the last request. Say “stop” to end it.")
                 return false
             }
-            guard await (try? Task.sleep(for: .milliseconds(40))) != nil else { return false }
+            guard await (try? waits.watch(.milliseconds(40))) != nil else { return false }
         }
         return talk.halts == halts && availableTarget(on: mac) != nil && !mac.ask.services.link.isPending
     }

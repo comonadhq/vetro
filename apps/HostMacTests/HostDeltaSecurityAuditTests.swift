@@ -1,5 +1,4 @@
 import AskEngine
-import AVFAudio
 import Commander
 import CoreGraphics
 import CoreProtocol
@@ -129,90 +128,37 @@ struct HostDeltaSecurityAuditTests {
         }
     }
 
-    private static let ownerLines = [0.99, 1.0, 1.01].map {
-        voiceSamples(f0Hz: 180 * $0, formantsHz: [520, 1450, 2650])
-    }
-
-    private static let ownerVoice = ownerLines[1]
-    private static let otherVoice = voiceSamples(f0Hz: 184, formantsHz: [780, 2150, 3400])
-
-    private static func voiceSamples(f0Hz: Double, formantsHz: [Double]) -> [Float] {
-        let rate = 16000.0
-        let count = Int(rate * 0.1)
-        let maxHarmonic = Int((rate * 0.44) / f0Hz)
-        return (0 ..< count).map { idx in
-            let t = Double(idx) / rate
-            var sum = 0.0
-            for h in 1 ... max(1, maxHarmonic) {
-                let f = f0Hz * Double(h)
-                var gain = 1.0 / pow(Double(h), 0.7)
-                for fm in formantsHz {
-                    let d = (f - fm) / 110.0
-                    gain += 2.2 / (1.0 + d * d)
-                }
-                sum += gain * sin(2 * Double.pi * f * t)
-            }
-            return Float(sum * 0.025)
-        }
-    }
-
-    private func feedVoice(_ samples: [Float], into input: MacAudioInput) throws {
-        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1))
-        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)))
-        buffer.frameLength = AVAudioFrameCount(samples.count)
-        let channel = try #require(buffer.floatChannelData?[0])
-        for idx in samples.indices { channel[idx] = samples[idx] }
-        input.prepareForSpeech(buffer)
-    }
-
-    private func enrollOwnerVoice(_ mac: HostSessionController) async throws {
-        let voiceprint = mac.ask.services.voiceprint
-        let lines = Self.ownerLines
-        var idx = 0
-        voiceprint.captureLineAudio = { _, _, _ in
-            defer { idx += 1 }
-            return (lines[min(idx, lines.count - 1)], 16000)
-        }
-        #expect(voiceprint.beginEnrollment(hand: DesktopHand(.hardware)))
-        for _ in 0 ..< 3 {
-            let task = try #require(voiceprint.captureNextLine(on: mac, hand: DesktopHand(.hardware)))
-            await task.value
-        }
-        #expect(voiceprint.setEnabled(true, hand: DesktopHand(.hardware)))
-    }
-
     @Test("Watch-and-Learn voice commands require verified owner when voiceprint is enabled and trust")
     func unverifiedVoiceCannotControlWatchAndLearn() async throws {
         suite.windows.show([.window("Letter", [.button("Send").placed(x: 100, y: 100)])])
-        let mac = try suite.makeMac()
+        let mac = try suite.makeMac(voiceprints: MadeVoice.knownOwner())
         mac.turnAsk(true)
         let desktop = mac.ask.services.desktop
         defer { desktop.talk.recorder.cancel()
             desktop.reset()
         }
-        try await enrollOwnerVoice(mac)
+        MadeVoice.turnOnVerification(on: mac)
 
         let input = MacAudioInput(uid: "", echo: false, captureAudio: true)
         desktop.audioInput = input
-        let (owner, other) = (Self.ownerVoice, Self.otherVoice)
 
-        try feedVoice(other, into: input)
+        try MadeVoice.other.speak(into: input)
         await desktop.take(utterance: "Watch me and learn", on: mac)
         #expect(!desktop.talk.recorder.isRecording && desktop.talk.notice == .approveByHand)
 
-        try feedVoice(owner, into: input)
+        try MadeVoice.owner.speak(into: input)
         await desktop.take(utterance: "Watch me and learn", on: mac)
         #expect(desktop.talk.recorder.isRecording)
 
-        try feedVoice(other, into: input)
+        try MadeVoice.other.speak(into: input)
         await desktop.take(utterance: "Stop", on: mac)
         #expect(desktop.talk.recorder.isRecording && desktop.talk.notice == .approveByHand)
 
-        try feedVoice(other, into: input)
+        try MadeVoice.other.speak(into: input)
         await desktop.take(utterance: "Done, call it Hijack", on: mac)
         #expect(desktop.talk.recorder.isRecording && desktop.talk.notice == .approveByHand)
 
-        try feedVoice(owner, into: input)
+        try MadeVoice.owner.speak(into: input)
         await desktop.take(utterance: "Cancel recording", on: mac)
         #expect(!desktop.talk.recorder.isRecording)
 
@@ -227,11 +173,13 @@ struct HostDeltaSecurityAuditTests {
 extension HostDeltaSecurityAuditTests {
     @Test("Utterances during or right after TTS require hand approval unless voiceprint verifies owner")
     func utteranceDuringOrRightAfterTTSCannotRunUnasked() async throws {
-        let mac = try suite.makeFreeMac()
+        let mac = try suite.makeFreeMac(voiceprints: MadeVoice.knownOwner())
         let grid = FakePart(role: "AXCheckBox", title: "Grid", number: 0).placed(x: 100, y: 100)
         suite.windows.show([.window("Canvas", [grid])])
+        suite.turnsSwitchesOn()
         let desktop = mac.ask.services.desktop
         defer {
+            suite.windows.state.withLock { $0.afterPress = nil }
             desktop.stopSpeaking()
             desktop.talk.recorder.cancel()
             desktop.reset()
@@ -252,12 +200,12 @@ extension HostDeltaSecurityAuditTests {
         await desktop.take(utterance: "Watch me and learn", on: mac)
         #expect(!desktop.talk.recorder.isRecording && desktop.talk.notice == .approveByHand)
 
-        try await enrollOwnerVoice(mac)
+        MadeVoice.turnOnVerification(on: mac)
         let input = MacAudioInput(uid: "", echo: false, captureAudio: true)
         desktop.audioInput = input
         desktop.beginSpeaking("You can review this canvas first.", using: voice)
         desktop.stopSpeaking()
-        try feedVoice(Self.otherVoice, into: input)
+        try MadeVoice.other.speak(into: input)
         await desktop.take(utterance: "turn on Grid", on: mac)
         #expect(desktop.awaitsApproval && suite.windows.pressed.isEmpty && !desktop.talk.isTrusted)
         desktop.reset()
@@ -265,7 +213,7 @@ extension HostDeltaSecurityAuditTests {
         desktop.beginSpeaking("You can review this canvas first.", using: voice)
         desktop.stopSpeaking()
         desktop.audioInput = input
-        try feedVoice(Self.ownerVoice, into: input)
+        try MadeVoice.owner.speak(into: input)
         await desktop.take(utterance: "turn on Grid", on: mac)
         #expect(!desktop.awaitsApproval && suite.windows.pressed == ["Grid"] && desktop.talk.isTrusted)
         desktop.reset()

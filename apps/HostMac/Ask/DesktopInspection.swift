@@ -232,7 +232,7 @@ extension DesktopAsk {
             ready = state == .ready
             missing = state == .unknown ? missing + 1 : 0
             if missing >= 7 { return false }
-            guard await (try? Task.sleep(for: .milliseconds(180))) != nil else { return false }
+            guard await (try? waits.app(.milliseconds(180))) != nil else { return false }
         }
         return false
     }

@@ -16,7 +16,7 @@ extension DesktopSkillRecorderTests {
                 .button("Preview").placed(x: 100, y: 100),
                 .button("Inspect").placed(x: 100, y: 180)
             ])])
-            windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.03) } }
+            windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.005) } }
             recorder.enqueueHardwareInput(.mouseDown(source: 0, point: CGPoint(x: 120, y: 110)), on: mac)
             recorder.enqueueHardwareInput(.mouseDown(source: 0, point: CGPoint(x: 120, y: 190)), on: mac)
             windows.show([.window("Letter", [
@@ -246,7 +246,7 @@ extension DesktopSkillRecorderTests {
             ])])
             let titleEl = try #require(windows.state.withLock { $0.parts.first { $0.value.title == "Title" }?.key })
             #expect(recorder.start(on: mac))
-            windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.03) } }
+            windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.005) } }
             textFocus.state.withLock {
                 $0.failure = nil
                 $0.focused = FocusedElement(element: titleEl, role: "AXTextField", subrole: nil, isEditable: true)
@@ -343,7 +343,7 @@ extension DesktopSkillRecorderTests {
             windows.show([.window("Letter", [
                 .button("Export…").placed(x: 100, y: 100)
             ])])
-            windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.03) } }
+            windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.005) } }
             defer { windows.state.withLock { $0.beforeScreenPart = nil } }
 
             recorder.enqueueHardwareInput(.mouseDown(source: 0, point: CGPoint(x: 120, y: 110)), on: mac)
@@ -435,7 +435,7 @@ extension DesktopSkillRecorderTests {
             let recorder = mac.ask.services.desktop.talk.recorder
             windows.show([.window("Letter", [.button("Play").placed(x: 100, y: 100)])])
             let playEl = try #require(windows.state.withLock { $0.parts.first { $0.value.title == "Play" }?.key })
-            windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.03) } }
+            windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.005) } }
             defer { windows.state.withLock { $0.beforeScreenPart = nil } }
 
             #expect(recorder.start(on: mac))

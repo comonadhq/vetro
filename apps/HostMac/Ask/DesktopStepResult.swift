@@ -54,7 +54,7 @@ extension DesktopAsk.Request {
         )
         guard retry else { return answer }
         var document: ScreenLook.WindowReference?
-        let permitted = permission(on: mac)
+        let (permitted, desktop) = (permission(on: mac), mac.ask.services.desktop)
         for delay in Self.readinessDelays + [0] {
             switch answer {
             case let .read(look):
@@ -67,8 +67,8 @@ extension DesktopAsk.Request {
             default: return answer
             }
             guard delay > 0 else { break }
-            guard permitted(), await (try? Task.sleep(for: .milliseconds(delay))) != nil, permitted(),
-                  mac.ask.services.desktop.canContinue(self, on: mac) else { return .refused(.changed) }
+            guard permitted(), await (try? desktop.waits.app(.milliseconds(delay))) != nil, permitted(),
+                  desktop.canContinue(self, on: mac) else { return .refused(.changed) }
             answer = await mac.accessibilityReader.readScreen(
                 front,
                 includeUnnamedButtons: labels,
@@ -148,7 +148,7 @@ extension DesktopAsk {
             && request.menu == nil && retrying == nil && !remaining.isEmpty && before.window != nil
         var previous: ScreenLook?
         for delay in following ? [70, 120, 210, 300, 400] : [70, 120, 210] {
-            guard await (try? Task.sleep(for: .milliseconds(delay))) != nil,
+            guard await (try? waits.app(.milliseconds(delay))) != nil,
                   canContinue(request, on: mac) else { return false }
             let result = await mac.accessibilityReader.readScreen(request.front, includeWindowTitle: following)
             guard canContinue(request, on: mac) else { return false }

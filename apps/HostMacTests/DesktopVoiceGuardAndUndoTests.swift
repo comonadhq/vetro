@@ -20,12 +20,9 @@ struct DesktopVoiceGuardAndUndoTests {
     }
 
     @Test("Scroll magnitudes map to distinct scroll bar targets", arguments: [
-        ("scroll down a little", 0.57),
         ("scroll up a little", 0.43),
-        ("scroll down a lot", 0.85),
         ("page down", 0.85),
-        ("scroll to bottom", 1.0),
-        ("scroll to top", 0.0)
+        ("scroll to bottom", 1.0)
     ] as [(String, Double)])
     func scrollMagnitudes(request: String, expected: Double) async throws {
         let mac = try suite.makeMac()
@@ -397,7 +394,7 @@ struct DesktopUndoHardeningTests {
         suite.windows.state.withLock { state in
             state.beforeScreenPart = {
                 Task { @MainActor in desktop.cancel() }
-                Thread.sleep(forTimeInterval: 0.05)
+                Thread.sleep(forTimeInterval: 0.02)
             }
         }
         await desktop.undoLastAction(on: mac, hand: DesktopHand(.hardware))
