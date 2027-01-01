@@ -138,9 +138,8 @@ extension DesktopPreferences {
     }
 
     func use(_ shown: DictationMicrophone) -> Bool {
-        let id = microphones.automatic()?.id == shown.id ? "" : shown.id
-        choose(microphone: id)
-        return input == id
+        choose(microphone: shown.id)
+        return input == shown.id
     }
 }
 

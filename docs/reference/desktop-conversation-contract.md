@@ -136,7 +136,7 @@ The person ends voice with the microphone button, with “stop”, with **Stop**
 ## Microphones
 
 - The list has **Automatic** with the name of the device that macOS uses now, then the microphones of this Mac, then an iPhone. It follows Core Audio while it is open. A right-click on the microphone button opens the same list.
-- When the chosen microphone is not here, the card names it. The buttons are **Use** with the name of the automatic one, and **Try Again**. **Use** opens only the microphone that it names. When macOS uses a different one in the meantime, the named one is the new choice. When the named one is gone too, the card names the next one, and no microphone opens. Vetro does not change by itself, because a different microphone can hear a different room.
+- When the chosen microphone is not here, the card names it. The buttons are **Use** with the name of the automatic one, and **Try Again**. **Use** opens only the microphone that it names. That microphone is the new choice, and not **Automatic**. So a later change of the microphone in macOS changes nothing. When the named one is gone too, the card names the next one, and no microphone opens. Vetro does not change by itself, because a different microphone can hear a different room.
 - An iPhone is a microphone of the Mac through macOS. It must be locked, still and near, with the same Apple Account, Wi-Fi and Bluetooth, and with Personal Hotspot off. When a person unlocks it, macOS stops its sound ([Apple](https://support.apple.com/en-us/102546)).
 - The iPhone stands on its side with its cameras toward the person, as Apple shows it.
 - An open Vetro app can also be the microphone. `word-line-contract.md` has the rules.
@@ -285,7 +285,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-12 | `desktop-end-quiet`, `desktop-end-silent`, `desktop-end-iphone`, `desktop-end-closed`, `desktop-end-app`, `desktop-end-dictation`, `desktop-end-time`, `desktop-end-old`, `desktop-end-late`, `desktop-end-page`, `desktop-end-stalled` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
 | TALK-1 | `desktop-talk-between` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
 | TALK-17 | `desktop-mic-closed` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
-| TALK-13 | `desktop-mic-list`, `desktop-mic-lost`, `desktop-mic-follows`, `desktop-mic-steps`, `desktop-mic-name`, `desktop-mic-named` | `apps/HostMacTests/DesktopMicrophoneListTests.swift` |
+| TALK-13 | `desktop-mic-list`, `desktop-mic-lost`, `desktop-mic-follows`, `desktop-mic-steps`, `desktop-mic-name`, `desktop-mic-named`, `desktop-mic-stays` | `apps/HostMacTests/DesktopMicrophoneListTests.swift` |
 | TALK-14 | `desktop-return-twice`, `desktop-return-held`, `desktop-return-place`, `desktop-return-rest`, `desktop-return-card` | `apps/HostMacTests/DesktopReturnTests.swift` |
 | TALK-15 | `desktop-undo-button`, `desktop-undo-row`, `desktop-undo-step`, `desktop-undo-hand`, `desktop-undo-tool`, `desktop-undo-show`, `desktop-undo-point`, `desktop-undo-mode`, `desktop-undo-refused`, `desktop-undo-waits`, `desktop-undo-count` | `apps/HostMacTests/DesktopUndoButtonTests.swift` |
 | TALK-16 | `desktop-turn-on`, `desktop-setup-guide` | `apps/HostMacTests/DesktopAskGalleryTests.swift` |

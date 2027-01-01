@@ -59,7 +59,33 @@ struct DesktopMicrophoneListTests {
         backend.setStartError(nil)
         await desktop.take(line.ways[0], on: mac)
         try await suite.waitUntil { desktop.talk.ear.phase == .listening }
-        #expect(options.input.isEmpty && desktop.talk.notice == nil)
+        #expect(options.input == "desk" && options.inputName == "Desk Microphone" && desktop.talk.notice == nil)
+    }
+
+    @Test("A new default after the click changes nothing for the named microphone [control:desktop-mic-stays]")
+    func namedMicrophoneStays() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let options = mac.ask.services.preferences
+        let headset = DictationMicrophone(id: "headset", name: "Headset", device: 3)
+        let automatic = Mutex(Self.desk)
+        options.microphones.available = { [Self.desk, headset] }
+        options.microphones.automatic = { automatic.withLock { $0 } }
+        let backend = FakeDictationBackend()
+        var opened: [String] = []
+        options.speech.openInput = {
+            opened.append($0.uid)
+            return backend
+        }
+        let desktop = mac.ask.services.desktop
+        defer { desktop.endTalk() }
+        await desktop.take(.microphone(Self.desk), on: mac)
+        try await suite.waitUntil { desktop.talk.ear.phase == .listening }
+        let first = try #require(backend.latestSession)
+        automatic.withLock { $0 = headset }
+        desktop.talk.ear.cancel()
+        try await suite.waitUntil { backend.latestSession !== first && desktop.talk.ear.phase == .listening }
+        #expect(opened == ["desk", "desk"] && options.input == "desk")
     }
 
     @Test(
