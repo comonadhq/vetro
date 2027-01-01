@@ -57,6 +57,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 - In a shortcut, Shift with a letter or a digit stays Shift. Shift with a mark gives the second mark of the key. When that mark needs Option, the Host presses the first mark and Shift. Control with a digit gets no added Shift, because macOS finds the numbers of its spaces by their position.
 - A layout with no Latin letters keeps all positions while no Command or Control is down. Its own letters also sit on the keys for marks: the Russian letters `б` and `ю` are on the comma and the period. With labels there, a person cannot write these letters.
 - A release lifts the key that the press pressed, also when the layout changes between the two. An added modifier is only in the press. The virtual keyboard leaves out a held Shift while a sign needs none, and then it presses Shift again.
+- A drawn key and a hardware key can hold the same key of the Mac. That key goes up when the last of the two ends, and at a disconnect it goes up one time.
 - An older Host gets the positions of before.
 
 ## Text focus on the Mac
@@ -168,7 +169,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 | TYPE-KEYS-1 | `phone-keyboard-click`, `phone-keyboard-fn` | `apps/ClientAppleTests/FoldablePoseLayoutTests+PhoneKeyboard.swift` |
 | TYPE-KEYS-1 | `key-label-wire`, `key-label-refused`, `key-label-negotiated` | `Tests/CoreProtocolTests/KeyLabelProtocolTests.swift` |
 | TYPE-KEYS-1 | `key-label-table`, `drawn-key-types-label`, `drawn-shortcut-letter`, `drawn-shortcut-marks`, `drawn-key-us`, `drawn-key-own-alphabet` | `Tests/InputEngineTests/MacKeyLayoutTests.swift` |
-| TYPE-KEYS-1 | `hardware-key-position`, `drawn-key-layout-change`, `drawn-key-output-paths`, `drawn-key-held-shift`, `drawn-key-live-layout` | `Tests/InputEngineTests/DrawnKeyInputTests.swift` |
+| TYPE-KEYS-1 | `hardware-key-position`, `drawn-key-layout-change`, `drawn-key-output-paths`, `drawn-key-held-shift`, `drawn-key-live-layout`, `drawn-key-shared-hold`, `drawn-key-dead-hold` | `Tests/InputEngineTests/DrawnKeyInputTests.swift` |
 | TYPE-KEYS-1 | `password-dead-key`, `password-sign-law`, `password-dead-key-space`, `password-failed-release` | `Tests/InputEngineTests/PasswordLayoutTests.swift` |
 | TYPE-KEYS-1 | `client-key-label-table`, `client-key-label`, `client-key-label-older-mac` | `apps/ClientAppleTests/DrawnKeyTests.swift` |
 | FOCUS-REPORT-1 | `text-focus-wire`, `text-focus-negotiation` | `Tests/CoreProtocolTests/TextEntryProtocolTests.swift` |

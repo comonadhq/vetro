@@ -50,6 +50,56 @@
             #expect(await !engine.hasHeldInputs)
         }
 
+        @Test(
+            "A key that a drawn and a hardware key hold goes up with the last one [control:drawn-key-shared-hold]",
+            arguments: [KeyName.position, .usLabel], [KeyName.position, .usLabel]
+        )
+        func sharedKeyGoesUpWithTheLastHold(firstPress: KeyName, firstLift: KeyName) throws {
+            let layout = try SystemLayout("French").keys
+            func move(_ names: KeyName, isDown: Bool, in tracker: inout HeldInputTracker) -> [InjectedHIDAction] {
+                let scancode: UInt16 = names == .position ? 0x0C : 0x00
+                return tracker.translate(
+                    .key(scancode: scancode, isDown: isDown, modifiers: [], names: names),
+                    mappedPoint: nil,
+                    layout: layout
+                )
+            }
+            func both(from first: KeyName) -> [KeyName] {
+                first == .position ? [.position, .usLabel] : [.usLabel, .position]
+            }
+            let up = InjectedHIDAction.key(scancode: 0x0C, isDown: false, modifiers: [])
+            var tracker = HeldInputTracker()
+            for names in both(from: firstPress) {
+                #expect(move(names, isDown: true, in: &tracker) == [.key(scancode: 0x0C, isDown: true, modifiers: [])])
+            }
+            var lost = tracker
+            #expect(lost.releaseAllActions() == [up])
+            #expect(!lost.hasHeldInputs)
+
+            #expect(both(from: firstLift).map { move($0, isDown: false, in: &tracker) } == [[], [up]])
+            #expect(!tracker.hasHeldInputs)
+        }
+
+        @Test("A drawn ^ lifts no dead key and no Space of a hardware keyboard [control:drawn-key-dead-hold]")
+        func deadKeyStaysWithTheHardware() throws {
+            let layout = try SystemLayout("German").keys
+            let sign = layout.press(ofLabel: 0x16, with: .shift)
+            #expect(sign.isDeadKey)
+            for held in [sign.scancode, 0x31] {
+                let hardware = [true, false].map { InputEvent.key(scancode: held, isDown: $0, modifiers: []) }
+                let drawn = [(true, KeyModifiers.shift), (false, [])].map { isDown, modifiers in
+                    InputEvent.key(scancode: 0x16, isDown: isDown, modifiers: modifiers, names: .usLabel)
+                }
+                var tracker = HeldInputTracker()
+                let lifts = [hardware[0], drawn[0], drawn[1], hardware[1]].map { event in
+                    tracker.translate(event, mappedPoint: nil, layout: layout)
+                        .count { $0 == .key(scancode: held, isDown: false, modifiers: []) }
+                }
+                #expect(lifts == [0, 0, 0, 1], "\(held)")
+                #expect(!tracker.hasHeldInputs)
+            }
+        }
+
         @Test("The assistant shortcut follows its label [control:companion-shortcut-layout]")
         func assistantShortcutFollowsItsLabel() async throws {
             let mac = try LayoutMac(SystemLayout("French").keys)
