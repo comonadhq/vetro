@@ -34,8 +34,8 @@ struct DesktopVoiceFaultTests {
         Fault(
             error: .audioEngineFailed("no input"),
             microphones: [],
-            text: "This Mac has no microphone. Your iPhone can be one. Lock it and lay it on its side near this Mac.",
-            button: "Try Again"
+            text: "This Mac has no microphone. On your iPhone, open Vetro and tap Use as Microphone.",
+            button: "Other Ways"
         ),
         Fault(
             error: .audioEngineFailed("busy"),

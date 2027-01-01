@@ -45,12 +45,7 @@ extension DesktopVoiceFault {
                 text: "Vetro can’t use the microphone. Turn on Vetro for Mac in Privacy & Security, Microphone.",
                 ways: [.microphoneAccess]
             )
-        case .noMicrophone:
-            DesktopNoticeLine(
-                text: "This Mac has no microphone. Your iPhone can be one. Lock it and lay it on its side near this "
-                    + "Mac.",
-                ways: [.talk("Try Again")]
-            )
+        case .noMicrophone: Self.noMicrophoneLine
         case let .lost(missing, instead):
             DesktopNoticeLine(
                 text: missing.title + (missing.isPhone ? ". Lock it and keep it near this Mac." : "."),
@@ -62,6 +57,19 @@ extension DesktopVoiceFault {
             DesktopNoticeLine(text: "Vetro stopped listening because of a fault.", ways: [.talk("Talk Again")])
         }
     }
+
+    #if VETRO_WORD_LINE
+        private static let noMicrophoneLine = DesktopNoticeLine(
+            text: "This Mac has no microphone. On your iPhone, open Vetro and tap Use as Microphone.",
+            ways: [.voiceSettings("Other Ways")]
+        )
+    #else
+        private static let noMicrophoneLine = DesktopNoticeLine(
+            text: "This Mac has no microphone. Your iPhone can be one. Lock it and stand it on its side near this "
+                + "Mac with its cameras toward you.",
+            ways: [.talk("Try Again")]
+        )
+    #endif
 
     private static func speechFile(_ name: String, _ status: DesktopLanguageSetup.Status) -> DesktopNoticeLine {
         let title = DictationLanguages.title(of: name)

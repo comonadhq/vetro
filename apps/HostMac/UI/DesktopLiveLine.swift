@@ -54,11 +54,17 @@ extension DesktopAsk {
         case .thinking: return "Looking…"
         case .acting: return "Doing it. Say “stop” to end after this step"
         case .review: return "Say “no, …” to change it"
-        case .listening, .hearing:
-            if !spokenChoices.isEmpty { return "Say “the first one”" }
-            let examples = SpokenExamples(locale).examples.dropFirst(talk.conversation.turns.isEmpty ? 0 : 1)
-            return examples.first.map { "Listening. Try “\($0)”" } ?? "Listening"
+        case .listening, .hearing: return listeningHint(in: locale)
         }
+    }
+
+    private func listeningHint(in locale: Locale) -> String {
+        #if VETRO_WORD_LINE
+            if let phone = talk.phone { return "Listening through \(phone)" }
+        #endif
+        if !spokenChoices.isEmpty { return "Say “the first one”" }
+        let examples = SpokenExamples(locale).examples.dropFirst(talk.conversation.turns.isEmpty ? 0 : 1)
+        return examples.first.map { "Listening. Try “\($0)”" } ?? "Listening"
     }
 
     private var draftHint: String {

@@ -101,7 +101,8 @@ struct DesktopMicrophoneListTests {
         let size = CGSize(width: 520, height: 420)
         let page = Form { DesktopPhoneMicrophoneSteps {} }.formStyle(.grouped)
         let text = try visibleText(of: page, size: size, expecting: [
-            "Lock your iPhone, lay it on its side near this Mac", "If you unlock the iPhone, it stops listening",
+            "stand it on its side near this Mac with its cameras toward you",
+            "If you unlock the iPhone, it stops listening",
             "Personal Hotspot must be off", "For calls and other Mac apps", "Open Sound Settings"
         ])
         #expect(text.showsAll, "\(text)")
