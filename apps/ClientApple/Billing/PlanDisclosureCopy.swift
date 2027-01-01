@@ -83,11 +83,11 @@ enum PlanDisclosureCopy {
     It also reminds you 30 to 40 days and 5 to 10 days before the last day to cancel each yearly renewal.
     """
     private static let ukWithdrawalLine: LocalizedStringResource = """
-    In the UK, you can also withdraw from the subscription within 14 days of your receipt \
+    In the UK, you can also withdraw from the subscription within 14 days of the date on your receipt \
     and of each yearly renewal. Section 5 of the Terms of Use has the details.
     """
     private static let ukWithdrawalWithFreeDaysLine: LocalizedStringResource = """
-    In the UK, you can also withdraw from the subscription within 14 days of your receipt, \
+    In the UK, you can also withdraw from the subscription within 14 days of the date on your receipt, \
     of the end of your free days and of each yearly renewal. Section 5 of the Terms of Use has the details.
     """
 

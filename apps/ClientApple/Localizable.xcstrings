@@ -116625,7 +116625,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Selon ses conditions pour le Royaume-Uni, Apple vous prévient 30 à 40 jours puis 5 à 10 jours avant le dernier jour pour résilier chaque renouvellement annuel."
+            "value" : "Selon ses conditions pour le Royaume-Uni, Apple vous prévient avant chaque renouvellement annuel, 30 à 40 jours puis 5 à 10 jours avant le dernier jour pour résilier."
           }
         },
         "it" : {
@@ -116684,7 +116684,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Selon ses conditions pour le Royaume-Uni, Apple vous prévient 1 à 2 jours avant le dernier jour pour résilier pendant les jours gratuits. Apple vous prévient aussi 30 à 40 jours puis 5 à 10 jours avant le dernier jour pour résilier chaque renouvellement annuel."
+            "value" : "Selon ses conditions pour le Royaume-Uni, Apple vous prévient 1 à 2 jours avant le dernier jour pour résilier pendant les jours gratuits. Apple vous prévient aussi avant chaque renouvellement annuel, 30 à 40 jours puis 5 à 10 jours avant le dernier jour pour résilier."
           }
         },
         "it" : {
@@ -116737,7 +116737,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para evitar una renovación anual, cancela al menos 24 horas antes de la fecha de renovación, porque Apple puede cobrar hasta 24 horas antes."
+            "value" : "Para evitar una renovación anual, cancela al menos 24 horas antes de la fecha de renovación, porque Apple ya puede cobrar en las 24 horas anteriores a esa fecha."
           }
         },
         "fr" : {
@@ -116749,7 +116749,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Per evitare un rinnovo annuale, annulla almeno 24 ore prima della data di rinnovo, perché Apple può addebitare il prezzo fino a 24 ore prima."
+            "value" : "Per evitare un rinnovo annuale, annulla almeno 24 ore prima della data di rinnovo, perché Apple può addebitare il prezzo già nelle 24 ore che precedono tale data."
           }
         },
         "ja" : {
@@ -116767,7 +116767,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para evitar uma renovação anual, cancele pelo menos 24 horas antes da data de renovação, porque a Apple pode cobrar até 24 horas antes."
+            "value" : "Para evitar uma renovação anual, cancele pelo menos 24 horas antes da data de renovação, porque a Apple já pode cobrar nas 24 horas anteriores a essa data."
           }
         },
         "zh-Hans" : {
@@ -116837,120 +116837,120 @@
         }
       }
     },
-    "In the UK, you can also withdraw from the subscription within 14 days of your receipt and of each yearly renewal. Section 5 of the Terms of Use has the details." : {
+    "In the UK, you can also withdraw from the subscription within 14 days of the date on your receipt and of each yearly renewal. Section 5 of the Terms of Use has the details." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Im Vereinigten Königreich kannst du das Abo außerdem innerhalb von 14 Tagen nach Erhalt deines Belegs und nach jeder jährlichen Verlängerung widerrufen. Details stehen in Abschnitt 5 der Nutzungsbedingungen."
+            "value" : "Im Vereinigten Königreich kannst du das Abo außerdem innerhalb von 14 Tagen nach dem Datum auf deinem Beleg und nach jeder jährlichen Verlängerung widerrufen. Details stehen in Abschnitt 5 der Nutzungsbedingungen."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In the UK, you can also withdraw from the subscription within 14 days of your receipt and of each yearly renewal. Section 5 of the Terms of Use has the details."
+            "value" : "In the UK, you can also withdraw from the subscription within 14 days of the date on your receipt and of each yearly renewal. Section 5 of the Terms of Use has the details."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En el Reino Unido también puedes desistir de la suscripción en un plazo de 14 días desde que recibes el recibo y desde cada renovación anual. Los detalles están en el apartado 5 de los Términos de uso."
+            "value" : "En el Reino Unido también puedes desistir de la suscripción en un plazo de 14 días desde la fecha del recibo y desde cada renovación anual. Los detalles están en el apartado 5 de los Términos de uso."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Au Royaume-Uni, vous pouvez aussi vous rétracter de l’abonnement dans les 14 jours qui suivent la réception de votre reçu et chaque renouvellement annuel. La section 5 des Conditions d’utilisation donne les détails."
+            "value" : "Au Royaume-Uni, vous pouvez aussi vous rétracter de l’abonnement dans les 14 jours qui suivent la date de votre reçu et chaque renouvellement annuel. La section 5 des Conditions d’utilisation donne les détails."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nel Regno Unito puoi anche recedere dall’abbonamento nei 14 giorni successivi alla ricezione della ricevuta e a ogni rinnovo annuale. I dettagli sono nella sezione 5 dei Termini di utilizzo."
+            "value" : "Nel Regno Unito puoi anche recedere dall’abbonamento entro 14 giorni dalla data della ricevuta e da ogni rinnovo annuale. I dettagli sono nella sezione 5 dei Termini di utilizzo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "英国では、領収書の受領後と毎年の更新後、それぞれ14日以内であれば、サブスクリプション契約を撤回することもできます。詳しくは利用規約の第5項をご覧ください。"
+            "value" : "英国では、領収書の日付と毎年の更新から、それぞれ14日以内であれば、サブスクリプション契約を撤回することもできます。詳しくは利用規約の第5項をご覧ください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "영국에서는 영수증을 받은 후와 매년 갱신된 후 각각 14일 이내에 구독 청약을 철회할 수도 있습니다. 자세한 내용은 이용약관 5항에 있습니다."
+            "value" : "영국에서는 영수증에 적힌 날짜와 매년 갱신일부터 각각 14일 이내에 구독 청약을 철회할 수도 있습니다. 자세한 내용은 이용약관 5항에 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No Reino Unido, você também pode desistir da assinatura em até 14 dias depois de receber o recibo e depois de cada renovação anual. Os detalhes estão na seção 5 dos Termos de Uso."
+            "value" : "No Reino Unido, você também pode desistir da assinatura em até 14 dias depois da data do recibo e depois de cada renovação anual. Os detalhes estão na seção 5 dos Termos de Uso."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在英国，你还可以在收到收据后以及每次年度续订后的 14 天内撤销订阅合同。详情见使用条款第 5 节。"
+            "value" : "在英国，你还可以在收据日期后以及每次年度续订后的 14 天内撤销订阅合同。详情见使用条款第 5 节。"
           }
         }
       }
     },
-    "In the UK, you can also withdraw from the subscription within 14 days of your receipt, of the end of your free days and of each yearly renewal. Section 5 of the Terms of Use has the details." : {
+    "In the UK, you can also withdraw from the subscription within 14 days of the date on your receipt, of the end of your free days and of each yearly renewal. Section 5 of the Terms of Use has the details." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Im Vereinigten Königreich kannst du das Abo außerdem innerhalb von 14 Tagen nach Erhalt deines Belegs, nach dem Ende deiner kostenlosen Tage und nach jeder jährlichen Verlängerung widerrufen. Details stehen in Abschnitt 5 der Nutzungsbedingungen."
+            "value" : "Im Vereinigten Königreich kannst du das Abo außerdem innerhalb von 14 Tagen nach dem Datum auf deinem Beleg, nach dem Ende deiner kostenlosen Tage und nach jeder jährlichen Verlängerung widerrufen. Details stehen in Abschnitt 5 der Nutzungsbedingungen."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In the UK, you can also withdraw from the subscription within 14 days of your receipt, of the end of your free days and of each yearly renewal. Section 5 of the Terms of Use has the details."
+            "value" : "In the UK, you can also withdraw from the subscription within 14 days of the date on your receipt, of the end of your free days and of each yearly renewal. Section 5 of the Terms of Use has the details."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En el Reino Unido también puedes desistir de la suscripción en un plazo de 14 días desde que recibes el recibo, desde que terminan los días gratis y desde cada renovación anual. Los detalles están en el apartado 5 de los Términos de uso."
+            "value" : "En el Reino Unido también puedes desistir de la suscripción en un plazo de 14 días desde la fecha del recibo, desde el final de los días gratis y desde cada renovación anual. Los detalles están en el apartado 5 de los Términos de uso."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Au Royaume-Uni, vous pouvez aussi vous rétracter de l’abonnement dans les 14 jours qui suivent la réception de votre reçu, la fin des jours gratuits et chaque renouvellement annuel. La section 5 des Conditions d’utilisation donne les détails."
+            "value" : "Au Royaume-Uni, vous pouvez aussi vous rétracter de l’abonnement dans les 14 jours qui suivent la date de votre reçu, la fin des jours gratuits et chaque renouvellement annuel. La section 5 des Conditions d’utilisation donne les détails."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nel Regno Unito puoi anche recedere dall’abbonamento nei 14 giorni successivi alla ricezione della ricevuta, alla fine dei giorni gratis e a ogni rinnovo annuale. I dettagli sono nella sezione 5 dei Termini di utilizzo."
+            "value" : "Nel Regno Unito puoi anche recedere dall’abbonamento entro 14 giorni dalla data della ricevuta, dalla fine dei giorni gratis e da ogni rinnovo annuale. I dettagli sono nella sezione 5 dei Termini di utilizzo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "英国では、領収書の受領後、無料期間の終了後、毎年の更新後、それぞれ14日以内であれば、サブスクリプション契約を撤回することもできます。詳しくは利用規約の第5項をご覧ください。"
+            "value" : "英国では、領収書の日付、無料期間の終了、毎年の更新から、それぞれ14日以内であれば、サブスクリプション契約を撤回することもできます。詳しくは利用規約の第5項をご覧ください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "영국에서는 영수증을 받은 후, 무료 기간이 끝난 후, 매년 갱신된 후 각각 14일 이내에 구독 청약을 철회할 수도 있습니다. 자세한 내용은 이용약관 5항에 있습니다."
+            "value" : "영국에서는 영수증에 적힌 날짜, 무료 기간 종료일, 매년 갱신일부터 각각 14일 이내에 구독 청약을 철회할 수도 있습니다. 자세한 내용은 이용약관 5항에 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No Reino Unido, você também pode desistir da assinatura em até 14 dias depois de receber o recibo, depois do fim dos dias grátis e depois de cada renovação anual. Os detalhes estão na seção 5 dos Termos de Uso."
+            "value" : "No Reino Unido, você também pode desistir da assinatura em até 14 dias depois da data do recibo, depois do fim dos dias grátis e depois de cada renovação anual. Os detalhes estão na seção 5 dos Termos de Uso."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在英国，你还可以在收到收据后、免费期结束后以及每次年度续订后的 14 天内撤销订阅合同。详情见使用条款第 5 节。"
+            "value" : "在英国，你还可以在收据日期后、免费期结束后以及每次年度续订后的 14 天内撤销订阅合同。详情见使用条款第 5 节。"
           }
         }
       }

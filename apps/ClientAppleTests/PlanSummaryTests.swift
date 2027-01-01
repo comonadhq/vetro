@@ -109,6 +109,16 @@ struct PlanSummaryTests {
         #expect(PlanDisclosureCopy.refundPath == "https://reportaproblem.apple.com")
     }
 
+    @Test("The right to withdraw names the end of the free days only when there are free days")
+    func withdrawalNamesTheEndOfTheFreeDays() throws {
+        for freeDays in [3, nil] {
+            let facts = PlanDisclosureCopy.ukSentences(for: [yearly(freeDays: freeDays)], countryCode: "GBR")
+            let withdrawal = try text(#require(facts.last))
+            #expect(withdrawal.contains("the date on your receipt") && withdrawal.contains("each yearly renewal"))
+            #expect(withdrawal.contains("the end of your free days") == (freeDays != nil), "\(withdrawal)")
+        }
+    }
+
     @Test(
         "Only the UK page gives the facts that the UK rules ask for [control:client-plan-uk]",
         arguments: ["en-GB", "de", "es", "fr", "it", "ja", "ko", "pt-BR", "zh-Hans"]
