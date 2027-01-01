@@ -124,7 +124,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 | LARGE-1 | `client-file-limit`, `client-file-exact-limit` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |
 | LARGE-2 | `large-file-window` | `Tests/CoreProtocolTests/LargeFileProtocolTests.swift` |
 | LARGE-2 | `client-large-file-memory` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |
-| LARGE-2 | `large-file-memory` | `apps/HostMacTests/HostLargeFileTests.swift` |
+| LARGE-2 | `large-file-memory`, `host-file-parts-memory` | `apps/HostMacTests/HostLargeFileTests.swift` |
 | PHOTO-4 | `client-photos-one-mac` | `apps/ClientAppleTests/MacSwitchTests+Files.swift` |
 | LARGE-3 | `host-file-space`, `host-file-space-answer`, `host-file-space-disk` | `apps/HostMacTests/HostLargeFileTests.swift` |
 | LARGE-3 | `client-space-one-mac` | `apps/ClientAppleTests/MacSwitchTests+Files.swift` |

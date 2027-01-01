@@ -28,6 +28,17 @@ struct HostLargeFileTests {
         await phone.end()
     }
 
+    @Test("The Mac keeps no part of a file in its memory while the file arrives [control:host-file-parts-memory]")
+    func partsLeaveTheMemory() async throws {
+        let offer = try Self.offer(bytes: 128 * 1024 * 1024)
+        // Another test can take memory of the same process at the same time, so one low look is sufficient.
+        var growth = offer.size.value
+        for _ in 0 ..< 3 where growth >= offer.size.value / 2 {
+            growth = try await memoryGrowth(whileReceiving: offer, in: Self.folder())
+        }
+        #expect(growth < offer.size.value / 2)
+    }
+
     @Test("Cancel in the middle of a large file leaves no part on the Mac [control:large-file-cancel]")
     func cancelLeavesNothing() async throws {
         let file = try SparseFile(bytes: 32 * 1024 * 1024)
@@ -215,4 +226,34 @@ struct SpaceCase: Sendable {
         self.available = available
         self.missing = missing
     }
+}
+
+@concurrent
+private func memoryGrowth(
+    whileReceiving offer: FileOffer,
+    in folder: URL
+) async throws -> UInt64 {
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let staging = LocalDownloadsStaging(downloadsDirectory: folder, availableBytes: { _ in nil })
+    let receiver = HostFileReceiver(staging: staging) { _, _ in }
+    let session = UUID()
+    let before = heapBytes()
+    await receiver.receive(.offer(offer), sessionID: session, authority: .interactive(sessionID: session))
+    for offset in stride(from: 0, to: offer.size.value, by: FileChunk.maxBytes) {
+        let bytes = Data(repeating: 7, count: FileChunk.maxBytes)
+        let part = try FileChunk(transferID: offer.transferID, offset: offset, bytes: bytes)
+        await receiver.receive(.chunk(part), sessionID: session, authority: .interactive(sessionID: session))
+    }
+    let after = heapBytes()
+    let name = "\(session.uuidString)-\(offer.transferID.rawValue.uuidString).part"
+    let onDisk = try FileManager.default.attributesOfItem(atPath: folder.path + "/.vetro-staging/" + name)[.size]
+    #expect(onDisk as? UInt64 == offer.size.value)
+    await receiver.cancelTransfer(sessionID: session, failure: .cancelledByClient, notifyClient: false)
+    return max(after, before) - before
+}
+
+private func heapBytes() -> UInt64 {
+    var statistics = malloc_statistics_t()
+    malloc_zone_statistics(nil, &statistics)
+    return UInt64(statistics.size_in_use)
 }

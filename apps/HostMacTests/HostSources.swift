@@ -47,3 +47,15 @@ extension HostSources {
         .sorted()
     }
 }
+
+extension HostSources {
+    var keychainCalls: [String] {
+        files.filter { _, source in
+            ["SecItem", "SecKeychain"].contains { source.range(of: $0, options: .literal) != nil }
+        }
+        .flatMap { file, source in
+            source.matches(of: /\b(?:SecItem|SecKeychain)[A-Z]\w*/).map { "\(file): \($0.output)" }
+        }
+        .sorted()
+    }
+}
