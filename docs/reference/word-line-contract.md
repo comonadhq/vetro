@@ -17,7 +17,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 - One line is open at a time. The same phone replaces its own line. A second phone hears that the Mac is busy.
 - A side repeats its newest message after 2 quiet seconds. A side that hears nothing for 6 seconds ends the line.
 - The side that says goodbye keeps the line open until the other side closes it, for 1 second at most. So the last words arrive also over Tailscale.
-- A closer of the Host also removes the words that Ask did not read yet. After a goodbye or a lost network, Ask reads the words that came before it.
+- A closer of the Host also removes the words that Ask did not read yet. After a stop or a lost network, Ask reads the words that came before it. A phone that leaves takes its waiting words with it.
 - With no handler, and through a tunnel, the Host answers as an older Mac.
 - After this answer, the phone sends the probe of a connection check on a new path. A path in Tailscale takes only one connection. So the phone also finds an older Mac in Tailscale and asks for an update of Vetro for Mac.
 
@@ -47,6 +47,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 - The microphone is open only while the page is open and Vetro is active. The round button is red only then, and one tap stops it.
 - Stop sends the last words. Vetro never starts again by itself.
 - When the Vetro Plan ends, the microphone closes and the phone sends no more words. The phone shows the payment page, and the Mac says that the phone left.
+- When the plan ends just after Stop, the phone also holds back its last words.
 - A tap waits for the Tailscale node for 3 seconds at most, as each other connection does. In the background, a tap starts no node and opens no path.
 - Each installed variant of the language is good. An English (UK) Mac thus needs no download on an English (US) phone.
 - Apple Speech cuts at the last sound that it got, and not at a named time. So the phone closes words only in a pause of 0.3 seconds.
@@ -95,14 +96,14 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 | Criterion | Control | Test file |
 |---|---|---|
 | WORD-LINE-1 | `word-no-session`, `word-beside-session`, `word-own-session`, `word-one-line`, `word-copied-message`, `word-kind`, `word-old-mac`, `word-old-mac-tailscale`, `word-only-paired`, `word-local-way` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |
-| WORD-RULES-1 | `word-codec`, `word-closed`, `word-limits`, `word-laws`, `word-two-finals`, `word-stop-partial`, `word-mac`, `word-give-up`, `word-rest`, `word-mac-end`, `word-mac-open`, `word-phone`, `word-phone-end` | `Tests/CoreProtocolTests/WordLineTests.swift` |
+| WORD-RULES-1 | `word-codec`, `word-closed`, `word-limits`, `word-laws`, `word-two-finals`, `word-stop-partial`, `word-left-words`, `word-mac`, `word-give-up`, `word-rest`, `word-mac-end`, `word-mac-open`, `word-phone`, `word-phone-end` | `Tests/CoreProtocolTests/WordLineTests.swift` |
 | WORD-RULES-1 | `word-foreign-frame` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |
 | WORD-END-1 | `word-closers`, `word-frame-check`, `word-revoke-send`, `word-goodbye-race` | `Tests/NetworkAdaptersTests/WordLineCloserTests.swift` |
 | WORD-END-1 | `word-silence`, `word-last-words`, `word-last-way` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |
-| WORD-END-1 | `word-closed-queue` | `Tests/NetworkAdaptersTests/WordLineQueueTests.swift` |
+| WORD-END-1 | `word-closed-queue`, `word-left-late` | `Tests/NetworkAdaptersTests/WordLineQueueTests.swift` |
 | WORD-END-1 | `word-tailscale` | `Tests/NetworkAdaptersTests/TailnetPeerRecheckTests.swift` |
 | WORD-END-1 | `lend-ends`, `lend-stop`, `lend-quiet`, `lend-waits` | `apps/ClientAppleTests/LentMicrophoneTests.swift` |
-| WORD-END-1 | `lend-tailscale-away`, `lend-plan-end` | `apps/ClientAppleTests/LentMicrophoneLimitTests.swift` |
+| WORD-END-1 | `lend-tailscale-away`, `lend-plan-end`, `lend-plan-stop` | `apps/ClientAppleTests/LentMicrophoneLimitTests.swift` |
 | WORD-END-1 | `phone-ends`, `phone-gone`, `phone-no-window`, `phone-sleep` | `apps/HostMacTests/PhoneEarTests.swift` |
 | WORD-EAR-1 | `ear-cut`, `ear-late-cut`, `ear-early-cut`, `ear-late-final`, `ear-same-words`, `ear-loud-room`, `ear-old-number`, `ear-finish`, `ear-pause`, `ear-language` | `apps/ClientAppleTests/EarSentencesTests.swift` |
 | WORD-EAR-1 | `phone-early-words`, `phone-next-sentence`, `phone-next-step` | `apps/HostMacTests/PhoneEarTests.swift` |

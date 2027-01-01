@@ -81,4 +81,22 @@ struct LentMicrophoneLimitTests {
         #expect(phone.line.sent == sent)
         await phone.phone.stop()
     }
+
+    @Test("When the plan ends just after Stop, no last words leave [control:lend-plan-stop]")
+    func endOfThePlanOverrulesAStop() async throws {
+        let billing = CountingStoreKitClient()
+        billing.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])
+        let phone = try await LendingPhone.start(hasPlan: false, billing: billing)
+        try await phone.listen()
+        phone.ear.holdFinish()
+        try phone.ear.holdLastWords(HeardWords(sentence: 1, text: "Open Notes", isFinal: true))
+        phone.microphone.stop()
+        try await phone.phone.wait("the last words") { phone.ear.isFinishing }
+        billing.setVerifiedProductIDs([])
+        await phone.store.refreshEntitlement()
+        phone.ear.releaseFinish()
+        try await phone.waitForTheEnd()
+        #expect(phone.line.sent == [.prepares, .listens, .closed(.left)])
+        await phone.phone.stop()
+    }
 }

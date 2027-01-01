@@ -78,10 +78,13 @@ final class FakeEar: EarOpening, OpenEar {
         var closes = 0
         var failure: DictationBackendError?
         var lastWords: HeardWords?
+        var holdsFinish = false
+        var isFinishing = false
     }
 
     let events: AsyncStream<EarEvent>
     private let input: AsyncStream<EarEvent>.Continuation
+    private let finalText = AsyncStream<Void>.makeStream()
     private let state = Mutex(State())
     private let line: FakeWordLine
 
@@ -102,12 +105,24 @@ final class FakeEar: EarOpening, OpenEar {
         state.withLock { $0.closes }
     }
 
+    var isFinishing: Bool {
+        state.withLock { $0.isFinishing }
+    }
+
     func fail(with error: DictationBackendError) {
         state.withLock { $0.failure = error }
     }
 
     func holdLastWords(_ words: HeardWords) {
         state.withLock { $0.lastWords = words }
+    }
+
+    func holdFinish() {
+        state.withLock { $0.holdsFinish = true }
+    }
+
+    func releaseFinish() {
+        finalText.continuation.finish()
     }
 
     func hear(_ text: String, sentence: UInt32 = 1, isFinal: Bool = false) throws {
@@ -139,6 +154,13 @@ final class FakeEar: EarOpening, OpenEar {
     }
 
     func finish() async {
+        let isHeld = state.withLock { state in
+            state.isFinishing = true
+            return state.holdsFinish
+        }
+        if isHeld {
+            for await _ in finalText.stream {}
+        }
         if let words = state.withLock(\.lastWords) {
             input.yield(.words(words))
         }

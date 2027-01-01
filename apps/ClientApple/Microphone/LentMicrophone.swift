@@ -33,6 +33,7 @@ final class LentMicrophone {
     @ObservationIgnored var openEar: any EarOpening = LongEar()
     @ObservationIgnored var openLine: LineOpening = { await $0.openWordLine(to: $1) }
     @ObservationIgnored private var lend: Lend?
+    @ObservationIgnored private var stopping: [Lend] = []
 
     var isRunning: Bool {
         lend != nil
@@ -58,7 +59,11 @@ final class LentMicrophone {
             return
         }
         leave(lend, for: .off)
-        Task { await lend.finish() }
+        stopping.append(lend)
+        lend.work = Task {
+            await lend.finish()
+            stopping.removeAll { $0 === lend }
+        }
     }
 
     func leftApp() {
@@ -66,6 +71,10 @@ final class LentMicrophone {
     }
 
     func endWithoutPlan() -> Bool {
+        for lend in stopping {
+            lend.work?.cancel()
+            close(lend, saying: .left)
+        }
         guard let lend, lend.hasPlan else {
             return false
         }
@@ -79,6 +88,10 @@ final class LentMicrophone {
 
     private func silence(_ lend: Lend, for next: Phase, saying news: PhoneWords.End?) {
         leave(lend, for: next)
+        close(lend, saying: news)
+    }
+
+    private func close(_ lend: Lend, saying news: PhoneWords.End?) {
         lend.opening?.cancel()
         Task { await lend.close(saying: news) }
     }
@@ -247,6 +260,9 @@ private final class Lend {
         await ear.finish()
         await opening?.value
         deadline.cancel()
+        guard !Task.isCancelled else {
+            return
+        }
         await line.close(saying: .closed(.stopped))
     }
 

@@ -130,8 +130,8 @@ public enum PhoneWords: WordLineMessage {
             }
         case let (.hears(old), .prepares), let (.hears(old), .listens):
             !old.isFinal
-        case let (.hears(old), .closed(end)):
-            !old.isFinal && !end.keepsWords
+        case let (.hears, .closed(end)):
+            !end.keepsWords
         case (.prepares, _), (.listens, _), (.closed, _):
             true
         }

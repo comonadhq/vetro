@@ -85,7 +85,7 @@ struct WordLineTests {
         let late: PhoneWords = .hears(words(2, "put it left"))
         #expect(box(.hears(words(1, "Open")), final, early, late).waiting == [final, late])
         #expect(box(final, late, late).waiting == [final, late])
-        #expect(box(final, late, .closed(.quiet)).waiting == [final, .closed(.quiet)])
+        #expect(box(final, late, .listens).waiting == [final, .listens])
         #expect(box(.prepares, .listens, late).waiting == [late])
         #expect(box(early, final).waiting == [early, final])
         #expect(box(early, final, late).waiting == [final, late])
@@ -152,6 +152,17 @@ struct WordLineTests {
         #expect(news == [.finished("Open Notes"), .text("put it left"), .closed(end, .init(newest: "put it left"))])
         let final: PhoneWords = .hears(words(2, "put it left now", isFinal: true))
         #expect(box(now, final, .closed(end)).waiting == [final, .closed(end)])
+    }
+
+    @Test("A phone that left takes its waiting words along, also after a stop [control:word-left-words]", arguments: [
+        PhoneWords.End.left, .quiet, .fault
+    ])
+    func leavingEmptiesTheQueue(end: PhoneWords.End) {
+        let cut: PhoneWords = .hears(words(1, "Open Notes", isFinal: true))
+        let now: PhoneWords = .hears(words(2, "put it left", isFinal: true))
+        let early: PhoneWords = .hears(words(3, "and"))
+        #expect(box(cut, now, early, .closed(end)).waiting == [.closed(end)])
+        #expect(box(cut, now, early, .closed(.stopped), .closed(end)).waiting == [.closed(end)])
     }
 
     @Test("The Mac hears one sentence at a time, and an old number does nothing [control:word-mac]")

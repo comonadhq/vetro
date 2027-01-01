@@ -121,6 +121,7 @@ actor WordLineLink<Outgoing: WordLineMessage, Incoming: WordLineMessage> {
 
     func close(saying last: Outgoing?) async {
         guard phase == .open else {
+            if phase == .closing, let last, !outbox.waiting.isEmpty { outbox.put(last) }
             return
         }
         guard let last else {

@@ -36,6 +36,28 @@ struct WordLineQueueTests {
         await running.value
     }
 
+    @Test("A phone with no plan takes back the words that still wait behind a stop [control:word-left-late]")
+    func leavingOverrulesAStop() async throws {
+        var (phone, mac) = try Self.transports()
+        let channel = QueuedFrames([])
+        let (held, sending) = (AsyncStream<Void>.makeStream(), AsyncStream<Void>.makeStream())
+        let link = WordLineLink<PhoneWords, MacEar>(channel: channel, transport: phone) {
+            sending.continuation.finish()
+            for await _ in held.stream {}
+            return true
+        }
+        let running = Task { await link.run() }
+        await link.send(.listens)
+        for await _ in sending.stream {}
+        await link.send(.hears(LineMac.finalWords))
+        await link.close(saying: .closed(.stopped))
+        await link.close(saying: .closed(.left))
+        held.continuation.finish()
+        await running.value
+        let sent = try channel.sentFrames.map { try PhoneWords.decode(mac.decrypt($0)) }
+        #expect(sent == [.listens, .closed(.left)])
+    }
+
     private static func transports() throws -> (phone: TransportSession, mac: TransportSession) {
         let (phone, mac) = (NoisePrivateKey(), NoisePrivateKey())
         let prologue = Data("vetro-v1".utf8)
@@ -51,11 +73,16 @@ struct WordLineQueueTests {
 
 private final class QueuedFrames: HostSessionWireChannel {
     private let frames: Mutex<[Data]>
+    private let sent = Mutex<[Data]>([])
     private let reading = AsyncStream<Void>.makeStream()
     private let ending = AsyncStream<Void>.makeStream()
 
     init(_ frames: [Data]) {
         self.frames = Mutex(frames)
+    }
+
+    var sentFrames: [Data] {
+        sent.withLock(\.self)
     }
 
     func waitUntilRead() async {
@@ -73,10 +100,11 @@ private final class QueuedFrames: HostSessionWireChannel {
     }
 
     func sendEncryptedFrame(
-        _: Data,
+        _ frame: Data,
         performAuthorizedSubmit _: (@Sendable (() -> Void) -> Bool)?
     ) async throws(NetworkAdapterError) -> Bool {
-        true
+        sent.withLock { $0.append(frame) }
+        return true
     }
 
     func sendSelectedEncryptedFrame(_: @escaping SelectedCiphertextSubmit) async throws(NetworkAdapterError) {}
