@@ -40,7 +40,7 @@ public actor ClientTailnet {
     private let driver: any TailnetNodeDriver
     private let runtime: TailnetNodeRuntime
     private let now: @Sendable () -> Date
-    private let waitClock: TailnetWaitClock
+    private let waitClock: WaitClock
     private var nodeName: TailnetNodeName
     private var command: TailnetNodeCommand = .stop
     private var isSignInRequested = false
@@ -59,7 +59,7 @@ public actor ClientTailnet {
         configuration: TailnetNodeConfiguration,
         polling: TailnetStatusPolling,
         now: @escaping @Sendable () -> Date = { Date() },
-        waitClock: TailnetWaitClock = .live,
+        waitClock: WaitClock = .live,
         renewStateKey: @escaping TailnetStateKeyRenewal = { SymmetricKey(size: .bits256) }
     ) {
         self.driver = driver
@@ -450,18 +450,6 @@ public actor TailnetTransportPath {
         taken = nil
         await dials.closeTaken(endpoint)
     }
-}
-
-struct TailnetWaitClock: Sendable {
-    let now: @Sendable () -> ContinuousClock.Instant
-    let sleepUntil: @Sendable (ContinuousClock.Instant) async throws -> Void
-
-    static let live = Self(
-        now: { ContinuousClock.now },
-        sleepUntil: { deadline in
-            try await Task.sleep(until: deadline)
-        }
-    )
 }
 
 private final class SingleResumeWaiter: Sendable {

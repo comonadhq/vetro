@@ -237,6 +237,7 @@ public actor HostSessionArbiter {
     var heartbeatTasks: [UUID: Task<Void, Never>] = [:]
     var holdWatches: [UUID: HoldWatch] = [:]
     var silenceLimit = Duration.seconds(2)
+    var waitClock = WaitClock.live
     var controlSendQueues: [UUID: [QueuedHostControlSend]] = [:]
     var quicMediaQueues: [UUID: MediaLaneQueues] = [:]
     var quicSpaceWaiters: [QuicLane: [CheckedContinuation<Result<Void, NetworkAdapterError>, Never>]] = [:]

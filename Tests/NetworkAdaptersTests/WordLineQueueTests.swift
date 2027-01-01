@@ -41,7 +41,12 @@ struct WordLineQueueTests {
         var (phone, mac) = try Self.transports()
         let channel = QueuedFrames([])
         let (held, sending) = (AsyncStream<Void>.makeStream(), AsyncStream<Void>.makeStream())
-        let link = WordLineLink<PhoneWords, MacEar>(channel: channel, transport: phone) {
+        let clock = ManualTestClock()
+        let link = WordLineLink<PhoneWords, MacEar>(
+            channel: channel,
+            transport: phone,
+            timing: WordLineTiming(clock: clock)
+        ) {
             sending.continuation.finish()
             for await _ in held.stream {}
             return true
@@ -53,6 +58,8 @@ struct WordLineQueueTests {
         await link.close(saying: .closed(.stopped))
         await link.close(saying: .closed(.left))
         held.continuation.finish()
+        try await waitForNetworkTestCondition(label: "the goodbye left") { channel.sentFrames.count == 2 }
+        try await clock.passTheLongestClose()
         await running.value
         let sent = try channel.sentFrames.map { try PhoneWords.decode(mac.decrypt($0)) }
         #expect(sent == [.listens, .closed(.left)])

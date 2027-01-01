@@ -11,7 +11,8 @@ import TransportCore
 struct WordLineNetworkTests {
     @Test("Words reach the Mac with no Session, and the connection gives its place back [control:word-no-session]")
     func wordsOpenNoSession() async throws {
-        let mac = try await LineMac.start(handshakeSeconds: 1)
+        let macClock = ManualTestClock()
+        let mac = try await LineMac.start(handshakeSeconds: 0.4, timing: WordLineTiming(clock: macClock))
         let phone = try await mac.openLine()
         await phone.send(.listens)
         let line = try #require(await mac.nextLine())
@@ -30,6 +31,7 @@ struct WordLineNetworkTests {
         #expect(await mac.arbiter.wordLines.open != nil)
         await line.line.close(saying: .ended(.passwordField))
         #expect(await phone.next() == .ended(.passwordField))
+        try await macClock.passTheLongestClose()
         #expect(await phone.next() == nil)
         #expect(await line.line.next() == nil)
         try await mac.waitForNoLine()
@@ -249,14 +251,17 @@ struct WordLineNetworkTests {
 
     @Test("The last words and the reason arrive before the line closes [control:word-last-words]")
     func lastWordsArrive() async throws {
+        let phoneClock = ManualTestClock()
         let mac = try await LineMac.start()
-        let phone = try await mac.openLine()
+        let phone = try await mac.openLine(timing: WordLineTiming(clock: phoneClock))
         let line = try #require(await mac.nextLine())
         await phone.send(.hears(LineMac.finalWords))
-        await phone.close(saying: .closed(.stopped))
-        await phone.send(.hears(LineMac.words))
+        let closing = Task { await phone.close(saying: .closed(.stopped)) }
         #expect(await line.line.next() == .hears(LineMac.finalWords))
         #expect(await line.line.next() == .closed(.stopped))
+        await phone.send(.hears(LineMac.words))
+        try await phoneClock.passTheLongestClose()
+        await closing.value
         #expect(await line.line.next() == nil)
         try await mac.waitForNoLine()
         await mac.server.stop()
