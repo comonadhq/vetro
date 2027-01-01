@@ -809,6 +809,16 @@ schemes:
     archive:
       config: Release
 
+  VetroClientScreens:
+    build:
+      targets:
+        VetroClient: [test]
+        VetroClientUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - VetroClientUITests
+
   VetroClientSelfHosted:
     build:
       targets:

@@ -99,7 +99,7 @@ run_client_gallery() {
   local device=$1 simulator=$2 output=$3 names=$4 turned=${5:-}
   mkdir -p "$output"
   if ! TEST_RUNNER_VETRO_SCREENS="$names" TEST_RUNNER_VETRO_SCREENS_OUT="$output" \
-    ${turned:+env TEST_RUNNER_VETRO_SCREENS_TURNED=1} xcodebuild test-without-building -project "$PROJECT" -scheme VetroClient \
+    ${turned:+env TEST_RUNNER_VETRO_SCREENS_TURNED=1} xcodebuild test-without-building -project "$PROJECT" -scheme VetroClientScreens \
     -destination "id=$simulator" ${READY_BUILD:+-derivedDataPath "$READY_BUILD"} -parallel-testing-enabled NO \
     -only-testing:VetroClientUITests/ScreenGalleryUITests -quiet; then
     echo "error: the Client gallery failed on the $device simulator" >&2
@@ -179,8 +179,8 @@ if [ "${#CLIENT_REQUEST[@]}" -gt 0 ]; then
   CLIENT_NAMES_ARGUMENT=$(joined "${CLIENT_REQUEST[@]}")
   create_simulator "$IPHONE_TYPE_NAME" "$IPHONE_TYPE"
   if [ -z "$READY_BUILD" ]; then
-    xcodebuild build-for-testing -project "$PROJECT" -scheme VetroClient -destination "id=$CURRENT_SIMULATOR" -quiet \
-      -only-testing:VetroClientUITests ${RELEASE_PARTS_ONLY:+VETRO_PARTS=}
+    xcodebuild build-for-testing -project "$PROJECT" -scheme VetroClientScreens -destination "id=$CURRENT_SIMULATOR" -quiet \
+      ${RELEASE_PARTS_ONLY:+VETRO_PARTS=}
   fi
   run_client_gallery "$IPHONE_TYPE_NAME" "$CURRENT_SIMULATOR" "$OUT_ROOT/client" "$CLIENT_NAMES_ARGUMENT"
   remove_current_simulator
