@@ -22,6 +22,28 @@ enum AwayStep: Equatable, Sendable {
     }
 }
 
+enum HomeWay: Equatable, Sendable {
+    case works
+    case silent(MacState)
+    case unseen
+
+    var state: WayState {
+        switch self {
+        case .works: .works
+        case .silent: .broken
+        case .unseen: .notSetUp
+        }
+    }
+
+    var line: LocalizedStringResource {
+        switch self {
+        case .works: "Same network. This works now."
+        case let .silent(state): state.line
+        case .unseen: "Same network. Nothing to set up."
+        }
+    }
+}
+
 enum AwayWish: String, Sendable {
     case none
     case remind
@@ -134,6 +156,15 @@ extension WorkspaceStore {
         let hasLocalNetwork = lastNetworkPathSnapshot?.hasLocalNetworkInterface ?? true
         return mac.discovered(in: discoveredHosts) != nil
             || hasLocalNetwork && firstScreen.localAnswers[mac.publicKeyHex] != nil
+    }
+
+    func homeWay(of mac: PairedHostRecord) -> HomeWay {
+        let isOpenHere = isInSession(with: mac) && activeTransportRoute?.isLocalNetwork == true
+        guard !isOpenHere, !answeredHere(mac) else {
+            return .works
+        }
+        let state = macState(of: mac)
+        return isHere(mac) && state.isOutOfTouch ? .silent(state) : .unseen
     }
 
     func offersAway(_ mac: PairedHostRecord) -> Bool {

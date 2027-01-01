@@ -54,18 +54,19 @@ struct AwayAccessPageView: View {
     }
 
     private var page: some View {
-        KitSheet(title: "Use \(mac.hostName) from anywhere", onBack: onBack, onClose: { dismiss() }, content: {
+        let home = store.homeWay(of: mac)
+        return KitSheet(title: "Use \(mac.hostName) from anywhere", onBack: onBack, onClose: { dismiss() }, content: {
             KitScrollPage {
                 KitCard {
                     WayRow(
                         way: .wifi,
-                        isReady: true,
+                        state: home.state,
                         title: "At home: Wi-Fi",
-                        line: store.isHere(mac) ? "Same network. This works now." : "Same network. Nothing to set up."
+                        line: home.line
                     )
                     WayRow(
                         way: .tailscale,
-                        isReady: action == .done,
+                        state: action == .done ? .works : .notSetUp,
                         title: action == .done ? "Away: Ready" : "Away: Tailscale",
                         line: """
                         A private line between your own devices. You need an account with them, but not their app. \
@@ -170,20 +171,20 @@ struct AwayAccessPageView: View {
 
 private struct WayRow: View {
     let way: MacWay
-    let isReady: Bool
+    let state: WayState
     let title: LocalizedStringResource
     let line: LocalizedStringResource
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            WayDiagram(way: way, state: isReady ? .works : .notSetUp)
+            WayDiagram(way: way, state: state)
                 .accessibilityHidden(true)
                 .frame(maxWidth: .infinity)
             HStack(spacing: 6) {
                 Text(title)
                     .font(.headline)
                     .foregroundStyle(palette.textPrimary.color)
-                if isReady {
+                if state == .works {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(KitTint.green.color)
                         .accessibilityHidden(true)

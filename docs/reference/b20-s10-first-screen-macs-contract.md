@@ -51,6 +51,7 @@ This document gives the state of each Mac on the first screen, the cover in the 
 
 - A Mac with only a local address, or with no sign-in on this device, has one quiet line in its card. A Mac with an own Cloudflare address already works away from home, so it has no line and no offer. The line says that it works on the same Wi-Fi, and it opens the page Use This Mac from Anywhere (`AwayAccessPageView`).
 - The page shows both ways, Wi-Fi and Tailscale, and one main button for the present state. It says that the Mac must be awake.
+- Wi-Fi has a check mark only during a Session on the local network or after an answer of the Mac on it (`HomeWay`). A Mac that Bonjour shows and that does not answer has the line of its state, for example "No answer. It possibly sleeps."
 - The first time that this device is away, the card of the Mac says that the Mac works only on its own Wi-Fi. It offers a reminder and one more try. After the reminder starts, only a tap on the Mac shows this card again. This tap tries the Mac first.
 - The reminder uses no notification and no location. When the Mac answers on its network again, its card offers the setup until the person taps Set Up or Not Now. An answer through a VPN on cellular is no return to the Mac. A VPN on another Wi-Fi looks like a return, and Vetro cannot see the difference.
 - The away card takes the place of the card of a failed connection. A tap on the reminder ends both.
@@ -118,7 +119,7 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 | MACS-9 | `away-name`, `away-asks-first`, `away-tap`, `away-card`, `away-one-card`, `away-network-card` | `apps/ClientAppleTests/AwayAccessTests.swift` |
 | MACS-10 | `away-reminder`, `away-offer`, `away-offer-cloudflare`, `away-vpn` | `apps/ClientAppleTests/AwayAccessTests.swift` |
 | MACS-11 | `away-step`, `away-in-session`, `away-connect`, `away-silent-mac` | `apps/ClientAppleTests/AwayAccessTests.swift` |
-| MACS-11 | `away-page`, `away-page-words`, `away-details`, `tailnet-sheet-page`, `no-tailnet-word` | `apps/ClientAppleTests/AwayAccessTests+Pages.swift` |
+| MACS-11 | `away-page`, `away-page-words`, `away-page-answer`, `away-details`, `tailnet-sheet-page`, `no-tailnet-word` | `apps/ClientAppleTests/AwayAccessTests+Pages.swift` |
 | MACS-11 | `away-device-card` | `apps/ClientAppleTests/DeviceReachCardTests.swift` |
 | MACS-11 | `tailnet-sheet-asks` | `apps/ClientAppleTests/SignInApprovalSenderTests.swift` |
 | MACS-8 | `mac-hardware-wire` | `Tests/CoreProtocolTests/WindowsProtocolTests.swift` |

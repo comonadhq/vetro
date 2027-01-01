@@ -1,4 +1,6 @@
 import Foundation
+import Network
+import NetworkAdapters
 import SwiftUI
 import Testing
 import TransportCore
@@ -32,6 +34,41 @@ extension AwayAccessTests {
         ] {
             #expect(words.contains(text), "\(text) in \(words)")
         }
+    }
+
+    @Test("The page says that Wi-Fi works only after the Mac answers on it [control:away-page-answer]")
+    func pageWaitsForAnAnswer() async throws {
+        let phone = try await SessionPhone.start(reconnects: true)
+        let (store, mac) = (phone.store, phone.studio)
+        store.setDiscoveredHostsForTesting([DiscoveredLocalHost(
+            serviceName: "Studio Mac",
+            domain: "local.",
+            hostPublicKeyFingerprint: String(mac.publicKeyHex.prefix(16)),
+            port: 47800,
+            endpoint: .hostPort(host: "127.0.0.1", port: 47800)
+        )])
+        #expect(store.isHere(mac) && store.homeWay(of: mac) == .unseen)
+
+        store.noteAnswer(.missed(.noAnswer), of: mac.publicKeyHex, isOld: false)
+        #expect(store.homeWay(of: mac) == .silent(.missed(.noAnswerHere)))
+        let words = try await recognizeRenderedLines(
+            in: AwayAccessPageView(store: store, host: mac, signsIn: false, onSignIn: {}),
+            size: CGSize(width: 402, height: 1100),
+            style: .light
+        ).map(\.text).joined(separator: " ")
+        #expect(words.contains("No answer") && !words.contains("works now"), "\(words)")
+
+        store.setDiscoveredHostsForTesting([])
+        store.firstScreen.missedChecks = [:]
+        await store.checkMacs()
+        #expect(store.homeWay(of: mac) == .works)
+
+        store.firstScreen.facts = [:]
+        #expect(store.homeWay(of: mac) == .unseen)
+        store.openMac(mac)
+        try await phone.wait("the Session") { store.isInSession(with: mac) }
+        #expect(store.homeWay(of: mac) == .works)
+        await phone.stop()
     }
 
     @Test("Mac Details shows each way of a Mac with only a local address [control:away-details]")
