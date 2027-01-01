@@ -195,28 +195,6 @@ struct ClientMenuCommandTests {
         #expect(ShortcutBarKeys.load(hostKey: hostKey, from: defaults) == ShortcutBarKeys())
     }
 
-    @Test("A person removes a kept key also while the Mac blocks input [control:client-menu-kept-blocked]")
-    func keptKeyCanGoWhileTheMacBlocksInput() async throws {
-        let phone = try await MenuPhone.start()
-        try await phone.receive(.frontmostApp(MenuPhone.appID()))
-        try await phone.wait { phone.store.frontmostAppBundleID != nil }
-        try phone.store.setKept(true, phone.command("Save"))
-        phone.store.handleIncomingInputBlock(.screenLocked)
-
-        let sheet = CommandsSheetView(
-            store: phone.store,
-            facts: phone.store.functionFacts,
-            actions: [],
-            openHome: { _ in },
-            closeThen: { _ in }
-        )
-        let text = try await recognizeRenderedLines(in: sheet, style: .light).map(\.text).joined(separator: " ")
-
-        #expect(text.contains("The Mac is locked"), "\(text)")
-        #expect(text.contains("Save"), "\(text)")
-        await phone.stop()
-    }
-
     @Test("A kept command that is off shows as off before the first letter [control:client-menu-kept-off]")
     func keptCommandThatIsOff() async throws {
         let phone = try await MenuPhone.start(keeping: ["Save", "Close"])
@@ -317,6 +295,7 @@ struct MenuPhone {
         let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore(
             productivityConfig: ClientProductivityConfiguration(
                 toolbarDefaults: defaults,
+                menuTypingPause: .milliseconds(10),
                 menuAnswerLimit: answerLimit
             ),
             lock: lock

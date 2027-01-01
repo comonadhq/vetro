@@ -5,6 +5,7 @@ struct PrivacyRuntime {
 
     var cover: CoverStrength?
     var settleTask: Task<Void, Never>?
+    var lookPause = Duration.milliseconds(250)
 }
 
 extension WorkspaceStore {

@@ -38,7 +38,7 @@ struct ClientFitTapTests {
         arguments: NoList.allCases
     )
     func tapEndsWithTheReason(cause: NoList) async throws {
-        let phone = try await phoneWithAListOnItsWay(answerLimit: cause == .noAnswer ? .seconds(1) : .seconds(5))
+        let phone = try await phoneWithAListOnItsWay(answerLimit: cause == .noAnswer ? .milliseconds(250) : .seconds(5))
         let row = try #require(phone.store.shownWindows.first { $0.id == 12 })
         phone.store.tapWindow(row)
         #expect(phone.store.windows.arranging != nil)

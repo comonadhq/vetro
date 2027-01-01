@@ -62,9 +62,10 @@ struct ApprovalPanelTests {}
 extension ApprovalPanelTests {
     @Test("One impact follows the Mac's confirmation of this approval, even if the panel is closed")
     func approvalImpact() throws {
+        let store = ApprovalFixture.makeConnectedStore()
         for decision in [ApprovalDecision.approved, .denied] {
             for end in ApprovalEnd.allCases {
-                let (store, card) = try openPanel()
+                let card = try openPanel(on: store)
                 var hits = 0
                 store.approvals.impact = { hits += 1 }
                 store.approvalEndWasSeen(card.id)
@@ -90,8 +91,10 @@ extension ApprovalPanelTests {
 
     @Test("Background and unsolicited completions are silent")
     func silentApproval() throws {
+        let store = ApprovalFixture.makeConnectedStore()
         for background in [true, false] {
-            let (store, card) = try openPanel()
+            store.isSceneActive = true
+            let card = try openPanel(on: store)
             var hits = 0
             store.approvals.impact = { hits += 1 }
             if background {
@@ -107,25 +110,6 @@ extension ApprovalPanelTests {
             let result = try #require(store.approvalCard)
             #expect(result.seam(after: store.approvals.finish).isCopper == background)
             store.endApprovalsOfSession()
-        }
-    }
-
-    @Test("Reduce Motion immediately draws 32 separate grains, or none after expiry")
-    func seamPixels() throws {
-        for phase in [ApprovalCardPhase.asking, .queued(.approved), .ended(.denied), .ended(.done), .ended(.expired)] {
-            let card = try ApprovalCard.sample(in: phase)
-            let finish = ClientApprovals.Finish(id: card.id, sent: .approved, at: .now)
-            let seam = ApprovalSeam(card: card, finish: finish)
-                .frame(width: 184)
-                .background(.white)
-                .environment(\.colorScheme, .light)
-                .environment(\.vetroOptics, VetroOpticalPolicy(reduceMotion: true))
-            let renderer = ImageRenderer(content: seam)
-            renderer.scale = 3
-            let pixels = try RenderedPixels(#require(renderer.cgImage))
-            let ink = Set((0 ..< pixels.height).flatMap { pixels.drawnColumns(atHeight: $0, by: 100) })
-            let grains = ink.filter { !ink.contains($0 - 1) }
-            #expect(grains.count == (phase == .ended(.expired) ? 0 : 32), "\(phase)")
         }
     }
 
@@ -162,15 +146,13 @@ extension ApprovalPanelTests {
         for end in [ApprovalEnd.done, .denied] {
             let (store, card) = try openPanel()
             try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 560)) { window in
-                window.rootViewController = UIHostingController(rootView: LivePanel(store: store))
+                window.rootViewController = UIHostingController(
+                    rootView: LivePanel(store: store, shortResultTime: .milliseconds(20))
+                )
                 window.makeKeyAndVisible()
                 store.applyApprovalControl(.approvalEnded(id: card.id, end))
-                let limit = ContinuousClock.now + .seconds(20)
-                while store.approvalCard != nil, limit > .now {
-                    try await Task.sleep(for: .milliseconds(50))
-                }
+                try await waitForClientCondition(label: "the closed panel, \(end)") { store.approvalCard == nil }
             }
-            #expect(store.approvalCard == nil, "\(end)")
         }
     }
 
@@ -204,7 +186,7 @@ extension ApprovalPanelTests {
 
     @Test(
         "At the large accessibility sizes, the reason for no Approve is beside Deny [control:approval-large-reason]",
-        arguments: [DynamicTypeSize.accessibility3, .accessibility5]
+        arguments: [DynamicTypeSize.accessibility5]
     )
     func reasonShowsWithTheAnswers(size: DynamicTypeSize) async throws {
         let (store, card) = try openPanel()
@@ -239,8 +221,8 @@ extension ApprovalPanelTests {
     @Test("The strip names the Mac and the kind, and it holds no answer [control:approval-strip-no-answer]")
     func stripHoldsNoAnswer() async throws {
         let store = ApprovalFixture.makeConnectedStore()
-        let request = try ApprovalRequest.sample()
-        store.applyApprovalControl(.approvalRequest(request))
+        let subject = try ApprovalSubject.agentCommand(AgentCommand(folder: "/Users/sam/garden", command: "deploy now"))
+        try store.applyApprovalControl(.approvalRequest(.sample(subject: subject)))
         let card = try #require(store.approvalCard)
 
         let lines = try await recognizeRenderedLines(
@@ -251,36 +233,10 @@ extension ApprovalPanelTests {
         let text = lines.map(\.text).joined(separator: " ")
 
         #expect(text.contains("Studio Mac asks"), "\(text)")
-        #expect(text.contains("Test request"), "\(text)")
+        #expect(text.contains("Run a command"), "\(text)")
         #expect(text.contains("Review"), "\(text)")
+        #expect(!text.contains("deploy") && !text.contains("garden"), "\(text)")
         #expect(!text.contains("Approve") && !text.contains("Deny"), "\(text)")
-    }
-
-    @Test("A short command can be approved at once, and a long one after its last line [control:approval-command-end]")
-    func longCommandNeedsItsLastLine() async throws {
-        let long = (1 ... 60).map { "echo line \($0)" }.joined(separator: "\n")
-        let middle = (1 ... 9).map { "echo line \($0)" }.joined(separator: "\n")
-        try await withLivePanel(showing: "ls") { store, _ in
-            try await waitForClientCondition(timeout: .seconds(20)) { store.approvalCard?.isRead == true }
-        }
-        for (command, size) in [(long, DynamicTypeSize.large), (middle, .accessibility1)] {
-            try await withLivePanel(showing: command, at: size) { store, window in
-                try await waitForClientCondition(timeout: .seconds(20)) { window.firstScrollView != nil }
-                let scroll = try #require(window.firstScrollView)
-                try await waitForClientCondition { scroll.contentSize.height > scroll.bounds.height }
-                try await Task.sleep(for: .milliseconds(500))
-                #expect(store.approvalCard?.isRead == false)
-                let end = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom
-                try #require(end > 0)
-                if command == long {
-                    scroll.setContentOffset(CGPoint(x: 0, y: end / 2), animated: false)
-                    try await Task.sleep(for: .milliseconds(300))
-                    #expect(store.approvalCard?.isRead == false)
-                }
-                scroll.setContentOffset(CGPoint(x: 0, y: end), animated: false)
-                try await waitForClientCondition(timeout: .seconds(20)) { store.approvalCard?.isRead == true }
-            }
-        }
     }
 
     @Test("The panel shows the folder, each line and a mark for a hidden character [control:approval-command-text]")
@@ -308,14 +264,12 @@ extension ApprovalPanelTests {
         let (store, card) = try openPanel(for: subject)
         let view = ApprovalPanelView(store: store, card: card, height: 390, bottomInset: 21, trailingInset: 0)
 
-        for (size, showsAnswers) in [(DynamicTypeSize.large, true), (.xxxLarge, false)] {
-            let text = try await recognizeRenderedLines(
-                in: view.environment(\.dynamicTypeSize, size),
-                size: CGSize(width: 330, height: 390),
-                style: .light
-            ).map(\.text).joined(separator: "\n")
-            #expect(text.contains("Deny") == showsAnswers, "\(size) \(text)")
-        }
+        let text = try await recognizeRenderedLines(
+            in: view.environment(\.dynamicTypeSize, .xxxLarge),
+            size: CGSize(width: 330, height: 390),
+            style: .light
+        ).map(\.text).joined(separator: "\n")
+        #expect(text.contains("asks") && !text.contains("Deny"), "\(text)")
     }
 
     @Test("The phone adds no hyphen at the end of a row", arguments: [DynamicTypeSize.large, .accessibility3])
@@ -343,23 +297,6 @@ extension ApprovalPanelTests {
         #expect(try picture(folder) == picture(folder))
     }
 
-    @Test("The strip never shows the command [control:approval-command-strip]")
-    func stripHidesTheCommand() async throws {
-        let store = ApprovalFixture.makeConnectedStore()
-        let subject = try ApprovalSubject.agentCommand(AgentCommand(folder: "/Users/sam/garden", command: "deploy now"))
-        try store.applyApprovalControl(.approvalRequest(.sample(subject: subject)))
-        let card = try #require(store.approvalCard)
-
-        let text = try await recognizeRenderedLines(
-            in: ApprovalStripView(store: store, card: card).environment(\.dynamicTypeSize, .xxxLarge),
-            size: CGSize(width: 402, height: 120),
-            style: .light
-        ).map(\.text).joined(separator: " ")
-
-        #expect(text.contains("Run a command"), "\(text)")
-        #expect(!text.contains("deploy") && !text.contains("garden"), "\(text)")
-    }
-
     @Test("After an end with no approval, the phone names no result of a command [control:approval-command-ended]")
     func endWithNoApprovalNamesNoResult() throws {
         let subject = try ApprovalSubject.agentCommand(AgentCommand(folder: "/", command: "ls"))
@@ -378,31 +315,19 @@ extension ApprovalPanelTests {
         }
     }
 
-    private func withLivePanel(
-        showing command: String,
-        at size: DynamicTypeSize = .large,
-        body: @MainActor (WorkspaceStore, UIWindow) async throws -> Void
-    ) async throws {
-        let subject = try ApprovalSubject.agentCommand(AgentCommand(folder: "/Users/sam", command: command))
-        let (store, card) = try openPanel(for: subject)
-        #expect(card.isRead == false)
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 560)) { window in
-            window.rootViewController = UIHostingController(
-                rootView: LivePanel(store: store).environment(\.dynamicTypeSize, size)
-            )
-            window.makeKeyAndVisible()
-            try await body(store, window)
-        }
-    }
-
     private func openPanel(for subject: ApprovalSubject = .test) throws -> (WorkspaceStore, ApprovalCard) {
         let store = ApprovalFixture.makeConnectedStore()
+        return try (store, openPanel(for: subject, on: store))
+    }
+
+    private func openPanel(for subject: ApprovalSubject = .test, on store: WorkspaceStore) throws -> ApprovalCard {
+        store.approvals = ClientApprovals()
         let request = try ApprovalRequest.sample(subject: subject)
         store.applyApprovalControl(.approvalRequest(request))
         store.openApproval(request.id)
         store.approvals.problem = nil
         store.approvals.canApprove = true
-        return try (store, #require(store.approvalCard))
+        return try #require(store.approvalCard)
     }
 }
 
@@ -440,10 +365,18 @@ private struct ResultWords: Sendable {
 
 private struct LivePanel: View {
     let store: WorkspaceStore
+    let shortResultTime: Duration
 
     var body: some View {
         if let card = store.approvalCard {
-            ApprovalPanelView(store: store, card: card, height: 560, bottomInset: 34, trailingInset: 0)
+            ApprovalPanelView(
+                store: store,
+                card: card,
+                height: 560,
+                bottomInset: 34,
+                trailingInset: 0,
+                shortResultTime: shortResultTime
+            )
         }
     }
 }

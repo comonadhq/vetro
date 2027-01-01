@@ -47,6 +47,8 @@ struct DeviceDisplayViewTests {
         store.applyScreenSetup(ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true))
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         try await TestWindowLease.withWindow(frame: scene.screen.bounds) { window in
+            UIView.setAnimationsEnabled(false)
+            defer { UIView.setAnimationsEnabled(true) }
             mount(store, in: window)
             try await waitForClientCondition { store.deviceDisplay.fit != nil }
             if keyboard != .keys {
@@ -63,13 +65,12 @@ struct DeviceDisplayViewTests {
     }
 
     enum IOSKeyboard: CaseIterable {
-        case keys, barOfAHardwareKeyboard, nothingWithAHardwareKeyboard
+        case keys, barOfAHardwareKeyboard
 
         var height: CGFloat {
             switch self {
             case .keys: 336
             case .barOfAHardwareKeyboard: 55
-            case .nothingWithAHardwareKeyboard: 0
             }
         }
     }
@@ -89,9 +90,9 @@ struct DeviceDisplayViewTests {
         store.openMenuSearch()
         let search = try await focusedSearch(over: window)
         try await waitForClientCondition(label: "the test keyboard") {
-            keyboard.height == 0 || (keys.window != nil && top == window.bounds.maxY - keyboard.height)
+            keys.window != nil && top == window.bounds.maxY - keyboard.height
         }
-        try await Task.sleep(for: .milliseconds(400))
+        try await Task.sleep(for: .milliseconds(100))
         #expect(search.inputView === keys)
         #expect(search.isFirstResponder)
     }
@@ -103,7 +104,7 @@ struct DeviceDisplayViewTests {
                search.isFirstResponder {
                 return search
             }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 

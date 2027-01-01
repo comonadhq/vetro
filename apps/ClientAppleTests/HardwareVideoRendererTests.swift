@@ -380,7 +380,7 @@ private extension HardwareVideoRendererTests {
                 Issue.record("Timed out waiting for VideoDisplaySurfaceView layout")
                 throw ProtocolError.invalidState(expected: "condition true", actual: "timeout")
             }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 }

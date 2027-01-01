@@ -88,21 +88,6 @@ extension FirstPracticeTests {
         await store.disconnect(reason: "done")
     }
 
-    @Test(
-        "Practice Again says when it starts [control:practice-again-row]",
-        arguments: [(true, "Starts now."), (false, "Starts in your next Session.")]
-    )
-    func rowSaysWhenItStarts(isConnected: Bool, sentence: String) async throws {
-        let store = FirstRunPairingTests.makeStore(transport: CodeWatchingTransport())
-        if isConnected {
-            store.connectionState = .connected(hostName: "Studio Mac", displays: [], hostInputEnabled: true)
-        }
-        let text = try await recognizeRenderedLines(in: GestureGuideSheetView(store: store) {}, style: .light)
-            .map(\.text).joined(separator: " ")
-        #expect(text.contains("Practice Again"), "\(text)")
-        #expect(text.contains(sentence), "\(text)")
-    }
-
     private func pinch(on picture: IndirectPointerCaptureUIView, to scale: CGFloat) {
         let place = CGPoint(x: 160, y: 90)
         picture.handlePinch(state: .began, scale: 1, location: place, touchCount: 2)

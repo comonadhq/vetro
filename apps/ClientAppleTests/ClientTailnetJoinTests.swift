@@ -261,7 +261,7 @@ struct ClientTailnetJoinTests {
                 return
             }
             try #require(ContinuousClock.now < deadline, "The Tailnet Node did not reach running")
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 
@@ -269,7 +269,7 @@ struct ClientTailnetJoinTests {
         let deadline = ContinuousClock.now + .seconds(5)
         while store.tailnetStatus == nil {
             try #require(ContinuousClock.now < deadline, "The Tailnet Node status did not arrive")
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 

@@ -249,7 +249,7 @@ struct ClientPowerControlTests {
     ) async throws {
         let deadline = ContinuousClock.now + timeout
         while !predicate(), ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
         try #require(predicate())
     }

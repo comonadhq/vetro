@@ -381,6 +381,7 @@ private extension ClientAudioAndFileDropTests {
                 fileDropClock: fileDropClock
             )
         )
+        store.privacy.cover = .strong
         await store.loadPairedHosts()
         try await store.connect(to: record)
         #expect(await waitUntilClientCondition { store.connectionState.isConnected })
@@ -396,7 +397,7 @@ private extension ClientAudioAndFileDropTests {
             if await condition() {
                 return true
             }
-            try? await Task.sleep(for: .milliseconds(10))
+            try? await Task.sleep(for: .milliseconds(2))
         }
         return await condition()
     }

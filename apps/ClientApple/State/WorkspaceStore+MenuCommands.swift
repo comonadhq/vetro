@@ -55,8 +55,6 @@ struct ClientMenuState: Equatable {
 }
 
 extension WorkspaceStore {
-    private static let menuTypingPause = Duration.milliseconds(150)
-
     var menus: ClientMenuState {
         productivity.menus
     }
@@ -121,7 +119,7 @@ extension WorkspaceStore {
             return
         }
         productivity.menus.word = word
-        searchMenus(after: Self.menuTypingPause)
+        searchMenus(after: productivityConfig.menuTypingPause)
     }
 
     func searchMenus(after pause: Duration = .zero) {

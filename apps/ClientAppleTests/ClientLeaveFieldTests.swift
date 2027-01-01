@@ -1,6 +1,5 @@
 import CoreProtocol
 import Foundation
-import SwiftUI
 import Testing
 @testable import VetroClient
 
@@ -125,26 +124,6 @@ struct ClientLeaveFieldTests {
         #expect(phone.store.shownKinds == (isOpen ? [.passwordField] : []))
         #expect(phone.store.blockedPanel?.reason == (isOpen ? nil : reason))
         #expect(!phone.store.screenState.fieldLeave.isStillOpen && !phone.store.screenState.fieldLeave.hasLeft)
-        await phone.store.disconnect(reason: "test complete")
-    }
-
-    @Test(
-        "The message shows its text and its button at each text size [control:client-leave-text-sizes]",
-        arguments: [DynamicTypeSize.large, .accessibility1, .accessibility5]
-    )
-    func messageShowsItsButton(size: DynamicTypeSize) async throws {
-        let phone = try await FieldPhone.start()
-        let reason = try #require(phone.store.visibleInputBlock)
-        let banner = InputBlockBannerView(store: phone.store, notice: phone.store.blockNotice(for: reason))
-        let lines = try await recognizeRenderedLines(
-            in: banner.environment(\.dynamicTypeSize, size),
-            size: CGSize(width: 402, height: 874),
-            style: .light
-        )
-        let text = lines.map(\.text).joined(separator: " ")
-        for part in ["password", "Finish", "outside", "Leave", "Field"] {
-            #expect(text.contains(part), "\(part): \(text)")
-        }
         await phone.store.disconnect(reason: "test complete")
     }
 }

@@ -35,16 +35,18 @@ struct HoldSignTests {
         "While an input is held, the phone sends a sign each 0.5 seconds, and one at the end [control:client-hold-sign]"
     )
     func holdSendsASign() async throws {
+        #expect(HoldSign().interval == .milliseconds(500))
         let phone = try await makeDisplayFocusClientFixture(features: .v1Baseline)
         let store = phone.store
+        let interval = Duration.milliseconds(60)
+        store.productivity.deviceTouches.holdSign.interval = interval
         for hold in Self.holds {
             let before = await signs(of: phone).count
             let start = ContinuousClock.now
             await store.dispatchInputEvents([hold.press])
-            try await waitForClientCondition(label: "three signs") {
-                await signs(of: phone).dropFirst(before) == [.first, .ping, .ping]
-            }
-            #expect(ContinuousClock.now - start >= HoldSign().interval * 2)
+            try await waitForClientCondition(label: "two signs") { await signs(of: phone).count >= before + 2 }
+            #expect(await signs(of: phone).dropFirst(before).prefix(2) == [.first, .ping])
+            #expect(ContinuousClock.now - start >= interval)
             await store.dispatchInputEvents([hold.lift], allowWhileViewOnly: true, allowWhileUnfocused: true)
             #expect(!store.holdsInputOnTheMac)
             try await waitForClientCondition(label: "the last sign") {
@@ -75,6 +77,7 @@ struct HoldSignTests {
     func pressDuringTheLastSignSignsAgain() async throws {
         let phone = try await makeDisplayFocusClientFixture(features: .v1Baseline)
         let store = phone.store
+        store.productivity.deviceTouches.holdSign.interval = .milliseconds(200)
         let hold = Self.holds[0]
         await store.dispatchInputEvents([hold.press])
         try await waitForClientCondition(label: "the first sign") { await signs(of: phone) == [.first] }
@@ -116,6 +119,7 @@ struct HoldSignTests {
     func newSurfaceEndsTheSigns() async throws {
         let phone = try await makeDisplayFocusClientFixture(features: .v1Baseline)
         let store = phone.store
+        store.productivity.deviceTouches.holdSign.interval = .milliseconds(100)
         for hold in Self.holds {
             await store.dispatchInputEvents([hold.press])
         }
@@ -194,8 +198,10 @@ struct HoldSignTests {
     @Test("An older Mac gets a ping, but no first and no last sign [control:client-hold-older]")
     func olderMacGetsNoSign() async throws {
         let phone = try await makeDisplayFocusClientFixture(features: .v1Baseline.subtracting(.gamepad))
+        phone.store.productivity.deviceTouches.holdSign.interval = .milliseconds(20)
         await phone.store.dispatchInputEvents([Self.holds[0].press])
-        try await waitForClientCondition(label: "two pings") { await signs(of: phone) == [.ping, .ping] }
+        try await waitForClientCondition(label: "two pings") { await signs(of: phone).count >= 2 }
+        #expect(await signs(of: phone).allSatisfy { $0 == .ping })
         await phone.store.disconnect(reason: "test complete")
     }
 

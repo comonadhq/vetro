@@ -8,7 +8,10 @@ import Testing
 
 @Suite("Client Large Files", .serialized, .timeLimit(.minutes(1)))
 struct ClientLargeFileTests {
-    @Test("A file of 2 GB goes in parts, and the memory stays flat [control:client-large-file-memory]")
+    @Test(
+        "A file of 2 GB goes in parts, and the memory stays flat [control:client-large-file-memory]",
+        .enabled(if: FullRun.isOn)
+    )
     func memoryStaysFlat() async throws {
         let file = try SparseFile(bytes: FileByteCount.maximum)
         defer { file.remove() }

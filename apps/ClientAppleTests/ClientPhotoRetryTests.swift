@@ -162,16 +162,16 @@ struct ClientPhotoRetryTests {
 struct ConnectionEchoTests {
     @Test("The shortest of three answers is the time of the connection [control:client-round-trip]")
     func shortestAnswerWins() async throws {
-        let echo = ConnectionEcho()
+        let echo = ConnectionEcho(answerLimit: .milliseconds(300))
         var tags: [UInt64] = []
         let time = await echo.shortestRoundTrip { tag in
             tags.append(tag)
             echo.receive(tag + 100)
-            try? await Task.sleep(for: tag == 2 ? .milliseconds(1) : .milliseconds(400))
+            try? await Task.sleep(for: tag == 2 ? .milliseconds(1) : .milliseconds(60))
             echo.receive(tag)
         }
         #expect(tags == [1, 2, 3])
-        #expect(try #require(time) < .milliseconds(400))
+        #expect(try #require(time) < .milliseconds(60))
         let silent = await echo.shortestRoundTrip { tags.append($0) }
         #expect(silent == nil)
         #expect(tags == [1, 2, 3, 4])
@@ -184,19 +184,12 @@ struct ConnectionEchoTests {
         let file = try SparseFile(bytes: 20_000_000)
         defer { file.remove() }
         let work = Task { await phone.store.sendFile(at: file.url) }
-        try await waitForClientCondition(timeout: .seconds(20)) {
-            await phone.transport.sentControlMessages.contains { if case .ping = $0 { true } else { false } }
-        }
-        let pings = await phone.transport.sentControlMessages.compactMap { message -> UInt64? in
-            if case let .ping(tag) = message { tag } else { nil }
-        }
-        #expect(pings.first == 1)
-        try await phone.transport.enqueueInbound(WireFrame(
-            channel: .control,
-            payload: ControlMessage.pong(timestampMs: 1).encode()
-        ))
-        try await waitForClientCondition(timeout: .seconds(20)) {
-            await phone.transport.sentControlMessages.contains { $0 == .ping(timestampMs: 2) }
+        for tag: UInt64 in 1 ... 3 {
+            try await waitForClientCondition(label: "ping \(tag)") {
+                await phone.transport.sentControlMessages.contains(.ping(timestampMs: tag))
+            }
+            #expect(await !phone.transport.sentControlMessages.contains(.ping(timestampMs: tag + 1)))
+            try await phone.transport.enqueueInbound(.control(.pong(timestampMs: tag)))
         }
         await work.value
         #expect(phone.store.fileTransferProgress == .saved(fileName: "holiday.mov"))

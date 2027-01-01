@@ -67,7 +67,7 @@ extension WorkspaceStore {
         approvals.inbox.shown?.phase == .checkingPerson
     }
 
-    func applyApprovalControl(_ message: ControlMessage) {
+    func applyApprovalControl(_ message: ControlMessage, at now: ContinuousClock.Instant = .now) {
         history.recordApproval(message, of: activeConnectedHostPublicKeyHex)
         switch message {
         case let .approvalRequest(request):
@@ -75,7 +75,7 @@ extension WorkspaceStore {
                 closeApproval(earlier.id)
             }
             let previousID = approvals.inbox.shown?.id
-            changeInbox { $0.receive(request, at: .now) }
+            changeInbox { $0.receive(request, at: now) }
             if approvals.inbox.shown?.id != previousID {
                 approvals.problem = nil
                 approvals.canApprove = true

@@ -277,7 +277,7 @@ struct ClientProductivityHardeningTests {
             if await condition() {
                 return true
             }
-            try? await Task.sleep(for: .milliseconds(10))
+            try? await Task.sleep(for: .milliseconds(2))
         }
         return await condition()
     }

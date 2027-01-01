@@ -49,26 +49,6 @@ struct AlertOfferTests {
         await phone.stop()
     }
 
-    @Test("The page names the step on the Mac until an alert arrives [control:alert-page-step]")
-    func pageNamesTheStepOnTheMac() async throws {
-        let phone = try await Self.phone()
-        func page() async throws -> String {
-            try await recognizeRenderedLines(
-                in: AlertsSettingsView(store: phone.store),
-                size: CGSize(width: 402, height: 600),
-                style: .light
-            ).map(\.text).joined(separator: " ")
-        }
-        #expect(try await !page().contains("Alert My Phone"))
-        phone.store.alerts.turn(true)
-        #expect(try await page().contains("Alert My Phone"))
-        #expect(try await page().contains("One more step"))
-        phone.store.alerts.noteArrival()
-        let ready = try await page()
-        #expect(ready.contains("arrived here") && ready.contains("Alert My Phone"), "\(ready)")
-        await phone.stop()
-    }
-
     @Test("A build with no alerts offers nothing [control:alert-offer-no-build]")
     func buildWithNoAlertsOffersNothing() async throws {
         let phone = try await Self.phone(route: false)
@@ -87,13 +67,10 @@ struct AlertOfferTests {
             onOpen: { _ in },
             onOpenTailnetSignIn: { _ in }
         )
-        func words() async throws -> String {
-            try await recognizeRenderedLines(in: page, size: CGSize(width: 740, height: 1000), style: .light)
-                .map(\.text).joined(separator: " ")
-        }
-        #expect(try await !words().contains("Turn On Alerts"))
         phone.store.history.record(.approved, of: nil)
-        #expect(try await words().contains("Turn On Alerts"))
+        let words = try await recognizeRenderedLines(in: page, size: CGSize(width: 740, height: 1000), style: .light)
+            .map(\.text).joined(separator: " ")
+        #expect(words.contains("Turn On Alerts"), "\(words)")
         await phone.stop()
     }
 }

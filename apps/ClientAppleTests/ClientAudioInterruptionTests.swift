@@ -46,6 +46,7 @@ private struct SoundPhone {
                 pasteboard: pasteboard
             )
         )
+        store.privacy.cover = .strong
         await store.loadPairedHosts()
         try await store.connect(to: record)
         try await waitForClientCondition(label: "the Session") { store.connectionState.isConnected }

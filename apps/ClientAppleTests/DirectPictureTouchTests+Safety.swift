@@ -264,7 +264,7 @@ private extension DirectPictureTouchTests {
                 Issue.record("Timed out waiting for surface revision \(revision)")
                 return
             }
-            try await Task.sleep(for: .milliseconds(5))
+            try await Task.sleep(for: .milliseconds(2))
         }
         #expect(store.readyInputSurfaceRevision == revision)
     }

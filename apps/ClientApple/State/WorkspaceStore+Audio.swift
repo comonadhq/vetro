@@ -14,6 +14,7 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
     let dictationBackend: (any OnDeviceDictationBackend)?
     let dictationLocale: Locale
     let pasteboard: (any ClientPasteboardAccessing)?
+    let menuTypingPause: Duration
     let menuAnswerLimit: Duration
     let windowAnswerLimit: Duration
     let windowArrangeLimit: Duration
@@ -36,6 +37,7 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         dictationBackend: (any OnDeviceDictationBackend)? = nil,
         dictationLocale: Locale = .current,
         pasteboard: (any ClientPasteboardAccessing)? = nil,
+        menuTypingPause: Duration = .milliseconds(150),
         menuAnswerLimit: Duration = .seconds(3),
         windowAnswerLimit: Duration = .seconds(5),
         windowArrangeLimit: Duration = .seconds(10),
@@ -57,6 +59,7 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         self.dictationBackend = dictationBackend
         self.dictationLocale = dictationLocale
         self.pasteboard = pasteboard
+        self.menuTypingPause = menuTypingPause
         self.menuAnswerLimit = menuAnswerLimit
         self.windowAnswerLimit = windowAnswerLimit
         self.windowArrangeLimit = windowArrangeLimit

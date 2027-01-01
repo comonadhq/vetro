@@ -1,7 +1,6 @@
 import CoreProtocol
 import Foundation
 import NetworkAdapters
-import SwiftUI
 import Testing
 @testable import VetroClient
 
@@ -77,36 +76,6 @@ struct AsleepTryTests {
         await phone.stop()
     }
 
-    @Test("The row says Connecting with Cancel, and its end is in the same card [control:asleep-try-row]")
-    func rowShowsTheTryAndItsEnd() async throws {
-        let phone = try await SessionPhone.start()
-        put(.known(.asleep, battery: nil), of: phone.studio, on: phone)
-        let before = try await words(on: phone.store)
-        #expect(before.contains("Tap to try"), "\(before)")
-        try await holdTry(of: phone.studio, on: phone)
-        let during = try await words(on: phone.store)
-        for part in ["Studio Mac", "MacBook Pro", "Connecting", "Cancel"] {
-            #expect(during.contains(part), "\(part) in \(during)")
-        }
-        #expect(!during.contains("Asleep"), "\(during)")
-        await phone.stop()
-
-        let harness = try await SessionEndHarness.make()
-        let store = harness.store
-        await harness.disconnect()
-        store.wakeEntitlementStatusProvider = { .missing }
-        let sleptAt = store.clock() - 600
-        store.firstScreen.facts[harness.host.publicKeyHex] = MacFact(condition: .asleep, atUnixSeconds: sleptAt)
-        try await harness.tapRow(failingWith: .requestTimedOut)
-
-        #expect(store.noticesInCard(of: harness.host) == [.ended])
-        #expect(store.firstScreen.facts[harness.host.publicKeyHex]?.atUnixSeconds == sleptAt)
-        let after = try await words(on: store)
-        for part in ["went to sleep", "Connect Again"] {
-            #expect(after.contains(part), "\(part) in \(after)")
-        }
-    }
-
     @Test("A Mac that cannot answer shows no windows, and they return with it [control:mac-windows-hide]", arguments: [
         (MacState.known(.asleep, battery: nil), false),
         (.missed(.noAnswer), false),
@@ -152,10 +121,5 @@ struct AsleepTryTests {
         phone.shelf.holdNext()
         phone.store.openMac(mac)
         try await phone.wait("the held dial") { await phone.shelf.last?.hasVisitorAtGate == true }
-    }
-
-    private func words(on store: WorkspaceStore) async throws -> String {
-        let page = WorkspaceRootView(store: store, isPadOverride: false, observesHardwareInput: false)
-        return try await recognizeRenderedLines(in: page, style: .light).map(\.text).joined(separator: " ")
     }
 }

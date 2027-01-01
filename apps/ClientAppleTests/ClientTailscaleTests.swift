@@ -275,7 +275,7 @@ extension ClientTailscaleTests {
                 Issue.record("Timed out waiting for WorkspaceStore condition.")
                 return
             }
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 }

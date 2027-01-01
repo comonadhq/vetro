@@ -348,6 +348,7 @@ private extension ClientPromptNotificationTests {
         try await store.hostStore.saveHost(record)
         store.alerts = ClientAlerts(preferences: InMemoryClientPreferenceBackend())
         store.alerts.timeToArrive = .milliseconds(250)
+        store.privacy.cover = .strong
         await store.loadPairedHosts()
         store.markSurfaceLaunchHydratedAndDrainIfReady()
         return NotificationStoreEnv(

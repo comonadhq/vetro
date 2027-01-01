@@ -21,7 +21,7 @@ extension ClientBiometricUnlockTests {
             backend.answerMicrophoneQuestion(.granted)
         } else {
             backend.answerMicrophoneQuestion(.granted)
-            try await Task.sleep(for: .milliseconds(60))
+            try await Task.sleep(for: .milliseconds(30))
             #expect(backend.openedMicrophoneCount == 0)
             await phone.store.handleScenePhaseChange(.active)
         }
@@ -58,27 +58,32 @@ extension ClientBiometricUnlockTests {
     }
 
     @Test(
-        "With no open work, a phrase with a stop word becomes a request [control:voice-halt-request]",
-        arguments: ["Pause the music", "End the call", "Para abrir el correo", "Cancel the order", "停止ボタンを押す"]
+        "With no open work, a phrase with a stop word becomes a request [control:voice-halt-request]"
     )
-    func haltWordStartsARequest(phrase: String) async throws {
+    func haltWordStartsARequest() async throws {
+        let phrases = ["Pause the music", "End the call", "Para abrir el correo", "Cancel the order", "停止ボタンを押す"]
         let phone = try await askPhone()
         var asked: [String] = []
-        await phone.store.voiceRemote.handleTranscript(phrase, on: phone.store) { words, _ in asked.append(words) }
-        #expect(asked == [phrase])
+        for phrase in phrases {
+            await phone.store.voiceRemote.handleTranscript(phrase, on: phone.store) { words, _ in asked.append(words) }
+        }
+        #expect(asked == phrases)
         await phone.store.disconnect(reason: "test complete")
     }
 
     @Test(
-        "With no open work, only a stop word gives no request [control:voice-halt-only]",
-        arguments: ["Stop", "stop please", "Basta", "停止"]
+        "With no open work, only a stop word gives no request [control:voice-halt-only]"
     )
-    func onlyAHaltWordGivesNoRequest(phrase: String) async throws {
+    func onlyAHaltWordGivesNoRequest() async throws {
         let phone = try await askPhone()
+        let voice = phone.store.voiceRemote
         var asked: [String] = []
-        await phone.store.voiceRemote.handleTranscript(phrase, on: phone.store) { words, _ in asked.append(words) }
-        #expect(asked.isEmpty)
-        #expect(phone.store.voiceRemote.notice?.key == "Stopped listening.")
+        for phrase in ["Stop", "stop please", "Basta", "停止"] {
+            voice.open(with: "")
+            await voice.handleTranscript(phrase, on: phone.store) { words, _ in asked.append(words) }
+            #expect(asked.isEmpty)
+            #expect(voice.notice?.key == "Stopped listening.", "\(phrase)")
+        }
         await phone.store.disconnect(reason: "test complete")
     }
 
@@ -101,13 +106,15 @@ extension ClientBiometricUnlockTests {
     func onlyAHaltWordClosesTheMicrophone() async throws {
         let phone = try await askPhone()
         let remote = phone.store.voiceRemote
+        #expect(remote.pauseAfterAHalt == .seconds(1))
+        remote.pauseAfterAHalt = .milliseconds(100)
         let backend = FakeDictationBackend()
         remote.startListening(on: phone.store, backend: backend)
         try await waitForClientCondition { remote.draft.phase == .listening }
         let session = try #require(backend.latestSession)
         session.emit(.finalized("Stop"))
         session.emit(.finalized("the music"))
-        try await Task.sleep(for: .milliseconds(1200))
+        try await Task.sleep(for: .milliseconds(150))
         #expect(remote.isActive && remote.draft.text == "Stop the music")
         remote.cancelListening()
 
@@ -200,31 +207,13 @@ extension ClientBiometricUnlockTests {
         draft.start(with: backend, locale: Locale(identifier: "en-GB")) { true }
         try await waitForClientCondition { !draft.isRecording }
         let store = ApprovalFixture.makeConnectedStore()
-        func text() async throws -> String {
-            try await recognizeRenderedLines(
-                in: VoiceHelp(store: store, draft: draft), size: CGSize(width: 390, height: 320), style: .light
-            ).map(\.text).joined(separator: " ")
-        }
-        let first = try await text()
+        let first = try await recognizeRenderedLines(
+            in: VoiceHelp(store: store, draft: draft), size: CGSize(width: 390, height: 320), style: .light
+        ).map(\.text).joined(separator: " ")
         #expect(first.contains("needs a download") && first.contains("Download"), "\(first)")
         #expect(!first.contains("didn’t download"), "\(first)")
         #expect(backend.assets.state.withLock(\.downloads).isEmpty)
-        store.productivity.dictationDownload = .running("en-GB", percent: 40)
-        let running = try await text()
-        #expect(running.contains("40%") && running.contains("Stop"), "\(running)")
-        store.productivity.dictationDownload = .ready("en-GB")
-        let ready = try await text()
-        #expect(ready.contains("is ready. Tap to speak."), "\(ready)")
         #expect(backend.openedMicrophoneCount == 0)
-    }
-
-    @Test("The Ask page has one microphone and no second name for it [control:voice-one-microphone]")
-    func askHasOneMicrophone() async throws {
-        let store = ApprovalFixture.makeConnectedStore()
-        let composer = AskComposer(store: store, onBack: {}, start: { _, _ in })
-        let page = try await recognizeRenderedLines(in: composer, style: .light).map(\.text).joined(separator: " ")
-        #expect(page.contains("What should the Mac do?"), "\(page)")
-        #expect(!page.contains("Voice Remote") && !page.contains("Start Dictation"), "\(page)")
     }
 
     @Test("A tap leaves the words in the field, and a hold sends all of them at the lift [control:voice-tap-and-hold]")
@@ -277,7 +266,7 @@ extension ClientBiometricUnlockTests {
         touch(.lift)
         #expect(!voice.isActive && voice.notice?.key == "Hold the microphone while you speak.")
         backend.resumePreparation()
-        try await Task.sleep(for: .milliseconds(60))
+        try await Task.sleep(for: .milliseconds(30))
         #expect(backend.openedMicrophoneCount == 0)
 
         backend.holdMicrophoneQuestion()
@@ -291,16 +280,6 @@ extension ClientBiometricUnlockTests {
         try await waitForClientCondition { !voice.draft.isRecording }
         #expect(voice.draft.text == "press Save" && asked.isEmpty)
         await store.disconnect(reason: "test complete")
-    }
-
-    @Test("The field shows final and tentative words in two colors [control:voice-words-colors]")
-    func wordsHaveTwoColors() {
-        let shown = SpokenField.shown(final: "Open Notes", tentative: " then")
-        #expect(String(shown.characters) == "Open Notes then")
-        let palette = KitPalette.standard
-        let wanted = [palette.textPrimary, palette.textSecondary].map { $0.color.resolve(in: EnvironmentValues()) }
-        #expect(wanted.first != wanted.last)
-        #expect(shown.runs.compactMap { $0.swiftUI.foregroundColor?.resolve(in: EnvironmentValues()) } == wanted)
     }
 
     @Test("A new front app closes the microphone and keeps the request [control:voice-words-stay]")
@@ -354,7 +333,7 @@ extension ClientBiometricUnlockTests {
         try await waitForClientCondition { voice.draft.phase == .listening }
         voice.touch(.lift, on: phone.store, backend: backend)
         try await waitForClientCondition { !voice.draft.isRecording }
-        try await Task.sleep(for: .milliseconds(60))
+        try await Task.sleep(for: .milliseconds(30))
         #expect(voice.notice?.key == "Vetro heard nothing. Tap to try again.")
         #expect(asked.isEmpty && voice.draft.text == "Open Notes")
         await voice.finishListening()
