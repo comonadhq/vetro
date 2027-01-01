@@ -25,7 +25,7 @@ enum DesktopWayOut: Equatable {
     case access(HostPermission)
     case page(DesktopBar.Page, title: String)
     case macOS(MacPage)
-    case automaticMicrophone(String)
+    case microphone(DictationMicrophone)
     case speechFile(String)
     case whisperFile(String)
     case cancelDownload
@@ -40,7 +40,7 @@ enum DesktopWayOut: Equatable {
 
     var opensMicrophone: Bool {
         switch self {
-        case .talk, .talkWithWhisper, .automaticMicrophone: true
+        case .talk, .talkWithWhisper, .microphone: true
         case .settings, .access, .page, .macOS, .speechFile, .whisperFile, .cancelDownload, .speakEnglish: false
         }
     }
@@ -51,7 +51,7 @@ enum DesktopWayOut: Equatable {
         case .settings: "Change…"
         case .access: "Open Settings"
         case let .macOS(page): page.title
-        case let .automaticMicrophone(name): "Use \(name)"
+        case let .microphone(shown): "Use \(shown.name)"
         case .cancelDownload: "Cancel"
         case .talkWithWhisper: "Talk"
         case .speakEnglish: "Switch to English"
@@ -80,9 +80,12 @@ extension DesktopAsk {
             options.speech.select(.whisper)
             await pressMicrophone(on: mac)
         case .speakEnglish: await speakEnglish(on: mac)
-        case .automaticMicrophone:
-            options.choose(microphone: "")
-            await pressMicrophone(on: mac)
+        case let .microphone(shown): await listen(through: shown, on: mac)
         }
+    }
+
+    private func listen(through shown: DictationMicrophone, on mac: HostSessionController) async {
+        guard mac.ask.services.preferences.use(shown) else { return fail(.audioEngineFailed(""), on: mac) }
+        await pressMicrophone(on: mac)
     }
 }

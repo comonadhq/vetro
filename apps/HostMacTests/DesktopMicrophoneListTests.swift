@@ -62,6 +62,45 @@ struct DesktopMicrophoneListTests {
         #expect(options.input.isEmpty && desktop.talk.notice == nil)
     }
 
+    @Test(
+        "The button opens the microphone that it names, or it names a new one [control:desktop-mic-named]",
+        arguments: [true, false]
+    )
+    func namedMicrophone(isStillHere: Bool) async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let options = mac.ask.services.preferences
+        let headset = DictationMicrophone(id: "headset", name: "Headset", device: 3)
+        let present = Mutex([Self.desk, Self.phone])
+        let automatic = Mutex(Self.desk)
+        options.microphones.available = { present.withLock { $0 } }
+        options.microphones.automatic = { automatic.withLock { $0 } }
+        let backend = FakeDictationBackend()
+        var opened: [String] = []
+        options.speech.openInput = {
+            opened.append($0.uid)
+            return backend
+        }
+        options.choose(microphone: "phone")
+        present.withLock { $0 = [Self.desk] }
+        let desktop = mac.ask.services.desktop
+        defer { desktop.endTalk() }
+        desktop.fail(.audioEngineFailed("Microphone disconnected"), on: mac)
+        let line = try #require(desktop.noticeLine(on: mac))
+        #expect(line.ways.map(\.title) == ["Use Desk Microphone", "Try Again"])
+
+        automatic.withLock { $0 = headset }
+        present.withLock { $0 = isStillHere ? [Self.desk, headset] : [headset] }
+        await desktop.take(line.ways[0], on: mac)
+        if isStillHere {
+            try await suite.waitUntil { desktop.talk.ear.phase == .listening }
+            #expect(opened == ["desk"] && options.input == "desk" && options.inputName == "Desk Microphone")
+        } else {
+            #expect(desktop.noticeLine(on: mac)?.ways.map(\.title) == ["Use Headset", "Try Again"])
+            #expect(!desktop.isListening && opened.isEmpty && options.input == "phone")
+        }
+    }
+
     @Test("A choice of an older version gets its name at the next talk [control:desktop-mic-name]")
     func olderChoice() async throws {
         let mac = try suite.makeMac()

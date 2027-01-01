@@ -98,16 +98,17 @@ struct MicrophoneChoices: Equatable {
         var title: String { "\(isPhone ? "Your iPhone" : name) isn’t here now" }
     }
 
-    let automatic: String?
+    let automaticDevice: DictationMicrophone?
     let mac: [DictationMicrophone]
     let phones: [DictationMicrophone]
     let missing: Missing?
 
+    var automatic: String? { automaticDevice?.name }
     var isEmpty: Bool { mac.isEmpty && phones.isEmpty }
     var automaticTitle: String { automatic.map { "Automatic (\($0))" } ?? "Automatic" }
 
     init(_ available: [DictationMicrophone], automatic: DictationMicrophone?, chosen: Missing?) {
-        self.automatic = automatic?.name
+        automaticDevice = automatic
         mac = available.filter { !$0.isPhone }
         phones = available.filter(\.isPhone)
         missing = chosen.flatMap { choice in available.contains { $0.id == choice.id } ? nil : choice }
@@ -130,6 +131,12 @@ extension DesktopPreferences {
         let chosen = microphones.available().first { $0.id == id }
         guard id.isEmpty || chosen != nil else { return }
         (input, inputName, inputIsPhone) = (id, chosen?.name ?? "", chosen?.isPhone ?? false)
+    }
+
+    func use(_ shown: DictationMicrophone) -> Bool {
+        let id = microphones.automatic()?.id == shown.id ? "" : shown.id
+        choose(microphone: id)
+        return input == id
     }
 }
 

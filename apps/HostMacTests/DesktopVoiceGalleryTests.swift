@@ -109,7 +109,8 @@ struct DesktopVoiceGalleryTests {
         case .noMicrophone: desktop.talk.notice = .fault(.noMicrophone)
         case .lost:
             let phone = MicrophoneChoices.Missing(id: "phone", name: "Kitchen iPhone", isPhone: true)
-            desktop.talk.notice = .fault(.lost(phone, instead: "Sample Microphone"))
+            let sample = DictationMicrophone(id: "sample", name: "Sample Microphone", device: 0)
+            desktop.talk.notice = .fault(.lost(phone, instead: sample))
         case .terminal:
             suite.front.front = try FrontApp(
                 processID: 77,

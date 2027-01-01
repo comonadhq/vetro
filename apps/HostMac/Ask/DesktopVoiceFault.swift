@@ -7,7 +7,7 @@ enum DesktopVoiceFault: Equatable {
     case speechNotReady
     case refused
     case noMicrophone
-    case lost(MicrophoneChoices.Missing, instead: String?)
+    case lost(MicrophoneChoices.Missing, instead: DictationMicrophone?)
     case microphoneFailed
     case broke
 
@@ -22,7 +22,7 @@ enum DesktopVoiceFault: Equatable {
         case .onDeviceAssetUnavailable: self = .speechNotReady
         case .audioEngineFailed where microphones.isEmpty: self = .noMicrophone
         case .audioEngineFailed:
-            self = microphones.missing.map { .lost($0, instead: microphones.automatic) } ?? .microphoneFailed
+            self = microphones.missing.map { .lost($0, instead: microphones.automaticDevice) } ?? .microphoneFailed
         case .analyzerFailed, .ended: self = .broke
         }
     }
@@ -49,7 +49,7 @@ extension DesktopVoiceFault {
         case let .lost(missing, instead):
             DesktopNoticeLine(
                 text: missing.title + (missing.isPhone ? ". Lock it and keep it near this Mac." : "."),
-                ways: (instead.map { [.automaticMicrophone($0)] } ?? []) + [.talk("Try Again")]
+                ways: (instead.map { [.microphone($0)] } ?? []) + [.talk("Try Again")]
             )
         case .microphoneFailed:
             DesktopNoticeLine(text: "The microphone didn’t start. Check it in Sound settings.", ways: [.sound])
