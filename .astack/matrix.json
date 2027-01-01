@@ -6984,7 +6984,8 @@
       "controls": [
         "approval-end-of-text",
         "approval-end-clear",
-        "approval-long-line"
+        "approval-long-line",
+        "approval-open-foldable"
       ]
     },
     {
