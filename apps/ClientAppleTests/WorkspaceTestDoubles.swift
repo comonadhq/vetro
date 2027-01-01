@@ -17,6 +17,7 @@ enum TestWindowLease {
 
     static func withWindow<T>(
         frame: CGRect,
+        animationSpeed: Float = 1,
         _ body: @MainActor (UIWindow) async throws -> T
     ) async throws -> T {
         if locked {
@@ -37,6 +38,7 @@ enum TestWindowLease {
         )
         let window = UIWindow(windowScene: scene)
         window.frame = frame
+        window.layer.speed = animationSpeed
         defer {
             window.rootViewController = nil
             window.isHidden = true

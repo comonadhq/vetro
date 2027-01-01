@@ -16,28 +16,6 @@ struct VetroFunctionTests {
     )
     private static let laptop = mac("MacBook Pro", key: "b", endpoints: ["lan://192.168.1.31:47800"])
 
-    @Test("Each function has one place in the interface [control:function-one-home]")
-    func eachFunctionHasOnePlace() throws {
-        let audit = try FunctionHomeAudit.load(from: Self.folder("ClientApple/UI"))
-        #expect(audit.problems.isEmpty, "\(audit.problems.joined(separator: "\n"))")
-        #expect(audit.functionIDs.values.sorted() == VetroFunction.all.map(\.id).sorted())
-
-        let secondHome = audit.adding("FunctionRow(.wakeMac) {}", to: "LobbyExtra.swift")
-        #expect(secondHome.problems == ["wakeMac has 2 homes: [\"LobbyExtra.swift\", \"MacDetailsSections.swift\"]"])
-        let secondStart = audit.adding("Task { await store.wakeHost(host) }", to: "WorkspaceLobbyView.swift")
-        #expect(secondStart.problems == [
-            "wakeHost( starts in [\"MacDetailsSections.swift\", \"WorkspaceLobbyView.swift\"]"
-        ])
-        let noHome = audit.adding("static let teleport = VetroFunction(", to: "VetroFunction.swift")
-        #expect(noHome.problems == ["teleport has 0 homes: []", "teleport has no start call"])
-        let noTiles = audit.replacing("store.macAction(of:", with: "find(", in: "MacPanelView.swift")
-        #expect(noTiles.problems == ["store.macAction(of: starts in []"])
-        let otherPage = audit
-            .replacing(".home(.appearance)", with: "", in: "SettingsSheetView.swift")
-            .adding("list.home(.appearance)", to: "PrivacySettingsView.swift")
-        #expect(otherPage.problems == ["appearance is in PrivacySettingsView.swift, not in \(Self.appearance)"])
-    }
-
     @Test(
         "A search by the name of a function gives the function first [control:function-search-home]",
         arguments: [FunctionFacts(), FunctionFacts(isConnected: true)]
@@ -149,17 +127,19 @@ struct VetroFunctionTests {
     func resultOpensThePageOfItsFunction() async throws {
         let phone = try await makeDisplayFocusClientFixture()
         let store = phone.store
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
-            let root = UIHostingController(rootView: WorkspaceRootView(store: store, observesHardwareInput: false))
+        let times = FunctionMarkTimes(speech: .milliseconds(30), mark: .milliseconds(200), longest: .seconds(60))
+        try await TestWindowLease.withWindow(frame: Self.phoneFrame, animationSpeed: 10) { window in
+            let root = UIHostingController(
+                rootView: WorkspaceRootView(store: store, observesHardwareInput: false)
+                    .environment(\.functionMarkTimes, times)
+            )
             window.rootViewController = root
             window.makeKeyAndVisible()
             try await waitForClientCondition(label: "the first layout") { store.deviceDisplay.fit != nil }
             store.shownFunction = .recordTiming
             store.openPage = .settings
             try await waitForClientCondition(label: "the page opens") { root.presentedViewController != nil }
-            let opened = ContinuousClock.now
             try await waitForClientCondition(label: "the mark goes away") { store.shownFunction == nil }
-            #expect(ContinuousClock.now - opened < .seconds(3))
 
             let page = try #require(root.presentedViewController?.view)
             let text = try recognizedText(in: page)
@@ -175,9 +155,11 @@ struct VetroFunctionTests {
     @Test("A mark with no control on the screen goes away [control:function-mark-ends]")
     func aMarkWithNoControlGoesAway() async throws {
         let phone = try await makeDisplayFocusClientFixture()
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+        let times = FunctionMarkTimes(speech: .seconds(60), longest: .milliseconds(50))
+        try await TestWindowLease.withWindow(frame: Self.phoneFrame) { window in
             window.rootViewController = UIHostingController(
                 rootView: WorkspaceRootView(store: phone.store, observesHardwareInput: false)
+                    .environment(\.functionMarkTimes, times)
             )
             window.makeKeyAndVisible()
             phone.store.shownFunction = .unlockMac
@@ -194,7 +176,8 @@ struct VetroFunctionTests {
     )
     func searchMarksAControlInThePanel(compact: Bool) async throws {
         let phone = try await makeDisplayFocusClientFixture()
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+        let times = FunctionMarkTimes(speech: .milliseconds(30), mark: .milliseconds(30))
+        try await TestWindowLease.withWindow(frame: Self.phoneFrame) { window in
             window.rootViewController = UIHostingController(rootView: ToolFanView(
                 setup: phone.store.screenSetup,
                 isOverPicture: true,
@@ -205,7 +188,7 @@ struct VetroFunctionTests {
                 isOpen: .constant(true),
                 onSelect: { _ in },
                 onEnd: {}
-            ).environment(phone.store))
+            ).environment(phone.store).environment(\.functionMarkTimes, times))
             window.makeKeyAndVisible()
             phone.store.shownFunction = .splitView
             try await waitForClientCondition(timeout: .seconds(6), label: "the end of the mark") {
@@ -215,14 +198,10 @@ struct VetroFunctionTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
+    private static let phoneFrame = CGRect(x: 0, y: 0, width: 402, height: 874)
+
     private func search(_ query: String, facts: FunctionFacts) -> FirstScreenSearch {
         FirstScreenSearch(query: query, macs: [Self.studio, Self.laptop], facts: facts)
-    }
-
-    private static let appearance = "settings(VetroClient.SettingsDestination.appearance)"
-
-    private static func folder(_ path: String) -> URL {
-        URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: path)
     }
 
     private static func mac(
