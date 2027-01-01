@@ -4,7 +4,6 @@ import CryptoNoise
 import Foundation
 import InputEngine
 import NetworkAdapters
-import SwiftUI
 import Synchronization
 import Testing
 import TransportCore
@@ -379,7 +378,7 @@ private func startBoundedMainAction(
             await task.value
             return (true, task)
         }
-        try? await Task.sleep(for: .milliseconds(10))
+        try? await Task.sleep(for: .milliseconds(2))
     }
     return (completed.withLock { $0 }, task)
 }

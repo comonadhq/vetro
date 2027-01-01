@@ -3,7 +3,6 @@ import CryptoNoise
 import Foundation
 import NetworkAdapters
 import Security
-import SwiftUI
 import Synchronization
 import Testing
 import TransportCore
@@ -128,7 +127,7 @@ struct HostNewAddressTests {
 
         let phone = try await connect(phoneKey, to: hostKey, port: port, features: .v1Baseline)
         #expect(try await nextList(on: phone)?.addresses == [home])
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(50))
         host.cloudflareState.activeRoute = .cloudflareNamedTunnel(hostname: "mac.example.com")
         #expect(try await nextList(on: phone)?.addresses == [home, "cf://mac.example.com"])
         await phone.close()

@@ -364,7 +364,7 @@ extension HostCloudflareTests {
         #expect(controller.cloudflareState.quickTunnelExpiresAtUnixSeconds == 1_800_000_080)
 
         nowBox.withLock { $0 += 50 }
-        try await Task.sleep(for: .milliseconds(80))
+        try await Task.sleep(for: .milliseconds(40))
         #expect(controller.cloudflareState.activeRoute == route)
 
         let loopbackPort = try #require(controller.cloudflareState.loopbackPort)

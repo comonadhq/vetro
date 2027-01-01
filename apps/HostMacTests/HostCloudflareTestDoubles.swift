@@ -271,7 +271,7 @@ final class StubHostCloudflaredRunner: CloudflaredProcessRunning {
             if let handle = handles.withLock({ $0.last }) {
                 return handle
             }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
         throw NetworkAdapterError.connectionClosed
     }

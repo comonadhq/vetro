@@ -316,7 +316,7 @@ struct HostBiometricReconfirmTests {
     ) async throws {
         for _ in 0 ..< attempts {
             if condition() { return }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
         Issue.record("Timed out waiting for biometric reconfirm condition")
     }

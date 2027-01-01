@@ -1,5 +1,3 @@
-import Foundation
-
 /// The pauses between two looks at this Mac. The app uses these values, and a test makes them shorter.
 struct HostWaits: Equatable, Sendable {
     var textFocusRead = Duration.milliseconds(80)
@@ -12,4 +10,5 @@ struct HostWaits: Equatable, Sendable {
     var quitLook = Duration.milliseconds(100)
     var displayLook = Duration.milliseconds(100)
     var windowReturnPause = Duration.seconds(1)
+    var teardown = Duration.milliseconds(750)
 }

@@ -132,7 +132,7 @@ struct HostSessionHoldTests {
                     return hold.releaseAllSessions()
                 }
             }
-            _ = finished.wait(timeout: .now() + 0.2)
+            _ = finished.wait(timeout: .now() + 0.05)
         }
 
         hold.acquire(for: sessionID)

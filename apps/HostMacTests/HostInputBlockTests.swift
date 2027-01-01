@@ -238,7 +238,7 @@ struct HostInputBlockTests {
             request: VirtualDisplayRequest(viewport: .defaultFallback, aspect: .viewport)
         ).encode()
         try await phone.sendFrame(WireFrame(channel: .control, payload: earlierDisplay))
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(40))
         let startsAfterReconnect = await harness.captureSource.startCallCount()
         let stopHeld = harness.controller.surfaceState.isCaptureSuppressedByUserStop
 

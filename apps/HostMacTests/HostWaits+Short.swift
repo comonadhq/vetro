@@ -1,4 +1,3 @@
-import Foundation
 @testable import VetroHost
 
 extension HostWaits {

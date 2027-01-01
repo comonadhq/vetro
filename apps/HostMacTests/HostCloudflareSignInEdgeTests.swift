@@ -3,7 +3,6 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import InputEngine
-import SwiftUI
 import Synchronization
 import Testing
 import TransportCore
@@ -189,6 +188,7 @@ struct HostCloudflareSignInEdgeTests {
             provisioner: provisioner,
             supervisor: supervisor
         )
+        controller.waits.teardown = .milliseconds(100)
         try await controller.startHosting()
         defer { Task { await controller.stopHosting() } }
 

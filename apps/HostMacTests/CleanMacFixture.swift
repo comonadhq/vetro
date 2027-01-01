@@ -303,10 +303,12 @@ final class CleanMacFixture: Sendable {
     }
 
     deinit {
-        let entries = FileManager.default.enumerator(at: home, includingPropertiesForKeys: nil)
-        while let entry = entries?.nextObject() as? URL {
-            _ = chflags(entry.path, 0)
+        DispatchQueue.global(qos: .utility).async { [home] in
+            let entries = FileManager.default.enumerator(at: home, includingPropertiesForKeys: nil)
+            while let entry = entries?.nextObject() as? URL {
+                _ = chflags(entry.path, 0)
+            }
+            try? FileManager.default.removeItem(at: home)
         }
-        try? FileManager.default.removeItem(at: home)
     }
 }

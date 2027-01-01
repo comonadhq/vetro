@@ -387,7 +387,7 @@ extension HostSessionController {
         stopped: StoppedHostingSnapshot? = nil
     ) async {
         let isBounded = teardownDeadline != nil
-        let deadline = teardownDeadline ?? (ContinuousClock.now + .milliseconds(750))
+        let deadline = teardownDeadline ?? (ContinuousClock.now + waits.teardown)
         let stopped = stopped ?? markHostingStopped()
         let stopToken = UUID()
         let previousStop = hostingStopTask

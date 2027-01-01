@@ -122,7 +122,7 @@ struct HostBeforeFirstPictureTests {
             productivityServices: HostProductivityServices(pasteboard: pasteboard),
             waits: waits
         )
-        harness.controller.firstPictureTime = .milliseconds(50)
+        harness.controller.firstPictureTime = .milliseconds(20)
         await harness.captureSource.holdNextStart(throwing: failure)
         return harness
     }

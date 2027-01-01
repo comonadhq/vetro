@@ -229,7 +229,7 @@ struct HostSessionConcurrencyTests {
         #expect(welcomeInputEnabled == false)
         #expect(await isSessionInputEnabled(controller.server?.sessionPhase(for: sessionID)) == false)
         #expect(try await receiveControlMessages(1, on: client) == [.inputBlock(.viewOnly)])
-        #expect(await receiveFrameWithTimeout(on: client, timeout: .milliseconds(80)) == nil)
+        #expect(await receiveFrameWithTimeout(on: client, timeout: .milliseconds(40)) == nil)
         await client.close()
         await controller.stopHosting()
     }
@@ -414,7 +414,7 @@ struct HostWelcomeGateTests {
         } else {
             Issue.record("Expected active QUIC session phase, got \(String(describing: phase))")
         }
-        #expect(await receiveFrameWithTimeout(on: client, timeout: .milliseconds(120)) == nil)
+        #expect(await receiveFrameWithTimeout(on: client, timeout: .milliseconds(50)) == nil)
 
         await client.close()
         await controller.stopHosting()
