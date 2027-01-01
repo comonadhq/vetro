@@ -125,6 +125,35 @@ extension DictationSwitchTests {
         }
     }
 
+    @Test("Secure Input with no password field in the picture closes the microphone [control:voice-block-secure]")
+    func secureInputClosesTheMicrophone() async throws {
+        try await withDictation { phone in
+            @MainActor func report(isSecure: Bool) async {
+                let state = PasswordFillStatePayload(
+                    isEnabled: false, isConfigured: false, isSecureInputActive: isSecure
+                )
+                await phone.store.handleIncomingPasswordFill(.state(state), token: phone.store.activeSessionToken)
+            }
+            await phone.store.startDictation()
+            let session = try #require(phone.backend.latestSession)
+            await report(isSecure: true)
+            phone.store.handleIncomingTextFocus(nil)
+            #expect(phone.sentence == "Vetro does not listen in a password field. Type it instead.")
+            session.emit(.finalized("a secret"))
+            await phone.store.startDictation()
+            await phone.store.dispatchDictatedInput(
+                .dictatedText("a queued secret"), dictationEpoch: phone.store.productivity.dictationEpoch
+            )
+            try await Task.sleep(for: .milliseconds(60))
+            #expect(phone.backend.openedMicrophoneCount == 1 && session.cancelledCount == 1)
+            #expect(await phone.sentWords.isEmpty)
+            await report(isSecure: false)
+            #expect(phone.sentence == nil)
+            await phone.store.startDictation()
+            #expect(phone.backend.openedMicrophoneCount == 2)
+        }
+    }
+
     @Test("The lock of the Mac closes the microphone [control:voice-block-lock]")
     func lockedMacClosesTheMicrophone() async throws {
         try await withDictation { phone in

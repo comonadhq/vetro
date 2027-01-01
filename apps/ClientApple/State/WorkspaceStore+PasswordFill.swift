@@ -108,6 +108,7 @@ extension WorkspaceStore {
         switch message {
         case let .state(state):
             passwordFillState.hostState = state
+            passwordFieldMayHaveChanged()
             if !state.isReady || !state.isSecureInputActive {
                 cancelPendingPasswordFillFlow(clearNotice: false)
             }

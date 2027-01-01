@@ -24,7 +24,7 @@ extension WorkspaceStore {
         guard case let .failed(error) = dictationState else {
             return false
         }
-        return error != .ended(.passwordField) || textFocus?.isPassword == true
+        return error != .ended(.passwordField) || isPasswordFieldOnMac
     }
 
     private var dictationEnd: DictationCancellationReason? {

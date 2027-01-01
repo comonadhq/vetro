@@ -172,10 +172,13 @@ extension WorkspaceStore {
         inputBlockReason == .passwordField
     }
 
+    var isPasswordFieldOnMac: Bool {
+        textFocus?.isPassword == true || passwordFillState.hostState?.isSecureInputActive == true
+    }
+
     var needsActionOnMac: Bool {
         blocksManualInputOnMac
-            || textFocus?.isPassword == true
-            || passwordFillState.hostState?.isSecureInputActive == true
+            || isPasswordFieldOnMac
             || screenState.macPrompt?.pausesHostClipboardSync == true
     }
 

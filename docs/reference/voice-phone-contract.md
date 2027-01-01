@@ -39,7 +39,8 @@ A third function lends the microphone to Ask on the Mac (`word-line-contract.md`
 - The microphone closes when the Mac locks, when View-Only goes on, and at each other `InputBlockReason`. The message of the block says why and gives the next step.
 - A tap on the microphone during a block opens no microphone. It shows the same message.
 - In a password field, the microphone closes. The message is: "Vetro does not listen in a password field. Type it instead." It goes away with the field.
-- `sendDictatedInput` checks the block and the password field again, as typed text does.
+- The Mac gives no password focus for a field that the picture does not show, for example a field on another display. It still reports that Secure Input is on. This report closes the microphone in the same way, and the message goes away with Secure Input.
+- `sendDictatedInput` checks the block, the password field and Secure Input again.
 - The phone can learn about a password field later than the last words arrive. For this reason, `handleSurfaceInput` on the Mac refuses `dictatedText` during Secure Input. Typed text and keys still pass, because a person sends them by hand. So no spoken word goes into a password field.
 - The message of an open microphone has its own kind, `openMicrophone`. It stays in reach below each other message, with Stop.
 - Red shows an open microphone and no other thing about the microphone. The key and the symbol are blue while the microphone starts or finishes.
@@ -121,7 +122,7 @@ A third function lends the microphone to Ask on the Mac (`word-line-contract.md`
 | VOICE-CARD-1 | `voice-card-microphone` | `apps/ClientAppleTests/AskVoiceEndTests.swift` |
 | VOICE-HALT-1 | `voice-halt-request`, `voice-halt-only`, `voice-halt-stops`, `voice-halt-microphone` | `apps/ClientAppleTests/AskVoiceTests.swift` |
 | VOICE-HALT-1 | `voice-halt-open` | `apps/ClientAppleTests/AskVoiceEndTests.swift` |
-| VOICE-BLOCK-1 | `voice-block-closes`, `voice-block-password`, `voice-block-lock`, `voice-in-reach` | `apps/ClientAppleTests/DictationSwitchTests+Microphone.swift` |
+| VOICE-BLOCK-1 | `voice-block-closes`, `voice-block-password`, `voice-block-secure`, `voice-block-lock`, `voice-in-reach` | `apps/ClientAppleTests/DictationSwitchTests+Microphone.swift` |
 | VOICE-BLOCK-1 | `voice-password-once`, `voice-red` | `apps/ClientAppleTests/DictationSwitchTests+Ends.swift` |
 | VOICE-BLOCK-1 | `voice-companion-password` | `apps/ClientAppleTests/CompanionTests.swift` |
 | VOICE-BLOCK-1 | `input-dictation-secure` | `Tests/InputEngineTests/InputEngineLockSecurityTests.swift` |

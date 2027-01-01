@@ -22,7 +22,7 @@ extension WorkspaceStore {
             isPrivacyLocked: faceIDLockController.shouldBlockVideoFrames,
             isWorkspaceFocused: isWorkspaceFocused || isAskingForMicrophone,
             block: inputBlockReason,
-            isPasswordField: textFocus?.isPassword == true
+            isPasswordField: isPasswordFieldOnMac
         )
     }
 
@@ -233,6 +233,13 @@ extension WorkspaceStore {
                 await detachedSession.cancelImmediately()
             }
         }
+    }
+
+    func passwordFieldMayHaveChanged() {
+        if !isPasswordFieldOnMac, dictationState == .failed(.ended(.passwordField)) {
+            productivity.dictationState = .idle
+        }
+        closeMicrophoneIfBlocked()
     }
 
     func closeMicrophoneIfBlocked() {

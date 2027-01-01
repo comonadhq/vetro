@@ -342,7 +342,7 @@ extension WorkspaceStore {
     ) async {
         guard productivity.dictationEpoch == dictationEpoch,
               inputBlockReason == nil,
-              textFocus?.isPassword != true,
+              !isPasswordFieldOnMac,
               shouldSendOrdinaryInput(event, revision: surfaceRevision, scrollTag: .none)
         else {
             return
