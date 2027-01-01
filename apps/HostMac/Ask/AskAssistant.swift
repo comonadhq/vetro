@@ -89,13 +89,19 @@ final class AskAssistant {
     }
 
     func prepare(hasRoom: Bool = ModelRoom.isFree) {
-        guard hasRoom, askEnabled, !isPrepared, preparing == nil, provider == .downloaded, let model else { return }
+        guard preparing == nil, let model, Self.preparesEarly(
+            provider, isOn: askEnabled, hasRoom: hasRoom, isPrepared: isPrepared
+        ) else { return }
         preparing = Task { [weak self] in
             let isReady = await Self.warmUp(model)
             guard !Task.isCancelled, let self else { return }
             self.isPrepared = isReady
             self.preparing = nil
         }
+    }
+
+    static func preparesEarly(_ provider: AskProvider, isOn: Bool, hasRoom: Bool, isPrepared: Bool) -> Bool {
+        provider == .downloaded && isOn && hasRoom && !isPrepared
     }
 
     static func warmUp(_ model: any AskModel) async -> Bool {

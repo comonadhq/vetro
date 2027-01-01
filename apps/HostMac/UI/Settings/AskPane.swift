@@ -61,7 +61,7 @@ struct AskPane: View {
             case .stopRequest:
                 Button("Stop") { controller.interruptAsk(.stopped) }
                     .buttonStyle(.kit()).accessibilityLabel("Stop Request")
-            case .allowAccess:
+            case .allowAccess, .allowMoreApps:
                 Button("Set Up…") { page = .setup }.buttonStyle(.kit(.prominent))
             case .turnOn, .ready:
                 EmptyView()
@@ -101,23 +101,20 @@ struct AskPane: View {
 }
 
 enum AskNextStep: Equatable {
-    case turnOn, stopRequest, allowAccess, ready
+    case turnOn, stopRequest, allowAccess, allowMoreApps, ready
 
     @MainActor
     init(_ mac: HostSessionController) {
-        self.init(
-            isOn: mac.ask.isOn,
-            hasRequest: mac.ask.task != nil,
-            hasAccess: [.allowed, .unchecked].contains(mac.accessibilityPermission)
-        )
+        self.init(isOn: mac.ask.isOn, hasRequest: mac.ask.task != nil, access: mac.accessibilityPermission)
     }
 
-    init(isOn: Bool, hasRequest: Bool, hasAccess: Bool) {
-        self = switch (isOn, hasRequest, hasAccess) {
+    init(isOn: Bool, hasRequest: Bool, access: HostPermissionStatus) {
+        self = switch (isOn, hasRequest, access) {
         case (false, _, _): .turnOn
         case (true, true, _): .stopRequest
-        case (true, false, false): .allowAccess
-        case (true, false, true): .ready
+        case (true, false, .notAllowed): .allowAccess
+        case (true, false, .someApps): .allowMoreApps
+        case (true, false, .allowed), (true, false, .unchecked): .ready
         }
     }
 
@@ -126,6 +123,7 @@ enum AskNextStep: Equatable {
         case .turnOn: "Off. This Mac reads no screen for Ask."
         case .stopRequest: "Vetro works on a request from your phone."
         case .allowAccess: "On, but Vetro needs Accessibility to find buttons."
+        case .allowMoreApps: "On, but Vetro can control only some apps."
         case .ready: "On. Say or type what you want, and Vetro finds the step."
         }
     }
@@ -162,7 +160,7 @@ private struct AskShortcutRow: View {
         KitRow(
             glyph: KitRowGlyph(systemImage: "command", tint: .gray),
             title: HostFunction.askShortcut.title,
-            subtitle: shortcut.line
+            subtitle: shortcut.line(for: controller.ask.services.preferences.listening)
         ) {
             Picker(HostFunction.askShortcut.title, selection: Binding(
                 get: { shortcut.selection },

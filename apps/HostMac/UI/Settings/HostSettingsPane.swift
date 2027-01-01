@@ -51,6 +51,8 @@ enum HostSettingsPane: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    var explainsConnectSteps: Bool { self != .permissions }
+
     var connectSteps: Set<HostConnectStep> {
         switch self {
         case .remoteAccess:

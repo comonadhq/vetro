@@ -98,6 +98,10 @@ struct HostPermissionsPaneTests: CleanupScanReading {
         )
         #expect(text.showsAll, "\(text)")
         #expect(!host.biometricUnlock.isPromptFillEnabled)
+        let lines = [(true, true), (true, false), (false, false)].map(RemoteUnlockSection.promptFillLine)
+        #expect(lines[0].contains("also turns off the unlock and deletes the saved password"))
+        #expect(lines[1] == "Set up Unlock With iPhone again first.")
+        #expect(lines[2].hasPrefix("Turn on Unlock With iPhone first."))
     }
 
     @Test("The status line gives its steps one time on the pane that has them [control:status-steps-once]")
@@ -115,7 +119,7 @@ struct HostPermissionsPaneTests: CleanupScanReading {
                 controller: host,
                 lifecycleStore: makeTestLifecycleStore(),
                 stepsOnThisScreen: pane.connectSteps,
-                explainsStepsHere: pane != .permissions
+                explainsStepsHere: pane.explainsConnectSteps
             ) { _ in }
             let text = try visibleText(of: view, size: CGSize(width: 230, height: 320), expecting: ["control only"])
             #expect(text.showsAll, "\(text)")

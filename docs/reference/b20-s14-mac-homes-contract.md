@@ -65,7 +65,7 @@ Add a function in three steps:
 - Unlock and Passwords is the second card of Approvals, because the person says yes there from the phone. ADRs 0013, 0017 and 0023 hold its rules, and only its place changed.
 - Fill Mac Password Prompts is always in view. It waits until Unlock With iPhone is on.
 - Permissions holds only what macOS asks for, and the check of the gesture shortcuts. App Management and Full Disk Access stand below Optional.
-- The status line in the sidebar gives its steps one time. On the pane that has the steps, it shows only its first line.
+- The status line in the sidebar gives its steps one time. On Permissions, it shows only its first line.
 
 ## Menu bar panel
 
@@ -120,9 +120,9 @@ Add a function in three steps:
 | MACHOME-5 | `host-tunnel-causes`, `host-tunnel-address`, `host-tunnel-token`, `host-tunnel-command`, `host-tunnel-stop` | `apps/HostMacTests/HostErrorPlacementTests.swift` |
 | MACHOME-6 | `host-remote-next-step`, `host-signed-in-rows`, `host-device-names` | `apps/HostMacTests/HostRemoteSetupTests.swift` |
 | MACHOME-5 | `host-removal-error` | `apps/HostMacTests/HostPeerRemovalTests.swift` |
-| MACHOME-7 | `ask-pane-rows`, `ask-pane-next-step`, `ask-pane-skipped-line`, `ask-advanced-pages` | `apps/HostMacTests/AskPaneTests.swift` |
+| MACHOME-7 | `ask-pane-rows`, `ask-pane-next-step`, `ask-pane-skipped-line`, `ask-shortcut-line`, `ask-skipped-scroll`, `ask-advanced-pages` | `apps/HostMacTests/AskPaneTests.swift` |
 | MACHOME-8 | `ask-search-old-names` | `apps/HostMacTests/AskPaneTests.swift` |
-| MACHOME-9 | `ask-settings-fixed`, `ask-model-room`, `ask-model-warm-up` | `apps/HostMacTests/AskPaneTests.swift` |
+| MACHOME-9 | `ask-settings-fixed`, `ask-settings-unread`, `ask-model-room`, `ask-model-warm-up` | `apps/HostMacTests/AskPaneTests.swift` |
 | MACHOME-10 | `permissions-optional`, `unlock-second-card`, `status-steps-once` | `apps/HostMacTests/HostPermissionsPaneTests.swift` |
 
 `formal/MacAppPlaces.tla` holds the pane, the mark, the rows and the sheet.

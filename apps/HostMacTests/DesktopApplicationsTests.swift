@@ -466,7 +466,7 @@ extension DesktopAskTests {
         let shortcut = DesktopShortcut(defaults: nil, register: key.install, registerTyping: other.install)
         shortcut.select(.letter, on: mac)
         #expect(other.changes == [.letter])
-        #expect(shortcut.line.contains("Add Option to pause a review and type"))
+        #expect(shortcut.line(for: .conversation).contains("Add Option to pause a review and type"))
         let desktop = mac.ask.services.desktop
         defer { mac.ask.services.panel.close() }
         desktop.words = "Preview then Search"

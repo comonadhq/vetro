@@ -7578,7 +7578,9 @@
         "ask-pane-rows",
         "ask-pane-next-step",
         "ask-pane-skipped-line",
-        "ask-advanced-pages"
+        "ask-advanced-pages",
+        "ask-shortcut-line",
+        "ask-skipped-scroll"
       ]
     },
     {
@@ -7592,7 +7594,8 @@
       "controls": [
         "ask-settings-fixed",
         "ask-model-room",
-        "ask-model-warm-up"
+        "ask-model-warm-up",
+        "ask-settings-unread"
       ]
     },
     {

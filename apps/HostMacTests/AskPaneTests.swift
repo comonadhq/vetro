@@ -2,6 +2,7 @@ import AppKit
 import AskEngine
 import Foundation
 import SwiftUI
+import Synchronization
 import Testing
 @testable import VetroHost
 
@@ -34,15 +35,15 @@ struct AskPaneTests {
 
     @Test("The first row gives the one next step of Ask [control:ask-pane-next-step]")
     func firstRowGivesTheNextStep() {
-        for hasRequest in [true, false] {
-            for hasAccess in [true, false] {
-                #expect(AskNextStep(isOn: false, hasRequest: hasRequest, hasAccess: hasAccess) == .turnOn)
-            }
-            #expect(AskNextStep(isOn: true, hasRequest: true, hasAccess: hasRequest) == .stopRequest)
+        let steps: [(HostPermissionStatus, AskNextStep)] = [
+            (.allowed, .ready), (.unchecked, .ready), (.someApps, .allowMoreApps), (.notAllowed, .allowAccess)
+        ]
+        for (access, step) in steps {
+            #expect(AskNextStep(isOn: false, hasRequest: true, access: access) == .turnOn)
+            #expect(AskNextStep(isOn: false, hasRequest: false, access: access) == .turnOn)
+            #expect(AskNextStep(isOn: true, hasRequest: true, access: access) == .stopRequest)
+            #expect(AskNextStep(isOn: true, hasRequest: false, access: access) == step)
         }
-        #expect(AskNextStep(isOn: true, hasRequest: true, hasAccess: false) == .stopRequest)
-        #expect(AskNextStep(isOn: true, hasRequest: false, hasAccess: false) == .allowAccess)
-        #expect(AskNextStep(isOn: true, hasRequest: false, hasAccess: true) == .ready)
     }
 
     @Test("The row of the skipped apps counts both lists [control:ask-pane-skipped-line]")
@@ -123,15 +124,75 @@ struct AskPaneTests {
         }
     }
 
-    @Test("The early start of the model uses sample data and accepts an answer [control:ask-model-warm-up]")
-    func modelWarmsUpWithSampleData() async {
-        #expect(await AskAssistant.warmUp(FixedAnswer("Today (button)")))
+    @Test("The early start of the model uses sample data, and only when it helps [control:ask-model-warm-up]")
+    func modelWarmsUpWithSampleData() async throws {
+        let model = RecordingModel()
+        #expect(await AskAssistant.warmUp(model))
+        #expect(model.requests.withLock { $0 } == ["Calendar: Go back to today's date"])
         #expect(await AskAssistant.warmUp(UnsureModel()))
         #expect(await !AskAssistant.warmUp(BrokenModel()))
-        let assistant = AskAssistant(defaults: nil)
-        assistant.setActive(true)
-        assistant.prepare(hasRoom: true)
-        #expect(assistant.provider == .exact && assistant.model == nil)
+
+        #expect(AskAssistant.preparesEarly(.downloaded, isOn: true, hasRoom: true, isPrepared: false))
+        #expect(!AskAssistant.preparesEarly(.downloaded, isOn: false, hasRoom: true, isPrepared: false))
+        #expect(!AskAssistant.preparesEarly(.downloaded, isOn: true, hasRoom: false, isPrepared: false))
+        #expect(!AskAssistant.preparesEarly(.downloaded, isOn: true, hasRoom: true, isPrepared: true))
+        for provider in [AskProvider.exact, .builtIn] {
+            #expect(!AskAssistant.preparesEarly(provider, isOn: true, hasRoom: true, isPrepared: false))
+        }
+        let window = try #require(HostSources.load().files["DesktopAskWindow.swift"])
+        #expect(window.contains("assistant.prepare()"))
+    }
+
+    @Test("No code reads an old choice of a deleted setting [control:ask-settings-unread]")
+    func nobodyReadsTheOldKeys() throws {
+        let old = [
+            "\"askConfidence\"",
+            "\"prepareModel\"",
+            "\"thickness\"",
+            "\"timings\"",
+            "\".typing\"",
+            ".askConfidence\"",
+            ".prepareModel\""
+        ]
+        func readers(_ sources: HostSources) -> [String] {
+            sources.files.filter { _, source in old.contains(where: source.contains) }.map(\.key).sorted()
+        }
+        for folder in ["HostMac/Ask", "HostMac/UI"] {
+            let sources = try HostSources.load(from: folder)
+            #expect(readers(sources).isEmpty, "\(readers(sources))")
+            let planted = sources.adding("defaults?.integer(forKey: base + \"thickness\")", to: "Planted.swift")
+            #expect(readers(planted) == ["Planted.swift"])
+        }
+    }
+
+    @Test("The shortcut row is true for each way to listen [control:ask-shortcut-line]")
+    func shortcutLineFollowsTheListenMode() {
+        let mac = makeRemoteSetupHost(hostTailnet: nil)
+        mac.turnAsk(true)
+        let accept: DesktopShortcut.Register = { _, _ in true }
+        let shortcut = DesktopShortcut(defaults: nil, register: accept)
+        for listening in DesktopPreferences.Listening.allCases {
+            #expect(shortcut.line(for: listening) == "Choose a key that opens Ask from any app.")
+        }
+        shortcut.select(.space, on: mac)
+        for listening in DesktopPreferences.Listening.allCases {
+            let start = switch listening {
+            case .conversation: "Press it in any app to talk"
+            case .hold: "Hold it in any app to talk"
+            case .tap, .pause, .wake, .continuous: "Opens Ask from any app"
+            }
+            #expect(shortcut.line(for: listening).hasPrefix(start))
+        }
+    }
+
+    @Test("A long list of skipped apps scrolls and never leaves the screen [control:ask-skipped-scroll]")
+    func longListOfAppsScrolls() {
+        let mac = makeRemoteSetupHost(hostTailnet: nil)
+        let options = mac.ask.services.preferences
+        let short = NSHostingView(rootView: AskSkippedAppsSheet(mac: mac, options: options)).fittingSize.height
+        for number in 1 ... 40 { options.blocked["com.example.app\(number)"] = "App \(number)" }
+        let long = NSHostingView(rootView: AskSkippedAppsSheet(mac: mac, options: options)).fittingSize.height
+        #expect(long > short && long < 700, "\(short) \(long)")
     }
 
     @Test("Advanced holds each other setting one time, and none of the deleted ones [control:ask-advanced-pages]")
@@ -161,6 +222,9 @@ struct AskPaneTests {
             }
             let text = try visibleText(of: view, size: CGSize(width: 600, height: 1300), expecting: words)
             #expect(text.showsAll, "\(page) \(text)")
+            for name in words where !["Notes", "Hugging Face"].contains(name) {
+                #expect(HostFunction.matching(name).contains { $0.pane == .ask }, "\(name)")
+            }
             for name in Self.gone + ["Dictate With", "Show Only"] {
                 #expect(text.lacks(name), "\(page) \(name)")
             }
@@ -222,5 +286,15 @@ private struct BrokenModel: AskModel {
 
     func pick(from _: [String], for _: String, in _: String) async throws(AskModelFailure) -> String? {
         throw .failed
+    }
+}
+
+private final class RecordingModel: AskModel {
+    let state = AskModelState.ready
+    let requests = Mutex<[String]>([])
+
+    func pick(from names: [String], for request: String, in app: String) async throws(AskModelFailure) -> String? {
+        requests.withLock { $0.append("\(app): \(request)") }
+        return names.first
     }
 }

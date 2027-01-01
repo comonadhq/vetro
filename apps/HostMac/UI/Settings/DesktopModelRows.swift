@@ -45,7 +45,7 @@ struct DesktopVisionRow: View {
         if let failure = vision.failure { return failure }
         if let value = vision.progress { return value == 100 ? "Checking the model…" : "Downloading… \(value)%" }
         if vision.damaged { return "Discard the incomplete files to try again." }
-        if vision.installed { return "Ready. In Read, ask about an image or locate an object." }
+        if vision.installed { return "Ready. Say “Describe this image” or “Find the bicycle in this picture”." }
         if vision.saved > 0 {
             let saved = ByteCountFormatter.string(fromByteCount: vision.saved, countStyle: .file)
             return "Paused · \(saved) of \(vision.size) saved"
@@ -97,9 +97,11 @@ struct DesktopModelUpdateRow: View {
     var body: some View {
         KitRow(
             title: "Check for Model Updates Daily",
-            subtitle: updates.checking ? "Checking…" : updates.message
+            subtitle: "Checks Hugging Face while Ask is on. Your words and screen stay on this Mac. "
+                + (updates.checking ? "Checking…" : updates.message)
         ) {
-            Button("Check Now") { updates.checkNow() }.buttonStyle(.kit()).disabled(updates.checking)
+            Button("Check Now") { updates.checkNow() }.buttonStyle(.kit())
+                .disabled(updates.checking || updates.paused != nil)
             Toggle("Check for Model Updates Daily", isOn: Binding(
                 get: { updates.automatic }, set: { updates.enable($0) }
             )).labelsHidden().toggleStyle(.switch)

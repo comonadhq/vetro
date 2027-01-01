@@ -63,7 +63,8 @@ struct RemoteUnlockSection: View {
         return RemoteUnlockStatusPresentation(
             glyphSystemImage: "lock.fill",
             isWarning: false,
-            subtitle: "Off. This Mac stores no login password.",
+            subtitle: "Off. Your iPhone can open the Lock Screen with Face ID or Touch ID. "
+                + "This Mac stores no login password.",
             noticeMessage: state.lastErrorMessage,
             showsRetryEraseAction: false
         )
@@ -105,12 +106,9 @@ struct RemoteUnlockSection: View {
     private var promptFillRow: some View {
         let unlock = controller.biometricUnlock
         return KitRow(
-            glyph: KitRowGlyph(systemImage: "key.fill", tint: unlock.isPromptFillEnabled ? .green : .gray),
+            glyph: KitRowGlyph(systemImage: "key.fill", tint: unlock.isPromptFillReady ? .green : .gray),
             title: "Fill Mac Password Prompts",
-            subtitle: unlock.isReady
-                ? "Face ID or Touch ID on your iPhone or iPad fills admin and password prompts of macOS. "
-                + "Turning this off also turns off the unlock and deletes the saved password."
-                : "Turn on Unlock With iPhone first. An iPad can then fill the prompts too."
+            subtitle: Self.promptFillLine(isEnabled: unlock.isEnabled, isReady: unlock.isReady)
         ) {
             Toggle("Fill Mac Password Prompts", isOn: promptFillBinding)
                 .labelsHidden()
@@ -119,9 +117,19 @@ struct RemoteUnlockSection: View {
         }
     }
 
+    static func promptFillLine(isEnabled: Bool, isReady: Bool) -> String {
+        switch (isEnabled, isReady) {
+        case (_, true):
+            "Face ID or Touch ID on your iPhone or iPad fills admin and password prompts of macOS. "
+                + "Turning this off also turns off the unlock and deletes the saved password."
+        case (true, false): "Set up Unlock With iPhone again first."
+        case (false, false): "Turn on Unlock With iPhone first. An iPad can then fill the prompts too."
+        }
+    }
+
     private var promptFillBinding: Binding<Bool> {
         Binding(
-            get: { controller.biometricUnlock.isPromptFillEnabled },
+            get: { controller.biometricUnlock.isPromptFillReady },
             set: { enabled in
                 isWorking = true
                 Task {

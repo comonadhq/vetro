@@ -37,6 +37,7 @@ struct AskAdvancedSheet: View {
             .pickerStyle(.segmented).labelsHidden()
             KitPage { AskAdvancedPage(page: page, mac: mac, options: options) }
                 .padding([.horizontal, .bottom], -KitMetrics.pageInset)
+                .padding(.top, -8)
         }
     }
 }

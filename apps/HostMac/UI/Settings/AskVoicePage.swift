@@ -132,8 +132,12 @@ struct DesktopSpokenNames: View {
         DisclosureGroup("Your Corrections (\(options.spokenNames.count))") {
             Text("Correct an app or control name in a spoken command. Vetro leaves text for fields unchanged.")
                 .font(.callout).foregroundStyle(palette.textSecondary.color)
-            TextField("Heard", text: $heard, prompt: Text("cal ender"))
-            TextField("Use", text: $name, prompt: Text("Calendar"))
+            LabeledContent("Heard") {
+                TextField("Heard", text: $heard, prompt: Text("cal ender")).labelsHidden().frame(width: 260)
+            }
+            LabeledContent("Use") {
+                TextField("Use", text: $name, prompt: Text("Calendar")).labelsHidden().frame(width: 260)
+            }
             Button(options.spokenNames[key] == nil ? "Add Name" : "Update Name") {
                 options.spokenNames[key] = correction
                 heard = ""

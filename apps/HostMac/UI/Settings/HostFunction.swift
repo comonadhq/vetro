@@ -268,7 +268,10 @@ extension HostFunction {
         pane: .ask,
         title: "Apps That Ask Skips",
         sentence: "Lists the apps where Ask reads nothing, and the apps where it only points.",
-        words: ["Excluded Apps", "Exclude an App", "App Access", "Show Me Only", "Use Show Me in an App"]
+        words: [
+            "Excluded Apps", "Exclude an App", "App Access", "Show Me Only", "Use Show Me in an App",
+            "Skip These Apps", "Only Point in These Apps"
+        ]
     )
     static let askAdvanced = HostFunction(
         id: "askAdvanced",
@@ -276,6 +279,9 @@ extension HostFunction {
         title: "Advanced",
         sentence: "Holds the models, the voice, the highlight, local tools, skills and history of Ask.",
         words: [
+            "Understanding", "Look for the Next Step", "After 30 Quiet Seconds", "Setup Guide", "Style",
+            "Offer a Review for More Buttons", "Use the Pointer With the Shortcut", "Your Corrections",
+            "Find Corrections With 3 Phrases", "Words That Vetro Hears Wrong", "Your Voice", "Manage MCP Apps",
             "Command Model", "Exact Names Only", "Apple Intelligence", "Qwen 3", "Qwen Vision", "Download",
             "Check for Model Updates Daily", "Read Button Labels in the Picture", "Show Only",
             "Only Point, Never Press",
@@ -287,7 +293,7 @@ extension HostFunction {
             "Voice of the Answers", "Speed", "Speech Corrections", "Phrase Calibration", "Speaker Verification",
             "Voiceprint", "Highlight", "Color", "Line Width", "Glide Between Controls",
             "Use Pointer Position With the Ask Shortcut", "Local MCP Apps", "Local Tools", "Skills",
-            "Record a Skill", "History", "Keep Local Activity"
+            "Record a Skill", "Built In", "Added by You", "Add Skill", "History", "Keep Local Activity"
         ]
     )
 }

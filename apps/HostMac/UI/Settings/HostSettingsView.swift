@@ -45,7 +45,7 @@ struct HostSettingsView: View {
                         controller: controller,
                         lifecycleStore: lifecycleStore,
                         stepsOnThisScreen: route.pane.connectSteps,
-                        explainsStepsHere: route.pane != .permissions,
+                        explainsStepsHere: route.pane.explainsConnectSteps,
                         openRoute: { route = $0 }
                     )
                     .padding(.horizontal, 8)

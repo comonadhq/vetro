@@ -61,10 +61,14 @@ final class DesktopShortcut {
     }
 
     var needsChoice: Bool { selection == .off || unavailable }
-    var line: String {
+    func line(for listening: DesktopPreferences.Listening) -> String {
         if unavailable { return "Another app uses this key. Choose another." }
         if selection == .off { return "Choose a key that opens Ask from any app." }
-        let use = "Press it in any app to talk, and again to stop."
+        let use = switch listening {
+        case .conversation: "Press it in any app to talk, and again to stop."
+        case .hold: "Hold it in any app to talk, and let go to finish."
+        case .tap, .pause, .wake, .continuous: "Opens Ask from any app. Press it again during a request to stop."
+        }
         return typingUnavailable ? use : use + " Add Option to pause a review and type."
     }
 

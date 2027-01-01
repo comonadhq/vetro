@@ -46,6 +46,8 @@ struct DesktopVoiceprintRows: View {
                 Button("Set Up Voice Verification (3 lines)…") {
                     _ = voiceprint.beginEnrollment(hand: DesktopHand())
                 }
+                .disabled(!mac.ask.isOn)
+                AskIsOffLine(mac: mac)
             }
             if let failure = voiceprint.failure {
                 Text(failure).font(.caption).foregroundStyle(palette.textDestructive.color)
@@ -73,6 +75,8 @@ struct DesktopPhraseRows: View {
                     calibrationInput = ""
                     calibration.start()
                 }
+                .disabled(!mac.ask.isOn)
+                AskIsOffLine(mac: mac)
             case let .calibrating(step, total, prompt, error):
                 Text("Line \(step) of \(total) — say “\(prompt)”").font(.callout.weight(.medium))
                 TextField("Heard phrase", text: $calibrationInput)
@@ -119,5 +123,15 @@ struct DesktopPhraseRows: View {
             }
         }
         .onDisappear { calibration.cancel() }
+    }
+}
+
+private struct AskIsOffLine: View {
+    let mac: HostSessionController
+
+    var body: some View {
+        if !mac.ask.isOn {
+            Text("Turn on Ask Vetro first.").font(.callout).foregroundStyle(palette.textSecondary.color)
+        }
     }
 }

@@ -72,7 +72,7 @@ struct DesktopSkillRows: View {
                 DesktopSkillIcon(skill: skill)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: skill.name)
-                    Text(verbatim: skill.summary).font(.caption).foregroundStyle(palette.textSecondary.color)
+                    Text(verbatim: skill.summary).kitType(.detail).foregroundStyle(palette.textSecondary.color)
                 }
                 Spacer()
                 Toggle(skill.name, isOn: Binding(

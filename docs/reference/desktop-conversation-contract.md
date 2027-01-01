@@ -81,7 +81,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 | In front or on | The card says | Button |
 |---|---|---|
 | A terminal, System Settings or a password app | Vetro does not work in that app. Click another window, then talk | None |
-| An app of the list **Excluded apps** | You told Vetro to skip it | **Change…** |
+| An app of the list **Skip These Apps** | You told Vetro to skip it | **Change…** |
 | Accessibility is off, or off for this app | What Vetro needs | **Open Settings** |
 | View-Only | View-Only is on, so Vetro changes nothing on this Mac | **Change…** |
 | A password field or a locked Mac | Voice is off, and why | None |

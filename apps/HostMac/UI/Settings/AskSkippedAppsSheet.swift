@@ -8,27 +8,33 @@ struct AskSkippedAppsSheet: View {
 
     var body: some View {
         AskSheet(title: HostFunction.askSkippedApps.title) {
-            KitCard {
-                KitRow(
-                    title: "Skip These Apps",
-                    subtitle: "Ask reads nothing in them. It always skips System Settings, and the terminals and "
-                        + "password apps that Vetro knows."
-                ) {
-                    Button("Add App…") { choose($options.blocked) }
-                        .buttonStyle(.kit()).accessibilityLabel("Add an App to Skip")
-                }
-                rows($options.blocked)
+            ScrollView { VStack(alignment: .leading, spacing: 8) { lists } }
+                .frame(maxHeight: min(560, (NSScreen.main?.visibleFrame.height ?? 820) - 220))
+                .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    @ViewBuilder private var lists: some View {
+        KitCard {
+            KitRow(
+                title: "Skip These Apps",
+                subtitle: "Ask reads nothing in them. It always skips System Settings, and the terminals and "
+                    + "password apps that Vetro knows."
+            ) {
+                Button("Add App…") { choose($options.blocked) }
+                    .buttonStyle(.kit()).accessibilityLabel("Add an App to Skip")
             }
-            KitCard {
-                KitRow(
-                    title: "Only Point in These Apps",
-                    subtitle: "Ask finds controls and reads results there. It never presses, from the Mac or a phone."
-                ) {
-                    Button("Add App…") { choose($options.guided) }
-                        .buttonStyle(.kit()).accessibilityLabel("Add an App Where Vetro Only Points")
-                }
-                rows($options.guided)
+            rows($options.blocked)
+        }
+        KitCard {
+            KitRow(
+                title: "Only Point in These Apps",
+                subtitle: "Ask finds controls and reads results there. It never presses, from the Mac or a phone."
+            ) {
+                Button("Add App…") { choose($options.guided) }
+                    .buttonStyle(.kit()).accessibilityLabel("Add an App Where Vetro Only Points")
             }
+            rows($options.guided)
         }
     }
 

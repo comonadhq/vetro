@@ -53,11 +53,19 @@ struct HostKitContrastTests {
             "SignInApprovalPromptView": "SignInApprovalPanel.swift",
             "BiometricReconfirmPromptView": "BiometricReconfirmPanel.swift"
         ]
-        for (sheet, file) in sheets {
-            let source = try #require(sources.files[file])
+        func hasCanvas(_ sheet: String, in source: String) throws -> Bool {
             let start = try #require(source.range(of: "struct \(sheet)"), "\(sheet)")
-            let rest = source[start.lowerBound...]
-            #expect(rest.contains(".kitWindow(") || rest.contains("palette.canvas.color)"), "\(sheet)")
+            let rest = source[start.upperBound...]
+            let nextType = #/\n(?:private\x20)?(?:struct|enum|extension|final\x20class)\x20/#
+            let end = rest.firstMatch(of: nextType)?.range.lowerBound
+            let own = rest[..<(end ?? rest.endIndex)]
+            return own.contains(".kitWindow(") || own.contains("palette.canvas.color)")
         }
+        for (sheet, file) in sheets {
+            #expect(try hasCanvas(sheet, in: #require(sources.files[file])), "\(sheet)")
+        }
+        let consent = try #require(sources.files["AskConsent.swift"])
+        let first = try #require(consent.range(of: ".kitWindow(width: 560)"))
+        #expect(try !hasCanvas("AskConsentSheet", in: consent.replacingCharacters(in: first, with: "")))
     }
 }
