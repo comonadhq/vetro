@@ -131,6 +131,7 @@ struct HostJobAnswerTests {
         let mac = try await JobMac.start(showing: [.sheet(JobMac.question)])
         defer { Task { await mac.harness.stop() } }
         let (log, hold) = mac.holdLog(at: \.onComplete)
+        #expect(mac.harness.controller.approvalDesk.longestLogWait == .seconds(2))
         mac.harness.controller.approvalDesk.longestLogWait = .milliseconds(30)
         try await mac.follow()
         let dialog = try await mac.nextDialog()

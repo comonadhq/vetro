@@ -238,6 +238,7 @@ extension HostAskTests {
         arguments: AskStop.allCases
     )
     func eachStopEndsTheTask(stop: AskStop) async throws {
+        #expect(HostWaits().askLook <= .milliseconds(250))
         let mac = try await AskMac.start(waits: .short)
         defer { Task { await mac.harness.stop() } }
         try await mac.ask("Preview")

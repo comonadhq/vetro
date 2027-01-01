@@ -1,11 +1,47 @@
+import AppKit
+import CryptoNoise
 import Foundation
+import InputEngine
 import NetworkAdapters
+import SwiftUI
 import Testing
 @testable import VetroHost
 
 @Suite("Host errors next to their controls")
 @MainActor
 struct HostErrorPlacementTests {
+    @Test("A pairing failure shows its reason in the Pair Device sheet")
+    func pairingFailureShowsInThePairDeviceSheet() async throws {
+        let controller = try HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            lanAddressResolver: { nil },
+            tailnetSettings: makeIsolatedHostTailnetSettings()
+        )
+        try await controller.startHosting(port: 0)
+        let sheet = NSHostingView(rootView: PairDeviceSheet(controller: controller))
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 460, height: 420),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = sheet
+        window.orderFront(nil)
+        defer { window.orderOut(nil) }
+        let reason = "This Mac has no network that a phone can reach. Connect it to Wi-Fi."
+
+        let text = try await waitForVisibleText([reason], in: sheet)
+
+        #expect(text.contains(reason))
+        await controller.stopHosting()
+    }
+
     @Test("A Start Hosting listener failure sets its reason as the hosting error")
     func startHostingListenerFailureSetsTheHostingError() async throws {
         let portHolder = makeRemoteSetupHost(hostTailnet: nil)

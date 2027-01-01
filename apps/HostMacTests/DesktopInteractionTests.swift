@@ -221,6 +221,7 @@ extension DesktopAskTests {
     @Test("Loss of the target discards dictation even without a window observer", arguments: [false, true])
     func lostDictationTarget(recovering: Bool) async throws {
         let draft = AskDraft()
+        #expect(draft.reopenPause == .milliseconds(300))
         draft.reopenPause = .milliseconds(120)
         let backend = FakeDictationBackend()
         let mac = try makeMac()

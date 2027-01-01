@@ -8,12 +8,7 @@ import Testing
 @testable import VetroHost
 
 @MainActor
-@Suite(
-    "The gallery of Ask draws each state of voice on the Mac",
-    .serialized,
-    .enabled(if: ProcessInfo.processInfo.environment["VETRO_ASK_SCREENS_OUT"] != nil),
-    .timeLimit(.minutes(5))
-)
+@Suite("Each state of voice on the Mac has its words and one card", .serialized, .timeLimit(.minutes(5)))
 struct DesktopVoiceGalleryTests {
     private let suite = DesktopAskTests()
     private let backend = FakeDictationBackend()
@@ -30,8 +25,37 @@ struct DesktopVoiceGalleryTests {
         case done, quiet, halted, choose, looking
     }
 
-    @Test("A picture of each state", arguments: State.allCases)
+    @Test(
+        "The card names the step, the exact text and the button [control:desktop-voice-states]",
+        .enabled(if: FullRun.isOn),
+        arguments: [
+            (.review, ["Press Preview", "You said “Click Preview”", "Do It", "Change", "stops everything"]),
+            (.saidYes, ["Press Preview", "Almost. Vetro needs your hand for this", "Do It"]),
+            (.steps, ["Press Preview", "Then: Next Page", "Do It"]),
+            (.text, ["Add this text to Quantity", "free", "Vetro adds exactly this text", "Do It"]),
+            (.app, ["Switch to Notes", "Do It"])
+        ] as [(State, [String])]
+    )
+    func card(of state: State, words: [String]) async throws {
+        try await show(state) { view in
+            let (window, content) = host(view)
+            defer { window.close() }
+            window.appearance = NSAppearance(named: .aqua)
+            let text = try await waitForVisibleText(words, in: content, timeout: .seconds(4))
+            #expect(text.showsAll, "\(text)")
+        }
+    }
+
+    @Test(
+        "A picture of each state",
+        .enabled(if: ProcessInfo.processInfo.environment["VETRO_ASK_SCREENS_OUT"] != nil),
+        arguments: State.allCases
+    )
     func picture(of state: State) async throws {
+        try await show(state) { try await save($0, named: state.rawValue) }
+    }
+
+    private func show(_ state: State, _ look: (DesktopAskView) async throws -> Void) async throws {
         suite.windows.show([.window("Letter", [
             .button("Preview").placed(x: 100, y: 100), .button("Next Page").placed(x: 200, y: 100),
             .box("Grid", 0).placed(x: 300, y: 100),
@@ -49,7 +73,7 @@ struct DesktopVoiceGalleryTests {
             question.allow()
         }
         try await prepare(state, mac, desktop)
-        try await save(DesktopAskView(mac: mac, desktop: desktop), named: state.rawValue)
+        try await look(DesktopAskView(mac: mac, desktop: desktop))
     }
 
     private func talk(_ mac: HostSessionController, _ desktop: DesktopAsk) async throws {
@@ -146,8 +170,7 @@ struct DesktopVoiceGalleryTests {
         desktop.talk.changedAt = .now - .seconds(2)
     }
 
-    private func save(_ view: some View, named name: String) async throws {
-        let folder = try #require(ProcessInfo.processInfo.environment["VETRO_ASK_SCREENS_OUT"])
+    private func host(_ view: some View) -> (window: NSWindow, content: NSView) {
         let area = CGRect(x: 0, y: 0, width: 1280, height: 800)
         let size = DesktopBar.Layout.card.frame(in: area, near: nil, height: 620).size
         let still = VetroOpticalPolicy(reduceMotion: true)
@@ -160,6 +183,13 @@ struct DesktopVoiceGalleryTests {
         )
         window.isReleasedWhenClosed = false
         window.contentView = hosted
+        hosted.layoutSubtreeIfNeeded()
+        return (window, hosted)
+    }
+
+    private func save(_ view: some View, named name: String) async throws {
+        let folder = try #require(ProcessInfo.processInfo.environment["VETRO_ASK_SCREENS_OUT"])
+        let (window, hosted) = host(view)
         for (style, appearance) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
             window.appearance = NSAppearance(named: appearance)
             hosted.layoutSubtreeIfNeeded()

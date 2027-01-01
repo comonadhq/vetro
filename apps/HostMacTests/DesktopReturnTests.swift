@@ -126,10 +126,8 @@ struct DesktopReturnTests {
         #expect(suite.windows.pressed == ["Preview"])
     }
 
-    @Test("The button shows the key that works now [control:desktop-return-rest]")
-    func shownKey() {
-        #expect(DesktopApprovalKey(isBarKey: true, everywhere: .enter)?.title == "↩")
-        #expect(DesktopApprovalKey(isBarKey: false, everywhere: .enter)?.title == "⌃⇧↩")
-        #expect(DesktopApprovalKey(isBarKey: false, everywhere: .off) == nil)
+    @Test("A new card rests before Return can approve it [control:desktop-return-rest]")
+    func restOfANewCard() {
+        #expect(DesktopTalk.rest == .milliseconds(700))
     }
 }

@@ -23,10 +23,6 @@ struct VisibleText: CustomStringConvertible {
     func lacks(_ text: String) -> Bool {
         !description.localizedCaseInsensitiveContains(text)
     }
-
-    func starts(with text: String) -> Bool {
-        begins(with: text, in: description)
-    }
 }
 
 @MainActor
@@ -43,15 +39,6 @@ func visibleText(of view: some View, size: CGSize? = nil, expecting expected: [S
     return try addRecognizedText(to: pdfText, expecting: expected, at: scales) { scale in
         try recognizeHostedView(styledView, size: resolvedSize, scale: scale)
     }
-}
-
-@MainActor
-func waitForVisibleText(
-    _ expected: String...,
-    in view: NSView,
-    timeout: Duration = .seconds(2)
-) async throws -> VisibleText {
-    try await waitForVisibleText(expected, in: view, timeout: timeout)
 }
 
 @MainActor
@@ -94,11 +81,6 @@ private func addRecognizedText(
         text = VisibleText(description: lines.joined(separator: "\n"), expected: expected)
     }
     return text
-}
-
-func begins(with expected: String, in recognized: String) -> Bool {
-    let letters = recognized.filter { !$0.isWhitespace }
-    return shows(expected, in: String(letters.prefix(expected.count)))
 }
 
 func shows(_ expected: String, in recognized: String) -> Bool {

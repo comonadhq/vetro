@@ -232,7 +232,8 @@ struct DesktopVoiceEndTests {
         try await suite.waitUntil { desktop.talk.ear.phase == .finishing }
         await desktop.pressMicrophone(on: mac)
         #expect(desktop.talk.isOn && session.cancelledCount == 0)
-        desktop.talk.closingSince = .now - DesktopTalk.longestFinish
+        let began = try #require(desktop.talk.closingSince)
+        desktop.talk.closingSince = began - DesktopTalk.longestFinish
         try await suite.waitUntil { !desktop.talk.isOn && session.cancelledCount == 1 }
         #expect(!desktop.isListening && desktop.phase == .idle)
     }

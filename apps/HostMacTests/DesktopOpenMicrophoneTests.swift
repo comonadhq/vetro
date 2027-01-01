@@ -62,6 +62,7 @@ struct DesktopOpenMicrophoneTests {
         let mac = try suite.makeMac()
         mac.turnAsk(true)
         let desktop = mac.ask.services.desktop
+        desktop.waits = DesktopWaits()
         defer {
             mac.ask.services.calibration.cancel()
             desktop.endTalk()

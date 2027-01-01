@@ -14,6 +14,7 @@ struct HostFunctionTests {
         }
         #expect(HostFunction.matching("view-only").map(\.id) == ["viewOnly"])
         #expect(HostFunction.matching("unlock").map(\.id) == ["unlockWithIPhone"])
+        #expect(HostFunction.matching("unlock").map(\.pane) == [.approvals])
         for (word, id) in [
             ("Gestures", "gestureShortcuts"), ("Cloudflare Access", "cloudflareTunnel"),
             ("Tailnet", "tailscaleAccount")

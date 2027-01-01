@@ -227,6 +227,7 @@ struct HostPairDeviceSheetTests {
 
     @Test("The open sheet lets macOS quit and restart the app [control:host-pair-quit]", .enabled(if: FullRun.isOn))
     func openSheetLetsTheAppQuit() async throws {
+        #expect(HostSettingsRoute.pairDevice.pane == .devices)
         let controller = makeRemoteSetupHost(hostTailnet: nil, sharingSettings: .inMemory(wish: .on))
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 880, height: 680),

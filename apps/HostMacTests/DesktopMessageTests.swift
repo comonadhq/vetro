@@ -169,6 +169,7 @@ extension DesktopAskTests {
         let ask = mac.ask.services.desktop
         defer { ask.reset() }
         mac.ask.services.preferences.listening = .continuous
+        #expect(ask.draft.retryPause == .milliseconds(600))
         (ask.draft.reopenPause, ask.draft.retryPause) = (.milliseconds(1), .milliseconds(1))
         let backend = FakeDictationBackend()
         ask.dictate(on: mac, using: backend)
