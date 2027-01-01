@@ -28,7 +28,7 @@ A higher level needs no check until App Lock goes on. A lower level always needs
 
 ## Lock
 
-- An inactive moment, for example Control Center, a call or the app switcher, installs the cover. The open page stays, and nothing locks.
+- An inactive moment, for example Control Center, a call or the app switcher, installs the cover. The open page stays, and nothing locks. The sound of the Mac goes on.
 - The background locks at once. An inactive moment of 60 seconds or more locks on the return.
 - The clock runs on while the device sleeps.
 - A lock hides each page and the picture of the Mac, stops a connection that starts and ends each open check. A lock on the return closes the pages with no animation before the cover goes.
