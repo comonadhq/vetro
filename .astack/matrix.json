@@ -1612,7 +1612,8 @@
       "criterion": "ZOOM-HOST-1",
       "controls": [
         "host-content-zoom-gate",
-        "content-zoom-layout"
+        "content-zoom-layout",
+        "content-zoom-held-key"
       ]
     },
     {
@@ -3253,7 +3254,8 @@
         "host-display-set-list",
         "host-vetro-window-closes",
         "host-vetro-window-start",
-        "host-vetro-window-gone"
+        "host-vetro-window-gone",
+        "host-display-set-first"
       ]
     },
     {
@@ -4260,7 +4262,10 @@
         "client-key-label-older-mac",
         "password-dead-key",
         "password-sign-law",
-        "password-dead-key-space"
+        "password-dead-key-space",
+        "password-failed-release",
+        "drawn-key-shared-hold",
+        "drawn-key-dead-hold"
       ]
     },
     {
@@ -6067,7 +6072,8 @@
         "host-tunnel-command",
         "host-tunnel-stop",
         "host-removal-error",
-        "host-switch-sentence"
+        "host-switch-sentence",
+        "ask-echo-line"
       ]
     },
     {
@@ -7749,7 +7755,8 @@
         "desktop-target-ends",
         "desktop-mic-wish",
         "desktop-target-skip",
-        "desktop-target-window"
+        "desktop-target-window",
+        "ask-key-layout-hold"
       ]
     },
     {
