@@ -56,7 +56,9 @@ extension DesktopAskTests {
         try files.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? files.removeItem(at: home) }
         let setup = DesktopToolSetup(bundle: "/Applications/Vetro for Mac.app")
-        #expect(DesktopClientFile(client: .openCode, home: home, helper: setup.path) == nil)
+        for client in [DesktopClient.codex, .openCode, .claude] {
+            #expect(DesktopClientFile(client: client, home: home, helper: setup.path) == nil, "\(client)")
+        }
         for client in DesktopClient.allCases {
             guard let file = DesktopClientFile(client: client, home: home, helper: setup.path) else { continue }
             let destination = home.appending(path: file.location)

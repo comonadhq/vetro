@@ -31,30 +31,30 @@ public enum DesktopClient: String, CaseIterable, Codable, Sendable {
         public let remove: String?
     }
 
-    public func commands(helper: String) -> Commands? {
+    public enum Setup: Equatable, Sendable {
+        case commands(Commands)
+        case file(String)
+    }
+
+    public func setup(helper: String) -> Setup {
         let server = "vetro -- \(ShellWord.quoted(helper)) --mcp"
         return switch self {
         case .codex:
-            Commands(add: "codex mcp add \(server)", check: "codex mcp list", remove: "codex mcp remove vetro")
+            .commands(Commands(
+                add: "codex mcp add \(server)", check: "codex mcp list", remove: "codex mcp remove vetro"
+            ))
         case .openCode:
-            Commands(add: "opencode mcp add --global \(server)", check: "opencode mcp list", remove: nil)
+            .commands(Commands(
+                add: "opencode mcp add --global \(server)", check: "opencode mcp list", remove: nil
+            ))
         case .claude:
-            Commands(
+            .commands(Commands(
                 add: "claude mcp add --scope user \(server)",
                 check: "claude mcp list",
                 remove: "claude mcp remove --scope user vetro"
-            )
-        case .cursor, .code: nil
-        }
-    }
-
-    public var settingsFile: String? {
-        switch self {
-        case .codex: ".codex/config.toml"
-        case .openCode: nil
-        case .cursor: ".cursor/mcp.json"
-        case .code: "Library/Application Support/Code/User/mcp.json"
-        case .claude: ".claude.json"
+            ))
+        case .cursor: .file(".cursor/mcp.json")
+        case .code: .file("Library/Application Support/Code/User/mcp.json")
         }
     }
 
@@ -71,9 +71,8 @@ public enum DesktopClient: String, CaseIterable, Codable, Sendable {
     public func edit(data: Data?, helper: String) throws -> Edit {
         guard helper.hasPrefix("/"), helper.hasSuffix(AgentHookSettings.helperPath),
               helper.rangeOfCharacter(from: .controlCharacters) == nil,
-              !helper.contains("$" + "{"), (data?.count ?? 0) <= 4_194_304, settingsFile != nil
+              !helper.contains("$" + "{"), (data?.count ?? 0) <= 4_194_304, case .file = setup(helper: helper)
         else { throw Problem.unsupported }
-        if self == .codex { return try toml(data ?? Data(), helper: helper) }
         return try json(data ?? Data("{}\n".utf8), helper: helper)
     }
 
@@ -132,101 +131,5 @@ public enum DesktopClient: String, CaseIterable, Codable, Sendable {
             return member.range.lowerBound ..< next.range.lowerBound
         }
         return member.range
-    }
-
-    private func toml(_ data: Data, helper: String) throws -> Edit {
-        guard let original = String(data: data, encoding: .utf8), !original.contains("\0"),
-              !original.contains("\"\"\""), !original.contains("'''") else { throw Problem.unsupported }
-        let path = helper.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-        let preview = "[mcp_servers.vetro]\ncommand = \"\(path)\"\nargs = [\"--mcp\"]"
-        let block = "# Vetro MCP\n" + preview + "\n# End Vetro MCP\n"
-        var result = original
-        let existing = original.range(of: block, options: .literal)
-        if let existing {
-            guard existing.lowerBound == original.startIndex || original[..<existing.lowerBound].hasSuffix("\n"),
-                  original[existing.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                  || original[existing.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("[")
-            else { throw Problem.conflict }
-            result.removeSubrange(existing)
-        }
-        try Self.checkTables(result)
-        if existing == nil {
-            if !result.isEmpty, !result.hasSuffix("\n") { result += "\n" }
-            result += block
-        }
-        return Edit(adding: existing == nil, preview: preview, result: Data(result.utf8))
-    }
-
-    private static func checkTables(_ document: String) throws {
-        var arrays = 0
-        for raw in document.split(whereSeparator: \.isNewline) {
-            let line = try statement(raw)
-            if line.isEmpty { continue }
-            if arrays > 0 {
-                arrays += try depth(line)
-                guard arrays >= 0 else { throw Problem.unsupported }
-                continue
-            }
-            let isTable = line.hasPrefix("[")
-            let key: Substring
-            if isTable {
-                guard line.hasSuffix("]"), try depth(line) == 0 else { throw Problem.unsupported }
-                key = line[...]
-            } else {
-                guard let equal = line.firstIndex(of: "=") else { throw Problem.unsupported }
-                key = line[..<equal]
-                let value = line[line.index(after: equal)...]
-                guard !value.isEmpty else { throw Problem.unsupported }
-                arrays = try depth(String(value))
-                guard arrays >= 0 else { throw Problem.unsupported }
-            }
-            try checkKey(key, isTable: isTable)
-        }
-        guard arrays == 0 else { throw Problem.unsupported }
-    }
-
-    private static func checkKey(_ key: Substring, isTable: Bool) throws {
-        guard !key.contains("\\u"), !key.contains("\\U") else { throw Problem.unsupported }
-        let plain = key.filter { !$0.isWhitespace && !"[]\"'".contains($0) }
-        if plain == "mcp_servers.vetro" || plain.hasPrefix("mcp_servers.vetro.") {
-            throw Problem.conflict
-        }
-        guard !plain.isEmpty, plain != "mcp_servers", isTable || !plain.hasPrefix("mcp_servers.")
-        else { throw Problem.unsupported }
-    }
-
-    private static func statement(_ raw: Substring) throws -> String {
-        var text = ""
-        var quote: Character?
-        var escaped = false
-        for character in raw {
-            if escaped {
-                escaped = false
-            } else if let delimiter = quote {
-                if character == delimiter { quote = nil }
-                if character == "\\", delimiter == "\"" { escaped = true }
-            } else if character == "#" {
-                break
-            } else if character == "\"" || character == "'" {
-                quote = character
-            }
-            if quote != nil, "[]=".contains(character) {
-                text.append("_")
-            } else {
-                text.append(character)
-            }
-        }
-        guard quote == nil else { throw Problem.unsupported }
-        return text.trimmingCharacters(in: .whitespaces)
-    }
-
-    private static func depth(_ line: String) throws -> Int {
-        var count = 0
-        for character in line {
-            if character == "[" { count += 1 }
-            if character == "]" { count -= 1 }
-            guard count <= 64 else { throw Problem.unsupported }
-        }
-        return count
     }
 }

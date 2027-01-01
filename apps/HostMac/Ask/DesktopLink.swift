@@ -10,6 +10,8 @@ import Observation
 @Observable
 final class DesktopLink {
     private static let stopped = "Stopped. Check Ask Vetro and request a fresh look."
+    private static let canOnlyLook = "Stopped. This connection can only look. For a step, the person disconnects and "
+        + "connects again with Allow proposals for actions."
     private var server: AgentHookServer?
     private var expiry: ContinuousClock.Instant?
     private var timer: Task<Void, Never>?
@@ -156,6 +158,7 @@ final class DesktopLink {
             reportedClient = client
         }
         guard peer == identity, let text = description(of: call) else { return Self.stopped }
+        guard call.onlyReads || !readOnly else { return Self.canOnlyLook }
         let current = DesktopAsk.Request(front, words: text)
         pending = current
         defer {

@@ -243,7 +243,7 @@ Action history starts off. Choose one, seven or 30 days to keep up to 100 entrie
 
 Open **Settings** → **Ask** → **Connect an Assistant** and choose the assistant. For Codex, OpenCode and Claude Code, copy the command and run it in Terminal. For Cursor and Visual Studio Code, choose **Add or Remove for Me**, and review the settings path and the Vetro entry. A different entry with the same name needs your attention. A file that changed since the preview needs a new review.
 
-Start a new session of the assistant and ask for something in one app. Then click a window of that app, open Ask Vetro and choose **Connect an Assistant…** in its menu. The first request waits 2 minutes for this click. `ask-contract.md` has the rules.
+Start a new session of the assistant and ask for something in one app. Then click a window of that app, open Ask Vetro and choose **Connect an Assistant…** in its menu. For more than a look, turn on **Allow proposals for actions** before you click **Connect**. The first request waits 2 minutes for this click. Stay in that app, because another app in front ends the connection. `ask-contract.md` has the rules.
 
 The helper uses a local socket. Access starts read-only and ends after one, five or ten minutes. Choose **Assistant** to limit requests to one name. The assistant supplies that name.
 

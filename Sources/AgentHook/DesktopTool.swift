@@ -17,6 +17,13 @@ public enum DesktopTool: Equatable, Sendable {
     case press(String)
     case stop
 
+    public var onlyReads: Bool {
+        switch self {
+        case .look, .inspect, .screenshot, .stop: true
+        case .click, .type, .scroll, .press, .drag, .open: false
+        }
+    }
+
     public var startsConnection: Bool {
         switch self {
         case .look, .inspect, .screenshot, .open: true

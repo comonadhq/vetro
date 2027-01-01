@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 struct DesktopClientSettingsTests {
-    private static let clients = DesktopClient.allCases.filter { $0.settingsFile != nil }
+    private static let clients = [DesktopClient.cursor, .code]
     let helper = "/Applications/Owner’s \"Test\" Vetro.app" + AgentHookSettings.helperPath
 
     @Test("New user configurations only add the local stdio helper", arguments: clients)
@@ -12,15 +12,10 @@ struct DesktopClientSettingsTests {
         #expect(plan.adding)
         #expect(plan.preview.contains("VetroAsk"))
         #expect(plan.preview.contains("--mcp"))
-        if client == .codex {
-            #expect(plan.preview.hasPrefix("[mcp_servers.vetro]"))
-            #expect(plan.preview.contains("\\\"Test\\\""))
-        } else {
-            let file = try #require(JSONSerialization.jsonObject(with: plan.result) as? [String: Any])
-            let servers = try #require(file[client == .code ? "servers" : "mcpServers"] as? [String: [String: Any]])
-            #expect(servers["vetro"]?["command"] as? String == helper)
-            #expect(servers["vetro"]?["args"] as? [String] == ["--mcp"])
-        }
+        let file = try #require(JSONSerialization.jsonObject(with: plan.result) as? [String: Any])
+        let servers = try #require(file[client == .code ? "servers" : "mcpServers"] as? [String: [String: Any]])
+        #expect(servers["vetro"]?["command"] as? String == helper)
+        #expect(servers["vetro"]?["args"] as? [String] == ["--mcp"])
         let remove = try client.edit(data: plan.result, helper: helper)
         #expect(!remove.adding)
         #expect(try client.edit(data: remove.result, helper: helper).adding)
@@ -33,9 +28,7 @@ struct DesktopClientSettingsTests {
     func roundTrip() throws {
         for client in Self.clients {
             let key = client == .code ? "servers" : "mcpServers"
-            let sample = client == .codex
-                ? "model = 'existing'\n# Leave this alone\n[mcp_servers.docs]\ncommand = 'check'\n"
-                : "{ \"ignored\": [1e3,2.50,\"🚲\"], \"\(key)\": {\"docs\":{\"command\":\"check\"}} }\n"
+            let sample = "{ \"ignored\": [1e3,2.50,\"🚲\"], \"\(key)\": {\"docs\":{\"command\":\"check\"}} }\n"
             let original = Data(sample.utf8)
             let connect = try client.edit(data: original, helper: helper)
             #expect(!connect.preview.contains("check"))
@@ -44,17 +37,12 @@ struct DesktopClientSettingsTests {
         }
     }
 
-    @Test("Indented client files retain whitespace and damaged TOML is left alone")
+    @Test("Indented client files retain whitespace")
     func preserveIndented() throws {
         let original = Data("{\n  \"mcpServers\": {\n    \"docs\": { \"args\": [] }\n  }\n}\n".utf8)
         let plan = try DesktopClient.cursor.edit(data: original, helper: helper)
         let removal = try DesktopClient.cursor.edit(data: plan.result, helper: helper)
         #expect(removal.result == original)
-        for broken in ["[settings", "unfinished =", "invalid settings", "[mcp_servers.test]\nargs = ["] {
-            #expect(throws: DesktopClient.Problem.unsupported) {
-                try DesktopClient.codex.edit(data: Data(broken.utf8), helper: helper)
-            }
-        }
     }
 
     @Test("An ambiguous file, alternate server or custom configuration cannot be overwritten")
@@ -67,15 +55,8 @@ struct DesktopClientSettingsTests {
         ] {
             #expect(throws: (any Error).self) { try DesktopClient.cursor.edit(data: Data(sample.utf8), helper: helper) }
         }
-        for sample in [
-            "[mcp_servers.vetro]\ncommand = 'another'", "[mcp_servers . 'vetro'.env]",
-            "mcp_servers = {}", "mcp_servers.vetro.command = 'another'",
-            "s = '''\n[mcp_servers.vetro]\n'''", #"[mcp_servers."\u0076etro"]"#
-        ] {
-            #expect(throws: (any Error).self) { try DesktopClient.codex.edit(data: Data(sample.utf8), helper: helper) }
-        }
         #expect(throws: DesktopClient.Problem.unsupported) {
-            try DesktopClient.codex.edit(data: nil, helper: "/bad\nname.app" + AgentHookSettings.helperPath)
+            try DesktopClient.cursor.edit(data: nil, helper: "/bad\nname.app" + AgentHookSettings.helperPath)
         }
     }
 }

@@ -13,6 +13,7 @@ struct AskAssistantsTests {
         let mac = makeRemoteSetupHost(hostTailnet: nil)
         for (client, expected) in [
             (DesktopClient.codex, ["codex mcp add vetro", "codex mcp list", "codex mcp remove vetro"]),
+            (.claude, ["claude mcp add --scope user vetro", "claude mcp remove", "allowedTools"]),
             (.openCode, ["opencode mcp add", "opencode mcp list", "opencode.json"]),
             (.cursor, ["Vetro adds one entry to the settings of Cursor", "Add or Remove for Me"])
         ] {
@@ -22,7 +23,7 @@ struct AskAssistantsTests {
                 size: CGSize(width: 640, height: 640),
                 expecting: expected + [
                     "Start a New Session and Ask", "Turn on Ask Vetro in Settings first", "waits 2 minutes",
-                    "Allow proposals for actions", "can go to the AI service"
+                    "Allow proposals for actions", "can go to the AI service", "a question in Terminal"
                 ]
             )
             #expect(text.showsAll, "\(client) \(text)")

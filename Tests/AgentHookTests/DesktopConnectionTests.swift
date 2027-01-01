@@ -9,20 +9,18 @@ struct DesktopConnectionTests {
     @Test("Each assistant with a command gets the exact line to paste [control:assistant-commands]")
     func commands() {
         let place = "-- '/Applications/Vetro for Mac.app/Contents/Helpers/VetroAsk' --mcp"
-        #expect(DesktopClient.codex.commands(helper: helper) == .init(
+        #expect(DesktopClient.codex.setup(helper: helper) == .commands(.init(
             add: "codex mcp add vetro \(place)", check: "codex mcp list", remove: "codex mcp remove vetro"
-        ))
-        #expect(DesktopClient.openCode.commands(helper: helper) == .init(
+        )))
+        #expect(DesktopClient.openCode.setup(helper: helper) == .commands(.init(
             add: "opencode mcp add --global vetro \(place)", check: "opencode mcp list", remove: nil
-        ))
-        #expect(DesktopClient.claude.commands(helper: helper) == .init(
+        )))
+        #expect(DesktopClient.claude.setup(helper: helper) == .commands(.init(
             add: "claude mcp add --scope user vetro \(place)",
             check: "claude mcp list",
             remove: "claude mcp remove --scope user vetro"
-        ))
-        for client in DesktopClient.allCases {
-            #expect(client.commands(helper: helper) != nil || client.settingsFile != nil, "\(client)")
-        }
+        )))
+        #expect(DesktopClient.cursor.setup(helper: helper) == .file(".cursor/mcp.json"))
     }
 
     @Test("A path with a quote stays one word of the shell [control:assistant-command-quotes]")
@@ -40,12 +38,11 @@ struct DesktopConnectionTests {
         #expect(text == path + "|end|")
     }
 
-    @Test("OpenCode says its name, and Vetro never edits its file [control:assistant-open-code]")
+    @Test("OpenCode says its name, and Vetro edits no file that has a command [control:assistant-open-code]")
     func openCode() {
         #expect(DesktopClient(reportedName: "opencode") == .openCode)
-        #expect(DesktopClient.openCode.settingsFile == nil)
-        #expect(throws: DesktopClient.Problem.unsupported) {
-            try DesktopClient.openCode.edit(data: nil, helper: helper)
+        for client in [DesktopClient.codex, .openCode, .claude] {
+            #expect(throws: DesktopClient.Problem.unsupported) { try client.edit(data: nil, helper: helper) }
         }
     }
 
@@ -99,6 +96,31 @@ struct DesktopConnectionTests {
         let reply = try #require(session.receive(Data(start.utf8)) { _, _ in nil })
         let packet = try #require(JSONSerialization.jsonObject(with: reply) as? [String: Any])
         let text = try #require((packet["result"] as? [String: Any])?["instructions"] as? String)
-        #expect(text.contains("Connect an Assistant…") && text.contains("2 minutes"))
+        for words in ["Connect an Assistant…", "Allow proposals for actions", "2 minutes", "stays in that app"] {
+            #expect(text.contains(words), "\(words)")
+        }
+        let look = AgentHookRequest(folder: "look", command: "{}")
+        let late = try #require(DesktopToolSession.response(Data("2".utf8), nil, for: look))
+        #expect(String(bytes: late, encoding: .utf8)?.contains("ask you again first") == true)
+    }
+
+    @Test("Codex asks no second question for a step that Vetro reviews [control:assistant-tool-hints]")
+    func hints() throws {
+        var session = DesktopToolSession()
+        for line in [
+            #"{"jsonrpc":"2.0","id":1,"method":"initialize"}"#,
+            #"{"jsonrpc":"2.0","method":"notifications/initialized"}"#
+        ] { _ = session.receive(Data(line.utf8)) { _, _ in nil } }
+        let list = Data(#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#.utf8)
+        let reply = try #require(session.receive(list) { _, _ in nil })
+        let packet = try #require(JSONSerialization.jsonObject(with: reply) as? [String: Any])
+        let tools = try #require((packet["result"] as? [String: Any])?["tools"] as? [[String: Any]])
+        #expect(tools.count == 9)
+        for tool in tools {
+            let name = try #require(tool["name"] as? String)
+            let hints = try #require(tool["annotations"] as? [String: Bool])
+            #expect(hints["readOnlyHint"] == ["look", "screenshot", "stop"].contains(name), "\(name)")
+            #expect(hints["destructiveHint"] == false && hints["openWorldHint"] == (name == "open"), "\(name)")
+        }
     }
 }

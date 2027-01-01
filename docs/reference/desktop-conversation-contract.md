@@ -55,7 +55,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 - The bar shows the live words and the level of the microphone. A right-click on the button opens the microphones.
 - The card shows what one Escape and two do now. In the bar, one stops everything. In a different app, one pauses the step and two stop everything. For added text and for a step of a connected tool, one ends the step.
 - While Vetro listens, the menu bar panel has the row **Vetro is listening** with **Stop**. Stop ends the microphone, the voice of Vetro and the open work. Before the microphone is open, the row is blue and says **Vetro is about to listen**.
-- While a connected tool waits, an open microphone hears one more sentence, for example “stop”. Then it closes and the button is blue. The bar says “Answer the connected tool first”.
+- While a connected assistant waits, an open microphone hears one more sentence, for example “stop”. Then it closes and the button is blue. The bar says “Answer the assistant first”.
 - A start of the microphone belongs to one talk and one microphone. When that talk stops before the microphone is open, the start opens nothing, also in the next talk of a phone.
 - After a finished step, one click on the button starts the next dictation. Some cards take no spoken word: added text, moved files and a window that waits to go back. Such a card stays and says: “Finish this step, then talk.”
 - “Click this” keeps its place and its checks also when you click the microphone button at once.

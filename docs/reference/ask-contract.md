@@ -124,13 +124,7 @@ To use the other engine, open **Advanced** → **Voice**, download Whisper Base 
 
 Voice controls can select a numbered choice, pause, resume or stop a review. They cannot approve it. For these commands, Whisper checks the same recording with different amounts of silence. Two readings must agree. Conflicting commands give no result. A choice or a request to resume must match on the first reading. Partial words cannot select a choice. If both readings miss a short word, Ask can try again for Stop or Pause only. A missed command leaves the review in place.
 
-**Speak Answers** starts off. A spoken answer can include control names, help, a total, a suggested row of visible text or a complete explanation. Vetro waits for reading access before it speaks about text. It skips automatic replies during capture and local tool requests. With **Automatic**, the voice follows the language of the answer. A short or unclear answer uses the dictation language. You can choose a particular voice instead.
-
-### Set up a local client
-
-Choose **Connect Local Tool** from the Ask bar. Review the location and the Vetro entry before you add it. Start a new client session. Bring an app to the front and connect to it from the Ask bar. This grant expires after the chosen time. Remove the entry from the same menu. A change to the settings file after the preview requires a new review.
-
-The optional **Reported app** filter only narrows access. The name comes from the client. It grants no rights. A different helper process cannot continue the connection, even with the same name.
+**Speak Answers** starts off. A spoken answer can include control names, help, a total, a suggested row of visible text or a complete explanation. Vetro waits for reading access before it speaks about text. It skips automatic replies during capture and while an assistant waits. With **Automatic**, the voice follows the language of the answer. A short or unclear answer uses the dictation language. You can choose a particular voice instead.
 
 ### Dictate to a Mac app
 
@@ -255,10 +249,14 @@ Ask is a beta function. It stays off until a person turns it on. The mark Beta s
 
 An assistant on the same Mac, such as Codex or OpenCode, can use Ask through the helper `VetroAsk --mcp`.
 
-- **Settings** → **Ask** → **Connect an Assistant** has the steps. Codex, OpenCode and Claude Code have a command that adds Vetro. Vetro can also edit the settings file of Codex, Claude Code, Cursor and Visual Studio Code after a preview. It never edits the file of OpenCode, because that file can have comments.
+- **Settings** → **Ask** → **Connect an Assistant** has the steps. Each assistant has one way in and one way out. Codex, OpenCode and Claude Code have a command. For Cursor and Visual Studio Code, Vetro edits the settings file after a preview. A change to that file after the preview needs a new review.
 - A connection is for one app. It ends when another app comes to the front, and terminals are never a target. So a person asks in the terminal first, clicks the app and then clicks Connect.
 - For this, the first request waits 2 minutes at most for that click. Only `look`, `screenshot` and `open` can start a connection, and only they wait. Codex gives a tool 5 minutes, and OpenCode gives it 12 hours.
 - The wait gives the assistant no access. The person still chooses the app, clicks Connect and reviews each request.
+- A question of the assistant in its terminal also ends the connection. So the tools say that they only read, or that they destroy nothing and stay on this Mac. Codex then asks nothing more. `open` can go to a web page, so Codex asks about it. OpenCode asks nothing, and Claude Code needs `--allowedTools mcp__vetro`.
+- A new connection can only look. Allow proposals for actions permits steps. Without it, a step ends at once, and the answer names this switch.
+- The names of menu commands are in English. In an app with other menus, `press` finds nothing.
+- The filter **Assistant** only narrows access. The assistant supplies its own name. A different helper process cannot continue a connection, also with the same name.
 - The phone approval of commands is a different function, and it knows only Claude Code (`agent-permission-contract.md`).
 
 ## Acceptance criteria
@@ -278,7 +276,7 @@ An assistant on the same Mac, such as Codex or OpenCode, can use Ask through the
 - Given a miss, then the card offers the other ways as verbs. Each reading asks for consent again [criterion:ASK-14].
 - Given each place where a person starts Ask, then it shows the mark Beta and says what it means [criterion:ASK-15].
 - Given an assistant on the Mac, then Vetro gives its exact command and the steps to connect it to one app [criterion:ASK-16].
-- Given a first request of an assistant with no connection, then it waits 2 minutes at most for the click on Connect. Each other request ends at once [criterion:ASK-17].
+- Given a first request of an assistant with no connection, then it waits 2 minutes at most for the click on Connect. Each other request ends at once, and a step with no permission names the switch [criterion:ASK-17].
 - Given a paired phone and bit 39, then the phone can open the signed app and type a line in the selected field. A block or a different field stops the action. The shortcut of the app has the same sign on each layout of the Mac [criterion:ASK-12].
 
 ## Controls
@@ -333,7 +331,7 @@ An assistant on the same Mac, such as Codex or OpenCode, can use Ask through the
 | ASK-15 | `client-ask-beta` | `apps/ClientAppleTests/AskBetaTests.swift` |
 | ASK-16 | `assistant-commands`, `assistant-command-quotes`, `assistant-open-code` | `Tests/AgentHookTests/DesktopConnectionTests.swift` |
 | ASK-16 | `ask-assistant-steps` | `apps/HostMacTests/AskAssistantsTests.swift` |
-| ASK-17 | `assistant-waits-for-connect`, `assistant-wait-ends`, `assistant-wait-first`, `assistant-instructions` | `Tests/AgentHookTests/DesktopConnectionTests.swift` |
+| ASK-17 | `assistant-waits-for-connect`, `assistant-wait-ends`, `assistant-wait-first`, `assistant-instructions`, `assistant-tool-hints` | `Tests/AgentHookTests/DesktopConnectionTests.swift` |
 
 ## Formal model
 

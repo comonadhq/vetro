@@ -40,7 +40,11 @@ extension DesktopAskTests {
         await link.share(on: mac)
         let result = await task.value
         let id = try #require(UUID(uuidString: String(result.dropFirst().prefix(36))))
-        #expect(await link.handle(.click(id), from: peer, reporting: .codex, on: mac).hasPrefix("Stopped"))
+        for call in [DesktopTool.click(id), .press("Zoom In"), .open("Notes")] {
+            let answer = await link.handle(call, from: peer, reporting: .codex, on: mac)
+            #expect(answer.hasPrefix("Stopped") && answer.contains("Allow proposals for actions"), "\(answer)")
+        }
+        #expect(link.connected && desktop.phase == .idle)
         let second = Task { await link.handle(.look("Preview"), from: peer, reporting: .codex, on: mac) }
         defer { second.cancel() }
         try await waitUntil { if case .share = desktop.phase { true } else { false } }

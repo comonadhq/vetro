@@ -7825,7 +7825,8 @@
         "assistant-waits-for-connect",
         "assistant-wait-ends",
         "assistant-wait-first",
-        "assistant-instructions"
+        "assistant-instructions",
+        "assistant-tool-hints"
       ]
     },
     {

@@ -10,7 +10,7 @@ struct DesktopClientFile: Sendable {
     let helper: String
 
     init?(client: DesktopClient, home: URL, helper: String) {
-        guard let location = client.settingsFile else { return nil }
+        guard case let .file(location) = client.setup(helper: helper) else { return nil }
         self.client = client
         self.location = location
         self.home = home
