@@ -121,7 +121,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 | PHOTO-5 | `client-photos-try-again`, `client-photos-quick-try` | `apps/ClientAppleTests/ClientPhotoRetryTests.swift` |
 | PHOTO-5 | `client-photos-review` | `apps/ClientAppleTests/PhotoPagesTests.swift` |
 | LARGE-1 | `large-file-wire`, `large-file-bit` | `Tests/CoreProtocolTests/LargeFileProtocolTests.swift` |
-| LARGE-1 | `client-file-limit` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |
+| LARGE-1 | `client-file-limit`, `client-file-exact-limit` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |
 | LARGE-2 | `large-file-window` | `Tests/CoreProtocolTests/LargeFileProtocolTests.swift` |
 | LARGE-2 | `client-large-file-memory` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |
 | LARGE-2 | `large-file-memory` | `apps/HostMacTests/HostLargeFileTests.swift` |
