@@ -87,7 +87,7 @@ export const nextNotes = {
     {
       title: "One plan",
       items: [
-        "One plan with every function for all your Macs: $24.99 a year after 3 free days, or $49.99 once, in US dollars.",
+        "One plan with every function for all your Macs: $24.99 a year after 3 free days for new subscribers, or $49.99 once, in US dollars.",
         "Pair a Mac and run Connection Check before you pay.",
       ],
     },

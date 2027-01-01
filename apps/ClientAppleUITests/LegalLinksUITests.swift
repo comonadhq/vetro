@@ -3,7 +3,7 @@ import XCTest
 // [control:client-legal-links-ui]
 @MainActor
 final class LegalLinksUITests: XCTestCase {
-    private static let terms = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
+    private static let terms = "https://vetro.comonad.co.uk/terms"
     private static let privacy = "https://vetro.comonad.co.uk/privacy"
 
     override func setUpWithError() throws {

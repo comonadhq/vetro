@@ -39,7 +39,7 @@ enum PaneFixture: View {
 
     fileprivate var height: CGFloat {
         switch self {
-        case .approvalsAgentOn, .approvalsAgentPaused, .approvalsAgentUnreadable: 720
+        case .general, .approvalsAgentOn, .approvalsAgentPaused, .approvalsAgentUnreadable: 720
         default: 560
         }
     }

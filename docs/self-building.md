@@ -4,7 +4,7 @@ Vetro is MIT-licensed open-source software.
 
 The macOS `Host` application is always free. The App Store `Client` build sells one plan through on-device `StoreKit` 2 to fund development, notarization, and maintenance.
 
-You can compile Vetro from source with billing disabled. Self-built binaries unlock all local, BYO transport, and self-hosted relay features with zero `StoreKit` prompts and zero telemetry. Relays that Comonad hosts are not a part of a self-build.
+You can compile Vetro from source with billing disabled. Self-built binaries unlock all local, BYO transport, and self-hosted relay features with zero `StoreKit` prompts and zero telemetry. Comonad Limited hosts no relay servers today, so a self-build uses the same local, Tailscale, and Cloudflare routes as the apps we distribute.
 
 ## Prerequisites
 

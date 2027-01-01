@@ -12,7 +12,7 @@ import sys
 SELF_MODULE_PATH = "github.com/comonadhq/vetro/tailnet"
 CLOUDFLARED_APACHE2_REFERENCE_MODULE = "github.com/google/btree"
 VALID_CATEGORIES = frozenset(
-    {"app", "specification", "method", "goRuntime", "goModule", "swiftPackage", "optionalTool"}
+    {"app", "specification", "method", "goRuntime", "goModule", "swiftPackage", "optionalTool", "optionalModel"}
 )
 
 
@@ -321,6 +321,7 @@ def audit_catalog(
         "method": "local-assistant-methods",
         "goRuntime": "go-runtime",
         "optionalTool": "cloudflared",
+        "optionalModel": "qwen3-4b-gguf",
     }
     for cat, expected_id in sorted(expected_singleton_ids.items()):
         cat_ids = [str(item.get("id", "")).strip() for item in entries_by_category[cat]]

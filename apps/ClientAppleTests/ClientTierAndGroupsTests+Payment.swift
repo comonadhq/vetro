@@ -16,6 +16,12 @@ struct OncePurchaseCase: Sendable {
     let staysOpen: Bool
 }
 
+struct SubscriberCase: Sendable {
+    let isFreeTrial: Bool
+    let renewal: SubscriptionRecord.Renewal
+    let cancels: Bool
+}
+
 struct LockedPurchaseCase: Sendable {
     var error: (any Error)?
     let comesBack: Bool
@@ -83,6 +89,37 @@ extension ClientTierAndGroupsTests {
         #expect(billing.managementOpenings == row.openings)
         #expect(store.isPlanPagePresented == row.staysOpen)
         #expect(store.planAccess == .open)
+    }
+
+    @Test(
+        "A person whose subscription renews finds Cancel Subscription on the page Plan [control:client-plan-cancel]",
+        arguments: [
+            SubscriberCase(isFreeTrial: true, renewal: .renews, cancels: true),
+            SubscriberCase(isFreeTrial: false, renewal: .renews, cancels: true),
+            SubscriberCase(isFreeTrial: false, renewal: .retriesPayment, cancels: true),
+            SubscriberCase(isFreeTrial: true, renewal: .stops, cancels: false),
+            SubscriberCase(isFreeTrial: false, renewal: .stops, cancels: false)
+        ]
+    )
+    func subscriberFindsCancelSubscription(row: SubscriberCase) async throws {
+        let billing = CountingStoreKitClient()
+        billing.setSubscription(SubscriptionRecord(
+            endsAt: trialEnd,
+            isFreeTrial: row.isFreeTrial,
+            renewal: row.renewal
+        ))
+        billing.setNextPurchaseResult(.verified(VerifiedEntitlement(productID: yearlyID, expirationDate: trialEnd)))
+        let store = makePaymentStore(billing)
+        await store.purchasePersonal(.personalYearly)
+
+        let lines = try await recognizeRenderedLines(
+            in: PlanSettingsView(store: store, onOpenPlanPage: {}),
+            style: .light
+        )
+        #expect(
+            lines.contains { $0.text.contains("Cancel Subscription") } == row.cancels,
+            "\(store.planDetails): \(lines)"
+        )
     }
 
     @Test("The page closes when the person cancels the subscription that a one-time purchase replaces")

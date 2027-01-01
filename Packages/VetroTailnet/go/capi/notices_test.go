@@ -270,6 +270,15 @@ func TestAuditHostBundledToolsCatchesMissingAndMismatchedTools(t *testing.T) {
 				SourceModule: &cloudflaredMod,
 				LicenseText:  apache2Full,
 			},
+			{
+				ID:          "qwen3-4b-gguf",
+				Name:        "Qwen3-4B (GGUF)",
+				Version:     "Q4_K_M",
+				License:     "Apache License 2.0",
+				Category:    "optionalModel",
+				Notice:      "Optional model downloaded from Hugging Face when you choose it.",
+				LicenseText: apache2Full,
+			},
 			{ID: "whisper", Category: "swiftPackage", Version: "b1", Notice: "Speech runtime."},
 			{ID: "llama", Category: "swiftPackage", Version: "b2", Notice: "Local model runtime."},
 		},
@@ -989,6 +998,7 @@ func auditHostBundledTools(
 		"goRuntime":     {"go-runtime"},
 		"swiftPackage":  {"llama", "sparkle", "whisper"},
 		"optionalTool":  {"cloudflared"},
+		"optionalModel": {"qwen3-4b-gguf"},
 	} {
 		got := idsByCategory[cat]
 		slices.Sort(got)

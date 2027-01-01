@@ -47,6 +47,7 @@ struct PersonalUpgradeSheetView: View {
             KitScrollPage {
                 headline(state)
                 planSection(state)
+                PlanDisclosureView(offers: state.offers, plan: store.planDetails, style: dateStyle)
                 if store.payment.restoreMessage == nil {
                     checkout(state)
                 } else {
@@ -66,6 +67,7 @@ struct PersonalUpgradeSheetView: View {
                 }
                 KitScrollPage {
                     planSection(state)
+                    PlanDisclosureView(offers: state.offers, plan: store.planDetails, style: dateStyle)
                     restoreCard
                 }
             }
@@ -80,6 +82,7 @@ struct PersonalUpgradeSheetView: View {
                 headline(state)
                 benefits(state)
                 planSection(state)
+                PlanDisclosureView(offers: state.offers, plan: store.planDetails, style: dateStyle)
                 restoreCard
             }
             .safeAreaBar(edge: .bottom, spacing: 0) {

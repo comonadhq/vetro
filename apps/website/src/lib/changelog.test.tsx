@@ -86,7 +86,7 @@ test("version 1.0 starts with the advice about a tunnel, and no text promises a 
   assert.match(text, /Ask Vetro on This Mac/);
   assert.match(text, /same Apple Account/);
   assert.match(text, /virtual gamepad.*raw HID/i);
-  assert.match(text, /\$24\.99 a year after 3 free days, or \$49\.99 once, in US dollars/);
+  assert.match(text, /\$24\.99 a year after 3 free days for new subscribers, or \$49\.99 once, in US dollars/);
 });
 
 test("the page has a link in the header, the footer, the sitemap and the text file [control:site-changelog-links]", () => {

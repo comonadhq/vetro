@@ -2,6 +2,7 @@ import { Check } from "lucide-react";
 
 import { RichText } from "@/components/rich-text";
 import { plans, plansHeading, plansSubheading } from "@/lib/features";
+import { planDisclosure, usdPriceNote } from "@/lib/page-copy";
 import { cn } from "@/lib/utils";
 
 export function Plans() {
@@ -53,6 +54,10 @@ export function Plans() {
             </li>
           ))}
         </ul>
+        <p className="mt-6 text-sm leading-6 text-muted-foreground">{usdPriceNote}</p>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">
+          <RichText runs={planDisclosure} />
+        </p>
       </div>
     </section>
   );

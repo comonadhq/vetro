@@ -68,7 +68,7 @@ export const guides: readonly Guide[] = [
         kind: "limits",
         runs: [
           text(
-            `${phoneAppStage} One plan covers all your Macs. The yearly plan starts with 3 free days. ${nextConnection} If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you.`,
+            `${phoneAppStage} One plan covers all your Macs. The yearly plan starts with 3 free days for new subscribers. ${nextConnection} If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you.`,
           ),
         ],
       },
@@ -439,7 +439,7 @@ export const guides: readonly Guide[] = [
         items: [
           [
             text(
-              `Download Vetro for Mac. It's free. The newest version is ${fact.macRelease}, and it needs ${fact.macNeeds}. The iPhone and iPad app has one plan: $24.99 a year after 3 free days, or $49.99 once. `,
+              `Download Vetro for Mac. It's free. The newest version is ${fact.macRelease}, and it needs ${fact.macNeeds}. The iPhone and iPad app has one plan: $24.99 a year after 3 free days for new subscribers, or $49.99 once. `,
             ),
             link("Download for Mac", site.downloadPath),
             text("."),
@@ -877,7 +877,7 @@ export const guides: readonly Guide[] = [
           ],
           [
             text(
-              "Price. Vetro for Mac is free. The iPhone and iPad app has one plan for all your Macs. Try everything for 3 days, then pay $24.99 a year or $49.99 once, in US dollars. The 3 free days come with the yearly plan.",
+              "Price. Vetro for Mac is free. The iPhone and iPad app has one plan for all your Macs. Pay $24.99 a year or $49.99 once, in US dollars. The 3 free days come with the yearly plan, for new subscribers. The one-time purchase has no trial.",
             ),
           ],
         ],

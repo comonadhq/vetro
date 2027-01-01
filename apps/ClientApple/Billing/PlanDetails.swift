@@ -58,6 +58,26 @@ enum PlanDetails: Equatable, Sendable {
             self = .none
         }
     }
+
+    var isRenewingSubscription: Bool {
+        switch self {
+        case let .trial(_, renews), let .yearly(_, renews):
+            renews
+        case .unanswered, .none, .ended, .paymentFailed, .once:
+            false
+        }
+    }
+
+    var hasSubscriptionToCancel: Bool {
+        switch self {
+        case .trial, .yearly:
+            isRenewingSubscription
+        case .paymentFailed, .once(_?):
+            true
+        case .unanswered, .none, .ended, .once(nil):
+            false
+        }
+    }
 }
 
 struct FreeTrial: Equatable, Sendable {

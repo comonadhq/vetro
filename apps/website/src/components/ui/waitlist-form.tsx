@@ -263,7 +263,7 @@ export function WaitlistForm({
           )}
         >
           {consentText ??
-            "We'll email you a link to confirm. After that, you get your setup guide and a note when Vetro 1.0 is on the App Store. We send email with Resend and add you to our list only after you confirm. Unsubscribe or ask for deletion any time. "}
+            "We'll email you a link to confirm. After that, you get your setup guide and emails about the Vetro 1.0 App Store launch. We won't use your address for anything else. Unsubscribe or ask for deletion at any time. "}
           <Link
             className={cn(
               "underline underline-offset-4",

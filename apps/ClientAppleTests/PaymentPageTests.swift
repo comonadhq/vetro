@@ -295,6 +295,7 @@ struct PaymentPageTests {
             + offers.flatMap { [$0.priceLine, $0.buttonTitle, $0.chargeLine(style)] }
             + failures.map(\.message)
             + [PersonalUpgradeCopy.actionNeedsPlan, PersonalUpgradeCopy.pendingLabel]
+            + plans.flatMap { PlanDisclosureCopy.sentences(for: offers, plan: $0, style: style) }
         let forbidden = ["15.99", "39.99", "personal", "tunnel", "free version", "self-build", "self-built", "github"]
 
         for copy in resources.compactMap({ text($0) }) {

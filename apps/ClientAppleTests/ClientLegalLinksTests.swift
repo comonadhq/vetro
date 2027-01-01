@@ -8,7 +8,7 @@ import UIKit
 @MainActor
 @Suite("Client Legal Links")
 struct ClientLegalLinksTests {
-    private static let expectedTermsURL = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
+    private static let expectedTermsURL = "https://vetro.comonad.co.uk/terms"
     private static let expectedPrivacyURL = "https://vetro.comonad.co.uk/privacy"
 
     @Test(
@@ -18,14 +18,14 @@ struct ClientLegalLinksTests {
         let loadedStore = makeStore(billingClient: StubLegalBillingClient.loaded)
         let lines = try await recognizeRenderedLines(
             in: PersonalUpgradeSheetView(store: loadedStore),
-            size: CGSize(width: 390, height: 1000),
+            size: CGSize(width: 390, height: 2200),
             style: .light,
             waitUntil: { loadedStore.productLoad != nil }
         )
 
         for text in [
             "Vetro Yearly", "Vetro One-Time", "Terms of Use", "Privacy Policy", "App Store country or region",
-            "Restore Purchases"
+            "Restore Purchases", "renews automatically", "See how to cancel", "Request a refund from Apple"
         ] {
             #expect(firstLine(containing: text, in: lines) != nil, "\(text) in \(lines)")
         }

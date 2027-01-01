@@ -928,6 +928,10 @@ test("all 81 setup plates include install, pairing, route, workflow, final check
   assert.match(welcomeEmail.html, /&lt;script&gt;/);
   assert.match(welcomeEmail.html, new RegExp(plate.code));
   assert.doesNotMatch(welcomeEmail.html, /self-build|TestFlight/i);
+  for (const email of [verifyEmail, welcomeEmail]) {
+    assert.match(email.html, /company number 15713725/);
+    assert.match(email.text, /company number 15713725/);
+  }
 });
 
 test("FieldError alerts render visibly, Turnstile mounts when configured, and SSR controls keep contrast [control:wl-ui-errors-and-turnstile]", () => {
