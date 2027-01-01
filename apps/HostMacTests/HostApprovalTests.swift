@@ -232,13 +232,13 @@ struct HostApprovalTests {
         try await waitUntilMain { sender.sent.count == 1 }
         #expect(await controller.askPhoneAnywhere(.test) { _ in .done } == .notAsked(.refused(.busy)))
         harness.clockBox.advance(by: 60)
-        #expect(await first.value == .notAsked(.nobodyOpened))
+        #expect(await first.value == .notAsked(.nobodyConnected))
 
         for count in 2 ... 5 {
             let next = Task { await controller.askPhoneAnywhere(.test) { _ in .done } }
             try await waitUntilMain { sender.sent.count == count }
             harness.clockBox.advance(by: 60)
-            #expect(await next.value == .notAsked(.nobodyOpened))
+            #expect(await next.value == .notAsked(.nobodyConnected))
         }
         #expect(await controller.askPhoneAnywhere(.test) { _ in .done } == .notAsked(.tooManyAlerts))
         #expect(sender.sent.count == 5)
@@ -281,7 +281,7 @@ struct HostApprovalTests {
         try await waitUntilMain { sender.sent.count == 1 }
         harness.clockBox.advance(by: 60)
         await test.value
-        #expect(harness.controller.approvalTest == .finished(.notAsked(.nobodyOpened)))
+        #expect(harness.controller.approvalTest == .finished(.notAsked(.nobodyConnected)))
         try await waitUntilMain { sender.removed.count == 1 }
 
         let notReady = AlertRecorder(route: .notInThisBuild)
@@ -318,8 +318,9 @@ struct HostApprovalTests {
             (.ended(.withdrawn), "The connection or the control of this Mac ended. This Mac did nothing."),
             (.notAsked(.noDevice), "No iPhone or iPad controls this Mac now. Open Vetro there and connect first."),
             (
-                .notAsked(.nobodyOpened),
-                "Your phone didn’t open Vetro in 1 minute. Check that Alerts From Your Macs is on there."
+                .notAsked(.nobodyConnected),
+                "No phone connected in 1 minute. If no alert came, check Alerts From Your Macs there. "
+                    + "If one came, check the connection of the phone."
             ),
             (.notAsked(.olderDevice), "Update Vetro on your iPhone or iPad first."),
             (.notAsked(.viewOnly), "View-Only is on, or somebody stopped sharing. No device can approve now."),
@@ -452,6 +453,6 @@ extension HostApprovalTests {
         try await waitUntilMain { controller.activeSessionWelcomeSent && !controller.alerts.isWaiting }
         try await waitUntilMain { sender.removed == sender.sent.map(\.recordID) }
         try #require(!controller.history.entries.contains { $0.event == .requested })
-        #expect(await request.value == .notAsked(reason == .deadline ? .nobodyOpened : .noDevice))
+        #expect(await request.value == .notAsked(reason == .deadline ? .nobodyConnected : .noDevice))
     }
 }

@@ -42,7 +42,7 @@ extension HostSessionController {
             }
         }
         guard hasPhone, !Task.isCancelled else {
-            return .notAsked(round.hasArrived && approvalDesk.monotonicNow() >= end ? .nobodyOpened : .noDevice)
+            return .notAsked(round.hasArrived && approvalDesk.monotonicNow() >= end ? .nobodyConnected : .noDevice)
         }
         let left = start + HostAlertState.timeForAll - approvalDesk.monotonicNow()
         return await askPhone(subject, within: left, requestID: round.alertID, onDeny: onDeny, act: act)

@@ -30,7 +30,7 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 - The Mac removes its records when a phone connected or the time ended. The request does not wait for that.
 - A send must end in a few seconds, and a removal must not depend on its caller. The real transport must keep these two rules.
 - After a quit of Vetro, a record can stay. The real transport deletes all of its old records at its next start.
-- When no phone comes in time, the Mac asks nobody. A coding agent then asks at the Mac. Settings says that the phone did not open Vetro, which is not the same as a phone that never got an alert.
+- When no phone comes in time, the Mac asks nobody. A coding agent then asks at the Mac. Settings says that no phone connected in time. It gives the two things to check: the switch for alerts and the connection of the phone. The Mac sees only a connection, so it never says what the phone did.
 
 ## Phone
 

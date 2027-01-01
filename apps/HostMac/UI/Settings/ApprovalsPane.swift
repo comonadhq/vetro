@@ -27,8 +27,9 @@ private extension ApprovalOutcome {
         case .ended(.changed): "The request changed before the answer. This Mac did nothing."
         case .ended(.failed): "This Mac couldn’t finish the request. It did nothing."
         case .notAsked(.noDevice): "No iPhone or iPad controls this Mac now. Open Vetro there and connect first."
-        case .notAsked(.nobodyOpened):
-            "Your phone didn’t open Vetro in 1 minute. Check that Alerts From Your Macs is on there."
+        case .notAsked(.nobodyConnected):
+            "No phone connected in 1 minute. If no alert came, check Alerts From Your Macs there. "
+                + "If one came, check the connection of the phone."
         case .notAsked(.olderDevice): "Update Vetro on your iPhone or iPad first."
         case .notAsked(.viewOnly): "View-Only is on, or somebody stopped sharing. No device can approve now."
         case .notAsked(.refused(.busy)): "Another request waits for its answer."
@@ -88,7 +89,7 @@ struct ApprovalsPane: View {
     private var footer: String {
         (route == .ready
             ? "With alerts off, a request arrives only while Vetro is open and connected on your phone. "
-            + "If no phone opens Vetro in 1 minute, nothing is approved. "
+            + "If no phone connects in 1 minute, nothing is approved. "
             : "A request arrives only while Vetro is open and connected on your phone. ")
             + "View-Only stops each request."
     }
