@@ -2,7 +2,6 @@ import Foundation
 import NetworkAdapters
 import Synchronization
 import Testing
-import TransportCore
 @testable import VetroHost
 
 @Suite("The system Keychain under tests")

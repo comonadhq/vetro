@@ -118,6 +118,29 @@ struct HostSetupAfterwardsTests {
         #expect(host.isHomeWayReady)
     }
 
+    @Test("The page of the code says why this Mac does not listen [control:host-setup-no-listener]")
+    func codePageNamesTheFailure() throws {
+        let host = makeRemoteSetupHost(hostTailnet: nil, sharingSettings: .inMemory(wish: .on))
+        host.sharing.devices = .loaded(count: 0)
+        host.lastError = HostErrorNotice(area: .hosting, message: "Another app uses the port of Vetro.")
+        let failed = try visibleText(
+            of: SetupScanPage(controller: host),
+            size: HostSetupView.size,
+            expecting: ["Another app uses the port of Vetro."]
+        )
+        #expect(failed.contains("Another app uses the port of Vetro."), "\(failed)")
+        #expect(failed.lacks("Point the camera"), "\(failed)")
+
+        host.lastError = nil
+        host.sharing.devices = .keyMissing
+        let missing = try visibleText(
+            of: SetupScanPage(controller: host),
+            size: HostSetupView.size,
+            expecting: [HostConnectStep.startAgain.title]
+        )
+        #expect(missing.contains(HostConnectStep.startAgain.title), "\(missing)")
+    }
+
     @Test(
         "A link to a function marks its row, also when Tailscale is off [control:host-function-shown-row]",
         .enabled(if: FullRun.isOn),
