@@ -174,6 +174,25 @@ extension DesktopAskTests {
         #expect(!memory.isPart(of: "Notes", at: later + PhoneMemory.longest))
     }
 
+    @Test(
+        "A request that mixes words of a phone with new ones starts their 5 minutes again [control:phone-hand-reused]"
+    )
+    func reusedWordsStayLocked() async throws {
+        let mac = try makeFreeMac()
+        let desktop = mac.ask.services.desktop
+        defer { endRequest(of: desktop) }
+        turnsPages(withSearch: true)
+        let start = ContinuousClock.now
+        desktop.talk.phoneMemory.hear(PhoneDraft.words(in: "Next Page"), at: start - .seconds(240))
+        desktop.words = "Next Page then Search"
+        await desktop.find(on: mac, trusted: true)
+        #expect(desktop.awaitsApproval && desktop.remaining.count == 1, "\(desktop.phase)")
+        desktop.reset()
+        let (memory, later) = (desktop.talk.phoneMemory, start + .seconds(240))
+        #expect(memory.isPart(of: "Next", at: later) && memory.isPart(of: "Page", at: later))
+        #expect(!memory.isPart(of: "Search", at: later))
+    }
+
     @Test("A step put in front of the words of a phone keeps their lock [control:phone-hand-front]")
     func stepInFrontKeepsTheLock() async throws {
         let mac = try makeFreeMac()

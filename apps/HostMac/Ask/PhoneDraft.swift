@@ -46,6 +46,10 @@ struct PhoneMemory: Equatable {
         for word in words { marks[word.hashValue] = now + Self.longest }
     }
 
+    mutating func use(_ text: String, at now: ContinuousClock.Instant = .now) {
+        hear(PhoneDraft.words(in: text).filter { knows($0, at: now) }, at: now)
+    }
+
     func isPart(of text: String, at now: ContinuousClock.Instant = .now) -> Bool {
         PhoneDraft.words(in: text).contains { knows($0, at: now) }
     }
