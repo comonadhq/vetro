@@ -52,12 +52,16 @@ extension WorkspaceStore {
     }
 
     func choosePictureTool(_ tool: PictureTool?) {
+        endPencilOffer()
         productivity.devices.pictureTool = tool
         PictureToolPreference.save(tool, to: productivityConfig.toolbarDefaults)
     }
 
     func startTouch(_ touch: UITouch, on surface: TouchSurface) -> TouchOwner? {
-        startTouch(ObjectIdentifier(touch), isPencil: touch.type == .pencil, on: surface)
+        if touch.type == .pencil, surface == .picture {
+            offerPencil()
+        }
+        return startTouch(ObjectIdentifier(touch), isPencil: touch.type == .pencil, on: surface)
     }
 
     func startTouch(_ touch: some Hashable, isPencil: Bool, on surface: TouchSurface) -> TouchOwner? {

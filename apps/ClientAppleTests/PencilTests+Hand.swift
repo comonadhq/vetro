@@ -85,4 +85,74 @@ extension PencilTests {
         picture.touchesEnded([pencil], with: nil)
         try await waitForClientCondition(label: "the picture comes back") { store.screenState.typingView == .idle }
     }
+
+    @Test("A Pencil on the picture gets one offer to draw [control:client-pencil-offer]")
+    func pencilGetsOneOffer() async throws {
+        let (phone, picture) = try await openPicture(isOn: false)
+        let store = phone.store
+        defer { Task { await store.disconnect(reason: "test complete") } }
+        endPractice(on: store)
+        tap(SyntheticDirectTouch(location: CGPoint(x: 80, y: 90)), on: picture)
+        #expect(!offersToDraw(store))
+
+        tap(SyntheticPencil(at: CGPoint(x: 80, y: 90), force: 1), on: picture)
+        #expect(offersToDraw(store))
+        #expect(store.pictureTool == nil)
+        store.endMessages(store.openMessages.filter(\.endsByItself).map(\.id))
+        #expect(!offersToDraw(store))
+        tap(SyntheticPencil(at: CGPoint(x: 80, y: 90), force: 1), on: picture)
+        #expect(!offersToDraw(store))
+
+        store.forgetPencilOffer()
+        tap(SyntheticPencil(at: CGPoint(x: 80, y: 90), force: 1), on: picture)
+        #expect(offersToDraw(store))
+        store.acceptPencilOffer()
+        #expect(store.pictureTool == .pencil)
+        #expect(!offersToDraw(store))
+    }
+
+    @Test(
+        "The offer to draw stays away when it cannot help [control:client-pencil-offer-quiet]",
+        arguments: NoOffer.allCases
+    )
+    private func offerStaysAway(reason: NoOffer) async throws {
+        let features = reason == .olderMac ? ProtocolFeatureSet.v1Baseline.subtracting(.pencil) : .v1Baseline
+        let (phone, _) = try await openPicture(isOn: false, features: features)
+        let store = phone.store
+        defer { Task { await store.disconnect(reason: "test complete") } }
+        endPractice(on: store)
+        switch reason {
+        case .olderMac: break
+        case .viewOnly:
+            try await phone.transport.enqueueInbound(.control(.setInputEnabled(false)))
+            try await waitForClientCondition(label: "View-Only") { !store.isEffectiveInputEnabled }
+        case .lockedMac: store.handleIncomingInputBlock(.screenLocked)
+        case .gamepad: store.setGamepad(isOn: true)
+        case .practice: store.touchAndToolbar.practice = FirstPractice()
+        case .usedBefore: store.touchAndToolbar.shownHints = [.mode(.pencil)]
+        }
+
+        _ = store.startTouch(SyntheticPencil(at: CGPoint(x: 80, y: 90), force: 1), on: .picture)
+
+        #expect(!offersToDraw(store))
+        #expect(!store.productivity.deviceTouches.hasOfferedPencil)
+    }
+
+    private func endPractice(on store: WorkspaceStore) {
+        store.touchAndToolbar.hasEndedPractice = true
+        store.touchAndToolbar.practice = nil
+    }
+
+    private func offersToDraw(_ store: WorkspaceStore) -> Bool {
+        store.openMessages.contains { $0.id.kind == .pencilOffer }
+    }
+
+    private func tap(_ touch: UITouch, on picture: IndirectPointerCaptureUIView) {
+        picture.touchesBegan([touch], with: SyntheticTouchEvent(at: 1))
+        picture.touchesEnded([touch], with: SyntheticTouchEvent(at: 1.1))
+    }
+}
+
+private enum NoOffer: CaseIterable {
+    case olderMac, viewOnly, lockedMac, gamepad, practice, usedBefore
 }

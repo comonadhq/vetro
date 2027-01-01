@@ -43,6 +43,7 @@
         case workspacePhoneKeyboardFull = "workspace-phone-keyboard-full"
         case workspaceSimulator = "workspace-simulator"
         case workspacePencil = "workspace-pencil"
+        case workspacePencilOffer = "workspace-pencil-offer"
         case workspaceGamepad = "workspace-gamepad"
         case workspaceGamepadPlaces = "workspace-gamepad-places"
         case workspaceGamepadSettings = "workspace-gamepad-settings"
@@ -301,6 +302,7 @@
             case .workspacePhoneKeyboardFull: WorkspaceFixture.phoneKeyboardFull
             case .workspaceSimulator: WorkspaceFixture.simulator
             case .workspacePencil: WorkspaceFixture.pencil
+            case .workspacePencilOffer: SessionMomentFixture.pencilOffer
             case .workspaceGamepad: WorkspaceFixture.gamepad
             case .workspaceGamepadPlaces: WorkspaceFixture.gamepadPlaces
             case .workspaceGamepadSettings: WorkspaceFixture.gamepadSettings

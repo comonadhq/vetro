@@ -5639,6 +5639,7 @@
         "client-message-tool",
         "mode-badge-small",
         "mode-badge-clock",
+        "client-message-pencil",
         "client-menu-sent"
       ]
     },
@@ -7454,6 +7455,14 @@
         "split-zoom-answer",
         "session-places-pill-shown",
         "session-places-pill-hides"
+      ]
+    },
+    {
+      "criterion": "PEN-OFFER-1",
+      "controls": [
+        "client-pencil-offer",
+        "client-pencil-offer-quiet",
+        "client-message-pencil"
       ]
     },
     {

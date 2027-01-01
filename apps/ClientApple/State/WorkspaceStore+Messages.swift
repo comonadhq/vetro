@@ -60,6 +60,7 @@ extension WorkspaceStore {
             case .power: clearPowerActionNotice()
             case .menuNotice: dismissMenuNotice()
             case .controllerOffer: endControllerOffer()
+            case .pencilOffer: endPencilOffer()
             case .dictation: dismissDictationBanner()
             default: break
             }
@@ -293,6 +294,8 @@ extension WorkspaceStore {
             gamepad.offersController && canOfferController
                 ? OpenMessage(.controllerOffer, words: String(localized: GamepadOffer.question), endsByItself: true)
                 : nil,
+            productivity.devices.offersPencil && canOfferPencil
+                ? OpenMessage(.pencilOffer, words: String(localized: PencilOffer.question), endsByItself: true) : nil,
             macToFinishInSession.map { mac in
                 OpenMessage(.awayAccess, key: mac.publicKeyHex, words: String(localized: AwayMessage.text))
             },

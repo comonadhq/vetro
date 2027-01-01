@@ -387,6 +387,7 @@ extension WorkspaceStore {
         productivity.hasFrontmostAppReport = false
         productivity.devices.simulator = .notInFront
         endGamepadForSessionEnd()
+        forgetPencilOffer()
         endMicrophoneForSessionEnd()
         productivity.activeShortcutPreset = .universal
         productivity.isSleepConfirmationPresented = false

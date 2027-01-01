@@ -8,7 +8,7 @@ final class SessionMomentsUITests: XCTestCase {
 
     func testEachMomentHasItsNameAndPassesTheAudit() throws {
         for (screen, button) in [
-            ("workspace-practice-bigger", "workspace.guideCard.close"),
+            ("workspace-practice-bigger", "workspace.guideCard.close"), ("workspace-pencil-offer", "Draw"),
             ("clipboard-ready", "workspace.pasteOnTheMac"), ("workspace-command-sent", "Dismiss")
         ] {
             let app = launch(screen)

@@ -40,6 +40,7 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `workspace-blocked` | W1 | The banner names an open password field and the next step, and the button has an orange mark. |
 | Client | `workspace-simulator` | `#163` | The badge of Simulator Fingers over the Mac picture. |
 | Client | `workspace-practice-bigger` | `SE-6` | The practice step for a bigger picture, with the blue edge of the picture. |
+| Client | `workspace-pencil-offer` | `SE-15` | The offer to draw, after a Pencil touched the picture. |
 | Client | `clipboard-ready` | `SE-10` | The message after Paste to Mac, with the button Paste. |
 | Client | `workspace-commands-empty` | `SE-8` | Commands with no kept and no recent command, with the keyboard open. |
 | Client | `workspace-command-sent` | `SE-8` | The message with the name of the command that ran. |

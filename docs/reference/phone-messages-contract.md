@@ -23,7 +23,7 @@ The first open message of this list shows:
 14. The end of Ask
 15. The end of a followed window
 16. The notices of the menus and the files, then an open microphone, then the notices of the dictation, the clipboard, the power and the update
-17. The offer to use a controller
+17. The offer to use a controller, then the offer to draw with the Pencil
 18. A followed window that works
 19. The last step to use the Mac away from home
 20. The guide
@@ -36,7 +36,7 @@ The first screen has its own card for a lost connection, and that card speaks. S
 - A message that needs an answer comes before each result. A result never covers a question.
 - Unlock, the result of an unlock, Stop of a running Ask and the badge of a tool on the picture always stay in reach. The same holds for Stop of an open microphone. When another message shows, they stand below it.
 - Only a question holds back a result. In each other case, the results of an approval, of Ask and of a followed window stand below the first message. The end of Ask also stands below a question.
-- News has a life of 6 seconds: "Mac unlocked.", "Ready on the Mac.", a menu command that went to the Mac and a finished lock or sleep. A reason why the Mac takes no input and the offer to use a controller have the same life. With VoiceOver, or when the message scrolls, the life is 20 seconds (`NoticeTimes`). The time runs only while the message is in view, and not behind a page.
+- News has a life of 6 seconds: "Mac unlocked.", "Ready on the Mac.", a menu command that went to the Mac and a finished lock or sleep. A reason why the Mac takes no input, the offer to use a controller and the offer to draw have the same life. With VoiceOver, or when the message scrolls, the life is 20 seconds (`NoticeTimes`). The time runs only while the message is in view, and not behind a page.
 - "Ready on the Mac." has the button Paste. It presses Command-V on the Mac one time (`WorkspaceStore.pasteOnTheMac`).
 - An unlock of the Mac also ends the message "Mac locked."
 - A failure, a refusal and the end of an update stay until Dismiss, because the person must read them.
@@ -93,7 +93,7 @@ The first screen has its own card for a lost connection, and that card speaks. S
 | MESSAGE-1 | `message-pairs` | `apps/ClientAppleTests/MessagePlanTests.swift` |
 | MESSAGE-2 | `message-rules`, `client-message-old-result`, `client-message-unlock`, `client-message-unlock-result`, `client-message-life`, `client-message-timer`, `client-message-old-lock`, `client-message-waiting-step`, `client-message-large-text` | `apps/ClientAppleTests/MessagePlanTests.swift` |
 | MESSAGE-2 | `message-soft-edge` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
-| MESSAGE-2 | `client-message-microphone`, `client-message-controller`, `client-message-tool`, `mode-badge-small`, `mode-badge-clock` | `apps/ClientAppleTests/DeviceMessageTests.swift` |
+| MESSAGE-2 | `client-message-microphone`, `client-message-controller`, `client-message-pencil`, `client-message-tool`, `mode-badge-small`, `mode-badge-clock` | `apps/ClientAppleTests/DeviceMessageTests.swift` |
 | MESSAGE-2 | `client-menu-sent` | `apps/ClientAppleTests/ClientMenuCommandTests+Start.swift` |
 | MESSAGE-3 | `client-message-panel-rest`, `client-message-panel-line` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | MESSAGE-3 | `client-touch-rest`, `client-touch-rest-place` | `apps/ClientAppleTests/TouchRestTests.swift` |

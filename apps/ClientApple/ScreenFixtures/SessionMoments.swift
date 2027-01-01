@@ -4,6 +4,7 @@
 
     enum SessionMomentFixture: View {
         case practiceBigger
+        case pencilOffer
         case clipboardReady
         case commandsEmpty
         case commandSent
@@ -40,7 +41,7 @@
             FixturePicture.present(
                 on: store.videoRenderer,
                 size: CGSize(width: 2560, height: 1600),
-                scene: .windows
+                scene: fixture == .pencilOffer ? .drawing : .windows
             )
             show(fixture, in: store)
             return store
@@ -48,6 +49,7 @@
 
         private static func setup(for fixture: SessionMomentFixture) -> ScreenSetup {
             switch fixture {
+            case .pencilOffer: ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
             case .practiceBigger, .clipboardReady, .commandsEmpty, .commandSent:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
             }
@@ -57,6 +59,8 @@
             switch fixture {
             case .practiceBigger:
                 store.touchAndToolbar.practice = FirstPractice().finishing(.move).finishing(.click)
+            case .pencilOffer:
+                store.productivity.devices.offersPencil = true
             case .clipboardReady:
                 store.productivity.clipboardPushStatus = .applied
             case .commandsEmpty:

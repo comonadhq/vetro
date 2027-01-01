@@ -22,7 +22,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Arrange Windows, Displays, Vetro Display, Text Size, Only This Display, Black Screens, Follow the Front Window | Windows |
 | Mac Sound, Copy From Mac, Shortcut Bar | This Mac, one switch each |
 | Gamepad | This Mac, one tile. A controller that connects gets one offer |
-| Draw With Pencil | This Mac on an iPad, one tile |
+| Draw With Pencil | This Mac on an iPad, one tile. A Pencil that touches the picture gets one offer |
 | Simulator Fingers | This Mac, a tile that shows only with the iPhone Simulator in front |
 | Paste to Mac, Send File, Send Photos | This Mac |
 | Tracking Speed | This Mac. The tile opens a card over the trackpad |

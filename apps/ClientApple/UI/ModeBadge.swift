@@ -82,6 +82,26 @@ struct ModeBadge: View {
     }
 }
 
+struct PencilOffer: View {
+    static let question: LocalizedStringResource = "Draw with pressure and tilt?"
+
+    let store: WorkspaceStore
+
+    var body: some View {
+        KitBanner {
+            KitBannerSymbol(systemImage: "applepencil.tip")
+        } message: {
+            Text(Self.question)
+        } actions: {
+            KitBannerButton(
+                title: "Draw",
+                tint: KitPalette.standard.textAction.color,
+                action: store.acceptPencilOffer
+            )
+        }
+    }
+}
+
 extension ModeBadge {
     init(function: VetroFunction, stopLabel: LocalizedStringResource, onStop: @escaping () -> Void) {
         self.init(

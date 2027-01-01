@@ -27,6 +27,7 @@ enum MessageKind: Int, CaseIterable, Comparable, Sendable {
     case power
     case hostUpdate
     case controllerOffer
+    case pencilOffer
     case jobRuns
     case awayAccess
     case guide
