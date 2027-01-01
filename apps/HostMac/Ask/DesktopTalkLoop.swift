@@ -21,8 +21,9 @@ extension DesktopAsk {
         }
     }
 
-    func endTalk(halts: Bool = true) {
+    func endTalk(halts: Bool = true, telling end: MacEar.End = .stopped) {
         talk.dropWish()
+        talk.leavePhone(telling: end)
         guard talk.isOn else { return }
         if halts { talk.halts += 1 }
         talk.isOn = false
@@ -71,7 +72,7 @@ extension DesktopAsk {
             return true
         }
         if case let .blocked(block) = target(on: mac), block.endsListening {
-            endTalk(halts: false)
+            endTalk(halts: false, telling: .lookAtMac)
             talk.notice = .blocked(block)
             return true
         }
@@ -80,7 +81,7 @@ extension DesktopAsk {
             if speech?.isSpeaking == false { stopSpeaking() }
         }
         if let failure = talk.ear.failure {
-            endTalk()
+            endTalk(telling: .lookAtMac)
             fail(failure, on: mac)
             return true
         }

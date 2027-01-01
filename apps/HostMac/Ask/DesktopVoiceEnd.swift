@@ -1,3 +1,4 @@
+import CoreProtocol
 import Foundation
 
 enum DesktopVoiceEnd: Equatable {
@@ -8,6 +9,9 @@ enum DesktopVoiceEnd: Equatable {
     case timeUp
     case halted
     case closed(DesktopTarget.Block)
+    #if VETRO_WORD_LINE
+        case phoneLeft(String, instead: String?)
+    #endif
 
     var line: DesktopNoticeLine {
         switch self {
@@ -44,6 +48,13 @@ enum DesktopVoiceEnd: Equatable {
                 text: "Vetro stopped listening when a password field opened.", ways: [.talk("Talk Again")]
             )
         case let .closed(block): DesktopNoticeLine(text: block.text, ways: block.way.map { [$0] } ?? [])
+        #if VETRO_WORD_LINE
+            case let .phoneLeft(phone, instead):
+                DesktopNoticeLine(
+                    text: "\(phone) stopped listening.",
+                    ways: instead == nil ? [] : [.talk("Use This Mac’s Microphone")]
+                )
+        #endif
         }
     }
 
@@ -66,12 +77,25 @@ private extension DesktopTarget.Block {
 
 extension DesktopAsk {
     func endTalk(because end: DesktopVoiceEnd) {
-        endTalk()
+        endTalk(telling: MacEar.End(end))
         talk.notice = .ended(end)
     }
 
     var deadMicrophone: DesktopVoiceEnd? {
         guard let input = audioInput, input.isDead(for: DesktopTalk.longestSilence) else { return nil }
         return .silent(device: input.name, isPhone: input.isPhone)
+    }
+}
+
+private extension MacEar.End {
+    init(_ end: DesktopVoiceEnd) {
+        self = switch end {
+        case .quiet: .quiet
+        case .closed(.screenLocked): .locked
+        case .closed(.passwordField): .passwordField
+        case .closed(.viewOnly): .viewOnly
+        case .halted: .stopped
+        default: .lookAtMac
+        }
     }
 }

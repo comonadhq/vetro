@@ -1,0 +1,102 @@
+import AppKit
+import CoreProtocol
+import Foundation
+import Testing
+@testable import AccessibilityReader
+@testable import VetroHost
+
+extension DesktopAskTests {
+    @Test(
+        "With Destructive steps only, each step from a phone waits for a hand on the Mac [control:phone-hand]",
+        arguments: ["Next Page", "Next Page then Next Page then type “tea” into Search", "Open Notes"]
+    )
+    func phoneWordsWait(request: String) async throws {
+        let mac = try makeFreeMac()
+        defer { windows.state.withLock { $0.afterPress = nil } }
+        turnsPages(withSearch: true)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        desktop.talk.hearPhone("Sam’s iPhone")
+        await desktop.take(utterance: request, on: mac)
+        for consent in ["yes", "do it", "go on"] {
+            await desktop.take(utterance: consent, on: mac)
+        }
+        await desktop.proceed(on: mac)
+        #expect(!desktop.runsUnasked(on: mac))
+        #expect(windows.pressed.isEmpty && windows.state.withLock { $0.typed }.isEmpty, "\(desktop.phase)")
+    }
+
+    @Test("The hand lock holds for the rest of a request, also after the phone left [control:phone-hand-rest]")
+    func lockOutlivesThePhone() async throws {
+        let mac = try makeFreeMac()
+        defer { windows.state.withLock { $0.afterPress = nil } }
+        turnsPages()
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        desktop.talk.hearPhone("Sam’s iPhone")
+        await desktop.take(utterance: "Next Page then Next Page then Next Page", on: mac)
+        desktop.talk.leavePhone()
+        #expect(windows.pressed.isEmpty)
+        await desktop.approveShown(on: mac)
+        #expect(windows.pressed == ["Next Page"])
+        await desktop.next(on: mac)
+        await desktop.proceed(on: mac)
+        #expect(windows.pressed == ["Next Page"] && desktop.awaitsApproval, "\(desktop.phase)")
+    }
+
+    @Test("A new request of the hand or of the Mac microphone ends the lock [control:phone-hand-new]", arguments: [
+        true, false
+    ])
+    func newRequestEndsTheLock(isTyped: Bool) async throws {
+        let mac = try makeFreeMac()
+        defer { windows.state.withLock { $0.afterPress = nil } }
+        turnsPages()
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        desktop.talk.hearPhone("Sam’s iPhone")
+        await desktop.take(utterance: "Next Page", on: mac)
+        desktop.talk.leavePhone()
+        desktop.reset()
+        if isTyped {
+            desktop.words = "Next Page"
+            await desktop.find(on: mac, trusted: true)
+        } else {
+            await desktop.take(utterance: "Next Page", on: mac)
+        }
+        #expect(windows.pressed == ["Next Page"], "\(desktop.phase)")
+    }
+
+    @Test(
+        "A typed request runs as before, and the next words of the phone wait [control:phone-hand-mix]"
+    )
+    func phoneWordsLockAgain() async throws {
+        let mac = try makeFreeMac()
+        defer { windows.state.withLock { $0.afterPress = nil } }
+        turnsPages()
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        desktop.talk.hearPhone("Sam’s iPhone")
+        desktop.words = "Next Page"
+        await desktop.find(on: mac, trusted: true)
+        #expect(windows.pressed == ["Next Page"])
+        await desktop.take(utterance: "Next Page", on: mac)
+        #expect(windows.pressed == ["Next Page"], "\(desktop.phase)")
+    }
+
+    @Test("A phone opens the bar and leaves the keyboard to the app in front [control:phone-no-keys]")
+    func phoneTakesNoKeys() throws {
+        let mac = try makeMac()
+        mac.turnAsk(true)
+        let panel = mac.ask.services.panel
+        defer { panel.close() }
+        panel.show(mac, takesKeys: false)
+        let window = try #require(panel.window)
+        #expect(window.isVisible && !window.isKeyWindow)
+        #expect(!panel.bar.folded)
+        panel.show(mac, takesKeys: false)
+        #expect(!window.isKeyWindow)
+        panel.fold()
+        panel.show(mac, takesKeys: false)
+        #expect(!panel.bar.folded && !window.isKeyWindow)
+    }
+}

@@ -78,6 +78,7 @@ final class DesktopAsk {
     ) async {
         guard !isBusy, remaining.isEmpty, !draft.isRecording else { return }
         talk.isTrusted = trusted
+        if trusted { talk.isHeardByPhone = false }
         if mode == .review, await handleWatchLearn(words, on: mac, trusted: trusted) { return }
         if mode == .review, !talk.isUndoing, isSingleSessionUndo(words) {
             await undoLastAction(on: mac, trusted: trusted, spoken: words)

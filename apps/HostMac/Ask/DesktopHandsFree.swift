@@ -31,14 +31,15 @@ extension DesktopAsk {
         }
         if case .blocked = talk.notice { talk.notice = nil }
         let options = mac.ask.services.preferences
-        let names = options.hearNames ? await controlNames(in: front, on: mac) : []
+        let names = options.hearNames && talk.phone == nil ? await controlNames(in: front, on: mac) : []
         guard talk.isOn, !talk.ear.isRecording, availableTarget(on: mac) == front else { return }
-        let audio = makeTalkAudioInput(front: front, names: names, on: mac)
+        let audio = talk.phone.map(MacAudioInput.init(phone:))
+            ?? makeTalkAudioInput(front: front, names: names, on: mac)
         audioInput = audio
         talk.ear.text = ""
         talk.heard = ""
         talk.suppressedEchoReply = nil
-        talk.asksForMicrophone = options.microphones.access() == .notAsked
+        talk.asksForMicrophone = talk.phone == nil && options.microphones.access() == .notAsked
         talk.earFront = front
         talk.ear.start(
             with: input?(audio) ?? options.speech.backend(audio),
@@ -228,12 +229,14 @@ extension DesktopAsk {
         capturedNearSpeech: Bool? = nil
     ) async {
         let boundVerified = speakerVerified ?? consumeSpokenVerification(on: mac)
+        if talk.phone != nil { talk.isHeardByPhone = true }
         let phrase = SpokenEntry.withoutAddedStop(Self.withoutFillers(utterance))
         guard !phrase.isEmpty, availableTarget(on: mac) != nil else { return }
         let nearSpeech = capturedNearSpeech ?? (talk.heardDuringSpeech || isWithinUntrustedSpeechWindow)
         talk.heardDuringSpeech = false
         if handleUtteranceEcho(phrase, on: mac) { return }
-        let speechTrusted = !nearSpeech || (mac.ask.services.voiceprint.isEnabled && boundVerified)
+        let speechTrusted = talk.phone == nil
+            && (!nearSpeech || (mac.ask.services.voiceprint.isEnabled && boundVerified))
         talk.lastHeard = .now
         talk.notice = nil
         if await handleImmediateUtterance(
