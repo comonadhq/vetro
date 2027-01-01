@@ -796,7 +796,10 @@
     "apps/HostMacTests/PhoneEarStateTests.swift",
     "apps/HostMacTests/HostTestDefaultsTests.swift",
     "apps/HostMacTests/HostKeychainUnderTestsTests.swift",
-    "apps/ClientAppleUITests/SheetLayoutUITests.swift"
+    "apps/ClientAppleUITests/SheetLayoutUITests.swift",
+    "apps/ClientAppleTests/PlanSummaryTests.swift",
+    "apps/website/src/lib/legal-compliance.test.tsx",
+    "apps/website/src/lib/plausible.test.tsx"
   ],
   "links": [
     {
@@ -8197,6 +8200,39 @@
       "criterion": "SITE-SUPPORT-3",
       "controls": [
         "site-support-restore"
+      ]
+    },
+    {
+      "criterion": "PAGE-9",
+      "controls": [
+        "client-plan-summary",
+        "client-plan-cancel"
+      ]
+    },
+    {
+      "criterion": "SITE-TERMS-1",
+      "controls": [
+        "site-terms",
+        "site-terms-frame"
+      ]
+    },
+    {
+      "criterion": "SITE-ANALYTICS-1",
+      "controls": [
+        "site-analytics-no-email"
+      ]
+    },
+    {
+      "criterion": "SITE-COMPANY-1",
+      "controls": [
+        "site-company-footer",
+        "site-privacy-uk-gdpr"
+      ]
+    },
+    {
+      "criterion": "SITE-PLAN-SUMMARY-1",
+      "controls": [
+        "site-plan-disclosure"
       ]
     }
   ],

@@ -83,13 +83,13 @@ It maps the criteria of that change to automated controls.
 
 ## Pages that the App Store app opens
 
-- The iPhone app opens `/privacy`, and `/mac` is the address that it names. Both use `PlainFrame` (`apps/website/src/components/site-frame.tsx`), which has no home link, no guide list and no source link.
+- The iPhone app opens `/privacy` and `/terms`, and `/mac` is the address that it names. All three use `PlainFrame` (`apps/website/src/components/site-frame.tsx`), which has no home link, no guide list and no source link.
 - On a Mac, `/mac` starts the download of `/download/vetro-for-mac.dmg` (`apps/website/src/components/mac-download-start.tsx`). On each other device, it only shows its page.
 - The browser decides, because an iPad can send the user agent of a Mac. A Mac reports 0 touch points, and an iPad reports more (`apps/website/src/lib/mac-download.ts`).
 - The page keeps a download link for a browser that starts nothing.
 - The App Store opens `/support`. Its answer about privacy says that the apps have no tracking, and it also says what the website counts. The text about the website is `websiteAnalyticsNote`, as in the footer and in the privacy policy [criterion:SITE-SUPPORT-2].
 - The page Plan of the phone app has `See Prices` with no plan or an ended plan, and `Restore Purchases` after a failed payment. With a trial or an active yearly plan, it has `Pay Once Instead`. Each of them opens the page with `Restore Purchases`. The answer about the plan names all three [criterion:SITE-SUPPORT-3].
-- The copy test renders both pages and reads each address on them. None leads to the home page, to a guide, to the source or to a self-build [criterion:SITE-APP-PAGES-1].
+- The tests render each page and read each address on it. None leads to the home page, to a guide, to the source or to a self-build [criterion:SITE-APP-PAGES-1].
 
 ## Model
 
