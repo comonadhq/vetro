@@ -3696,7 +3696,8 @@
         "client-end-card-tries",
         "client-end-offline-tap",
         "client-end-network-at-close",
-        "client-end-network-in-dial"
+        "client-end-network-in-dial",
+        "client-end-refused-in-dial"
       ]
     },
     {

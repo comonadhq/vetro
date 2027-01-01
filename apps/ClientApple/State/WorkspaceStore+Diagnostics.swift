@@ -292,7 +292,7 @@ extension WorkspaceStore {
            let end = endOfFailedConnection(error, to: record) {
             noteSupportDetail(error)
             connectionState = .failed(end.message(macName: record.hostName))
-            guard hadNetwork, hasNetwork else {
+            guard (hadNetwork && hasNetwork) || end.isAnswer else {
                 beginAutomaticFailover(for: record, waitsForThePerson: !isSceneActive)
                 return true
             }

@@ -109,7 +109,7 @@ This contract gives the facts of issue #238. The Client names the reason when th
 | END-CLIENT-3 | `client-end-network`, `client-end-offline` | `apps/ClientAppleTests/ClientSessionEndTests.swift` |
 | END-CLIENT-3 | `client-end-network-rows` | `apps/ClientAppleTests/ClientSessionEndEdgeTests.swift` |
 | END-CLIENT-3 | `client-end-network-returns` | `apps/ClientAppleTests/ClientSessionEndCardTests.swift` |
-| END-CLIENT-3 | `client-end-card-stops`, `client-end-background-tries`, `client-end-card-tries`, `client-end-offline-tap`, `client-end-network-at-close`, `client-end-network-in-dial` | `apps/ClientAppleTests/ClientSessionEndCardTests.swift` |
+| END-CLIENT-3 | `client-end-card-stops`, `client-end-background-tries`, `client-end-card-tries`, `client-end-offline-tap`, `client-end-network-at-close`, `client-end-network-in-dial`, `client-end-refused-in-dial` | `apps/ClientAppleTests/ClientSessionEndCardTests.swift` |
 | END-LOCK-1 | `client-locked-step` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |
 | END-LOCK-1 | `lock-panel-result` | `apps/ClientAppleTests/ClientBiometricUnlockTests.swift` |
 

@@ -240,6 +240,25 @@ struct ClientSessionEndCardTests {
         await harness.disconnect()
     }
 
+    @Test("A Mac that refuses a dial from before the network keeps its reason [control:client-end-refused-in-dial]")
+    func refusalDuringTheDialIsTheEnd() async throws {
+        let dialing = FailoverStepGate()
+        let harness = try await SessionEndHarness.make(failedDialGate: dialing)
+        let store = harness.store
+        await harness.disconnect()
+        await store.handleNetworkPathChange(Self.noNetwork)
+        harness.connectFailure.set(.unauthorizedPeer)
+        store.openMac(harness.host)
+        await dialing.waitUntilEntered()
+        let dials = harness.transports.get().count
+
+        await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
+        await dialing.release()
+        try await waitUntilFailoverCondition { store.endedSession != nil }
+        #expect(store.endedSession?.end == .accessRemoved)
+        #expect(store.failoverStatus == .idle && harness.transports.get().count == dials)
+    }
+
     @Test(
         "A first connection waits for the person, and its Mac is not left open [control:start-first-dial-waits]",
         arguments: [ScenePhase.inactive, .background]

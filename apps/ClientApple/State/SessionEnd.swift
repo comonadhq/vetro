@@ -132,6 +132,13 @@ enum SessionEnd: Equatable, Sendable {
     static let signInNeeded = Self(.authFailed(.cloudflareAccessSignInRequired))
     static let unreadableAnswer = Self(.unreachable(.differentAppVersion))
 
+    var isAnswer: Bool {
+        guard case let .notConnected(failure) = self else {
+            return false
+        }
+        return failure.reply != .silence
+    }
+
     init(_ status: RouteDiagnosticStatus) {
         self = .notConnected(FailedConnection(status))
     }
