@@ -36,19 +36,19 @@ The GitHub issues in the last column close into this page. So each row here is t
 ## The time
 
 Nobody did this walk yet, so each time is an estimate. One person needs approximately 25 hours for all rows, which is three to four days.
-The 38 rows that stop the release need approximately 4 hours and 40 minutes. A failure there loses data, shows an old picture of the Mac, opens the Mac to another person, or stops a person who installs, pairs, pays or connects. The two films and the functions that are off need 4 more hours.
+The 43 rows that stop the release need approximately 5 hours and 15 minutes. A failure there loses data, shows an old picture of the Mac or gives access with no permission. Or it stops a person who installs, pairs, pays or connects. The two films and the functions that are off need 4 more hours.
 
 | Visit | Place | Rows | Time | Rows that stop the release | Time |
 |---|---|---|---|---|---|
-| 1. A new phone and a new Mac | Home Wi-Fi | 22 | 3 h | 8 | 50 min |
-| 2. A Session at home | Home Wi-Fi | 19 | 2 h 30 min | 6 | 25 min |
-| 3. Hands and keys | Home Wi-Fi | 20 | 3 h | 4 | 25 min |
+| 1. A new phone and a new Mac | Home Wi-Fi | 22 | 3 h | 10 | 1 h |
+| 2. A Session at home | Home Wi-Fi | 20 | 2 h 30 min | 6 | 25 min |
+| 3. Hands and keys | Home Wi-Fi | 20 | 3 h | 5 | 30 min |
 | 4. Windows and displays | At the Mac with two displays | 7 | 1 h 45 min | 1 | 40 min |
-| 5. Files and care | Home Wi-Fi | 8 | 1 h 15 min | 2 | 20 min |
-| 6. Widgets, Siri and the end of a Session | Home Wi-Fi | 12 | 1 h 30 min | 2 | 10 min |
+| 5. Files and care | Home Wi-Fi | 8 | 1 h 15 min | 3 | 30 min |
+| 6. Widgets, Siri and the end of a Session | Home Wi-Fi | 13 | 1 h 30 min | 2 | 10 min |
 | 7. Voice | A normal room | 18 | 3 h | 5 | 25 min |
-| 8. Away from home | Mobile data and another Wi-Fi | 7 | 1 h 15 min | 1 | 15 min |
-| 9. Alerts, approvals, agents and Ask | Home, with Wi-Fi and mobile data | 16 | 2 h 30 min, and 70 min of wait for R5 | 8 | 50 min |
+| 8. Away from home | Mobile data and another Wi-Fi | 9 | 1 h 15 min | 1 | 15 min |
+| 9. Alerts, approvals, agents and Ask | Home, with Wi-Fi and mobile data | 16 | 2 h 30 min, and 70 min of wait for R5 | 9 | 1 h |
 | 10. An iPad and its accessories | Home Wi-Fi | 8 | 1 h 30 min | 0 | 0 |
 | 11. Accessibility and languages | Home Wi-Fi | 4 | 1 h | 0 | 0 |
 | 12. The plan | Home Wi-Fi | 2 | 1 h 15 min | 1 | 20 min |
@@ -58,15 +58,15 @@ The 38 rows that stop the release need approximately 4 hours and 40 minutes. A f
 
 Do these rows before you send the app to Apple, in this order. Each of them stops the release.
 
-1. Visit 1: F1, A1, A2, A3, B1, B2, B4, A5.
+1. Visit 1: F1, A1, A2, A3, B1, B2, B4, J7, J9, A5.
 2. Visit 2: G1, G2, K6, C1, C2, C3.
-3. Visit 3: L1, L3, L5, L13.
+3. Visit 3: L1, L3, L5, L13, L14.
 4. Visit 4: G5.
-5. Visit 5: P5, P8.
+5. Visit 5: P5, P6, P8.
 6. Visit 6: Q4, Q7.
 7. Visit 7: D1, D4, D5, D8, Y2.
 8. Visit 8: B6.
-9. Visit 9: H2, C4, C5, R1, E2, E3, R3, R4.
+9. Visit 9: H2, C4, C5, R1, E2, E3, R2, R3, R4.
 10. Visit 12: V2.
 
 ## Visit 1. A new phone and a new Mac
@@ -77,13 +77,13 @@ Use the new Mac and the iPhone with no Vetro. A second person counts each tap, e
 |---|---|---|---|---|
 | F1 | Turn on Airplane Mode, open a new Vetro and tap Try a Sample Mac. | The sample works. | yes | none |
 | F2 | Dictate into it. | iOS asks for the microphone, and the words go into the page. | no | none |
-| J1 | Turn off Airplane Mode. Tap Send to Mac, send the address with AirDrop and open it on the Mac. | The Mac downloads Vetro for Mac, and step 1 on the iPhone has a check mark. | no | #241 |
+| J1 | End the sample and turn off Airplane Mode. Tap Send to Mac, send the address with AirDrop and open it on the Mac. Do B1 and B2 with a new install of Vetro, because this step can already bring the question for the local network. | The Mac downloads Vetro for Mac, and step 1 on the iPhone has a check mark. | no | #241 |
 | A1 | Open the disk image and start Vetro from it. | macOS shows no warning. Vetro offers to move itself into Applications and starts again from there. | yes | #16 |
 | A2 | Click the button for the screen and allow it in System Settings. | The setup continues by itself. When macOS wants a restart of the app, Vetro says so. | yes | #241, #258 |
 | J2 | When macOS asks for the restart, choose Later. Remove the permission, do A2 again and choose Quit & Reopen. | Each time, the setup comes back in front, looks at the screen and goes to the next step. Write down each question of macOS. | no | none |
 | A3 | Click the button for the control. Follow the lines of the setup in System Settings. | The page System & App Protection Override opens, and the names in the setup are the names in macOS. After Override System Protections, the setup continues in 2 seconds with no other click. | yes | #241, #258 |
 | A4 | Click Refuse in the question for the local network. | The code still shows, and one line says how to repair it. | no | none |
-| B1 | Open Vetro and tap Scan the Code. | iOS asks for the camera and for the local network. No question comes before a tap. | yes | #241 |
+| B1 | End the sample and turn off Airplane Mode. On the Mac, click Show the Code and allow the local network. Open Vetro on the iPhone and tap Scan the Code. | iOS asks for the camera and for the local network. No question comes before a tap. | yes | #241 |
 | B2 | Scan the code. | The Mac is paired in 10 seconds. iOS asks 2 questions and no more. With an open plan, 3 taps or fewer lead to the live picture, with the 2 answers in this number. Write down the taps and the questions. | yes | #241 |
 | B4 | Buy the yearly plan in the sandbox. | The page shows both prices, the 3 free days and the date of the first charge. The Mac opens directly after the payment. | yes | #17, #241, #267 |
 | B3 | Refuse the camera, and use the link of the Mac. | The page accepts the link that the Mac copied. | no | none |
@@ -91,9 +91,9 @@ Use the new Mac and the iPhone with no Vetro. A second person counts each tap, e
 | J4 | Open Pair Device on the Mac during a Session of the iPhone, and click End Session. Scan the new code with the Camera app of the iPad, and then in the scanner that opens. | The sheet names the iPhone and shows no code before End Session. The first Session of the iPad shows the full picture with Touch. The iPhone says that another device controls the Mac. | no | #241, #265 |
 | J5 | Remove Vetro for Mac from the list of A3. Add it again with Choose Apps for one app. Type into a different app from the phone. Then follow the step that Vetro names. | The Mac says that it can control only some apps, and the phone says why the keys do nothing. After the step, keys work in each app. Write down what a tap on the Dock, Spotlight and Control Center does before the step. | no | #258 |
 | J6 | Close the setup with no click on Done, and restart the Mac. | Write down what the phone and the first line of the Mac app say. With no Done, Vetro does not open at login (ADR 0035). | no | #261 |
-| J7 | Click Done in the setup. Restart the Mac, sign in and do not touch it. Open the Mac on the phone. | The phone connects in 60 seconds. | no | #261 |
+| J7 | Click Done in the setup. Restart the Mac, sign in and do not touch it. Open the Mac on the phone. | The phone connects in 60 seconds. | yes | #261 |
 | J8 | Run `kill -9` on `VetroHost` in Terminal and connect. Do the same with `VetroKeeper`. | Vetro for Mac opens by itself, and the phone connects again in 30 seconds. macOS starts `VetroKeeper` again. | no | #261 |
-| J9 | Click Stop Sharing, restart the Mac and sign in. | The phone cannot connect, and the first line of the Mac app gives Start Sharing. | no | #261 |
+| J9 | Click Stop Sharing, restart the Mac and sign in. | The phone cannot connect, and the first line of the Mac app gives Start Sharing. | yes | #261 |
 | J10 | Do steps 6, 7 and 13 of the walk in `docs/reference/mac-self-start-contract.md`. They are Quit, Login Items and Stay Awake for Your Phone. | Each step gives the result of that page. | no | none |
 | A5 | On the MacBook, update the release candidate with its own update. The MacBook has macOS 27.3, the earlier permission for control and a paired iPhone. | The new app has the name Vetro for Mac, keeps each Pairing and opens at login. macOS asks for no new permission, and the control from the phone still works. | yes | #16, #106, #258 |
 | A6 | Update a release candidate with the package manager. | The old app is gone and the new one runs. | no | #16 |
@@ -108,13 +108,14 @@ Use the home Wi-Fi. For K1, prepare a video with 60 pictures per second that is 
 | K2 | Film 20 clicks with the second phone at 240 pictures per second. The film shows the finger, the iPhone and the Mac. | In 19 of 20 clicks, the change shows on the iPhone in less than 25 ms. At this speed, 25 ms is 6 pictures of the film. Write down each number. Record Timing cannot prove this number. | no | #10 |
 | K3 | Open the same Mac from the iPad during the Session. | The iPad says that another device controls this Mac. The Session of the iPhone continues. | no | #10 |
 | K4 | Stop the video and leave the Mac still. Change one letter in a text on the Mac. | The changed letter shows at once. | no | #268 |
-| G1 | Open a Session and leave Vetro for 20 seconds. Open a window on the Mac in that time, and then leave the Mac still. Return. | The held picture shows first. The live picture with the new window follows at once and does not wait for a change on the Mac. No End page comes. | yes | #268, #272 |
+| G1 | Open a Session and go to the Home Screen for 20 seconds. Open a window on the Mac in that time, and then leave the Mac still. Return. | The last picture or a page that loads shows first. The live picture with the new window follows and does not wait for a change on the Mac. No End page comes. | yes | #268, #272 |
 | G2 | Turn off the Wi-Fi of the iPhone for 10 seconds. | The Session continues by itself, and the picture never goes black. | yes | none |
 | K5 | Lock a drag on a file and keep Vetro open. Turn off the Wi-Fi of the Mac or the router for 10 seconds. Use no setting of the iPhone, because Vetro then drops the file for a different reason. | The Mac lets the file go after approximately 2 seconds. The phone shows no locked drag when the connection is back. | no | #254 |
-| K6 | Stop the network of the Mac or of the router for 1 second, and open and close a window on the Mac in that second. Leave the Mac still for 5 seconds and compare both screens. Do it 3 times. Use no setting of the iPhone. | Each time, the phone shows the same picture as the Mac. | yes | #70 |
+| K6 | Play a fast animation on the Mac. Hold back the network of the Mac or of the router for 1 second, and then let all pictures go at once. Stop the animation in that second on a picture that looks different from the one before. Leave the Mac still for 5 seconds and compare both screens. Do it 3 times. Use no setting of the iPhone. | Each time, the same Session goes on, and the phone shows the last picture of the Mac and keeps it. | yes | #70 |
 | K7 | Set Auto-Lock to 30 seconds, open a Session and touch nothing for 1 minute. End the Session and wait again. | The screen stays on during the Session. After the end, the iPhone locks itself. | no | #282 |
 | G3 | Leave Vetro for an hour and return. | One line says that the picture is old, until the live one comes. | no | none |
 | G4 | Open Control Center and take a phone call while the Mac plays sound. | The sound returns after each of them. | no | #268 |
+| K10 | When the picture stops or turns black in a visit, wait 5 seconds and change nothing. Then open Diagnostics. | The picture comes back by itself. Write down what the phone did before. With no such fault, write "not seen". | no | #268 |
 | C1 | Choose Private and leave Vetro during a Session. Return. | The picture is blurred, Face ID starts by itself and the picture is sharp again. | yes | #268 |
 | C2 | Cover the camera and choose Use Passcode. | The passcode of the iPhone opens Vetro on Private. On Strict it does not. | yes | none |
 | C3 | Open a Session with a page of text on the Mac. Look at the app switcher on each level. | No level shows a word of the Mac. Relaxed and Private show only blurred colors, and Strict shows a plain page. | yes | #268 |
@@ -143,7 +144,7 @@ Use the iPhone and the Mac at home. For L5, save your work on the Mac first.
 | L11 | Hold the iPhone on its side. Show and hide the keyboard 20 times with both thumbs at rest. Then work for 5 minutes, also with still thumbs. Upright, pull the V button up 5 times and the white arrow down 5 times. | The rest works 19 of 20 times or more, and each pull works. Write down the number of wrong openings. With more than one in 5 minutes, the distance or the time of the rest changes. | no | #289 |
 | L12 | Put the cursor at the end of a text and hold Fn on the keyboard of the Mac. Type Space, e and f from the phone. Do it again with the right arrow held. | The three keys arrive as text. No emoji panel, no full screen and no other Globe shortcut opens. | no | #288 |
 | L13 | Click the password field of a sign-in page in a browser on the Mac. Type some letters from the phone, use one saved entry of a password manager, move the pointer, press Escape and click outside the field. | The password bar opens, and the letters and the saved entry arrive in the field. The pointer and the click work. The person leaves the field with no step at the Mac. | yes | #257 |
-| L14 | In Terminal, turn on Secure Keyboard Entry and bring a different app to the front. Use Commands and Ask. | Write down what the phone says while macOS keeps the field open. | no | #257 |
+| L14 | Do one harmless step of Ask and one menu command from Commands. Then turn on Secure Keyboard Entry in Terminal, bring a different app to the front and do both again. Turn Secure Keyboard Entry off and wait. | Before, both work. While macOS keeps the field open, the Mac does neither. After it ends, the Mac does nothing until the person asks again. Write down what the phone says. | yes | #257 |
 | L15 | In Settings, When Vetro Opens, choose the last Mac, then the list, then one Mac with Touch and the full picture. Close Vetro fully and open it after each choice. | Each start does what the sentence on the page says. | no | #265 |
 | L16 | Swipe with three fingers up, down, left and right, and with four fingers up and down. Then open the fn layer and use the keys for brightness, play and sound. | Mission Control, App Exposé, the Spaces, Apps and the desktop open. Each key does its action one time. | no | none |
 | L17 | Play one Mac game that locks the pointer with the gamepad on the screen: walk, turn, aim and fire at the same time. Play two games of other types. Pair a controller with the phone and play the first game again. | Each input arrives and the camera turns. With the controller, the controls on the screen hide, and its inputs reach the game. Write down the names of the games. | no | #247 |
@@ -176,7 +177,7 @@ Use a Mac that has a backup, because P5, P6 and P8 remove real files.
 | P3 | Copy a screenshot on the iPhone, tap Paste to Mac and paste it into Notes, Preview and a browser. Turn on Copy From Mac, copy an image in a browser on the Mac and paste it into Messages on the iPhone. | Each app shows the image one time, in both directions. | no | #255 |
 | P4 | With Copy From Mac on, copy a password in Passwords of Apple and in one other password manager on the Mac. | The clipboard of the iPhone does not change. Write down the name of each manager. An app that puts no private mark on its copy is a limit and no fault. | no | #255 |
 | P5 | Write down the free space of the Mac, which has no Full Disk Access for Vetro. Open Free Up Space, read the list and close it. Open it again, tap the main button and Delete. | Five groups have sizes, and the list names the other five. No question shows on the Mac. After the close, nothing is gone. After Delete, only the listed items are gone, and the free space grows by approximately the shown size. Each developer tool and app still works. | yes | #48, #244 |
-| P6 | Give Full Disk Access and scan again. Select one large file, two old installers and one folder of Other Caches. | When macOS closes Vetro, it opens again by itself. All groups work. The four items are in the Trash and not deleted. Write down if Put Back returns each one. | no | #244 |
+| P6 | Put copies of a large file and of old installers on the Mac, with one more file that stays. Give Full Disk Access and scan again. Clear the selection. Select one large file, two old installers and one folder of Other Caches. | When macOS closes Vetro, it opens again by itself. All groups work. Exactly the four items are in the Trash and not deleted, and the file with no selection is at its place. Write down if Put Back returns each one. | yes | #244 |
 | P7 | Open Mac Resources and start heavy work on the Mac. Then quit an app that has unsaved text from the phone. | The change shows in 4 seconds. The Mac asks to save, and the phone says that the app is still open. | no | #244 |
 | P8 | Open the small app that you dragged into Applications one time, and quit it. In Remove App, select it and cancel. Select it again and confirm. Then select an app from the App Store. | The page shows the name, the path, the size and what stays. Cancel changes nothing. The confirmation moves only the app to the Trash, and its documents and settings stay. macOS can ask for App Management. The app from the App Store shows its reason, because Vetro cannot remove it. | yes | #49 |
 
@@ -198,6 +199,7 @@ Add the Connect widget and the Computer Status widget in each size first. Do Q11
 | Q9 | Give the Mac a new address in the same Wi-Fi and tap Lock in the widget. | The Mac locks one time at its new address. | no | #169 |
 | Q10 | Keep a Session open for longer than the display sleep time of the Mac. Then use Sleep in This Mac. | The display stays on during the Session. After Sleep, the Mac sleeps, and the phone does not wake it with a new connection. | no | none |
 | Q11 | Turn the Mac off. Run the Siri Shortcut that opens it, tap Lock in the widget, and tap Refresh in Computer Status two times. | Siri and Lock each give one sentence with the reason. No Answer shows in 10 seconds or less, and the second tap works. | no | #19, #169, #243 |
+| Q12 | Make a Device Group with one Mac, and run the Siri Shortcut that connects to it. Add a second Mac to the group and run it again. | With one Mac, its Session starts. With two, the list of the group opens and no Session starts. | no | #19 |
 
 ## Visit 7. Voice
 
@@ -229,8 +231,10 @@ You can do this visit at home. For mobile data, turn off the Wi-Fi of the iPhone
 | Step | Do | Correct result | Stops the release | Issues |
 |---|---|---|---|---|
 | B5 | Leave the Wi-Fi and open Vetro. | The first screen offers the way from outside one time and explains it. | no | none |
-| B6 | Make sure that neither device has the Tailscale app. Sign in to Tailscale in Vetro on both devices. Turn off the Wi-Fi of the iPhone and open the Mac. | The Mac opens from the mobile network, with no wait of 5 seconds for the old address. The field for the name of the phone shows its model, for example iPhone 17 Pro, and the Mac shows `iphone-17-pro-vetro`. Write down the seconds of the connection and the time from the first start of the Mac app. Its goal is 120 seconds. | yes | #24, #31, #39, #291 |
+| B6 | Make sure that neither device has the Tailscale app. Sign in to Tailscale in Vetro on both devices. Turn off the Wi-Fi of the iPhone and open the Mac. | The Mac opens from the mobile network, with no wait of 5 seconds for the old address. The field for the name of the phone shows its model, for example iPhone 17 Pro, and the Mac shows `iphone-17-pro-vetro`. Write down the seconds of the connection. | yes | #24, #31, #39, #291 |
 | S1 | In that Session, turn on Record Timing and play a video on the Mac for 2 minutes. Film 20 clicks as in K2. End the Session and run Connection Check. | The goal is 30 pictures per second, which is a Picture Interval of 33 ms, and 100 ms for a click. Connection Check shows no answer on the local network and a time for Tailscale. Write down the numbers and if the path is direct or a relay. | no | #24 |
+| S5 | Use a Mac app that never ran and an iPhone with a plan and no Pairing. Start the clock at the first start of the Mac app. Sign in to Tailscale on the Mac, scan the code one time, sign in on the iPhone and turn off its Wi-Fi. | The live picture comes over mobile data in 120 seconds or less. | no | #31 |
+| S6 | Pair two phones with different Tailscale accounts, and open the Mac from both over mobile data. Then permit only one account in the Mac settings. | Before, both phones connect. After it, only the phone of that account starts a Session. | no | #24 |
 | S2 | Join another Wi-Fi and open the Mac over Tailscale. Count the seconds. Go back to the home Wi-Fi and open it again. | The Mac opens with no wait of 5 seconds for the old address. At home, the Session uses the Wi-Fi. | no | #291 |
 | B7 | Try the personal hotspot, a network with only IPv6, a VPN, and the VPN of the Tailscale app. | The Mac opens, or one line names the cause. | no | #31 |
 | S3 | Do runs 2, 3, 5 and 6 of `docs/reference/b10-s2-remote-setup-contract.md`. They are a lock of 60 seconds, a new name, an expired sign-in, a sign-out and device approval. | The iPhone shows Ready in 3 seconds after the lock. The new name shows. Renew Sign-In and the approval need no new Pairing, and the local network works all the time. | no | #31 |
@@ -250,9 +254,9 @@ Use the test account on the Mac. Rows R3, E2, E3 and R4 need the Tailscale sign-
 | E1 | Turn on alerts on the phone only, close Vetro and send a test request. | The Mac says that no phone is connected. The page on the phone names the step on the Mac. | no | none |
 | E2 | Turn on both switches and send it again. | The alert arrives with no name of the Mac. A tap opens the request. | yes | none |
 | E3 | Answer the request of E2, end the Session and close Vetro. Send a new request and do nothing for 1 minute. | The Mac says "No phone connected in 1 minute." and names two things to check. Nothing is approved. | yes | none |
-| R2 | Close Vetro. Open an app on the Mac that asks macOS for a permission. Tap Allow in the alert. | Vetro connects and shows the text of the question. Only after Face ID, the Mac presses Allow. | no | none |
-| R3 | In Settings, Approvals, set up Commands of Claude Code and turn it on. Use mobile data and keep Vetro open. Cause two permission requests in a live session of Claude Code. Approve one, deny one, and then click Turn Off. | The phone shows the folder and the full command. The approved command runs one time, and the denied one does not run. After Turn Off, the settings file is as before. | yes | #246 |
-| R4 | Turn on both alert switches and close Vetro. Cause one more request of Claude Code and tap the alert. Cause another one and do nothing for 1 minute. | One alert arrives with no name of the Mac. A tap opens the request with the full command. With no answer, the agent asks at the Mac. | yes | #246 |
+| R2 | Turn on both alert switches and close Vetro. Open an app on the Mac that asks macOS for a permission. Tap Allow in the alert and cancel Face ID. Do it again with a new question, and let Face ID pass. | Vetro connects and shows the text of the question. After the cancel, the app on the Mac has no permission. After Face ID, the Mac presses Allow one time. | yes | none |
+| R3 | In Settings, Approvals, set up Commands of Claude Code and turn it on. Use mobile data and keep Vetro open. Cause two permission requests in a live session of Claude Code. Approve one and deny one. | The phone shows the folder and the full command. The approved command runs one time, and the denied one does not run. | yes | #246 |
+| R4 | Turn on both alert switches and close Vetro. Cause one more request of Claude Code and tap the alert. Cause another one and do nothing for 1 minute. Then click Turn Off in Settings, Approvals. | One alert arrives with no name of the Mac. A tap opens the request with the full command. With no answer, the agent asks at the Mac. After Turn Off, the settings file is as before. | yes | #246 |
 | R5 | Measure the delay of 50 alerts on Wi-Fi and of 50 on mobile data. `docs/reference/b21-s1-alert-delay.md` has the steps. Each run takes 35 minutes and needs no person. | 50 of 50 alerts arrive in each run, and 95 percent of them in 10 seconds or less. After a failure, the launch does not lead with alerts, and B21 D3 selects a push forwarder. | no | #246 |
 | R6 | Start a real export with a progress bar on the Mac. In Windows, tap Tell Me When It Is Done, keep Vetro open and go to another room. Let one export end, and let one ask to replace a file. | The phone shows the progress and signals one time at the question and one time at the end. A tap on a button presses only that button on the Mac. | no | #245 |
 | R7 | Turn Ask on at the Mac. In Commands, Ask Vetro, do 10 small tasks in 5 Mac apps, by text and by voice. Use a tab, a switch, a search text, a Delete button and a button in a web page. | 8 of 10 tasks or more end correctly, and 0 presses are wrong. Each time, the phone shows the app and a frame on the correct control. Do It does only that step. Delete and the web button wait for the finger. | no | #266 |
@@ -289,7 +293,7 @@ Use a TestFlight build and the sandbox. Pull request #328 changes the payment pa
 
 | Step | Do | Correct result | Stops the release | Issues |
 |---|---|---|---|---|
-| V1 | Keep a Session open over one sandbox renewal. Cancel the plan and wait for its end. Tap the Connect widget and ask Siri to lock the Mac. | The Session continues over the renewal. At the end it stops, the payment page opens and the Mac stays in the list. The widget and Siri change nothing on the Mac. | no | #267 |
+| V1 | Keep a Session open over one sandbox renewal. Cancel the plan and wait for its end. Close the payment page and quit Vetro before each next step: tap the Connect widget, ask Siri to connect, and ask Siri to lock the Mac. | The Session continues over the renewal. At the end it stops, the payment page opens and the Mac stays in the list. The widget and Siri Connect open Vetro with the payment page. For the lock, Siri names the plan. Nothing changes on the Mac. | no | #267 |
 | V2 | With the second account, start the free days and then buy the one-time plan. Delete Vetro, install it again and tap Restore Purchases, on the iPhone and on the iPad. Then cut the internet, keep the Wi-Fi and open the Mac. | The page to cancel the subscription opens one time. The payment page is correct on both devices. The restore opens the plan, and the Mac opens with no internet. | yes | #17, #267 |
 
 ## Visit 13. People who do not know Vetro

@@ -24,16 +24,16 @@ No function here has a date. The issue of a function opens again when its work s
 
 ## Functions that are ready and off
 
-The code and the tests of these functions are in the repository. No build shows them to a person.
+The code and the tests of these functions are in the repository. The release builds do not show them to a person.
 
 | Function | Issue | What is missing |
 |---|---|---|
 | Wake a sleeping Mac on the same network, also from Siri and Shortcuts | #103 | The permission of Apple to send a message to each device of the local network |
-| Ask on the Mac hears a person through an open Vetro on the iPhone | #248 | A person must try it on real devices, with rows M1 to M6 of [the walk](reference/first-day-device-walk.md) |
+| Ask on the Mac hears a person through an open Vetro on the iPhone | #248 | A person must try it on real devices, with rows M1 to M6 of [the walk](reference/first-day-device-walk.md). It comes after version 1.0 also when they pass |
 | All windows go to the device, and the Mac screens show the same picture (Only This Display) | #242 | A report on a real Mac, with row X2 of the walk |
 | The screens of the Mac are black during a Session (Black Screens) | #167 | A report on a real Mac, with row X3 of the walk |
 
-When a row of the walk passes before the release, version 1.0 gets the function, and its line here goes away.
+When row X2 or X3 passes before the release, version 1.0 gets that function, and its line here goes away.
 
 ## Functions that need more work first
 
