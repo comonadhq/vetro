@@ -1,4 +1,4 @@
-import { fact, whileMacBeta, whilePhoneBeta } from "@/lib/release-copy";
+import { fact, whilePhoneBeta } from "@/lib/release-copy";
 import { code, link, text } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 import {
@@ -47,7 +47,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.pairing,
-            `${whileMacBeta("Click Pair Device on the Mac.", "The setup on the Mac shows a code. After the setup, Pair Device shows a new one.")} In Vetro on your iPhone, tap Scan the Code and point the camera at the code. Your Mac opens right after that. ${planBeforeFirstSession}`,
+            `The setup on the Mac shows a code. After the setup, Pair Device shows a new one. In Vetro on your iPhone, tap Scan the Code and point the camera at the code. Your Mac opens right after that. ${planBeforeFirstSession}`,
           ),
           illustratedStep(
             guideScreens.trackpad,
@@ -223,7 +223,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.pairing,
-            `Open Vetro on your iPad and tap Scan the Code. Point the camera at the code ${whileMacBeta("under Pair Device on the Mac", "in the setup on the Mac, or later under Pair Device")}. Your Mac opens right after that. ${planBeforeFirstSession}`,
+            `Open Vetro on your iPad and tap Scan the Code. Point the camera at the code in the setup on the Mac, or later under Pair Device. Your Mac opens right after that. ${planBeforeFirstSession}`,
           ),
           illustratedStep(
             guideScreens.ipad,
@@ -322,7 +322,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.pairing,
-            `With your iPhone or iPad on the same Wi-Fi network, ${whileMacBeta("open Pair Device on the Mac", "follow the setup on the Mac until it shows a code, or open Pair Device later")}. In Vetro, tap Scan the Code and point the camera at the code. Your Mac opens right after that. ${planBeforeFirstSession}`,
+            `With your iPhone or iPad on the same Wi-Fi network, follow the setup on the Mac until it shows a code, or open Pair Device later. In Vetro, tap Scan the Code and point the camera at the code. Your Mac opens right after that. ${planBeforeFirstSession}`,
           ),
           illustratedStep(
             guideScreens.connection,
@@ -378,7 +378,7 @@ export const guides: readonly Guide[] = [
               alt: "Remote Access settings in Vetro for Mac with the sign-in button for Tailscale",
               caption: "The Tailscale sign-in under Remote Access on the Mac.",
             },
-            `In Vetro for Mac, open Settings → Remote Access. Click ${whileMacBeta("Sign in to your tailnet", "Sign In to Tailscale")} and finish in your browser. Pair your device if you have not already.`,
+            `In Vetro for Mac, open Settings → Remote Access. Click Sign In to Tailscale and finish in your browser. Pair your device if you have not already.`,
           ),
           illustratedStep(
             guideScreens.remoteSignIn,
@@ -386,7 +386,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.remote,
-            `For a Cloudflare Tunnel, ${whileMacBeta("open Cloudflare Tunnel → Configure on the Mac. Enter the hostname and tunnel token from your Cloudflare setup, then click Start Tunnel. For a Quick Tunnel, turn it on here and approve pairing on the Mac.", "open Settings → Remote Access on the Mac and click Set Up beside Cloudflare. Sign in to Cloudflare there, or click I Have a Tunnel Token and enter its address and its token. A Quick Tunnel starts on the same page. Then approve pairing on the Mac.")}`,
+            `For a Cloudflare Tunnel, open Settings → Remote Access on the Mac and click Set Up beside Cloudflare. Sign in to Cloudflare there, or click I Have a Tunnel Token and enter its address and its token. A Quick Tunnel starts on the same page. Then approve pairing on the Mac.`,
           ),
           illustratedStep(
             guideScreens.cloudflare,
@@ -455,18 +455,12 @@ export const guides: readonly Guide[] = [
           ),
           [
             text(
-              whileMacBeta(
-                "The setup has two switches, Start With the Mac and Share by Itself, and both are on. You can turn each one off.",
-                "The setup shows a code for your phone. Its last page explains the way at home, on Wi-Fi, and the way from outside, through Tailscale.",
-              ),
+              "The setup shows a code for your phone. Its last page explains the way at home, on Wi-Fi, and the way from outside, through Tailscale.",
             ),
           ],
           [
             text(
-              whileMacBeta(
-                "Start With the Mac opens Vetro for Mac after you sign in at the Mac. Share by Itself then lets your paired phones connect with no click.",
-                "Open Vetro When I Sign In is on. After a restart, sign in at the Mac one time. Your paired phones can then connect with no click. You can turn this off.",
-              ),
+              "Open Vetro When I Sign In is on. After a restart, sign in at the Mac one time. Your paired phones can then connect with no click. You can turn this off.",
             ),
           ],
           [
@@ -505,7 +499,7 @@ export const guides: readonly Guide[] = [
         kind: "answer",
         runs: [
           text(
-            `Scan the QR code on your Mac with Vetro. Or type the details in by hand. For manual pairing, confirm the six-digit code on both devices. The QR code renews after two minutes. ${whileMacBeta("Pairing comes after the setup on the Mac.", "The setup on the Mac shows the first code.")}`,
+            `Scan the QR code on your Mac with Vetro. Or type the details in by hand. For manual pairing, confirm the six-digit code on both devices. The QR code renews after two minutes. The setup on the Mac shows the first code.`,
           ),
         ],
       },
@@ -514,7 +508,7 @@ export const guides: readonly Guide[] = [
         items: [
           illustratedStep(
             guideScreens.hosting,
-            `On the Mac, ${whileMacBeta("confirm the setup, then open Pair Device.", "follow the setup until it shows a code. After the setup, Pair Device shows a new one.")} Keep your iPhone or iPad on the same Wi-Fi network for local pairing.`,
+            `On the Mac, follow the setup until it shows a code. After the setup, Pair Device shows a new one. Keep your iPhone or iPad on the same Wi-Fi network for local pairing.`,
           ),
           illustratedStep(
             guideScreens.pairing,
@@ -522,7 +516,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.manualPairing,
-            `${whileMacBeta("To enter details by hand, click Show Manual Details on the Mac.", "With no camera, click No camera? below the code on the Mac. Copy Pairing Link copies all details, and Type It Instead shows them.")} ${whilePhoneBeta("In Vetro, tap Enter Details Instead and enter the details.", "In Vetro, tap Enter Details Instead, then Paste. To type the details, open Type Each Value.")} Check that the six digits match, then approve on the Mac.`,
+            `With no camera, click No camera? below the code on the Mac. Copy Pairing Link copies all details, and Type It Instead shows them. ${whilePhoneBeta("In Vetro, tap Enter Details Instead and enter the details.", "In Vetro, tap Enter Details Instead, then Paste. To type the details, open Type Each Value.")} Check that the six digits match, then approve on the Mac.`,
           ),
           [text(`Your Mac opens right after the pairing. ${planBeforeFirstSession} Next time, just tap it in Vetro.`)],
         ],
@@ -623,7 +617,7 @@ export const guides: readonly Guide[] = [
         kind: "prose",
         runs: [
           text(
-            `A badge shows on your Mac while someone's connected. To end the access of a paired device, click ${whileMacBeta("Revoke", "Remove")} in Settings → Devices on the Mac. Vetro asks for Screen Recording, Accessibility and Local Network. Two more are optional: App Management for Remove App, and Full Disk Access for Free Up Space. The microphone is only for talking to Ask on the Mac. ${lockScreenRule} Missing Accessibility permission leaves Vetro view-only.`,
+            `A badge shows on your Mac while someone's connected. To end the access of a paired device, click Remove in Settings → Devices on the Mac. Vetro asks for Screen Recording, Accessibility and Local Network. Two more are optional: App Management for Remove App, and Full Disk Access for Free Up Space. The microphone is only for talking to Ask on the Mac. ${lockScreenRule} Missing Accessibility permission leaves Vetro view-only.`,
           ),
         ],
       },
@@ -640,7 +634,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.devices,
-            `To end a device’s access, open Settings → Devices on the Mac and choose ${whileMacBeta("Revoke", "Remove")}.`,
+            `To end a device’s access, open Settings → Devices on the Mac and choose Remove.`,
           ),
         ],
       },

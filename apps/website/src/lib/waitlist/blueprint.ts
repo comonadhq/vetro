@@ -1,5 +1,5 @@
 import type { MacRelease } from "@/lib/mac-release";
-import { fact, releaseText, whileMacBeta, whilePhoneBeta } from "@/lib/release-copy";
+import { fact, releaseText, whilePhoneBeta } from "@/lib/release-copy";
 import { site } from "@/lib/site";
 import type {
   ClientDevice,
@@ -166,10 +166,7 @@ function buildPermissions(choices: PlateChoices): readonly PermissionRow[] {
 function buildSteps(choices: PlateChoices, release: MacRelease): readonly PlateStep[] {
   const brewCommand = releaseText(fact.brewCommand, release);
   const setupMac = releaseText(
-    whileMacBeta(
-      "Confirm the short setup in Vetro for Mac, then allow Screen Recording, Local Network, and Accessibility for the apps you want to control.",
-      "Follow the setup in Vetro for Mac. It explains Screen Recording, Accessibility, and Local Network, and it ends with a code for your phone.",
-    ),
+    "Follow the setup in Vetro for Mac. It explains Screen Recording, Accessibility, and Local Network, and it ends with a code for your phone.",
     release,
   );
 
@@ -207,7 +204,7 @@ function buildSteps(choices: PlateChoices, release: MacRelease): readonly PlateS
     rawSteps.push({
       title: "Sign in to Tailscale on both devices",
       detail:
-        `Open Settings → Remote Access in Vetro for Mac and click ${releaseText(whileMacBeta("Sign in to your tailnet", "Sign In to Tailscale"), release)}. On your ` +
+        `Open Settings → Remote Access in Vetro for Mac and click Sign In to Tailscale. On your ` +
         `${deviceTitles[choices.device]}, open Tailscale in Vetro and tap ${releaseText(whilePhoneBeta("Sign in to your tailnet", "Sign In to Tailscale"), release)} (or Sign In Here when a connected local Mac offers sign-in approval). Neither device needs the Tailscale app.`,
     });
   } else if (choices.route === "cloudflare") {
@@ -234,7 +231,7 @@ function buildSteps(choices: PlateChoices, release: MacRelease): readonly PlateS
       {
         title: "Turn on Ask Vetro and Mac voice (beta)",
         detail:
-          `${releaseText(whileMacBeta("Turn on Find a Step on the Screen in Settings → Approvals", "Turn on Ask Vetro in Settings → Ask"), release)}, then open Ask Vetro on This Mac in the menu bar. Dictate locally with Apple Speech or optional Whisper Base (148 MB) and confirm each step with a click.`,
+          `Turn on Ask Vetro in Settings → Ask, then open Ask Vetro on This Mac in the menu bar. Dictate locally with Apple Speech or optional Whisper Base (148 MB) and confirm each step with a click.`,
       },
       {
         title: "Connect Codex or OpenCode (beta)",
@@ -247,7 +244,7 @@ function buildSteps(choices: PlateChoices, release: MacRelease): readonly PlateS
     rawSteps.push({
       title: "Add Widgets, Lock, Sleep, and Unlock With iPhone",
       detail:
-        `Add the dedicated Mac health widget plus Lock and Sleep controls (Lock and Sleep work without opening a session). To unlock the Lock Screen from a paired iPhone in session, turn on Settings → ${releaseText(whileMacBeta("Permissions", "Approvals"), release)} → Unlock With iPhone at the Mac with all-app Accessibility; your password stays in the local Mac Keychain.`,
+        `Add the dedicated Mac health widget plus Lock and Sleep controls (Lock and Sleep work without opening a session). To unlock the Lock Screen from a paired iPhone in session, turn on Settings → Approvals → Unlock With iPhone at the Mac with all-app Accessibility; your password stays in the local Mac Keychain.`,
     });
   } else {
     rawSteps.push({

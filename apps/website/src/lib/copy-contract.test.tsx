@@ -283,15 +283,15 @@ test("the texts about the Mac app change with its release, and the phone app kee
   assert.match(before, /This is a public beta/);
   const old = [/confirm the short setup/i, /Share by Itself/, /Show Manual Details/, /Click Sign in to your tailnet/i];
   const now = [/follow (its|the) setup/i, /No camera\?/, /Copy Pairing Link/, /Click Sign In to Tailscale and finish/];
-  for (const words of old) {
-    assert.match(before, words);
-    assert.doesNotMatch(after, words);
+  for (const shown of [before, after]) {
+    for (const words of [...old, /Find a Step on the Screen/, /Approve Step/, /Start Hosting/]) {
+      assert.doesNotMatch(shown, words);
+    }
+    for (const words of [...now, /turn on Ask Vetro/i]) {
+      assert.match(shown, words);
+    }
   }
-  for (const words of now) {
-    assert.match(after, words);
-    assert.doesNotMatch(before, words);
-  }
-  assert.doesNotMatch(after, /Start Hosting|macOS 26|public beta/i);
+  assert.doesNotMatch(after, /macOS 26|public beta/i);
   for (const sentence of after.split(/[<>\n]|(?<=[.!?])\s+/).filter((part) => /\bbeta\b/i.test(part))) {
     assert.match(sentence, /\bAsk\b|^Voice on your Mac · Beta$|^Connect Codex or OpenCode \(beta\)$/, sentence);
   }
@@ -402,11 +402,12 @@ test("a guide shows a picture only when the offered app has that page [control:s
     ["client-settings-privacy", "client-privacy-lock", "host-devices"].filter((name) =>
       guideMarkup("protect-vetro-with-privacy-lock", shown, phone).includes(`${name}-light.webp`),
     );
-  assert.deepEqual(pictures(macBeta, "beta"), []);
+  assert.deepEqual(pictures(macBeta, "beta"), ["host-devices"]);
   assert.deepEqual(pictures(macFinal, "beta"), ["host-devices"]);
   assert.deepEqual(pictures(macFinal, "app-store"), ["client-settings-privacy", "client-privacy-lock", "host-devices"]);
-  assert.doesNotMatch(guideMarkup("pair-iphone-and-mac", macBeta, "beta"), /host-pair-device-guide-qr/);
-  assert.match(guideMarkup("pair-iphone-and-mac", macFinal, "beta"), /host-pair-device-guide-qr-light\.webp/);
+  for (const shown of [macBeta, macFinal]) {
+    assert.match(guideMarkup("pair-iphone-and-mac", shown, "beta"), /host-pair-device-guide-qr-light\.webp/);
+  }
   assert.doesNotMatch(llmsFullTxt(macFinal, "beta"), /Choose when Vetro asks for Face ID or Touch ID\./);
   assert.match(llmsFullTxt(macFinal, "app-store"), /Choose when Vetro asks for Face ID or Touch ID\./);
 });

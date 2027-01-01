@@ -2,10 +2,7 @@ import { whileMacBeta, whilePhoneBeta } from "@/lib/release-copy";
 import { link, text, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 
-export const setUpMac = whileMacBeta(
-  "confirm the short setup and allow Screen Recording and Accessibility",
-  "follow its setup, which explains Screen Recording and Accessibility",
-);
+export const setUpMac = "follow its setup, which explains Screen Recording and Accessibility";
 
 export const nextConnection =
   "After the setup, a paired phone can connect while Vetro for Mac is open, until you stop sharing.";
