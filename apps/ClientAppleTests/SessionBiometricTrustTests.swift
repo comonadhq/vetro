@@ -86,7 +86,7 @@ struct SessionBiometricTrustTests {
             title: "Camera Access",
             message: "Allow camera?",
             allowLabel: "Allow",
-            denyLabel: "Don't Allow"
+            denyLabel: "Don’t Allow"
         )
         let request = try ApprovalRequest(
             id: UUID(),
@@ -209,7 +209,7 @@ struct SessionBiometricTrustTests {
                 title: "Screen Recording",
                 message: "Allow app?",
                 allowLabel: "Allow",
-                denyLabel: "Don't Allow"
+                denyLabel: "Don’t Allow"
             ))
         )
         store.applyApprovalControl(.approvalRequest(promptRequest))
@@ -321,7 +321,7 @@ extension SessionBiometricTrustTests {
                 title: "Screen Recording",
                 message: "Terminal wants to record your screen.",
                 allowLabel: "Allow",
-                denyLabel: "Don't Allow"
+                denyLabel: "Don’t Allow"
             ))
         )
         store.applyApprovalControl(.approvalRequest(request))
@@ -336,7 +336,7 @@ extension SessionBiometricTrustTests {
         #expect(text.contains("Screen Recording"), "\(text)")
         #expect(text.contains("Details"), "\(text)")
         #expect(text.contains("Allow"), "\(text)")
-        #expect(text.contains("Don't Allow"), "\(text)")
+        #expect(text.contains("Don’t Allow"), "\(text)")
     }
 }
 

@@ -238,7 +238,7 @@ extension ClientBiometricUnlockTests {
             #expect(phone.store.shownKinds == (kind == .fingerStep ? [kind] : [kind, .jobEnded]), "\(state)")
         }
         phone.store.ask = ClientAsk()
-        phone.store.ask.problem = "Ask did not start, because the check did not finish."
+        phone.store.ask.problem = "Ask didn’t start, because the check didn’t finish."
         #expect(phone.store.shownKinds == [.askEnded, .jobEnded])
         await phone.store.disconnect(reason: "test complete")
     }
@@ -321,7 +321,7 @@ struct AskPanelTests {
             (AskAction.type("Ana"), false, "after the text that is in the field"),
             (.type("Ana"), true, "field of a web page"),
             (.press, true, "The page chose its name"),
-            (.press, false, "one time")
+            (.press, false, "once")
         ] {
             let target = try AskTarget(
                 name: "Notes",

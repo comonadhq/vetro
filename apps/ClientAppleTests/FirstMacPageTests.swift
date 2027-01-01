@@ -98,7 +98,7 @@ struct FirstMacPageTests {
     }
 
     @Test("A camera that is off or missing gives one way on [control:client-pair-no-camera]", arguments: [
-        (CameraAccess.off, ["Vetro cannot use the camera", "Open Settings", "Enter Details Instead"]),
+        (CameraAccess.off, ["Vetro can’t use the camera", "Open Settings", "Enter Details Instead"]),
         (.missing, ["This device has no camera", "Paste the Pairing Link", "Enter Details Instead"])
     ])
     func noCameraGivesOneWayOn(camera: CameraAccess, texts: [String]) async throws {

@@ -30,7 +30,7 @@ struct SessionMessageTests {
             case .passwordField: store.handleIncomingInputBlock(.passwordField)
             case .unknownDisplay:
                 store.displayFocusState.surfaceNoticeBanner = """
-                Vetro does not know what the Mac shows. Choose a display in Windows.
+                Vetro doesn’t know what the Mac shows. Choose a display in Windows.
                 """
             }
             let places = places(on: size, store: store)

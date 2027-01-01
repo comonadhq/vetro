@@ -194,7 +194,7 @@ struct ClientInputBlockTests {
         let notice = try #require(CommandsNotice(.accessNeeded(app), nextStep: nextStep))
         let allApps = "Open Vetro on the Mac and allow control of all apps."
 
-        #expect(String(localized: notice.title) == "Vetro cannot control Editor.")
+        #expect(String(localized: notice.title) == "Vetro can’t control Editor.")
         #expect(notice.nextStep.map { String(localized: $0) } == allApps)
         #expect(notice.canTryAgain)
         #expect(String(localized: nextStep(.accessibilityMissing)) == allApps)

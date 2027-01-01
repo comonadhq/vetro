@@ -84,15 +84,15 @@ struct PairingSheetTests {
         let sheet = PairingSheetView(store: store, startPage: .manual, attempt: attempt) { _ in }
         let text = try await recognizeRenderedLines(in: sheet).map(\.text).joined(separator: " ")
         #expect(text.contains(String(localized: typed)))
-        #expect(text.contains("You are not on the Wi-Fi of Studio Mac"), "\(text)")
+        #expect(text.contains("You aren’t on the Wi-Fi of Studio Mac"), "\(text)")
         #expect(text.contains("Sign In to Tailscale"), "\(text)")
         #expect(attempt.notice(on: .scanner, isWaitingForTailscale: true) == nil)
         #expect(attempt.notice(on: .manual, isWaitingForTailscale: true) == .failure(typed))
 
         let scanner = PairingSheetView(store: store, camera: .ready, attempt: attempt) { _ in }
         let waiting = try await recognizeRenderedLines(in: scanner).map(\.text).joined(separator: " ")
-        #expect(waiting.contains("You are not on the Wi-Fi of Studio Mac"), "\(waiting)")
-        #expect(!waiting.contains("did not reach"), "\(waiting)")
+        #expect(waiting.contains("You aren’t on the Wi-Fi of Studio Mac"), "\(waiting)")
+        #expect(!waiting.contains("didn’t reach"), "\(waiting)")
 
         attempt.changePage()
         #expect(attempt.notice(on: .manual, isWaitingForTailscale: true) == nil)

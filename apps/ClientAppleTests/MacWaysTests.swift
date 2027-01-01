@@ -109,7 +109,7 @@ struct MacWaysTests {
             facts: facts([at(home, .unreachable(.timedOut))]) { $0.network = .wifi },
             state: .broken,
             word: "No Answer",
-            line: "No answer. It sleeps, or this is not its Wi-Fi."
+            line: "No answer. It’s asleep, or this isn’t its Wi-Fi."
         ),
         Row(
             testDescription: "silence on cellular",
@@ -125,7 +125,7 @@ struct MacWaysTests {
             facts: facts([at(home, .authFailed(.hostRejectedClientKey))]),
             state: .broken,
             word: "No Access",
-            line: "The Mac does not know this device. Pair it again."
+            line: "The Mac doesn’t know this device. Pair it again."
         ),
         Row(
             testDescription: "Cloudflare asks for a sign-in",
@@ -187,7 +187,7 @@ extension MacWaysTests {
             facts: facts([at(node, .unreachable(.timedOut))], reach: .offline),
             state: .broken,
             word: nil,
-            line: "Studio Mac is offline in Tailscale. Make sure that it is awake."
+            line: "Studio Mac is offline in Tailscale. Make sure it’s awake."
         ),
         Row(
             testDescription: "starting",
@@ -203,7 +203,7 @@ extension MacWaysTests {
             facts: facts([at(node)], reach: .contactingTailscale) { $0.isStalled = true },
             state: .broken,
             word: nil,
-            line: "Tailscale did not answer. Check the network."
+            line: "Tailscale didn’t answer. Check the network."
         ),
         Row(
             testDescription: "the check decides after an old status",
@@ -211,7 +211,7 @@ extension MacWaysTests {
             facts: facts([at(node, .unreachable(.differentAppVersion))], reach: .findingRoute),
             state: .broken,
             word: "Needs Update",
-            line: "The two Vetro apps do not match. Update Vetro on this device and on the Mac."
+            line: "The two Vetro apps don’t match. Update Vetro on this device and on the Mac."
         )
     ])
     func tailscaleNamesItsStep(row: Row) throws {
@@ -254,7 +254,7 @@ extension MacWaysTests {
             at(otherTunnel, .authFailed(.cloudflareAccessDenied))
         ]))
         #expect(String(localized: refused.line)
-            == "Cloudflare does not let you in. Ask the owner of the address for access.")
+            == "Cloudflare doesn’t let you in. Ask the owner of the address for access.")
         #expect(refused.routeToUse == nil)
     }
 }
@@ -320,14 +320,14 @@ extension MacWaysTests {
             way: .wifi,
             state: .broken,
             facts: facts([at(home)]),
-            sentence: "The check did not start. Try again."
+            sentence: "The check didn’t start. Try again."
         ),
         Head(
             outlook: .closed,
             way: .tailscale,
             state: .broken,
             facts: facts([at(node, .unreachable(.timedOut))], reach: .findingRoute),
-            sentence: "Does not open from here now"
+            sentence: "Doesn’t open from here now"
         )
     ])
     func oneSentenceSaysIfTheMacOpens(head: Head) {

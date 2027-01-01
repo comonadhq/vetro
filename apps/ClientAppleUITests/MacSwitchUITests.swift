@@ -18,7 +18,7 @@ final class MacSwitchUITests: XCTestCase {
         let isServer = NSPredicate(format: "label BEGINSWITH %@", "Server")
         let server = app.descendants(matching: .any).matching(isServer).firstMatch
         XCTAssertTrue(server.exists)
-        XCTAssertTrue(server.label.contains("Server does not answer on this network."))
+        XCTAssertTrue(server.label.contains("Server doesn’t answer on this network."))
         XCTAssertEqual(app.buttons.matching(isServer).count, 0)
         server.tap()
         XCTAssertTrue(ready.exists)

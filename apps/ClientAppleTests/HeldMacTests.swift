@@ -128,7 +128,7 @@ struct HeldMacTests {
         harness.probeFailure.set(.requestTimedOut)
         await harness.transport.triggerDrop()
         await tries.waitUntilEntered()
-        harness.store.lastErrorMessage = "This group does not exist now. Choose another group."
+        harness.store.lastErrorMessage = "This group doesn’t exist now. Choose another group."
         #expect(harness.store.sessionPage == .macs)
         harness.store.lastErrorMessage = nil
         #expect(harness.store.sessionPage == .held)

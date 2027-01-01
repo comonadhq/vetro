@@ -55,7 +55,7 @@ final class AnswerVoiceOverUITests: XCTestCase {
             "workspace-locked-missed": isPhone ? "Studio Mac is still locked." : "Studio Mac is locked.",
             "workspace-view-only": "You can only watch.",
             "workspace-stopped": "Someone stopped sharing on the Mac.",
-            "workspace-no-screen-access": "The Mac does not let Vetro see the screen."
+            "workspace-no-screen-access": "The Mac doesn’t let Vetro see the screen."
         ]
         let unlock: [String: String?] = isPhone ? ["workspace.macUnlockButton": nil] : [:]
         let steps: [String: [String: String?]] = [

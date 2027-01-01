@@ -8,7 +8,7 @@ import TransportCore
 @testable import VetroClient
 
 private let noAnswerInTime =
-    "The Mac did not answer in time. Make sure that it is awake and that Vetro is open there."
+    "The Mac didn’t answer in time. Make sure it’s awake and that Vetro is open there."
 
 struct EndCardRow: Sendable, CustomTestStringConvertible {
     let testDescription: String
@@ -69,7 +69,7 @@ struct EndCardRow: Sendable, CustomTestStringConvertible {
         Self(
             testDescription: "update with no return",
             end: .updateNotFinished,
-            title: "Vetro on X did not return after the update.",
+            title: "Vetro on X didn’t return after the update.",
             line: "Connect again. The Mac can need more time.",
             action: .connect
         ),
@@ -84,7 +84,7 @@ struct EndCardRow: Sendable, CustomTestStringConvertible {
             testDescription: "unknown device",
             end: .accessRemoved,
             reach: .turnOn,
-            line: "The Mac does not know this device. Pair it again.",
+            line: "The Mac doesn’t know this device. Pair it again.",
             action: .scanCode
         ),
         Self(
@@ -98,7 +98,7 @@ struct EndCardRow: Sendable, CustomTestStringConvertible {
             testDescription: "another version",
             end: .unreadableAnswer,
             reach: .signIn,
-            line: "The two Vetro apps do not match. Update Vetro on this device and on the Mac.",
+            line: "The two Vetro apps don’t match. Update Vetro on this device and on the Mac.",
             action: .connect
         )
     ]
@@ -120,7 +120,7 @@ struct EndCardRow: Sendable, CustomTestStringConvertible {
             testDescription: "saved data",
             end: .deviceDataUnavailable,
             reach: .turnOn,
-            line: "This device could not read its saved data. Unlock it, then try again.",
+            line: "This device couldn’t read its saved data. Unlock it, then try again.",
             action: .connect
         ),
         Self(
@@ -139,7 +139,7 @@ struct EndCardRow: Sendable, CustomTestStringConvertible {
         Self(
             testDescription: "Cloudflare refusal",
             end: .deniedByCloudflare,
-            line: "Cloudflare does not let you in. Ask the owner of the address for access.",
+            line: "Cloudflare doesn’t let you in. Ask the owner of the address for access.",
             action: .signInToCloudflare
         ),
         Self(
@@ -192,7 +192,7 @@ struct EndCardRow: Sendable, CustomTestStringConvertible {
             testDescription: "offline in Tailscale",
             end: silence,
             reach: .offline,
-            line: "X is offline in Tailscale. Make sure that it is awake.",
+            line: "X is offline in Tailscale. Make sure it’s awake.",
             action: .connect
         ),
         Self(

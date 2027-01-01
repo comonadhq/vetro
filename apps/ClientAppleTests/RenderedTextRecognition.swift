@@ -76,7 +76,7 @@ private func recognizedLines(in image: UIImage) throws -> [RecognizedLine] {
             return nil
         }
         return RecognizedLine(
-            text: text,
+            text: text.replacing("'", with: "’"),
             midX: observation.boundingBox.midX,
             midYFromTop: 1 - observation.boundingBox.midY,
             height: observation.boundingBox.height

@@ -69,9 +69,9 @@ struct ClientWindowsTests {
     }
 
     @Test("A window that the Mac cannot move shows alone with the reason [control:client-windows-refused]", arguments: [
-        (WindowRefusal.cannotMove, "macOS does not let Vetro move Mail. Move the window on the Mac." as String?),
-        (.notAllowed, "Vetro cannot control Mail. Open Vetro on the Mac and allow control of all apps."),
-        (.notResponding, "Mail does not respond. Look at the Mac."),
+        (WindowRefusal.cannotMove, "macOS doesn’t let Vetro move Mail. Move the window on the Mac." as String?),
+        (.notAllowed, "Vetro can’t control Mail. Open Vetro on the Mac and allow control of all apps."),
+        (.notResponding, "Mail doesn’t respond. Look at the Mac."),
         (.tooLarge, nil)
     ])
     func refusedWindowShowsAlone(refusal: WindowRefusal, text: String?) async throws {

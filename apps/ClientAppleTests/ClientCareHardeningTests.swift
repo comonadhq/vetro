@@ -287,7 +287,7 @@ extension ClientCareTests {
         )
         #expect(uninstallText.contains("Sketch"))
         #expect(uninstallText.contains("Move Sketch to Trash"))
-        #expect(uninstallText.contains("The Mac did not get the request. Try again."))
+        #expect(uninstallText.contains("The Mac didn’t get the request. Try again."))
 
         await store.disconnect(reason: "test complete")
     }

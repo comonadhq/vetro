@@ -6,7 +6,7 @@ import Testing
 import UIKit
 @testable import VetroClient
 
-private let miss: LocalizedStringResource = "The unlock was not approved. Try again."
+private let miss: LocalizedStringResource = "The unlock wasn’t approved. Try again."
 
 @MainActor
 @Suite("The panel of a blocked Mac", .serialized, .timeLimit(.minutes(1)))
@@ -27,7 +27,7 @@ struct BlockedPanelTests {
             testDescription: "after a miss",
             reason: .screenLocked,
             problem: miss,
-            words: "Studio Mac is still locked. The unlock was not approved. Try again.",
+            words: "Studio Mac is still locked. The unlock wasn’t approved. Try again.",
             step: .unlock
         ),
         Words(
@@ -35,7 +35,7 @@ struct BlockedPanelTests {
             reason: .screenLocked,
             isUnlocking: true,
             problem: miss,
-            words: "Unlocking Mac...",
+            words: "Unlocking Mac…",
             step: .unlocking
         ),
         Words(
@@ -43,7 +43,7 @@ struct BlockedPanelTests {
             reason: .screenLocked,
             lockedMac: .turnOnRemoteUnlock,
             words: """
-            Studio Mac is locked. Your iPhone cannot unlock it yet. Next time you are at the Mac, open Vetro there \
+            Studio Mac is locked. Your iPhone can’t unlock it yet. Next time you are at the Mac, open Vetro there \
             and turn on Unlock With iPhone.
             """
         ),
@@ -52,7 +52,7 @@ struct BlockedPanelTests {
             reason: .screenLocked,
             lockedMac: .finishRemoteUnlock,
             words: """
-            Studio Mac is locked. Your iPhone cannot unlock it now. Next time you are at the Mac, open Vetro there \
+            Studio Mac is locked. Your iPhone can’t unlock it now. Next time you are at the Mac, open Vetro there \
             and set up Unlock With iPhone again.
             """
         ),
@@ -82,13 +82,13 @@ struct BlockedPanelTests {
         Words(
             testDescription: "no Screen Recording",
             reason: .screenRecordingMissing,
-            words: "The Mac does not let Vetro see the screen. Open Vetro on the Mac and allow Screen Recording."
+            words: "The Mac doesn’t let Vetro see the screen. Open Vetro on the Mac and allow Screen Recording."
         ),
         Words(
             testDescription: "no control",
             reason: .accessibilityMissing,
             words: """
-            The Mac does not let Vetro control all apps. Open Vetro on the Mac and allow control of all apps.
+            The Mac doesn’t let Vetro control all apps. Open Vetro on the Mac and allow control of all apps.
             """
         )
     ])

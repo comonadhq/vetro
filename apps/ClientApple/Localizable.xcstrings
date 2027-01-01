@@ -2255,7 +2255,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Some folders inside this app could not be read."
+            "value" : "%@ Some folders inside this app couldn’t be read."
           }
         },
         "es" : {
@@ -2432,7 +2432,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ could not do this step."
+            "value" : "%@ couldn’t do this step."
           }
         },
         "es" : {
@@ -2491,7 +2491,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ did not answer."
+            "value" : "%@ didn’t answer."
           }
         },
         "es" : {
@@ -2550,7 +2550,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ did not download. Check the network and try again."
+            "value" : "%@ didn’t download. Check the network and try again."
           }
         },
         "es" : {
@@ -2609,7 +2609,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ did not answer through Tailscale. Make sure that Vetro runs on it."
+            "value" : "%@ didn’t answer through Tailscale. Make sure Vetro runs on it."
           }
         },
         "es" : {
@@ -2668,7 +2668,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ did not answer. Make sure that it is awake and on the network, and allow Local Network for Vetro in the Settings app."
+            "value" : "%@ didn’t answer. Make sure it’s awake and on the network, and allow Local Network for Vetro in the Settings app."
           }
         },
         "es" : {
@@ -2727,7 +2727,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ did not confirm the lock. Look at the Mac before you try again."
+            "value" : "%@ didn’t confirm the lock. Look at the Mac before you try again."
           }
         },
         "es" : {
@@ -2786,7 +2786,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ did not confirm the sleep. Look at the Mac before you try again."
+            "value" : "%@ didn’t confirm the sleep. Look at the Mac before you try again."
           }
         },
         "es" : {
@@ -2845,7 +2845,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ did not get the request."
+            "value" : "%@ didn’t get the request."
           }
         },
         "es" : {
@@ -2904,7 +2904,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ does not accept control now."
+            "value" : "%@ doesn’t accept control now."
           }
         },
         "es" : {
@@ -2963,7 +2963,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ does not answer on this network."
+            "value" : "%@ doesn’t answer on this network."
           }
         },
         "es" : {
@@ -3022,7 +3022,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ did not go to sleep. Try again."
+            "value" : "%@ didn’t go to sleep. Try again."
           }
         },
         "es" : {
@@ -3081,7 +3081,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ did not lock. Try again."
+            "value" : "%@ didn’t lock. Try again."
           }
         },
         "es" : {
@@ -3140,7 +3140,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ did not wake up. Wake it with its keyboard."
+            "value" : "%@ didn’t wake up. Wake it with its keyboard."
           }
         },
         "es" : {
@@ -3199,7 +3199,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ does not accept this device through Tailscale. Use the Tailscale account of the Mac."
+            "value" : "%@ doesn’t accept this device through Tailscale. Use the Tailscale account of the Mac."
           }
         },
         "es" : {
@@ -3258,7 +3258,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ does not know this device. Pair it again."
+            "value" : "%@ doesn’t know this device. Pair it again."
           }
         },
         "es" : {
@@ -3317,7 +3317,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ does not respond."
+            "value" : "%@ doesn’t respond."
           }
         },
         "es" : {
@@ -3376,7 +3376,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ does not respond. Look at the Mac."
+            "value" : "%@ doesn’t respond. Look at the Mac."
           }
         },
         "es" : {
@@ -3907,7 +3907,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ is not paired now. Pair it again."
+            "value" : "%@ isn’t paired now. Pair it again."
           }
         },
         "es" : {
@@ -3966,7 +3966,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ is not ready for this. Wait a moment, then try again."
+            "value" : "%@ isn’t ready for this. Wait a moment, then try again."
           }
         },
         "es" : {
@@ -4025,7 +4025,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ is offline in Tailscale. Make sure that it is awake."
+            "value" : "%@ is offline in Tailscale. Make sure it’s awake."
           }
         },
         "es" : {
@@ -7040,7 +7040,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro cannot control %@."
+            "value" : "Vetro can’t control %@."
           }
         },
         "es" : {
@@ -7099,7 +7099,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro cannot control this app. Open Vetro on the Mac and allow control of all apps."
+            "value" : "Vetro can’t control this app. Open Vetro on the Mac and allow control of all apps."
           }
         },
         "es" : {
@@ -7689,7 +7689,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Answer this question on the Mac. Vetro does not press its buttons."
+            "value" : "Answer this question on the Mac. Vetro doesn’t press its buttons."
           }
         },
         "es" : {
@@ -7807,7 +7807,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Another Mac answers at this address, or the two Vetro apps do not match. Update both apps, then open Devices in Vetro on the Mac and look for this device."
+            "value" : "Another Mac answers at this address, or the two Vetro apps don’t match. Update both apps, then open Devices in Vetro on the Mac and look for this device."
           }
         },
         "es" : {
@@ -9282,7 +9282,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apps can open slower one time. Old logs go away."
+            "value" : "Apps may open more slowly the next time. Old logs are deleted."
           }
         },
         "es" : {
@@ -9754,7 +9754,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ask Did Not Start"
+            "value" : "Ask Didn’t Start"
           }
         },
         "es" : {
@@ -9813,7 +9813,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ask did not start, because the check did not finish."
+            "value" : "Ask didn’t start, because the check didn’t finish."
           }
         },
         "es" : {
@@ -9872,7 +9872,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ask did not start, because the Mac was not ready. Try again."
+            "value" : "Ask didn’t start, because the Mac wasn’t ready. Try again."
           }
         },
         "es" : {
@@ -13819,55 +13819,55 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wird geprüft..."
+            "value" : "Wird geprüft…"
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Checking..."
+            "value" : "Checking…"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comprobando..."
+            "value" : "Comprobando…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vérification..."
+            "value" : "Vérification…"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verifica in corso..."
+            "value" : "Verifica in corso…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "確認中..."
+            "value" : "確認中…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "확인 중..."
+            "value" : "확인 중…"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verificando..."
+            "value" : "Verificando…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在检查..."
+            "value" : "正在检查…"
           }
         }
       }
@@ -15713,7 +15713,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connecting to %@..."
+            "value" : "Connecting to %@…"
           }
         },
         "es" : {
@@ -16244,7 +16244,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not remove item"
+            "value" : "Couldn’t remove item"
           }
         },
         "es" : {
@@ -17601,7 +17601,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dictation does not know your language. Choose one in Settings, Keyboard & Trackpad."
+            "value" : "Dictation doesn’t know your language. Choose one in Settings, Keyboard & Trackpad."
           }
         },
         "es" : {
@@ -17660,7 +17660,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dictation does not work on this device."
+            "value" : "Dictation doesn’t work on this device."
           }
         },
         "es" : {
@@ -17837,7 +17837,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Did not download. Check the network and tap again."
+            "value" : "Didn’t download. Check the network and tap again."
           }
         },
         "es" : {
@@ -17896,7 +17896,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dictation is not ready on this device. Connect to Wi-Fi, then try again later."
+            "value" : "Dictation isn’t ready on this device. Connect to Wi-Fi, then try again later."
           }
         },
         "es" : {
@@ -18073,7 +18073,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Direct is a straight path to the Mac, and it is the fastest. Peer relay means that another of your devices helps. Relay means that a server of Tailscale helps. Idle means that nothing moves now. Offline means that Tailscale does not see the Mac."
+            "value" : "Direct is a straight path to the Mac, and it is the fastest. Peer relay means that another of your devices helps. Relay means that a server of Tailscale helps. Idle means that nothing moves now. Offline means that Tailscale doesn’t see the Mac."
           }
         },
         "es" : {
@@ -20551,7 +20551,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Face ID did not recognize you. Try again."
+            "value" : "Face ID didn’t recognize you. Try again."
           }
         },
         "es" : {
@@ -20669,7 +20669,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Face ID is not ready on this device. Turn it on in the Settings app."
+            "value" : "Face ID isn’t ready on this device. Turn it on in the Settings app."
           }
         },
         "es" : {
@@ -20728,7 +20728,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Face ID or Touch ID is not ready on this device."
+            "value" : "Face ID or Touch ID isn’t ready on this device."
           }
         },
         "es" : {
@@ -21200,7 +21200,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Finds files that the Mac does not need and asks before it removes them."
+            "value" : "Finds files that the Mac doesn’t need and asks before it removes them."
           }
         },
         "es" : {
@@ -27920,55 +27920,55 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preise werden geladen..."
+            "value" : "Preise werden geladen…"
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loading prices..."
+            "value" : "Loading prices…"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cargando precios..."
+            "value" : "Cargando precios…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chargement des prix..."
+            "value" : "Chargement des prix…"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Caricamento prezzi..."
+            "value" : "Caricamento prezzi…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "価格を読み込み中..."
+            "value" : "価格を読み込み中…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "가격 불러오는 중..."
+            "value" : "가격 불러오는 중…"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Carregando preços..."
+            "value" : "Carregando preços…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在载入价格..."
+            "value" : "正在载入价格…"
           }
         }
       }
@@ -28398,7 +28398,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Locks a computer and does not open Vetro."
+            "value" : "Locks a computer and doesn’t open Vetro."
           }
         },
         "es" : {
@@ -29401,7 +29401,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac did not unlock. Check the saved password in Vetro for Mac Settings."
+            "value" : "Mac didn’t unlock. Check the saved password in Vetro for Mac Settings."
           }
         },
         "es" : {
@@ -30109,7 +30109,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS asks for a password. Type it on the Mac. Vetro does not type it there."
+            "value" : "macOS asks for a password. Type it on the Mac. Vetro doesn’t type it there."
           }
         },
         "es" : {
@@ -32764,7 +32764,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No answer. It possibly sleeps."
+            "value" : "No answer. It may be asleep."
           }
         },
         "es" : {
@@ -33000,7 +33000,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No Mac answers at %@. Make sure that the Mac is awake and on the same network."
+            "value" : "No Mac answers at %@. Make sure the Mac is awake and on the same network."
           }
         },
         "es" : {
@@ -35307,7 +35307,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre sonido, archivos, energía y cuidado."
+            "value" : "Abre sonido, archivos, energía y mantenimiento."
           }
         },
         "fr" : {
@@ -45124,7 +45124,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Settings and files of apps that are not on this Mac."
+            "value" : "Settings and files of apps that aren’t on this Mac."
           }
         },
         "es" : {
@@ -47733,7 +47733,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Signing In..."
+            "value" : "Signing In…"
           }
         },
         "es" : {
@@ -51640,7 +51640,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tailscale cannot start on this device. Close Vetro, then open it again."
+            "value" : "Tailscale can’t start on this device. Close Vetro, then open it again."
           }
         },
         "es" : {
@@ -51699,7 +51699,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tailscale did not answer. Check the network."
+            "value" : "Tailscale didn’t answer. Check the network."
           }
         },
         "es" : {
@@ -51758,7 +51758,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tailscale does not reach this Mac now. Open Settings, then Tailscale."
+            "value" : "Tailscale doesn’t reach this Mac now. Open Settings, then Tailscale."
           }
         },
         "es" : {
@@ -53469,7 +53469,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac app does not respond."
+            "value" : "The Mac app doesn’t respond."
           }
         },
         "es" : {
@@ -53587,7 +53587,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac does not let Vetro control all apps."
+            "value" : "The Mac doesn’t let Vetro control all apps."
           }
         },
         "es" : {
@@ -53646,7 +53646,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac does not let Vetro see the screen."
+            "value" : "The Mac doesn’t let Vetro see the screen."
           }
         },
         "es" : {
@@ -53941,7 +53941,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The agent does not wait any more. Look at %@ to see what happened."
+            "value" : "The agent doesn’t wait any more. Look at %@ to see what happened."
           }
         },
         "es" : {
@@ -54059,7 +54059,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The agent on %@ can run it. Vetro does not see its result."
+            "value" : "The agent on %@ can run it. Vetro doesn’t see its result."
           }
         },
         "es" : {
@@ -54118,7 +54118,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The AI of Apple does not know this language. Ask still finds exact names."
+            "value" : "Apple Intelligence doesn’t know this language. Ask still finds exact names."
           }
         },
         "es" : {
@@ -54177,7 +54177,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The AI of Apple does not run on this Mac. Ask still finds exact names."
+            "value" : "Apple Intelligence isn’t available on this Mac. Ask still finds exact names."
           }
         },
         "es" : {
@@ -54236,7 +54236,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The AI of Apple is not ready on the Mac. Ask still finds exact names."
+            "value" : "Apple Intelligence isn’t ready on the Mac. Ask still finds exact names."
           }
         },
         "es" : {
@@ -54295,7 +54295,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The app did not reply, so %@ does not know if the step happened."
+            "value" : "The app didn’t reply, so %@ doesn’t know if the step happened."
           }
         },
         "es" : {
@@ -54472,7 +54472,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The app of this command is not in front."
+            "value" : "The app of this command isn’t in front."
           }
         },
         "es" : {
@@ -54649,7 +54649,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The App Store could not confirm this purchase. Tap Restore Purchases."
+            "value" : "The App Store couldn’t confirm this purchase. Tap Restore Purchases."
           }
         },
         "es" : {
@@ -54708,7 +54708,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The App Store could not take your payment and tries again. Update your payment method, or cancel."
+            "value" : "The App Store couldn’t take your payment and tries again. Update your payment method, or cancel."
           }
         },
         "es" : {
@@ -54767,7 +54767,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The App Store could not take your payment. Your plan stays open until %@. Update your payment method, or cancel."
+            "value" : "The App Store couldn’t take your payment. Your plan stays open until %@. Update your payment method, or cancel."
           }
         },
         "es" : {
@@ -54826,7 +54826,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The App Store did not answer. Wait a moment, then try again."
+            "value" : "The App Store didn’t answer. Wait a moment, then try again."
           }
         },
         "es" : {
@@ -54885,7 +54885,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The App Store does not sell Vetro in your country or region now. Try again later."
+            "value" : "The App Store doesn’t sell Vetro in your country or region now. Try again later."
           }
         },
         "es" : {
@@ -55121,7 +55121,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The control is not in the picture. Move the window or choose its display."
+            "value" : "The control isn’t in the picture. Move the window or choose its display."
           }
         },
         "es" : {
@@ -55239,7 +55239,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac Could Not Finish"
+            "value" : "The Mac Couldn’t Finish"
           }
         },
         "es" : {
@@ -55298,7 +55298,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac could not press it."
+            "value" : "The Mac couldn’t press it."
           }
         },
         "es" : {
@@ -55416,7 +55416,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The check did not start. Try again."
+            "value" : "The check didn’t start. Try again."
           }
         },
         "es" : {
@@ -55475,7 +55475,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The check did not work. Try again."
+            "value" : "The check didn’t work. Try again."
           }
         },
         "es" : {
@@ -55770,7 +55770,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The connection to %@ stopped because Vetro was not in front. Tap the Mac to try again."
+            "value" : "The connection to %@ stopped because you left Vetro. Tap the Mac to try again."
           }
         },
         "es" : {
@@ -56006,7 +56006,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The iPhone Simulator is not in front on the Mac."
+            "value" : "The iPhone Simulator isn’t in front on the Mac."
           }
         },
         "es" : {
@@ -56360,7 +56360,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac cannot open its saved password. Unlock it on the Mac."
+            "value" : "The Mac can’t open its saved password. Unlock it on the Mac."
           }
         },
         "es" : {
@@ -56419,7 +56419,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac cannot remove this app. Remove it on the Mac."
+            "value" : "The Mac can’t remove this app. Remove it on the Mac."
           }
         },
         "es" : {
@@ -56478,7 +56478,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac cannot show this window now. Choose another window in Windows."
+            "value" : "The Mac can’t show this window now. Choose another window in Windows."
           }
         },
         "es" : {
@@ -56537,7 +56537,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac cannot use this file name. Give the file a shorter name with no special characters."
+            "value" : "The Mac can’t use this file name. Give the file a shorter name with no special characters."
           }
         },
         "es" : {
@@ -56655,7 +56655,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac could not check this device with Tailscale. Open Remote Access in Vetro on the Mac, then try again."
+            "value" : "The Mac couldn’t check this device with Tailscale. Open Remote Access in Vetro on the Mac, then try again."
           }
         },
         "es" : {
@@ -56714,7 +56714,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac could not check your Cloudflare sign-in. Try again in a minute."
+            "value" : "The Mac couldn’t check your Cloudflare sign-in. Try again in a minute."
           }
         },
         "es" : {
@@ -56773,7 +56773,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac could not finish this. Try again."
+            "value" : "The Mac couldn’t finish this. Try again."
           }
         },
         "es" : {
@@ -56832,7 +56832,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac could not read its paired devices. Open Vetro on the Mac, then try again."
+            "value" : "The Mac couldn’t read its paired devices. Open Vetro on the Mac, then try again."
           }
         },
         "es" : {
@@ -56891,7 +56891,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac could not save the file. Check its free space."
+            "value" : "The Mac couldn’t save the file. Check its free space."
           }
         },
         "es" : {
@@ -56950,7 +56950,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac could not save the pairing. Open Vetro for Mac, then pair again."
+            "value" : "The Mac couldn’t save the pairing. Open Vetro for Mac, then pair again."
           }
         },
         "es" : {
@@ -57009,7 +57009,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac could not show this. Choose another display or window."
+            "value" : "The Mac couldn’t show this. Choose another display or window."
           }
         },
         "es" : {
@@ -57068,7 +57068,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac could not take the image. Copy it again, then try again."
+            "value" : "The Mac couldn’t take the image. Copy it again, then try again."
           }
         },
         "es" : {
@@ -57127,7 +57127,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac did not accept the file. Send it again."
+            "value" : "The Mac didn’t accept the file. Send it again."
           }
         },
         "es" : {
@@ -57186,7 +57186,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac did not accept the pairing. Scan the new code on your Mac."
+            "value" : "The Mac didn’t accept the pairing. Scan the new code on your Mac."
           }
         },
         "es" : {
@@ -57245,7 +57245,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac did not accept the request. Try again and accept it on the Mac."
+            "value" : "The Mac didn’t accept the request. Try again and accept it on the Mac."
           }
         },
         "es" : {
@@ -57304,7 +57304,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac did not accept these details. Copy the new details from your Mac."
+            "value" : "The Mac didn’t accept these details. Copy the new details from your Mac."
           }
         },
         "es" : {
@@ -57481,7 +57481,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac did not answer in time. Send the file again."
+            "value" : "The Mac didn’t answer in time. Send the file again."
           }
         },
         "es" : {
@@ -57540,7 +57540,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac did not change the picture in time. Try again."
+            "value" : "The Mac didn’t change the picture in time. Try again."
           }
         },
         "es" : {
@@ -57599,7 +57599,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac did not get the request. Check the network, then try again."
+            "value" : "The Mac didn’t get the request. Check the network, then try again."
           }
         },
         "es" : {
@@ -57658,7 +57658,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac did not get the request. Try again."
+            "value" : "The Mac didn’t get the request. Try again."
           }
         },
         "es" : {
@@ -57717,7 +57717,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac did not go to sleep. Try again."
+            "value" : "The Mac didn’t go to sleep. Try again."
           }
         },
         "es" : {
@@ -57776,7 +57776,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac did not lock. Try again."
+            "value" : "The Mac didn’t lock. Try again."
           }
         },
         "es" : {
@@ -57835,7 +57835,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac did not send its windows. Tap Refresh."
+            "value" : "The Mac didn’t send its windows. Tap Refresh."
           }
         },
         "es" : {
@@ -57894,7 +57894,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac does not know this device. Pair it again."
+            "value" : "The Mac doesn’t know this device. Pair it again."
           }
         },
         "es" : {
@@ -57953,7 +57953,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac does not let this device control it. In Vetro on the Mac, turn off View-Only and allow Accessibility."
+            "value" : "The Mac doesn’t let this device control it. In Vetro on the Mac, turn off View-Only and allow Accessibility."
           }
         },
         "es" : {
@@ -58012,7 +58012,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac does not let Vetro control it. Open Vetro on the Mac and allow control of all apps."
+            "value" : "The Mac doesn’t let Vetro control it. Open Vetro on the Mac and allow control of all apps."
           }
         },
         "es" : {
@@ -58071,7 +58071,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac does not let Vetro see the screen. Open Vetro on the Mac and allow Screen Recording."
+            "value" : "The Mac doesn’t let Vetro see the screen. Open Vetro on the Mac and allow Screen Recording."
           }
         },
         "es" : {
@@ -58130,7 +58130,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac does not show this window now, so you see the desktop. Choose a window in Windows."
+            "value" : "The Mac doesn’t show this window now, so you see the desktop. Choose a window in Windows."
           }
         },
         "es" : {
@@ -58189,7 +58189,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac does not support this size. Choose another text size."
+            "value" : "The Mac doesn’t support this size. Choose another text size."
           }
         },
         "es" : {
@@ -58425,7 +58425,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac does not show this window now. You see the desktop."
+            "value" : "The Mac doesn’t show this window now. You see the desktop."
           }
         },
         "es" : {
@@ -58661,7 +58661,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac does this one time."
+            "value" : "The Mac does this once."
           }
         },
         "es" : {
@@ -58720,7 +58720,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac got your answer, but its app did not reply. Look at the Mac."
+            "value" : "The Mac got your answer, but its app didn’t reply. Look at the Mac."
           }
         },
         "es" : {
@@ -58779,7 +58779,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac hides this question now. It is locked, or it does not accept control."
+            "value" : "The Mac hides this question now. It is locked, or it doesn’t accept control."
           }
         },
         "es" : {
@@ -58838,7 +58838,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac is not locked."
+            "value" : "The Mac isn’t locked."
           }
         },
         "es" : {
@@ -58956,7 +58956,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac was not ready. Nothing was pressed."
+            "value" : "The Mac wasn’t ready. Nothing was pressed."
           }
         },
         "es" : {
@@ -59487,7 +59487,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac is not ready for this. Wait a moment, then try again."
+            "value" : "The Mac isn’t ready for this. Wait a moment, then try again."
           }
         },
         "es" : {
@@ -59546,7 +59546,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac Key is not complete. Copy it again from Vetro on the Mac."
+            "value" : "The Mac Key isn’t complete. Copy it again from Vetro on the Mac."
           }
         },
         "es" : {
@@ -59605,7 +59605,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The One-Time Key is not complete. Copy it again from Vetro on the Mac."
+            "value" : "The One-Time Key isn’t complete. Copy it again from Vetro on the Mac."
           }
         },
         "es" : {
@@ -59723,7 +59723,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The picture did not start through Cloudflare. Try again."
+            "value" : "The picture didn’t start through Cloudflare. Try again."
           }
         },
         "es" : {
@@ -59841,7 +59841,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac is not locked. You can use it now."
+            "value" : "The Mac isn’t locked. You can use it now."
           }
         },
         "es" : {
@@ -60077,7 +60077,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The microphone did not start. Look at Microphone in the Settings app."
+            "value" : "The microphone didn’t start. Look at Microphone in the Settings app."
           }
         },
         "es" : {
@@ -60254,7 +60254,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The model did not answer. Use the exact name of the control."
+            "value" : "The model didn’t answer. Use the exact name of the control."
           }
         },
         "es" : {
@@ -60313,7 +60313,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The screen does not show Vetro Display now."
+            "value" : "The screen doesn’t show Vetro Display now."
           }
         },
         "es" : {
@@ -60844,7 +60844,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The subscription page did not open. In Settings, tap your name, then Subscriptions."
+            "value" : "The subscription page didn’t open. In Settings, tap your name, then Subscriptions."
           }
         },
         "es" : {
@@ -61198,7 +61198,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The two Vetro apps do not match. Update Vetro on this device and on the Mac."
+            "value" : "The two Vetro apps don’t match. Update Vetro on this device and on the Mac."
           }
         },
         "es" : {
@@ -61257,7 +61257,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The unlock was not approved. Try again."
+            "value" : "The unlock wasn’t approved. Try again."
           }
         },
         "es" : {
@@ -62260,7 +62260,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This address is not correct. Copy it from Vetro on the Mac."
+            "value" : "This address isn’t correct. Copy it from Vetro on the Mac."
           }
         },
         "es" : {
@@ -62378,7 +62378,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This app is not on the Mac now. Refresh the list."
+            "value" : "This app isn’t on the Mac now. Refresh the list."
           }
         },
         "es" : {
@@ -62673,7 +62673,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This Mac cannot run the newest Vetro for Mac. The version on this Mac continues to work."
+            "value" : "This Mac can’t run the newest Vetro for Mac. The version on this Mac continues to work."
           }
         },
         "es" : {
@@ -62732,7 +62732,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This Mac could not complete the update. Try again or update directly on your Mac."
+            "value" : "This Mac couldn’t complete the update. Try again or update directly on your Mac."
           }
         },
         "es" : {
@@ -62791,7 +62791,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This Mac could not reach the update service. Check its network connection and try again."
+            "value" : "This Mac couldn’t reach the update service. Check its network connection and try again."
           }
         },
         "es" : {
@@ -63145,7 +63145,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This command is not available now."
+            "value" : "This command isn’t available now."
           }
         },
         "es" : {
@@ -63204,7 +63204,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This command is not in the menus now."
+            "value" : "This command isn’t in the menus now."
           }
         },
         "es" : {
@@ -63322,7 +63322,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device cannot read its Tailscale sign-in. Sign in again."
+            "value" : "This device can’t read its Tailscale sign-in. Sign in again."
           }
         },
         "es" : {
@@ -63381,7 +63381,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device cannot read the pairing of %@. Pair it again."
+            "value" : "This device can’t read the pairing of %@. Pair it again."
           }
         },
         "es" : {
@@ -63440,7 +63440,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device cannot recognize you yet. Set this up in the Settings app."
+            "value" : "This device can’t recognize you yet. Set this up in the Settings app."
           }
         },
         "es" : {
@@ -63499,7 +63499,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device could not delete the group. Unlock it, then try again."
+            "value" : "This device couldn’t delete the group. Unlock it, then try again."
           }
         },
         "es" : {
@@ -63558,7 +63558,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device could not delete the saved sign-in. Unlock it, then try again."
+            "value" : "This device couldn’t delete the saved sign-in. Unlock it, then try again."
           }
         },
         "es" : {
@@ -63617,7 +63617,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device could not read its saved data. Unlock it, then try again."
+            "value" : "This device couldn’t read its saved data. Unlock it, then try again."
           }
         },
         "es" : {
@@ -63676,7 +63676,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device could not read your groups. Unlock it, then open Vetro again."
+            "value" : "This device couldn’t read your groups. Unlock it, then open Vetro again."
           }
         },
         "es" : {
@@ -63735,7 +63735,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device could not read your Macs. Unlock it, then open Vetro again."
+            "value" : "This device couldn’t read your Macs. Unlock it, then open Vetro again."
           }
         },
         "es" : {
@@ -63794,7 +63794,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device could not remove the Mac. Unlock this device, then try again."
+            "value" : "This device couldn’t remove the Mac. Unlock this device, then try again."
           }
         },
         "es" : {
@@ -63853,7 +63853,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device could not save the connection to %@. Unlock it, then try again."
+            "value" : "This device couldn’t save the connection to %@. Unlock it, then try again."
           }
         },
         "es" : {
@@ -63912,7 +63912,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device could not save the group. Unlock it, then try again."
+            "value" : "This device couldn’t save the group. Unlock it, then try again."
           }
         },
         "es" : {
@@ -63971,7 +63971,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device could not save the pairing. Unlock it, then try again."
+            "value" : "This device couldn’t save the pairing. Unlock it, then try again."
           }
         },
         "es" : {
@@ -64030,7 +64030,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device could not save the Service Token. Unlock this device, then try again."
+            "value" : "This device couldn’t save the Service Token. Unlock this device, then try again."
           }
         },
         "es" : {
@@ -64089,7 +64089,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device could not use the microphone. Close other apps that record, then try again."
+            "value" : "This device couldn’t use the microphone. Close other apps that record, then try again."
           }
         },
         "es" : {
@@ -64148,7 +64148,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device could not wake %@. Check the Wi-Fi, then try again."
+            "value" : "This device couldn’t wake %@. Check the Wi-Fi, then try again."
           }
         },
         "es" : {
@@ -64207,7 +64207,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device does not know how to wake %@ yet. Connect to it one time on the same network."
+            "value" : "This device doesn’t know how to wake %@ yet. Connect to it once on the same network."
           }
         },
         "es" : {
@@ -64266,7 +64266,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device does not know how to wake this Mac yet."
+            "value" : "This device doesn’t know how to wake this Mac yet."
           }
         },
         "es" : {
@@ -64443,7 +64443,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device is not signed in to iCloud."
+            "value" : "This device isn’t signed in to iCloud."
           }
         },
         "es" : {
@@ -64620,7 +64620,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This display is not connected now. Choose another display in Windows."
+            "value" : "This display isn’t connected now. Choose another display in Windows."
           }
         },
         "es" : {
@@ -64679,7 +64679,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This group does not exist now. Choose another group."
+            "value" : "This group doesn’t exist now. Choose another group."
           }
         },
         "es" : {
@@ -64797,7 +64797,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This is not a Cloudflare address. Copy the address from Vetro on the Mac."
+            "value" : "This isn’t a Cloudflare address. Copy the address from Vetro on the Mac."
           }
         },
         "es" : {
@@ -64856,7 +64856,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This is not a Vetro pairing code. Open Pair Device in Vetro for Mac, then scan its code."
+            "value" : "This isn’t a Vetro pairing code. Open Pair Device in Vetro for Mac, then scan its code."
           }
         },
         "es" : {
@@ -64974,7 +64974,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This list is not complete."
+            "value" : "This list isn’t complete."
           }
         },
         "es" : {
@@ -65387,7 +65387,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This Mac does not answer now."
+            "value" : "This Mac doesn’t answer now."
           }
         },
         "es" : {
@@ -65505,7 +65505,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This Mac cannot show Vetro Display now. Choose another display in Windows."
+            "value" : "This Mac can’t show Vetro Display now. Choose another display in Windows."
           }
         },
         "es" : {
@@ -65564,7 +65564,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This Mac cannot update Vetro by itself. Get Vetro for Mac again on the Mac."
+            "value" : "This Mac can’t update Vetro by itself. Get Vetro for Mac again on the Mac."
           }
         },
         "es" : {
@@ -65623,7 +65623,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This Mac does not let your phone unlock it."
+            "value" : "This Mac doesn’t let your phone unlock it."
           }
         },
         "es" : {
@@ -65682,7 +65682,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This Mac does not let your phone unlock it. Turn on Unlock With iPhone in Vetro for Mac."
+            "value" : "This Mac doesn’t let your phone unlock it. Turn on Unlock With iPhone in Vetro for Mac."
           }
         },
         "es" : {
@@ -66154,7 +66154,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This Mac is not paired now. Pair it again."
+            "value" : "This Mac isn’t paired now. Pair it again."
           }
         },
         "es" : {
@@ -66272,7 +66272,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This port is not correct. Copy it from Vetro on the Mac."
+            "value" : "This port isn’t correct. Copy it from Vetro on the Mac."
           }
         },
         "es" : {
@@ -66744,7 +66744,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This version of Vetro cannot read the groups that are saved here. Update Vetro, then open it again."
+            "value" : "This version of Vetro can’t read the groups that are saved here. Update Vetro, then open it again."
           }
         },
         "es" : {
@@ -66803,7 +66803,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This version of Vetro cannot read the Macs that are saved here. Update Vetro, then open it again."
+            "value" : "This version of Vetro can’t read the Macs that are saved here. Update Vetro, then open it again."
           }
         },
         "es" : {
@@ -66862,7 +66862,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This version of Vetro cannot wake a Mac yet. Wake the Mac with its keyboard."
+            "value" : "This version of Vetro can’t wake a Mac yet. Wake the Mac with its keyboard."
           }
         },
         "es" : {
@@ -66921,7 +66921,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This version of Xcode does not take two fingers."
+            "value" : "This version of Xcode doesn’t take two fingers."
           }
         },
         "es" : {
@@ -68632,7 +68632,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Touch ID did not recognize you. Try again."
+            "value" : "Touch ID didn’t recognize you. Try again."
           }
         },
         "es" : {
@@ -68750,7 +68750,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Touch ID is not ready on this device. Turn it on in the Settings app."
+            "value" : "Touch ID isn’t ready on this device. Turn it on in the Settings app."
           }
         },
         "es" : {
@@ -70809,55 +70809,55 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac wird entsperrt..."
+            "value" : "Mac wird entsperrt…"
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unlocking Mac..."
+            "value" : "Unlocking Mac…"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desbloqueando el Mac..."
+            "value" : "Desbloqueando el Mac…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Déverrouillage du Mac..."
+            "value" : "Déverrouillage du Mac…"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sblocco del Mac in corso..."
+            "value" : "Sblocco del Mac in corso…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Macのロックを解除中..."
+            "value" : "Macのロックを解除中…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac 잠금 해제 중..."
+            "value" : "Mac 잠금 해제 중…"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desbloqueando o Mac..."
+            "value" : "Desbloqueando o Mac…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在解锁 Mac..."
+            "value" : "正在解锁 Mac…"
           }
         }
       }
@@ -72048,55 +72048,55 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Face ID wird überprüft..."
+            "value" : "Face ID wird überprüft…"
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verifying Face ID..."
+            "value" : "Verifying Face ID…"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verificando Face ID..."
+            "value" : "Verificando Face ID…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vérification de Face ID..."
+            "value" : "Vérification de Face ID…"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verifica Face ID..."
+            "value" : "Verifica Face ID…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Face IDを確認中..."
+            "value" : "Face IDを確認中…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Face ID 확인 중..."
+            "value" : "Face ID 확인 중…"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verificando Face ID..."
+            "value" : "Verificando Face ID…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在验证面容 ID..."
+            "value" : "正在验证面容 ID…"
           }
         }
       }
@@ -72113,7 +72113,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verifying Optic ID..."
+            "value" : "Verifying Optic ID…"
           }
         },
         "es" : {
@@ -72172,7 +72172,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verifying Touch ID..."
+            "value" : "Verifying Touch ID…"
           }
         },
         "es" : {
@@ -72231,7 +72231,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verifying..."
+            "value" : "Verifying…"
           }
         },
         "es" : {
@@ -72467,7 +72467,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro cannot control %@. Open Vetro on the Mac and allow control of all apps."
+            "value" : "Vetro can’t control %@. Open Vetro on the Mac and allow control of all apps."
           }
         },
         "es" : {
@@ -72585,7 +72585,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro Cannot Follow"
+            "value" : "Vetro Can’t Follow"
           }
         },
         "es" : {
@@ -72762,7 +72762,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro cannot read this file, or the file is empty. Choose another file."
+            "value" : "Vetro can’t read this file, or the file is empty. Choose another file."
           }
         },
         "es" : {
@@ -72821,7 +72821,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro cannot remove Vetro for Mac. Remove it on the Mac."
+            "value" : "Vetro can’t remove Vetro for Mac. Remove it on the Mac."
           }
         },
         "es" : {
@@ -72880,7 +72880,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro cannot see your network, so it cannot wake %@. Allow Local Network for Vetro in the Settings app."
+            "value" : "Vetro can’t see your network, so it can’t wake %@. Allow Local Network for Vetro in the Settings app."
           }
         },
         "es" : {
@@ -72998,7 +72998,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro could not confirm that the update is genuine, so nothing changed. Check again later."
+            "value" : "Vetro couldn’t confirm that the update is genuine, so nothing changed. Check again later."
           }
         },
         "es" : {
@@ -73057,7 +73057,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro could not delete the Tailscale sign-in. Sign out again."
+            "value" : "Vetro couldn’t delete the Tailscale sign-in. Sign out again."
           }
         },
         "es" : {
@@ -73293,7 +73293,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro could not save the App Lock setting. Try again."
+            "value" : "Vetro couldn’t save the App Lock setting. Try again."
           }
         },
         "es" : {
@@ -73352,7 +73352,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro could not update the paired Macs. Sign out again."
+            "value" : "Vetro couldn’t update the paired Macs. Sign out again."
           }
         },
         "es" : {
@@ -73411,7 +73411,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro does not check what the command does."
+            "value" : "Vetro doesn’t check what the command does."
           }
         },
         "es" : {
@@ -73470,7 +73470,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro does not know if the step happened. Look at %@ before you ask again."
+            "value" : "Vetro doesn’t know if the step happened. Look at %@ before you ask again."
           }
         },
         "es" : {
@@ -73588,7 +73588,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro does not know what the Mac shows. Choose a display in Windows."
+            "value" : "Vetro doesn’t know what the Mac shows. Choose a display in Windows."
           }
         },
         "es" : {
@@ -73647,7 +73647,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro for Mac cannot be removed remotely"
+            "value" : "Vetro for Mac can’t be removed remotely"
           }
         },
         "es" : {
@@ -73942,7 +73942,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro is not made by Tailscale."
+            "value" : "Vetro isn’t made by Tailscale."
           }
         },
         "es" : {
@@ -74001,7 +74001,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro is not sure. Is this the control that you mean?"
+            "value" : "Vetro isn’t sure. Is this the control that you mean?"
           }
         },
         "es" : {
@@ -74237,7 +74237,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro on %@ did not return after the update."
+            "value" : "Vetro on %@ didn’t return after the update."
           }
         },
         "es" : {
@@ -75883,55 +75883,55 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ wird aufgeweckt..."
+            "value" : "%@ wird aufgeweckt…"
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Waking %@..."
+            "value" : "Waking %@…"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Despertando %@..."
+            "value" : "Despertando %@…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Réveil de %@..."
+            "value" : "Réveil de %@…"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Risveglio di %@..."
+            "value" : "Risveglio di %@…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@をスリープ解除中..."
+            "value" : "%@をスリープ解除中…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 깨우는 중..."
+            "value" : "%@ 깨우는 중…"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Acordando %@..."
+            "value" : "Acordando %@…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在唤醒 %@..."
+            "value" : "正在唤醒 %@…"
           }
         }
       }
@@ -77010,7 +77010,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You cannot get these items back. Items from iCloud and other disks stay."
+            "value" : "You can’t get these items back. Items from iCloud and other disks stay."
           }
         },
         "es" : {
@@ -77600,7 +77600,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your documents, photos, mail and iCloud files are not in these groups."
+            "value" : "Your documents, photos, mail and iCloud files aren’t in these groups."
           }
         },
         "es" : {
@@ -80196,7 +80196,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cloudflare did not finish the sign-in. Try again."
+            "value" : "Cloudflare didn’t finish the sign-in. Try again."
           }
         },
         "es" : {
@@ -80255,7 +80255,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cloudflare does not let you in at %@. Ask the owner of the address for access."
+            "value" : "Cloudflare doesn’t let you in at %@. Ask the owner of the address for access."
           }
         },
         "es" : {
@@ -80314,7 +80314,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cloudflare does not let you in. Ask the owner of the address for access."
+            "value" : "Cloudflare doesn’t let you in. Ask the owner of the address for access."
           }
         },
         "es" : {
@@ -80373,7 +80373,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cloudflare does not run on the Mac. Turn it on in Vetro on the Mac."
+            "value" : "Cloudflare doesn’t run on the Mac. Turn it on in Vetro on the Mac."
           }
         },
         "es" : {
@@ -81022,7 +81022,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connect to it one time on the same network."
+            "value" : "Connect to it once on the same network."
           }
         },
         "es" : {
@@ -82556,7 +82556,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS does not let Vetro move %@. Move the window on the Mac."
+            "value" : "macOS doesn’t let Vetro move %@. Move the window on the Mac."
           }
         },
         "es" : {
@@ -82615,7 +82615,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS does not let Vetro read the clipboard. Allow Vetro in System Settings on the Mac, in Paste from Other Apps."
+            "value" : "macOS doesn’t let Vetro read the clipboard. Allow Vetro in System Settings on the Mac, in Paste from Other Apps."
           }
         },
         "es" : {
@@ -86037,7 +86037,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Optic ID did not recognize you. Try again."
+            "value" : "Optic ID didn’t recognize you. Try again."
           }
         },
         "es" : {
@@ -86155,7 +86155,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Optic ID is not ready on this device. Turn it on in the Settings app."
+            "value" : "Optic ID isn’t ready on this device. Turn it on in the Settings app."
           }
         },
         "es" : {
@@ -86804,7 +86804,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pairing..."
+            "value" : "Pairing…"
           }
         },
         "es" : {
@@ -87158,7 +87158,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Photos did not give this item. Open it in Photos, then tap Try Again."
+            "value" : "Photos didn’t give this item. Open it in Photos, then tap Try Again."
           }
         },
         "es" : {
@@ -88869,7 +88869,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Puts a computer to sleep and does not open Vetro."
+            "value" : "Puts a computer to sleep and doesn’t open Vetro."
           }
         },
         "es" : {
@@ -92105,7 +92105,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Password fill was not approved. Try again."
+            "value" : "Password fill wasn’t approved. Try again."
           }
         },
         "es" : {
@@ -92164,7 +92164,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac cannot open its saved password. Enter it on the Mac or type it."
+            "value" : "The Mac can’t open its saved password. Enter it on the Mac or type it."
           }
         },
         "es" : {
@@ -92223,7 +92223,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro could not fill the password. Try typing it instead."
+            "value" : "Vetro couldn’t fill the password. Try typing it instead."
           }
         },
         "es" : {
@@ -93580,13 +93580,13 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Filling Mac password..."
+            "value" : "Filling Mac password…"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rellenando contraseña del Mac..."
+            "value" : "Rellenando contraseña del Mac…"
           }
         },
         "fr" : {
@@ -93598,7 +93598,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inserimento password del Mac..."
+            "value" : "Inserimento password del Mac…"
           }
         },
         "ja" : {
@@ -93610,13 +93610,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac 암호 입력 중..."
+            "value" : "Mac 암호 입력 중…"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preenchendo senha do Mac..."
+            "value" : "Preenchendo senha do Mac…"
           }
         },
         "zh-Hans" : {
@@ -94465,7 +94465,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro could not save biometric confirmation. Try again."
+            "value" : "Vetro couldn’t save biometric confirmation. Try again."
           }
         },
         "es" : {
@@ -94633,55 +94633,55 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wird ausgefüllt..."
+            "value" : "Wird ausgefüllt…"
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Filling..."
+            "value" : "Filling…"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rellenando..."
+            "value" : "Rellenando…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remplissage..."
+            "value" : "Remplissage…"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inserimento..."
+            "value" : "Inserimento…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "入力中..."
+            "value" : "入力中…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "입력 중..."
+            "value" : "입력 중…"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preenchendo..."
+            "value" : "Preenchendo…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在填充..."
+            "value" : "正在填充…"
           }
         }
       }
@@ -98178,7 +98178,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro does not listen in a password field. Type it instead."
+            "value" : "Vetro doesn’t listen in a password field. Type it instead."
           }
         },
         "es" : {
@@ -100007,7 +100007,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro is not made by OpenAI."
+            "value" : "Vetro isn’t made by OpenAI."
           }
         },
         "es" : {
@@ -100184,7 +100184,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ must be awake to answer. Vetro is not made by Tailscale."
+            "value" : "%@ must be awake to answer. Vetro isn’t made by Tailscale."
           }
         },
         "es" : {
@@ -100479,7 +100479,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A private line between your own devices. You need an account with them, but not their app. They cannot read what it carries."
+            "value" : "A private line between your own devices. You need an account with them, but not their app. They can’t read what it carries."
           }
         },
         "es" : {
@@ -101423,7 +101423,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "It needs the camera one time, to scan the code on your Mac."
+            "value" : "It needs the camera once, to scan the code on your Mac."
           }
         },
         "es" : {
@@ -101659,7 +101659,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No answer. It sleeps, or this is not its Wi-Fi."
+            "value" : "No answer. It’s asleep, or this isn’t its Wi-Fi."
           }
         },
         "es" : {
@@ -102721,7 +102721,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Set it up one time to use them away from their Wi-Fi."
+            "value" : "Set it up once to use them away from their Wi-Fi."
           }
         },
         "es" : {
@@ -103383,7 +103383,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The camera did not start. Close other apps that use it, then try again."
+            "value" : "The camera didn’t start. Close other apps that use it, then try again."
           }
         },
         "es" : {
@@ -103442,7 +103442,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac did not accept this link. Copy the new pairing link on your Mac."
+            "value" : "The Mac didn’t accept this link. Copy the new pairing link on your Mac."
           }
         },
         "es" : {
@@ -103501,7 +103501,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac does not answer through Tailscale yet. Make sure that it is awake."
+            "value" : "The Mac doesn’t answer through Tailscale yet. Make sure it’s awake."
           }
         },
         "es" : {
@@ -103619,7 +103619,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Then open %@ here one time on its Wi-Fi. This device learns the rest by itself."
+            "value" : "Then open %@ here once on its Wi-Fi. This device learns the rest by itself."
           }
         },
         "es" : {
@@ -103678,7 +103678,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device did not reach the Mac. Join the Wi-Fi network of the Mac, then try again."
+            "value" : "This device didn’t reach the Mac. Join the Wi-Fi network of the Mac, then try again."
           }
         },
         "es" : {
@@ -103973,7 +103973,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This is not a pairing link. Click Copy Pairing Link on your Mac."
+            "value" : "This isn’t a pairing link. Click Copy Pairing Link on your Mac."
           }
         },
         "es" : {
@@ -104091,7 +104091,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To reach it from here, set it up one time at the Mac. It takes about 2 minutes."
+            "value" : "To reach it from here, set it up once at the Mac. It takes about 2 minutes."
           }
         },
         "es" : {
@@ -104504,7 +104504,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro cannot use the camera"
+            "value" : "Vetro can’t use the camera"
           }
         },
         "es" : {
@@ -105035,7 +105035,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You are not on the Wi-Fi of %@"
+            "value" : "You aren’t on the Wi-Fi of %@"
           }
         },
         "es" : {
@@ -105389,7 +105389,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device does not reach %@ through Tailscale until each Mac uses the new account. Each Mac stays paired and still connects on the same Wi-Fi."
+            "value" : "This device doesn’t reach %@ through Tailscale until each Mac uses the new account. Each Mac stays paired and still connects on the same Wi-Fi."
           }
         },
         "es" : {
@@ -105566,7 +105566,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your Mac shows both keys below Type It Instead. The One-Time Key works one time."
+            "value" : "Your Mac shows both keys below Type It Instead. The One-Time Key works once."
           }
         },
         "es" : {
@@ -108457,7 +108457,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Some files were not checked. See why"
+            "value" : "Some files weren’t checked. See why"
           }
         },
         "es" : {
@@ -110640,7 +110640,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tailscale gets the name %@, the network addresses of this device and a key. It carries the data, but it cannot read it."
+            "value" : "Tailscale gets the name %@, the network addresses of this device and a key. It carries the data, but it can’t read it."
           }
         },
         "es" : {
@@ -110699,7 +110699,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Only Vetro uses this connection. Your other apps stay as they are. Vetro is not made by Tailscale."
+            "value" : "Only Vetro uses this connection. Your other apps stay as they are. Vetro isn’t made by Tailscale."
           }
         },
         "es" : {
@@ -110758,7 +110758,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cloudflare gets your sign-in and carries the connection to your Mac. It cannot read the picture or your keys. Vetro is not made by Cloudflare."
+            "value" : "Cloudflare gets your sign-in and carries the connection to your Mac. It can’t read the picture or your keys. Vetro isn’t made by Cloudflare."
           }
         },
         "es" : {
@@ -110935,7 +110935,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Face ID or Touch ID on this device is not set up for %@ yet. Confirm on the Mac to use it."
+            "value" : "Face ID or Touch ID on this device isn’t set up for %@ yet. Confirm on the Mac to use it."
           }
         },
         "es" : {
@@ -110994,7 +110994,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Face ID or Touch ID on this device is not set up for %@ yet. Unlock the Mac with its password, then confirm there."
+            "value" : "Face ID or Touch ID on this device isn’t set up for %@ yet. Unlock the Mac with its password, then confirm there."
           }
         },
         "es" : {
@@ -111053,7 +111053,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Face ID or Touch ID on this device is not set up for %@ yet. Pair the Mac again to use it."
+            "value" : "Face ID or Touch ID on this device isn’t set up for %@ yet. Pair the Mac again to use it."
           }
         },
         "es" : {
@@ -111820,7 +111820,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac did not answer in time. Make sure that it is awake and that Vetro is open there."
+            "value" : "The Mac didn’t answer in time. Make sure it’s awake and that Vetro is open there."
           }
         },
         "es" : {
@@ -112292,7 +112292,7 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Does not open from here now"
+            "value" : "Doesn’t open from here now"
           }
         },
         "es" : {
@@ -112593,7 +112593,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sonido, archivos, bloqueo y cuidado"
+            "value" : "Sonido, archivos, bloqueo y mantenimiento"
           }
         },
         "fr" : {
@@ -112829,7 +112829,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cuidado"
+            "value" : "Mantenimiento"
           }
         },
         "fr" : {
@@ -114127,13 +114127,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ est verrouillé."
+            "value" : "%@ está bloqueado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ está bloqueado."
+            "value" : "%@ est verrouillé."
           }
         },
         "it" : {
@@ -114186,13 +114186,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ est toujours verrouillé."
+            "value" : "%@ sigue bloqueado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ sigue bloqueado."
+            "value" : "%@ est toujours verrouillé."
           }
         },
         "it" : {
@@ -114239,19 +114239,19 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your iPhone cannot unlock it yet. Next time you are at the Mac, open Vetro there and turn on Unlock With iPhone."
+            "value" : "Your iPhone can’t unlock it yet. Next time you are at the Mac, open Vetro there and turn on Unlock With iPhone."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre iPhone ne peut pas encore le déverrouiller. La prochaine fois que vous serez devant le Mac, ouvrez-y Vetro et activez « Unlock With iPhone »."
+            "value" : "Tu iPhone aún no puede desbloquearlo. La próxima vez que estés en el Mac, abre Vetro allí y activa «Unlock With iPhone»."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu iPhone aún no puede desbloquearlo. La próxima vez que estés en el Mac, abre Vetro allí y activa «Unlock With iPhone»."
+            "value" : "Votre iPhone ne peut pas encore le déverrouiller. La prochaine fois que vous serez devant le Mac, ouvrez-y Vetro et activez « Unlock With iPhone »."
           }
         },
         "it" : {
@@ -114298,19 +114298,19 @@
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your iPhone cannot unlock it now. Next time you are at the Mac, open Vetro there and set up Unlock With iPhone again."
+            "value" : "Your iPhone can’t unlock it now. Next time you are at the Mac, open Vetro there and set up Unlock With iPhone again."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre iPhone ne peut pas le déverrouiller pour le moment. La prochaine fois que vous serez devant le Mac, ouvrez-y Vetro et configurez à nouveau « Unlock With iPhone »."
+            "value" : "Tu iPhone no puede desbloquearlo ahora. La próxima vez que estés en el Mac, abre Vetro allí y vuelve a configurar «Unlock With iPhone»."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu iPhone no puede desbloquearlo ahora. La próxima vez que estés en el Mac, abre Vetro allí y vuelve a configurar «Unlock With iPhone»."
+            "value" : "Votre iPhone ne peut pas le déverrouiller pour le moment. La prochaine fois que vous serez devant le Mac, ouvrez-y Vetro et configurez à nouveau « Unlock With iPhone »."
           }
         },
         "it" : {
@@ -114363,13 +114363,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vous pouvez seulement regarder."
+            "value" : "Solo puedes mirar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solo puedes mirar."
+            "value" : "Vous pouvez seulement regarder."
           }
         },
         "it" : {
@@ -114422,13 +114422,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View-Only est activé. Désactivez-le dans Vetro sur le Mac."
+            "value" : "View-Only está activado. Desactívalo en Vetro en el Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View-Only está activado. Desactívalo en Vetro en el Mac."
+            "value" : "View-Only est activé. Désactivez-le dans Vetro sur le Mac."
           }
         },
         "it" : {
@@ -114481,13 +114481,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisir un écran"
+            "value" : "Elegir una pantalla"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elegir una pantalla"
+            "value" : "Choisir un écran"
           }
         },
         "it" : {
@@ -114540,13 +114540,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Revenez à l’image du Mac et touchez Déverrouiller."
+            "value" : "Vuelve a la imagen del Mac y toca Desbloquear."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vuelve a la imagen del Mac y toca Desbloquear."
+            "value" : "Revenez à l’image du Mac et touchez Déverrouiller."
           }
         },
         "it" : {
@@ -115403,6 +115403,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请先打开“适配 %@”。"
+          }
+        }
+      }
+    },
+    "macTile.group.control" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steuerung"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Control"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Control"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contrôle"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controllo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "操作"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제어"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controle"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "控制"
           }
         }
       }

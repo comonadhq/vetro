@@ -128,7 +128,7 @@ final class SidebarUITests: XCTestCase {
     }
 
     private func connecting(in app: XCUIApplication) -> XCUIElement {
-        app.staticTexts["Connecting to MacBook Pro..."]
+        app.staticTexts["Connecting to MacBook Pro…"]
     }
 
     private func launch(_ screen: String, extraArguments: [String] = []) -> XCUIApplication {

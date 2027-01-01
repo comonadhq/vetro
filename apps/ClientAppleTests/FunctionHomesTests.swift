@@ -179,7 +179,7 @@ struct FunctionHomesTests {
         let host = try #require(phone.store.pairedHosts.first)
         #expect(try await text(of: host, in: phone.store).contains("This Mac is awake"))
         await phone.store.disconnect(reason: "test complete")
-        #expect(try await text(of: host, in: phone.store).contains("does not know how to wake"))
+        #expect(try await text(of: host, in: phone.store).contains("doesn’t know how to wake"))
     }
 
     @Test("A build with no permission to wake has no row and no search result for it [control:wake-not-in-build]")

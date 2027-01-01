@@ -19,7 +19,7 @@ struct ClientSessionEndEdgeTests {
 
         #expect(ends.map { end in end.title(macName: "Studio Mac").map { String(localized: $0) } } == [
             "Vetro restarts on Studio Mac for an update.",
-            "Vetro on Studio Mac did not return after the update.",
+            "Vetro on Studio Mac didn’t return after the update.",
             nil,
             nil
         ])
@@ -27,7 +27,7 @@ struct ClientSessionEndEdgeTests {
             "Connect again in a minute.",
             "Connect again. The Mac can need more time.",
             "Cloudflare needs a sign-in. Sign in to open this Mac.",
-            "This device could not read its saved data. Unlock it, then try again."
+            "This device couldn’t read its saved data. Unlock it, then try again."
         ])
         #expect(ends.map { $0.action(wake: .atTheMac) } == [.connect, .connect, .signInToCloudflare, .connect])
         let others: [SessionEnd] = [.macSlept, .macAppClosed, .sharingOff, .accessRefused]

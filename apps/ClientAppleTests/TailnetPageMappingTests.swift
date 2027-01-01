@@ -86,14 +86,14 @@ struct TailnetPageMappingTests {
                 true,
                 summary(
                     "Finding a route",
-                    "Studio Mac did not answer through Tailscale. Make sure that Vetro runs on it.",
+                    "Studio Mac didn’t answer through Tailscale. Make sure Vetro runs on it.",
                     .retry
                 )
             ),
             (
                 .contactingTailscale,
                 true,
-                summary("Finding a route", "Tailscale did not answer. Check the network.", .retry)
+                summary("Finding a route", "Tailscale didn’t answer. Check the network.", .retry)
             ),
             (.ready, true, summary("Ready", "Ready on Wi-Fi and cellular"))
         ]
@@ -108,7 +108,7 @@ struct TailnetPageMappingTests {
         arguments: [
             (
                 TailnetNodeState.starting,
-                page("Connecting", "Contacting Tailscale", "Tailscale did not answer. Check the network.", .retry)
+                page("Connecting", "Contacting Tailscale", "Tailscale didn’t answer. Check the network.", .retry)
             ),
             (
                 .awaitingApproval,
@@ -227,18 +227,18 @@ private extension TailnetPageMappingTests {
             ),
             (.contactingTailscale, summary("Finding a route", "Contacting Tailscale")),
             (.findingRoute, summary("Finding a route", "Finding a route")),
-            (.offline, summary("Offline", "Studio Mac is offline in Tailscale. Make sure that it is awake.", .retry)),
+            (.offline, summary("Offline", "Studio Mac is offline in Tailscale. Make sure it’s awake.", .retry)),
             (
                 .failed(.route(reason: "The Mac did not answer in time. Make sure that it is awake.")),
                 summary("Route failed", "The Mac did not answer in time. Make sure that it is awake.", .retry)
             ),
             (
                 .failed(.node(.controlUnreachable)),
-                summary("Offline", "Tailscale did not answer. Check the network.", .retry)
+                summary("Offline", "Tailscale didn’t answer. Check the network.", .retry)
             ),
             (
                 .failed(.node(.stateUnreadable)),
-                summary("Offline", "This device cannot read its Tailscale sign-in. Sign in again.", .signInAgain)
+                summary("Offline", "This device can’t read its Tailscale sign-in. Sign in again.", .signInAgain)
             ),
             (
                 .failed(.node(.library(code: 7))),
@@ -337,7 +337,7 @@ private extension TailnetPageMappingTests {
                 page(
                     "Offline",
                     "Tailscale stopped",
-                    "Tailscale did not answer. Check the network.",
+                    "Tailscale didn’t answer. Check the network.",
                     .retry,
                     tone: .attention
                 )
@@ -347,7 +347,7 @@ private extension TailnetPageMappingTests {
                 page(
                     "Offline",
                     "Tailscale stopped",
-                    "This device cannot read its Tailscale sign-in. Sign in again.",
+                    "This device can’t read its Tailscale sign-in. Sign in again.",
                     .signInAgain,
                     tone: .attention
                 )

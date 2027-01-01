@@ -89,7 +89,7 @@ struct ClientDeltaSecurityAuditTests {
                 title: "Camera Access",
                 message: "Allow camera?",
                 allowLabel: "Allow",
-                denyLabel: "Don't Allow"
+                denyLabel: "Don’t Allow"
             ))
         )
         offFixture.store.applyApprovalControl(.approvalRequest(promptRequest))
@@ -347,7 +347,7 @@ extension ClientDeltaSecurityAuditTests {
         let largeText = try await renderStripText(
             ApprovalStripView(store: store, card: shortCard).environment(\.dynamicTypeSize, .accessibility1)
         )
-        #expect(largeText.contains("Review") && !largeText.contains("Don't Allow"), "\(largeText)")
+        #expect(largeText.contains("Review") && !largeText.contains("Don’t Allow"), "\(largeText)")
 
         store.approvalStripAppeared(at: .now - .seconds(1))
         store.approveInline(shortRequest.id)
@@ -369,7 +369,7 @@ extension ClientDeltaSecurityAuditTests {
         store.applyApprovalControl(.approvalRequest(longRequest))
         let longCard = try #require(store.approvalCard)
         let longText = try await renderStripText(ApprovalStripView(store: store, card: longCard))
-        #expect(longText.contains("Review") && !longText.contains("Don't Allow"), "\(longText)")
+        #expect(longText.contains("Review") && !longText.contains("Don’t Allow"), "\(longText)")
     }
 
     private func makePromptRequest(title: String, message: String, nonceByte: UInt8) throws -> ApprovalRequest {
@@ -378,7 +378,7 @@ extension ClientDeltaSecurityAuditTests {
             title: title,
             message: message,
             allowLabel: "Allow",
-            denyLabel: "Don't Allow"
+            denyLabel: "Don’t Allow"
         )
         return try ApprovalRequest(
             id: UUID(),

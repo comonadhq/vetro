@@ -46,7 +46,7 @@ struct MacChoiceTests {
         #expect(saved.canSwitch)
 
         let offline = MacChoice(host: mac(), facts: .init(reach: .offline))
-        #expect(words(offline) == ["Studio is offline in Tailscale. Make sure that it is awake.", "Offline"])
+        #expect(words(offline) == ["Studio is offline in Tailscale. Make sure it’s awake.", "Offline"])
         #expect(!offline.canSwitch)
 
         let answered = MacChoice(host: mac(), facts: .init(reach: .offline, hasAnswered: true))
@@ -54,13 +54,13 @@ struct MacChoiceTests {
         #expect(answered.canSwitch)
 
         let unreachable = MacChoice(host: mac(), facts: .init(reach: .lanOnly))
-        #expect(words(unreachable) == ["Studio does not answer on this network.", "No Answer"])
+        #expect(words(unreachable) == ["Studio doesn’t answer on this network.", "No Answer"])
         #expect(!unreachable.canSwitch)
 
         let search = MacChoice(host: mac(), facts: .init(reach: .findingRoute))
         #expect(words(search).last == "Finding a route")
         #expect(words(search.afterStall) == [
-            "Studio did not answer through Tailscale. Make sure that Vetro runs on it.", "No Answer"
+            "Studio didn’t answer through Tailscale. Make sure Vetro runs on it.", "No Answer"
         ])
         #expect(words(offline.afterStall) == words(offline))
 
@@ -138,7 +138,7 @@ struct MacChoiceTests {
         #expect(result.hits.map(\.block) == [.macDoesNotAnswer, nil])
         facts.silentMacs = Set(store.pairedHosts.map(\.publicKeyHex))
         #expect(switchResults(of: store, facts: facts).map(\.line) == [
-            "Studio and Work · This Mac does not answer now. Open This Mac to see the reason."
+            "Studio and Work · This Mac doesn’t answer now. Open This Mac to see the reason."
         ])
         facts = store.functionFacts
         facts.isConnected = true

@@ -151,7 +151,7 @@ extension ClientBiometricUnlockTests {
             size: CGSize(width: 402, height: 874),
             style: .light
         ).map(\.text).joined(separator: "\n")
-        for part in ["Review", "still locked", "not approved", "Unlock", "End Session"] {
+        for part in ["Review", "still locked", "wasn’t approved", "Unlock", "End Session"] {
             #expect(text.contains(part), "\(text)")
         }
         await phone.store.disconnect(reason: "test complete")
@@ -196,7 +196,7 @@ extension ClientBiometricUnlockTests {
             size: CGSize(width: 402, height: 248),
             style: .light
         ).map(\.text).joined(separator: " ")
-        for part in ["not approved", "Dismiss", "Stop"] {
+        for part in ["wasn’t approved", "Dismiss", "Stop"] {
             #expect(text.contains(part), "\(text)")
         }
         await phone.store.disconnect(reason: "test complete")
@@ -346,7 +346,7 @@ extension ClientBiometricUnlockTests {
         _ = phone.store.takeWords(in: place)
         phone.store.startAsk("press Save")
         try await phone.finishCheck(.failed)
-        #expect(phone.store.takeWords(in: place)?.contains("the check did not finish") == true)
+        #expect(phone.store.takeWords(in: place)?.contains("the check didn’t finish") == true)
 
         let id = try await phone.start("Next")
         #expect(phone.store.takeWords(in: place)?.contains("Looking at the Screen") == true)
@@ -408,7 +408,7 @@ extension ClientBiometricUnlockTests {
         phone.store.approve(request.id)
         try await waitForCondition { await phone.answers().count == 1 }
         phone.store.applyAskControl(.askState(id: id, .ended(.lost)))
-        #expect(phone.store.sentence(of: phone.store.ask).contains("does not know if the step happened"))
+        #expect(phone.store.sentence(of: phone.store.ask).contains("doesn’t know if the step happened"))
 
         await phone.store.disconnect(reason: "test complete")
         #expect(phone.store.approvalCard?.phase == .unknownResult)

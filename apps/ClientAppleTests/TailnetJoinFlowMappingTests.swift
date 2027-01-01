@@ -42,7 +42,7 @@ struct TailnetJoinFlowMappingTests {
                 .findingRoute,
                 true,
                 CardLine(
-                    line: "Studio Mac did not answer through Tailscale. Make sure that Vetro runs on it.",
+                    line: "Studio Mac didn’t answer through Tailscale. Make sure Vetro runs on it.",
                     tone: .blocked,
                     action: .retry
                 )
@@ -50,7 +50,7 @@ struct TailnetJoinFlowMappingTests {
             (
                 .contactingTailscale,
                 true,
-                CardLine(line: "Tailscale did not answer. Check the network.", tone: .blocked, action: .retry)
+                CardLine(line: "Tailscale didn’t answer. Check the network.", tone: .blocked, action: .retry)
             ),
             (.connected, false, nil)
         ]

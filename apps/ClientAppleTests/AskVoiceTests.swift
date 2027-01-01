@@ -207,7 +207,7 @@ extension ClientBiometricUnlockTests {
         }
         let first = try await text()
         #expect(first.contains("needs a download") && first.contains("Download"), "\(first)")
-        #expect(!first.contains("did not download"), "\(first)")
+        #expect(!first.contains("didn’t download"), "\(first)")
         #expect(backend.assets.state.withLock(\.downloads).isEmpty)
         store.productivity.dictationDownload = .running("en-GB", percent: 40)
         let running = try await text()

@@ -43,7 +43,7 @@ struct ClientSessionEndTests {
         Row(
             reason: .peerRevoked,
             title: nil,
-            nextStep: "The Mac does not know this device. Pair it again.",
+            nextStep: "The Mac doesn’t know this device. Pair it again.",
             action: .scanCode
         ),
         Row(
@@ -90,7 +90,7 @@ struct ClientSessionEndTests {
         #expect([endBeforeTheTries, endDuringTheTries] == [nil, nil])
         #expect(
             String(localized: ended.end.nextStep(wake: .atTheMac))
-                == "The Mac did not answer in time. Make sure that it is awake and that Vetro is open there."
+                == "The Mac didn’t answer in time. Make sure it’s awake and that Vetro is open there."
         )
         #expect(ended.end.action(wake: .atTheMac) == .connect)
         #expect(harness.store.lastErrorMessage == nil)
@@ -153,7 +153,7 @@ struct ClientSessionEndTests {
         #expect(ended.end.action(wake: .atTheMac) == .connect)
         #expect(
             String(localized: ended.end.nextStep(wake: .atTheMac))
-                == "The two Vetro apps do not match. Update Vetro on this device and on the Mac."
+                == "The two Vetro apps don’t match. Update Vetro on this device and on the Mac."
         )
         #expect(harness.store.lastErrorMessage == nil)
         #expect(harness.store.supportDetail != nil)

@@ -49,7 +49,7 @@ struct VoiceOverAccessibilityTests {
         #expect(cursorIndicator.accessibilityElementsHidden)
 
         let unavailable = String(localized: ControlRefusal.text)
-        #expect(unavailable == "The Mac does not let this device control it. "
+        #expect(unavailable == "The Mac doesn’t let this device control it. "
             + "In Vetro on the Mac, turn off View-Only and allow Accessibility.")
         #expect(String(localized: WorkspaceAccessibilityCopy.refusalHint(.screenRecordingMissing))
             == FunctionBlock.macRefuses(.screenRecordingMissing).text)
