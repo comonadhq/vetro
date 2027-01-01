@@ -7598,8 +7598,10 @@
         "word-closers",
         "word-frame-check",
         "word-revoke-send",
+        "word-goodbye-race",
         "word-silence",
         "word-last-words",
+        "word-last-way",
         "word-tailscale",
         "lend-ends",
         "lend-stop",
@@ -7607,7 +7609,8 @@
         "lend-waits",
         "phone-ends",
         "phone-gone",
-        "phone-no-window"
+        "phone-no-window",
+        "phone-sleep"
       ]
     },
     {
@@ -7634,7 +7637,8 @@
         "lend-words",
         "lend-speech",
         "lend-texts",
-        "lend-row"
+        "lend-row",
+        "lend-tailscale"
       ]
     },
     {
@@ -7644,6 +7648,7 @@
         "phone-hand-rest",
         "phone-hand-new",
         "phone-hand-mix",
+        "phone-hand-late",
         "phone-no-keys"
       ]
     },
@@ -7653,6 +7658,9 @@
         "phone-keeps-ask",
         "phone-consent",
         "phone-open-work",
+        "phone-keeps-undo",
+        "phone-bar",
+        "phone-english",
         "phone-admission"
       ]
     },

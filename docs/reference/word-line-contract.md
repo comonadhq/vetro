@@ -16,6 +16,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 - The connection gives its place for new connections back before the first word.
 - One line is open at a time. The same phone replaces its own line. A second phone hears that the Mac is busy.
 - A side repeats its newest message after 2 quiet seconds. A side that hears nothing for 6 seconds ends the line.
+- The side that says goodbye keeps the line open until the other side closes it, for 1 second at most. So the last words arrive also over Tailscale.
 - With no handler, and through a tunnel, the Host answers as an older Mac.
 
 ## Messages
@@ -41,6 +42,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 - The order is: the Vetro Plan, the connection, the answer of the Mac, the question of iOS, the speech file, the microphone. A refusal of the Mac asks iOS nothing.
 - The microphone is open only while the page is open and Vetro is active. The round button is red only then, and one tap stops it.
 - Stop sends the last words. Vetro never starts again by itself.
+- A tap waits for the Tailscale node for 3 seconds at most, as each other connection does.
 - Each installed variant of the language is good. An English (UK) Mac thus needs no download on an English (US) phone.
 - Apple Speech cuts at the last sound that it got, and not at a named time. So the phone closes words only in a pause of 0.3 seconds.
 - In a loud room, words that stay the same for 0.7 seconds are also a pause.
@@ -54,9 +56,11 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 - With Ask off, the bar names the phone and asks one time. **Turn On and Talk** needs a hand. It uses the phone and does not open the microphone of the Mac.
 - The bar opens with no keyboard focus. So the next key still goes to the app in front.
 - The bar says “Listening through” with the name of the phone from the list of paired devices.
-- Each step waits for a hand on the Mac, also with **Destructive steps only**. The lock holds for the full request, also after the phone went away.
-- The phone can end a talk, but it ends no open step of the person.
-- Each block and a control Session end the line, also while the phone waits. The Host looks 10 times a second and again before each word.
+- Each step waits for a hand on the Mac, also with **Destructive steps only**. The lock holds for the full request, also after the phone went away. Words that the phone said stay its words when it leaves before Vetro reads them.
+- The phone can end a talk, but it ends no open step of the person. It also ends no dictation and no sentence that the person says to the Mac. The Undo of the last step stays.
+- The bar that a phone opened with Ask off closes when the phone goes away.
+- Switch to English ends the talk of a phone. It does not open the microphone of the Mac.
+- Each block and a control Session end the line, also while the phone waits. The Host looks 10 times a second and again before each word. The sleep of the Mac ends the talk in the same turn.
 - With no window in front, the phone says that the Mac needs a hand.
 
 ## Acceptance criteria
@@ -77,16 +81,17 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 | WORD-LINE-1 | `word-no-session`, `word-beside-session`, `word-own-session`, `word-one-line`, `word-copied-message`, `word-kind`, `word-old-mac`, `word-only-paired`, `word-local-way` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |
 | WORD-RULES-1 | `word-codec`, `word-closed`, `word-limits`, `word-laws`, `word-mac`, `word-give-up`, `word-mac-end`, `word-mac-open`, `word-phone`, `word-phone-end` | `Tests/CoreProtocolTests/WordLineTests.swift` |
 | WORD-RULES-1 | `word-foreign-frame` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |
-| WORD-END-1 | `word-closers`, `word-frame-check`, `word-revoke-send` | `Tests/NetworkAdaptersTests/WordLineCloserTests.swift` |
-| WORD-END-1 | `word-silence`, `word-last-words` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |
+| WORD-END-1 | `word-closers`, `word-frame-check`, `word-revoke-send`, `word-goodbye-race` | `Tests/NetworkAdaptersTests/WordLineCloserTests.swift` |
+| WORD-END-1 | `word-silence`, `word-last-words`, `word-last-way` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |
 | WORD-END-1 | `word-tailscale` | `Tests/NetworkAdaptersTests/TailnetPeerRecheckTests.swift` |
 | WORD-END-1 | `lend-ends`, `lend-stop`, `lend-quiet`, `lend-waits` | `apps/ClientAppleTests/LentMicrophoneTests.swift` |
-| WORD-END-1 | `phone-ends`, `phone-gone`, `phone-no-window` | `apps/HostMacTests/PhoneEarTests.swift` |
+| WORD-END-1 | `phone-ends`, `phone-gone`, `phone-no-window`, `phone-sleep` | `apps/HostMacTests/PhoneEarTests.swift` |
 | WORD-EAR-1 | `ear-cut`, `ear-late-cut`, `ear-early-cut`, `ear-late-final`, `ear-loud-room`, `ear-old-number`, `ear-finish`, `ear-pause`, `ear-language` | `apps/ClientAppleTests/EarSentencesTests.swift` |
 | WORD-EAR-1 | `phone-early-words` | `apps/HostMacTests/PhoneEarTests.swift` |
-| WORD-START-1 | `lend-order`, `lend-refused`, `lend-plan`, `lend-words`, `lend-speech`, `lend-texts`, `lend-row` | `apps/ClientAppleTests/LentMicrophoneTests.swift` |
+| WORD-START-1 | `lend-order`, `lend-refused`, `lend-plan`, `lend-words`, `lend-speech`, `lend-texts`, `lend-row`, `lend-tailscale` | `apps/ClientAppleTests/LentMicrophoneTests.swift` |
 | WORD-HAND-1 | `phone-hand`, `phone-hand-rest`, `phone-hand-new`, `phone-hand-mix`, `phone-no-keys` | `apps/HostMacTests/PhoneHandTests.swift` |
-| WORD-MAC-1 | `phone-keeps-ask`, `phone-consent`, `phone-open-work`, `phone-admission` | `apps/HostMacTests/PhoneEarTests.swift` |
+| WORD-HAND-1 | `phone-hand-late` | `apps/HostMacTests/PhoneEarTests.swift` |
+| WORD-MAC-1 | `phone-keeps-ask`, `phone-consent`, `phone-open-work`, `phone-keeps-undo`, `phone-bar`, `phone-english`, `phone-admission` | `apps/HostMacTests/PhoneEarTests.swift` |
 | WORD-PART-1 | `parts-in-debug`, `parts-left-out`, `lend-languages` | `apps/ClientAppleTests/BuildPartTests.swift` |
 | WORD-PART-1 | `client-release-archive` | `scripts/verify-client-release-archive.sh` |
 
@@ -96,3 +101,4 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 - The time from the last word to the card on the Mac, and the words in a normal room.
 - The first question of iOS, a phone call, headphones and VoiceOver with the open microphone.
 - The use over Tailscale on mobile data.
+- Two sentences with a pause between them. Apple does not promise a final result for text that did not change, but each run on a Mac had one.
