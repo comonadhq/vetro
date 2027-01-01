@@ -66,7 +66,7 @@ struct PrivacyChoice: Equatable, Sendable {
     }
 
     var takesPasscode: Bool {
-        hasAppLock && actions != .everyAction
+        hasAppLock && actions == .oncePerSession
     }
 
     func isLower(than other: PrivacyChoice) -> Bool {

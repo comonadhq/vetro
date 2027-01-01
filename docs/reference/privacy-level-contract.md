@@ -69,7 +69,8 @@ A question that ends while Vetro is not active gets the cover in 1 second, and t
 
 - One lock starts one check with no tap. After an interruption by iOS, it starts one more time.
 - After no match or a cancel, a small card shows with one button. The button opens the Settings app when Face ID is off for Vetro.
-- On Private, the card also has Use Passcode. It takes the passcode of the device. A choice that asks each time does not have it.
+- On Private, the card also has Use Passcode. It takes the passcode of the device. In Customize, a choice with the check Every Time or Never does not have it.
+- The check that starts by itself never takes the passcode, also when the device has no saved face or finger. With Strict, Vetro then opens only after the person adds a face or a finger in the Settings app.
 - The passcode opens Vetro and gives no trust for an action on the Mac. The first action after it starts a check.
 
 ## Acceptance criteria
@@ -81,7 +82,7 @@ A question that ends while Vetro is not active gets the cover in 1 second, and t
 - Given an interruption of less than 60 seconds, then nothing locks. Given 60 seconds or the background, then Vetro locks [criterion:PRIV-LOCK-1].
 - Given a question that Vetro asked, then its page stays sharp until the question ends [criterion:PRIV-LOCK-2].
 - Given one lock, then at most one check starts by itself, and one more after an interruption by iOS [criterion:PRIV-LOCK-3].
-- Given a missed check on Private, then the passcode of the device opens Vetro, and the next action on the Mac still needs a match. Given Strict, then no passcode opens it [criterion:PRIV-LOCK-4].
+- Given a missed check on Private, then the passcode of the device opens Vetro, and the next action on the Mac still needs a match. Given Strict, or a choice with the check Never, then no passcode opens it, also with no saved face or finger [criterion:PRIV-LOCK-4].
 - Given an open page at a lock, then no part of it shows behind the lock. After the unlock, the page is there again with its place and its typed text. It pairs nothing and keeps no Secret [criterion:PRIV-LOCK-5].
 - Given a lost connection, then the last screen stays only as the cells of the level. The background, App Lock, a new level and each end delete it [criterion:PRIV-HELD-1].
 - Given a search for App Lock, then Customize opens and stays open [criterion:PRIV-PAGE-1].
@@ -97,7 +98,7 @@ A question that ends while Vetro is not active gets the cover in 1 second, and t
 | PRIV-LOCK-1 | `applock-interruption`, `applock-interruptions-apart`, `applock-background`, `applock-background-question`, `applock-visit-end`, `applock-absence-after-question`, `applock-late-match` | `apps/ClientAppleTests/AppLockInterruptionTests.swift` |
 | PRIV-LOCK-2 | `applock-own-question`, `applock-own-question-end`, `applock-payment-question`, `applock-silent-alerts` | `apps/ClientAppleTests/AppLockInterruptionTests.swift` |
 | PRIV-LOCK-3 | `applock-automatic`, `applock-automatic-again` | `apps/ClientAppleTests/AppLockInterruptionTests.swift` |
-| PRIV-LOCK-4 | `applock-passcode-no-trust`, `applock-passcode-away`, `applock-passcode-strict`, `privacy-passcode-choice` | `apps/ClientAppleTests/PrivacyPasscodeTests.swift` |
+| PRIV-LOCK-4 | `applock-passcode-no-trust`, `applock-passcode-away`, `applock-passcode-strict`, `applock-passcode-no-face`, `privacy-passcode-choice` | `apps/ClientAppleTests/PrivacyPasscodeTests.swift` |
 | PRIV-LOCK-5 | `lock-page-returns` | `apps/ClientAppleTests/OpeningPageTests.swift` |
 | PRIV-LOCK-5 | `client-pair-lock-typed`, `client-pair-draft-ends`, `tailnet-lock-returns` | `apps/ClientAppleTests/PagesOverLockTests.swift` |
 | PRIV-LOCK-5 | `cloudflare-lock-keeps-id` | `apps/ClientAppleTests/ClientCloudflareSettingsTests.swift` |

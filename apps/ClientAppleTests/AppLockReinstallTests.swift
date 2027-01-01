@@ -1,5 +1,4 @@
 import Foundation
-import LocalAuthentication
 import Synchronization
 import Testing
 @testable import VetroClient
@@ -33,7 +32,7 @@ private final class ClosedKeychainBackend: ClientKeychainBackend {
 private struct PasscodeOnlyPort: BiometricAuthPort {
     func canEvaluateBiometrics() -> Bool { false }
     func authenticate(reason _: String) async -> BiometricAuthOutcome { .unavailable("No Face ID") }
-    func authenticateToUnlock(reason _: String) async -> BiometricAuthOutcome { .authenticated }
+    func authenticateWithPasscode(reason _: String) async -> BiometricAuthOutcome { .passcode }
 }
 
 @MainActor
@@ -131,19 +130,10 @@ struct AppLockReinstallTests {
         preferences.set(true, forKey: FaceIDLockController.preferenceKey)
         let controller = FaceIDLockController(authPort: PasscodeOnlyPort(), preferences: preferences)
 
-        #expect(await controller.unlockSession())
+        #expect(await !controller.unlockSession())
+        #expect(await controller.unlockSession(withPasscode: true))
         #expect(!controller.isLocked && controller.isLockEnabled)
         #expect(await !controller.confirmPerson(reason: "Change the Privacy setting"))
         #expect(controller.isLockEnabled)
-    }
-
-    @Test("Only a device with no saved face or finger asks for the passcode", arguments: [
-        (problem: nil, policy: LAPolicy.deviceOwnerAuthenticationWithBiometrics),
-        (problem: LAError.Code.biometryNotAvailable, policy: .deviceOwnerAuthenticationWithBiometrics),
-        (problem: .biometryLockout, policy: .deviceOwnerAuthenticationWithBiometrics),
-        (problem: .biometryNotEnrolled, policy: .deviceOwnerAuthentication)
-    ])
-    func onlyNoSavedFaceAsksForThePasscode(problem: LAError.Code?, policy: LAPolicy) {
-        #expect(LocalAuthenticationBiometricPort.unlockPolicy(after: problem) == policy)
     }
 }

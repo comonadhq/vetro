@@ -17,15 +17,10 @@ protocol BiometricAuthPort: Sendable {
     func canEvaluateBiometrics() -> Bool
     func isLockedOut() -> Bool
     func authenticate(reason: String) async -> BiometricAuthOutcome
-    func authenticateToUnlock(reason: String) async -> BiometricAuthOutcome
     func authenticateWithPasscode(reason: String) async -> BiometricAuthOutcome
 }
 
 extension BiometricAuthPort {
-    func authenticateToUnlock(reason: String) async -> BiometricAuthOutcome {
-        await authenticate(reason: reason)
-    }
-
     func authenticateWithPasscode(reason _: String) async -> BiometricAuthOutcome {
         .cancelled
     }
@@ -40,60 +35,32 @@ extension BiometricAuthPort {
 }
 
 struct LocalAuthenticationBiometricPort: BiometricAuthPort {
+    var makeContext: @Sendable () -> LAContext = { LAContext() }
+
     func biometryType() -> LAContextBiometryType {
-        let context = LAContext()
+        let context = makeContext()
         var error: NSError?
         _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
         return LAContextBiometryType(context.biometryType)
     }
 
     func canEvaluateBiometrics() -> Bool {
-        let context = LAContext()
+        let context = makeContext()
         var error: NSError?
         return context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
     }
 
     func isLockedOut() -> Bool {
-        let context = LAContext()
+        let context = makeContext()
         var error: NSError?
         return !context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
             && error?.code == LAError.biometryLockout.rawValue
     }
 
-    static func unlockPolicy(after problem: LAError.Code?) -> LAPolicy {
-        problem == .biometryNotEnrolled ? .deviceOwnerAuthentication : .deviceOwnerAuthenticationWithBiometrics
-    }
-
     func authenticate(reason: String) async -> BiometricAuthOutcome {
-        await evaluate(.deviceOwnerAuthenticationWithBiometrics, reason: reason)
-    }
-
-    func authenticateToUnlock(reason: String) async -> BiometricAuthOutcome {
-        var error: NSError?
-        _ = LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
-        let problem = error.flatMap { LAError.Code(rawValue: $0.code) }
-        return await evaluate(Self.unlockPolicy(after: problem), reason: reason)
-    }
-
-    func authenticateWithPasscode(reason: String) async -> BiometricAuthOutcome {
-        guard let access = SecAccessControlCreateWithFlags(
-            nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, .devicePasscode, nil
-        ) else {
-            return .cancelled
-        }
-        let isOwner = try? await LAContext().evaluateAccessControl(
-            access,
-            operation: .useItem,
-            localizedReason: reason
-        )
-        return isOwner == true ? .passcode : .cancelled
-    }
-
-    private func evaluate(_ policy: LAPolicy, reason: String) async -> BiometricAuthOutcome {
-        let context = LAContext()
-        if policy == .deviceOwnerAuthenticationWithBiometrics {
-            context.localizedFallbackTitle = ""
-        }
+        let policy = LAPolicy.deviceOwnerAuthenticationWithBiometrics
+        let context = makeContext()
+        context.localizedFallbackTitle = ""
         let canEvaluate = context.canEvaluatePolicy(policy, error: nil)
         let presentation = biometryPresentation(LAContextBiometryType(context.biometryType))
         guard canEvaluate else {
@@ -118,6 +85,20 @@ struct LocalAuthenticationBiometricPort: BiometricAuthPort {
         } catch {
             return .failed(String(localized: presentation.failedMessage))
         }
+    }
+
+    func authenticateWithPasscode(reason: String) async -> BiometricAuthOutcome {
+        guard let access = SecAccessControlCreateWithFlags(
+            nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, .devicePasscode, nil
+        ) else {
+            return .cancelled
+        }
+        let isOwner = try? await makeContext().evaluateAccessControl(
+            access,
+            operation: .useItem,
+            localizedReason: reason
+        )
+        return isOwner == true ? .passcode : .cancelled
     }
 }
 
@@ -335,7 +316,7 @@ final class FaceIDLockController {
         let reason = String(localized: "Unlock Vetro")
         let outcome = withPasscode
             ? await authPort.authenticateWithPasscode(reason: reason)
-            : await authPort.authenticateToUnlock(reason: reason)
+            : await authPort.authenticate(reason: reason)
         attempt = nil
         guard generation == lockGeneration, sceneState != .background else {
             return false
