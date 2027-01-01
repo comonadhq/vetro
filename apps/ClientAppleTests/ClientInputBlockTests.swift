@@ -82,15 +82,17 @@ struct ClientInputBlockTests {
     }
 
     @Test(
-        "A stop of the sharing shows before a prompt, and a password field after it [control:client-mac-prompt-order]"
+        "A prompt shows with a stop of the sharing and before a password field [control:client-mac-prompt-order]"
     )
-    func promptWaitsForTheReason() async throws {
+    func promptShowsWithTheReason() async throws {
         let (store, _) = try await ClientCareTestSupport.makeConnectedCareStore()
-        for (reason, showsPrompt) in [(InputBlockReason.sharingStopped, false), (.passwordField, true)] {
+        for reason in [InputBlockReason.sharingStopped, .accessibilityMissing, .passwordField] {
             store.handleIncomingMacPrompt(.question)
             store.handleIncomingInputBlock(reason)
             store.showInputBlockNotice()
-            #expect(store.shownKinds == [showsPrompt ? .macPrompt : .inputBlock], "\(reason)")
+            let isFirst = reason == .accessibilityMissing
+            #expect(store.shownKinds == [isFirst ? .inputBlock : .macPrompt], "\(reason)")
+            #expect((store.blockedPanel != nil) == (reason == .sharingStopped), "\(reason)")
             store.dismissInputBlockNotice()
             #expect(store.shownKinds == [.macPrompt])
         }
@@ -100,7 +102,7 @@ struct ClientInputBlockTests {
     @Test("VoiceOver speaks each prompt one time, when it is visible [control:client-mac-prompt-spoken]")
     func promptIsSpokenWhenItShows() async throws {
         let (store, _) = try await ClientCareTestSupport.makeConnectedCareStore()
-        store.handleIncomingInputBlock(.sharingStopped)
+        store.handleIncomingInputBlock(.accessibilityMissing)
         store.showInputBlockNotice()
         store.handleIncomingMacPrompt(.question)
         let place = MessagePlace.workspace(isCovered: false, showsGuide: false)
@@ -124,9 +126,13 @@ struct ClientInputBlockTests {
         store.showInputBlockNotice()
         let title = String(localized: reason.title)
         let next = String(localized: store.nextStep(for: reason))
+        let place = MessagePlace.workspace(isCovered: false, showsGuide: false)
 
-        let words = try #require(store.takeWords(in: .workspace(isCovered: false, showsGuide: false)))
-        #expect(title.hasSuffix(".") && words.contains("\(title) \(next)"), "\(words)")
+        #expect(store.takeWords(in: .page) == nil && store.takeWords(in: .panel) == nil)
+        let words = try #require(store.takeWords(in: place))
+        #expect(title.hasSuffix(".") && words == store.blockedPanel?.words ?? "\(title) \(next)", "\(words)")
+        #expect((store.blockedPanel == nil) == [.passwordField, .accessibilityMissing].contains(reason))
+        #expect(store.takeWords(in: place) == nil)
         await store.disconnect(reason: "test complete")
     }
 
@@ -262,7 +268,7 @@ struct ClientInputBlockTests {
     @Test("The sentences for a locked Mac name the setting and the iPhone [control:client-locked-words]")
     func lockedMacSentences() {
         #expect(LockedMacStep.allCases.map { String(localized: $0.sentence) } == [
-            "Tap Unlock on the Mac picture.",
+            "Go back to the Mac picture and tap Unlock.",
             "To unlock it with Vetro, use an iPhone.",
             "Turn on Unlock With iPhone in Vetro for Mac.",
             "Set up Unlock With iPhone again in Vetro for Mac.",

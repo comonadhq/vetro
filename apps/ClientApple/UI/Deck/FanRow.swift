@@ -79,3 +79,36 @@ struct FanNote: View {
         }
     }
 }
+
+struct FanReason: View {
+    let notice: BlockNotice
+    let stacks: Bool
+
+    var body: some View {
+        let layout = stacks
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        layout {
+            Image(systemName: notice.systemImage)
+                .font(.body.weight(.medium))
+                .foregroundStyle(palette.textCaution.color)
+                .frame(width: 26)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(notice.title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(palette.textPrimary.color)
+                Text(notice.nextStep)
+                    .font(.footnote)
+                    .foregroundStyle(palette.textSecondary.color)
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, stacks ? 6 : 12)
+        .padding(.vertical, 5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("workspace.blockedReason")
+    }
+}

@@ -733,7 +733,11 @@
     "apps/ClientAppleTests/ClientMenuCommandTests+Start.swift",
     "apps/ClientAppleUITests/SessionMomentsUITests.swift",
     "apps/ClientAppleTests/ClientClipboardPasteTests.swift",
-    "apps/ClientAppleTests/FirstPracticeTests+Again.swift"
+    "apps/ClientAppleTests/FirstPracticeTests+Again.swift",
+    "apps/ClientAppleTests/BlockedPanelTests.swift",
+    "apps/ClientAppleTests/SessionPlacesTests+Blocked.swift",
+    "apps/ClientAppleTests/SessionPlacesTests+Messages.swift",
+    "apps/ClientAppleTests/ClientPasswordInputTests.swift"
   ],
   "links": [
     {
@@ -1409,7 +1413,8 @@
       "controls": [
         "consent-buttons",
         "navigation-buttons",
-        "consent-buttons-count"
+        "consent-buttons-count",
+        "consent-button-target"
       ]
     },
     {
@@ -2610,7 +2615,13 @@
         "banner-long-time",
         "practice-full-touch",
         "session-places-message",
-        "session-message-hit"
+        "session-message-hit",
+        "message-spot",
+        "message-spot-picture",
+        "message-spot-finger",
+        "message-pill",
+        "message-start",
+        "message-picture-free"
       ]
     },
     {
@@ -2745,7 +2756,22 @@
         "input-block-wire",
         "host-input-block-reasons",
         "client-input-block-notice",
-        "client-view-only-modifier"
+        "client-view-only-modifier",
+        "blocked-panel-texts",
+        "blocked-panel-unlock",
+        "blocked-panel-stays",
+        "blocked-panel-old-news",
+        "blocked-panel-mac-asks",
+        "blocked-panel-new-field",
+        "controls-block-reason",
+        "blocked-panel-places",
+        "blocked-panel-message",
+        "blocked-panel-zoom",
+        "blocked-panel-keyboard",
+        "password-bar-shows",
+        "blocked-panel-audit",
+        "client-password-autofill",
+        "password-sent-truthful"
       ]
     },
     {
@@ -3625,7 +3651,8 @@
       "criterion": "END-LOCK-1",
       "controls": [
         "client-locked-step",
-        "client-locked-words"
+        "client-locked-words",
+        "lock-panel-result"
       ]
     },
     {
@@ -5662,7 +5689,8 @@
         "client-message-panel-rest",
         "client-message-panel-line",
         "client-touch-rest",
-        "client-touch-rest-place"
+        "client-touch-rest-place",
+        "blocked-panel-rest"
       ]
     },
     {
@@ -5682,7 +5710,8 @@
         "client-message-first-screen",
         "mac-panel-message-room",
         "mac-panel-message-edges",
-        "mac-panel-message-gap"
+        "mac-panel-message-gap",
+        "message-before-guide"
       ]
     },
     {

@@ -5,7 +5,8 @@ private let palette = KitPalette.standard
 
 enum PasswordInputBarPlace {
     static let height: CGFloat = 48
-    static let expandedHeight: CGFloat = 86
+    static let expandedHeight: CGFloat = 92
+    static let target: CGFloat = 44
     static let minFieldWidth: CGFloat = 160
     static let minFieldHeight: CGFloat = 36
     static let gap: CGFloat = 8
@@ -78,7 +79,7 @@ struct PasswordInputBarView: View {
             if isExpanded {
                 VStack(spacing: 0) {
                     quickActionRow
-                        .frame(height: 38)
+                        .frame(height: PasswordInputBarPlace.target)
                         .padding(.horizontal, 12)
                     Rectangle()
                         .fill(palette.divider.color)
@@ -153,7 +154,7 @@ struct PasswordInputBarView: View {
     }
 
     private func inputRow(showsClose: Bool) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 4) {
             Image(systemName: "key.fill")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(palette.textBarGlyph.color)
@@ -199,7 +200,8 @@ struct PasswordInputBarView: View {
                             isSelected ? palette.textAction.color.opacity(0.16) : Color.clear,
                             in: .capsule
                         )
-                        .contentShape(.capsule)
+                        .frame(minWidth: PasswordInputBarPlace.target, minHeight: PasswordInputBarPlace.target)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -233,8 +235,10 @@ struct PasswordInputBarView: View {
             }
             .foregroundStyle(palette.textBarGlyph.color)
             .padding(.horizontal, 9)
-            .frame(height: 28)
+            .frame(height: 32)
             .background(.quaternary, in: .capsule)
+            .frame(minWidth: PasswordInputBarPlace.target, minHeight: PasswordInputBarPlace.target)
+            .contentShape(.rect)
         }
         .accessibilityLabel("AutoFill Type")
         .accessibilityIdentifier("workspace.passwordBarKind")
@@ -252,7 +256,7 @@ struct PasswordInputBarView: View {
                     .lineLimit(1)
             }
             .padding(.horizontal, 10)
-            .frame(height: 28)
+            .frame(height: 32)
             .background(.quaternary, in: .capsule)
         } else {
             let needsCheck = store.needsBiometricCheckForMacAction
@@ -273,8 +277,10 @@ struct PasswordInputBarView: View {
                 }
                 .foregroundStyle(.white)
                 .padding(.horizontal, 11)
-                .frame(height: 28)
+                .frame(height: 32)
                 .background(KitButtonFill.consent.color(), in: .capsule)
+                .frame(minHeight: PasswordInputBarPlace.target)
+                .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(accessibilityTitle))
@@ -291,7 +297,8 @@ struct PasswordInputBarView: View {
                 .foregroundStyle(palette.textBarGlyph.color)
                 .frame(width: 30, height: 30)
                 .background(.quaternary, in: .circle)
-                .contentShape(.circle)
+                .frame(width: PasswordInputBarPlace.target, height: PasswordInputBarPlace.target)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Press Return")
@@ -305,8 +312,8 @@ struct PasswordInputBarView: View {
             Image(systemName: "xmark")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(palette.textSecondary.color)
-                .frame(width: 28, height: 28)
-                .contentShape(.circle)
+                .frame(width: PasswordInputBarPlace.target, height: PasswordInputBarPlace.target)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Close Password Input")

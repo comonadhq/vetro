@@ -113,15 +113,17 @@ struct ClientLeaveFieldTests {
 
     @Test(
         "A Mac that refuses says nothing more than its state [control:client-leave-refused]",
-        arguments: [(InputBlockReason.passwordField, MessageKind.passwordField), (.screenLocked, .inputBlock)]
+        arguments: [InputBlockReason.passwordField, .screenLocked]
     )
-    func refusalKeepsTheState(reason: InputBlockReason, kind: MessageKind) async throws {
+    func refusalKeepsTheState(reason: InputBlockReason) async throws {
         let phone = try await FieldPhone.start()
         await phone.store.leaveField()
         phone.store.handleIncomingInputBlock(reason)
         phone.store.handleIncomingLeaveField(.ended(number: 1, .notAllowedNow))
         #expect(!phone.store.isLeavingField)
-        #expect(phone.store.shownKinds == [kind])
+        let isOpen = reason == .passwordField
+        #expect(phone.store.shownKinds == (isOpen ? [.passwordField] : []))
+        #expect(phone.store.blockedPanel?.reason == (isOpen ? nil : reason))
         #expect(!phone.store.screenState.fieldLeave.isStillOpen && !phone.store.screenState.fieldLeave.hasLeft)
         await phone.store.disconnect(reason: "test complete")
     }

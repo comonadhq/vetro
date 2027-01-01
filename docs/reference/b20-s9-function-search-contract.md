@@ -46,7 +46,7 @@ Add a function in four steps:
 - `Only This Display` and `Black Screens` are exceptions, because the Mac app does not offer them yet. With no offer from the Mac, no page and no search shows them.
 - `docs/reference/b20-s5-only-this-display-contract.md` and `docs/reference/b22-s4-black-screens-contract.md` hold their rules. The search in Vetro for Mac leaves out `Black Screens` in the same way.
 - This Mac shows each reason one time below the tiles, with the names of the functions. The page Care shows the reason in the row of each function.
-- The reasons of a blocked Mac are the texts of `InputBlockReason`. For a locked Mac that this iPhone can unlock, the next step is Unlock on the Mac picture.
+- The reasons of a blocked Mac are the texts of `InputBlockReason`. For a locked Mac that this iPhone can unlock, the next step is to go back to the Mac picture and tap Unlock.
 - In Controls, Split View stays and is dim when the screen is too low. Controls shows the next step below it, and VoiceOver reads the reason and the next step. Commands shows both.
 - While a file is on its way, This Mac shows Cancel Transfer in the place of Send File.
 - Unlock Mac is off on an iPad, also with no Session. On an iPhone, a message says when the Mac is not locked, and it ends when the Mac locks. With an older Mac app, the message says only that the app is too old.

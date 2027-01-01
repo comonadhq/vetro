@@ -83,7 +83,7 @@ extension WorkspaceRootView {
 
     private func sessionPlaces(in snapshot: FoldGeometrySnapshot) -> SessionPlaces {
         let layout = FoldGeometryAdapter.computeLayout(for: snapshot)
-        return SessionPlaces(
+        let places = SessionPlaces(
             layout: layout,
             snapshot: snapshot,
             panel: approvalPlacement(for: layout, snapshot: snapshot),
@@ -96,8 +96,11 @@ extension WorkspaceRootView {
             isPasswordBarExpanded: store.showsPasswordBarQuickRow,
             hasSpeedSentence: layout.trackpadFrame == nil && store.screenSetup.model == .touch,
             gamepadMoves: store.gamepad.settings.moves,
-            guideCardHeight: guideCardHeight
+            guideCardHeight: guideCardHeight,
+            messageHeight: messageHeight,
+            keepsPictureFree: store.isFingerStepShown
         )
+        return store.blockedPanel.map { places.blocked(by: $0.reason) } ?? places
     }
 
     private func layoutSnapshot(proxy: GeometryProxy) -> FoldGeometrySnapshot {
@@ -147,7 +150,9 @@ extension WorkspaceRootView {
                 .placed(.picture, in: places)
                 .accessibilityHidden(true, isEnabled: places.panel?.coversPicture == true)
                 if !isPrivacyLocked, places.panel == nil {
-                    if let layout = places.gamepad {
+                    if places.block != nil {
+                        blockedPanel(places: places)
+                    } else if let layout = places.gamepad {
                         gamepad(layout: layout, places: places)
                     } else {
                         controls(places: places)
@@ -177,6 +182,7 @@ extension WorkspaceRootView {
         }
         .animation(Self.layoutAnimation(reduceMotion: reduceMotion), value: layout)
         .animation(Self.layoutAnimation(reduceMotion: reduceMotion), value: places.panel)
+        .animation(Self.layoutAnimation(reduceMotion: reduceMotion), value: places.block)
         .sensoryFeedback(.impact(weight: .light), trigger: store.thumbRest.changeCount)
         .onChange(of: keyboardPull != nil, initial: true) { _, isDown in
             store.keyboardPulled(isDown: isDown)
@@ -210,7 +216,7 @@ extension WorkspaceRootView {
                 mode: store.pictureMode,
                 coveredByControls: isToolFanOpen
             )
-            .overlay { TrackpadWord(store: store) }
+            .overlay { TrackpadWord(store: store, isCovered: places.hasMessageOnTrackpad) }
             .overlay {
                 if case .tabletop = layout.pose {
                     VetroOpticalEdge(outline: RoundedRectangle(cornerRadius: KitRadius.tile)).padding(4)
@@ -225,7 +231,7 @@ extension WorkspaceRootView {
             .background(measureRegionFrame { WorkspaceMeasuredFrames(trackpadFrame: $0) })
             .placed(.trackpad, in: places)
             .transition(slideFromBottom)
-            if let card = store.visibleGuideCard, !store.screenState.isSpeedCardOpen {
+            if let card = store.visibleGuideCard, !places.isSpeedCardOpen, !places.messageSpot.isOnTrackpad {
                 WorkspaceGuideCard(store: store, card: card)
                     .refusingPalms(for: store)
                     .placed(.guideCard, in: places, alignment: .top)
@@ -261,12 +267,15 @@ extension WorkspaceRootView {
     private func messages(places: SessionPlaces) -> some View {
         let hasTrackpad = places.layout.trackpadFrame != nil
         if let picture = places.frame(of: .picture), let message = places.frame(of: .message),
-           hasTrackpad || !store.screenState.isSpeedCardOpen {
+           hasTrackpad || !places.isSpeedCardOpen {
+            let spot = places.messageSpot
             WorkspaceStatusBannersOverlay(
                 store: store,
-                showsGuide: !hasTrackpad || places.snapshot.hasGamepad,
+                showsGuide: !hasTrackpad || places.snapshot.hasGamepad || spot.isOnTrackpad,
                 isCovered: !isStripOnTheWorkspace,
-                isStripLow: store.isFingerStripLow(on: picture.size, above: message.maxY - picture.minY)
+                isStripLow: !spot.isOnTrackpad
+                    && store.isFingerStripLow(on: picture.size, above: message.maxY - picture.minY),
+                start: spot.start
             )
             .frame(maxWidth: FoldGeometryAdapter.widestBanner)
             .placed(.message, in: places, alignment: .top)
@@ -330,7 +339,7 @@ extension WorkspaceRootView {
             setup: store.shownScreenSetup,
             isOverPicture: places.layout.pose == .full,
             facts: functionFacts(in: places.snapshot),
-            blockedReason: store.inputBlockReason?.title,
+            blocked: store.inputBlockReason.map(store.blockNotice),
             macLine: macLine(of: hostName),
             listFrame: places.toolList.offsetBy(dx: -button.midX, dy: -button.midY),
             isLeftHanded: store.isLeftHanded,
@@ -350,7 +359,7 @@ extension WorkspaceRootView {
         .background(measureRegionFrame { WorkspaceMeasuredFrames(toolButtonFrame: $0) })
         .modifier(KeyboardPullGesture(
             goal: .show,
-            isOn: !isToolFanOpen && store.shownKeyboard == nil && !places.snapshot.hasGamepad,
+            isOn: !isToolFanOpen && store.shownKeyboard == nil && !places.snapshot.hasGamepad && places.block == nil,
             isPalm: { store.isPalmOnControls },
             pull: $keyboardPull,
             keysHeight: { keysToShow(in: places.snapshot)?.frame.height ?? 0 },

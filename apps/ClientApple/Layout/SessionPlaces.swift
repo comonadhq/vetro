@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreProtocol
 import SwiftUI
 
 enum SessionSurface: String, CaseIterable, Sendable {
@@ -8,6 +9,7 @@ enum SessionSurface: String, CaseIterable, Sendable {
     case shortcutBar
     case splitDivider
     case answerPanel
+    case blockedPanel
 }
 
 enum SessionOverlay: String, CaseIterable, Sendable {
@@ -30,6 +32,7 @@ struct SessionPlaces: Equatable, Sendable {
     let layout: WorkspaceLayoutRects
     let snapshot: FoldGeometrySnapshot
     var panel: ApprovalPlacement?
+    var block: InputBlockReason?
     var panelKeepsMessages = false
     var canSwapKeyboard = false
     var pulledKeys: KeyboardPlacement?
@@ -40,6 +43,8 @@ struct SessionPlaces: Equatable, Sendable {
     var hasSpeedSentence = false
     var gamepadMoves: GamepadLayout.Moves = [:]
     var guideCardHeight: CGFloat?
+    var messageHeight: CGFloat?
+    var keepsPictureFree = false
 
     private var toolCenter: CGPoint {
         FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot)
@@ -60,7 +65,7 @@ struct SessionPlaces: Equatable, Sendable {
     }
 
     private var message: CGRect {
-        FoldGeometryAdapter.bannerArea(in: layout, snapshot: snapshot, hasSwapButton: hasSwapButton)
+        messageSpot.area
     }
 
     private func message(over picture: CGRect) -> CGRect {
@@ -84,16 +89,17 @@ struct SessionPlaces: Equatable, Sendable {
             return switch surface {
             case .picture: panel.picture
             case .answerPanel: panel.panel
-            case .trackpad, .keys, .shortcutBar, .splitDivider: nil
+            case .trackpad, .keys, .shortcutBar, .splitDivider, .blockedPanel: nil
             }
         }
         return switch surface {
         case .picture: layout.videoFrame
-        case .trackpad: layout.trackpadFrame
+        case .trackpad: block == nil ? layout.trackpadFrame : nil
         case .keys: keys?.frame
         case .shortcutBar: layout.shortcutBarFrame
         case .splitDivider: layout.dividerFrame
         case .answerPanel: nil
+        case .blockedPanel: blockedPlace?.frame
         }
     }
 
@@ -142,7 +148,7 @@ struct SessionPlaces: Equatable, Sendable {
     }
 
     private var guideCard: CGRect? {
-        layout.trackpadFrame.flatMap { snapshot.hasGamepad ? nil : $0 }.map { trackpad in
+        layout.trackpadFrame.flatMap { snapshot.hasGamepad || block != nil ? nil : $0 }.map { trackpad in
             let insets = FoldGeometryAdapter.guideCardInsets(
                 in: layout,
                 snapshot: snapshot,

@@ -41,7 +41,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - An open panel is modal. Assistive tools cannot reach the picture, the keyboard or the trackpad behind it. When the panel closes, its tools leave the screen. No new key goes to the Mac, also not from the keyboard of the device or a hardware keyboard. An open composition goes out before that. A Mac key that a finger already holds still completes.
 - `MacPanelView` replaces the top strip, the deck bar and both More menus (`apps/ClientApple/UI/Deck/MacPanelView.swift`). `docs/reference/b20-s8-function-homes-contract.md` gives its content and the place of each function.
 - End Session is the last row of the V menu, behind a line. It does not scroll. Its second line gives the name of the Mac and the way to it.
-- End Session needs 2 taps: the V button and the row. It asks no question. It has the color of the text, because red shows an open microphone or a step that deletes something. `WorkspaceRootView.endSession()` is its one call.
+- End Session needs 2 taps: the V button and the row. It asks no question. It has the color of the text, because red shows an open microphone or a step that deletes something. The panel of a blocked Mac has the same button. `WorkspaceRootView.endSession()` is the one call of both.
 - `MacPanelView` opens as high as its content.
 
 ## Zoom pill
@@ -52,7 +52,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - Over the picture, the pill fades after 3 seconds, as the V button does.
 - The pill goes away while the V menu, an answer, the card of Tracking Speed, a composed text or the password bar is open. In the `Gamepad` form and between two key halves with no room, there is no pill. A pinch on the picture still zooms.
 - The practice card comes first. The pill stays with the card when 76 points are free above it, and not at an accessibility text size.
-- The pill stays in View-Only, because the zoom sends nothing to the Mac.
+- The pill stays in View-Only while the panel leaves room for it, because the zoom sends nothing to the Mac. The panel of each other block has no pill.
 
 ## Free place of the buttons
 
@@ -61,7 +61,10 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - The `Gamepad` form and the red badge of the microphone are parts too. The question for the microphone is a message, so it uses the place of the messages.
 - The V button and the round keyboard button are always free. No message, card, key, bar or composed text covers them.
 - The round keyboard button sits in line with the V button. It sits beside it when the line has no room, for example on a low trackpad.
-- A message uses the full width of its area. It ends above each control that lies over the picture, such as the trackpad of an open phone keyboard. When less than 70 points stay there, it lies in front of that control. When the V button stands in that area, the message ends above it, or beside it when the space above is lower than 160 points.
+- In Split with a trackpad, a message starts at the top of the trackpad, beside the V button (`SessionPlaces.messageSpot`). A message that needs more height grows up over the picture, only as far as it needs. On a fold, it does not cross the crease. The strip of a step for the finger never covers the picture.
+- The picture keeps the messages in Full, in the `Gamepad` form and with the phone keyboard. The same holds for the card of Tracking Speed and for a blocked Mac.
+- On the picture, a message uses the full width of its area. It ends above each control that lies over the picture, such as the trackpad of an open phone keyboard. When less than 70 points stay there, it lies in front of that control. When the V button stands in that area, the message ends above it, or beside it when the space above is lower than 160 points.
+- A message on the trackpad ends above the row of the zoom pill. When the row leaves too little room, the pill goes away until the message ends.
 - The answers of a message have the color of an action. At an accessibility text size, they stand 8 points below the message.
 - A message that is higher than its area scrolls there, and a message with a timer then stays for 20 seconds. The practice card never scrolls, because a touch on it must reach the picture. The open tools are in front of each message.
 - The V button, the round button, the open tools and the composed text stay on one side of a fold. In Full with a vertical fold, the V button goes to the side where its tools open.
@@ -100,13 +103,19 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 
 ## Blocked input
 
-- `HostSessionController.currentInputBlock` is the only place that decides why the Host refuses input (`apps/HostMac/State/HostSessionController+InputBlock.swift`). A locked screen comes first, then a stop on the Mac, the permissions, View-Only and an open password field.
+- `HostSessionController.currentInputBlock` is the only place that decides why the Host refuses input (`apps/HostMac/State/HostSessionController+InputBlock.swift`). A locked screen comes first, then a stop on the Mac, the permissions and View-Only. Only an older phone app also gets an open password field as a reason.
 - The Host sends `ControlMessage.inputBlock` only when the reason changes. The Host looks again each half second while a Session is open, so the phone learns of a password field with no touch.
 - One reason is only about the front app. `docs/reference/accessibility-permission-contract.md` gives it.
-- While a password field is open, the Host sends no key, no click and no pointer move. The person leaves the field with the button of its message. `leave-field-contract.md` has the rules (`#257`).
+- In an open password field, the Host takes the keys, the clicks and the pointer moves of the person (ADR 0023). The phone opens the password bar above its keyboard. With an older Host or an older phone app, the field blocks the input. The person then leaves the field with the button of its message. `leave-field-contract.md` has the rules (`#257`).
 - When someone stops sharing on the Mac, the Host refuses input at once (`suppressCaptureAfterUserStop` in `apps/HostMac/State/HostSessionController+UnlockCaptureRecovery.swift`). It starts no picture by itself, also after a display change. The picture starts again when the phone chooses a display or a window. A new Session does not end the stop, and the return of an earlier Vetro Display does not end it. A stop and a new start of the sharing on the Mac do.
 - The same stop ends the sound, the copies of the clipboard and the name of the front app. They come back with the picture (`reconcileStreamsBesideThePicture` in `apps/HostMac/State/HostSessionController+Audio.swift`). A copy from the time of the stop does not go out later. The stop also holds for the lists of names, and the next Session keeps it.
-- The Client shows the state and 1 next step in a banner for 6 seconds, or for 20 seconds with VoiceOver (`apps/ClientApple/UI/Messages/MessageLife.swift`). A new touch or key press shows it again.
+- When the Mac takes no input at all, one panel takes the place of the trackpad, the keys, the Shortcut Bar and the gamepad (`BlockedPanel`, `BlockedPanelView`). It gives the state, 1 next step and End Session. It stays until the block ends. In Full it is a low card, and the picture stays.
+- In Split, the picture does not move when the panel comes or goes. The Vetro Display keeps its size.
+- The panel offers Unlock only on a Mac that this iPhone can unlock. After a stop of the sharing, it offers Choose a Display, which opens Windows. No button of the panel sends input to the Mac.
+- The place of the panel rests for 0.7 seconds when it comes, when its words change and when it goes. So a finger on the trackpad presses no button, and no touch reaches the Mac right after the block.
+- After an unlock, a late report of the lock shows no panel. While the Mac asks its owner to confirm Face ID, the phone does not say View-Only.
+- A Mac that refuses only the front app, or an open password field with an older app, keeps the controls. A message then gives the state and 1 next step for 6 seconds, or for 20 seconds with VoiceOver (`apps/ClientApple/UI/Messages/MessageLife.swift`). A new touch or key press shows it again.
+- The open V menu gives the same state and next step in its first row.
 - `docs/reference/session-end-contract.md` holds the step for a locked Mac, and the texts for an ended Session.
 - The button keeps an orange mark while the block lasts, and VoiceOver reads the state as its value.
 - A Host without feature bit 13 gives no reason. The Client then names View-Only or the locked screen from the older messages.
@@ -129,7 +138,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - Given a zoomed picture, then it fills its region, and each touch and the arrow name the Mac point that is drawn there. An upright iPhone gives it free trackpad height after the zoom ends. The keys, the buttons and the Mac display stay [criterion:SM-ZOOM-1].
 - Given each tool, then it changes one thing. The button stays on screen, clear of the menu bar, the keyboard and each banner [criterion:SM-TOOL-1].
 - Given each size, direction, hand, keyboard and fold, then no part covers the V button or the round keyboard button. A part with no row fails the test [criterion:SM-FREE-1].
-- Given a message at the largest text, then it scrolls in its area and leaves the keys, the bar and the trackpad free. The V button and each tool take their tap [criterion:SM-FREE-2].
+- Given a message, then in Split it starts on the trackpad and leaves the picture free while it fits. At the largest text it scrolls in its area and leaves the keys free. The V button and each tool take their tap [criterion:SM-FREE-2].
 - Given a fold, then the V button, its tools and the composed text stay on one side of it [criterion:SM-FREE-3].
 - Given open tools, then 0 new keys go to the Mac. An open composition goes out first, and a held key completes [criterion:SM-FREE-4].
 - Given one finger path, then each surface gives one pointer path, and a diagonal stays a diagonal. The pointer stops at the edge of the surface. Two fingers on two surfaces count as two [criterion:SM-POINTER-1].
@@ -139,7 +148,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - Given floating keys, then a low pointer comes above them, and the menu bar comes back. A tap hits the drawn Mac point at each zoom [criterion:SM-LIFT-1].
 - Given Touch, then the Mac cursor is in no picture, also after a new display, window or Session. In Split View, one arrow shows only while the trackpad or a mouse moves the pointer [criterion:SM-CURSOR-1].
 - Given the arrow of the Client, then its tip is on the place that Vetro clicks [criterion:SM-ARROW-1].
-- Given a locked, View-Only or refused Mac, or an open password field, then the Host sends 1 reason and injects 0 events. The Client names the state and 1 next step [criterion:SM-BLOCK-1].
+- Given a locked, View-Only, stopped or refused Mac, then the Host sends 1 reason and injects 0 events. The Client names the state and 1 next step until the block ends. A password field does the same only with an older app [criterion:SM-BLOCK-1].
 - Given a password field that opens or closes with no touch on the phone, then the phone learns it in 1 second [criterion:SM-BLOCK-2].
 - Given a person stops sharing on the Mac, then the Host injects 0 later events and starts 0 pictures. It sends no sound, no copy and no app name. A choice of a display or a window on the phone starts all of them again [criterion:SM-STOP-1].
 
@@ -169,6 +178,8 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-FREE-1 | `session-places-table`, `session-places-free`, `session-places-room`, `session-places-drop-label` | `apps/ClientAppleTests/SessionPlacesTests.swift` |
 | SM-FREE-2 | `banner-largest-text`, `banner-long-time`, `practice-full-touch` | `apps/ClientAppleTests/SessionMessageTests.swift` |
 | SM-FREE-2 | `session-places-message` | `apps/ClientAppleTests/SessionPlacesTests.swift` |
+| SM-FREE-2 | `message-spot`, `message-spot-picture`, `message-spot-finger`, `message-pill`, `message-start` | `apps/ClientAppleTests/SessionPlacesTests+Messages.swift` |
+| SM-FREE-2 | `message-picture-free` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
 | SM-FREE-2 | `session-message-hit` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
 | SM-FREE-3 | `session-places-tools` | `apps/ClientAppleTests/SessionPlacesTests.swift` |
 | SM-FREE-4 | `tools-open-no-key` | `apps/ClientAppleTests/PhoneKeyboardInputTests+Compositions.swift` |
@@ -196,6 +207,11 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-BLOCK-1 | `input-block-wire` | `Tests/CoreProtocolTests/InputBlockReasonTests.swift` |
 | SM-BLOCK-1 | `host-input-block-reasons` | `apps/HostMacTests/HostInputBlockTests.swift` |
 | SM-BLOCK-1 | `client-input-block-notice`, `client-view-only-modifier` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |
+| SM-BLOCK-1 | `blocked-panel-texts`, `blocked-panel-unlock`, `blocked-panel-stays`, `blocked-panel-old-news`, `blocked-panel-mac-asks`, `blocked-panel-new-field`, `controls-block-reason` | `apps/ClientAppleTests/BlockedPanelTests.swift` |
+| SM-BLOCK-1 | `blocked-panel-places`, `blocked-panel-message`, `blocked-panel-zoom` | `apps/ClientAppleTests/SessionPlacesTests+Blocked.swift` |
+| SM-BLOCK-1 | `blocked-panel-keyboard` | `apps/ClientAppleTests/PhoneKeyboardMountedTests.swift` |
+| SM-BLOCK-1 | `password-bar-shows`, `client-password-autofill`, `password-sent-truthful` | `apps/ClientAppleTests/ClientPasswordInputTests.swift` |
+| SM-BLOCK-1 | `blocked-panel-audit` | `apps/ClientAppleUITests/AnswerVoiceOverUITests.swift` |
 | SM-BLOCK-2 | `host-input-block-watch` | `apps/HostMacTests/HostInputBlockTests.swift` |
 | SM-STOP-1 | `host-user-stop-input`, `host-user-stop-display-change`, `host-user-stop-reconnect`, `host-user-stop-new-surface`, `host-stop-ends-picture` | `apps/HostMacTests/HostInputBlockTests.swift` |
 | SM-STOP-1 | `host-user-stop-streams`, `host-user-stop-next-session` | `apps/HostMacTests/HostSharingStopTests.swift` |

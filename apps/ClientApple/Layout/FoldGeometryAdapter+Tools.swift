@@ -6,7 +6,7 @@ extension FoldGeometryAdapter {
     static let handleSize = CGSize(width: 120, height: 30)
     private static let shortestToolList: CGFloat = 160
     private static let toolsWithDisplays = CGSize(width: 240, height: 565)
-    private static let lowestBannerArea: CGFloat = 70
+    static let lowestBannerArea: CGFloat = 70
 
     static func bannerArea(
         in layout: WorkspaceLayoutRects,

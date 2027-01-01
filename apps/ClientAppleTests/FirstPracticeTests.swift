@@ -265,27 +265,27 @@ struct FirstPracticeTests {
         let store = try await Self.connect(Defaults().values)
         store.applyScreenSetup(ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true))
         try await TestWindowLease.withWindow(frame: CGRect(origin: .zero, size: screen)) { window in
-            var trackpad = CGRect.zero
+            var frames = WorkspaceMeasuredFrames()
             let root = WorkspaceRootView(
                 store: store,
                 isPadOverride: screen.width > 1000,
                 observesHardwareInput: false,
-                onMeasuredFramesChange: {
-                    trackpad = $0.trackpadFrame
-                }
+                onMeasuredFramesChange: { frames = $0 }
             )
             window.rootViewController = UIHostingController(rootView: root)
             window.makeKeyAndVisible()
-            try await waitForClientCondition(label: "the trackpad") { trackpad.height > 0 }
+            try await waitForClientCondition(label: "the card on the trackpad") {
+                frames.trackpadFrame.height > 0 && frames.statusBannerFrame.height > 20
+            }
             window.layoutIfNeeded()
-            let top = trackpad.minY + window.safeAreaInsets.top
-            let onText = window.hitTest(CGPoint(x: trackpad.minX + 140, y: top + 30), with: nil)
-            let cardEdge = trackpad.maxX - FoldGeometryAdapter.toolButtonSize - FoldGeometryAdapter.toolButtonInset
-            let onSkip = window.hitTest(CGPoint(x: cardEdge - 44, y: top + 30), with: nil)
-            let below = window.hitTest(CGPoint(x: trackpad.midX, y: top + 160), with: nil)
+            let card = frames.statusBannerFrame.offsetBy(dx: 0, dy: window.safeAreaInsets.top)
+            #expect(frames.trackpadFrame.insetBy(dx: -1, dy: -1).contains(frames.statusBannerFrame))
+            let below = window.hitTest(CGPoint(x: card.minX + 140, y: card.maxY + 16), with: nil)
             #expect(below is TrackpadControlUIView)
-            #expect(onText === below)
-            #expect(onSkip !== below)
+            try await waitForClientCondition(label: "a touch on the text that reaches the trackpad") {
+                window.hitTest(CGPoint(x: card.minX + 140, y: card.midY + 3), with: nil) === below
+            }
+            #expect(window.hitTest(CGPoint(x: card.maxX - 44, y: card.midY + 3), with: nil) !== below)
             #expect(store.visibleGuideCard != nil)
         }
         await store.disconnect(reason: "done")

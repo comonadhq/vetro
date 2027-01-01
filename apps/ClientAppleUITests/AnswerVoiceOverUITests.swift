@@ -20,7 +20,6 @@ final class AnswerVoiceOverUITests: XCTestCase {
         try check("approval-command", buttons: ["approval.approve": nil, "approval.deny": "Deny"])
         XCTAssertTrue(app.descendants(matching: .any)["Command to run"].exists)
         try check("approval-ended", buttons: ["approval.done": nil])
-        try check("mac-prompt", hasTools: true)
         try check("workspace-blocked", buttons: ["workspace.leaveField": "Leave the Field"], hasTools: true)
         let banner = app.descendants(matching: .any)["workspace.inputBlockBanner"]
         XCTAssertEqual(banner.label, "A password field is open on the Mac.")
@@ -29,6 +28,52 @@ final class AnswerVoiceOverUITests: XCTestCase {
             "Typing and paste are paused. Finish on the Mac or click outside the field there."
         )
         XCTAssertTrue(app.buttons["workspace.leaveField"].isHittable)
+    }
+
+    // [control:consent-button-target]
+    func testEachButtonThatLetsTheMacActHasItsTarget() throws {
+        launch()
+        let answers = ["approval.inlineAllow": nil, "approval.inlineDeny": "Don’t Allow", "approval.review": "Details"]
+        try check("approval-mac-prompt", buttons: answers, hasTools: true)
+        try check("workspace-password", buttons: ["workspace.passwordBarReturn": "Press Return"], hasTools: true)
+        let fills = ["workspace.passwordBarMacPassword": nil, "workspace.passwordBarReturn": "Press Return"]
+        try check("mac-prompt", buttons: fills, hasTools: true)
+        let isPhone = UIDevice.current.userInterfaceIdiom == .phone
+        try check(
+            "approval-unlock-failed",
+            buttons: ["approval.review": "Review"].merging(isPhone ? ["workspace.macUnlockButton": nil] : [:]) { $1 },
+            hasTools: true
+        )
+    }
+
+    // [control:blocked-panel-audit]
+    func testThePanelOfABlockedMacNamesTheStateAndTheStep() throws {
+        launch()
+        let isPhone = UIDevice.current.userInterfaceIdiom == .phone
+        let titles = [
+            "workspace-locked-ready": "Studio Mac is locked.",
+            "workspace-locked-missed": isPhone ? "Studio Mac is still locked." : "Studio Mac is locked.",
+            "workspace-view-only": "You can only watch.",
+            "workspace-stopped": "Someone stopped sharing on the Mac.",
+            "workspace-no-screen-access": "The Mac does not let Vetro see the screen."
+        ]
+        let unlock: [String: String?] = isPhone ? ["workspace.macUnlockButton": nil] : [:]
+        let steps: [String: [String: String?]] = [
+            "workspace-locked-ready": unlock,
+            "workspace-locked-missed": unlock,
+            "workspace-view-only": ["workspace.zoomButton": "Zoom"],
+            "workspace-stopped": ["workspace.blockedPanel.chooseDisplay": "Choose a Display"]
+        ]
+        for (screen, title) in titles.sorted(by: { $0.key < $1.key }) {
+            let end: [String: String?] = ["workspace.blockedPanel.endSession": "End Session"]
+            try check(screen, buttons: end.merging(steps[screen] ?? [:]) { $1 }, hasTools: true)
+            XCTAssertEqual(app.descendants(matching: .any)["workspace.blockedPanel.title"].label, title)
+            XCTAssertFalse(app.otherElements["workspace.trackpadSurface"].exists, screen)
+        }
+
+        try check("workspace-fan-blocked", hasTools: true, types: .vetro.subtracting(.elementDetection))
+        let reason = app.descendants(matching: .any)["workspace.blockedReason"]
+        XCTAssertTrue(reason.label.hasPrefix("The Mac is locked."), reason.label)
     }
 
     func testFollowedWindowNamesEachButton() throws {
@@ -74,7 +119,12 @@ final class AnswerVoiceOverUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["vetro.screen.approval-strip"].waitForExistence(timeout: 20))
     }
 
-    private func check(_ screen: String, buttons: [String: String?] = [:], hasTools: Bool = false) throws {
+    private func check(
+        _ screen: String,
+        buttons: [String: String?] = [:],
+        hasTools: Bool = false,
+        types: XCUIAccessibilityAuditType = .vetro
+    ) throws {
         try app.open(XCTUnwrap(URL(string: "vetro://ui-test-screen/\(screen)")))
         XCTAssertTrue(app.otherElements["vetro.screen.\(screen)"].waitForExistence(timeout: 20))
         for (identifier, label) in buttons {
@@ -89,6 +139,6 @@ final class AnswerVoiceOverUITests: XCTestCase {
         }
         let tools = app.buttons["workspace.toolButton"]
         XCTAssertEqual(tools.exists && tools.isHittable, hasTools, screen)
-        try performStrictAudit(on: app, screen: screen, systemKeyboardTop: systemKeyboardTop.nextDown)
+        try performStrictAudit(on: app, screen: screen, types: types, systemKeyboardTop: systemKeyboardTop.nextDown)
     }
 }

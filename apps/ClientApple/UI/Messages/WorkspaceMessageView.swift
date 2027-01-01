@@ -26,7 +26,7 @@ struct WorkspaceMessageView: View {
         case .approvalAsks, .approvalWaits, .approvalResult, .fingerStep, .askRuns, .askEnded, .jobAsks, .jobEnded,
              .jobRuns:
             strip
-        case .unlock, .inputBlock, .passwordField, .fileTransfer, .openMicrophone, .dictation, .guide:
+        case .inputBlock, .passwordField, .fileTransfer, .openMicrophone, .dictation, .guide:
             stateMessage
         case .microphoneAsks, .controllerOffer, .pencilOffer, .pictureMode, .awayAccess:
             deviceMessage
@@ -83,8 +83,6 @@ struct WorkspaceMessageView: View {
 
     @ViewBuilder private var stateMessage: some View {
         switch kind {
-        case .unlock:
-            WorkspaceMacUnlockBannerView(store: store)
         case .fileTransfer:
             if let text = store.fileTransferText {
                 fileTransferBanner(text)

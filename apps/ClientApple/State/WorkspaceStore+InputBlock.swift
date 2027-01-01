@@ -64,6 +64,7 @@ extension WorkspaceStore {
     func handleIncomingInputBlock(_ reason: InputBlockReason?) {
         let question = sessionQuestion
         let wasStopped = blockOfThePointer != nil
+        if reason != screenState.reportedBlock { screenState.isBlockNoticeVisible = false }
         screenState.reportedBlock = reason
         if inputBlockReason == .screenLocked {
             screenState.passwordPromptNoticeID = nil

@@ -165,15 +165,16 @@ final class VoiceOverUITests: XCTestCase {
         try performStrictAudit(on: app, screen: "lobby-asleep")
 
         try show("workspace-locked", in: app)
-        let locked = app.descendants(matching: .any)["workspace.inputBlockBanner"]
+        let locked = app.descendants(matching: .any)["workspace.blockedPanel.title"]
         XCTAssertTrue(locked.waitForExistence(timeout: 5))
-        XCTAssertEqual(locked.label, "The Mac is locked.")
-        XCTAssertEqual(
-            locked.value as? String,
+        XCTAssertEqual(locked.label, "Studio Mac is locked.")
+        XCTAssertTrue(app.staticTexts[
             UIDevice.current.userInterfaceIdiom == .pad
                 ? "To unlock it with Vetro, use an iPhone."
-                : "Turn on Unlock With iPhone in Vetro for Mac."
-        )
+                : "Your iPhone cannot unlock it yet. Next time you are at the Mac, open Vetro there and "
+                + "turn on Unlock With iPhone."
+        ].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["workspace.blockedPanel.endSession"].label, "End Session")
 
         try show("lobby-waiting", in: app)
         let waiting = app.descendants(matching: .any)["lobby.reconnection"]
@@ -213,12 +214,13 @@ final class VoiceOverUITests: XCTestCase {
         let toolButton = viewOnly.buttons["workspace.toolButton"]
         XCTAssertTrue(toolButton.waitForExistence(timeout: 10))
         XCTAssertEqual(toolButton.value as? String, "View-Only is on.")
-        XCTAssertFalse(viewOnly.buttons["workspace.key.dictation"].isEnabled)
-        XCTAssertTrue(viewOnly.buttons["workspace.shortcut.copy"].isEnabled)
-        let message = viewOnly.descendants(matching: .any)["workspace.inputBlockBanner"]
-        XCTAssertEqual(message.label, "View-Only is on.")
+        XCTAssertFalse(viewOnly.buttons["workspace.key.dictation"].exists)
+        XCTAssertFalse(viewOnly.buttons["workspace.shortcut.copy"].exists)
+        XCTAssertTrue(viewOnly.buttons["workspace.zoomButton"].isHittable)
+        let title = viewOnly.descendants(matching: .any)["workspace.blockedPanel.title"]
+        XCTAssertEqual(title.label, "You can only watch.")
         try performStrictAudit(on: viewOnly, screen: "workspace-split-view-only")
-        XCTAssertTrue(message.exists, "The message left during the audit")
+        XCTAssertTrue(title.exists, "The panel left during the audit")
     }
 
     func testTailnetCardReadsReadyOnceAndKeepsTheAccountActions() throws {

@@ -199,7 +199,7 @@ struct VetroFunctionTests {
                 setup: phone.store.screenSetup,
                 isOverPicture: true,
                 facts: FunctionFacts(isConnected: true),
-                blockedReason: nil,
+                blocked: nil,
                 macLine: "Studio Mac",
                 listFrame: CGRect(x: -150, y: -300, width: compact ? 240 : 300, height: 600),
                 isOpen: .constant(true),

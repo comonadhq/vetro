@@ -33,6 +33,13 @@
         case surfaceNotice = "surface-notice"
         case workspaceBlocked = "workspace-blocked"
         case workspaceLocked = "workspace-locked"
+        case workspaceLockedReady = "workspace-locked-ready"
+        case workspaceLockedMissed = "workspace-locked-missed"
+        case workspaceViewOnly = "workspace-view-only"
+        case workspaceStopped = "workspace-stopped"
+        case workspaceNoScreen = "workspace-no-screen-access"
+        case workspaceFanBlocked = "workspace-fan-blocked"
+        case workspacePassword = "workspace-password"
         case macPrompt = "mac-prompt"
         case workspacePractice = "workspace-practice"
         case workspacePracticeTouch = "workspace-practice-touch"
@@ -69,6 +76,7 @@
         case approvalBrief = "approval-brief"
         case approvalOverPage = "approval-over-page"
         case approvalLocked = "approval-locked"
+        case approvalMacPrompt = "approval-mac-prompt"
         case jobRunning = "job-running"
         case jobAsks = "job-asks"
         case jobQuestion = "job-question"
@@ -294,6 +302,13 @@
             case .surfaceNotice: WorkspaceFixture.surfaceNotice
             case .workspaceBlocked: WorkspaceFixture.blocked
             case .workspaceLocked: WorkspaceFixture.locked
+            case .workspaceLockedReady: WorkspaceFixture.lockedReady
+            case .workspaceLockedMissed: WorkspaceFixture.lockedMissed
+            case .workspaceViewOnly: WorkspaceFixture.viewOnly
+            case .workspaceStopped: WorkspaceFixture.stopped
+            case .workspaceNoScreen: WorkspaceFixture.noScreen
+            case .workspaceFanBlocked: WorkspaceFixture.fanBlocked
+            case .workspacePassword: WorkspaceFixture.password
             case .macPrompt: WorkspaceFixture.macPrompt
             case .workspacePractice: WorkspaceFixture.practice
             case .workspacePracticeTouch: WorkspaceFixture.practiceTouch
@@ -330,6 +345,7 @@
             case .approvalBrief: ApprovalFixture.brief
             case .approvalOverPage: ApprovalFixture.overPage
             case .approvalLocked: ApprovalFixture.locked
+            case .approvalMacPrompt: ApprovalFixture.macPrompt
             case .jobRunning: JobFixture.running
             case .jobAsks: JobFixture.asks
             case .jobQuestion: JobFixture.question

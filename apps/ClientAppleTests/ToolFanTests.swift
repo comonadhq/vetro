@@ -64,7 +64,7 @@ struct ToolFanTests {
             setup: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false),
             isOverPicture: true,
             facts: FunctionFacts(isConnected: true, canSplit: FoldGeometryAdapter.canSplit(snapshot)),
-            blockedReason: nil,
+            blocked: nil,
             macLine: "Studio Mac · Connected on this network",
             listFrame: list.offsetBy(dx: -button.x, dy: -button.y),
             isOpen: .constant(true),

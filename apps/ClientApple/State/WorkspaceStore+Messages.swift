@@ -40,8 +40,9 @@ extension WorkspaceStore {
     }
 
     func takeWords(in place: MessagePlace) -> String? {
-        let (visible, open) = (messages(in: place), openMessages)
-        let words = screenState.voice.take(visible, of: open)
+        let block = [blockedMessage].compactMap(\.self)
+        let visible = (place.showsBlockedPanel ? block : []) + messages(in: place)
+        let words = screenState.voice.take(visible, of: openMessages + block)
         return words.isEmpty ? nil : words.joined(separator: " ")
     }
 
@@ -159,7 +160,7 @@ extension WorkspaceStore {
             displayFocusState.surfaceNoticeBanner.map {
                 Self.notice(.surfaceNotice, $0, number: displayFocusState.noticeCount)
             },
-            macUnlockState.noticeMessage.map {
+            blockedPanel?.reason == .screenLocked ? nil : macUnlockState.noticeMessage.map {
                 Self.notice(
                     .unlockNotice,
                     $0,
@@ -176,8 +177,6 @@ extension WorkspaceStore {
                 )
             },
             biometricReconfirmMessage,
-            canOfferBiometricMacUnlock
-                ? OpenMessage(.unlock, words: String(localized: "Mac is locked")) : nil,
             blockMessage,
             visibleMacPrompt.flatMap { prompt -> OpenMessage? in
                 guard !isMacPromptHandledInPasswordBar(prompt) else {
@@ -229,6 +228,8 @@ extension WorkspaceStore {
                 words: Self.sentences(fieldNotice.title, fieldNotice.nextStep),
                 endsByItself: !isLeavingField
             )
+        case _? where blockOfTheWholeMac != nil:
+            return nil
         case let reason?:
             return OpenMessage(
                 .inputBlock,

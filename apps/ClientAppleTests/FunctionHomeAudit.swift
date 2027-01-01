@@ -109,7 +109,7 @@ struct FunctionStart {
         Self("MacKeyboardView(", in: "WorkspaceRootView+Workspace.swift", of: ["dictation"]),
         Self("store.openShortcutEditor", in: "ShortcutBarView.swift", of: ["editShortcutBar"]),
         Self("store.swapKeyboard(", in: "WorkspaceRootView+PhoneKeyboard.swift", of: ["deviceKeyboard"]),
-        Self("requestBiometricMacUnlock(", in: "WorkspaceMacUnlockBannerView.swift", of: ["unlockMac"]),
+        Self("requestBiometricMacUnlock(", in: "BlockedPanelView.swift", of: ["unlockMac"]),
         Self("setVetroDisplay(", in: "DisplayFocusSheetView.swift", of: ["vetroDisplay"]),
         Self("chooseMacTextSize(", in: "DisplayFocusSheetView.swift", of: ["textSize"]),
         Self("setOnlyThisDisplay(", in: "DisplayFocusSheetView.swift", of: ["onlyThisDisplay"]),
@@ -207,7 +207,7 @@ private extension FunctionPlace {
         case .thisMac: ["MacPanelView.swift", "VetroAction.swift"]
         case .macKeyboard: ["MacKeyboardView.swift", "WorkspaceRootView+PhoneKeyboard.swift"]
         case .shortcutBar: ["ShortcutBarView.swift"]
-        case .macPicture: ["WorkspaceMacUnlockBannerView.swift"]
+        case .macPicture: ["BlockedPanelView.swift"]
         case .firstScreen: ["WorkspaceLobbyView.swift"]
         case .macDetails: ["MacDetailsSections.swift", "MacStartSection.swift", "WaysSection.swift"]
         case .paymentPage: ["PersonalUpgradeSheetView.swift"]

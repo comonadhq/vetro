@@ -6,10 +6,21 @@ extension WorkspaceRootView {
     }
 
     var guideCardHeight: CGFloat? {
-        guard store.visibleGuideCard != nil else {
+        store.visibleGuideCard.map { _ in topCardHeight }
+    }
+
+    var messageHeight: CGFloat? {
+        let place = MessagePlace.workspace(isCovered: !isStripOnTheWorkspace, showsGuide: true)
+        let kinds = store.messages(in: place).map(\.id.kind)
+        guard !kinds.isEmpty else {
             return nil
         }
-        return dynamicTypeSize.isAccessibilitySize ? .infinity : SessionPlaces.shortestGuideCard
+        return kinds.count == 1 && kinds.allSatisfy(\.isShort)
+            ? topCardHeight : max(topCardHeight, SessionPlaces.tallMessage)
+    }
+
+    private var topCardHeight: CGFloat {
+        dynamicTypeSize.isAccessibilitySize ? .infinity : SessionPlaces.shortestGuideCard
     }
 
     @ViewBuilder

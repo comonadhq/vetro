@@ -37,7 +37,9 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `workspace-tabletop` | W3 | The keyboard in the bottom half, and the bar at the bottom edge. |
 | Client | `workspace-full-touch` | W4 | The Mac picture on the whole screen with direct touch and one floating button. |
 | Client | `surface-notice` | W1 | The surface notice as rounded glass with a glyph, as many lines as the text needs and one action. |
-| Client | `workspace-blocked` | W1 | The banner names an open password field and the next step, and the button has an orange mark. |
+| Client | `workspace-blocked` | W1 | With an older Mac app: the banner names an open password field and the next step, and the button has an orange mark. |
+| Client | `workspace-password` | `S8` | A password field with a present Mac app: the password bar above the keyboard of the phone, and no block. |
+| Client | `mac-prompt` | `S8` | A password question of macOS: the high password bar with the button Mac Password. |
 | Client | `workspace-simulator` | `#163` | The badge of Simulator Fingers over the Mac picture. |
 | Client | `workspace-fan` | W1 | The V menu: two choices, the switch Keyboard, three pages and End Session. |
 | Client | `workspace-practice-bigger` | `SE-6` | The practice step for a bigger picture, with the blue edge of the picture. |
@@ -52,7 +54,11 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `workspace-pencil` | `#165` | The badge of Draw With Pencil over the Mac picture. |
 | Client | `workspace-mac-care` | P1 | The page Care in This Mac, with 4 rows and a Back button. |
 | Client | `workspace-mac-panel-simulator` | `#163` | This Mac with a mode that is on: a filled tile with a check mark. |
-| Client | `workspace-locked` | `#238` | The banner names a locked Mac and the setting Unlock With iPhone. |
+| Client | `workspace-locked` | `#238` | The panel names a locked Mac and the setting Unlock With iPhone. |
+| Client | `workspace-locked-ready`, `workspace-locked-missed` | `SE-2`, `TR-11` | The panel with the button Unlock, before and after a failed unlock. An iPad says that the unlock needs an iPhone. |
+| Client | `workspace-view-only`, `workspace-stopped`, `workspace-no-screen-access` | `SE-2` | The panel in View-Only, after a stop of the sharing and without Screen Recording. |
+| Client | `workspace-fan-blocked` | `SE-2` | The open V menu with the reason and the next step in its first row. |
+| Client | `approval-mac-prompt` | `TR-11` | A permission question of macOS with its two answers, 44 points high. |
 | Client | `pair-mac` | P5, M1 | The scanner fills the sheet, with a rounded viewfinder and "Enter Details Instead". |
 | Client | `pair-mac-found`, `pair-mac-digits`, `pair-mac-paired` | `PF-11` | The square after a read code: the name of the Mac, its 6 digits and the end. |
 | Client | `pair-mac-camera-off`, `pair-mac-no-camera` | `PF-7` | The square with no camera, with one button that helps. |
@@ -192,7 +198,7 @@ The references are input only. This document uses a neutral key for each referen
 - `CameraAccess` gives the state of the camera, and `PairingScannerView` gives the text and the button for a camera that is off or missing (`apps/ClientApple/UI/PairingScannerView.swift`).
 - The tailnet sign-in, Windows and Cloudflare Sign-In sheets use the kit cards (`apps/ClientApple/UI/`).
 - `PrivacyLockOverlayView` shows the blurred screen. After a failed check, a small card has one title, one line and one button (`apps/ClientApple/UI/PrivacyLockOverlayView.swift`). The Vetro mark shows only at a cold launch, when there is no screen to blur.
-- Each message on the Mac picture is a `KitBanner`: rounded glass, all lines of its text and buttons of 44 points. Only the live text of a dictation stops at 2 lines (`apps/ClientApple/UI/Kit/KitBanner.swift`).
+- Each message in the Session is a `KitBanner`: rounded glass, all lines of its text and buttons of 44 points. Only the live text of a dictation stops at 2 lines (`apps/ClientApple/UI/Kit/KitBanner.swift`).
 - A reconnection keeps the blurred last screen with one card (`apps/ClientApple/UI/HeldMacView.swift`). After Show My Macs, the first screen has its card, so nothing covers Settings and Add Mac (`apps/ClientApple/UI/ReconnectionCardView.swift`).
 
 ## Client Settings, lobby, iPad full-screen pose and biometry (B12/S2)
@@ -241,7 +247,7 @@ The references are input only. This document uses a neutral key for each referen
 - Each text token on each of its surfaces has a contrast ratio of 4.5:1 or more in light and in dark. A text token set to its card color fails [criterion:KIT-1].
 - The Client, the Host and the website have each color of the table in `docs/brand.md`, and no app has a second copy. The accent color and the launch color come from the same table [criterion:KIT-2].
 - A step shows 01, 02, 03 and says "Step 2 of 3". A done step shows a check mark and says "done". The edge light has the 3 colors of the brand, and it is plain with no glass. Nothing moves with Reduce Motion [criterion:KIT-3].
-- Copper is on each button that lets the Mac act or gives a right, and on no button that only goes to the next page. "Confirm on Mac" is Cobalt, because it gives no right to act [criterion:KIT-4].
+- Copper is on each button that lets the Mac act or gives a right, and on no button that only goes to the next page. "Confirm on Mac" is Cobalt, because it gives no right to act. On the phone, each button for an answer has a target of 44 points [criterion:KIT-4].
 - Both apps give the 3 ways in the same order, with the same names, lines and symbols. Each address belongs to 1 way [criterion:WAY-1].
 - In the drawing, the Mac is at the left of the phone. Only the Wi-Fi house holds the phone. Only a broken way has a gap [criterion:WAY-2].
 - The connecting page draws the way that the Client dials. On cellular, it never draws Wi-Fi for a Mac with a different way [criterion:WAY-3].
@@ -269,6 +275,7 @@ The references are input only. This document uses a neutral key for each referen
 | KIT-4 | `consent-buttons` | `apps/SharedTests/ConsentButtonTests.swift` | "Copper is on each button that lets the Mac act or gives a right" |
 | KIT-4 | `navigation-buttons` | `apps/SharedTests/ConsentButtonTests.swift` | "A button that only goes to the next page has no Copper" |
 | KIT-4 | `consent-buttons-count` | `apps/SharedTests/ConsentButtonTests.swift` | "A new Copper button gets its row in the table" |
+| KIT-4 | `consent-button-target` | `apps/ClientAppleUITests/AnswerVoiceOverUITests.swift` | `testEachButtonThatLetsTheMacActHasItsTarget` |
 | WAY-1 | `mac-way-table` | `apps/SharedTests/MacWayTests.swift` | "The three ways keep their order, names, lines and symbols on both apps" |
 | WAY-1 | `mac-way-of-route` | `apps/SharedTests/MacWayTests.swift` | "Each address belongs to one way, and a Quick Tunnel is Cloudflare" |
 | WAY-2 | `way-diagram-places` | `apps/SharedTests/MacWayTests.swift` | "The Mac is at the left, and only the Wi-Fi house holds the phone" |

@@ -59,15 +59,18 @@ extension FoldGeometryAdapter {
 
 extension SessionPlaces {
     static let shortestGuideCard: CGFloat = 76
+    static let tallMessage: CGFloat = 120
 
     var pillRow: CGRect? {
-        guard panel == nil, !isSpeedCardOpen, !isComposing, !isPasswordBarOpen,
+        guard panel == nil, block == nil, !isSpeedCardOpen, !isComposing, !isPasswordBarOpen,
               let row = FoldGeometryAdapter.pillRow(in: layout, snapshot: snapshot, hasSwapButton: hasSwapButton)
         else {
             return nil
         }
-        guard let guideCardHeight, let trackpad = layout.trackpadFrame,
-              row.minY - trackpad.minY < guideCardHeight
+        let spot = trackpadSpot
+        let cards = [guideCardHeight, spot == nil ? nil : messageHeight].compactMap(\.self)
+        guard let height = cards.max(), let trackpad = layout.trackpadFrame,
+              row.minY - (spot?.top ?? trackpad.minY) < height
         else {
             return row
         }
@@ -75,6 +78,6 @@ extension SessionPlaces {
     }
 
     var zoomPill: CGRect? {
-        pillRow.map { FoldGeometryAdapter.zoomPill(in: $0, snapshot: snapshot) }
+        blockedPlace?.zoomPill ?? pillRow.map { FoldGeometryAdapter.zoomPill(in: $0, snapshot: snapshot) }
     }
 }

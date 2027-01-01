@@ -26,6 +26,13 @@
         case surfaceNotice
         case blocked
         case locked
+        case lockedReady
+        case lockedMissed
+        case viewOnly
+        case stopped
+        case noScreen
+        case fanBlocked
+        case password
         case macPrompt
         case practice
         case practiceTouch
@@ -66,7 +73,8 @@
             switch self {
             case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .locked, .fan, .macPanel,
                  .macPanelViewOnly, .commands, .commandsStart, .shortcutEditor, .practice, .macPanelBlackScreens,
-                 .macPanelSimulator, .macCare, .macPrompt, .held, .heldLong, .heldOffline, .heldPlain:
+                 .macPanelSimulator, .macCare, .macPrompt, .held, .heldLong, .heldOffline, .heldPlain, .lockedReady,
+                 .lockedMissed, .viewOnly, .stopped, .noScreen, .fanBlocked, .password:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
             case .splitTouch: ScreenSetup(model: .touch, view: .split, isKeyboardShown: false)
             case .splitTouchKeyboard: ScreenSetup(model: .touch, view: .split, isKeyboardShown: true)
@@ -147,7 +155,7 @@
                     store: store,
                     foldObservationOverride: foldObservation(in: proxy.size),
                     observesHardwareInput: false,
-                    isToolFanOpen: [.fan, .gamepadFan].contains(fixture),
+                    isToolFanOpen: [.fan, .gamepadFan, .fanBlocked].contains(fixture),
                     isMacPanelPresented: [
                         .macPanel, .macPanelViewOnly, .macPanelBlackScreens, .macPanelSimulator, .macCare
                     ].contains(fixture)
@@ -295,7 +303,7 @@
             store.connectionState = .connected(
                 hostName: "Studio Mac",
                 displays: flags.hasTwoDisplays ? [display, second] : [display],
-                hostInputEnabled: !flags.isViewOnly && fixture != .macPanelViewOnly
+                hostInputEnabled: !flags.isViewOnly && ![.macPanelViewOnly, .viewOnly].contains(fixture)
             )
             store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
             if fixture == .phoneKeyboard || fixture == .phoneKeyboardFull {
@@ -351,21 +359,49 @@
         }
 
         private static func showBlock(for fixture: WorkspaceFixture, in store: WorkspaceStore) {
-            if fixture == .blocked {
-                store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
-                store.handleIncomingInputBlock(.passwordField)
+            func agree(on features: ProtocolFeatureSet = .v1Baseline) {
+                store.sessionStateMachine = (try? FixtureSession.agreed(features: features))
+                    ?? store.sessionStateMachine
             }
-            if fixture == .locked {
+            func lock(allowsUnlock: Bool) {
+                agree()
                 store.handleIncomingInputBlock(.screenLocked)
-                store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
                 store.macUnlockState.hostLockState = HostLockStatePayload(
                     isScreenLocked: true,
-                    isRemoteUnlockEnabled: false,
-                    isRemoteUnlockConfigured: false
+                    isRemoteUnlockEnabled: allowsUnlock,
+                    isRemoteUnlockConfigured: allowsUnlock
                 )
             }
-            if fixture == .macPrompt {
+            func openPasswordField() {
+                agree()
+                store.handleIncomingTextFocus(TextFocus(field: 1, isOneLine: true, isPassword: true, cursor: nil))
+            }
+            switch fixture {
+            case .blocked:
+                agree(on: .v1Baseline.subtracting([.passwordTextFocus]))
+                store.handleIncomingInputBlock(.passwordField)
+            case .locked:
+                lock(allowsUnlock: false)
+            case .lockedReady, .fanBlocked:
+                lock(allowsUnlock: true)
+            case .lockedMissed:
+                lock(allowsUnlock: true)
+                store.macUnlockState.noticeMessage = WorkspaceStore.macUnlockNotice(for: .refusedBiometryFailed)
+                store.macUnlockState.isFailureNotice = true
+            case .stopped:
+                store.handleIncomingInputBlock(.sharingStopped)
+            case .noScreen:
+                store.handleIncomingInputBlock(.screenRecordingMissing)
+            case .password:
+                openPasswordField()
+            case .macPrompt:
+                openPasswordField()
+                store.passwordFillState.hostState = PasswordFillStatePayload(
+                    isEnabled: true, isConfigured: true, isSecureInputActive: true
+                )
                 store.handleIncomingMacPrompt(.password)
+            default:
+                break
             }
         }
 
@@ -404,60 +440,6 @@
                 payload: ControlMessage.welcome(welcome).encode()
             ))
             return session
-        }
-    }
-
-    enum MenuFixture {
-        static let appID = "com.apple.TextEdit"
-
-        static var pinned: [MenuCommandName] {
-            guard let app = try? FrontmostAppBundleID(appID) else {
-                return []
-            }
-            return ["Save As…", "Save"].compactMap { try? MenuCommandName(app: app, path: ["File", $0]) }
-        }
-
-        static func state(isSheetPresented: Bool, hasWord: Bool) -> ClientMenuState {
-            guard let bundleID = try? FrontmostAppBundleID(appID),
-                  let app = try? MenuApp(bundleID: bundleID, name: "TextEdit")
-            else {
-                return ClientMenuState()
-            }
-            let rows = [
-                row(app, ["File", "Save"], [.command], "S"),
-                row(app, ["File", "Save As…"], [.option, .shift, .command], "S"),
-                row(app, ["File", "Export as PDF…"], nil, nil),
-                row(app, ["File", "Revert To", "Last Saved"], nil, nil, isAvailable: false),
-                row(app, ["Edit", "Spelling and Grammar", "Check Document Now"], [.command], ";")
-            ].compactMap(\.self)
-            let matches = try? MenuMatches(app: app, rows: rows, hasMore: true)
-            return ClientMenuState(
-                isSheetPresented: isSheetPresented,
-                word: hasWord ? "sa" : "",
-                outcome: hasWord ? matches.map(MenuSearchOutcome.found) : nil,
-                keptRows: Dictionary(uniqueKeysWithValues: rows.prefix(2).map { row in
-                    let isAvailable = row.command.title == "Save"
-                    return (row.command, MenuCommandMatch(
-                        command: row.command,
-                        isAvailable: isAvailable,
-                        shortcut: row.shortcut
-                    ))
-                })
-            )
-        }
-
-        private static func row(
-            _ app: MenuApp,
-            _ path: [String],
-            _ modifiers: KeyModifiers?,
-            _ key: String?,
-            isAvailable: Bool = true
-        ) -> MenuCommandMatch? {
-            guard let command = try? MenuCommandName(app: app.bundleID, path: path) else {
-                return nil
-            }
-            let shortcut = modifiers.flatMap { held in key.flatMap { try? MenuShortcut(modifiers: held, key: $0) } }
-            return MenuCommandMatch(command: command, isAvailable: isAvailable, shortcut: shortcut)
         }
     }
 #endif

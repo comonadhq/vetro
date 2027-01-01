@@ -59,8 +59,10 @@ This contract gives the facts of issue #238. The Client names the reason when th
 ## A locked Mac
 
 - `LockedMacStep` holds the next step for a locked Mac (`apps/ClientApple/UI/InputBlockBannerView.swift`).
+- The panel of a blocked Mac names the Mac and shows the step until the lock ends (`b20-s1-screen-models-contract.md`). End Session is below the step.
 - The setting has one name on the phone and on the Mac: Unlock With iPhone.
-- An iPhone shows Unlock when the setting is on. With the setting off, the step says to turn it on. With no saved password, it says to set it up again.
+- An iPhone shows Unlock when the setting is on. After a failed unlock, the panel says that the Mac is still locked and gives the reason. The button Unlock stays.
+- With the setting off, the step says to turn it on at the next visit to the Mac. With no saved password, it says to set it up again there.
 - During View-Only, and with an older Host, the step says to unlock the Mac at the Mac.
 - An iPad says that the unlock needs an iPhone.
 
@@ -79,7 +81,7 @@ This contract gives the facts of issue #238. The Client names the reason when th
 - Given a lost connection, then the Client reconnects first. It gives the cause when the tries fail, and it names the network when this device has none [criterion:END-CLIENT-3].
 - Given a lost connection, then the page of the Session stays as a blur through the gap, the tries and a missing network. It returns with the same tools [criterion:END-PLACE-1].
 - Given the last failed try, End Session, App Lock or Show My Macs, then no held picture stays [criterion:END-PLACE-2].
-- Given a locked Mac, then the Client names Unlock, the setting on the Mac or the need for an iPhone [criterion:END-LOCK-1].
+- Given a locked Mac, then the Client names Unlock, the setting on the Mac or the need for an iPhone. After a failed unlock it gives the reason beside the button [criterion:END-LOCK-1].
 
 ## Tests
 
@@ -106,6 +108,7 @@ This contract gives the facts of issue #238. The Client names the reason when th
 | END-CLIENT-3 | `client-end-network-returns` | `apps/ClientAppleTests/ClientSessionEndCardTests.swift` |
 | END-CLIENT-3 | `client-end-card-stops`, `client-end-background-tries`, `client-end-card-tries`, `client-end-offline-tap` | `apps/ClientAppleTests/ClientSessionEndCardTests.swift` |
 | END-LOCK-1 | `client-locked-step`, `client-locked-words` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |
+| END-LOCK-1 | `lock-panel-result` | `apps/ClientAppleTests/ClientBiometricUnlockTests.swift` |
 
 ## Walk with real devices
 

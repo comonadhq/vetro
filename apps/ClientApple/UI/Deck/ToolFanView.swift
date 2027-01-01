@@ -82,7 +82,7 @@ struct ToolFanView: View {
     let setup: ScreenSetup
     let isOverPicture: Bool
     let facts: FunctionFacts
-    let blockedReason: LocalizedStringResource?
+    let blocked: BlockNotice?
     let macLine: String
     let listFrame: CGRect
     var isLeftHanded = false
@@ -172,7 +172,7 @@ struct ToolFanView: View {
         }
         .glassEffect(optics.glass ? .regular.tint(palette.barButton.color).interactive() : .identity, in: .circle)
         .overlay(alignment: .topTrailing) {
-            if blockedReason != nil, !isOpen {
+            if blocked != nil, !isOpen {
                 Image(systemName: "exclamationmark.circle.fill")
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(.white, KitTint.caution.color)
@@ -180,10 +180,10 @@ struct ToolFanView: View {
                     .accessibilityHidden(true)
             }
         }
-        .opacity(isResting && optics.glass && blockedReason == nil && isOverPicture ? 0.45 : 1)
+        .opacity(isResting && optics.glass && blocked == nil && isOverPicture ? 0.45 : 1)
         .accessibilityLabel("Vetro Controls")
         .accessibilityInputLabels(["Vetro Controls", "V"])
-        .accessibilityValue(Text(blockedReason ?? (setup.model == .pointer ? "Pointer" : "Touch")))
+        .accessibilityValue(Text(blocked?.title ?? (setup.model == .pointer ? "Pointer" : "Touch")))
         .accessibilityHint(isOpen ? "Closes the controls" : "Changes how you control the Mac")
         .accessibilityIdentifier("workspace.toolButton")
     }
@@ -270,6 +270,10 @@ struct ToolFanView: View {
     }
 
     @ViewBuilder private var choices: some View {
+        if let blocked {
+            FanReason(notice: blocked, stacks: stacksRows)
+            Divider()
+        }
         if let gamepad {
             ForEach(GamepadTool.allCases) { tool in
                 gamepadRow(tool, of: gamepad)

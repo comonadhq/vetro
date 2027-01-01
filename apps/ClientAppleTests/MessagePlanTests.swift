@@ -11,19 +11,19 @@ import UIKit
 struct MessagePlanTests {
     private static let order: [MessageKind] = [
         .approvalAsks, .fingerStep, .jobAsks, .microphoneAsks, .approvalWaits, .askRuns, .unlockNotice,
-        .passwordFillNotice, .biometricReconfirm, .unlock,
-        .inputBlock, .macPrompt, .passwordField, .surfaceNotice, .approvalResult, .askEnded, .jobEnded, .menuNotice,
-        .fileTransfer, .openMicrophone, .dictation, .clipboard, .hostClipboard, .power, .hostUpdate, .controllerOffer,
-        .pencilOffer, .jobRuns, .awayAccess, .guide, .pictureMode
+        .passwordFillNotice, .biometricReconfirm, .inputBlock, .macPrompt, .passwordField, .surfaceNotice,
+        .approvalResult, .askEnded, .jobEnded, .menuNotice, .fileTransfer, .openMicrophone,
+        .dictation, .clipboard, .hostClipboard, .power, .hostUpdate, .controllerOffer, .pencilOffer,
+        .jobRuns, .awayAccess, .guide, .pictureMode
     ]
     private static let questions: Set<MessageKind> = [.approvalAsks, .fingerStep, .jobAsks, .microphoneAsks]
     private static let results: Set<MessageKind> = [.approvalResult, .askEnded, .jobEnded]
     private static let alwaysInReach: Set<MessageKind> = [
-        .unlock, .unlockNotice, .passwordFillNotice, .biometricReconfirm, .askRuns, .askEnded, .openMicrophone,
+        .unlockNotice, .passwordFillNotice, .biometricReconfirm, .askRuns, .askEnded, .openMicrophone,
         .pictureMode
     ]
 
-    @Test("Each pair of messages has one order, and Unlock and Stop stay in reach [control:message-pairs]")
+    @Test("Each pair of messages has one order, and Stop stays in reach [control:message-pairs]")
     func eachPairHasOneOrder() {
         #expect(Set(Self.order) == Set(MessageKind.allCases))
         for (place, first) in Self.order.enumerated() {
@@ -131,26 +131,27 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("After a failed unlock, a strip hides neither the reason nor Unlock [control:client-message-unlock]")
+    @Test("A strip hides neither the result of an unlock nor the button Unlock [control:client-message-unlock]")
     func stripHidesNoUnlock() async throws {
         let phone = try await approvalPhone()
         try await phone.transport.enqueueControl(.hostLockState(Self.lockedHostState))
         try await waitForCondition { phone.store.canOfferBiometricMacUnlock }
         try phone.store.applyApprovalControl(.approvalRequest(.sample()))
-        #expect(phone.store.shownKinds == [.approvalAsks, .unlock])
+        #expect(phone.store.shownKinds == [.approvalAsks])
+        #expect(phone.store.blockedPanel?.step == .unlock)
 
         let unlock = try #require(await phone.store.requestBiometricMacUnlock())
         let refusal = UnlockResultPayload(requestID: unlock, status: .refusedBiometryFailed)
         try await phone.transport.enqueueControl(.unlockResult(refusal))
         try await waitForCondition { phone.store.macUnlockState.noticeMessage != nil }
-        #expect(phone.store.shownKinds == [.approvalAsks, .unlockNotice, .unlock])
+        #expect(phone.store.shownKinds == [.approvalAsks])
 
         let text = try await recognizeRenderedLines(
-            in: WorkspaceStatusBannersOverlay(store: phone.store),
-            size: CGSize(width: 402, height: 400),
+            in: WorkspaceRootView(store: phone.store, observesHardwareInput: false),
+            size: CGSize(width: 402, height: 874),
             style: .light
         ).map(\.text).joined(separator: "\n")
-        for part in ["Review", "Dismiss", "Unlock"] {
+        for part in ["Review", "still locked", "not approved", "Unlock", "End Session"] {
             #expect(text.contains(part), "\(text)")
         }
         await phone.store.disconnect(reason: "test complete")
@@ -181,14 +182,13 @@ extension ClientBiometricUnlockTests {
         #expect(title.midYFromTop < 0.2, "\(title)")
     }
 
-    @Test("At the largest text, a reason leaves Unlock in the picture [control:client-message-large-text]")
-    func largestTextKeepsUnlock() async throws {
+    @Test("At the largest text, a result leaves the open microphone in reach [control:client-message-large-text]")
+    func largestTextKeepsTheOpenMicrophone() async throws {
         let phone = try await approvalPhone()
-        try await phone.transport.enqueueControl(.hostLockState(Self.lockedHostState))
-        try await waitForCondition { phone.store.canOfferBiometricMacUnlock }
+        phone.store.productivity.dictationState = .listening(volatileText: "Hello")
         phone.store.macUnlockState.noticeMessage = WorkspaceStore.macUnlockNotice(for: .refusedBiometryFailed)
         phone.store.macUnlockState.isFailureNotice = true
-        #expect(phone.store.shownKinds == [.unlockNotice, .unlock])
+        #expect(phone.store.shownKinds == [.unlockNotice, .openMicrophone])
 
         let text = try await recognizeRenderedLines(
             in: WorkspaceStatusBannersOverlay(store: phone.store)
@@ -196,7 +196,7 @@ extension ClientBiometricUnlockTests {
             size: CGSize(width: 402, height: 248),
             style: .light
         ).map(\.text).joined(separator: " ")
-        for part in ["not approved", "Dismiss", "Unlock"] {
+        for part in ["not approved", "Dismiss", "Stop"] {
             #expect(text.contains(part), "\(text)")
         }
         await phone.store.disconnect(reason: "test complete")
@@ -210,11 +210,12 @@ extension ClientBiometricUnlockTests {
         let job = UUID()
         phone.store.jobs.board.follow(job)
         try phone.store.applyJobControl(.jobState(JobState(id: job, app: "Film", title: "", phase: .ended(.finished))))
-        #expect(phone.store.shownKinds == [.unlock, .jobEnded])
+        #expect(phone.store.shownKinds == [.jobEnded])
         let request = try ApprovalRequest.sample()
         phone.store.applyApprovalControl(.approvalRequest(request))
         phone.store.applyApprovalControl(.approvalEnded(id: request.id, .expired))
-        #expect(phone.store.shownKinds == [.unlock, .approvalResult, .jobEnded])
+        #expect(phone.store.shownKinds == [.approvalResult, .jobEnded])
+        #expect(phone.store.blockedPanel?.step == .unlock)
 
         let result = UnlockResultPayload(requestID: UUID(), status: .unlocked)
         let token = phone.store.activeSessionToken
@@ -232,7 +233,7 @@ extension ClientBiometricUnlockTests {
         let place = MessagePlace.workspace(isCovered: false, showsGuide: false)
         store.macUnlockState.noticeMessage = "Mac unlocked."
         #expect(store.messagesThatEnd(in: place).map(\.kind) == [.unlockNotice])
-        store.handleIncomingInputBlock(.sharingStopped)
+        store.handleIncomingInputBlock(.accessibilityMissing)
         store.showInputBlockNotice()
         #expect(store.messagesThatEnd(in: .page).isEmpty)
         store.isSceneActive = false
@@ -372,6 +373,7 @@ extension ClientBiometricUnlockTests {
             ("power", { store.productivity.lastPowerActionNotice = "Could not lock this Mac." })
         ]
         store.handleIncomingInputBlock(.viewOnly)
+        #expect(store.takeWords(in: place)?.contains("You can only watch.") == true)
         for (name, refuse) in refusals {
             for _ in 0 ..< 2 {
                 await refuse()

@@ -61,19 +61,21 @@ extension WorkspaceStore {
 
 struct TrackpadWord: View {
     let store: WorkspaceStore
+    var isCovered = false
 
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
+        let isShown = store.showsTrackpadWord && !isCovered
         ZStack {
-            if store.showsTrackpadWord {
+            if isShown {
                 Text(WorkspaceAccessibilityCopy.trackpadLabel)
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(contrast == .increased ? 0.8 : 0.55))
                     .transition(.opacity)
             }
         }
-        .animation(.easeOut(duration: 0.3), value: store.showsTrackpadWord)
+        .animation(.easeOut(duration: 0.3), value: isShown)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
