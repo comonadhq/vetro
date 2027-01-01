@@ -107,6 +107,7 @@ struct PasswordInputBarView: View {
                     .pillHighlight()
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("workspace.passwordInputBar")
         .onChange(of: store.screenState.passwordSentCount) { _, _ in
