@@ -191,7 +191,7 @@ extension DesktopAsk {
             guard talk.ear.phase == .listening, talk.heard == spoken else { return }
             if talk.probe?.isExact == true { pause = .complete }
         }
-        if pause.isOver(audio: audioInput?.quiet, text: quiet) { await talk.ear.stop() }
+        if pause.isOver(audio: audioInput?.quiet, text: quiet) { Task { await talk.ear.stop() } }
     }
 
     private func namesControl(_ spoken: String, on mac: HostSessionController) async -> Bool {

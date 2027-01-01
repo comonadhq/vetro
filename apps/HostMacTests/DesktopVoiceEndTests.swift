@@ -220,6 +220,23 @@ struct DesktopVoiceEndTests {
         #expect(panel.bar.page == nil)
     }
 
+    @Test("A click ends the talk also when the speech engine never answers [control:desktop-end-stalled]")
+    func stalledEngine() async throws {
+        let mac = try makeMac()
+        let desktop = mac.ask.services.desktop
+        defer { desktop.endTalk() }
+        try await listen(on: mac)
+        let session = try #require(backend.latestSession)
+        session.holdFinish()
+        session.emit(.finalized("Click Preview"))
+        try await suite.waitUntil { desktop.talk.ear.phase == .finishing }
+        await desktop.pressMicrophone(on: mac)
+        #expect(desktop.talk.isOn && session.cancelledCount == 0)
+        try await Task.sleep(for: DesktopTalk.longestFinish)
+        try await suite.waitUntil { !desktop.talk.isOn && session.cancelledCount == 1 }
+        #expect(!desktop.isListening && desktop.phase == .idle)
+    }
+
     @Test("Between two sentences the card stays at Listening [control:desktop-talk-between]")
     func betweenSentences() async throws {
         let mac = try makeMac()
