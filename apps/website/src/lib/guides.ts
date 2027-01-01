@@ -170,7 +170,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.remoteSignIn,
-            `To connect away from home, sign in under Settings → Remote Access on the Mac. ${whilePhoneBeta("On your iPhone or iPad, find your Mac in Vetro and tap Sign in to your tailnet. Use the same account.", "On your iPhone, tap Use It Anywhere on the card of your Mac. On the same Wi-Fi, tap Connect This iPhone, then click Open Sign-In Page on the Mac. From anywhere else, tap Sign In to Tailscale and use the same account. On an iPad, start with Sign In to Tailscale on the page of your Mac. The rest is the same.")} If you paired before the Mac signed in, first open the Mac one time on its Wi-Fi.`,
+            `To connect away from home, sign in under Settings → Remote Access on the Mac. ${whilePhoneBeta("On your iPhone or iPad, find your Mac in Vetro and tap Sign in to your tailnet. Use the same account.", "On your iPhone, tap Use It Anywhere on the card of your Mac. On the same Wi-Fi, tap Connect This iPhone and finish the sign-in on the iPhone with the same account. If Vetro asks you to click Open Sign-In Page on the Mac, finish it there instead. From anywhere else, tap Sign In to Tailscale and use the same account. On an iPad, start with Sign In to Tailscale on the page of your Mac. The rest is the same.")} If you paired before the Mac signed in, first open the Mac one time on its Wi-Fi.`,
           ),
           illustratedStep(
             guideScreens.tailscale,
@@ -382,7 +382,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.remoteSignIn,
-            `${whilePhoneBeta("On your iPhone or iPad, find your Mac in Vetro and tap Sign in to your tailnet. Use the same account.", "On your iPhone, tap Use It Anywhere on the card of your Mac. On the same Wi-Fi, tap Connect This iPhone, then click Open Sign-In Page on the Mac. From anywhere else, tap Sign In to Tailscale and use the same account. On an iPad, start with Sign In to Tailscale on the page of your Mac. The rest is the same.")} If you paired before the Mac signed in, first open the Mac one time on its Wi-Fi. Your Mac must be awake to answer from away.`,
+            `${whilePhoneBeta("On your iPhone or iPad, find your Mac in Vetro and tap Sign in to your tailnet. Use the same account.", "On your iPhone, tap Use It Anywhere on the card of your Mac. On the same Wi-Fi, tap Connect This iPhone and finish the sign-in on the iPhone with the same account. If Vetro asks you to click Open Sign-In Page on the Mac, finish it there instead. From anywhere else, tap Sign In to Tailscale and use the same account. On an iPad, start with Sign In to Tailscale on the page of your Mac. The rest is the same.")} If you paired before the Mac signed in, first open the Mac one time on its Wi-Fi. Your Mac must be awake to answer from away.`,
           ),
           illustratedStep(
             guideScreens.remote,

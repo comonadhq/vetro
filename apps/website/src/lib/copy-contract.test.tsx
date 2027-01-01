@@ -329,6 +329,16 @@ test("a Mac release changes no text about the phone app, and the App Store relea
   }
 });
 
+test("a guide finishes the sign-in on the phone, and names the page on the Mac only when Vetro asks for it [control:site-sign-in-place]", () => {
+  const copy = guides.flatMap((guide) => copyStrings(releaseGuide(guide, macFinal, "app-store")));
+  const signIn = copy.filter((text) => /Connect This iPhone|Open Sign-In Page/.test(text));
+  assert.equal(signIn.length, 2);
+  for (const text of signIn) {
+    assert.match(text, /tap Connect This iPhone and finish the sign-in on the iPhone with the same account\./);
+    assert.match(text, /If Vetro asks you to click Open Sign-In Page on the Mac, finish it there instead\./);
+  }
+});
+
 test("a guide shows a picture only when the offered app has that page [control:site-guide-pictures]", () => {
   const pictures = (shown: MacRelease, phone: PhoneRelease) =>
     ["client-settings-privacy", "client-privacy-lock", "host-devices"].filter((name) =>
