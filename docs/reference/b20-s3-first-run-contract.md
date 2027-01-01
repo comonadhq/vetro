@@ -41,7 +41,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 - A refused Tailscale account is not such an answer, because another route can still work. So the Cloudflare sign-in comes before it.
 - Only an unreached Mac, or a Mac that refuses the Tailscale account, offers the Tailscale sign-in.
 - A failure stops the camera, and one tap on Scan the Code starts it again (`PairingScan`). So the reason and an open sign-in sheet stay.
-- Two codes run again with no tap: a code that waits for Tailscale, and a code that waits for Local Network. A pasted link keeps its mark in both cases, so it still shows the 6 digits. The open sheet uses it again by itself when Tailscale is ready. Until then, the camera is off, and one card gives the next step. For an unreached Mac, it names the Wi-Fi and offers the sign-in. For a refused account, it names the account. A failure of typed details shows only on its own page.
+- Two codes run again with no tap: a code that waits for Tailscale, and a code that waits for Local Network. After the person leaves Enter Details, the details or the link from that page do not run again after a change of Local Network. A pasted link keeps its mark in both cases, so it still shows the 6 digits. The open sheet uses it again by itself when Tailscale is ready. Until then, the camera is off, and one card gives the next step. For an unreached Mac, it names the Wi-Fi and offers the sign-in. For a refused account, it names the account. A failure of typed details shows only on its own page.
 - When the sign-in takes longer than the code lasts, the page says that the sign-in worked and asks for the new code. This is no failure.
 - After a code that can never work, the camera continues and ignores that code. Such a code is too old, or it is not from Vetro.
 
@@ -109,7 +109,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 | FIRST-ADDRESS-1 | `client-mac-address` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-PAGE-1 | `first-page-title`, `first-page-steps`, `first-page-found`, `first-page-sent`, `first-page-share`, `first-page-ipad` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
 | FIRST-PAGE-1 | `first-run-voiceover`, `first-run-large-text` | `apps/ClientAppleUITests/FirstRunUITests.swift` |
-| FIRST-NETWORK-1 | `client-network-after-tap`, `client-network-refused`, `client-network-pairing`, `client-network-return`, `client-network-edited` | `apps/ClientAppleTests/LocalNetworkTests.swift` |
+| FIRST-NETWORK-1 | `client-network-after-tap`, `client-network-refused`, `client-network-pairing`, `client-network-return`, `client-network-edited`, `client-network-left` | `apps/ClientAppleTests/LocalNetworkTests.swift` |
 | FIRST-NETWORK-1 | `first-run-network-after-tap` | `apps/ClientAppleUITests/FirstRunUITests.swift` |
 | FIRST-NETWORK-1 | `local-network-state` | `Tests/NetworkAdaptersTests/BonjourAccessTests.swift` |
 | FIRST-NETWORK-1 | `client-cloudflare-edited` | `apps/ClientAppleTests/ClientCloudflareTests.swift` |

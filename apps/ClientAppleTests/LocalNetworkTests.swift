@@ -239,6 +239,35 @@ struct LocalNetworkTests {
         }
     }
 
+    @Test(
+        "Details that the person left do not pair by themselves [control:client-network-left]",
+        arguments: [true, false]
+    )
+    func leftDetailsDoNotRunAgain(isLink: Bool) async throws {
+        let script = NearbyScript()
+        let transport = CodeWatchingTransport(failure: .connectionFailed("NWError 65"))
+        let store = Self.makeStore(script, transport: transport)
+        store.askForLocalNetwork()
+        try await waitForClientCondition(label: "the search") { script.count == 1 }
+        script.send(.access(isAllowed: false))
+        try await waitForClientCondition(label: "the refusal") { store.nearby.access == .refused }
+        let source: PairingAuthRetrySource = try isLink
+            ? .link(FirstRunPairingTests.code(endpoints: ["lan://127.0.0.1:50000"]).encodeURI())
+            : .manual(ManualPairingInput(
+                hostAddress: "lan://127.0.0.1:50000",
+                hostPublicKeyBase64URL: NoisePrivateKey().publicKey.base64URLString,
+                preSharedKeyBase64URL: NoisePreSharedKey.generate().base64URLString
+            ))
+        let attempt = PairingAttempt()
+        attempt.start(source, in: store) { _ in }
+        try await waitForClientCondition(label: "the reason") { attempt.notice == .localNetworkOff }
+
+        attempt.changePage()
+        attempt.tryAgainWithLocalNetwork(in: store) { _ in }
+        #expect(!attempt.isRunning)
+        #expect(attempt.notice == nil)
+    }
+
     private static func field(in view: UIView, holding text: String) -> UITextField? {
         if let field = view as? UITextField, field.text == text {
             return field

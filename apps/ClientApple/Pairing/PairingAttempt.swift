@@ -243,6 +243,9 @@ final class PairingAttempt {
 
     func changePage() {
         notice = nil
+        if sourceForLater?.isFromCamera == false {
+            sourceForLater = nil
+        }
     }
 
     func notice(on page: PairingSheetPage, isWaitingForTailscale: Bool) -> PairingNotice? {
