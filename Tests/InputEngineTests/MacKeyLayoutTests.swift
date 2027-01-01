@@ -65,6 +65,31 @@
             }
         }
 
+        @Test(
+            "The content zoom gives + or = and then - on each layout [control:content-zoom-layout]",
+            arguments: layouts
+        )
+        func contentZoomGivesPlusAndMinus(name: String) throws {
+            let mac = try SystemLayout(name)
+            for (delta, signs) in [(0.2, ["+", "="]), (-0.2, ["-"])] {
+                var tracker = HeldInputTracker()
+                let actions = tracker.translateContentZoomKeySteps(
+                    phase: .changed, magnificationDelta: delta, layout: mac.keys
+                )
+                #expect(actions.count == 3)
+                guard case let .key(scancode, isDown: true, modifiers) = actions.first else {
+                    Issue.record("no key press")
+                    return
+                }
+                #expect(modifiers.contains(.command))
+                let sign = mac.sign(of: scancode, with: modifiers.subtracting(.command))
+                let commandSign = mac.sign(of: scancode, with: .command)
+                #expect(signs.contains(sign) || signs.contains(commandSign), "\(sign) on \(name)")
+                #expect(actions[1] == .key(scancode: scancode, isDown: false, modifiers: modifiers))
+                #expect(actions[2] == .modifierFlags([]))
+            }
+        }
+
         @Test("A shortcut keeps its digits and its second marks [control:drawn-shortcut-marks]")
         func shortcutsWithShift() throws {
             let french = try SystemLayout("French").keys

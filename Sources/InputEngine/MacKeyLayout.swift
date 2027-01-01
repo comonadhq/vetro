@@ -82,4 +82,13 @@ public struct MacKeyLayout: Equatable, Sendable {
         let isSpaceNumber = label.isDigit && !modifiers.contains(.command)
         return (isSpaceNumber ? MacKeyPress(scancode: key.scancode, modifiers: []) : key, modifiers)
     }
+
+    public func zoomPress(isIn: Bool) -> MacKeyPress {
+        guard isIn else {
+            return press(ofLabel: HeldInputTracker.zoomOutScancode, with: .command)
+        }
+        let equals = press(ofLabel: HeldInputTracker.zoomInScancode, with: .command)
+        let plus = press(ofLabel: HeldInputTracker.zoomInScancode, with: [.command, .shift])
+        return equals.modifiers.isStrictSubset(of: plus.modifiers) ? equals : plus
+    }
 }

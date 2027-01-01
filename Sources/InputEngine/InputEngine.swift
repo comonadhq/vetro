@@ -197,7 +197,11 @@ public actor InputEngine {
             }
         }
         try inject(
-            tracker.translateContentZoomKeySteps(phase: phase, magnificationDelta: magnificationDelta),
+            tracker.translateContentZoomKeySteps(
+                phase: phase,
+                magnificationDelta: magnificationDelta,
+                layout: injector.keyLayout
+            ),
             secureInputActive: secureInputActive
         )
     }

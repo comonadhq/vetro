@@ -146,7 +146,11 @@ public struct HeldInputTracker: Equatable, Sendable {
             }
             return actions
         case let .contentZoom(phase, magnificationDelta):
-            return translateContentZoomKeySteps(phase: phase, magnificationDelta: Double(magnificationDelta))
+            return translateContentZoomKeySteps(
+                phase: phase,
+                magnificationDelta: Double(magnificationDelta),
+                layout: layout
+            )
         case .pointerMove, .pointerButton, .device:
             return []
         }
@@ -165,7 +169,8 @@ public struct HeldInputTracker: Equatable, Sendable {
 
     public mutating func translateContentZoomKeySteps(
         phase: ContentZoomPhase,
-        magnificationDelta: Double
+        magnificationDelta: Double,
+        layout: MacKeyLayout = MacKeyLayout()
     ) -> [InjectedHIDAction] {
         guard magnificationDelta.isFinite else {
             return []
@@ -184,7 +189,7 @@ public struct HeldInputTracker: Equatable, Sendable {
         var actions: [InjectedHIDAction] = []
         if magnitude >= Self.contentZoomStepThreshold {
             let isZoomIn = pendingContentZoomDelta > 0
-            let scancode = isZoomIn ? Self.zoomInScancode : Self.zoomOutScancode
+            let press = layout.zoomPress(isIn: isZoomIn)
             let rawStepsFloat = (magnitude / Self.contentZoomStepThreshold).rounded(.towardZero)
             let maxStepsFloat = Double(Self.maxZoomStepsPerEvent)
             let steps: Int
@@ -197,8 +202,8 @@ public struct HeldInputTracker: Equatable, Sendable {
                 pendingContentZoomDelta += isZoomIn ? -consumed : consumed
             }
             for _ in 0 ..< steps {
-                actions.append(.key(scancode: scancode, isDown: true, modifiers: [.command]))
-                actions.append(.key(scancode: scancode, isDown: false, modifiers: [.command]))
+                actions.append(.key(scancode: press.scancode, isDown: true, modifiers: press.modifiers))
+                actions.append(.key(scancode: press.scancode, isDown: false, modifiers: press.modifiers))
             }
             if !actions.isEmpty {
                 actions.append(.modifierFlags(activeModifiers))
