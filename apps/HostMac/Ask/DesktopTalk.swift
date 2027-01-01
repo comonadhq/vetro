@@ -339,13 +339,13 @@ final class DesktopTalk {
 
 extension DesktopTalk {
     enum WatchLearnOrigin: Equatable {
-        case typed
+        case typed(trusted: Bool)
         case phone
         case voice(verified: Bool, trusted: Bool)
 
         func permits(voiceprintEnabled: Bool) -> Bool {
             switch self {
-            case .typed: true
+            case let .typed(trusted): trusted
             case .phone: false
             case let .voice(verified, trusted): trusted && (!voiceprintEnabled || verified)
             }

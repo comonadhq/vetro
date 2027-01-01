@@ -203,6 +203,8 @@ A name in a skill cannot hold words that start a second step, such as “then”
 
 Vetro compares the action that waits for approval with the permissions, not only the words of the step. It does this again at the approval. A scroll, a read or a press that Vetro offers after a missed step also needs its permission. A step finds its exact name, or it ends. Vetro offers no near name, and no model offers a different control for it.
 
+The key ⌃⌥W, the button and the typed words for the recording of a skill need a hand. Vetro refuses a program there, and the card says so. The button Discard needs no hand, because it saves nothing.
+
 ## Limits
 
 - The follow-ups know English. Exact names, menus and the present commands work in the other languages.
@@ -234,7 +236,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 ## Acceptance criteria
 
 - Given a follow-up at **Every step**, then the card shows its explicit words, and nothing runs before the hand [criterion:TALK-1].
-- Given a voice, a model, a skill or another program, then there are 0 approvals [criterion:TALK-2].
+- Given a voice, a model, a skill or another program, then there are 0 approvals. Another program starts and finishes 0 recordings of a skill [criterion:TALK-2].
 - Given a halt, then the work ends with 0 later steps and 0 opposite proposals [criterion:TALK-3].
 - Given spoken text, then it is one step with the exact text in the preview [criterion:TALK-4].
 - Given a skill, then it uses only its apps and permissions, and a changed file does nothing [criterion:TALK-5].
@@ -261,6 +263,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-1 | `desktop-talk-correct`, `desktop-talk-later-steps`, `desktop-talk-append`, `desktop-talk-loop`, `desktop-talk-early` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-1 | `desktop-commander-review` | `apps/HostMacTests/DesktopSkillTests.swift` |
 | TALK-2 | `desktop-talk-consent`, `desktop-talk-hand` | `apps/HostMacTests/DesktopTalkTests.swift` |
+| TALK-2 | `desktop-skill-typed-hand` | `apps/HostMacTests/DesktopSkillRecorderHandTests.swift` |
 | TALK-2 | `desktop-intent-draft` | `apps/HostMacTests/DesktopTalkGalleryTests.swift` |
 | TALK-3 | `desktop-talk-halt`, `desktop-talk-start`, `desktop-talk-result`, `desktop-talk-already` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-4 | `desktop-talk-typing`, `desktop-talk-exact` | `apps/HostMacTests/DesktopTalkTests.swift` |
