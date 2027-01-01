@@ -144,9 +144,9 @@ struct FirstMacPageTests {
                 attempt: attempt,
                 helpTime: helpTime,
                 secondTapTime: .zero
-            )
+            ).transaction { $0.animation = nil }
             let lines = try await recognizeRenderedLines(in: view, style: .light) {
-                let limit = end ?? ContinuousClock.now + .milliseconds(asks ? 650 : 30)
+                let limit = end ?? ContinuousClock.now + .milliseconds(asks ? 300 : 30)
                 end = limit
                 return ContinuousClock.now > limit
             }
