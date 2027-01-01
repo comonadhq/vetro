@@ -155,7 +155,7 @@ extension HostSessionController {
     }
 
     private func blackScreensBlock(sessionID: UUID) async -> BlackScreensRefusal? {
-        guard await evaluateInteractiveAccess(forSession: sessionID) == .allowed else {
+        guard await evaluateInteractiveAccess(forSession: sessionID, needsPicture: false) == .allowed else {
             return .noControl
         }
         return surfaceState.isCaptureSuppressedByUserStop ? .sharingStopped : nil

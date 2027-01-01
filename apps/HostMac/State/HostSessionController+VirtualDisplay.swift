@@ -53,7 +53,7 @@ extension HostSessionController {
         on host: HostSessionArbiter
     ) async -> Bool {
         let rejection: SurfaceRejectionReason
-        switch await evaluateInteractiveAccess(forSession: sessionID, requireWelcomeSent: false) {
+        switch await evaluateInteractiveAccess(forSession: sessionID, requireWelcomeSent: false, needsPicture: false) {
         case .sessionUnavailable:
             return false
         case .refusedViewOnly:

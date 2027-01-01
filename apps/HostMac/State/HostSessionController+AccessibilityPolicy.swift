@@ -165,7 +165,8 @@ extension HostSessionController {
 
     func evaluateInteractiveAccess(
         forSession sessionID: UUID,
-        requireWelcomeSent: Bool = true
+        requireWelcomeSent: Bool = true,
+        needsPicture: Bool = true
     ) async -> InteractiveAccessDecision {
         guard isHosting, activeSessionID == sessionID, !requireWelcomeSent || activeSessionWelcomeSent else {
             return .sessionUnavailable
@@ -180,7 +181,7 @@ extension HostSessionController {
         guard isHosting, activeSessionID == sessionID, !requireWelcomeSent || activeSessionWelcomeSent else {
             return .sessionUnavailable
         }
-        guard trusted, !isRemoteControlBlocked else {
+        guard trusted, !isRemoteControlBlocked, !needsPicture || advertisedInputPolicyEnabled else {
             return .refusedViewOnly
         }
         return .allowed

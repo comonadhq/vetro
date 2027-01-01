@@ -27,7 +27,7 @@ extension HostSessionController {
         if isForcedViewOnly {
             return .accessibilityMissing
         }
-        if isScreenRecordingUnavailable {
+        if isScreenRecordingUnavailable || (activeSessionWelcomeSent && waitsForFirstPicture) {
             return .screenRecordingMissing
         }
         if isViewOnly || isRemoteInputPausedForLocalConfirmation {
@@ -108,6 +108,9 @@ extension HostSessionController {
 
     func publishInputBlockIfChanged(sessionID: UUID, on host: HostSessionArbiter) async {
         updateMicrophoneBlock()
+        if activeSessionID == sessionID, activeSessionWelcomeSent, waitsForFirstPicture {
+            await publishAdvertisedInputPolicyIfChanged(forSession: sessionID, on: host)
+        }
         guard let negotiated = await host.negotiatedFeatures(for: sessionID),
               isHosting,
               activeSessionID == sessionID,

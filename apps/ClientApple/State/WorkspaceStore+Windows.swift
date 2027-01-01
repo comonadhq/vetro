@@ -106,7 +106,9 @@ extension WorkspaceStore {
             return
         }
         guard !Self.blocksWithNoList.contains(inputBlockReason) else {
-            wantedWindowDidNotOpen()
+            if displayFocusState.activeOutcome != nil {
+                wantedWindowDidNotOpen()
+            }
             return
         }
         await askForWindows()

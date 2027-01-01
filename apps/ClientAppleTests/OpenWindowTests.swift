@@ -135,6 +135,28 @@ struct OpenWindowTests {
         await phone.stop()
     }
 
+    @Test("A Mac that still waits for its first picture opens the window [control:open-window-no-picture]")
+    func waitForThePictureKeepsTheWish() async throws {
+        let phone = try await SessionPhone.start()
+        let notes = try phone.window(501, "Notes", app: "Editor", revision: 9)
+        let welcome = WelcomePayload(hostName: "Mac", displays: [], inputEnabled: false, features: .v1Baseline)
+        try phone.shelf.answerNext(with: [WireFrame(
+            channel: .control,
+            payload: ControlMessage.welcome(welcome).encode()
+        )])
+        phone.store.openMac(phone.studio, at: .window(RecentWindow(notes)))
+        try await phone.wait("the request for the windows") {
+            phone.store.displayFocusState.pendingWindowListRequestID != nil
+        }
+        try await phone.receive(.inputBlock(.screenRecordingMissing))
+        try await phone.wait("the reason") { phone.store.inputBlockReason == .screenRecordingMissing }
+
+        try await phone.answerList([notes], revision: 9)
+        try await phone.wait("the window") { await phone.focused() == [notes.identity] }
+        #expect(await phone.lists().count == 1)
+        await phone.stop()
+    }
+
     @Test("A cancelled tap has no effect on the next Session [control:open-window-token]")
     func cancelledTapHasNoEffect() async throws {
         let phone = try await SessionPhone.start()

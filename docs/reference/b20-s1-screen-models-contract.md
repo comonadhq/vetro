@@ -108,7 +108,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 
 ## Blocked input
 
-- `HostSessionController.currentInputBlock` is the only place that decides why the Host refuses input (`apps/HostMac/State/HostSessionController+InputBlock.swift`). A locked screen comes first, then a stop on the Mac, the permissions and View-Only. Only an older phone app also gets an open password field as a reason.
+- `HostSessionController.currentInputBlock` is the only place that decides why the Host refuses input (`apps/HostMac/State/HostSessionController+InputBlock.swift`). A locked screen comes first, then a stop on the Mac, the permissions and View-Only. A Mac that still waits for its first picture gives the reason of the missing screen (`docs/reference/screen-access-contract.md`). Only an older phone app also gets an open password field as a reason.
 - The Host sends `ControlMessage.inputBlock` only when the reason changes. The Host looks again each half second while a Session is open, so the phone learns of a password field with no touch.
 - One reason is only about the front app. `docs/reference/accessibility-permission-contract.md` gives it.
 - In an open password field, the Host takes the keys, the clicks and the pointer moves of the person (ADR 0023). The phone opens the password bar above its keyboard. With an older Host or an older phone app, the field blocks the input. The person then leaves the field with the button of its message. `leave-field-contract.md` has the rules (`#257`).

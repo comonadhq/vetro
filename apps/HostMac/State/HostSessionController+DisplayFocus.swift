@@ -70,7 +70,7 @@ extension HostSessionController {
     }
 
     var advertisedInputPolicyEnabled: Bool {
-        !isViewOnly && !isForcedViewOnly && !isScreenRecordingUnavailable
+        !isViewOnly && !isForcedViewOnly && !isScreenRecordingUnavailable && !refusesInputBeforeFirstPicture
     }
 
     var activeSurfaceOutcome: SurfaceOutcome? {

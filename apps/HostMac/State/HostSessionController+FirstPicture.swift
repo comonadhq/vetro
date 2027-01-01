@@ -30,6 +30,14 @@ struct HostFirstPictureStart: Sendable {
 }
 
 extension HostSessionController {
+    var waitsForFirstPicture: Bool {
+        surfaceState.activeOutcome == nil
+    }
+
+    var refusesInputBeforeFirstPicture: Bool {
+        waitsForFirstPicture && !power.powerControlPort.isScreenLockedForInput()
+    }
+
     func startFirstPicture(
         sessionID: UUID,
         codec: VideoCodec,
