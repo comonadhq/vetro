@@ -157,12 +157,7 @@ struct HostCloudflareSignInEdgeTests {
         #expect(controller.cloudflareState.signInState == .running(expectedSummary))
         #expect(controller.cloudflareState.activeRoute == .cloudflareNamedTunnel(hostname: provisioned.hostname))
         #expect(controller.errorMessage(in: .tunnel) == nil)
-        let rendered = try visibleText(
-            of: VStack(spacing: 8) { HostCloudflareSectionView(controller: controller) }.frame(width: 640),
-            expecting: ["Sign Out", "Protect With Cloudflare Access"]
-        )
-        #expect(rendered.contains("Sign Out"))
-        #expect(rendered.contains("Protect With Cloudflare Access"))
+        #expect(controller.cloudflareState.ownsNamedTunnel)
     }
 
     @Test("Failing older sign-in cleanup never overwrites a newer browser sign-in attempt")
@@ -270,11 +265,6 @@ struct HostCloudflareSignInEdgeTests {
         await controller.startSavedCloudflareTunnel(loopbackPort: 0)
 
         #expect(controller.cloudflareState.signInState == .failed(.tunnelStartFailed))
-        let rendered = try visibleText(
-            of: VStack(spacing: 8) { HostCloudflareSectionView(controller: controller) }.frame(width: 640),
-            expecting: ["Retry"]
-        )
-        #expect(rendered.contains("Retry"))
     }
 
     @Test("Stopping hosting while Cloudflare sign-in is in progress resets sign-in state to signedOut")

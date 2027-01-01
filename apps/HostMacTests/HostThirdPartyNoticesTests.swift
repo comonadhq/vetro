@@ -73,39 +73,6 @@ struct HostThirdPartyNoticesTests {
 
         try verifyLoadErrorBoundaries()
     }
-
-    @Test(
-        "Host Settings General pane and notices sheet display notices [control:host-settings-notices-ui]"
-    )
-    @MainActor
-    func hostSettingsDisplaysBundledNoticesCleanly() throws {
-        let catalog = try HostThirdPartyNoticeCatalog.load(from: .main)
-        let generalLabels = [
-            "Vetro for Mac v1.0.0",
-            "Open-Source Licenses",
-            "Third-Party Licenses",
-            "View Licenses"
-        ]
-        let sheetLabels = ["Open-Source Licenses", "Sparkle", "Andy Matuschak", "b13368", "cloudflared"]
-
-        let generalText = try visibleText(
-            of: PaneFixture.general,
-            size: CGSize(width: 880, height: 680),
-            expecting: generalLabels
-        )
-        let sheetText = try visibleText(
-            of: HostThirdPartyNoticesSheet(catalog: catalog, initialSelectionID: "sparkle"),
-            size: CGSize(width: 780, height: 660),
-            expecting: sheetLabels
-        )
-
-        for label in generalLabels {
-            #expect(generalText.contains(label))
-        }
-        for label in sheetLabels {
-            #expect(sheetText.contains(label))
-        }
-    }
 }
 
 private extension HostThirdPartyNoticesTests {

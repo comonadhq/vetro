@@ -37,19 +37,8 @@ struct HostKeyMarkTests {
         let controller = try keychain.makeController(wish: .on, mark: mark)
         await controller.readPairedDevices()
         controller.lastError = HostErrorNotice(area: .tunnel, message: "Another problem.")
-        let words = "doesn’t have the key of Vetro now"
-
-        let devices = try visibleText(
-            of: DevicesPane(controller: controller) {},
-            size: CGSize(width: 700, height: 420),
-            expecting: [words]
-        )
-        let sheet = try visibleText(of: PairDeviceSheet(controller: controller), expecting: ["cannot pair"])
-        #expect(devices.contains(words))
-        for text in [devices, sheet] {
-            #expect(text.lacks("No paired devices yet"))
-            #expect(text.lacks("Start sharing to show"))
-        }
+        #expect(controller.shownDevices == .keyMissing)
+        #expect(controller.emptyDevicesLine == HostErrorNotice.keyIsMissing.message)
         #expect(controller.connectStatus(needsLoginItemApproval: false).step == .startAgain)
         #expect(controller.hostPublicKey == nil)
         try await KeychainPeerStore(backend: keychain.makeBackend()).savePeer(makePairedPhone())

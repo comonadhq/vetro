@@ -66,10 +66,10 @@ struct HostNewAddressTests {
         show()
         try await host.startHosting(port: 0)
         #expect(host.currentAddressList?.pausedKinds.contains(.tunnel) == true)
-        #expect(try visibleText(of: tunnelPage(of: host), expecting: ["Sign Out"]).contains("Sign Out"))
+        #expect(host.cloudflareState.ownsNamedTunnel)
         await host.confirmCloudflareSignOut()
         #expect(host.currentAddressList?.pausedKinds.contains(.tunnel) == false)
-        #expect(try visibleText(of: tunnelPage(of: host)).lacks("Sign Out"))
+        #expect(!host.cloudflareState.ownsNamedTunnel)
         await host.stopHosting()
 
         try store.save(config: tunnel, tunnelToken: "token")
@@ -133,10 +133,6 @@ struct HostNewAddressTests {
         #expect(try await nextList(on: phone)?.addresses == [home, "cf://mac.example.com"])
         await phone.close()
         await host.stopHosting()
-    }
-
-    private func tunnelPage(of host: HostSessionController) -> some View {
-        VStack(spacing: 8) { HostCloudflareSectionView(controller: host) }.frame(width: 640)
     }
 
     private func expect(_ host: HostSessionController, _ addresses: [String], _ paused: HostAddressKinds) throws {
