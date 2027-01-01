@@ -283,16 +283,23 @@ extension WorkspaceStore {
         }
     }
 
+    private func waitForTailnetInForeground() async -> Bool {
+        guard tailnetPresence == .foreground, !Task.isCancelled else {
+            return false
+        }
+        return await prepareBackgroundTailnetLeaseIfNeeded(leaseAcquired: PowerLeaseFlag())
+    }
+
     func openWordLine(to mac: PairedHostRecord) async -> WordLineAnswer {
         guard let key = try? identityStore.loadExistingStaticKey(), let macKey = try? mac.noisePublicKey() else {
             return .refused(.noAnswer)
         }
-        let (dials, lease) = (makeTailnetDials(), PowerLeaseFlag())
+        let dials = makeTailnetDials()
         let client = WordLineClient(
             clientStaticKey: key,
             hostAddressResolver: hostAddressResolver,
             tailnetDialEndpoint: { [weak self] route in
-                guard await self?.prepareBackgroundTailnetLeaseIfNeeded(leaseAcquired: lease) != false else {
+                guard await self?.waitForTailnetInForeground() == true else {
                     return nil
                 }
                 return await dials.dialEndpoint(for: route)
@@ -303,9 +310,6 @@ extension WorkspaceStore {
             routes: mac.routesInUse(hasTailscaleSignIn: tailnetSettings.hasStoredSignIn),
             hostPublicKey: macKey
         )
-        if lease.takeIfAcquired() {
-            await endBackgroundTailnetPowerLease()
-        }
         guard case let .open(line) = answer else {
             await dials.end()
             return answer
