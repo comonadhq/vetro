@@ -42,10 +42,12 @@ struct PhoneKeyboardInputTests {
     @Test("A press on the Mac ends the composition before the press [control:phone-keyboard-commit-before-click]")
     func pressEndsTheCompositionFirst() async throws {
         try await withPhone { phone in
+            var sent: [InputEvent] = []
             for press in Self.presses {
                 phone.input.setMarkedText("ni", selectedRange: NSRange(location: 2, length: 0))
                 phone.store.enqueueInputEvents([press])
-                #expect(await phone.events().suffix(2) == [.typedText("ni"), press])
+                sent += [.typedText("ni"), press]
+                #expect(await phone.events() == sent)
                 #expect(phone.input.markedTextRange == nil)
             }
         }
@@ -87,13 +89,15 @@ struct PhoneKeyboardInputTests {
     @Test("Command with Return or Space reaches the Mac [control:phone-keyboard-shortcut-space]")
     func commandWithReturnOrSpace() async throws {
         try await withPhone { phone in
+            var sent: [InputEvent] = []
             for (text, scancode) in [("\n", MacKeycodeMap.returnKey), (" ", MacKeycodeMap.space)] {
                 phone.store.toggleOnScreenModifier(.command)
                 phone.input.type(text)
-                #expect(await phone.events().suffix(2) == [
+                sent += [
                     .key(scancode: scancode, isDown: true, modifiers: [.command]),
                     .key(scancode: scancode, isDown: false, modifiers: [])
-                ])
+                ]
+                #expect(await phone.events() == sent)
             }
         }
     }
@@ -107,9 +111,10 @@ struct PhoneKeyboardInputTests {
             phone.store.toggleOnScreenModifier(.option)
             phone.input.type("ab")
             phone.store.toggleOnScreenModifier(.option)
+            let sentBefore = await phone.events().count
             phone.input.deleteBackward()
             #expect(phone.input.text == PhoneKeyboardText.neutralStart)
-            #expect(await phone.events().suffix(2) == [
+            #expect(await phone.events().dropFirst(sentBefore) == [
                 .key(scancode: MacKeycodeMap.deleteBackward, isDown: true, modifiers: [.option]),
                 .key(scancode: MacKeycodeMap.deleteBackward, isDown: false, modifiers: [])
             ])
