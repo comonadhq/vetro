@@ -39,7 +39,7 @@ Write the date, the versions and the result beside each step. A step that fails 
 |---|---|---|---|
 | C1 | Choose Private and leave Vetro during a Session. Return. | The picture is blurred, Face ID starts by itself and the picture is sharp again. | yes |
 | C2 | Cover the camera and choose Use Passcode. | The passcode of the iPhone opens Vetro on Private. On Strict it does not. | yes |
-| C3 | Look at the app switcher on each level. | No level shows the Mac there. | yes |
+| C3 | Open a Session with a page of text on the Mac. Look at the app switcher on each level. | No level shows a word of the Mac. Relaxed and Private show only blurred colors, and Strict shows a plain page. | yes |
 | C4 | Add a face to the iPhone. Then unlock the Mac from the phone. | The phone names the change. It asks for a confirmation on the Mac and not for a new Pairing. | yes |
 | C5 | Confirm in the window on the Mac. | Unlock, password and approval work again. | yes |
 

@@ -242,7 +242,9 @@ Fog. The finding is `VI-15`. The guides of the website still name old menus, so 
 ## Proof
 
 - Each session passes the commands of `AGENTS.md` and the interface tests on an iPad.
-- `PrivacySnapshotUITests` proves that the app switcher shows 0 words of the Mac for each level.
+- `PrivacySnapshotUITests` proves that the app switcher shows 0 words of a test page with the soft blur of Relaxed, with App Lock on and off. It does not select Private or Strict, and it puts no picture in the video layer of the Mac.
+- `privacy-cover-cells` proves the number of cells for each strength of the cover. Step C3 of `docs/reference/first-day-device-walk.md` looks at the app switcher on each level, with a Session on a real iPhone.
+- Only C3, or one screenshot for each level with text in the video layer, proves that no level shows a word of the Mac.
 - The walk of `S10` gives the numbers of the goal.
 
 ## Premises

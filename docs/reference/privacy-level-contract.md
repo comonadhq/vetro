@@ -117,3 +117,4 @@ A question that ends while Vetro is not active gets the cover in 1 second, and t
 - Nobody measured the time to draw the cover on the oldest iPhone with iOS 27 yet. The held picture has the same limit.
 - When a drop comes a long time after the return from the background, the last frame can be gone. The blur then has a dark area in place of the Mac. Nobody tried this on a real iPhone yet.
 - With Relaxed, a person who looks at the app switcher sees the colors of the last screen.
+- The interface test of the app switcher uses a test page and the soft blur of Relaxed. No automated test looks there on Private or Strict, or with a picture in the video layer of the Mac. Step C3 of `docs/reference/first-day-device-walk.md` does this by hand.
