@@ -77,7 +77,7 @@ Unlock ==
     /\ sheet' = typed
     /\ looking' = (looking /\ ~typed)
     /\ pairing' = pairing
-    /\ returnedAlone' = (returnedAlone \/ (sheet' /\ (looking' \/ pairing' = "running")))
+    /\ returnedAlone' = (returnedAlone \/ pairing' = "running" \/ (sheet' /\ looking'))
     /\ UNCHANGED <<waiting, session, code, asked, events, openedLate, openedLocked, unaskedCode, scannedAlone, survivedLock, shown, typed>>
 
 PairingEnds ==
