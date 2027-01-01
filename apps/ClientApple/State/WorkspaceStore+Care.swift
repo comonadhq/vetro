@@ -54,7 +54,7 @@ enum ClientCareCopy {
     static func keptAppLabel(_ reason: CareDenialReason) -> LocalizedStringResource {
         switch reason {
         case .permissionDenied:
-            "macOS wants an administrator password for this app, so move it to the Trash on the Mac."
+            "Move this app to the Trash on the Mac. macOS can ask for an administrator password."
         default:
             denialReasonLabel(reason)
         }
