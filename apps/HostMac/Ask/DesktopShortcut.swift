@@ -74,9 +74,10 @@ final class DesktopShortcut {
 
     var otherKey: Key { selection == .space ? .letter : .space }
     var offer: String {
-        unavailable
-            ? "Another app uses \(selection.title). Choose a different key, or none."
-            : "Press ⌃⇧Space in any app to talk, and again to stop. Some code editors use the same key."
+        if unavailable { return "Another app uses \(selection.title). Choose a different key, or none." }
+        let key = selection == .off ? Key.space : selection
+        let use = "Press \(key.title) in any app to talk, and again to stop."
+        return key == .space ? use + " Some code editors use the same key." : use
     }
 
     func awaitApproval(_ isWaiting: Bool, on mac: HostSessionController) {

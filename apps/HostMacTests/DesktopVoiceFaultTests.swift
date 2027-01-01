@@ -207,7 +207,7 @@ struct DesktopVoiceFaultTests {
         #expect(desktop.talk.notice == .fault(.microphoneFailed))
     }
 
-    @Test("A key that another app uses keeps its offer [control:desktop-voice-key]", arguments: [
+    @Test("The offer names the chosen key, also when another app uses it [control:desktop-voice-key]", arguments: [
         DesktopShortcut.Key.space, .letter
     ], [true, false])
     func takenKey(_ key: DesktopShortcut.Key, isFree: Bool) throws {
@@ -223,7 +223,10 @@ struct DesktopVoiceFaultTests {
         #expect(shortcut.offer.hasPrefix("Press ⌃⇧Space in any app to talk") && shortcut.otherKey == .space)
         shortcut.select(key, on: mac)
         #expect(shortcut.selection == key && shortcut.unavailable == !isFree && shortcut.needsChoice == !isFree)
-        guard !isFree else { return }
+        guard !isFree else {
+            #expect(shortcut.offer.hasPrefix("Press \(key.title) in any app to talk"))
+            return
+        }
         #expect(shortcut.offer == "Another app uses \(key.title). Choose a different key, or none.")
         #expect(shortcut.otherKey == (key == .space ? .letter : .space))
     }

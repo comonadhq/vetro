@@ -102,7 +102,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 - With the file present, **Turn On and Talk** listens at once, because the click asks for it.
 - While macOS asks about the microphone, the card says “macOS asks for the microphone. Click Allow.” The window of that question does not end listening. Each later question of macOS does, also in the first sentence. After the answer, the window of the first question has 2 seconds to close (`MicrophonePrompt`). Vetro knows this question only by the process of macOS that shows it. A question of a different process ends listening at once. A person who holds the button can let go to click **Allow**. Vetro then listens as after a click.
 - `DesktopVoiceFault` maps each `DictationBackendError` to one text with one button. A different language removes the fault of the old one.
-- When another app uses the key, the offer stays, names that key and gives the other one.
+- The setup names the key that the person chose. When another app uses the key, the offer stays, names that key and gives the other one.
 
 | Failure | Button |
 |---|---|
