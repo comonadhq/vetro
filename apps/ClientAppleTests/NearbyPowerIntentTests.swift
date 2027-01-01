@@ -17,7 +17,7 @@ struct NearbyPowerIntentTests {
 
     @Test(
         "Lock finds the Mac nearby, with the app and without it [control:quick-nearby-widget]",
-        arguments: Process.allCases
+        arguments: FullRun.isOn ? Process.allCases : [.noApp]
     )
     func lockFindsTheMac(process: Process) async throws {
         let mac = NoisePrivateKey()

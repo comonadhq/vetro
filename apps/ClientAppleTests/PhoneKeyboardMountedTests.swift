@@ -8,7 +8,10 @@ import UIKit
 @Suite("Phone Keyboard on the Screen", .serialized, .timeLimit(.minutes(1)))
 @MainActor
 struct PhoneKeyboardMountedTests {
-    @Test("The open composition shows directly above the keys [control:phone-keyboard-composition-place]")
+    @Test(
+        "The open composition shows directly above the keys [control:phone-keyboard-composition-place]",
+        .enabled(if: FullRun.isOn)
+    )
     func compositionShowsAboveTheKeys() async throws {
         try await withScreen(view: .split) { screen in
             screen.store.showComposition("nihongo")
@@ -38,7 +41,7 @@ struct PhoneKeyboardMountedTests {
 
     @Test(
         "A blocked Mac closes the phone keyboard, and it opens again after the block [control:blocked-panel-keyboard]",
-        arguments: [InputBlockReason.viewOnly, .screenLocked]
+        arguments: FullRun.isOn ? [InputBlockReason.viewOnly, .screenLocked] : [.screenLocked]
     )
     func blockedMacClosesTheKeyboard(reason: InputBlockReason) async throws {
         try await withScreen(view: .split) { screen in
@@ -70,18 +73,10 @@ struct PhoneKeyboardMountedTests {
         }
     }
 
-    @Test("In Full, a banner starts at the top of the free area [control:phone-keyboard-banner-place]")
-    func bannerStartsAtTheTop() async throws {
-        try await withScreen(view: .full) { screen in
-            let top = try #require(screen.window.rootViewController).view.safeAreaInsets.top
-            screen.store.productivity.dictationState = .listening(volatileText: "Testing dictation")
-            try await screen.wait("the banner") { !$0.statusBannerFrame.isEmpty }
-            #expect(top > 20)
-            #expect(screen.frames.statusBannerFrame.minY - screen.frames.videoFrame.minY < 20)
-        }
-    }
-
-    @Test("An almost square window finds the height of its keyboard [control:phone-keyboard-square-window]")
+    @Test(
+        "An almost square window finds the height of its keyboard [control:phone-keyboard-square-window]",
+        .enabled(if: FullRun.isOn)
+    )
     func squareWindowFindsTheHeight() async throws {
         try await withScreen(view: .full, size: CGSize(width: 830, height: 850)) { screen in
             let insets = try #require(screen.window.rootViewController).view.safeAreaInsets

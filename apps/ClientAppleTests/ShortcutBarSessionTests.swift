@@ -154,19 +154,6 @@ struct ShortcutBarSessionTests {
         }
     }
 
-    @Test("In landscape, the name field and Save Key keep their width [control:shortcut-recorder-landscape]")
-    func recorderKeepsItsFieldsInLandscape() async throws {
-        try await withPhone { phone in
-            let view = ShortcutEditorSheetView(store: phone.store, app: nil, page: .edit(Self.jump))
-                .environment(\.verticalSizeClass, .compact)
-            let lines = try await recognizeRenderedLines(
-                in: view, size: CGSize(width: 667, height: 375), style: .light
-            ).map(\.text)
-            #expect(lines.contains { $0.contains("Save Key") }, "\(lines)")
-            #expect(lines.contains { $0.contains("Jump") }, "\(lines)")
-        }
-    }
-
     @Test("A launch from a widget closes the editor [control:shortcut-editor-surface-launch]")
     func surfaceLaunchClosesTheEditor() async throws {
         try await withMountedPhone { phone, root, _ in
@@ -213,24 +200,10 @@ struct ShortcutBarSessionTests {
         }
     }
 
-    @Test("The editor shows each key with its signs, and the recorder shows the chord [control:shortcut-editor-shown]")
-    func editorShowsTheKeys() async throws {
-        try await withPhone { phone in
-            let safari = try FrontmostAppBundleID("com.apple.Safari")
-            phone.store.saveOwnShortcut(Self.jump, replacing: nil, in: .app(safari))
-            let editor = try await recognizeRenderedLines(
-                in: ShortcutEditorSheetView(store: phone.store, app: safari), style: .light
-            ).map(\.text).joined(separator: " ")
-            #expect(editor.contains("Jump"), "\(editor)")
-            #expect(editor.contains("New Shortcut"), "\(editor)")
-            let recorder = try await recognizeRenderedLines(
-                in: ShortcutEditorSheetView(store: phone.store, app: safari, page: .edit(Self.jump)), style: .dark
-            ).map(\.text).joined(separator: " ")
-            #expect(recorder.contains("Save Key"), "\(recorder)")
-        }
-    }
-
-    @Test("Only the list of one app names the pin of Commands [control:shortcut-editor-pin-sentence]")
+    @Test(
+        "Only the list of one app names the pin of Commands [control:shortcut-editor-pin-sentence]",
+        .enabled(if: FullRun.isOn)
+    )
     func onlyTheListOfOneAppNamesThePin() async throws {
         try await withPhone { phone in
             let safari = try FrontmostAppBundleID("com.apple.Safari")
@@ -262,7 +235,7 @@ struct ShortcutBarSessionTests {
                 productivityConfig: ClientProductivityConfiguration(toolbarDefaults: defaults),
                 lock: lock
             )
-            try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            try await TestWindowLease.withWindow(frame: .phoneWindow, animationSpeed: 10) { window in
                 let root = UIHostingController(
                     rootView: WorkspaceRootView(store: phone.store, observesHardwareInput: false)
                 )

@@ -34,7 +34,7 @@ struct SampleCoverTests {
             await Task.yield()
             _ = live.applyScenePhaseChangeSynchronously(.background, targetWindows: [window])
             #expect(store.videoRenderer.presentedSurfaceRevision == nil)
-            try await Task.sleep(for: .milliseconds(400))
+            try await Task.sleep(for: .milliseconds(200))
             #expect(store.videoRenderer.presentedSurfaceRevision == nil)
             _ = live.applyScenePhaseChangeSynchronously(.active, targetWindows: [window])
             try await waitForClientCondition(label: "a new picture") {
@@ -80,7 +80,7 @@ struct SampleCoverTests {
         let store = visit.store
         try await waitForClientCondition(label: "the picture") { store.readyInputSurfaceRevision == 1 }
         store.tapOnScreenKey(scancode: 0x00)
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+        try await TestWindowLease.withWindow(frame: .phoneWindow, animationSpeed: 10) { window in
             window.rootViewController = UIHostingController(rootView: WorkspaceRootView(store: live))
             window.makeKeyAndVisible()
             window.layoutIfNeeded()
@@ -108,7 +108,7 @@ struct SampleCoverTests {
     @Test("An open page of Vetro ends the sample below it [control:sample-page-ends-it]")
     func openPageEndsTheSample() async throws {
         let (live, _) = try await SampleVisitTests.open()
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+        try await TestWindowLease.withWindow(frame: .phoneWindow, animationSpeed: 10) { window in
             window.rootViewController = UIHostingController(rootView: WorkspaceRootView(store: live))
             window.makeKeyAndVisible()
             window.layoutIfNeeded()

@@ -51,7 +51,8 @@ extension PhoneKeyboardInputTests {
         let fixture = try await KeyboardToolbarTests().makeConnectedToolbarStore(
             defaults: defaults,
             pauseFirstInput: pauseFirstInput,
-            lockController: lockController
+            lockController: lockController,
+            menuAnswerLimit: .milliseconds(20)
         )
         let store = fixture.store
         store.hardwareKeyboardChanged(isConnected: false)
@@ -64,6 +65,8 @@ extension PhoneKeyboardInputTests {
             window.rootViewController = controller
             window.makeKeyAndVisible()
             defer { responder.removeFromSuperview() }
+            // With an input view of its own, the text takes the focus and no system keyboard loads.
+            responder.phoneInput.inputView = UIView()
             let phone = Phone(store: store, responder: responder, transport: fixture.transport)
             phone.sync()
             #expect(phone.input.isFirstResponder)

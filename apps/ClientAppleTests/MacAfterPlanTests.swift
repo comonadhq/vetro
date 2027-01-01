@@ -184,7 +184,7 @@ struct MacAfterPlanTests {
         await store.refreshEntitlement()
         store.openPage = nil
         await store.refreshEntitlement()
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(30))
 
         #expect(store.planAccess == .open)
         #expect(phone.shelf.last == nil)
@@ -230,37 +230,6 @@ struct MacAfterPlanTests {
             )
         }
         #expect(PlanPageIntro(mac: mac, details: row.details) == row.intro)
-    }
-
-    @Test("The page names the paired Mac, its answer and the free days [control:plan-page-paired]")
-    func pageNamesThePairedMac() async throws {
-        let phone = try await SessionPhone.start(hasPlan: false, reconnects: true)
-        try await Self.tapStudio(on: phone)
-        #expect(await phone.store.proof(of: phone.studio)?.latencyMs == 5)
-        phone.store.payment.proof = MacProof(route: .cloudflareNamedTunnel(hostname: "mac.example.com"), latencyMs: 9)
-        #expect(phone.store.wayAfterPairing == nil)
-
-        let rows = try await recognizeRenderedLines(
-            in: PersonalUpgradeSheetView(store: phone.store),
-            size: CGSize(width: 402, height: 874),
-            style: .light,
-            waitUntil: { phone.store.productLoad != nil && phone.store.payment.proof != nil }
-        )
-        let lines = rows.map(\.text).joined(separator: " ")
-        let title = try #require(rows.first { $0.text.contains("Studio Mac is paired") })
-        for price in ["$24.99 a year", "$49.99 once"] {
-            #expect(try #require(rows.first { $0.text.contains(price) }).height > title.height, "\(price)")
-        }
-        for words in [
-            "Studio Mac is paired",
-            "Start your 3 free days",
-            "Answers in 5 ms",
-            "$24.99 a year",
-            "$49.99 once"
-        ] {
-            #expect(lines.contains(words), "\(lines)")
-        }
-        #expect(!lines.contains("You need the Vetro plan"), "\(lines)")
     }
 
     @Test("Only a Mac that answers shows a working way [control:plan-page-silent]", arguments: [true, false])

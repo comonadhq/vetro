@@ -21,30 +21,32 @@ struct TrackingSpeedTests {
 
     @Test("A new step acts inside the same stroke, and the device keeps it [control:tracking-speed-live]")
     func newStepActsAtOnce() async throws {
-        try await PhoneKeyboardMountedTests().withScreen(view: .split) { screen in
-            let store = screen.store
-            let bounds = CGRect(x: 0, y: 0, width: 400, height: 400)
-            var time = 0.0
-            @MainActor func slide(to x: CGFloat) -> CGFloat {
-                let before = store.cursorState.normalizedPosition.x
-                time += 0.1
-                _ = store.trackpadEngine.touchesMoved(
-                    [TrackpadTouchSample(id: 1, location: CGPoint(x: x, y: 100))],
-                    at: time,
-                    surface: store.pointerSurface(in: bounds),
-                    cursor: &store.cursorState
-                )
-                return store.cursorState.normalizedPosition.x - before
-            }
-            _ = store.trackpadEngine.touchesBegan(
-                [TrackpadTouchSample(id: 1, location: CGPoint(x: 100, y: 100))], at: 0, cursor: &store.cursorState
+        let suite = "vetro.test.tracking-speed.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = try await KeyboardToolbarTests().makeConnectedToolbarStore(defaults: defaults).store
+        let bounds = CGRect(x: 0, y: 0, width: 400, height: 400)
+        var time = 0.0
+        @MainActor func slide(to x: CGFloat) -> CGFloat {
+            let before = store.cursorState.normalizedPosition.x
+            time += 0.1
+            _ = store.trackpadEngine.touchesMoved(
+                [TrackpadTouchSample(id: 1, location: CGPoint(x: x, y: 100))],
+                at: time,
+                surface: store.pointerSurface(in: bounds),
+                cursor: &store.cursorState
             )
-            store.setTrackingSpeed(.standard)
-            let standard = slide(to: 120)
-            store.setTrackingSpeed(TrackingSpeed(step: 6))
-            #expect(abs(slide(to: 140) / standard - 1.69) < 0.001)
-            #expect(TrackingSpeed.load(from: store.productivityConfig.toolbarDefaults) == TrackingSpeed(step: 6))
+            return store.cursorState.normalizedPosition.x - before
         }
+        _ = store.trackpadEngine.touchesBegan(
+            [TrackpadTouchSample(id: 1, location: CGPoint(x: 100, y: 100))], at: 0, cursor: &store.cursorState
+        )
+        store.setTrackingSpeed(.standard)
+        let standard = slide(to: 120)
+        store.setTrackingSpeed(TrackingSpeed(step: 6))
+        #expect(abs(slide(to: 140) / standard - 1.69) < 0.001)
+        #expect(TrackingSpeed.load(from: store.productivityConfig.toolbarDefaults) == TrackingSpeed(step: 6))
+        await store.disconnect(reason: "test complete")
     }
 
     @Test(

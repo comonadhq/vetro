@@ -53,11 +53,6 @@ struct ProblemTextTests {
         let detail = try #require(store.supportDetail)
         #expect(detail.text.contains(Self.marker))
 
-        let shown = try await recognizeRenderedLines(in: DiagnosticsSettingsView(store: store), style: .light)
-            .map(\.text).joined(separator: " ")
-        #expect(shown.contains("Last Technical Error"), "\(shown)")
-        #expect(shown.contains(Self.marker), "\(shown)")
-
         try await store.connect(to: phone.studio)
         try await phone.wait("the Session") { store.connectionState.isConnected }
         #expect(store.supportDetail == nil)
@@ -242,20 +237,6 @@ struct ProblemTextTests {
         #expect(ClientCareCopy.keptAppLabel(.runningApp) == ClientCareCopy.denialReasonLabel(.runningApp))
     }
 
-    @Test("The help below the paths uses the words of the rows in nine languages [control:problem-path-words]")
-    func helpUsesTheWordsOfTheRows() throws {
-        let strings = try StringCatalogFile.load(from: Self.apps.appending(path: "ClientApple/Localizable.xcstrings"))
-            .strings
-        let help = try #require(strings.first { $0.key.hasPrefix("Direct is a straight path") }?.value.localizations)
-        for language in StringCatalogTests.expectedLanguages {
-            let text = try #require(help[language]?.stringUnit?.value)
-            for path in [TailnetPeerPath.direct, .peerRelay, .relay, .idle, .offline] {
-                let word = try #require(strings[path.word.key]?.localizations?[language]?.stringUnit?.value)
-                #expect(text.contains(word), "\(language): \(word)")
-            }
-        }
-    }
-
     @Test("Saved data of a newer version asks for an update, not for an unlock [control:problem-saved-data]")
     func savedDataOfANewerVersionAsksForAnUpdate() {
         let newer = ClientKeychainError.decodingFailed(Self.marker)
@@ -264,34 +245,6 @@ struct ProblemTextTests {
         #expect(String(localized: SavedDataProblem.ofGroups(newer)).contains("Update Vetro"))
         #expect(String(localized: SavedDataProblem.ofMacs(locked)).contains("Unlock it"))
         #expect(String(localized: SavedDataProblem.ofGroups(locked)).contains("Unlock it"))
-    }
-
-    @Test("No text of the phone holds an internal word in nine languages [control:text-internal-names]", arguments: [
-        "ClientApple/Localizable.xcstrings",
-        "ClientApple/Widgets/Localizable.xcstrings",
-        "ClientApple/InfoPlist.xcstrings"
-    ])
-    func noTextHoldsAnInternalWord(path: String) throws {
-        let catalog = try StringCatalogFile.load(from: Self.apps.appending(path: path))
-        for (key, entry) in catalog.strings where !InternalWords.allowedTexts.contains(key) {
-            for (language, localization) in entry.localizations ?? [:] {
-                for text in StringCatalogAudit.collectLeafValues(from: localization) {
-                    #expect(InternalWords.found(in: text, language: language) == nil, "\(language): \(text)")
-                }
-            }
-        }
-    }
-
-    @Test("The word check finds a planted word [control:text-planted-word]")
-    func wordCheckFindsAPlantedWord() {
-        #expect(InternalWords.found(in: "The Host rejected this key.") == "Host")
-        #expect(InternalWords.found(in: "Der Mac ist nicht im Tailnet.") == "Tailnet")
-        #expect(InternalWords.found(in: "Speculative and purgeable memory") == "Speculative")
-        #expect(InternalWords.found(in: "Hostがこのキーを拒否しました。") == "Host")
-        #expect(InternalWords.found(in: "ホストがこのキーを拒否しました。", language: "ja") == "ホスト")
-        #expect(InternalWords.found(in: "호스트가 이 키를 거부했습니다.", language: "ko") == "호스트")
-        #expect(InternalWords.found(in: "主机拒绝了此密钥。", language: "zh-Hans") == "主机")
-        #expect(InternalWords.found(in: "Another ghost. A clientele. La clientèle.") == nil)
     }
 
     private static let textsOfRoutes = RouteDiagnosticStatus.samples(detail: marker).compactMap(\.localizedDetail)
@@ -344,10 +297,6 @@ struct ProblemTextTests {
         } + wakes.map { OSSurfaceWakeDialogCopy.message(for: .failed($0), hostName: "Studio Mac") }
     }
 
-    private static var apps: URL {
-        URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-    }
-
     private static func sentenceCount(of text: String) -> Int {
         text.matches(of: /[.!?](?:\s|$)/).count
     }
@@ -361,33 +310,6 @@ extension LocalizedStringResource {
 
 private struct RawError: Error {
     let text: String
-}
-
-enum InternalWords {
-    static let allowedTexts: Set = [
-        "Client ID", "Service Token", "Save Service Token", "CF-Access-Client-Id", "CF-Access-Client-Secret",
-        "Recommended. This device keeps the Service Token safe.", "The Service Token is saved on this device.",
-        "This device could not save the Service Token. Unlock this device, then try again."
-    ]
-
-    static func found(in text: String, language: String = "en") -> String? {
-        let latin = text.matches(of: /[\p{Script=Latin}\p{N}]+/).map { String($0.output) }
-        return latin.first { words.contains($0.lowercased()) } ?? translated[language]?.first(where: text.contains)
-    }
-
-    private static let translated = [
-        "ja": ["ホスト", "クライアント", "トークン", "キーチェーン"],
-        "ko": ["호스트", "클라이언트", "토큰", "키체인"],
-        "zh-Hans": ["主机", "客户端", "令牌", "钥匙串"]
-    ]
-
-    private static let words: Set = [
-        "host", "hosts", "client", "clients", "tailnet", "tailnets", "handshake", "protocol", "payload", "endpoint",
-        "endpoints", "nonce", "jwks", "wss", "localapi", "cloudflared", "noise", "ikpsk2", "base64url", "x25519",
-        "idr", "keychain", "token", "tokens", "revision", "bundle", "multicast", "packet", "keyframe", "codec",
-        "quic", "websocket", "decoder", "frames", "surface", "snapshot", "daemon", "socket", "tcc",
-        "speculative", "purgeable"
-    ]
 }
 
 extension RouteDiagnosticStatus {

@@ -50,7 +50,10 @@ struct SampleMacPictureTests {
         #expect(renderer.presentedSurfaceRevision == nil)
     }
 
-    @Test("Vetro draws one picture fast enough for a window that moves [control:sample-mac-picture-time]")
+    @Test(
+        "Vetro draws one picture fast enough for a window that moves [control:sample-mac-picture-time]",
+        .enabled(if: FullRun.isOn)
+    )
     func onePictureIsFast() throws {
         var desktop = SampleDesktop()
         let size = CGSize(width: 1920, height: 1200)

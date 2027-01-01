@@ -10,11 +10,15 @@ struct StringLanguageTests {
         "ja": .japanese, "ko": .korean, "zh-Hans": .simplifiedChinese
     ]
 
-    @Test("No two languages of a text are exchanged [control:client-texts-own-language]", arguments: [
-        "apps/ClientApple/Localizable.xcstrings",
-        "apps/ClientApple/Widgets/Localizable.xcstrings",
-        "apps/ClientApple/Microphone/WordLine.xcstrings"
-    ])
+    @Test(
+        "No two languages of a text are exchanged [control:client-texts-own-language]",
+        .enabled(if: FullRun.isOn),
+        arguments: [
+            "apps/ClientApple/Localizable.xcstrings",
+            "apps/ClientApple/Widgets/Localizable.xcstrings",
+            "apps/ClientApple/Microphone/WordLine.xcstrings"
+        ]
+    )
     func textsAreNotExchanged(path: String) throws {
         let catalog = try StringCatalogFile.load(from: Self.repositoryRoot.appending(path: path))
         for (key, entry) in catalog.strings {
@@ -32,7 +36,7 @@ struct StringLanguageTests {
         }
     }
 
-    @Test("The detector finds a pair that is exchanged")
+    @Test("The detector finds a pair that is exchanged", .enabled(if: FullRun.isOn))
     func detectorFindsAnExchange() {
         #expect(Self.language(of: "%@ est toujours verrouillé.") == .french)
         #expect(Self.language(of: "%@ sigue bloqueado.") == .spanish)

@@ -5,7 +5,7 @@ import UIKit
 @testable import VetroClient
 
 @MainActor
-@Suite("Kit List")
+@Suite("Kit List", .enabled(if: FullRun.isOn))
 struct KitListTests {
     @Test(
         "Edit Shortcut Bar has one row height and the spacing of the other pages [control:shortcut-editor-spacing]",

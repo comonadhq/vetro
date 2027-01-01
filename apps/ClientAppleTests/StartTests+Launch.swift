@@ -37,7 +37,7 @@ extension StartTests {
         }
         _ = await action
         try await phone.wait("no launch") { store.inFlightSurfaceLaunchToken == nil }
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(40))
         #expect(!store.connectionState.isConnected)
         #expect(store.pendingConnectAttempt == nil)
         #expect(phone.shelf.count == (moment == .duringTheDial ? 1 : 0))

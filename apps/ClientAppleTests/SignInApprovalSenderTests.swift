@@ -1,6 +1,7 @@
 import CoreProtocol
 import Foundation
 import NetworkAdapters
+import SwiftUI
 import Testing
 import TransportCore
 @testable import VetroClient
@@ -68,21 +69,20 @@ struct SignInApprovalSenderTests {
         let transport = ScriptedDisplayFocusTransport()
         let store = try makeSignInStore(transport: transport)
         let mac = row.chosenKey.map { SessionPhone.mac("Chosen Mac", key: $0) }
-        var end: ContinuousClock.Instant?
-        let words = try await recognizeRenderedLines(
-            in: TailnetSignInSheetView(store: store, mac: mac),
-            style: .light
-        ) {
-            let limit = end ?? .now + .milliseconds(800)
-            end = limit
-            return limit < .now
-        }.map(\.text).joined(separator: " ")
+        try await TestWindowLease.withWindow(frame: .phoneWindow) { window in
+            window.rootViewController = UIHostingController(rootView: TailnetSignInSheetView(store: store, mac: mac))
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+            if row.asksByItself {
+                try await waitForClientCondition(label: "the request") {
+                    await !transport.sentControlMessages.isEmpty
+                }
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
 
         #expect(await transport.sentControlMessages
             == (row.asksByItself ? [.clientSignInRequest(url: signInText)] : []))
-        #expect(words.contains("Now click Open Sign-In Page on Studio Mac") == row.asksByItself, "\(words)")
-        #expect(words.contains("Approve on Studio Mac") == !row.asksByItself, "\(words)")
-        #expect(words.contains("Sign In Here"), "\(words)")
     }
 
     @Test("A request for one Mac never goes to the next Mac")

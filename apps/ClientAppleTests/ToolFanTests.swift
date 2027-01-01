@@ -40,16 +40,21 @@ struct ToolFanTests {
         #expect(fingers.allSatisfy { $0.block == nil })
     }
 
-    @Test("End Session shows with no scroll in each room [control:fan-end-visible]", arguments: [
-        Room(screen: smallest, safeArea: upright),
+    nonisolated static let rooms = [
         Room(screen: smallest, safeArea: upright, size: .accessibility5),
+        Room(screen: smallest, safeArea: upright),
         Room(
             screen: CGSize(width: 874, height: 402),
             safeArea: EdgeInsets(top: 0, leading: 62, bottom: 21, trailing: 62),
             showsEachTool: true
         ),
         Room(screen: CGSize(width: 667, height: 375), safeArea: EdgeInsets(), showsEachTool: true)
-    ])
+    ]
+
+    @Test(
+        "End Session shows with no scroll in each room [control:fan-end-visible]",
+        arguments: FullRun.isOn ? rooms : Array(rooms.prefix(1))
+    )
     func endSessionShows(room: Room) async throws {
         let snapshot = FoldGeometrySnapshot(
             containerSize: room.screen,

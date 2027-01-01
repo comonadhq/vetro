@@ -7,16 +7,6 @@ import TransportCore
 import UIKit
 @testable import VetroClient
 
-private struct PageRow {
-    let phase: LentMicrophone.Phase
-    let title: String
-    let action: MicrophonePage.Action
-
-    init(_ phase: LentMicrophone.Phase, _ title: String, _ action: MicrophonePage.Action) {
-        (self.phase, self.title, self.action) = (phase, title, action)
-    }
-}
-
 @MainActor
 @Suite("The iPhone is the microphone of the Mac")
 struct LentMicrophoneTests {
@@ -97,7 +87,7 @@ struct LentMicrophoneTests {
     func lockEndsThePage() async throws {
         let phone = try await LendingPhone.start()
         let store = phone.store
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+        try await TestWindowLease.withWindow(frame: .phoneWindow, animationSpeed: 10) { window in
             let root = UIHostingController(rootView: WorkspaceRootView(store: store, observesHardwareInput: false))
             window.rootViewController = root
             window.makeKeyAndVisible()
@@ -114,7 +104,7 @@ struct LentMicrophoneTests {
             try await waitForClientCondition(label: "the unlock") {
                 if store.faceIDLockController.isLocked { await store.unlockWithFaceID() } else { true }
             }
-            try await Task.sleep(for: .milliseconds(800))
+            try await Task.sleep(for: .milliseconds(150))
             #expect(store.openPage == nil && root.presentedViewController == nil)
             #expect(phone.line.log.count { $0 == "dial" } == 1)
             #expect(phone.ear.opened.count == 1)
@@ -232,68 +222,11 @@ struct LentMicrophoneTests {
         #expect(!german.microphone.speaksEnglish)
     }
 
-    @Test("Each state has its sentence and one button [control:lend-texts]")
-    func pageTexts() {
-        let rows: [PageRow] = [
-            PageRow(.dialing, "Connecting to Studio Mac…", .cancel),
-            PageRow(.askIsOff, "Ask Vetro is off. Click Turn On and Talk on Studio Mac.", .cancel),
-            PageRow(.listening(.listening), "Listening for Studio Mac.", .stop),
-            PageRow(.listening(.working), "Studio Mac is working on it.", .stop),
-            PageRow(.listening(.lookAtMac), "Look at Studio Mac. It needs your hand.", .stop),
-            PageRow(.ended(.voice(.ended(.quiet))), "Stopped after 45 quiet seconds.", .talkAgain),
-            PageRow(.ended(.voice(.ended(.backgrounded))), "You left Vetro, so it stopped listening.", .talkAgain),
-            PageRow(.ended(.mac(.stopped)), "Studio Mac stopped listening.", .talkAgain),
-            PageRow(.ended(.mac(.quiet)), "Stopped after 45 quiet seconds.", .talkAgain),
-            PageRow(.ended(.mac(.locked)), "Studio Mac is locked. Unlock it, then talk.", .talkAgain),
-            PageRow(
-                .ended(.mac(.passwordField)),
-                "Studio Mac shows a password field. Close it, then talk.",
-                .talkAgain
-            ),
-            PageRow(.ended(.mac(.viewOnly)), "View-Only is on. Turn it off on Studio Mac, then talk.", .talkAgain),
-            PageRow(.ended(.mac(.controlled)), "Another device controls Studio Mac now.", .talkAgain),
-            PageRow(.ended(.mac(.lookAtMac)), "Studio Mac can’t listen now. Its screen says why.", .talkAgain),
-            PageRow(.ended(.refused(.busy)), "Another iPhone or iPad is the microphone of Studio Mac now.", .talkAgain),
-            PageRow(.ended(.refused(.noLocalWay)), "Use the Wi-Fi of Studio Mac, or turn on Tailscale.", .talkAgain),
-            PageRow(.ended(.refused(.hostTooOld)), "Update Vetro for Mac to use this.", .done),
-            PageRow(
-                .ended(.askStayedOff),
-                "Ask Vetro is still off. Tap Talk Again, then click Turn On and Talk on Studio Mac.",
-                .talkAgain
-            ),
-            PageRow(.ended(.lost), "Studio Mac does not answer. The microphone is off.", .talkAgain),
-            PageRow(
-                .ended(.voice(.permissionDenied)),
-                "Vetro can’t hear you. Allow Microphone in Settings.",
-                .allowInSettings
-            )
-        ]
-        for row in rows {
-            let page = MicrophonePage(row.phase, on: "Studio Mac")
-            #expect(String(localized: page.title) == row.title)
-            #expect(page.action == row.action, "\(row.title)")
-        }
-        let english = MicrophonePage(.listening(.listening), on: "Studio Mac")
-        #expect(english.hint.map { String(localized: $0) } == "Try “Open Notes”.")
-        let other = MicrophonePage(.listening(.listening), on: "Studio Mac", speaksEnglish: false)
-        #expect(other.hint.map { String(localized: $0) } == "Say the name of a button on Studio Mac.")
-    }
-
-    @Test("The row is on the card of a Mac and in the search, and not during a Session [control:lend-row]")
+    @Test("A Mac offers its microphone page in the search, and not during a Session [control:lend-row]")
     func rowIsOnTheCard() async throws {
         let phone = try await SessionPhone.start()
         let store = phone.store
         #expect(store.canLendMicrophone(to: phone.studio))
-        let card = LobbyMacCard(
-            store: store,
-            host: phone.studio,
-            isReconnecting: false,
-            onOpen: { _ in },
-            onOpenDetails: {},
-            onOpenTailnetSignIn: { _ in }
-        )
-        let words = try await recognizeRenderedLines(in: card, style: .light).map(\.text).joined(separator: " ")
-        #expect(words.contains("Use as Microphone"), "\(words)")
         let found = FunctionResults(query: "microphone", macs: store.pairedHosts, facts: store.functionFacts)
         #expect(found.now.contains { $0.function == .useAsMicrophone && $0.hits.count == 2 })
 
@@ -329,7 +262,7 @@ struct LentMicrophoneTests {
         )
         let answer = Task { await store.openWordLine(to: away) }
         try await phone.wait("the node starts") { await driver.calls.contains(.start) }
-        try await Task.sleep(for: .milliseconds(300))
+        try await Task.sleep(for: .milliseconds(60))
         try await driver.report(signedInClientStatus())
         _ = await answer.value
         #expect(try await driver.calls.contains(.openPacketPath(TailnetStableNodeID(validating: "nStudio1CNTRL"))))

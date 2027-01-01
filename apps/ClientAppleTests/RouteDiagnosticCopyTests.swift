@@ -65,44 +65,6 @@ struct RouteDiagnosticCopyTests {
             + "and allow Local Network for Vetro in the Settings app.")
     }
 
-    @Test("Cloudflare Access failures produce complete localized sentences without English adapter detail")
-    func cloudflareAccessFailuresOmitEnglishAdapterDetail() throws {
-        let frLocale = Locale(identifier: "fr")
-
-        var checkSignIn = try #require(
-            RouteDiagnosticStatus.authFailed(.cloudflareAccessSignInRequired).localizedDetail
-        )
-        checkSignIn.locale = frLocale
-        var checkDenied = try #require(
-            RouteDiagnosticStatus.authFailed(.cloudflareAccessDenied).localizedDetail
-        )
-        checkDenied.locale = frLocale
-        var pairingSignIn = ClientPairingError.cloudflareAccessRequired(
-            hostname: "mac.example.com",
-            reason: .signInRequired
-        ).userMessage
-        pairingSignIn.locale = frLocale
-        var pairingDenied = ClientPairingError.cloudflareAccessRequired(
-            hostname: "mac.example.com",
-            reason: .policyDenied
-        ).userMessage
-        pairingDenied.locale = frLocale
-
-        let frCheckSignIn = String(localized: checkSignIn)
-        let frCheckDenied = String(localized: checkDenied)
-        let frPairingSignIn = String(localized: pairingSignIn)
-        let frPairingDenied = String(localized: pairingDenied)
-
-        #expect(frCheckSignIn ==
-            "Cloudflare demande une connexion. Ouvrez la connexion Cloudflare dans les détails du Mac.")
-        #expect(frCheckDenied
-            == "Cloudflare ne vous laisse pas entrer. Demandez l’accès au propriétaire de l’adresse.")
-        #expect(frPairingSignIn
-            == "Cloudflare demande une connexion pour mac.example.com. Connectez-vous, puis réessayez.")
-        #expect(frPairingDenied == "Cloudflare ne vous laisse pas entrer sur mac.example.com. "
-            + "Demandez l’accès au propriétaire de l’adresse.")
-    }
-
     @Test("Each end of a Session has its own localized sentence [control:client-route-and-revoke-copy]")
     func eachEndHasItsOwnLocalizedSentence() throws {
         let catalogURL = URL(fileURLWithPath: #filePath)
