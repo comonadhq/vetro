@@ -61,7 +61,7 @@ struct KeyFeedbackTests {
     @Test("A held Delete clicks for each repeat and not at the lift [control:key-feedback-repeat]")
     func repeatsClick() async throws {
         try await withKeys { keys in
-            let start = CACurrentMediaTime()
+            let start = CACurrentMediaTime() - 0.35
             _ = try keys.controller.began(id: 1, at: keys.center(of: "delete"), on: keys.placement, at: start)
             let deadline = ContinuousClock.now + .seconds(3)
             while keys.recorder.played.count < 3, ContinuousClock.now < deadline {

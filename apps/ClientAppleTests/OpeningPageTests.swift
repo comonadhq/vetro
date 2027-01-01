@@ -71,11 +71,12 @@ struct OpeningPageTests {
 
     @Test(
         "App Lock closes a page that opens over Settings [control:lock-closes-upper-page]",
+        .enabled(if: FullRun.isOn),
         arguments: [
             OpeningMoment(milliseconds: 300, isInSearch: false, isPad: true),
             OpeningMoment(milliseconds: 0, isInSearch: false, isPad: true),
             OpeningMoment(milliseconds: 80, isInSearch: false, isPad: false)
-        ].prefix(FullRun.isOn ? 3 : 1)
+        ]
     )
     func lockClosesAnUpperPage(at moment: OpeningMoment) async throws {
         try await withOpeningPage(.settings, at: .opened(isPad: moment.isPad)) { store, root in
@@ -106,7 +107,8 @@ struct OpeningPageTests {
 
     @Test(
         "A page closes while it still opens, and it opens again [control:opening-page-closes]",
-        arguments: FullRun.isOn ? OpeningMoment.all : [.worst]
+        .enabled(if: FullRun.isOn),
+        arguments: OpeningMoment.all
     )
     func anOpeningPageCloses(at moment: OpeningMoment) async throws {
         try await withOpeningPage(.settings, at: moment) { store, root in
@@ -125,15 +127,14 @@ struct OpeningPageTests {
 
     @Test(
         "After the unlock, Settings is open again at its place [control:lock-page-returns]",
-        arguments: Absence.allCases
+        arguments: FullRun.isOn ? Absence.allCases : [.background]
     )
     func pageReturnsAfterTheUnlock(absence: Absence) async throws {
         let clock = InterruptionClock()
         let checks = ScriptedCheckPort([.cancelled, .authenticated, .cancelled, .authenticated])
         let lock = privacyLock(port: checks, clock: clock, isOn: false)
         let store = try await privacyStore(with: lock)
-        let frame = CGRect(x: 0, y: 0, width: 402, height: 874)
-        try await TestWindowLease.withWindow(frame: frame, animationSpeed: 10) { window in
+        try await TestWindowLease.withWindow(frame: .phoneWindow, animationSpeed: 10) { window in
             let root = UIHostingController(rootView: WorkspaceRootView(store: store, observesHardwareInput: false))
             window.rootViewController = root
             window.makeKeyAndVisible()

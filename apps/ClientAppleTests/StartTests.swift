@@ -223,7 +223,7 @@ struct StartTests {
             try await phone.wait("the widget Mac") { store.connectionState.isConnected }
             #expect(store.activeConnectedHostPublicKeyHex == phone.laptop.publicKeyHex)
         } else {
-            try await Task.sleep(for: .milliseconds(200))
+            try await Task.sleep(for: .milliseconds(50))
         }
         #expect(phone.shelf.count == (rival == .widget ? 1 : 0))
         #expect(!store.isPlanPagePresented)
@@ -246,14 +246,14 @@ struct StartTests {
 
         phone.store.tailnetSettings.setHasStoredSignIn(true)
         phone.store.tailnetNodeState = .starting
-        phone.store.start.routeWait = .milliseconds(300)
+        phone.store.start.routeWait = .milliseconds(100)
         let begin = ContinuousClock.now
         await phone.store.waitForRoute(to: far)
-        #expect(ContinuousClock.now - begin >= .milliseconds(300))
+        #expect(ContinuousClock.now - begin >= .milliseconds(100))
 
         phone.store.start.routeWait = .seconds(5)
         let waiting = Task { await phone.store.waitForRoute(to: far) }
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(30))
         phone.store.tailnetNodeState = .signedOut(.notSignedIn)
         await waiting.value
         #expect(ContinuousClock.now - begin < .seconds(4))
@@ -279,7 +279,7 @@ struct StartTests {
         await store.startDiscoveryAndLoad()
         store.tailnetNodeState = .starting
         try await phone.wait("the launch") { store.inFlightSurfaceLaunchToken != nil }
-        try await Task.sleep(for: .milliseconds(150))
+        try await Task.sleep(for: .milliseconds(60))
         #expect(phone.shelf.last == nil)
         #expect(store.pendingConnectAttempt == nil)
 

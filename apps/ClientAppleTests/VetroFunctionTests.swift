@@ -128,7 +128,7 @@ struct VetroFunctionTests {
         let phone = try await makeDisplayFocusClientFixture()
         let store = phone.store
         let times = FunctionMarkTimes(speech: .milliseconds(30), mark: .milliseconds(200), longest: .seconds(60))
-        try await TestWindowLease.withWindow(frame: Self.phoneFrame, animationSpeed: 10) { window in
+        try await TestWindowLease.withWindow(frame: .phoneWindow, animationSpeed: 10) { window in
             let root = UIHostingController(
                 rootView: WorkspaceRootView(store: store, observesHardwareInput: false)
                     .environment(\.functionMarkTimes, times)
@@ -156,7 +156,7 @@ struct VetroFunctionTests {
     func aMarkWithNoControlGoesAway() async throws {
         let phone = try await makeDisplayFocusClientFixture()
         let times = FunctionMarkTimes(speech: .seconds(60), longest: .milliseconds(50))
-        try await TestWindowLease.withWindow(frame: Self.phoneFrame) { window in
+        try await TestWindowLease.withWindow(frame: .phoneWindow) { window in
             window.rootViewController = UIHostingController(
                 rootView: WorkspaceRootView(store: phone.store, observesHardwareInput: false)
                     .environment(\.functionMarkTimes, times)
@@ -177,7 +177,7 @@ struct VetroFunctionTests {
     func searchMarksAControlInThePanel(compact: Bool) async throws {
         let phone = try await makeDisplayFocusClientFixture()
         let times = FunctionMarkTimes(speech: .milliseconds(30), mark: .milliseconds(30))
-        try await TestWindowLease.withWindow(frame: Self.phoneFrame) { window in
+        try await TestWindowLease.withWindow(frame: .phoneWindow) { window in
             window.rootViewController = UIHostingController(rootView: ToolFanView(
                 setup: phone.store.screenSetup,
                 isOverPicture: true,
@@ -197,8 +197,6 @@ struct VetroFunctionTests {
         }
         await phone.store.disconnect(reason: "test complete")
     }
-
-    private static let phoneFrame = CGRect(x: 0, y: 0, width: 402, height: 874)
 
     private func search(_ query: String, facts: FunctionFacts) -> FirstScreenSearch {
         FirstScreenSearch(query: query, macs: [Self.studio, Self.laptop], facts: facts)

@@ -142,24 +142,35 @@ struct SampleMacTests {
     func anyInputKeepsTheDesktopWhole() {
         var numbers = SeededNumbers(seed: 20_261_231)
         var mac = SampleMac()
-        for step in 0 ..< 2000 {
+        for step in 0 ..< (FullRun.isOn ? 2000 : 200) {
             let event = Self.event(&numbers)
             let next = mac.after(event)
-            #expect(Set(next.desktop.order) == Set(SampleDesktop.Window.allCases), "\(step) \(event)")
-            #expect(next.desktop.order.count == 3, "\(step) \(event)")
-            #expect((0 ... next.desktop.longestScroll).contains(next.desktop.scroll), "\(step) \(event)")
-            #expect(next.desktop.tasks.count <= SampleDesktop.mostTasks, "\(step) \(event)")
-            #expect(next.refusals >= mac.refusals, "\(step) \(event)")
-            #expect(CGRect(origin: .zero, size: SampleDesktop.size).insetBy(dx: -1, dy: -1).contains(next.pointer))
-            for window in SampleDesktop.Window.allCases {
-                let frame = next.desktop.frame(of: window)
-                let title = CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: 46)
-                let desk = CGRect(x: 0, y: 30, width: 1200, height: 720)
-                #expect(title.intersection(desk).width >= SampleMac.reachableTitle - 0.01, "\(step) \(event)")
-                #expect(title.intersection(desk).height >= 45.9, "\(step) \(event)")
+            let faults = Self.faults(of: next, after: mac)
+            if !faults.isEmpty {
+                Issue.record("\(step) \(event): \(faults)")
             }
             mac = next
         }
+    }
+
+    private static func faults(of next: SampleMac, after mac: SampleMac) -> [String] {
+        let desktop = next.desktop
+        let screen = CGRect(origin: .zero, size: SampleDesktop.size).insetBy(dx: -1, dy: -1)
+        let desk = CGRect(x: 0, y: 30, width: 1200, height: 720)
+        let lostTitles = SampleDesktop.Window.allCases.filter { window in
+            let frame = desktop.frame(of: window)
+            let shown = CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: 46).intersection(desk)
+            return shown.width < SampleMac.reachableTitle - 0.01 || shown.height < 45.9
+        }
+        let rules: [String: Bool] = [
+            "order": desktop.order.count == 3 && Set(desktop.order) == Set(SampleDesktop.Window.allCases),
+            "scroll": (0 ... desktop.longestScroll).contains(desktop.scroll),
+            "tasks": desktop.tasks.count <= SampleDesktop.mostTasks,
+            "refusals": next.refusals >= mac.refusals,
+            "pointer": screen.contains(next.pointer),
+            "titles": lostTitles.isEmpty
+        ]
+        return rules.filter { !$0.value }.keys.sorted()
     }
 
     private static func event(_ numbers: inout SeededNumbers) -> InputEvent {

@@ -10,6 +10,10 @@ import TransportCore
 import UIKit
 @testable import VetroClient
 
+extension CGRect {
+    static let phoneWindow = CGRect(x: 0, y: 0, width: 402, height: 874)
+}
+
 @MainActor
 enum TestWindowLease {
     private static var locked = false

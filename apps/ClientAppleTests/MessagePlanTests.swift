@@ -157,7 +157,10 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("On the first screen, a message stands below the cards [control:client-message-first-screen]")
+    @Test(
+        "On the first screen, a message stands below the cards [control:client-message-first-screen]",
+        .enabled(if: FullRun.isOn)
+    )
     func messageOfTheFirstScreenStandsBelow() async throws {
         let phone = try await approvalPhone()
         let job = UUID()
@@ -282,7 +285,7 @@ extension ClientBiometricUnlockTests {
             let host = UIHostingController(rootView: view(isCovered: true))
             window.rootViewController = host
             window.makeKeyAndVisible()
-            try await Task.sleep(for: .milliseconds(200))
+            try await Task.sleep(for: .milliseconds(120))
             #expect(store.macUnlockState.noticeMessage != nil)
             host.rootView = view(isCovered: false)
             try await waitForCondition { store.macUnlockState.noticeMessage == nil }
