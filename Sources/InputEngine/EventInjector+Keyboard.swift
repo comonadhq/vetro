@@ -165,15 +165,19 @@
             virtualKeyboardTracker.withLock { $0.beginKeystroke(pressState) }
             do {
                 try virtualKeyboard.send(press)
-                keystrokePacing()
-                try virtualKeyboard.send(release)
-                virtualKeyboardTracker.withLock { $0.endKeystroke() }
-                keystrokePacing()
-                return true
             } catch {
                 releaseAndCloseVirtualKeyboard()
                 return false
             }
+            keystrokePacing()
+            do {
+                try virtualKeyboard.send(release)
+                virtualKeyboardTracker.withLock { $0.endKeystroke() }
+                keystrokePacing()
+            } catch {
+                releaseAndCloseVirtualKeyboard()
+            }
+            return true
         }
 
         public static func cgEventFlags(for modifiers: KeyModifiers) -> CGEventFlags {

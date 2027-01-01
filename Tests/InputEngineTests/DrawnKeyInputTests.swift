@@ -181,14 +181,29 @@
     }
 
     final class KeyboardLog: VirtualKeyboardPort {
-        private let reports = Mutex<[Data]>([])
-
-        var states: [KeyboardReportState?] {
-            reports.withLock(\.self).map(KeyboardReport.decode)
+        private struct State {
+            var reports: [Data] = []
+            var untilFailure: Int?
         }
 
-        func send(_ report: Data) {
-            reports.withLock { $0.append(report) }
+        private let state: Mutex<State>
+
+        init(failing index: Int? = nil) {
+            state = Mutex(State(untilFailure: index))
+        }
+
+        var states: [KeyboardReportState?] {
+            state.withLock(\.reports).map(KeyboardReport.decode)
+        }
+
+        func send(_ report: Data) throws(InputEngineError) {
+            let arrives = state.withLock { state in
+                defer { state.untilFailure = state.untilFailure.map { $0 - 1 } }
+                guard state.untilFailure != 0 else { return false }
+                state.reports.append(report)
+                return true
+            }
+            if !arrives { throw .eventCreationFailed("no report") }
         }
 
         func close() {}

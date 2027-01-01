@@ -51,11 +51,24 @@
             #expect(try Self.type("a", on: mac.signs).reports == [KeyboardReportState(usages: [0x04]), .neutral])
         }
 
+        @Test(
+            "A release that fails sends no sign again, and a press that fails does [control:password-failed-release]",
+            arguments: [(1, 0), (3, 0), (5, 0), (0, 1), (4, 1)]
+        )
+        func failedReleaseSendsNoSignAgain(failing: Int, signsSentAgain: Int) throws {
+            let mac = try SystemLayout("German")
+            let keyboard = KeyboardLog(failing: failing)
+            let (reports, fallbacks) = try Self.type("^a", on: mac.signs, with: keyboard)
+            #expect(fallbacks == signsSentAgain * 2)
+            #expect(mac.text(of: reports).count == 2 - signsSentAgain)
+            #expect(reports.last == .some(.neutral))
+        }
+
         private static func type(
             _ text: String,
-            on signs: ASCIICapableLayoutMap
+            on signs: ASCIICapableLayoutMap,
+            with keyboard: KeyboardLog = KeyboardLog()
         ) throws -> (reports: [KeyboardReportState?], fallbacks: Int) {
-            let keyboard = KeyboardLog()
             let fallbacks = Mutex(0)
             let injector = CGEventInjector(
                 virtualKeyboard: keyboard,
