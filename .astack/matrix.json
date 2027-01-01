@@ -792,7 +792,8 @@
     "apps/HostMacTests/HostApprovalHistoryTests.swift",
     "scripts/dmg/verify-layout.sh",
     "apps/ClientAppleTests/ClientFitTapTests.swift",
-    "Tests/NetworkAdaptersTests/WordLineDialTests.swift"
+    "Tests/NetworkAdaptersTests/WordLineDialTests.swift",
+    "apps/HostMacTests/PhoneEarStateTests.swift"
   ],
   "links": [
     {
@@ -7903,7 +7904,8 @@
         "word-two-finals",
         "word-rest",
         "word-stop-partial",
-        "word-left-words"
+        "word-left-words",
+        "word-drop"
       ]
     },
     {
@@ -7932,7 +7934,8 @@
         "word-revoke-taken",
         "lend-plan-stop",
         "phone-removed",
-        "lend-plan-lost"
+        "lend-plan-lost",
+        "phone-lost"
       ]
     },
     {
@@ -7950,7 +7953,11 @@
         "phone-early-words",
         "ear-same-words",
         "phone-next-sentence",
-        "phone-next-step"
+        "phone-next-step",
+        "ear-drop",
+        "ear-drop-cut",
+        "lend-drop",
+        "phone-app-switch"
       ]
     },
     {
@@ -7989,7 +7996,10 @@
         "phone-hand-early",
         "phone-hand-memory",
         "phone-hand-added",
-        "phone-hand-shared"
+        "phone-hand-shared",
+        "phone-hand-reused",
+        "phone-hand-recorder",
+        "phone-hand-again"
       ]
     },
     {
@@ -8003,7 +8013,9 @@
         "phone-english",
         "phone-admission",
         "phone-language",
-        "phone-hand-stop"
+        "phone-hand-stop",
+        "phone-hand-owner",
+        "phone-mic-red"
       ]
     },
     {
