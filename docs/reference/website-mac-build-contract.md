@@ -12,6 +12,7 @@ It maps the criteria of that change to automated controls.
 - Version 1.0 changed some buttons and steps of both apps. A text about them has two forms, one for the beta and one for the release. `whileMacBeta` marks a text about the Mac app, and the update feed selects its form [criterion:SITE-RELEASE-3].
 - The Mac app can be public some days before the phone app. So `whilePhoneBeta` marks a text about the phone app, and the constant `phoneRelease` in `apps/website/src/lib/phone-release.ts` selects its form. A Mac release changes no text about the phone app [criterion:SITE-RELEASE-4].
 - The guides finish the sign-in to Tailscale on the phone. The Mac offers its sign-in page only during a Session on the same Wi-Fi, and a Session needs a plan. So a guide names that page only for a person whom Vetro asks to click it.
+- Fit to iPhone moves the front window, and with no window it makes no display. So each text that turns on Fit first opens a window on the Mac, also for a Mac with no screen.
 - The owner changes `phoneRelease` from `beta` to `app-store` when the App Store page is public. The texts that say where the phone app is change at the same time.
 - The pictures of the guides show version 1.0. A picture of a page that looks different in the beta has the mark `newIn` with the name of its app. A guide step shows no such picture while that app is in beta [criterion:SITE-RELEASE-5].
 - The cover pictures of `/guides` and the pictures of the first page show version 1.0 at all times.
@@ -103,7 +104,7 @@ It maps the criteria of that change to automated controls.
 | SITE-RELEASE-1 | `site-no-typed-version` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-RELEASE-2 | `site-release-broken-feed` | `apps/website/src/lib/mac-release.test.ts` |
 | SITE-RELEASE-3 | `site-release-words` | `apps/website/src/lib/copy-contract.test.tsx` |
-| SITE-RELEASE-4 | `site-phone-release`, `site-sign-in-place` | `apps/website/src/lib/copy-contract.test.tsx` |
+| SITE-RELEASE-4 | `site-phone-release`, `site-sign-in-place`, `site-fit-window` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-RELEASE-5 | `site-guide-pictures` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-SUPPORT-2 | `site-support-tracking` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-SUPPORT-3 | `site-support-restore` | `apps/website/src/lib/copy-contract.test.tsx` |

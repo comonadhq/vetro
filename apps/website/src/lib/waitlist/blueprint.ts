@@ -197,7 +197,7 @@ function buildSteps(choices: PlateChoices, release: MacRelease): readonly PlateS
     rawSteps.push({
       title: "Use Vetro Display with no monitor",
       detail:
-        `No display dongle needed. ${releaseText(whilePhoneBeta("Turn on Vetro Display in Windows", "Turn on Fit to iPhone or Fit to iPad in Windows"), release)} for a Retina virtual screen shaped to your ` +
+        `No display dongle needed. ${releaseText(whilePhoneBeta("Turn on Vetro Display in Windows", "Open a window on the Mac, then turn on Fit to iPhone or Fit to iPad in Windows"), release)} for a Retina virtual screen shaped to your ` +
         `${deviceTitles[choices.device]}. Show one window or two (stacked on tall screens), or pick from All Windows. Vetro restores moved windows when the session ends while keeping manual changes on remaining displays.`,
     });
   }

@@ -272,7 +272,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.display,
-            `Pair your iPhone or iPad and connect. Tap the Vetro button, open Windows, and turn on ${whilePhoneBeta("Vetro Display", "Fit to iPhone, or Fit to iPad on an iPad")}.`,
+            `Pair your iPhone or iPad and connect. ${whilePhoneBeta("Tap the Vetro button, open Windows, and turn on Vetro Display.", "If the Mac shows only its desktop, open a window there first, for example in Safari. Then tap the Vetro button, open Windows, and turn on Fit to iPhone, or Fit to iPad on an iPad. The front window moves to the new display.")}`,
           ),
           [text("Leave the Mac signed in with Vetro for Mac open. If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you.")],
         ],
@@ -569,7 +569,7 @@ export const guides: readonly Guide[] = [
           ),
           [text(`${whilePhoneBeta("Tap One to fill the screen with the front window, or Two to show two windows together.", "Tap One Window to fill the screen with the front window, or Side by Side to show two windows together. On a tall display, the second choice is One Above the Other.")} To use a different window, tap its name under All Windows. Bring Here moves a window from a different display.`)],
           [text("Your windows go back to their old places when the session ends. In view-only, a tap shows the window alone and moves nothing.")],
-          [text(`${whilePhoneBeta("To use a virtual screen, turn on Vetro Display. The Mac gets a screen in the shape of your iPhone or iPad.", "To use a virtual screen, open Windows and turn on Fit to iPhone, or Fit to iPad on an iPad. The Mac gets a screen in the shape of your device, and the front window moves there.")} Text Size makes the Mac text larger or smaller.`)],
+          [text(`${whilePhoneBeta("To use a virtual screen, turn on Vetro Display. The Mac gets a screen in the shape of your iPhone or iPad.", "To use a virtual screen, open a window on the Mac. Then open Windows and turn on Fit to iPhone, or Fit to iPad on an iPad. The Mac gets a screen in the shape of your device, and the front window moves there.")} Text Size makes the Mac text larger or smaller.`)],
         ],
       },
       {

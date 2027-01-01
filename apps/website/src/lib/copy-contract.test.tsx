@@ -329,6 +329,16 @@ test("a Mac release changes no text about the phone app, and the App Store relea
   }
 });
 
+test("each text that turns on Fit first opens a window on the Mac [control:site-fit-window]", () => {
+  const steps = walk("src")
+    .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
+    .flatMap((file) => readFileSync(file, "utf8").match(/"[^"\n]*turn on Fit to iPhone/gi) ?? []);
+  assert.equal(steps.length, 3);
+  for (const step of steps) {
+    assert.match(step, /open a window .*turn on Fit to iPhone/i);
+  }
+});
+
 test("a guide finishes the sign-in on the phone, and names the page on the Mac only when Vetro asks for it [control:site-sign-in-place]", () => {
   const copy = guides.flatMap((guide) => copyStrings(releaseGuide(guide, macFinal, "app-store")));
   const signIn = copy.filter((text) => /Connect This iPhone|Open Sign-In Page/.test(text));
