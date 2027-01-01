@@ -120,6 +120,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 - Fields at the same place in two tabs of one browser window count as one field.
 - On a layout with no Latin letters, the drawn keys type by their position. The phone keyboard types each letter there.
 - With Option, a sign that needs Option on the Mac gives the sign alone.
+- The Host reads the signs of a layout with Caps Lock off. On the layout `French – Numerical`, Caps Lock gives the digits, and Caps Lock with Shift gives the marks. With Caps Lock on there, a drawn `1` types `&`. With Caps Lock off, it types `1`.
 - With a Chinese or Japanese input source active on the Mac, that source can take Latin text first.
 
 ## Acceptance criteria
