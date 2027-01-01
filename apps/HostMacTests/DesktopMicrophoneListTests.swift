@@ -15,6 +15,7 @@ struct DesktopMicrophoneListTests {
         device: 2,
         isPhone: true
     )
+    nonisolated static let headset = DictationMicrophone(id: "headset", name: "Headset", device: 3)
 
     @Test(
         "The list names the automatic one, sets an iPhone apart, keeps a lost one [control:desktop-mic-list]"
@@ -67,9 +68,8 @@ struct DesktopMicrophoneListTests {
         let mac = try suite.makeMac()
         mac.turnAsk(true)
         let options = mac.ask.services.preferences
-        let headset = DictationMicrophone(id: "headset", name: "Headset", device: 3)
         let automatic = Mutex(Self.desk)
-        options.microphones.available = { [Self.desk, headset] }
+        options.microphones.available = { [Self.desk, Self.headset] }
         options.microphones.automatic = { automatic.withLock { $0 } }
         let backend = FakeDictationBackend()
         var opened: [String] = []
@@ -82,7 +82,7 @@ struct DesktopMicrophoneListTests {
         await desktop.take(.microphone(Self.desk), on: mac)
         try await suite.waitUntil { desktop.talk.ear.phase == .listening }
         let first = try #require(backend.latestSession)
-        automatic.withLock { $0 = headset }
+        automatic.withLock { $0 = Self.headset }
         desktop.talk.ear.cancel()
         try await suite.waitUntil { backend.latestSession !== first && desktop.talk.ear.phase == .listening }
         #expect(opened == ["desk", "desk"] && options.input == "desk")
@@ -125,6 +125,51 @@ struct DesktopMicrophoneListTests {
             #expect(desktop.noticeLine(on: mac)?.ways.map(\.title) == ["Use Headset", "Try Again"])
             #expect(!desktop.isListening && opened.isEmpty && options.input == "phone")
         }
+    }
+
+    struct Inputs: Sendable {
+        let chosen: String
+        let automatic: DictationMicrophone
+        let present: [DictationMicrophone]
+        let named: DictationMicrophone?
+    }
+
+    @Test(
+        "After a phone left, the button opens a named microphone of the Mac and no iPhone [control:desktop-end-phone]",
+        arguments: [
+            Inputs(chosen: "phone", automatic: phone, present: [phone, desk], named: desk),
+            Inputs(chosen: "", automatic: phone, present: [phone, desk], named: desk),
+            Inputs(chosen: "desk", automatic: headset, present: [headset, desk], named: desk),
+            Inputs(chosen: "", automatic: headset, present: [phone, desk, headset], named: headset),
+            Inputs(chosen: "phone", automatic: phone, present: [phone], named: nil)
+        ]
+    )
+    func afterAPhone(_ inputs: Inputs) async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let options = mac.ask.services.preferences
+        options.microphones.available = { inputs.present }
+        options.microphones.automatic = { inputs.automatic }
+        let backend = FakeDictationBackend()
+        var opened: [String] = []
+        options.speech.openInput = {
+            opened.append($0.uid)
+            return backend
+        }
+        options.choose(microphone: inputs.chosen)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.endTalk() }
+        desktop.talk.hearPhone("Sam’s iPhone")
+        desktop.beginTalk(on: mac) { _ in FakeDictationBackend() }
+        try await suite.waitUntil { desktop.talk.ear.phase == .listening }
+        desktop.phoneLeft("Sam’s iPhone", isFinishing: false, on: mac)
+        let line = try #require(desktop.noticeLine(on: mac))
+        #expect(line.text == "Sam’s iPhone stopped listening.")
+        #expect(line.ways.map(\.title) == (inputs.named.map { ["Use " + $0.name] } ?? []))
+        guard let way = line.ways.first, let named = inputs.named else { return }
+        await desktop.take(way, on: mac)
+        try await suite.waitUntil { desktop.talk.ear.phase == .listening }
+        #expect(opened == [named.id] && options.input == named.id)
     }
 
     @Test("A choice of an older version gets its name at the next talk [control:desktop-mic-name]")

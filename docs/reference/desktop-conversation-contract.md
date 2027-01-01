@@ -127,7 +127,7 @@ The person ends voice with the microphone button, with “stop”, with **Stop**
 | A new app in front during dictation | You changed the app, so Vetro stopped listening |
 | 2 minutes of dictation, or of waiting for “Hey Vetro” | The time is up. The words stay in the bar |
 | Two times Escape | Stopped. Nothing more will run |
-| A phone that is the microphone goes away | Its name, and that it stopped listening. The button uses the microphone of this Mac, if it has one |
+| A phone that is the microphone goes away | Its name, and that it stopped listening. The button **Use** names a microphone of this Mac that is no iPhone. With no such microphone, there is no button |
 
 - The line stays at a lock, because it holds no words of the person.
 - VoiceOver reads each line when it comes.
@@ -285,6 +285,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-12 | `desktop-end-quiet`, `desktop-end-silent`, `desktop-end-iphone`, `desktop-end-closed`, `desktop-end-app`, `desktop-end-dictation`, `desktop-end-time`, `desktop-end-old`, `desktop-end-late`, `desktop-end-page`, `desktop-end-stalled` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
 | TALK-1 | `desktop-talk-between` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
 | TALK-17 | `desktop-mic-closed` | `apps/HostMacTests/DesktopVoiceEndTests.swift` |
+| TALK-12 | `desktop-end-phone` | `apps/HostMacTests/DesktopMicrophoneListTests.swift` |
 | TALK-13 | `desktop-mic-list`, `desktop-mic-lost`, `desktop-mic-follows`, `desktop-mic-steps`, `desktop-mic-name`, `desktop-mic-named`, `desktop-mic-stays` | `apps/HostMacTests/DesktopMicrophoneListTests.swift` |
 | TALK-14 | `desktop-return-twice`, `desktop-return-held`, `desktop-return-place`, `desktop-return-rest`, `desktop-return-card` | `apps/HostMacTests/DesktopReturnTests.swift` |
 | TALK-15 | `desktop-undo-button`, `desktop-undo-row`, `desktop-undo-step`, `desktop-undo-earlier`, `desktop-undo-hand`, `desktop-undo-tool`, `desktop-undo-show`, `desktop-undo-point`, `desktop-undo-mode`, `desktop-undo-refused`, `desktop-undo-waits`, `desktop-undo-count` | `apps/HostMacTests/DesktopUndoButtonTests.swift` |

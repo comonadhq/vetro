@@ -87,7 +87,7 @@ extension DesktopAsk {
         }
         endTalk(halts: false)
         guard words.isEmpty else { return }
-        talk.notice = .ended(.phoneLeft(name, instead: mac.ask.services.preferences.microphoneChoices.automatic))
+        talk.notice = .ended(.phoneLeft(name, instead: mac.ask.services.preferences.macMicrophone))
     }
 
     private func takeNext(_ words: String, on mac: HostSessionController) {
@@ -109,6 +109,14 @@ extension DesktopAsk {
         case .tool: .toolWaits
         case .work: .afterStep
         }
+    }
+}
+
+extension DesktopPreferences {
+    var macMicrophone: DictationMicrophone? {
+        let choices = microphoneChoices
+        return [input, choices.automaticDevice?.id].compactMap { id in choices.mac.first { $0.id == id } }.first
+            ?? choices.mac.first
     }
 }
 
