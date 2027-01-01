@@ -20,6 +20,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 - A closer of the Host also removes the words that Ask did not read yet. Ask looks at the line again before it uses each word. So a word that it took just before the closer does nothing. After a stop or a lost network, Ask reads the words that came before it. A phone that leaves takes its waiting words with it.
 - With no handler, and through a tunnel, the Host answers as an older Mac.
 - After this answer, the phone sends the probe of a connection check on a new path. A path in Tailscale takes only one connection. So the phone also finds an older Mac in Tailscale and asks for an update of Vetro for Mac.
+- A dial has 6 seconds at most for each address, and the probe uses the time that is left. A Tailscale path that comes later holds no dial, and Vetro closes it.
 
 ## Messages
 
@@ -96,6 +97,7 @@ This document gives the rules for an iPhone or iPad that is the microphone of As
 | Criterion | Control | Test file |
 |---|---|---|
 | WORD-LINE-1 | `word-no-session`, `word-beside-session`, `word-own-session`, `word-one-line`, `word-copied-message`, `word-kind`, `word-old-mac`, `word-old-mac-tailscale`, `word-only-paired`, `word-local-way` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |
+| WORD-LINE-1 | `word-late-path` | `Tests/NetworkAdaptersTests/WordLineDialTests.swift` |
 | WORD-RULES-1 | `word-codec`, `word-closed`, `word-limits`, `word-laws`, `word-two-finals`, `word-stop-partial`, `word-left-words`, `word-mac`, `word-give-up`, `word-rest`, `word-mac-end`, `word-mac-open`, `word-phone`, `word-phone-end` | `Tests/CoreProtocolTests/WordLineTests.swift` |
 | WORD-RULES-1 | `word-foreign-frame` | `Tests/NetworkAdaptersTests/WordLineNetworkTests.swift` |
 | WORD-END-1 | `word-closers`, `word-frame-check`, `word-revoke-send`, `word-revoke-taken`, `word-goodbye-race` | `Tests/NetworkAdaptersTests/WordLineCloserTests.swift` |
