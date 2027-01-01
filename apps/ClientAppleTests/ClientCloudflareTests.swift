@@ -199,6 +199,14 @@ struct ClientCloudflareTests {
         let retryPrompt = try #require(authState.presentedPrompt)
         #expect(retryPrompt.hostname == "host-a.example.com")
         #expect(authState.consumeRetryOnSave(for: retryPrompt) == .qrURI(qrURI))
+
+        authState.recordAuthRequired(hostname: "host-b.example.com", retrySource: .manual(manualInput))
+        authState.dismissPresented()
+        authState.forgetTypedRetry()
+        authState.openPendingRetryPrompt()
+        let editedPrompt = try #require(authState.presentedPrompt)
+        #expect(editedPrompt.hostname == "host-b.example.com")
+        #expect(authState.consumeRetryOnSave(for: editedPrompt) == nil)
     }
 
     @Test("Late save from dismissed Cloudflare auth prompt never dismisses a newer prompt or retries stale pairing")

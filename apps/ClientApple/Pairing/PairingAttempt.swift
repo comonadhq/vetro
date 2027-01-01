@@ -58,6 +58,12 @@ struct PairingCloudflareAuthState: Equatable, Sendable {
         presentedPrompt = PairingCloudflareAuthPrompt(hostname: hostname, retrySource: retrySource)
     }
 
+    mutating func forgetTypedRetry() {
+        if let pending = pendingRetryPrompt, case .manual = pending.retrySource {
+            pendingRetryPrompt = PairingCloudflareAuthPrompt(hostname: pending.hostname, retrySource: nil)
+        }
+    }
+
     mutating func dismissPresented() {
         presentedPrompt = nil
     }
@@ -157,7 +163,7 @@ final class PairingAttempt {
         }
         notice = nil
         updateNotice = nil
-        sourceForLater = nil
+        sourceForLater = source
         auth.clearAll()
         scan = .stopped
         isRunning = true
@@ -166,6 +172,9 @@ final class PairingAttempt {
         isFromCamera = source.isFromCamera
         task = Task {
             let result = await Self.pair(source, in: store)
+            if result != .failure(.localNetworkOff) {
+                sourceForLater = nil
+            }
             if case .success = result, foundMac != nil, !Task.isCancelled {
                 isPaired = true
                 try? await Task.sleep(for: successTime)
@@ -185,6 +194,12 @@ final class PairingAttempt {
     func cancel() {
         task?.cancel()
         task = nil
+        sourceForLater = nil
+    }
+
+    func detailsChanged() {
+        sourceForLater = nil
+        auth.forgetTypedRetry()
     }
 
     func tryAgainWithLocalNetwork(
@@ -193,6 +208,8 @@ final class PairingAttempt {
     ) {
         if let sourceForLater {
             start(sourceForLater, in: store, onPaired: onPaired)
+        } else if notice == .localNetworkOff {
+            notice = nil
         }
     }
 
@@ -262,7 +279,6 @@ final class PairingAttempt {
             auth.recordAuthRequired(hostname: hostname, retrySource: source)
         }
         guard error != .localNetworkOff else {
-            sourceForLater = source
             notice = .localNetworkOff
             return
         }

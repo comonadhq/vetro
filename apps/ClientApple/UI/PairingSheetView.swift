@@ -63,6 +63,7 @@ struct PairingSheetView: View {
         )
         .presentationSizing(.form)
         .onChange(of: draft, initial: true) { store.leftPages.pairing = draft }
+        .onChange(of: typedDetails) { attempt.detailsChanged() }
         .task {
             if camera == .asking {
                 camera = await CameraAccess.answer()

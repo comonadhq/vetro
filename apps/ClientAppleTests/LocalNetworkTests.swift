@@ -6,6 +6,7 @@ import SwiftUI
 import Synchronization
 import Testing
 import TransportCore
+import UIKit
 @testable import VetroClient
 
 final class NearbyScript: Sendable {
@@ -191,6 +192,58 @@ struct LocalNetworkTests {
         #expect(attempt.isRunning)
         #expect(attempt.notice == nil)
         try await waitForClientCondition { !attempt.isRunning }
+    }
+
+    @Test("Details that the person changed after the refusal do not pair by themselves [control:client-network-edited]")
+    func changedDetailsDoNotRunAgain() async throws {
+        let script = NearbyScript()
+        let transport = CodeWatchingTransport(failure: .connectionFailed("NWError 65"))
+        let store = Self.makeStore(script, transport: transport)
+        store.askForLocalNetwork()
+        try await waitForClientCondition(label: "the search") { script.count == 1 }
+        script.send(.access(isAllowed: false))
+        try await waitForClientCondition(label: "the refusal") { store.nearby.access == .refused }
+        let input = ManualPairingInput(
+            hostAddress: "lan://127.0.0.1:50000",
+            hostPublicKeyBase64URL: NoisePrivateKey().publicKey.base64URLString,
+            preSharedKeyBase64URL: NoisePreSharedKey.generate().base64URLString
+        )
+        store.leftPages.pairing = PairingDraft(input: input, showsValues: true)
+        let attempt = PairingAttempt()
+        let page = PairingSheetView(store: store, camera: .ready, attempt: attempt) { _ in }
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            window.rootViewController = UIHostingController(rootView: page)
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+            attempt.start(.manual(input), in: store) { _ in }
+            try await waitForClientCondition(label: "the reason") { attempt.notice == .localNetworkOff }
+            let tries = await transport.gaveCode.count
+
+            try await waitForClientCondition(label: "the address") {
+                Self.field(in: window, holding: input.hostAddress) != nil
+            }
+            let address = try #require(Self.field(in: window, holding: input.hostAddress))
+            address.becomeFirstResponder()
+            address.selectAll(nil)
+            address.insertText("lan://127.0.0.1:50001")
+            try await waitForClientCondition(label: "the new address") {
+                store.leftPages.pairing?.input.hostAddress == "lan://127.0.0.1:50001"
+            }
+
+            store.searchAgainAfterRefusal()
+            try await waitForClientCondition(label: "the next search") { script.count == 2 }
+            script.send(.access(isAllowed: true))
+            try await waitForClientCondition(label: "the end of the card") { attempt.notice == nil }
+            #expect(!attempt.isRunning)
+            #expect(await transport.gaveCode.count == tries)
+        }
+    }
+
+    private static func field(in view: UIView, holding text: String) -> UITextField? {
+        if let field = view as? UITextField, field.text == text {
+            return field
+        }
+        return view.subviews.lazy.compactMap { Self.field(in: $0, holding: text) }.first
     }
 
     private static func makeStore(

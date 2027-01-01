@@ -23,7 +23,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 - After a refusal, one card names the setting and opens the Settings app. With a paired Mac, the card shows only when a Mac does not answer, and not on cellular. So the card is also absent for a Mac on the hotspot of this device.
 - At each return to the app after a refusal, the Client starts a new search. The card goes away when iOS allows it.
 - The waiting line, the refusal and the second try are the same for a scan, a pasted link and typed details.
-- A code waits while iOS asks, so the question uses no time of the connection. After a refusal, a code with only a local address ends at once. The same code runs again by itself when the person allows the network and the code is still valid.
+- A code waits while iOS asks, so the question uses no time of the connection. After a refusal, a code with only a local address ends at once. The same code runs again by itself when the person allows the network and the code is still valid. After a change of a typed value, nothing runs again by itself, and the person taps Pair Manually.
 
 ## Scan
 
@@ -107,7 +107,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 | FIRST-ADDRESS-1 | `client-mac-address` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-PAGE-1 | `first-page-title`, `first-page-steps`, `first-page-found`, `first-page-sent`, `first-page-share`, `first-page-ipad` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
 | FIRST-PAGE-1 | `first-run-voiceover`, `first-run-large-text` | `apps/ClientAppleUITests/FirstRunUITests.swift` |
-| FIRST-NETWORK-1 | `client-network-after-tap`, `client-network-refused`, `client-network-pairing`, `client-network-return` | `apps/ClientAppleTests/LocalNetworkTests.swift` |
+| FIRST-NETWORK-1 | `client-network-after-tap`, `client-network-refused`, `client-network-pairing`, `client-network-return`, `client-network-edited` | `apps/ClientAppleTests/LocalNetworkTests.swift` |
 | FIRST-NETWORK-1 | `local-network-state` | `Tests/NetworkAdaptersTests/BonjourAccessTests.swift` |
 | FIRST-SCAN-1 | `scanner-face`, `client-pair-no-camera`, `client-pair-found`, `client-pair-back` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
 | FIRST-WAIT-1 | `connecting-help` | `apps/ClientAppleTests/FirstMacPageTests.swift` |
