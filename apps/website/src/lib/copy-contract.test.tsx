@@ -998,6 +998,7 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
   assert.match(thirdParty, /iOS downloads it from Apple after you agree/);
   assert.match(thirdParty, /microphone on the iPhone or iPad keyboard is Apple dictation/);
   assert.match(thirdParty, /automatically checks the HTTPS update feed/);
+  assert.ok(!markup.includes(site.appcastUrl), "the update feed names the source, and the iPhone app opens this page");
   assert.match(thirdParty, /signed update archives/);
 
   const websiteSection = sectionText("website");

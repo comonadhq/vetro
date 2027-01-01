@@ -877,7 +877,7 @@ export const guides: readonly Guide[] = [
           ],
           [
             text(
-              "Price. Vetro for Mac is free. The iPhone and iPad app has one plan for all your Macs. Try everything for 3 days, then pay $24.99 a year or $49.99 once, in US dollars. The 3 free days come with the yearly plan, for new subscribers.",
+              "Price. Vetro for Mac is free. The iPhone and iPad app has one plan for all your Macs. Pay $24.99 a year or $49.99 once, in US dollars. The 3 free days come with the yearly plan, for new subscribers. The one-time purchase has no trial.",
             ),
           ],
         ],

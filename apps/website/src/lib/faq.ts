@@ -45,7 +45,7 @@ export const faqs = [
     question: "What does Vetro cost?",
     answer: [
       text(
-        `Vetro for Mac is free. The iPhone and iPad app has one plan with every function for all your Macs. Try everything for 3 days, then pay $24.99 a year or $49.99 once, in US dollars. Prices shown in US dollars; the App Store shows the price in your local currency. It includes any applicable taxes, except in the United States and Canada, where any tax is added to the price. The 3 free days come with the yearly plan, for new subscribers. Before you pay, you can ${whilePhoneBeta("pair a Mac and run Connection Check", "try a Sample Mac, then pair your own Mac and check that Vetro can reach it")}. If your plan ends, your paired Macs stay in the app.`,
+        `Vetro for Mac is free. The iPhone and iPad app has one plan with every function for all your Macs. Pay $24.99 a year or $49.99 once, in US dollars. Prices shown in US dollars; the App Store shows the price in your local currency. It includes any applicable taxes, except in the United States and Canada, where any tax is added to the price. The 3 free days come with the yearly plan, for new subscribers. The one-time purchase has no trial. Before you pay, you can ${whilePhoneBeta("pair a Mac and run Connection Check", "try a Sample Mac, then pair your own Mac and check that Vetro can reach it")}. If your plan ends, your paired Macs stay in the app.`,
       ),
     ],
   },
