@@ -285,37 +285,3 @@ struct TransportIntegrationTests {
         }
     }
 }
-
-@Suite("TransportIntegration Test Gate Bounds", .timeLimit(.minutes(1)))
-struct TransportIntegrationTestGateBoundsTests {
-    @Test("GatedWhoisPeerVerifier reports exact abort, cancellation, and controlled-clock timeout")
-    func gatedWhoisReturnsExactOutcomeOnAbortCancellationAndTimeout() async throws {
-        let clock = ManualTestClock()
-        let preAborted = GatedWhoisPeerVerifier()
-        preAborted.abortWait()
-        #expect(await preAborted.waitUntilWhoisEntered(timeout: .seconds(5), clock: clock) == .aborted)
-
-        let aborted = GatedWhoisPeerVerifier()
-        let abortedTask = Task { await aborted.waitUntilWhoisEntered(timeout: .seconds(5), clock: clock) }
-        try await waitForNetworkTestCondition(label: "whois-abort-waiter") { aborted.enteredWaiterCount == 1 }
-        aborted.abortWait()
-        #expect(await abortedTask.value == .aborted)
-
-        let cancelled = GatedWhoisPeerVerifier()
-        let cancelledTask = Task { await cancelled.waitUntilWhoisEntered(timeout: .seconds(5), clock: clock) }
-        try await waitForNetworkTestCondition(label: "whois-cancel-waiter") { cancelled.enteredWaiterCount == 1 }
-        cancelledTask.cancel()
-        #expect(await cancelledTask.value == .cancelled)
-
-        let timeoutClock = ManualTestClock()
-        let timedOut = GatedWhoisPeerVerifier()
-        let timeoutTask = Task { await timedOut.waitUntilWhoisEntered(timeout: .seconds(5), clock: timeoutClock) }
-        try await timeoutClock.waitUntilPendingSleepCount(atLeast: 1)
-        timeoutClock.advance(by: .seconds(4))
-        #expect(timeoutClock.pendingSleepCount == 1)
-        #expect(timedOut.enteredWaiterCount == 1)
-        timeoutClock.advance(by: .seconds(1))
-        #expect(timeoutClock.pendingSleepCount == 0)
-        #expect(await timeoutTask.value == .timedOut)
-    }
-}

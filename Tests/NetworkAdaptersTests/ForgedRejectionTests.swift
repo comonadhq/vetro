@@ -207,10 +207,10 @@ struct ForgedRejectionTests {
                 host: "127.0.0.1",
                 port: address.port,
                 hostPublicKey: NoisePrivateKey().publicKey,
-                timeoutSeconds: 1
+                timeoutSeconds: 0.25
             )
         }
-        #expect(ContinuousClock.now - started >= .seconds(1))
+        #expect(ContinuousClock.now - started >= .milliseconds(250))
     }
 }
 

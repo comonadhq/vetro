@@ -15,20 +15,22 @@ struct SilentPhoneTests {
     func silentRelayEndsTheHold(kind: PeerTransportKind) async throws {
         let rig = try await Rig(kind: kind)
         #expect(rig.log.all.kinds == [kind])
-        try await rig.send(.device(.holding(true)))
         for beat in 0 ..< 16 {
+            rig.clock.advance(by: Rig.limit / 8)
             try await rig.send(beat.isMultiple(of: 2) ? .device(.holding(true)) : .ping(timestampMs: 1))
-            try await Task.sleep(for: Rig.limit / 8)
+            try await rig.waitUntilTheMacHeardIt()
         }
         #expect(rig.log.all.silences.isEmpty)
 
-        let start = ContinuousClock.now
+        let lastSign = rig.clock.now
         rig.relay.goSilent()
-        try await waitForNetworkTestCondition(timeout: .seconds(20), label: "two silences") {
-            rig.log.all.silences.count >= 2
+        for _ in 0 ..< 3 where rig.log.all.silences.isEmpty {
+            try await rig.passOneWait()
         }
-        #expect(rig.log.all.silences.allSatisfy { $0 == rig.sessionID })
-        #expect(ContinuousClock.now - start >= Rig.limit * 7 / 8)
+        #expect(rig.log.all.silences == [rig.sessionID])
+        #expect((Rig.limit ... Rig.limit * 5 / 4).contains(lastSign.duration(to: rig.clock.now)))
+        try await rig.passOneWait()
+        #expect(rig.log.all.silences == [rig.sessionID, rig.sessionID])
         #expect(await rig.arbiter.sessionPhase(for: rig.sessionID) != nil)
         #expect(rig.log.all.ends == 0)
         await rig.stop()
@@ -45,7 +47,8 @@ struct SilentPhoneTests {
         try await waitForNetworkTestCondition(label: "the ping") { rig.log.all.pings == 1 }
         #expect(await rig.arbiter.holdWatches.isEmpty)
         rig.relay.goSilent()
-        try await Task.sleep(for: Rig.limit * 2)
+        #expect(rig.clock.pendingSleepCount == 0)
+        rig.clock.advance(by: Rig.limit * 2)
         #expect(rig.log.all.silences.isEmpty)
         await rig.stop()
     }
@@ -54,6 +57,7 @@ struct SilentPhoneTests {
 private final class Rig: Sendable {
     static let limit = Duration.milliseconds(800)
 
+    let clock = ManualTestClock()
     let relay = SilentRelay()
     let arbiter: HostSessionArbiter
     let server: HostQuicServer
@@ -80,7 +84,8 @@ private final class Rig: Sendable {
             server = HostQuicServer(arbiter: arbiter)
         }
         let log = EventLog()
-        await arbiter.watchSilence(after: Self.limit)
+        await arbiter.setSilenceLimit(Self.limit)
+        await arbiter.wait(on: makeWaitClock(clock: clock, origin: .now))
         await arbiter.setSessionEventHandler { log.note($0) }
         await arbiter.setFrameHandler { _, action, _ in log.note(action) }
         let port = try await relay.start(to: server.listen())
@@ -93,6 +98,18 @@ private final class Rig: Sendable {
 
     func send(_ message: ControlMessage) async throws {
         try await client.sendFrame(WireFrame(channel: .control, payload: message.encode()))
+    }
+
+    func waitUntilTheMacHeardIt() async throws {
+        try await waitForNetworkTestCondition(label: "the Mac heard the sign") {
+            await arbiter.heardTheHold(of: sessionID)
+        }
+    }
+
+    func passOneWait() async throws {
+        try await clock.waitUntilPendingSleepCount(atLeast: 1)
+        clock.advanceToNextDeadline()
+        try await clock.waitUntilPendingSleepCount(atLeast: 1)
     }
 
     func stop() async {
@@ -136,7 +153,11 @@ private final class EventLog: Sendable {
 }
 
 private extension HostSessionArbiter {
-    func watchSilence(after limit: Duration) {
+    func setSilenceLimit(_ limit: Duration) {
         silenceLimit = limit
+    }
+
+    func heardTheHold(of sessionID: UUID) -> Bool {
+        holdWatches[sessionID]?.lastHeard == waitClock.now()
     }
 }

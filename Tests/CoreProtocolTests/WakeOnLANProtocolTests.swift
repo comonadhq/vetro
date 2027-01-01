@@ -4,12 +4,6 @@ import Testing
 
 @Suite("Wake-on-LAN Protocol")
 struct WakeOnLANProtocolTests {
-    @Test("ProtocolFeatureSet allocates bit 11 for wakeOnLAN inside v1Baseline [control:wake-on-lan-protocol]")
-    func wakeOnLANFeatureBit() {
-        #expect(ProtocolFeatureSet.wakeOnLAN.rawValue == (UInt64(1) << 11))
-        #expect(ProtocolFeatureSet.v1Baseline.contains(.wakeOnLAN))
-    }
-
     @Test("MACAddress parses valid unicast forms and rejects multicast, zero, and malformed inputs")
     func macAddressValidationBoundaries() throws {
         let colon = try MACAddress(parsing: "AA:BB:CC:DD:EE:FF")

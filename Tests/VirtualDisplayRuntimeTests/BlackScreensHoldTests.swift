@@ -65,7 +65,7 @@
         @Test("A helper that says nothing, ends or is missing gives no hold [control:black-hold-no-start]")
         func noReadyLineGivesNoHold() async throws {
             let mark = MarkFile()
-            let silent = shell("cat > /dev/null; echo end > \(mark.path)", startLimit: .milliseconds(200))
+            let silent = shell("cat > /dev/null; echo end > \(mark.path)", startLimit: .milliseconds(50))
             #expect(await silent.start(leavingOut: nil) == nil)
             try await waitFor { mark.text == "end\n" }
             #expect(await shell("exit 1").start(leavingOut: nil) == nil)

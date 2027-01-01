@@ -23,16 +23,19 @@ public actor AccessibilityReader {
     let focusPort: (any TextFocusPort)?
     var screenCache = ScreenCache()
     let inputIdleAge: @Sendable () -> Duration?
+    let pause: @Sendable (Duration) async throws -> Void
     private let queue = DispatchSerialQueue(label: "uk.co.comonad.vetro.host.accessibility", qos: .userInitiated)
 
     public init(
         port: any AccessibilityPort,
         focusPort: (any TextFocusPort)? = nil,
-        inputIdleAge: (@Sendable () -> Duration?)? = nil
+        inputIdleAge: (@Sendable () -> Duration?)? = nil,
+        pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.port = port
         self.focusPort = focusPort
         self.inputIdleAge = inputIdleAge ?? ScreenCache.systemInputIdleAge
+        self.pause = pause
     }
 
     public func invalidateScreenCache() {

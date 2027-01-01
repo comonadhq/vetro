@@ -21,7 +21,7 @@ struct WordLineDialTests {
         let answer = try await client.open(
             routes: [.tailnet(TailnetRoute(magicDNSName: "mac-vetro.tail1a2b3.ts.net"))],
             hostPublicKey: NoisePrivateKey().publicKey,
-            timeoutSeconds: 0.3
+            timeoutSeconds: 0.15
         )
         #expect(clock.now - start < .seconds(2))
         guard case .refused(.noAnswer) = answer else {
@@ -45,7 +45,7 @@ struct WordLineDialTests {
         let result = try await engine.diagnoseRoute(
             .tailnet(TailnetRoute(magicDNSName: "mac-vetro.tail1a2b3.ts.net")),
             hostPublicKey: NoisePrivateKey().publicKey,
-            timeoutSeconds: 0.3
+            timeoutSeconds: 0.15
         )
         #expect(clock.now - start < .seconds(2))
         guard case .unreachable = result.status else {

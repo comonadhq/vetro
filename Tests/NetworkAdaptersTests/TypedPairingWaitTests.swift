@@ -14,14 +14,14 @@ struct TypedPairingWaitTests {
             hostStaticKey: hostKey,
             peerStore: peerStore,
             manualSASVerifier: { _ in
-                try? await Task.sleep(for: .seconds(4))
+                try? await Task.sleep(for: .milliseconds(1900))
                 return !Task.isCancelled
             }
         )
         defer { Task { await server.stop() } }
         let port = try await server.listen(port: 0)
         let ticket = await server.beginPairing(mode: .manualDetails)
-        let client = ClientQuicTransport(idleTimeoutSeconds: 2)
+        let client = ClientQuicTransport(idleTimeoutSeconds: 1.5)
         defer { Task { await client.close() } }
 
         _ = try await client.pair(
@@ -57,7 +57,7 @@ struct TypedPairingWaitTests {
                 port: port,
                 hostPublicKey: hostKey.publicKey,
                 preSharedKey: ticket.preSharedKey,
-                approvalWait: PairingApprovalWait(seconds: 2, pingSeconds: 1)
+                approvalWait: PairingApprovalWait(seconds: 0.4, pingSeconds: 1)
             ) { _ in }
         }
     }

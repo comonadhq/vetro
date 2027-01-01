@@ -256,6 +256,14 @@ extension HostSessionArbiter {
     }
 }
 
+extension ManualTestClock {
+    /// Only the end of a line sleeps now, because its last message left.
+    func passTheLongestClose() async throws {
+        try await waitUntilPendingSleepCount(atLeast: 1)
+        advance(by: WordLineTiming.longestClose)
+    }
+}
+
 private actor LineInbox {
     private var lines: [HostWordLine] = []
 

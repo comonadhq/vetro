@@ -29,7 +29,7 @@
         @Test("A helper that says nothing, ends or is missing gives no hold [control:only-display-no-start]")
         func noReadyLineGivesNoHold() async throws {
             let mark = Mark()
-            let silent = shell("cat > /dev/null; touch \(mark.path)", startLimit: .milliseconds(200))
+            let silent = shell("cat > /dev/null; touch \(mark.path)", startLimit: .milliseconds(50))
             #expect(await !silent.hold(on: 901) {})
             try await waitFor { mark.exists }
             #expect(await !shell("exit 1").hold(on: 901) {})
@@ -50,21 +50,30 @@
 
         @Test("A slow return holds the Mac app only for the limit, and it still ends [control:only-display-slow]")
         func slowReturnStillEnds() async throws {
-            let mark = Mark()
-            let hold = shell("echo on; cat > /dev/null; sleep 1; touch \(mark.path)")
+            let (go, mark) = (Mark(), Mark())
+            let hold = shell(
+                "echo on; cat > /dev/null; while [ ! -e \(go.path) ]; do sleep 0.01; done; touch \(mark.path)",
+                returnLimit: .milliseconds(50)
+            )
             #expect(await hold.hold(on: 901) {})
 
-            let took = await ContinuousClock().measure { await hold.letGo(of: 901) }
+            await hold.letGo(of: 901)
 
-            #expect(took < .milliseconds(800))
+            #expect(!mark.exists)
+            #expect(FileManager.default.createFile(atPath: go.path, contents: nil))
             try await waitFor { mark.exists }
         }
 
-        private func shell(_ script: String, startLimit: Duration = .seconds(5)) -> HelperMacScreensHold {
+        private func shell(
+            _ script: String,
+            startLimit: Duration = .seconds(5),
+            returnLimit: Duration = .milliseconds(300)
+        ) -> HelperMacScreensHold {
             HelperMacScreensHold(
                 executableURL: URL(filePath: "/bin/sh"),
                 arguments: { _ in ["-c", script] },
-                startLimit: startLimit
+                startLimit: startLimit,
+                returnLimit: returnLimit
             )
         }
 

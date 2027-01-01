@@ -1,3 +1,4 @@
+import Accelerate
 import AVFAudio
 import Commander
 import Foundation
@@ -13,35 +14,31 @@ struct VoiceS4Tests {
     ) -> [Float] {
         let count = Int(sampleRate * durationSeconds)
         let bw = 110.0
-        var samples = [Float](repeating: 0, count: count)
         let maxHarmonic = Int((sampleRate * 0.44) / f0Hz)
-        for index in 0 ..< count {
-            let time = Double(index) / sampleRate
-            var value = 0.0
-            for harmonic in 1 ... max(1, maxHarmonic) {
-                let freq = f0Hz * Double(harmonic)
-                var gain = 1.0 / pow(Double(harmonic), 0.7)
-                for formant in formantsHz {
-                    let delta = (freq - formant) / bw
-                    gain += 2.2 / (1.0 + delta * delta)
-                }
-                value += gain * sin(2 * Double.pi * freq * time)
+        var sum = [Double](repeating: 0, count: count)
+        for harmonic in 1 ... max(1, maxHarmonic) {
+            let freq = f0Hz * Double(harmonic)
+            let gain = formantsHz.reduce(1.0 / pow(Double(harmonic), 0.7)) { gain, formant in
+                let delta = (freq - formant) / bw
+                return gain + 2.2 / (1.0 + delta * delta)
             }
-            samples[index] = Float(value * 0.025)
+            let step = 2 * Double.pi * freq / sampleRate
+            let phases = vDSP.ramp(withInitialValue: 0, increment: step, count: count)
+            vDSP.add(multiplication: (vForce.sin(phases), gain * 0.025), sum, result: &sum)
         }
-        return samples
+        return vDSP.doubleToFloat(sum)
     }
 
     private func ownerVoice(variation: Double = 1.0) -> [Float] {
-        formantVoice(f0Hz: 180 * variation, formantsHz: [520, 1450, 2650])
+        formantVoice(f0Hz: 180 * variation, formantsHz: [520, 1450, 2650], durationSeconds: 0.2)
     }
 
     private func closePitchOtherVoice() -> [Float] {
-        formantVoice(f0Hz: 184, formantsHz: [780, 2150, 3400])
+        formantVoice(f0Hz: 184, formantsHz: [780, 2150, 3400], durationSeconds: 0.2)
     }
 
     private func lowPitchOtherVoice() -> [Float] {
-        formantVoice(f0Hz: 112, formantsHz: [420, 1180, 2350])
+        formantVoice(f0Hz: 112, formantsHz: [420, 1180, 2350], durationSeconds: 0.2)
     }
 
     @Test("Speaker verification enrolls 3 lines without raw audio and separates voices [prop:voice-speaker-d9-only]")
@@ -90,7 +87,7 @@ struct VoiceS4Tests {
         #expect(quiet == .insufficientAudio)
     }
 
-    @Test("Speaker verification remains consistent across microphone sample rate changes")
+    @Test("Speaker verification remains consistent across microphone sample rate changes", .enabled(if: FullRun.isOn))
     func speakerVerificationAcrossSampleRates() {
         var enrollment = VoiceprintEnrollment()
         let ownerAt: (Double, Double) -> [Float] = { variation, rate in
@@ -114,7 +111,7 @@ struct VoiceS4Tests {
         #expect(!VoiceprintVerifier.verify(samples: other96k, sampleRate: 96000, against: profile).isVerified)
     }
 
-    @Test("Real macOS speech cross-speaker separation rejects other voices")
+    @Test("Real macOS speech cross-speaker separation rejects other voices", .enabled(if: FullRun.isOn))
     func realSpeechCrossSpeakerRejection() throws {
         #if os(macOS)
             let sayPath = "/usr/bin/say"

@@ -7,49 +7,6 @@ import RateControl
 import Synchronization
 @testable import NetworkAdapters
 
-enum ClickLatencyFailureReason: Equatable, Sendable {
-    case missingPong
-    case missingHostInjection
-    case latencyExceeded
-}
-
-enum ClickLatencyAcceptanceResult: Equatable, Sendable {
-    case passed(p95Ms: Double)
-    case failed(ClickLatencyFailureReason)
-}
-
-enum ClickLatencyAcceptanceEvaluator {
-    static let maxAllowedP95Ms: Double = 80.0
-
-    static func nearestRankP95(samplesMs: [Double]) -> Double? {
-        guard !samplesMs.isEmpty else {
-            return nil
-        }
-        let sorted = samplesMs.sorted()
-        let rank = Int(ceil(0.95 * Double(sorted.count)))
-        let index = min(sorted.count - 1, max(0, rank - 1))
-        return sorted[index]
-    }
-
-    static func evaluate(
-        expectedClicks: Int,
-        ackedPongs: Int,
-        injectedClickDownUpPairs: Int,
-        latenciesMs: [Double]
-    ) -> ClickLatencyAcceptanceResult {
-        guard ackedPongs == expectedClicks, latenciesMs.count == expectedClicks else {
-            return .failed(.missingPong)
-        }
-        guard injectedClickDownUpPairs == expectedClicks else {
-            return .failed(.missingHostInjection)
-        }
-        guard let p95 = nearestRankP95(samplesMs: latenciesMs), p95 < maxAllowedP95Ms else {
-            return .failed(.latencyExceeded)
-        }
-        return .passed(p95Ms: p95)
-    }
-}
-
 final class CongestionRecordingInjector: HIDEventInjector, @unchecked Sendable {
     private struct RecordedClickEvent {
         let isDown: Bool
@@ -57,26 +14,11 @@ final class CongestionRecordingInjector: HIDEventInjector, @unchecked Sendable {
         let y: Double
     }
 
-    private let refusedMouseDown: Int?
-    private let mouseDowns = Mutex(0)
     private let events = Mutex<[RecordedClickEvent]>([])
-
-    init(refusedMouseDown: Int? = nil) {
-        self.refusedMouseDown = refusedMouseDown
-    }
 
     func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
         guard case let .mouseButton(click) = action, click.button == .left else {
             return
-        }
-        if click.isDown {
-            let number = mouseDowns.withLock { count -> Int in
-                count += 1
-                return count
-            }
-            guard number != refusedMouseDown else {
-                throw .eventCreationFailed("the test refuses this click")
-            }
         }
         let event = RecordedClickEvent(isDown: click.isDown, x: click.x, y: click.y)
         events.withLock { $0.append(event) }

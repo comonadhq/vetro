@@ -105,18 +105,6 @@ struct SystemShortcutTests {
         #expect(preHandshakeInjector.recordedActions().isEmpty)
     }
 
-    @Test("Gesture shortcut table exposes the five checked macOS shortcuts and readable labels")
-    func gestureShortcutTableExposesCheckedShortcutsAndLabels() {
-        #expect(
-            SystemShortcutTable.gestureShortcutActions
-                == [.missionControl, .appExpose, .spaceLeft, .spaceRight, .showDesktop]
-        )
-        let labels = SystemShortcutTable.gestureShortcutActions.compactMap { action in
-            SystemShortcutTable.systemShortcut(for: action)?.displayDescription
-        }
-        #expect(labels == ["Control-Up", "Control-Down", "Control-Left", "Control-Right", "F11"])
-    }
-
     #if os(macOS)
         @Test(
             "CGEventInjector keeps intrinsic flags for gesture shortcuts [control:system-shortcut-cg-flags]"

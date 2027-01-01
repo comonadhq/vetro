@@ -5,7 +5,7 @@ import Synchronization
     public final class SystemCloudflaredProcessHandle: CloudflaredProcessHandle, CloudflaredProvisioningProcessHandle {
         static let maxBufferedStderrLines = 256
         static let maxBufferedPartialLineBytes = 16384
-        static let terminationGrace: Duration = .milliseconds(500)
+        public static let terminationGrace: Duration = .milliseconds(500)
 
         public let stderrLines: AsyncStream<String>
         public var outputLines: AsyncStream<String> { stderrLines }
@@ -13,11 +13,13 @@ import Synchronization
         private let stderrContinuation: AsyncStream<String>.Continuation
         private let process: Process
         private let exit: Task<Int32, Never>
+        private let grace: Duration
         private let terminatedState = Mutex<Bool>(false)
 
         static func launch(
             _ request: CloudflaredProcessLaunch,
-            readsStandardOutput: Bool
+            readsStandardOutput: Bool,
+            grace: Duration = terminationGrace
         ) throws(NetworkAdapterError) -> SystemCloudflaredProcessHandle {
             let process = Process()
             let pipe = Pipe()
@@ -37,12 +39,13 @@ import Synchronization
                 throw .cloudflaredUnavailable("failed to start cloudflared: \(error.localizedDescription)")
             }
             let exit = Task { await exits.first { _ in true } ?? -1 }
-            return SystemCloudflaredProcessHandle(process: process, stderrPipe: pipe, exit: exit)
+            return SystemCloudflaredProcessHandle(process: process, stderrPipe: pipe, exit: exit, grace: grace)
         }
 
-        private init(process: Process, stderrPipe: Pipe, exit: Task<Int32, Never>) {
+        private init(process: Process, stderrPipe: Pipe, exit: Task<Int32, Never>, grace: Duration) {
             self.process = process
             self.exit = exit
+            self.grace = grace
             let (stream, continuation) = AsyncStream<String>.makeStream(
                 bufferingPolicy: .bufferingNewest(Self.maxBufferedStderrLines)
             )
@@ -96,8 +99,8 @@ import Synchronization
                 return
             }
             process.terminate()
-            let forcedEnd = Task { [process] in
-                try await Task.sleep(for: Self.terminationGrace)
+            let forcedEnd = Task { [process, grace] in
+                try await Task.sleep(for: grace)
                 if process.isRunning {
                     kill(process.processIdentifier, SIGKILL)
                 }
@@ -122,12 +125,16 @@ import Synchronization
     }
 
     public struct SystemCloudflaredProvisioningRunner: CloudflaredProvisioningProcessRunning {
-        public init() {}
+        private let grace: Duration
+
+        public init(grace: Duration = SystemCloudflaredProcessHandle.terminationGrace) {
+            self.grace = grace
+        }
 
         public func launch(
             _ request: CloudflaredProcessLaunch
         ) throws(NetworkAdapterError) -> any CloudflaredProvisioningProcessHandle {
-            try SystemCloudflaredProcessHandle.launch(request, readsStandardOutput: true)
+            try SystemCloudflaredProcessHandle.launch(request, readsStandardOutput: true, grace: grace)
         }
     }
 #endif
