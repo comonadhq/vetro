@@ -37,7 +37,7 @@ struct VetroControlCenterWidget: ControlWidget {
                 Label {
                     Text(verbatim: WidgetPrivacyCopy.controlCenterText(for: host))
                 } icon: {
-                    Image(systemName: "desktopcomputer")
+                    Image(systemName: (host?.kind ?? .desktop).systemImage)
                 }
                 .accessibilityLabel(Text(verbatim: WidgetPrivacyCopy.controlCenterAccessibilityLabel(for: host)))
             }

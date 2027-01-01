@@ -52,7 +52,8 @@ Add a function in three steps:
 - An error shows beside its control. A removal of a device that fails shows its error in Devices.
 - No error shows a raw value. `HostErrorNotice` writes the cause to the system log, where macOS hides it as private.
 - Vetro looks at the form of a Tunnel Token before it starts the tunnel. It finds the token also in the command that Cloudflare shows. It saves no token with a wrong form. A tunnel with a typed token that stops names the token.
-- Devices shows the name of a device in Tailscale. With no name, it says only that, because a Sign Out on the Mac also deletes the names.
+- Each device in Devices has one plain line: Connected now, Ready with Tailscale, or the date of its pairing. The tooltip of its row has the name in Tailscale and the path. A Sign Out on the Mac deletes both.
+- Remove asks first and says that the device must pair again.
 - The texts call the network of the account Tailscale. They use no name of a protocol or of a part of the code.
 - A value that the person copies from Cloudflare keeps the name that Cloudflare shows, such as Application Audience (AUD) Tag.
 
@@ -61,6 +62,8 @@ Add a function in three steps:
 - Vetro for Mac is in English only.
 - A function that cannot work now keeps its row, and the row gives the next step. The three rows that need Tailscale are the exception. `remoteSetupNextStep` gives the step for the rows that need Tailscale. It agrees with the row of the Tailscale Account. The Mac has no list of reasons, because it has no Session of its own.
 - The sign-in button says `Sign In to Tailscale` on both apps, as plain text with no logo (`docs/plans/first-day-journey.md` D16). The line "Vetro is not made by Tailscale." is near it.
+- Ready with Tailscale says that Tailscale sees the device. It does not say that Vetro runs on it.
+- The symbol of a device comes from its name, because a pairing saves no kind of device.
 - No person who does not know Vetro used the new places yet.
 
 ## Acceptance criteria
@@ -84,7 +87,7 @@ Add a function in three steps:
 | MACHOME-4 | `host-pair-route` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-5 | `host-problem-text`, `host-internal-names` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-5 | `host-tunnel-causes`, `host-tunnel-address`, `host-tunnel-token`, `host-tunnel-command`, `host-tunnel-stop` | `apps/HostMacTests/HostErrorPlacementTests.swift` |
-| MACHOME-6 | `host-remote-next-step`, `host-signed-in-rows`, `host-device-names` | `apps/HostMacTests/HostRemoteSetupTests.swift` |
+| MACHOME-6 | `host-remote-next-step`, `host-signed-in-rows`, `host-device-names`, `host-device-line`, `host-device-symbol` | `apps/HostMacTests/HostRemoteSetupTests.swift` |
 | MACHOME-5 | `host-removal-error` | `apps/HostMacTests/HostPeerRemovalTests.swift` |
 
 `formal/MacAppPlaces.tla` holds the pane, the mark, the rows and the sheet.

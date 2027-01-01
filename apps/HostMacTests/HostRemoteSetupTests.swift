@@ -135,7 +135,7 @@ struct HostRemoteSetupTests {
         ])
     }
 
-    @Test("A paired Client shows its node name and path word from the peer status [control:host-device-names]")
+    @Test("The node name and the path of a paired Client come from the peer status [control:host-device-names]")
     func pairedClientRowsShowNodeNameAndPath() throws {
         let direct = try TailnetStableNodeID(validating: "CLIENTA1")
         let missing = try TailnetStableNodeID(validating: "CLIENTB2")
@@ -167,11 +167,13 @@ struct HostRemoteSetupTests {
         #expect(rows.map(\.deviceName) == ["iPhone 17 Pro", "iPad Air", "Office iPhone"])
         #expect(rows.map(\.nodeName) == ["iphone-17-pro-vetro", nil, nil])
         #expect(rows.map(\.pathWord) == ["Direct", "Offline", nil])
-        #expect(rows.map(\.nameLine) == [
-            "iphone-17-pro-vetro",
-            "No Tailscale name to show now",
-            "No Tailscale name to show now"
+        #expect(rows.map(\.detail) == [
+            "iphone-17-pro-vetro · Straight to this Mac, the fastest path",
+            "Tailscale does not see this device",
+            nil
         ])
+        #expect(rows.map { $0.line(isConnected: false, dateFormat: Self.pairingDay) }
+            == ["Ready with Tailscale", "Paired 1 January 1970", "Paired 1 January 1970"])
     }
 
     @Test("Hosting starts no Tailnet Node before Sign In, and after the node runs once the next launch starts it")
@@ -372,6 +374,43 @@ extension HostRemoteSetupTests {
 
         #expect(made.bitCount == 256)
         #expect(readBack == made)
+    }
+
+    @Test("The line of a device says if it works and has no word of a path [control:host-device-line]", arguments: [
+        (.direct, "Ready with Tailscale"),
+        (.peerRelay, "Ready with Tailscale"),
+        (.relay, "Ready with Tailscale"),
+        (.idle, "Ready with Tailscale"),
+        (.offline, "Paired 3 December 2026"),
+        (nil, "Paired 3 December 2026")
+    ] as [(TailnetPeerPath?, String)])
+    func deviceLine(path: TailnetPeerPath?, line: String) {
+        let row = Self.pairedRow("iPhone 17 Pro", path: path)
+        let lines = [false, true].map { row.line(isConnected: $0, dateFormat: Self.pairingDay) }
+        #expect(lines == [line, "Connected now"])
+        for word in ["Direct", "Relay", "Idle", "Offline"] {
+            #expect(!lines.contains { $0.localizedCaseInsensitiveContains(word) }, "\(word)")
+        }
+    }
+
+    @Test("The symbol of a device comes from its name [control:host-device-symbol]", arguments: [
+        ("iPad Air", "ipad"), ("ipad", "ipad"), ("Office iPhone", "iphone"), ("Desk", "iphone")
+    ])
+    func deviceSymbol(name: String, symbol: String) {
+        #expect(Self.pairedRow(name, path: nil).symbol == symbol)
+    }
+
+    static let pairingDay = Date.FormatStyle(locale: Locale(identifier: "en_GB"), timeZone: .gmt)
+        .day().month(.wide).year()
+
+    private static func pairedRow(_ name: String, path: TailnetPeerPath?) -> RemoteSetupPairedClientRow {
+        RemoteSetupPairedClientRow(
+            id: "a",
+            deviceName: name,
+            nodeName: nil,
+            path: path,
+            pairedAt: Date(timeIntervalSince1970: 1_796_256_000)
+        )
     }
 }
 

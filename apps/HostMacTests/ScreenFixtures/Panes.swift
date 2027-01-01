@@ -47,7 +47,7 @@ enum PaneFixture: View {
             return makeRemoteSetupHost(hostTailnet: nil)
         case .devices:
             let host = try RemoteAccessFixture.signedIn.makeHost()
-            host.pairedPeers.append(makePairedPeer(name: "iPhone 15", tailnetNodeID: nil))
+            host.pairedPeers.append(makePairedPeer(name: "iPhone 15", tailnetNodeID: nil, pairedAt: 1_796_256_000))
             return host
         case .approvalsWaiting:
             let host = makeRemoteSetupHost(hostTailnet: nil)

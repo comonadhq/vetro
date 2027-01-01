@@ -4,7 +4,6 @@ enum MacStatusSpeech {
     static func note(of status: WidgetMacStatus, at date: Date) -> String {
         let word: String? = switch status.note {
         case .none: nil
-        case .oldNumbers: String(localized: "Old Numbers")
         case .noAnswer: String(localized: "No Answer")
         }
         let time = status.reading.map { reading in
@@ -21,7 +20,6 @@ enum MacStatusSpeech {
         var parts = [
             name,
             status.note == .noAnswer ? String(localized: "No Answer") : nil,
-            status.isOld ? String(localized: "Old Numbers") : nil,
             pair("Disk", freeDisk(of: reading)),
             pair("Memory Available", WidgetMacNumbers.spokenMemory(reading.memoryAvailableBytes))
         ]

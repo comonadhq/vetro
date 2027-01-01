@@ -111,7 +111,7 @@ The references are input only. This document uses a neutral key for each referen
 | Host | `pair-device-busy` | `#241` | The same sheet during a Session, with End Session and no code. |
 | Host | `sign-in-approval` | M1 | The sign-in approval panel with a header glyph, a title, one line and 2 buttons. |
 | Host | `general` | M3 | The General pane with the update card, the channel picker and Start With the Mac. |
-| Host | `devices` | P2, M2 | The Devices pane with each paired Client and Revoke. |
+| Host | `devices` | P2, M2 | The Devices pane. Each paired device has one plain state line and Remove. |
 | Host | `permissions` | M2 | The Permissions pane with the time of the last screen check and Check Now. |
 | Host | `permissions-screen-refused` | M2 | The same pane after macOS got no Allow, with Ask Again. |
 | Host | `permissions-some-apps` | M2 | The same pane when macOS lets Vetro control only some apps. |

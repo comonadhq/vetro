@@ -80,7 +80,7 @@ B12/S1, B12/S2 and B12/S3 are the sessions of the B12 brief. "None" means that B
 | H4 | Cloudflare section, `HostCloudflareSectionView.swift` | M2 | It sits in the menu bar panel. | A Cloudflare group in the Remote Access pane. B10/S3 adds the sign-in later. | B12/S1 |
 | H5 | App settings section, `HostAppSettingsSectionView.swift` | M3 | Small controls at the bottom of the menu bar panel. | The General pane. An update card with the version and Check Now, a Stable or Beta channel picker and the Launch at Startup toggle. | B12/S1 |
 | H6 | Pairing section of the menu bar panel | M1 | QR and manual buttons and the SAS prompt in the panel. | The Pair Device sheet holds the QR, the manual details and the SAS prompt. | B12/S1 |
-| H7 | Paired peers section of the menu bar panel | P2, M2 | A plain list with Revoke. | The Devices pane. Each paired Client shows a glyph, its name, its node name, its path word and Revoke. | B12/S1 |
+| H7 | Paired peers section of the menu bar panel | P2, M2 | A plain list with Revoke. | The Devices pane. Each paired Client shows a glyph, its name, one state line and Remove. | B12/S1 |
 | H8 | Permission banners of the menu bar panel | M2 | Only banners. | The Permissions pane with Screen Recording and Accessibility rows, a state word, Open System Settings and Recheck. The banners stay in the panel while a permission is off. | B12/S1 |
 | H9 | Sign-in approval panel, `SignInApprovalPanel.swift` | M1 | A plain stack. | A header glyph, a title, one line that names the node, and 2 buttons. | B12/S1 |
 | H10 | Sharing badge, `SharingBadgeWindowController.swift` | None | None. | No change. | None |
@@ -90,7 +90,7 @@ B12/S1, B12/S2 and B12/S3 are the sessions of the B12 brief. "None" means that B
 | # | Screen | Needed | Reason | Session |
 |---|---|---|---|---|
 | HN1 | Settings window with a sidebar, a search field and a status row | Yes | It gives each Host setting one home and shortens the menu bar panel. | B12/S1 |
-| HN2 | Devices pane | Yes | It lists each paired Client with Revoke. | B12/S1 |
+| HN2 | Devices pane | Yes | It lists each paired Client with Remove. | B12/S1 |
 | HN3 | Permissions pane | Yes | Vetro needs Screen Recording and Accessibility, and the owner must see their state in one place. | B12/S1 |
 | HN4 | Interface, Themes, Terminal, Shortcuts, Integrations and Notifications panes | No | The Host has none of these features. | None |
 | HN5 | App icon picker and app icon place picker | No | The Host is a menu bar app with one icon. B12 copies no icon art. | None |

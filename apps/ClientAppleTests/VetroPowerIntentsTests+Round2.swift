@@ -306,7 +306,7 @@ extension VetroPowerIntentsTests {
         let smallSection = String(widgetSource[smallRange.lowerBound ..< mediumRange.lowerBound])
         let mediumSection = String(widgetSource[mediumRange.lowerBound...])
 
-        #expect(smallSection.contains("entry.powerTargetHost"))
+        #expect(!smallSection.contains("entry.powerTargetHost"))
         #expect(mediumSection.contains("entry.powerTargetHost"))
         #expect(mediumSection.contains("Text(powerTarget.displayName)"))
         #expect(!mediumSection.contains("if let selected = entry.primaryHost"))

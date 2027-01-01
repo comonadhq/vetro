@@ -212,7 +212,7 @@ private struct FreeDisk: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             LargeDisk(status: status, size: size)
-            ShareLine(share: status.reading?.freeDiskShare, isSolid: status.note == .none)
+            ShareLine(share: status.reading?.freeDiskShare, isSolid: status.note == .none && !status.isOld)
                 .padding(.top, max(8, size * 0.2))
             HStack(spacing: 6) {
                 Text(label)
@@ -415,7 +415,6 @@ private struct MacStatusNote: View {
     private var parts: some View {
         switch status.note {
         case .none: EmptyView()
-        case .oldNumbers: Text("Old Numbers").fontWeight(.semibold)
         case .noAnswer: Text("No Answer").fontWeight(.semibold)
         }
         if let reading = status.reading {

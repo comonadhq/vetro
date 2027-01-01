@@ -130,7 +130,7 @@ struct VetroPowerIntentsTests {
     }
 
     @Test(
-        "Widget power state marks stale at 5m and preserves prior snapshot [control:widget-power-staleness]"
+        "Widget power state shows its time after 5m and preserves prior snapshot [control:widget-power-staleness]"
     )
     func widgetPowerStateStalenessTimelineAndAtomicFallback() throws {
         let secretKeyHex = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
@@ -170,25 +170,27 @@ struct VetroPowerIntentsTests {
         #expect(updated.isPowerStateStale(atUnixSeconds: recordedAt + 20 + 299) == false)
         #expect(updated.isPowerStateStale(atUnixSeconds: recordedAt + 20 + 300) == true)
 
-        let freshDate = Date(timeIntervalSince1970: TimeInterval(recordedAt + 120))
+        let calendar = try Self.utcCalendar()
         let specs = try WidgetHostTimelineBuilder.makeEntries(
             payload: store.load(),
             selectedID: hostID,
-            now: freshDate
+            now: Date(timeIntervalSince1970: TimeInterval(recordedAt + 120)),
+            calendar: calendar
         )
-        #expect(specs.count == 2)
-        #expect(specs[0].date == freshDate)
-        #expect(specs[1].date == Date(timeIntervalSince1970: TimeInterval(recordedAt + 20 + 300)))
-        #expect(WidgetPowerStatusCopy.homeScreenBadge(for: updated, at: specs[0].date) == "Locked")
-        #expect(WidgetPowerStatusCopy.homeScreenBadge(for: updated, at: specs[1].date) == "Locked · Stale")
+        #expect(specs.map { Int64($0.date.timeIntervalSince1970) - recordedAt } == [120, 320, 57600])
+        let badges = specs.compactMap {
+            WidgetPowerStatusCopy.homeScreenBadge(for: updated, at: $0.date, calendar: calendar)
+        }
+        #expect(badges.first == "Locked")
+        #expect(badges.count == 3 && Set(badges).count == 3)
 
-        let alreadyStaleDate = Date(timeIntervalSince1970: TimeInterval(recordedAt + 600))
         let staleSpecs = try WidgetHostTimelineBuilder.makeEntries(
             payload: store.load(),
             selectedID: hostID,
-            now: alreadyStaleDate
+            now: Date(timeIntervalSince1970: TimeInterval(recordedAt + 600)),
+            calendar: calendar
         )
-        #expect(staleSpecs.count == 1)
+        #expect(staleSpecs.map { Int64($0.date.timeIntervalSince1970) - recordedAt } == [600, 57600])
 
         #expect(WidgetPrivacyCopy.controlCenterPowerText(for: .lock) == "Lock Computer")
         #expect(WidgetPrivacyCopy.controlCenterPowerText(for: .sleep) == "Sleep Computer")
@@ -246,5 +248,97 @@ struct VetroPowerIntentsTests {
         )
         #expect(result == .failed(.replyUncertain))
         #expect(fixture.store.productivity.suppressAutoFailoverForSleepToken == sessionToken)
+    }
+}
+
+extension VetroPowerIntentsTests {
+    struct PowerBadgeSample: Sendable {
+        let state: WidgetHostPowerState
+        let age: Int64
+        let start: String?
+        var end = ""
+    }
+
+    @Test("A state shows its time after 5 minutes, and later also its date [control:widget-power-time]", arguments: [
+        PowerBadgeSample(state: .awake, age: 299, start: "Ready"),
+        PowerBadgeSample(state: .awake, age: 300, start: "Ready · ", end: "8:00"),
+        PowerBadgeSample(state: .awake, age: 57599, start: "Ready · ", end: "8:00"),
+        PowerBadgeSample(state: .awake, age: 57600, start: "Ready · 15 Jan", end: "8:00"),
+        PowerBadgeSample(state: .locked, age: 299, start: "Locked"),
+        PowerBadgeSample(state: .locked, age: 300, start: "Locked · ", end: "8:00"),
+        PowerBadgeSample(state: .locked, age: 86400, start: "Locked · 15 Jan", end: "8:00"),
+        PowerBadgeSample(state: .asleep, age: 299, start: "Asleep"),
+        PowerBadgeSample(state: .asleep, age: 300, start: "Asleep · ", end: "8:00"),
+        PowerBadgeSample(state: .asleep, age: 86400, start: "Asleep · 15 Jan", end: "8:00"),
+        PowerBadgeSample(state: .unknown, age: 299, start: nil),
+        PowerBadgeSample(state: .unknown, age: 86400, start: nil)
+    ])
+    func powerBadge(sample: PowerBadgeSample) throws {
+        let recordedAt: Int64 = 1_800_000_000
+        let badge = try WidgetPowerStatusCopy.homeScreenBadge(
+            for: Self.widgetHost(sample.state, at: recordedAt),
+            at: Date(timeIntervalSince1970: TimeInterval(recordedAt + sample.age)),
+            locale: Locale(identifier: "en_GB"),
+            calendar: Self.utcCalendar()
+        )
+        guard let start = sample.start else {
+            #expect(badge == nil)
+            return
+        }
+        let text = try #require(badge)
+        #expect(text.hasPrefix(start) && text.hasSuffix(sample.end))
+        #expect((text == start) == sample.end.isEmpty)
+        #expect(text.contains("Jan") == start.contains("Jan"))
+        #expect(!text.contains("Stale") && !text.contains("Awake"))
+    }
+
+    @Test("The Connect widget changes at midnight only when a Mac has a state [control:widget-power-midnight]")
+    func midnightEntry() throws {
+        let calendar = try Self.utcCalendar()
+        func ages(_ state: WidgetHostPowerState) -> [Int64] {
+            WidgetHostTimelineBuilder.makeEntries(
+                payload: WidgetSnapshotPayload(
+                    hosts: [Self.widgetHost(state, at: 1_800_000_000)],
+                    groups: [],
+                    updatedAtUnixSeconds: 1_800_000_000
+                ),
+                selectedID: nil,
+                now: Date(timeIntervalSince1970: 1_800_057_500),
+                calendar: calendar
+            ).map { Int64($0.date.timeIntervalSince1970) - 1_800_000_000 }
+        }
+        #expect(ages(.asleep) == [57500, 57600])
+        #expect(ages(.unknown) == [57500])
+    }
+
+    @Test("The Connect widget and its control show the symbol of the Mac [control:widget-own-symbol]", arguments: [
+        "VetroHostWidget", "VetroControlCenterWidget"
+    ])
+    func ownSymbol(file: String) throws {
+        let apps = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let source = try String(
+            contentsOf: apps.appending(path: "ClientApple/Widgets/\(file).swift"),
+            encoding: .utf8
+        )
+        #expect(!source.contains("desktopcomputer"))
+        #expect(source.contains("(host?.kind ?? .desktop).systemImage"))
+    }
+
+    private static func utcCalendar() throws -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+        return calendar
+    }
+
+    private static func widgetHost(_ state: WidgetHostPowerState, at seconds: Int64) -> WidgetHostSnapshot {
+        WidgetHostSnapshot(
+            id: UUID(),
+            displayName: "Studio Mac",
+            groupID: nil,
+            groupName: nil,
+            powerState: state,
+            lastConnectedAtUnixSeconds: nil,
+            updatedAtUnixSeconds: seconds
+        )
     }
 }

@@ -44,13 +44,22 @@ enum WidgetMacNumbers {
         locale: Locale = .current,
         calendar: Calendar = .current
     ) -> String {
-        let readAt = Date(timeIntervalSince1970: TimeInterval(reading.readAtUnixSeconds))
+        time(ofUnixSeconds: reading.readAtUnixSeconds, at: date, locale: locale, calendar: calendar)
+    }
+
+    static func time(
+        ofUnixSeconds seconds: Int64,
+        at date: Date,
+        locale: Locale = .current,
+        calendar: Calendar = .current
+    ) -> String {
+        let moment = Date(timeIntervalSince1970: TimeInterval(seconds))
         var style = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: calendar)
         style.timeZone = calendar.timeZone
-        if !calendar.isDate(readAt, inSameDayAs: date) {
+        if !calendar.isDate(moment, inSameDayAs: date) {
             style = style.day().month(.abbreviated)
         }
-        return readAt.formatted(style)
+        return moment.formatted(style)
     }
 
     static func percent(_ value: Int, locale: Locale = .current) -> String {
@@ -79,5 +88,11 @@ enum WidgetMacNumbers {
         return amount.formatted(
             .measurement(width: width, usage: .asProvided, numberFormatStyle: digits).attributed.locale(locale)
         )
+    }
+}
+
+extension Calendar {
+    func midnight(after date: Date) -> Date? {
+        nextDate(after: date, matching: DateComponents(hour: 0, minute: 0, second: 0), matchingPolicy: .nextTime)
     }
 }

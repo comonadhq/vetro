@@ -2331,7 +2331,10 @@
         "client-tailnet-wait-deadline",
         "host-short-noise-power-action",
         "os-surface-power-intents",
-        "widget-power-staleness"
+        "widget-power-staleness",
+        "widget-power-time",
+        "widget-own-symbol",
+        "widget-power-midnight"
       ]
     },
     {
@@ -5788,7 +5791,9 @@
       "controls": [
         "host-remote-next-step",
         "host-signed-in-rows",
-        "host-device-names"
+        "host-device-names",
+        "host-device-line",
+        "host-device-symbol"
       ]
     },
     {

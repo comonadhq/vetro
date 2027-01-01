@@ -102,7 +102,7 @@ extension HostFunction {
         id: "revokeDevice",
         pane: .devices,
         title: "Paired Devices",
-        sentence: "Lists each paired device. A revoked device cannot connect until it pairs again.",
+        sentence: "Lists each paired device. A removed device must pair again.",
         words: ["Revoke", "Remove", "iPhone", "iPad"]
     )
     static let phoneApproval = HostFunction(

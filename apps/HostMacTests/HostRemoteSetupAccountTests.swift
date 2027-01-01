@@ -365,9 +365,13 @@ extension HostRemoteSetupTests {
             id: pairing.publicKeyHex,
             deviceName: "iPhone 17 Pro",
             nodeName: nil,
-            pathWord: nil
+            path: nil,
+            pairedAt: Date(timeIntervalSince1970: 1)
         )])
-        #expect(controller.remoteSetupPairedClients.map(\.nameLine) == ["No Tailscale name to show now"])
+        let lines = controller.remoteSetupPairedClients.map {
+            $0.line(isConnected: false, dateFormat: Self.pairingDay)
+        }
+        #expect(lines == ["Paired 1 January 1970"])
     }
 
     @Test("Waiting for approval opens the Machines page of the admin console filtered to the node name")
