@@ -28,8 +28,19 @@ extension WorkspaceStore {
     }
 
     var isWindowTapPossible: Bool {
-        !windows.isBusy && displayFocusState.pendingRequestID == nil
-            && displayFocusState.pendingWindowListRequestID == nil && !deviceDisplay.fitting.isWorking
+        switch deviceDisplay.fitting {
+        case .findingWindow, .makingDisplay, .bringingWindow:
+            true
+        case .goingBack:
+            false
+        case .idle, .fitted:
+            !windows.isBusy && displayFocusState.pendingRequestID == nil
+                && displayFocusState.pendingWindowListRequestID == nil
+        }
+    }
+
+    var isDisplayTapPossible: Bool {
+        deviceDisplay.fitting.isWorking || (displayFocusState.pendingRequestID == nil && windows.arranging == nil)
     }
 
     var arrangedDisplayID: UInt32? {
@@ -219,10 +230,21 @@ extension WorkspaceStore {
     }
 
     private func arrangeWindows(_ arrangement: WindowArrangement, as work: ClientWindowsState.Work) {
-        guard canArrangeWindows, isWindowTapPossible, let displayID = arrangedDisplayID else {
+        guard canArrangeWindows, isWindowTapPossible, let displayID = displayOfATap else {
             return
         }
+        if deviceDisplay.fitting.isWorking {
+            leaveFit()
+            deviceDisplay.isFirstRequestDue = false
+        }
         startArranging(arrangement, on: displayID, as: work)
+    }
+
+    private var displayOfATap: UInt32? {
+        if case let .makingDisplay(plan, _) = deviceDisplay.fitting, let earlier = plan.earlierDisplayID {
+            return earlier
+        }
+        return arrangedDisplayID
     }
 
     func startArranging(
@@ -235,7 +257,7 @@ extension WorkspaceStore {
             arrangement: arrangement,
             displayID: displayID,
             work: work,
-            waitsForDisplay: activeDisplayID == nil
+            waitsForDisplay: activeDisplayID != displayID || displayFocusState.pendingRequestID != nil
         )
         productivity.windows.problem = nil
         productivity.windows.arranging = arranging

@@ -58,6 +58,16 @@ extension WorkspaceStore {
         }
     }
 
+    func leaveFit() {
+        advanceFit(.otherPicture)
+        guard windows.arranging?.work == .fit else {
+            return
+        }
+        productivity.windowArrangeTask?.cancel()
+        productivity.windowArrangeTask = nil
+        productivity.windows.arranging = nil
+    }
+
     func fitPictureChanged() {
         guard displayFocusState.pendingRequestID == nil, !deviceDisplay.isFirstRequestDue else {
             return

@@ -118,7 +118,7 @@ struct DisplayFocusSheetView: View {
                             }
                         }
                     )
-                    .disabled(isRequestPending)
+                    .disabled(!store.isDisplayTapPossible)
                 }
             }
         }

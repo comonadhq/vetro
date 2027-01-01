@@ -166,6 +166,76 @@ struct ClientFitTests {
         await phone.stop()
     }
 
+    enum TapTime: CaseIterable {
+        case findingTheWindow
+        case makingTheDisplay
+        case bringingTheWindow
+    }
+
+    private func phoneInAFit(at time: TapTime) async throws -> FitPhone {
+        let phone = try await FitPhone.start(windows: [11, 12], moves: nil)
+        phone.store.loadWindows()
+        try await phone.wait { phone.store.windows.board != nil }
+        if time == .findingTheWindow {
+            await phone.transport.answerWindows(moves: nil) { _ in nil }
+            phone.store.startFit(isPad: false)
+            return phone
+        }
+        try await phone.askForTheDisplay()
+        if time == .bringingTheWindow {
+            try await phone.answerWithTheVetroDisplay(revision: 2)
+            try await phone.wait { await phone.steps().last == "one 11 on 77" }
+        }
+        return phone
+    }
+
+    @Test(
+        "A tap on a display in each step ends the fit [control:client-fit-other-display]",
+        arguments: TapTime.allCases
+    )
+    func displayTapEndsTheFit(time: TapTime) async throws {
+        let phone = try await phoneInAFit(at: time)
+        #expect(phone.store.deviceDisplay.fitting.isWorking && phone.store.isDisplayTapPossible)
+        let requests = await phone.requests()
+
+        await phone.store.selectDisplay(2)
+        #expect(phone.store.deviceDisplay.fitting == .idle && phone.store.windows.arranging == nil)
+        #expect(!phone.store.isDisplayTapPossible)
+        try await phone.answer(with: phone.second, revision: 3)
+        #expect(phone.store.activeDisplayID == 2 && phone.store.isDisplayTapPossible)
+        await phone.settle()
+        #expect(await phone.steps().last == "show 2")
+        #expect(await phone.requests() == requests)
+        await phone.stop()
+    }
+
+    @Test(
+        "A tap on a window in each step ends the fit and shows that window [control:client-fit-other-window]",
+        arguments: TapTime.allCases
+    )
+    func windowTapEndsTheFit(time: TapTime) async throws {
+        let phone = try await phoneInAFit(at: time)
+        #expect(phone.store.deviceDisplay.fitting.isWorking && phone.store.isWindowTapPossible)
+        let requests = await phone.requests()
+
+        try phone.store.tapWindow(#require(phone.store.shownWindows.first { $0.id == 12 }))
+        #expect(phone.store.deviceDisplay.fitting == .idle)
+        let arranging = try #require(phone.store.windows.arranging)
+        #expect(arranging.work == .row(12) && arranging.displayID == (time == .bringingTheWindow ? 77 : 1))
+        if time == .makingTheDisplay {
+            try await phone.wait { await phone.steps().last == "show 1" }
+            #expect(await !phone.arrangements().contains(arranging.id))
+            try await phone.answer(with: phone.own, revision: 3)
+        }
+        try await phone.wait { await phone.arrangements().last == arranging.id }
+        try await phone.transport.enqueueInbound(WireFrame.control(.windows(.arranged(requestID: arranging.id, .done))))
+        try await phone.wait { phone.store.windows.doneCount == 1 }
+        #expect(phone.store.activeDisplayID == arranging.displayID)
+        await phone.settle()
+        #expect(await phone.requests() == requests)
+        await phone.stop()
+    }
+
     enum LockTime: CaseIterable {
         case beforeTheRequest
         case duringTheRequest
@@ -366,6 +436,12 @@ private struct FitPhone {
 
     func steps() async -> [String] {
         await transport.windowSteps
+    }
+
+    func arrangements() async -> [UUID] {
+        await transport.sentControlMessages.compactMap {
+            if case let .windows(.arrange(id, _, _)) = $0 { id } else { nil }
+        }
     }
 
     func askForTheDisplay() async throws {
