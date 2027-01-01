@@ -122,7 +122,7 @@ The person ends voice with the microphone button, with “stop”, with **Stop**
 |---|---|
 | 45 quiet seconds | Vetro stopped listening after 45 quiet seconds |
 | 15 seconds with no signal at all | Vetro hears nothing from that microphone. Is it muted? For an iPhone: lock it and keep it still |
-| A locked Mac or a password field | What closed the microphone. Vetro forgets the conversation and the words |
+| A locked Mac or a password field | What closed the microphone. Vetro forgets the conversation and the words. The button **Talk Again** comes when the Mac is open again or the field is gone |
 | A new app in front in the middle or at the end of a sentence | The app changed. Say it again. The conversation goes on |
 | A new app in front during dictation | You changed the app, so Vetro stopped listening |
 | 2 minutes of dictation, or of waiting for “Hey Vetro” | The time is up. The words stay in the bar |

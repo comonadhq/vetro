@@ -83,7 +83,12 @@ extension DesktopAsk {
     }
 
     func followTarget(on mac: HostSessionController) {
-        guard case .blocked = talk.notice, !talk.isOn else { return }
+        guard !talk.isOn else { return }
+        if case let .ended(.closed(block, wasOver)) = talk.notice {
+            let isOver = mac.currentInputBlock == nil
+            if isOver != wasOver { talk.notice = .ended(.closed(block, isOver: isOver)) }
+        }
+        guard case .blocked = talk.notice else { return }
         switch target(on: mac) {
         case let .blocked(block): talk.notice = .blocked(block)
         case .ready: talk.notice = words.isEmpty ? .ready : nil

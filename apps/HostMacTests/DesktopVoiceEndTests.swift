@@ -105,6 +105,7 @@ struct DesktopVoiceEndTests {
                 ? "Vetro stopped listening when this Mac locked."
                 : "Vetro stopped listening when a password field opened."))
         #expect(desktop.words.isEmpty && desktop.talk.conversation.turns.isEmpty)
+        #expect(desktop.noticeLine(on: mac)?.ways.isEmpty == true)
         suite.power.setScreenLocked(false)
         suite.power.setSecureEventInputEnabled(false)
         _ = desktop.refreshDraft(on: mac)

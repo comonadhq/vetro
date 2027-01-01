@@ -8,7 +8,7 @@ enum DesktopVoiceEnd: Equatable {
     case wakeTime
     case timeUp
     case halted
-    case closed(DesktopTarget.Block)
+    case closed(DesktopTarget.Block, isOver: Bool = false)
     #if VETRO_WORD_LINE
         case phoneLeft(String, instead: DictationMicrophone?)
     #endif
@@ -41,13 +41,16 @@ enum DesktopVoiceEnd: Equatable {
                 text: "Vetro listens for 2 minutes at most. Your words are in the bar.", ways: [.talk("Talk Again")]
             )
         case .halted: DesktopNoticeLine(text: "Stopped. Nothing more will run.", ways: [.talk("Talk Again")])
-        case .closed(.screenLocked):
-            DesktopNoticeLine(text: "Vetro stopped listening when this Mac locked.", ways: [.talk("Talk Again")])
-        case .closed(.passwordField):
+        case let .closed(.screenLocked, isOver):
             DesktopNoticeLine(
-                text: "Vetro stopped listening when a password field opened.", ways: [.talk("Talk Again")]
+                text: "Vetro stopped listening when this Mac locked.", ways: isOver ? [.talk("Talk Again")] : []
             )
-        case let .closed(block): DesktopNoticeLine(text: block.text, ways: block.way.map { [$0] } ?? [])
+        case let .closed(.passwordField, isOver):
+            DesktopNoticeLine(
+                text: "Vetro stopped listening when a password field opened.",
+                ways: isOver ? [.talk("Talk Again")] : []
+            )
+        case let .closed(block, _): DesktopNoticeLine(text: block.text, ways: block.way.map { [$0] } ?? [])
         #if VETRO_WORD_LINE
             case let .phoneLeft(phone, instead):
                 DesktopNoticeLine(
@@ -91,9 +94,9 @@ private extension MacEar.End {
     init(_ end: DesktopVoiceEnd) {
         self = switch end {
         case .quiet: .quiet
-        case .closed(.screenLocked): .locked
-        case .closed(.passwordField): .passwordField
-        case .closed(.viewOnly): .viewOnly
+        case .closed(.screenLocked, _): .locked
+        case .closed(.passwordField, _): .passwordField
+        case .closed(.viewOnly, _): .viewOnly
         case .halted: .stopped
         default: .lookAtMac
         }
