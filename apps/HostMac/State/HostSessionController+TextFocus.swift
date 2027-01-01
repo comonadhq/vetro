@@ -21,8 +21,6 @@ struct HostTextFocusState {
     var silentReads = 0
     var silentRetry: Task<Void, Never>?
 
-    static let readDelay: Duration = .milliseconds(80)
-    static let silentWaits: [Duration] = [.milliseconds(300), .seconds(1), .seconds(3)]
     static let mostSecureInputReads = 3
 
     mutating func number(of next: FocusedTextField) -> UInt32 {
@@ -110,7 +108,7 @@ extension HostSessionController {
         }
         productivity.textFocus.readTask = Task { [weak self] in
             while let self, productivity.textFocus.isReadWanted {
-                guard await (try? Task.sleep(for: HostTextFocusState.readDelay)) != nil else {
+                guard await (try? Task.sleep(for: waits.textFocusRead)) != nil else {
                     return
                 }
                 productivity.textFocus.isReadWanted = false
@@ -206,11 +204,12 @@ extension HostSessionController {
             return
         }
         let silentReads = productivity.textFocus.silentReads
-        if silentReads < HostTextFocusState.silentWaits.count {
+        if silentReads < waits.silentAppReads.count {
+            let pause = waits.silentAppReads[silentReads]
             productivity.textFocus.silentReads += 1
             productivity.textFocus.silentRetry?.cancel()
             productivity.textFocus.silentRetry = Task { [weak self] in
-                guard await (try? Task.sleep(for: HostTextFocusState.silentWaits[silentReads])) != nil else {
+                guard await (try? Task.sleep(for: pause)) != nil else {
                     return
                 }
                 self?.textFocusMayHaveChanged(sessionID: sessionID, on: host)

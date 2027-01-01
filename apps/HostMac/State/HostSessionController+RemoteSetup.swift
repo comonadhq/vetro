@@ -269,7 +269,7 @@ extension HostSessionController {
             }
             do {
                 repeat {
-                    try await Task.sleep(for: .seconds(1))
+                    try await Task.sleep(for: waits.pairingCodeLook)
                 } while canShowPairingCode && shown.ticket.secondsLeft(nowUnixSeconds: clock()) > 0
             } catch {
                 return

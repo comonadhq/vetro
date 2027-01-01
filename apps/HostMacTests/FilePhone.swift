@@ -27,7 +27,9 @@ final class FilePhone {
         features: ProtocolFeatureSet = .v1Baseline,
         availableBytes: UInt64? = nil,
         isMacLocked: Bool = false,
-        showsPicture: Bool = true
+        showsPicture: Bool = true,
+        clipboardPollInterval: Duration = .milliseconds(350),
+        waits: HostWaits = HostWaits()
     ) async throws {
         powerPort = UnlockTestPowerPort(initialLocked: isMacLocked)
         folder = FileManager.default.temporaryDirectory.appending(path: "vetro-phone-\(UUID().uuidString)")
@@ -53,9 +55,13 @@ final class FilePhone {
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             displayBoundsResolver: { _ in .defaultBounds },
             tailnetSettings: makeIsolatedHostTailnetSettings(),
-            productivityServices: HostProductivityServices(pasteboard: pasteboard),
+            productivityServices: HostProductivityServices(
+                pasteboard: pasteboard,
+                clipboardPollInterval: clipboardPollInterval
+            ),
             powerServices: HostPowerServices(powerControlPort: powerPort, sleepObserver: InertSystemSleepObserver())
         )
+        controller.waits = waits
         try await controller.startHosting(port: 0)
         let port = try #require(controller.listeningPort)
         client = ClientQuicTransport(clientStaticKey: clientKey)
