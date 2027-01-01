@@ -63,6 +63,9 @@ struct DesktopAskTests {
             )
         )
         mac.ask.services.desktop.waits = Self.shortWaits
+        let nobody = OtherAppInput { _, _ in nil }
+        mac.ask.services.panel.otherApps = nobody
+        mac.ask.services.desktop.talk.otherApps = nobody
         return mac
     }
 
