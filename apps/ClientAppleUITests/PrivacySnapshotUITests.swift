@@ -11,129 +11,70 @@ final class PrivacySnapshotUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func testBackgroundTransitionCoversAppSwitcherSnapshotAndLocksOnReturn() throws {
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    func testAppLockCoversTheAppSwitcherAndTheReturn() throws {
+        try requirePhone()
+        let app = launchWithAPicture()
+        let card = try pictureInTheAppSwitcher(of: app)
+        XCTAssertEqual(countRedSentinelSamples(in: card), 0, "The app switcher shows the picture of the Mac")
+        XCTAssertFalse(try readsThePIN(in: card))
 
-        let unprotectedApp = XCUIApplication()
-        unprotectedApp.launchArguments = [
-            "--vetro-ui-test-privacy-snapshot",
-            "--vetro-ui-test-lock-disabled"
-        ]
-        unprotectedApp.launch()
-        XCTAssertTrue(unprotectedApp.otherElements["vetro.privacySnapshotSentinel"].waitForExistence(timeout: 10))
-        XCUIDevice.shared.press(.home)
-        XCTAssertTrue(waitForBackground(unprotectedApp))
-        let unprotectedCard = try openAppSwitcherAndLocateVetroCard(in: springboard)
-        let unprotectedRedSamples = countRedSentinelSamples(in: unprotectedCard.screenshot().image)
-        XCTAssertGreaterThanOrEqual(
-            unprotectedRedSamples,
-            8,
-            "Positive control expected red sentinel pixels in App Switcher snapshot with no paired Mac and no lock"
-        )
-        XCTAssertTrue(try readsThePIN(in: unprotectedCard.screenshot().image))
-        unprotectedApp.terminate()
-
-        let protectedApp = XCUIApplication()
-        protectedApp.launchArguments = ["--vetro-ui-test-privacy-snapshot"]
-        protectedApp.launch()
-
-        let sentinel = protectedApp.otherElements["vetro.privacySnapshotSentinel"]
-        XCTAssertTrue(sentinel.waitForExistence(timeout: 10))
-
-        let foregroundCenter = try XCTUnwrap(
-            samplePixel(in: XCUIScreen.main.screenshot().image, normalizedX: 0.5, normalizedY: 0.5)
-        )
-        XCTAssertGreaterThan(foregroundCenter.red, 220)
-        XCTAssertLessThan(foregroundCenter.green, 30)
-        XCTAssertLessThan(foregroundCenter.blue, 30)
-
-        XCUIDevice.shared.press(.home)
-        XCTAssertTrue(waitForBackground(protectedApp))
-
-        let protectedCard = try openAppSwitcherAndLocateVetroCard(in: springboard)
-        let protectedRedSamples = countRedSentinelSamples(in: protectedCard.screenshot().image)
-        XCTAssertEqual(
-            protectedRedSamples,
-            0,
-            "Protected App Switcher snapshot leaked \(protectedRedSamples) red sentinel pixels"
-        )
-        XCTAssertFalse(try readsThePIN(in: protectedCard.screenshot().image))
-
-        protectedApp.activate()
-        let unlockButton = protectedApp.buttons["Unlock with Face ID"]
-        XCTAssertTrue(unlockButton.waitForExistence(timeout: 10))
-        XCTAssertTrue(protectedApp.staticTexts["Vetro Locked"].exists)
-        XCTAssertFalse(protectedApp.otherElements["workspace.videoSurface"].exists)
-        XCTAssertFalse(protectedApp.otherElements["workspace.trackpadSurface"].exists)
-        XCTAssertFalse(protectedApp.buttons["workspace.toolButton"].exists)
-        unlockButton.tap()
-        XCTAssertTrue(sentinel.waitForExistence(timeout: 10))
-        XCTAssertTrue(protectedApp.otherElements["workspace.videoSurface"].waitForExistence(timeout: 10))
-        XCTAssertTrue(protectedApp.otherElements["workspace.trackpadSurface"].exists)
-        XCTAssertTrue(protectedApp.buttons["workspace.toolButton"].exists)
+        app.activate()
+        let unlock = app.buttons["Unlock with Face ID"]
+        XCTAssertTrue(unlock.appears())
+        XCTAssertTrue(app.staticTexts["Vetro Locked"].exists)
+        let controls = ["workspace.videoSurface", "workspace.trackpadSurface", "workspace.toolButton"]
+        for control in controls {
+            XCTAssertFalse(app.descendants(matching: .any)[control].exists, "\(control) shows behind App Lock")
+        }
+        unlock.tap()
+        XCTAssertTrue(app.otherElements["vetro.privacySnapshotSentinel"].appears())
+        for control in controls {
+            XCTAssertTrue(app.descendants(matching: .any)[control].firstMatch.appears(), "no \(control)")
+        }
     }
 
     // [control:app-switcher-no-mac]
-    func testAppSwitcherShowsNoMacWithAppLockOff() throws {
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let app = XCUIApplication()
-        app.launchArguments = [
-            "--vetro-ui-test-privacy-snapshot",
-            "--vetro-ui-test-lock-disabled",
-            "--vetro-ui-test-paired-mac"
-        ]
-        app.launch()
-        let picture = app.otherElements["vetro.privacySnapshotSentinel"]
-        XCTAssertTrue(picture.waitForExistence(timeout: 10))
-        XCTAssertGreaterThanOrEqual(countRedSentinelSamples(in: XCUIScreen.main.screenshot().image), 8)
+    func testTheAppSwitcherShowsNoMacWithAppLockOff() throws {
+        try requireFullRun()
+        try requirePhone()
+        let noMac = launchWithAPicture(["--vetro-ui-test-lock-disabled"])
+        let open = try pictureInTheAppSwitcher(of: noMac)
+        XCTAssertGreaterThanOrEqual(countRedSentinelSamples(in: open), 8, "The test does not see a picture")
+        XCTAssertTrue(try readsThePIN(in: open), "The test does not read a picture")
+        noMac.terminate()
 
-        XCUIDevice.shared.press(.home)
-        XCTAssertTrue(waitForBackground(app))
-        let card = try openAppSwitcherAndLocateVetroCard(in: springboard)
-        XCTAssertEqual(countRedSentinelSamples(in: card.screenshot().image), 0)
-        XCTAssertFalse(try readsThePIN(in: card.screenshot().image))
+        let app = launchWithAPicture(["--vetro-ui-test-lock-disabled", "--vetro-ui-test-paired-mac"])
+        let card = try pictureInTheAppSwitcher(of: app)
+        XCTAssertEqual(countRedSentinelSamples(in: card), 0)
+        XCTAssertFalse(try readsThePIN(in: card))
 
         app.activate()
-        XCTAssertTrue(picture.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.otherElements["vetro.privacySnapshotSentinel"].appears())
         XCTAssertFalse(app.staticTexts["Vetro Locked"].exists)
-        XCTAssertGreaterThanOrEqual(countRedSentinelSamples(in: XCUIScreen.main.screenshot().image), 8)
+        XCTAssertTrue(holds { countRedSentinelSamples(in: XCUIScreen.main.screenshot().image) >= 8 })
     }
 
     // [control:client-applock-cold-launch-voiceover]
     func testColdLaunchPersistedLockStartsLockedAndHidesLobbyFromVoiceOver() throws {
+        try requireFullRun()
+        try requirePhone()
         let app = XCUIApplication()
         app.launchArguments = ["--vetro-ui-test-cold-launch-locked"]
         app.launch()
 
         let lockedTitle = app.staticTexts["Vetro Locked"]
         let unlockButton = app.buttons["Unlock with Face ID"]
-        XCTAssertTrue(lockedTitle.waitForExistence(timeout: 10))
+        XCTAssertTrue(lockedTitle.appears())
         XCTAssertTrue(unlockButton.exists)
         let macs = app.buttons.matching(identifier: "lobby.mac")
         XCTAssertEqual(macs.count, 0)
         XCTAssertFalse(app.staticTexts["Secret banner error"].exists)
         XCTAssertFalse(app.buttons["lobby.settingsButton"].exists)
         XCTAssertFalse(app.buttons["lobby.addMacButton"].exists)
-
-        var auditIssues: [String] = []
-        let auditTypes: XCUIAccessibilityAuditType = [
-            .sufficientElementDescription,
-            .trait,
-            .hitRegion,
-            .elementDetection
-        ]
-        try app.performAccessibilityAudit(for: auditTypes) { issue in
-            let element = issue.element?.debugDescription.prefix(200) ?? "no element"
-            auditIssues.append("\(issue.auditType.rawValue): \(issue.compactDescription) \(element)")
-            return true
-        }
-        XCTAssertTrue(
-            auditIssues.isEmpty,
-            "Cold-launch lock overlay failed accessibility audit:\n" + auditIssues.joined(separator: "\n")
-        )
+        try performStrictAudit(on: app, screen: "the lock of a cold launch")
 
         unlockButton.tap()
-        XCTAssertTrue(macs.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(macs.firstMatch.appears())
         XCTAssertTrue(macs.firstMatch.label.hasPrefix("Secret Studio Mac"))
         XCTAssertTrue(app.staticTexts["Secret banner error"].exists)
         XCTAssertTrue(app.buttons["lobby.settingsButton"].exists)
@@ -141,26 +82,30 @@ final class PrivacySnapshotUITests: XCTestCase {
         XCTAssertFalse(lockedTitle.exists)
     }
 
-    private func waitForBackground(_ app: XCUIApplication) -> Bool {
-        app.wait(for: .runningBackground, timeout: 10)
-            || app.wait(for: .runningBackgroundSuspended, timeout: 10)
+    private func launchWithAPicture(_ arguments: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["--vetro-ui-test-privacy-snapshot"] + arguments
+        app.launch()
+        XCTAssertTrue(app.otherElements["vetro.privacySnapshotSentinel"].appears())
+        XCTAssertTrue(holds { countRedSentinelSamples(in: XCUIScreen.main.screenshot().image) >= 8 })
+        return app
     }
 
-    private func openAppSwitcherAndLocateVetroCard(in springboard: XCUIApplication) throws -> XCUIElement {
+    private func pictureInTheAppSwitcher(of app: XCUIApplication) throws -> UIImage {
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(holds { [.runningBackground, .runningBackgroundSuspended].contains(app.state) })
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let predicate = NSPredicate(format: "identifier BEGINSWITH %@", Self.cardIdentifierPrefix)
-        let cardQuery = springboard.descendants(matching: .other).matching(predicate)
+        let card = springboard.descendants(matching: .other).matching(predicate).firstMatch
         let start = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99))
-        let mid = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
-
-        for _ in 0 ..< 3 {
-            start.press(forDuration: 0.05, thenDragTo: mid, withVelocity: .slow, thenHoldForDuration: 0.6)
-            let candidate = cardQuery.firstMatch
-            if candidate.waitForExistence(timeout: 3), candidate.frame.height > 100 {
-                return candidate
+        let middle = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+        for velocity in [XCUIGestureVelocity(600), .slow, .slow] {
+            start.press(forDuration: 0.05, thenDragTo: middle, withVelocity: velocity, thenHoldForDuration: 0.6)
+            if holds(within: 3, { card.exists && card.frame.height > 100 }) {
+                return card.screenshot().image
             }
         }
-        let debugHierarchy = springboard.debugDescription
-        XCTFail("Could not locate \(Self.cardIdentifierPrefix) card in App Switcher:\n\(debugHierarchy)")
+        XCTFail("No \(Self.cardIdentifierPrefix) card in the app switcher:\n\(springboard.debugDescription)")
         throw NSError(domain: "PrivacySnapshotUITests", code: 1)
     }
 
