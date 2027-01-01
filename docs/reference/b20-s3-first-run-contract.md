@@ -140,11 +140,12 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 |---|---|---|
 | 1 | Use a Mac with no permission for Vetro and a phone with no Vetro. Install both apps. | The setup of the Mac starts with the screen. |
 | 2 | Click Allow Screen Recording. Switch on Vetro for Mac, and select Quit & Reopen. Then allow control and click Show the Code. | After the restart, the setup comes back on the screen step, takes one tiny picture and goes on to the second step. At the end it shows a code. |
-| 3 | Scan the code. A second person counts taps and questions. | With an open plan or a self-build: 3 taps or fewer, 0 questions, and the live picture shows. With no plan, the payment page opens. |
+| 3 | Tap Scan the Code, allow what iOS asks for and scan the code. A second person counts taps and questions. | iOS asks 2 questions: first the camera, then Local Network. With an open plan or a self-build: 3 taps or fewer with the 2 answers, 0 other questions, and the live picture shows. With no plan, the payment page opens. |
 | 4 | Look at the Mac. Type a word on the phone. Click Next and Done. | The setup names the phone and shows the practice field. After Done, the window closes. |
 | 5 | Open Pair Device from the menu bar. | The sheet names the first phone and shows no code. |
 | 6 | Click End Session. Scan the new code with a second phone. | The first phone says that another device controls the Mac. The second phone opens its Session. |
 | 7 | Scan the code with the Camera app of a third phone. | Vetro opens its scanner. |
+| 8 | On the first phone, open the scanner again. | iOS asks 0 questions, and the camera picture shows. |
 
 ## Formal model
 
