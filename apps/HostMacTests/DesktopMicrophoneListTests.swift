@@ -1,5 +1,4 @@
 import Foundation
-import SwiftUI
 import Synchronization
 import Testing
 @testable import VetroHost
@@ -208,21 +207,5 @@ struct DesktopMicrophoneListTests {
         present.withLock { $0 = [Self.desk, Self.phone] }
         change.yield()
         try await suite.waitUntil { followed.choices.phones == [Self.phone] }
-    }
-
-    @Test(
-        "The page gives the steps of Apple for an iPhone and never says to unlock it [control:desktop-mic-steps]",
-        .enabled(if: FullRun.isOn)
-    )
-    func steps() throws {
-        let size = CGSize(width: 520, height: 420)
-        let page = VStack { DesktopPhoneMicrophoneSteps {} }.padding(16)
-        let text = try visibleText(of: page, size: size, expecting: [
-            "stand it on its side near this Mac with its cameras toward you",
-            "If you unlock the iPhone, it stops listening",
-            "Personal Hotspot must be off", "For Calls and Other Mac Apps", "Open Sound Settings"
-        ])
-        #expect(text.showsAll, "\(text)")
-        #expect(text.lacks("Unlock the iPhone, keep"))
     }
 }

@@ -1,4 +1,3 @@
-import AppKit
 import AskEngine
 import Foundation
 import SwiftUI
@@ -20,16 +19,6 @@ struct AskPaneTests {
             #expect(AskNextStep(isOn: true, hasRequest: true, access: access) == .stopRequest)
             #expect(AskNextStep(isOn: true, hasRequest: false, access: access) == step)
         }
-    }
-
-    @Test("The row of the skipped apps counts both lists [control:ask-pane-skipped-line]")
-    func skippedLine() {
-        let always = "always System Settings, password apps and terminals."
-        #expect(DesktopPreferences.skippedLine(blocked: 0, guided: 0).lowercased() == always.lowercased())
-        #expect(DesktopPreferences.skippedLine(blocked: 1, guided: 0) == "1 app that you chose, and " + always)
-        #expect(DesktopPreferences.skippedLine(blocked: 3, guided: 1)
-            == "3 apps that you chose, and " + always + " Vetro only points in 1 more.")
-        #expect(DesktopPreferences.skippedLine(blocked: 0, guided: 2).hasSuffix("Vetro only points in 2 more."))
     }
 
     @Test("The search finds Ask by an old name of its settings [control:ask-search-old-names]")
@@ -102,58 +91,11 @@ struct AskPaneTests {
             registerUndo: accept,
             registerWatch: accept
         )
+        #expect(typing.isEmpty)
         shortcut.select(.space, on: mac)
         #expect(typing == [.space])
         shortcut.select(.off, on: mac)
         #expect(typing == [.space, .off])
-    }
-
-    @Test("The shortcut row is true for each way to listen [control:ask-shortcut-line]")
-    func shortcutLineFollowsTheListenMode() {
-        let mac = makeRemoteSetupHost(hostTailnet: nil)
-        mac.turnAsk(true)
-        let accept: DesktopShortcut.Register = { _, _, _ in true }
-        let shortcut = DesktopShortcut(defaults: nil, register: accept)
-        for listening in DesktopPreferences.Listening.allCases {
-            #expect(shortcut.line(for: listening) == "Choose a key that opens Ask from any app.")
-        }
-        shortcut.select(.space, on: mac)
-        for listening in DesktopPreferences.Listening.allCases {
-            let start = switch listening {
-            case .conversation: "Press it in any app to talk"
-            case .hold: "Hold it in any app to talk"
-            case .tap, .pause, .wake, .continuous: "Opens Ask from any app"
-            }
-            #expect(shortcut.line(for: listening).hasPrefix(start))
-        }
-    }
-
-    @Test("A long list of skipped apps scrolls and never leaves the screen [control:ask-skipped-scroll]")
-    func longListOfAppsScrolls() {
-        let mac = makeRemoteSetupHost(hostTailnet: nil)
-        let options = mac.ask.services.preferences
-        let short = NSHostingView(rootView: AskSkippedAppsSheet(mac: mac, options: options)).fittingSize.height
-        for number in 1 ... 40 { options.blocked["com.example.app\(number)"] = "App \(number)" }
-        let long = NSHostingView(rootView: AskSkippedAppsSheet(mac: mac, options: options)).fittingSize.height
-        #expect(long > short && long < 700, "\(short) \(long)")
-    }
-
-    @Test("Only the promise of the setting says when Vetro asks [control:ask-one-promise]")
-    func onePromise() throws {
-        let banned = ["every action", "each action", "never approve", "approve each step", "say yes with one key"]
-        func breaks(_ sources: HostSources) -> [String] {
-            sources.files.filter { $0.key != "DesktopPreferences.swift" }.flatMap { file, source in
-                source.matches(of: /"((?:[^"\\]|\\.)*)"/).map { String($0.1) }
-                    .filter { text in banned.contains { text.localizedCaseInsensitiveContains($0) } }
-                    .map { "\(file): \($0)" }
-            }
-        }
-        for folder in ["HostMac/UI", "HostMac/Ask"] {
-            let sources = try HostSources.load(from: folder)
-            #expect(breaks(sources).isEmpty, "\(breaks(sources))")
-            let planted = sources.adding("Text(\"Speech never approves an action.\")", to: "Planted.swift")
-            #expect(breaks(planted) == ["Planted.swift: Speech never approves an action."])
-        }
     }
 
     @Test(

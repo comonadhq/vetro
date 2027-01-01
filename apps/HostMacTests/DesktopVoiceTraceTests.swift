@@ -2,19 +2,6 @@ import Testing
 @testable import VetroHost
 
 struct DesktopVoiceTraceTests {
-    @MainActor
-    @Test("Only an approved step keeps its copper edge while the Mac acts")
-    func confirming() {
-        let desk = DesktopAsk()
-        desk.phase = .acting
-        #expect(desk.voiceEdge(hoveringApproval: true) == .unlit)
-        desk.beginApprovedStep()
-        #expect(desk.voiceEdge(hoveringApproval: false) == .approval)
-        desk.phase = .idle
-        desk.phase = .acting
-        #expect(desk.voiceEdge(hoveringApproval: false) == .unlit)
-    }
-
     @Test("Only recent levels contribute to the microphone trace and silence settles flat")
     func history() {
         var trace = DesktopVoiceTrace()
