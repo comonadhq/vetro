@@ -30,13 +30,13 @@ final class FunctionHomesUITests: XCTestCase {
         let app = launch("workspace-mac-panel-simulator")
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         let wanted = [
-            "Send Clipboard", "Send Photos", "Send File", "Lock Mac", "Sleep Mac", "Tracking Speed", "Gestures",
+            "Paste to Mac", "Send Photos", "Send File", "Lock Mac", "Sleep Mac", "Tracking Speed", "Gestures",
             "Gamepad"
         ] + (isPad ? ["Draw With Pencil"] : []) + [
             "Simulator Fingers", "Mac Resources", "Free Up Space", "Remove App", "Mac App Update", "Mac Details",
             "Settings"
         ]
-        let first = app.buttons["Send Clipboard"]
+        let first = app.buttons["Paste to Mac"]
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         let tiles = app.scrollViews["workspace.macPanel"].buttons.allElementsBoundByIndex
             .map { (name: $0.label, frame: $0.frame) }
@@ -166,7 +166,7 @@ final class FunctionHomesUITests: XCTestCase {
     // [control:view-only-keeps-tools]
     func testThisMacKeepsItsToolsInViewOnlyAndSaysWhy() {
         let app = launch("workspace-mac-panel-view-only")
-        for name in ["Send Clipboard", "Send File", "Free Up Space", "Remove App", "Lock Mac", "Sleep Mac"] {
+        for name in ["Paste to Mac", "Send File", "Free Up Space", "Remove App", "Lock Mac", "Sleep Mac"] {
             let tool = app.buttons[name]
             XCTAssertTrue(tool.waitForExistence(timeout: 10), name)
             XCTAssertFalse(tool.isEnabled, name)

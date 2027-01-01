@@ -4,6 +4,7 @@
 
     enum SessionMomentFixture: View {
         case practiceBigger
+        case clipboardReady
         case commandsEmpty
         case commandSent
 
@@ -47,7 +48,7 @@
 
         private static func setup(for fixture: SessionMomentFixture) -> ScreenSetup {
             switch fixture {
-            case .practiceBigger, .commandsEmpty, .commandSent:
+            case .practiceBigger, .clipboardReady, .commandsEmpty, .commandSent:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
             }
         }
@@ -56,6 +57,8 @@
             switch fixture {
             case .practiceBigger:
                 store.touchAndToolbar.practice = FirstPractice().finishing(.move).finishing(.click)
+            case .clipboardReady:
+                store.productivity.clipboardPushStatus = .applied
             case .commandsEmpty:
                 store.productivity.frontmostAppBundleID = try? FrontmostAppBundleID(MenuFixture.appID)
                 store.productivity.menus.isSheetPresented = true

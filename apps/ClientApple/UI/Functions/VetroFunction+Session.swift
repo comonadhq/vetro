@@ -173,10 +173,10 @@ extension VetroFunction {
     static let clipboardSync = VetroFunction(
         id: "clipboardSync",
         place: .thisMac,
-        title: "Clipboard Sync",
-        sentence: "Text and images that you copy on the Mac are also ready here.",
+        title: "Copy From Mac",
+        sentence: "What you copy on the Mac is ready to paste here.",
         glyph: KitRowGlyph(systemImage: "arrow.triangle.2.circlepath", tint: .blue),
-        words: ["Copy", "Paste"]
+        words: ["Clipboard Sync", "Copy", "Paste"]
     )
     static let shortcutBar = VetroFunction(
         id: "shortcutBar",
@@ -215,10 +215,10 @@ extension VetroFunction {
     static let sendClipboard = VetroFunction(
         id: "sendClipboard",
         place: .thisMac,
-        title: "Send Clipboard",
-        sentence: "Puts your copied text or image on the Mac.",
+        title: "Paste to Mac",
+        sentence: "Puts what you copied here on the Mac.",
         glyph: KitRowGlyph(systemImage: "doc.on.clipboard", tint: .blue),
-        words: ["Copy", "Paste"],
+        words: ["Send Clipboard", "Clipboard", "Copy", "Paste"],
         need: .openMac
     )
     static let sendFile = VetroFunction(

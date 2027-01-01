@@ -163,7 +163,7 @@ final class SessionPlacesUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--vetro-ui-test-screen", "workspace-mac-panel"]
         app.launch()
-        let first = app.buttons["Send Clipboard"]
+        let first = app.buttons["Paste to Mac"]
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         let row = app.scrollViews["workspace.macPanel"].buttons.allElementsBoundByIndex.map(\.frame)
             .filter { abs($0.midY - first.frame.midY) < 8 }

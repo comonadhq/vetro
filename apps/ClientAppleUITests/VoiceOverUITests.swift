@@ -80,7 +80,7 @@ final class VoiceOverUITests: XCTestCase {
         XCTAssertTrue(app.buttons["workspace.disconnectButton"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["workspace.disconnectButton"].label, "End Session")
         XCTAssertTrue(app.buttons["workspace.disconnectButton"].isHittable)
-        for name in ["Mac Sound", "Clipboard Sync", "Shortcut Bar"] {
+        for name in ["Mac Sound", "Copy From Mac", "Shortcut Bar"] {
             let row = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
             XCTAssertTrue(row.exists, "no \(name) switch")
         }

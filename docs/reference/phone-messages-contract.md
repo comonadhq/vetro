@@ -36,7 +36,8 @@ The first screen has its own card for a lost connection, and that card speaks. S
 - A message that needs an answer comes before each result. A result never covers a question.
 - Unlock, the result of an unlock, Stop of a running Ask and the badge of a tool on the picture always stay in reach. The same holds for Stop of an open microphone. When another message shows, they stand below it.
 - Only a question holds back a result. In each other case, the results of an approval, of Ask and of a followed window stand below the first message. The end of Ask also stands below a question.
-- News has a life of 6 seconds: "Mac unlocked.", "Sent clipboard to Mac.", a menu command that went to the Mac and a finished lock or sleep. A reason why the Mac takes no input and the offer to use a controller have the same life. With VoiceOver, or when the message scrolls, the life is 20 seconds (`NoticeTimes`). The time runs only while the message is in view, and not behind a page.
+- News has a life of 6 seconds: "Mac unlocked.", "Ready on the Mac.", a menu command that went to the Mac and a finished lock or sleep. A reason why the Mac takes no input and the offer to use a controller have the same life. With VoiceOver, or when the message scrolls, the life is 20 seconds (`NoticeTimes`). The time runs only while the message is in view, and not behind a page.
+- "Ready on the Mac." has the button Paste. It presses Command-V on the Mac one time (`WorkspaceStore.pasteOnTheMac`).
 - An unlock of the Mac also ends the message "Mac locked."
 - A failure, a refusal and the end of an update stay until Dismiss, because the person must read them.
 - A message that waits is not lost. It shows after the messages before it are gone. A click closes a step for the finger only when the step is in view.

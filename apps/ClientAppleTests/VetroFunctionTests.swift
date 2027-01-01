@@ -62,6 +62,16 @@ struct VetroFunctionTests {
         #expect(found("   ").isEmpty)
     }
 
+    @Test("A search with an old name still finds the clipboard functions [control:clipboard-old-names]")
+    func oldNamesFindTheClipboard() {
+        func found(_ query: String) -> [String] {
+            FunctionResults(query: query, macs: [], facts: FunctionFacts(isConnected: true)).all.map(\.id)
+        }
+        #expect(found("Clipboard Sync").contains("clipboardSync"))
+        #expect(found("Send Clipboard").contains("sendClipboard"))
+        #expect(Set(found("clipboard")) == ["clipboardSync", "sendClipboard"])
+    }
+
     @Test("The results have three parts, and a full name comes first [control:function-search-order]")
     func resultsHaveThreeParts() {
         func parts(_ query: String, macs: [PairedHostRecord] = [Self.laptop]) -> [[String]] {

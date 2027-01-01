@@ -239,6 +239,10 @@ struct WorkspaceMessageView: View {
                     Task { await store.sendLargeClipboardImageAsFile() }
                 }
             }
+            if store.clipboardPushStatus == .applied {
+                KitBannerButton(title: "Paste") { Task { await store.pasteOnTheMac() } }
+                    .accessibilityIdentifier("workspace.pasteOnTheMac")
+            }
             KitBannerButton(title: "Dismiss", action: store.dismissClipboardPushStatus)
         }
     }

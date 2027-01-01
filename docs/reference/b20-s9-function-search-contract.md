@@ -72,7 +72,7 @@ Add a function in four steps:
 |---|---|---|
 | FIND-1 | `function-one-home` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-1 | `settings-rows` | `apps/ClientAppleTests/SettingsIndexTests.swift` |
-| FIND-2 | `function-search-home`, `function-search-order`, `function-names` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
+| FIND-2 | `function-search-home`, `function-search-order`, `function-names`, `clipboard-old-names` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-2 | `function-page-opens`, `function-mark-ends`, `function-mark-controls` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-2 | `first-screen-search-opens`, `commands-open-homes` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | FIND-2 | `first-screen-word` | `apps/ClientAppleTests/MacSwitchTests+Answers.swift` |

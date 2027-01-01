@@ -9,7 +9,7 @@ final class SessionMomentsUITests: XCTestCase {
     func testEachMomentHasItsNameAndPassesTheAudit() throws {
         for (screen, button) in [
             ("workspace-practice-bigger", "workspace.guideCard.close"),
-            ("workspace-command-sent", "Dismiss")
+            ("clipboard-ready", "workspace.pasteOnTheMac"), ("workspace-command-sent", "Dismiss")
         ] {
             let app = launch(screen)
             XCTAssertTrue(app.buttons[button].waitForExistence(timeout: 10), "no \(button) on \(screen)")

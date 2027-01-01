@@ -729,6 +729,7 @@
     "apps/ClientAppleTests/TrackpadRestTests.swift",
     "apps/ClientAppleTests/ClientMenuCommandTests+Start.swift",
     "apps/ClientAppleUITests/SessionMomentsUITests.swift",
+    "apps/ClientAppleTests/ClientClipboardPasteTests.swift",
     "apps/ClientAppleTests/FirstPracticeTests+Again.swift"
   ],
   "links": [
@@ -1713,7 +1714,10 @@
         "host-clipboard-viewonly-blocked",
         "host-clipboard-privacy-lock-stop",
         "client-clipboard-explicit-push-and-viewonly",
-        "client-clipboard-privacy-lock-drops"
+        "client-clipboard-privacy-lock-drops",
+        "client-clipboard-paste-button",
+        "client-clipboard-paste-blocked",
+        "client-clipboard-no-auto-paste"
       ]
     },
     {
@@ -4547,7 +4551,8 @@
         "commands-open-homes",
         "function-mark-controls",
         "plan-restore-link",
-        "first-screen-word"
+        "first-screen-word",
+        "clipboard-old-names"
       ]
     },
     {
