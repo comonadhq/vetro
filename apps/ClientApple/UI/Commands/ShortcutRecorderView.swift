@@ -40,8 +40,13 @@ struct ShortcutRecorderView: View {
         .padding(.horizontal, verticalSizeClass == .compact ? 16 : 0)
         .ignoresSafeArea(verticalSizeClass == .compact ? [] : .keyboard, edges: .bottom)
         .background {
-            HardwareChordReader(isActive: !isNameFocused) { usage, characters, modifiers in
-                recording.pressHardware(hidUsage: usage, characters: characters, modifiers: modifiers)
+            HardwareChordReader(isActive: !isNameFocused) { key in
+                recording.pressHardware(
+                    hidUsage: UInt16(truncatingIfNeeded: key.keyCode.rawValue),
+                    characters: key.charactersIgnoringModifiers,
+                    shiftedCharacters: key.characters,
+                    modifiers: PhysicalKeyboardResponderView.mapModifiers(key.modifierFlags)
+                )
             }
             .frame(width: 0, height: 0)
         }
@@ -167,10 +172,10 @@ struct ShortcutRecorderView: View {
 
 private struct HardwareChordReader: UIViewRepresentable {
     let isActive: Bool
-    let onPress: (UInt16, String, KeyModifiers) -> Void
+    let onPress: (UIKey) -> Void
 
     final class Reader: UIView {
-        var onPress: ((UInt16, String, KeyModifiers) -> Void)?
+        var onPress: ((UIKey) -> Void)?
 
         override var canBecomeFirstResponder: Bool {
             true
@@ -183,11 +188,7 @@ private struct HardwareChordReader: UIViewRepresentable {
                 return
             }
             for key in keys {
-                onPress?(
-                    UInt16(truncatingIfNeeded: key.keyCode.rawValue),
-                    key.charactersIgnoringModifiers,
-                    PhysicalKeyboardResponderView.mapModifiers(key.modifierFlags)
-                )
+                onPress?(key)
             }
         }
     }

@@ -203,6 +203,44 @@ struct ShortcutBarKeysTests {
         #expect(stroke(0x38, "/", [.command, .shift]) == drawn(0x2C, [.command, .shift]))
     }
 
+    @Test("Shift and a mark record the sign that the person pressed [control:shortcut-recording-shifted-mark]")
+    func hardwareShiftRecordsTheSecondMark() {
+        let chord: KeyModifiers = [.command, .shift]
+        let french = hardwareStroke(0x10, ",", shifted: "?", chord)
+        #expect(french == ShortcutKeyStroke(scancode: 0x2C, modifiers: chord))
+        #expect(french?.shown?.legend == "⇧⌘/")
+        let semicolon = hardwareStroke(0x36, ",", shifted: ";", chord)
+        #expect(semicolon == ShortcutKeyStroke(scancode: 0x29, modifiers: .command))
+        #expect(semicolon?.shown?.legend == "⌘;")
+        let colon = hardwareStroke(0x37, ".", shifted: ":", chord)
+        #expect(colon == ShortcutKeyStroke(scancode: 0x29, modifiers: chord))
+        #expect(colon?.shown?.legend == "⇧⌘;")
+        #expect(hardwareStroke(0x38, "/", shifted: "?", chord) == french)
+        #expect(hardwareStroke(0x36, ",", shifted: ";", .command)?.shown?.legend == "⌘,")
+    }
+
+    @Test("Shift stays when the second sign is no mark of its own [control:shortcut-recording-shift-stays]")
+    func hardwareShiftStays() {
+        let chord: KeyModifiers = [.command, .shift]
+        let rows: [(String, ShortcutKeyStroke?)] = [
+            ("⇧⌘/", hardwareStroke(0x38, "/", shifted: "/", chord)),
+            ("⇧⌘[", hardwareStroke(0x2F, "х", shifted: "[", chord)),
+            ("⇧⌘'", hardwareStroke(0x14, "'", shifted: "'", chord)),
+            ("⇧⌘'", hardwareStroke(0x14, "'", shifted: "q", chord)),
+            ("⇧⌘.", hardwareStroke(0x2E, ".", shifted: "V", chord)),
+            ("⇧⌘A", hardwareStroke(0x14, "a", shifted: "A", chord)),
+            ("⌃⇧M", hardwareStroke(0x10, "m", shifted: "?", [.control, .shift])),
+            ("⇧⌘;", hardwareStroke(0x33, "ö", shifted: "Ö", chord)),
+            ("⇧⌘4", hardwareStroke(0x21, "'", shifted: "4", chord)),
+            ("⇧⌘7", hardwareStroke(0x24, "7", shifted: "/", chord)),
+            ("⇧⌘Space", hardwareStroke(0x2C, " ", shifted: " ", chord)),
+            ("⌥⇧⌘'", hardwareStroke(0x31, "'", shifted: "}", chord.union(.option)))
+        ]
+        for (legend, stroke) in rows {
+            #expect(stroke?.shown?.legend == legend)
+        }
+    }
+
     @Test("The signs of a shortcut are the signs of the preset table [control:shortcut-legend]")
     func signsEqualThePresets() {
         for preset in ShortcutPreset.allCases {
@@ -213,6 +251,20 @@ struct ShortcutBarKeysTests {
         let escape = ShortcutKeyStroke(scancode: MacKeycodeMap.escape, modifiers: [.option, .command])
         #expect(escape.shown?.legend == "⌥⌘⎋")
         #expect(ShortcutKeyStroke(scancode: 0x73, modifiers: [.command]).shown?.spokenName == "Command Home Key")
+    }
+
+    private func hardwareStroke(
+        _ usage: UInt16,
+        _ characters: String,
+        shifted: String,
+        _ modifiers: KeyModifiers
+    ) -> ShortcutKeyStroke? {
+        var recording = ShortcutRecording()
+        let isTaken = recording.pressHardware(
+            hidUsage: usage, characters: characters, shiftedCharacters: shifted, modifiers: modifiers
+        )
+        #expect(isTaken)
+        return recording.keyStroke
     }
 
     private func withDefaults(_ body: (UserDefaults) throws -> Void) throws {

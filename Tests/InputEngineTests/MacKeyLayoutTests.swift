@@ -108,6 +108,21 @@
             #expect(german.press(ofLabel: 0x06, with: .option) == press(0x10, .option))
         }
 
+        @Test("A recorded ⌘?, ⌘; and ⌘: press the keys of the person [control:recorded-mark-layout]")
+        func recordedMarksPressTheirKeys() throws {
+            let (french, german) = try (SystemLayout("French"), SystemLayout("German"))
+            let chord: KeyModifiers = [.command, .shift]
+            let question = french.keys.press(ofLabel: 0x2C, with: chord)
+            #expect(question == MacKeyPress(scancode: 0x2E, modifiers: chord))
+            #expect(french.sign(of: 0x2E, with: .shift) == "?")
+            let semicolon = german.keys.press(ofLabel: 0x29, with: .command)
+            #expect(semicolon == MacKeyPress(scancode: 0x2B, modifiers: chord))
+            #expect(german.sign(of: 0x2B, with: .shift) == ";")
+            let colon = german.keys.press(ofLabel: 0x29, with: chord)
+            #expect(colon == MacKeyPress(scancode: 0x2F, modifiers: chord))
+            #expect(german.sign(of: 0x2F, with: .shift) == ":")
+        }
+
         @Test("On the US layout, each drawn key keeps its position and its modifiers [control:drawn-key-us]")
         func drawnKeysStayOnTheUSLayout() throws {
             let mac = try SystemLayout("US").keys
