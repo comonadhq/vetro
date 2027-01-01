@@ -81,9 +81,7 @@ struct MacPageView: View {
             #endif
             FirstScreenNotices(store: store, mac: host, showsReconnection: !showsStatus)
             AwayCardView(store: store, host: host, showsHelp: false, onOpenSignIn: onOpenTailnetSignIn)
-            if store.macToOfferAway?.publicKeyHex == host.publicKeyHex {
-                DeviceReachCard(store: store, onOpenSignIn: onOpenTailnetSignIn)
-            }
+            DeviceReachCard(store: store, page: host, onOpenSignIn: onOpenTailnetSignIn)
             AlertOfferCard(store: store)
         }
     }

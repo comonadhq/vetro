@@ -57,7 +57,7 @@ This document gives the state of each Mac on the first screen, the cover in the 
 - The away card takes the place of the card of a failed connection. A tap on the reminder ends both.
 - During a Session with the Mac, the page has no button that connects again.
 - After the first Session on the local network, this device shows one offer below the last Mac. A Mac with an answered reminder gets no offer. It never shows during the practice, and Not Now ends it for good.
-- A Tailscale state of this device, such as an expired sign-in, shows one card below the last Mac and not one card for each Mac. A state of one Mac, such as another account, shows in the card of this Mac.
+- A Tailscale state of this device, such as an expired sign-in, shows one card below the last Mac and not one card for each Mac. On an iPad with two columns, this card is on the page of each Mac that uses Tailscale, and it names this Mac. A state of one Mac, such as another account, shows in the card of this Mac.
 - When Tailscale is off or signed out on this device, the card returns only for a Mac that does not answer.
 - When the card of a Mac shows an end, its help card does not show. A step of Tailscale is then in the card of the end. With such a step, the card below the last Mac goes away too, so one card gives the step and not two.
 - The sign-in sheet asks a Mac by itself only when the person chose this Mac. It compares the key of the connected Mac with the key of the chosen one. For another Mac, and for a sign-in from Settings, the person taps Approve first. Whoever opens the sign-in page decides which Tailscale network this device joins.
@@ -121,7 +121,7 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 | MACS-10 | `away-reminder`, `away-offer`, `away-offer-cloudflare`, `away-vpn` | `apps/ClientAppleTests/AwayAccessTests.swift` |
 | MACS-11 | `away-step`, `away-in-session`, `away-connect`, `away-silent-mac` | `apps/ClientAppleTests/AwayAccessTests.swift` |
 | MACS-11 | `away-page`, `away-page-words`, `away-page-answer`, `away-details`, `tailnet-sheet-page`, `no-tailnet-word` | `apps/ClientAppleTests/AwayAccessTests+Pages.swift` |
-| MACS-11 | `away-device-card` | `apps/ClientAppleTests/DeviceReachCardTests.swift` |
+| MACS-11 | `away-device-card`, `away-device-page` | `apps/ClientAppleTests/DeviceReachCardTests.swift` |
 | MACS-11 | `tailnet-sheet-asks` | `apps/ClientAppleTests/SignInApprovalSenderTests.swift` |
 | MACS-8 | `mac-hardware-wire` | `Tests/CoreProtocolTests/WindowsProtocolTests.swift` |
 | MACS-8 | `host-hardware-icon` | `apps/HostMacTests/WindowIconTests.swift` |

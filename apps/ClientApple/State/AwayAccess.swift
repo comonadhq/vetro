@@ -187,8 +187,8 @@ extension WorkspaceStore {
         }
     }
 
-    var macOfDeviceReach: PairedHostRecord? {
-        pairedHosts.first { tailnetReach(for: $0).isOfTheDevice }
+    func macOfDeviceReach(onPageOf mac: PairedHostRecord? = nil) -> PairedHostRecord? {
+        (mac.map { [$0] } ?? pairedHosts).first { tailnetReach(for: $0).isOfTheDevice }
     }
 
     func setAwayWish(_ wish: AwayWish, for mac: PairedHostRecord) {

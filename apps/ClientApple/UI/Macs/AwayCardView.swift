@@ -56,10 +56,11 @@ struct AwayCardView: View {
 
 struct DeviceReachCard: View {
     let store: WorkspaceStore
+    var page: PairedHostRecord?
     let onOpenSignIn: (TailnetSignInSheet) -> Void
 
     var body: some View {
-        if let host = store.macOfDeviceReach {
+        if let host = store.macOfDeviceReach(onPageOf: page) {
             if !store.hasTailscaleStepInEndCard {
                 ReachHelpCard(
                     store: store,
@@ -68,7 +69,7 @@ struct DeviceReachCard: View {
                     onOpenSignIn: onOpenSignIn
                 )
             }
-        } else if let host = store.macToOfferAway {
+        } else if let host = store.macToOfferAway, page == nil || page?.publicKeyHex == host.publicKeyHex {
             KitCard {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "point.3.connected.trianglepath.dotted", tint: .blue),
