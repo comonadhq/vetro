@@ -42,59 +42,6 @@ extension MacDeviceKind {
     }
 }
 
-struct MacRouteStatusRow: Equatable, Identifiable, Sendable {
-    let route: TransportRoute
-    let title: LocalizedStringResource
-    let address: String
-    let stateWord: LocalizedStringResource
-    let systemImage: String
-    let tint: KitTint
-    let unixSecondsAdded: Int64?
-
-    var added: LocalizedStringResource? {
-        guard let unixSecondsAdded else {
-            return nil
-        }
-        let date = Date(timeIntervalSince1970: TimeInterval(unixSecondsAdded))
-        return "Added \(date.formatted(date: .abbreviated, time: .omitted))"
-    }
-
-    var id: String {
-        route.canonicalString
-    }
-}
-
-struct MacReachRow: Equatable {
-    let title: LocalizedStringResource
-    let line: LocalizedStringResource?
-    let isReady: Bool
-
-    var routeWord: LocalizedStringResource {
-        isReady ? title : "Saved"
-    }
-
-    init?(reach: TailnetReach, state: MacState, hostName: String) {
-        guard reach == .ready || reach == .connected else {
-            return nil
-        }
-        switch state {
-        case .missed(.noNetwork):
-            title = state.shortLine(isNetworkCardShown: true)
-            line = nil
-            isReady = false
-        case .missed(.outOfReach), .missed(.noAnswer), .missed(.noAnswerHere), .missed(.awayFromItsWiFi):
-            title = "Signed in to Tailscale"
-            line = nil
-            isReady = false
-        case .known, .checking, .missed(.refused), .missed(.needsSignIn):
-            let summary = TailnetReachSummary(reach: reach, hostName: hostName)
-            title = summary.word
-            line = summary.line
-            isReady = true
-        }
-    }
-}
-
 struct MacRemovalConfirmationState: Equatable, Sendable {
     private(set) var pendingHost: PairedHostRecord?
 
@@ -122,27 +69,6 @@ extension TransportRoute {
         case let .tailnet(route): route.magicDNSName
         case let .cloudflareNamedTunnel(hostname): hostname
         case let .cloudflareQuickTunnel(url): url
-        }
-    }
-}
-
-enum MacDetailsModel {
-    @MainActor
-    static func routeRows(for host: PairedHostRecord, in store: WorkspaceStore) -> [MacRouteStatusRow] {
-        let reach = store.tailnetReach(for: host)
-        let reachRow = MacReachRow(reach: reach, state: store.macState(of: host), hostName: host.hostName)
-        return host.parsedRoutes.map { route in
-            let way = MacWay(route)
-            let tailscaleWord = reachRow?.routeWord ?? TailnetReachSummary(reach: reach, hostName: host.hostName).word
-            return MacRouteStatusRow(
-                route: route,
-                title: route.localizedDisplayName,
-                address: route.shownAddress,
-                stateWord: way == .tailscale ? tailscaleWord : "Saved",
-                systemImage: way.systemImage,
-                tint: .blue,
-                unixSecondsAdded: host.timeAdded(of: route)
-            )
         }
     }
 }

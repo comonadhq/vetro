@@ -8,18 +8,53 @@ import UIKit
 @MainActor
 @Suite("Workspace Status Banners", .serialized, .timeLimit(.minutes(1)))
 struct WorkspaceBannerLayoutTests {
-    @Test("A banner stays on the picture and clear of every control [control:banner-clear-of-controls]", arguments: [
+    @Test("A banner stays at its place and clear of every control [control:banner-clear-of-controls]", arguments: [
         ScreenView.split, .full
     ])
     func bannerStaysClearOfControls(view: ScreenView) async throws {
         let measured = try await measure(
             view: view,
             observation: .unavailable,
-            size: CGSize(width: 402, height: 874)
+            size: CGSize(width: 402, height: 874),
+            isKeyboardShown: view == .split
         )
-        #expect(measured.videoFrame.insetBy(dx: -1, dy: -1).contains(measured.statusBannerFrame))
+        let place = view == .split ? measured.trackpadFrame : measured.videoFrame
+        #expect(place.insetBy(dx: -1, dy: -1).contains(measured.statusBannerFrame))
         #expect(!measured.statusBannerFrame.intersects(measured.toolButtonFrame))
         #expect(!measured.statusBannerFrame.intersects(measured.keyboardFrame))
+    }
+
+    enum PictureMessage: CaseIterable {
+        case passwordField
+        case prompt
+        case unknownDisplay
+
+        @MainActor
+        func show(in store: WorkspaceStore) {
+            store.productivity.dictationState = .idle
+            switch self {
+            case .passwordField: store.handleIncomingInputBlock(.passwordField)
+            case .prompt: store.handleIncomingMacPrompt(.password)
+            case .unknownDisplay: store.displayFocusState.surfaceNoticeBanner = "Display state sync timed out."
+            }
+        }
+    }
+
+    @Test(
+        "In Split, a message leaves the whole picture free [control:message-picture-free]",
+        arguments: [CGSize(width: 402, height: 874), CGSize(width: 375, height: 667)],
+        PictureMessage.allCases
+    )
+    func messageLeavesThePictureFree(size: CGSize, message: PictureMessage) async throws {
+        for hasBar in [true, false] {
+            let measured = try await measure(view: .split, observation: .unavailable, size: size) { store in
+                store.setShortcutBarVisible(hasBar)
+                message.show(in: store)
+            }
+            let banner = measured.statusBannerFrame
+            #expect(measured.trackpadFrame.insetBy(dx: -1, dy: -1).contains(banner), "\(hasBar): \(measured)")
+            #expect(!measured.videoFrame.intersects(banner), "\(hasBar): \(measured)")
+        }
     }
 
     @Test("The strip of a step for the finger covers no button and no key [control:ask-strip-clear]")
@@ -107,7 +142,7 @@ struct WorkspaceBannerLayoutTests {
         }
     }
 
-    @Test("A banner stays in the picture pane of an open fold [control:banner-clear-of-crease]")
+    @Test("A banner stays in one pane of an open fold [control:banner-clear-of-crease]")
     func bannerStaysClearOfCrease() async throws {
         let crease = CGRect(x: 338, y: 0, width: 24, height: 420)
         let measured = try await measure(
@@ -120,7 +155,7 @@ struct WorkspaceBannerLayoutTests {
             size: CGSize(width: 700, height: 420)
         )
         #expect(!measured.statusBannerFrame.intersects(crease))
-        #expect(measured.videoFrame.insetBy(dx: -1, dy: -1).contains(measured.statusBannerFrame))
+        #expect(measured.trackpadFrame.insetBy(dx: -1, dy: -1).contains(measured.statusBannerFrame))
     }
 
     @Test(
@@ -167,10 +202,10 @@ struct WorkspaceBannerLayoutTests {
     }
 
     @Test(
-        "A long dictation keeps its message small and on the picture [control:banner-dictation-limit]",
+        "A long dictation keeps its message small and at its place [control:banner-dictation-limit]",
         arguments: [DynamicTypeSize.large, .accessibility5]
     )
-    func longDictationStaysOnThePicture(textSize: DynamicTypeSize) async throws {
+    func longDictationStaysSmall(textSize: DynamicTypeSize) async throws {
         func frames(sentences count: Int) async throws -> WorkspaceMeasuredFrames {
             try await measure(
                 view: .split,
@@ -182,7 +217,8 @@ struct WorkspaceBannerLayoutTests {
         }
         let long = try await frames(sentences: 12)
         let short = try await frames(sentences: 4)
-        #expect(long.videoFrame.insetBy(dx: -1, dy: -1).contains(long.statusBannerFrame))
+        #expect(long.videoFrame.union(long.trackpadFrame).insetBy(dx: -1, dy: -1).contains(long.statusBannerFrame))
+        #expect(textSize.isAccessibilitySize || !long.videoFrame.intersects(long.statusBannerFrame))
         #expect(abs(long.statusBannerFrame.height - short.statusBannerFrame.height) < 1)
     }
 

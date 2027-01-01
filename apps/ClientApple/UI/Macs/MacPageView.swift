@@ -127,10 +127,7 @@ struct MacPageView: View {
             store.takesReturn(isTyping: isTyping, isAsking: removal.pendingHost != nil || isAskingForAccount)
                 ? .defaultAction : nil
         )
-        .disabled(
-            store.pendingConnectAttempt?.hostPublicKeyHex == host.publicKeyHex
-                || store.isWaitingForNetwork(of: host)
-        )
+        .disabled(!store.canConnect(to: host))
         .accessibilityHint(Text(function.sentence))
         .accessibilityIdentifier("lobby.connect")
     }
@@ -141,7 +138,7 @@ struct MacPageView: View {
 
     @ViewBuilder
     private var windows: some View {
-        let shown = store.recentWindows(of: host)?.shown ?? []
+        let shown = store.windowsInReach(of: host)
         if !shown.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 KitSectionHeader(title: "Windows")

@@ -1,7 +1,7 @@
 ---- MODULE ClientZoomSafety ----
 EXTENDS Naturals
 
-ZoomStops == {10, 20, 40, 80}
+ZoomStops == {10, 20}
 ScrubSamples == {10, 13, 20, 40, 80}
 PinchSamples == {10, 15, 25, 40, 80}
 
@@ -25,10 +25,7 @@ vars == <<
 >>
 
 NextTapStop(z) ==
-    IF z < 20 THEN 20
-    ELSE IF z < 40 THEN 40
-    ELSE IF z < 80 THEN 80
-    ELSE 10
+    IF z = 10 THEN 20 ELSE 10
 
 Init ==
     /\ zoomTenths = 10

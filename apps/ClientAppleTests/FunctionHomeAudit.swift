@@ -109,11 +109,13 @@ struct FunctionStart {
             in: "WorkspaceRootView+Workspace.swift",
             of: ["pointer", "touch", "splitView", "keyboard", "commands"]
         ),
+        Self("store.disconnect(", in: "WorkspaceRootView+Tools.swift", of: ["endSession"]),
+        Self("ZoomScaleControlView(", in: "WorkspaceRootView+ZoomPill.swift", of: ["zoom"]),
         Self("MacKeyboardView(", in: "WorkspaceRootView+Workspace.swift", of: ["dictation"]),
         Self("store.openShortcutEditor", in: "ShortcutBarView.swift", of: ["editShortcutBar"]),
         Self("store.swapKeyboard(", in: "WorkspaceRootView+PhoneKeyboard.swift", of: ["deviceKeyboard"]),
-        Self("requestBiometricMacUnlock(", in: "WorkspaceMacUnlockBannerView.swift", of: ["unlockMac"]),
-        Self("setVetroDisplay(", in: "DisplayFocusSheetView.swift", of: ["vetroDisplay"]),
+        Self("requestBiometricMacUnlock(", in: "BlockedPanelView.swift", of: ["unlockMac"]),
+        Self("setFit(", in: "DisplayFocusSheetView.swift", of: ["vetroDisplay"]),
         Self("chooseMacTextSize(", in: "DisplayFocusSheetView.swift", of: ["textSize"]),
         Self("setOnlyThisDisplay(", in: "DisplayFocusSheetView.swift", of: ["onlyThisDisplay"]),
         Self("setBlackScreens(", in: "DisplayFocusSheetView.swift", of: ["blackScreens"]),
@@ -142,28 +144,25 @@ struct FunctionStart {
             "store.macAction(of:",
             in: "MacPanelView.swift",
             of: [
-                "sendClipboard", "lockMac", "sleepMac", "trackingSpeed", "gamepad", "pencil", "simulatorFingers",
-                "macResources", "freeUpSpace", "removeApp", "macAppUpdate"
+                "sendClipboard", "lockMac", "sleepMac", "trackingSpeed", "gamepad", "pencil", "simulatorFingers"
             ]
         ),
         Self("pushClipboardToHost(", in: "VetroAction.swift", of: ["sendClipboard"]),
         Self("showingFileImporter = true", in: "WorkspaceRootView+Workspace.swift", of: ["sendFile"]),
         Self("store.openPhotoPicker(", in: "MacPanelView.swift", of: ["sendPhotos"]),
-        Self("ZoomScaleControlView(", in: "MacPanelView.swift", of: ["zoom"]),
         Self("openSpeedCard(", in: "VetroAction.swift", of: ["trackingSpeed"]),
         Self("openResourceSheet(", in: "VetroAction.swift", of: ["macResources"]),
         Self("openFreeUpSpace(", in: "VetroAction.swift", of: ["freeUpSpace"]),
         Self("openRemoveAppSheet(", in: "VetroAction.swift", of: ["removeApp"]),
         Self("openHostUpdateSheet(", in: "VetroAction.swift", of: ["macAppUpdate"]),
         Self("requestLockMac(", in: "VetroAction.swift", of: ["lockMac"]),
-        Self("presentSleepConfirmation(", in: "VetroAction.swift", of: ["sleepMac"]),
-        Self("store.disconnect(", in: "MacPanelView.swift", of: ["endSession"])
+        Self("presentSleepConfirmation(", in: "VetroAction.swift", of: ["sleepMac"])
     ]
 
     private static let ofOneMac = [
         Self("onOpenPairing(nil)", in: "WorkspaceLobbyView.swift", of: ["pairing"]),
-        Self("ConnectionCheckSheetView(", in: "MacDetailsSections.swift", of: ["connectionCheck"]),
-        Self(".cloudflareSignIn(hostname:", in: "MacDetailsSections.swift", of: ["cloudflareSignIn"]),
+        Self("runConnectionCheck(", in: "WaysSection.swift", of: ["connectionCheck"]),
+        Self(".cloudflareSignIn(hostname:", in: "WaysSection.swift", of: ["cloudflareSignIn"]),
         Self("wakeHost(", in: "MacDetailsSections.swift", of: ["wakeMac"]),
         Self("changeIcon(", in: "MacDetailsSections.swift", of: ["macKind"]),
         Self("MacStartSection(", in: "MacDetailsSections.swift", of: ["startOfMac"]),
@@ -208,14 +207,15 @@ private extension FunctionPlace {
     var files: Set<String> {
         switch self {
         case .controls: ["ToolFanView.swift"]
+        case .zoomPill: ["WorkspaceRootView+ZoomPill.swift"]
         case .commands: ["CommandsSheetView.swift"]
         case .windows: ["DisplayFocusSheetView.swift", "MacTextSizePicker.swift"]
         case .thisMac: ["MacPanelView.swift", "VetroAction.swift"]
         case .macKeyboard: ["MacKeyboardView.swift", "WorkspaceRootView+PhoneKeyboard.swift"]
         case .shortcutBar: ["ShortcutBarView.swift"]
-        case .macPicture: ["WorkspaceMacUnlockBannerView.swift"]
+        case .macPicture: ["BlockedPanelView.swift"]
         case .firstScreen: ["WorkspaceLobbyView.swift", "MicrophonePageView.swift"]
-        case .macDetails: ["MacDetailsSections.swift", "MacStartSection.swift"]
+        case .macDetails: ["MacDetailsSections.swift", "MacStartSection.swift", "WaysSection.swift"]
         case .paymentPage: ["PersonalUpgradeSheetView.swift"]
         case let .settings(page): [page.file]
         }

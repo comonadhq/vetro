@@ -32,7 +32,7 @@ With this function it also learns each new address inside a Session, with no sec
 - Two saved Macs can have the same Tailscale name with different node IDs. The phone then uses no saved node ID and asks Tailscale for the name. Tailscale gives the Mac that has this name now, and the phone asks this Mac for its key.
 - When a named tunnel goes away, the phone also deletes its saved sign-in for that name. It keeps the sign-in when another Mac uses the same name.
 - When a Mac gets its first Tailscale address in a Session on the local network, the Session shows one message with one button. It starts the sign-in of this device, and the Mac asks for one click (`WorkspaceStore.macToFinishInSession`).
-- The phone writes only a changed record. Mac Details shows each address and the day when the phone added it. An address of an earlier version has no day, and the page then shows none.
+- The phone writes only a changed record. A tap on a way in Mac Details shows each address and the day when the phone added it. An address of an earlier version has no day, and the page then shows none.
 
 ## Who can use this
 

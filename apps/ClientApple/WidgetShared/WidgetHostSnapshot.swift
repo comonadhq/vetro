@@ -98,30 +98,22 @@ enum WidgetHostTimelineBuilder {
     static func makeEntries(
         payload: WidgetSnapshotPayload,
         selectedID: UUID?,
-        now: Date
+        now: Date,
+        calendar: Calendar = .current
     ) -> [WidgetHostTimelineSpec] {
         let selected = payload.resolveConfiguredHost(selectedID: selectedID)
         let powerTarget = payload.resolveWidgetPowerHost(selectedID: selectedID)
         let mediumHosts = payload.resolveMediumWidgetHosts(selectedID: selectedID, limit: 4)
         let isMissing = selectedID != nil && selected == nil
-        var dates = [now]
-        var seenTimestamps: Set<Int64> = [Int64(now.timeIntervalSince1970)]
 
         var visibleHosts = mediumHosts
         if let selected, !visibleHosts.contains(where: { $0.id == selected.id }) {
             visibleHosts.insert(selected, at: 0)
         }
-        let staleDates = visibleHosts
-            .compactMap { $0.powerStateStaleDate() }
-            .filter { $0 > now }
-            .sorted()
-        for staleDate in staleDates {
-            let stamp = Int64(staleDate.timeIntervalSince1970)
-            if seenTimestamps.insert(stamp).inserted {
-                dates.append(staleDate)
-            }
-        }
-        return dates.map { entryDate in
+        let staleDates = visibleHosts.compactMap { $0.powerStateStaleDate() }
+        let midnight = staleDates.isEmpty ? nil : calendar.midnight(after: now)
+        let later = Set(staleDates + [midnight].compactMap(\.self)).filter { $0 > now }
+        return ([now] + later.sorted()).map { entryDate in
             WidgetHostTimelineSpec(
                 date: entryDate,
                 primaryHost: selected,
@@ -134,26 +126,30 @@ enum WidgetHostTimelineBuilder {
 }
 
 enum WidgetPowerStatusCopy {
-    static func homeScreenBadge(for host: WidgetHostSnapshot, at date: Date) -> LocalizedStringResource? {
-        guard host.powerState != .unknown else {
+    static func homeScreenBadge(
+        for host: WidgetHostSnapshot,
+        at date: Date,
+        locale: Locale = .current,
+        calendar: Calendar = .current
+    ) -> String? {
+        guard let word = word(of: host.powerState),
+              let recordedAt = host.effectivePowerStateUpdatedAtUnixSeconds
+        else {
             return nil
         }
-        let isStale = host.isPowerStateStale(atUnixSeconds: Int64(date.timeIntervalSince1970))
-        switch (host.powerState, isStale) {
-        case (.awake, false):
-            return "Ready"
-        case (.awake, true):
-            return "Ready · Stale"
-        case (.locked, false):
-            return "Locked"
-        case (.locked, true):
-            return "Locked · Stale"
-        case (.asleep, false):
-            return "Asleep"
-        case (.asleep, true):
-            return "Asleep · Stale"
-        case (.unknown, _):
-            return nil
+        guard host.isPowerStateStale(atUnixSeconds: Int64(date.timeIntervalSince1970)) else {
+            return word
+        }
+        let time = WidgetMacNumbers.time(ofUnixSeconds: recordedAt, at: date, locale: locale, calendar: calendar)
+        return "\(word) · \(time)"
+    }
+
+    private static func word(of state: WidgetHostPowerState) -> String? {
+        switch state {
+        case .awake: String(localized: "Ready")
+        case .locked: String(localized: "Locked")
+        case .asleep: String(localized: "Asleep")
+        case .unknown: nil
         }
     }
 }

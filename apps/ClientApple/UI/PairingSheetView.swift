@@ -16,8 +16,8 @@ struct PairingSheetView: View {
     @State private var page: PairingSheetPage
     @State private var attempt: PairingAttempt
     @State private var camera: CameraAccess
-    @State private var typedDetails = ManualPairingInput()
-    @State private var showsTypedDetails = false
+    @State private var typedDetails: ManualPairingInput
+    @State private var showsTypedDetails: Bool
 
     init(
         store: WorkspaceStore,
@@ -30,7 +30,10 @@ struct PairingSheetView: View {
         self.store = store
         self.macName = macName
         self.onPaired = onPaired
-        _page = State(initialValue: startPage)
+        let draft = store.leftPages.pairing
+        _page = State(initialValue: draft == nil ? startPage : .manual)
+        _typedDetails = State(initialValue: draft?.input ?? ManualPairingInput())
+        _showsTypedDetails = State(initialValue: draft?.showsValues ?? false)
         _camera = State(initialValue: camera)
         _attempt = State(initialValue: attempt)
     }
@@ -59,6 +62,7 @@ struct PairingSheetView: View {
             }
         )
         .presentationSizing(.form)
+        .onChange(of: draft, initial: true) { store.leftPages.pairing = draft }
         .task {
             if camera == .asking {
                 camera = await CameraAccess.answer()
@@ -97,6 +101,10 @@ struct PairingSheetView: View {
                 handleCloudflareAuthSaved(for: prompt)
             }
         }
+    }
+
+    private var draft: PairingDraft? {
+        page == .manual ? PairingDraft(input: typedDetails, showsValues: showsTypedDetails) : nil
     }
 
     private var sheetTitle: LocalizedStringResource {

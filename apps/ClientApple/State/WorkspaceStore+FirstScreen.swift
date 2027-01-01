@@ -14,6 +14,11 @@ struct MacCheckReason: Equatable {
     let isFree: Bool
 }
 
+struct MacSeen: Equatable {
+    let factAt: Int64?
+    let misses: Int?
+}
+
 enum MacLastWord: Equatable {
     case closed
     case macSleeps
@@ -167,23 +172,40 @@ extension WorkspaceStore {
         firstScreen.localAnswers = [:]
     }
 
+    func seen(_ host: PairedHostRecord) -> MacSeen {
+        MacSeen(
+            factAt: firstScreen.facts[host.publicKeyHex]?.atUnixSeconds,
+            misses: firstScreen.missedChecks[host.publicKeyHex]?.count
+        )
+    }
+
     private func check(_ host: PairedHostRecord) async {
         let key = host.publicKeyHex
-        let before = firstScreen.facts[key]?.atUnixSeconds
+        let before = seen(host)
         let check = UUID()
         firstScreen.checking[key] = check
         let reply = await answer(of: host)
         guard firstScreen.checking[key] == check else { return }
         firstScreen.checking[key] = nil
-        guard !Task.isCancelled, hasNetwork, isFreeToCheck,
+        if !Task.isCancelled {
+            note(reply, of: host, seenBefore: before)
+        }
+    }
+
+    func note(_ probe: MacProbe, of host: PairedHostRecord, seenBefore before: MacSeen) {
+        let key = host.publicKeyHex
+        guard hasNetwork, isFreeToCheck,
               let current = pairedHosts.first(where: { $0.publicKeyHex == key }),
               current.endpoints == host.endpoints, current.stableNodeID == host.stableNodeID
         else { return }
-        let isOld = firstScreen.facts[key]?.atUnixSeconds != before
-        noteLocalAnswer(reply.isLocal, of: key, isOld: isOld)
-        noteAnswer(reply.answer, of: key, isOld: isOld)
+        showInWays(probe.results, of: host)
+        let now = seen(host)
+        guard probe.answer == .awake || now.misses == before.misses else { return }
+        let isOld = now.factAt != before.factAt
+        noteLocalAnswer(probe.isLocal, of: key, isOld: isOld)
+        noteAnswer(probe.answer, of: key, isOld: isOld)
         if !isOld {
-            firstScreen.routes[key] = reply.reachable.map {
+            firstScreen.routes[key] = probe.reachable.map {
                 ConfirmedRoute(route: $0, at: clock(), host: host)
             }
         }
@@ -224,7 +246,10 @@ extension WorkspaceStore {
 
     func answer(of host: PairedHostRecord) async -> MacProbe {
         guard hasNetwork else { return MacProbe(answer: .missed(.noNetwork)) }
-        var best = await nearbyAnswer(of: host)
+        var best = MacProbe()
+        if let nearby = await nearbyResult(of: host) {
+            best.record(nearby)
+        }
         guard best.answer != .awake else { return best }
         let dials = makeTailnetDials()
         if let engine = try? makeConnectionCheckEngine(dials: dials), let key = try? host.noisePublicKey() {
@@ -237,13 +262,12 @@ extension WorkspaceStore {
         return best
     }
 
-    private func nearbyAnswer(of host: PairedHostRecord) async -> MacProbe {
-        var reply = MacProbe()
+    func nearbyResult(of host: PairedHostRecord) async -> RouteDiagnosticResult? {
         guard let nearby = host.discovered(in: discoveredHosts),
               let key = try? host.noisePublicKey(),
               let identity = try? identityStore.loadOrCreateStaticKey()
         else {
-            return reply
+            return nil
         }
         let quicProbe: ClientRouteDialer.BonjourRouteProber = { mac, key, seconds throws(NetworkAdapterError) in
             let transport = ClientQuicTransport(clientStaticKey: identity.key)
@@ -258,8 +282,7 @@ extension WorkspaceStore {
         } catch {
             status = ConnectionCheckEngine.status(of: error.heard(over: route))
         }
-        reply.record(RouteDiagnosticResult(route: route, status: status))
-        return reply
+        return RouteDiagnosticResult(route: route, status: status)
     }
 
     private func isTailnetStarting(for host: PairedHostRecord) -> Bool {

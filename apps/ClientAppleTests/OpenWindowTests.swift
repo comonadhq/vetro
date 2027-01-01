@@ -31,6 +31,7 @@ struct OpenWindowTests {
         let notes = try phone.window(501, "Notes", app: "Editor", revision: 9)
         phone.store.openMac(phone.studio, at: .window(RecentWindow(notes)))
         try await phone.waitForList()
+        await phone.shelf.last?.answerWindows([11])
         phone.store.displayFitChanged(to: DisplayFit(
             region: CGSize(width: 402, height: 500),
             isPad: false

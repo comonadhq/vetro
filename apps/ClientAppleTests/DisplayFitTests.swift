@@ -144,6 +144,53 @@ struct DisplayFitTests {
         }
     }
 
+    @Test("A zoom of the picture never changes the Mac display or the pose [control:device-display-no-zoom]")
+    func zoomDoesNotChangeTheRequest() {
+        for screen in Self.phones + Self.pads {
+            for (isWide, view) in [(true, ScreenView.full), (true, .split), (false, .full), (false, .split)] {
+                for keys in Self.keys {
+                    var snapshot = screen.snapshot(isWide: isWide, view: view).showing(keys)
+                    snapshot.showsShortcutBar = true
+                    let fit = FoldGeometryAdapter.displayFit(for: snapshot)
+                    let pose = FoldGeometryAdapter.resolvePose(from: snapshot)
+                    for zoom in stride(from: CGFloat(1), through: 8, by: 0.5) {
+                        snapshot.zoom = zoom
+                        let name = "\(screen) \(isWide) \(view) \(keys) \(zoom)"
+                        #expect(FoldGeometryAdapter.displayFit(for: snapshot) == fit, "\(name)")
+                        #expect(FoldGeometryAdapter.resolvePose(from: snapshot) == pose, "\(name)")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test("In Full, each keyboard asks for the display of the whole screen [control:device-display-full-keyboard]")
+    func fullKeepsItsDisplayWithKeys() {
+        for screen in Self.phones + Self.pads {
+            for isWide in [true, false] {
+                for hasBar in [false, true] {
+                    var snapshot = screen.snapshot(isWide: isWide, view: .full)
+                    snapshot.showsShortcutBar = hasBar
+                    let width = snapshot.containerSize.width - (isWide ? 2 * screen.corner : 0)
+                    let height = snapshot.containerSize.height - (isWide ? 0 : 2 * screen.corner)
+                    for keys in Self.keys {
+                        for aspect in [1.6, 4.0 / 3.0, 0.54] as [CGFloat] {
+                            var shown = snapshot.showing(keys)
+                            shown.pictureAspect = aspect
+                            #expect(
+                                FoldGeometryAdapter.displayFit(for: shown).region
+                                    == CGSize(width: width, height: height),
+                                "\(screen) \(isWide) \(keys) \(aspect)"
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static let keys: [Keys] = [.none, .mac, .device(300)]
+
     @Test("A picture fills a rest of 0.5 percent and keeps a larger rest [control:device-display-rest]")
     func smallRestIsFilled() {
         let screen = CGSize(width: 1000, height: 1000)
@@ -163,6 +210,24 @@ struct NarrowWindow {
     let width: CGFloat
     let height: CGFloat
     let offersSizes: Bool
+}
+
+private enum Keys {
+    case none
+    case mac
+    case device(CGFloat)
+}
+
+private extension FoldGeometrySnapshot {
+    func showing(_ keys: Keys) -> Self {
+        var next = self
+        switch keys {
+        case .none: (next.isKeyboardShown, next.phoneKeyboardHeight) = (false, nil)
+        case .mac: (next.isKeyboardShown, next.phoneKeyboardHeight) = (true, nil)
+        case let .device(height): (next.isKeyboardShown, next.phoneKeyboardHeight) = (false, height)
+        }
+        return next
+    }
 }
 
 private struct DeviceScreen {

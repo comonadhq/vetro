@@ -19,15 +19,34 @@
         case brief
         case overPage
         case locked
+        case macPrompt
+
+        fileprivate static let pairedMac = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: String(repeating: "a", count: 64),
+            endpoints: ["lan://192.168.1.24:47800"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: 2000,
+            biometricState: Data([1])
+        )
 
         var body: some View {
-            ApprovalFixtureScreen(fixture: self)
+            MadeOnce { ApprovalFixtureScreen(fixture: self) }
         }
 
         fileprivate var subject: ApprovalSubject {
+            if self == .macPrompt, let prompt = try? MacPromptApproval(
+                prompt: .permission,
+                title: "“Notes” would like to access your calendar.",
+                message: "",
+                allowLabel: "Allow",
+                denyLabel: "Don’t Allow"
+            ) {
+                return .macPrompt(prompt)
+            }
             let text: String? = switch self {
             case .strip, .panel, .panelFull, .inSettings, .inMacPanel, .ended, .pairAgain, .unlockFailed, .brief,
-                 .overPage, .locked: nil
+                 .overPage, .locked, .macPrompt: nil
             case .commandStrip, .command, .commandDone: "swift test --filter PlantTests"
             case .commandLong: Self.longCommand
             }
@@ -50,22 +69,33 @@
         static func makeConnectedStore(
             showsPictureOnly: Bool = false,
             desktop: SampleDesktop = SampleDesktop(),
-            productivityConfig: ClientProductivityConfiguration? = nil
+            productivityConfig: ClientProductivityConfiguration? = nil,
+            faceID: BiometricAuthOutcome = .authenticated,
+            pairedMac: PairedHostRecord? = nil
         ) -> WorkspaceStore {
             let backend = InMemoryClientKeychainBackend()
+            let state = pairedMac?.biometricBinding.legacyStateHashData
             let store = WorkspaceStore(
                 hostStore: PairedHostStore(backend: backend),
                 identityStore: ClientIdentityStore(backend: backend),
                 groupStore: DeviceGroupStore(backend: backend),
                 entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
                 faceIDLockController: FaceIDLockController(
-                    authPort: FixedBiometryFixturePort(biometry: .faceID),
+                    authPort: FixedBiometryFixturePort(biometry: .faceID, outcome: faceID),
                     preferences: InMemoryClientPreferenceBackend()
                 ),
+                macUnlockAuthenticator: state.map { state in
+                    MacUnlockBiometricAuthenticator(
+                        evaluateBiometrics: { _ in .cancelled },
+                        readBiometricState: { state }
+                    )
+                } ?? MacUnlockBiometricAuthenticator(),
                 enableBonjour: false,
                 networkPathMonitor: nil,
                 productivityConfig: productivityConfig
             )
+            store.pairedHosts = pairedMac.map { [$0] } ?? []
+            store.activeConnectedHostPublicKeyHex = pairedMac?.publicKeyHex
             let display = DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2)
             store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: true)
             store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
@@ -107,7 +137,16 @@
                         .accessibilityIdentifier("approval.wasOpening")
                 }
             }
+            .task { await keepThePairedMac() }
             .task { await changeWhileItOpens() }
+        }
+
+        private func keepThePairedMac() async {
+            guard fixture == .macPrompt else {
+                return
+            }
+            _ = try? await store.hostStore.saveHost(ApprovalFixture.pairedMac)
+            store.pairedHosts = [ApprovalFixture.pairedMac]
         }
 
         private func changeWhileItOpens() async {
@@ -138,7 +177,11 @@
         }
 
         private static func makeStore(for fixture: ApprovalFixture) -> WorkspaceStore {
-            let store = ApprovalFixture.makeConnectedStore(showsPictureOnly: fixture == .panelFull)
+            let store = ApprovalFixture.makeConnectedStore(
+                showsPictureOnly: fixture == .panelFull,
+                faceID: fixture == .locked ? .cancelled : .authenticated,
+                pairedMac: fixture == .macPrompt ? ApprovalFixture.pairedMac : nil
+            )
             guard let request = try? ApprovalRequest(
                 id: UUID(),
                 nonce: Data(count: ApprovalRequest.nonceByteCount),
@@ -149,7 +192,7 @@
             }
             store.applyApprovalControl(.approvalRequest(request))
             switch fixture {
-            case .strip, .inMacPanel, .commandStrip, .brief, .overPage, .locked:
+            case .strip, .inMacPanel, .commandStrip, .brief, .overPage, .locked, .macPrompt:
                 break
             case .unlockFailed:
                 store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine

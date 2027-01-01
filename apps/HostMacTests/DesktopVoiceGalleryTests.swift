@@ -30,7 +30,12 @@ struct DesktopVoiceGalleryTests {
             case .file: ["speech from Apple", "40%", "Cancel"]
             case .ready: ["Ready.", "Talk"]
             case .refused: ["Turn on Vetro for Mac in Privacy & Security, Microphone", "Open Settings"]
-            case .noMicrophone: ["This Mac has no microphone. Your iPhone can be one", "Try Again"]
+            case .noMicrophone:
+                #if VETRO_WORD_LINE
+                    ["This Mac has no microphone. On your iPhone, open Vetro and tap Use as Microphone", "Other Ways"]
+                #else
+                    ["This Mac has no microphone. Your iPhone can be one", "Try Again"]
+                #endif
             case .lost: ["Your iPhone is not here now", "Use Sample Microphone", "Try Again"]
             case .terminal: ["Vetro does not work in Terminal"]
             case .viewOnly: ["View-Only is on", "Change"]

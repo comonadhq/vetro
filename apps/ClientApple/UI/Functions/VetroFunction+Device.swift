@@ -168,7 +168,7 @@ extension VetroFunction {
         title: "Gestures",
         sentence: "Lists what each finger gesture does.",
         glyph: KitRowGlyph(systemImage: "hand.draw", tint: .blue),
-        words: ["Trackpad", "Scroll"]
+        words: ["Trackpad", "Scroll", "Practice"]
     )
     static let dictationLanguages = VetroFunction(
         id: "dictationLanguages",

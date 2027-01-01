@@ -257,6 +257,7 @@ private struct DisplayPhone {
             builtIn: makeDisplayInfo(id: 1, width: 320, height: 180),
             settleTime: settleTime
         )
+        await fixture.transport.answerWindows([11])
         if let saved {
             DeviceDisplayPreference.save(saved, hostKey: fixture.hostRecord.publicKeyHex, to: defaults)
         }

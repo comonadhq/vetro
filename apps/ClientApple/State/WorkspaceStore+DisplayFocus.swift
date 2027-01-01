@@ -67,7 +67,7 @@ extension WorkspaceStore {
         lastDispatchedSurfaceRevision ?? displayFocusState.lastNonZeroRevision ?? 1
     }
 
-    func selectDisplay(_ displayID: UInt32) async {
+    func selectDisplay(_ displayID: UInt32, keepsNotice: Bool = false) async {
         guard connectionState.isConnected else {
             return
         }
@@ -76,7 +76,8 @@ extension WorkspaceStore {
             .selectDisplay(requestID: requestID, displayID: displayID),
             requestID: requestID,
             kind: .selectDisplay(displayID),
-            releaseHeldInputs: true
+            releaseHeldInputs: true,
+            keepsNotice: keepsNotice
         )
     }
 

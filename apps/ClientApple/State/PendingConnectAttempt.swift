@@ -9,6 +9,7 @@ struct PendingConnectAttempt: Equatable, Sendable {
     let macSeenAtUnixSeconds: Int64?
     var way: MacWay
     var hasPlan = false
+    var staysInList = false
 }
 
 extension PairedHostRecord {
@@ -39,7 +40,8 @@ extension WorkspaceStore {
                 chosen: preferredRoute,
                 answered: lobbyRoute(for: record),
                 isRemoteFirst: preferRemoteOverLocalNetwork
-            )
+            ),
+            staysInList: !connectionState.isConnected && macState(of: record).isUnlikelyToAnswer
         )
         firstScreen.chosenMac = record.publicKeyHex
     }

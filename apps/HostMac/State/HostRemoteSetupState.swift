@@ -145,16 +145,56 @@ extension TailnetPeerPath {
             "Offline"
         }
     }
+
+    var sentence: String {
+        switch self {
+        case .direct:
+            "Straight to this Mac, the fastest path"
+        case .peerRelay:
+            "Through another of your devices"
+        case .relay:
+            "Through a Tailscale server"
+        case .idle:
+            "Nothing moves now"
+        case .offline:
+            "Tailscale does not see this device"
+        }
+    }
 }
 
 struct RemoteSetupPairedClientRow: Equatable, Identifiable, Sendable {
     let id: String
     let deviceName: String
     let nodeName: String?
-    let pathWord: String?
+    let path: TailnetPeerPath?
+    let pairedAt: Date
 
-    var nameLine: String {
-        nodeName ?? "No Tailscale name to show now"
+    var pathWord: String? {
+        path?.word
+    }
+
+    var symbol: String {
+        deviceName.localizedCaseInsensitiveContains("iPad") ? "ipad" : "iphone"
+    }
+
+    var detail: String? {
+        let parts = [nodeName, path?.sentence].compactMap(\.self)
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    func line(
+        isConnected: Bool,
+        dateFormat: Date.FormatStyle = .dateTime.day().month(.wide).year()
+    ) -> String {
+        if isConnected {
+            return "Connected now"
+        }
+        switch path {
+        case .direct, .peerRelay, .relay, .idle:
+            return "Ready with Tailscale"
+        case .offline, nil:
+            return "Paired \(pairedAt.formatted(dateFormat))"
+        }
     }
 }
 
@@ -163,28 +203,22 @@ func remoteSetupPairedClientRows(
     status: TailnetNodeStatus?
 ) -> [RemoteSetupPairedClientRow] {
     peers.map { peer in
-        guard let nodeID = peer.tailnetNodeID, let status else {
-            return RemoteSetupPairedClientRow(
+        func row(nodeName: String?, path: TailnetPeerPath?) -> RemoteSetupPairedClientRow {
+            RemoteSetupPairedClientRow(
                 id: peer.publicKeyHex,
                 deviceName: peer.name,
-                nodeName: nil,
-                pathWord: nil
+                nodeName: nodeName,
+                path: path,
+                pairedAt: Date(timeIntervalSince1970: TimeInterval(peer.pairedAtUnixSeconds))
             )
+        }
+        guard let nodeID = peer.tailnetNodeID, let status else {
+            return row(nodeName: nil, path: nil)
         }
         guard let peerStatus = status.peers.first(where: { $0.stableNodeID == nodeID }) else {
-            return RemoteSetupPairedClientRow(
-                id: peer.publicKeyHex,
-                deviceName: peer.name,
-                nodeName: nil,
-                pathWord: TailnetPeerPath.offline.word
-            )
+            return row(nodeName: nil, path: .offline)
         }
-        return RemoteSetupPairedClientRow(
-            id: peer.publicKeyHex,
-            deviceName: peer.name,
-            nodeName: tailnetPeerNodeName(peerStatus),
-            pathWord: classifyPeerPath(peerStatus.pathInput).word
-        )
+        return row(nodeName: tailnetPeerNodeName(peerStatus), path: classifyPeerPath(peerStatus.pathInput))
     }
 }
 

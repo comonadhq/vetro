@@ -21,7 +21,7 @@
         case notices
 
         var body: some View {
-            SettingsFixtureScreen(fixture: self)
+            MadeOnce { SettingsFixtureScreen(fixture: self) }
         }
     }
 

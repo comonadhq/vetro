@@ -68,6 +68,27 @@ struct ClientPasswordInputTests {
         #expect(sentEvents.contains(.typedText("pastedpass")))
     }
 
+    @Test("A password field opens the bar, and with an older Mac it shows the message [control:password-bar-shows]")
+    func passwordFieldOpensTheBar() async throws {
+        let (store, _) = try await ClientCareTestSupport.makeConnectedCareStore()
+        store.handleIncomingTextFocus(TextFocus(field: 7, isOneLine: true, isPassword: true, cursor: nil))
+        store.passwordFillState.hostState = PasswordFillStatePayload(
+            isEnabled: true, isConfigured: true, isSecureInputActive: true
+        )
+        store.handleIncomingMacPrompt(.password)
+        #expect(store.isPasswordInputActive && store.showsPasswordBarQuickRow)
+        #expect(store.inputBlockReason == nil && store.shownKinds.isEmpty)
+        await store.disconnect(reason: "test complete")
+
+        let (older, _) = try await ClientCareTestSupport.makeConnectedCareStore(
+            features: .v1Baseline.subtracting([.passwordTextFocus])
+        )
+        older.handleIncomingInputBlock(.passwordField)
+        #expect(!older.isPasswordInputActive && older.blockedPanel == nil)
+        #expect(older.shownKinds == [.passwordField])
+        await older.disconnect(reason: "test complete")
+    }
+
     @Test("Manual password bar switches between Password, Username, and Code, and closes on legacy block")
     func manualPasswordBarKindsAndLifecycle() async throws {
         let (store, _) = try await ClientCareTestSupport.makeConnectedCareStore()

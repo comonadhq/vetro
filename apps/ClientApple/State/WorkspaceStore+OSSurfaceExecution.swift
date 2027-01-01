@@ -288,7 +288,7 @@ extension WorkspaceStore {
             if pairingError == .needsPlan {
                 return .needsPlan
             }
-            if endedSession == nil {
+            if endedSession == nil, !failoverStatus.isVisible {
                 lastErrorMessage = pairingError.userMessage
             }
             return .connectFailed(String(localized: pairingError.userMessage))
@@ -331,6 +331,7 @@ extension WorkspaceStore {
         else {
             return .cancelled
         }
+        releasePlace()
         selectedGroupID = group.id
         firstScreen.chosenMac = lastUsedMac(inGroupID: group.id)?.publicKeyHex
         return .filteredLobbyToGroup(groupID: groupUUID, matchingHostCount: matchingHosts.count)

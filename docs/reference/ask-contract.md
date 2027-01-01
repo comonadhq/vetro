@@ -178,7 +178,7 @@ Speech recognition runs on the phone. Only the text you choose to type goes to t
 
 ## Phone
 
-- The row Find This on the Screen is in Commands, below the matches. It is there when the Mac knows Ask and takes input now.
+- The row Ask Vetro is in Commands. With a word, it is above the matches. With no word, it is below the kept and the recent commands. It is there when the Mac knows Ask and takes input now.
 - The Mac tells the phone if Ask is on, after the start of the Session and after each change (tag 114, bits 29 and 49). While Ask is off, the row Ask Vetro in Commands is dim and says where to turn it on. The phone then runs no check and sends no request.
 - An older Mac sends no such state. The row then works as before, and the phone says where to turn Ask on after the first request.
 - The phone cannot turn Ask on, because the page before Turn On stands on the Mac.

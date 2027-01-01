@@ -17,6 +17,9 @@ struct DiagnosticsSettingsView: View {
                 KitValueRow(title: "Mode", verbatimValue: ClientRuntimeInfo.statusSummary)
                 KitValueRow(title: "Connection Version", verbatimValue: "v\(ControlMessage.currentProtocolVersion)")
                 KitValueRow(title: "Session", value: sessionStatusLabel)
+                if let tries = store.failoverStatus.tries {
+                    KitValueRow(title: "Reconnecting…", value: "Attempt \(tries.cycle) of \(tries.maxCycles)")
+                }
                 KitValueRow(title: "Active Route", value: activeRouteLabel)
             }
 

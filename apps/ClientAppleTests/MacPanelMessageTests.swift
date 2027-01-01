@@ -121,13 +121,42 @@ struct MacPanelMessageTests {
         }
     }
 
+    @Test("This Mac fits an iPhone of 402 x 874 points with no scroll [control:mac-panel-fits]", arguments: [1, 3])
+    func pageFitsAnIPhone(macs count: Int) async throws {
+        let macs = ["Studio Mac", "MacBook Pro", "Server"].prefix(count).map { name in
+            PairedHostRecord(
+                hostName: name,
+                publicKeyHex: String(repeating: String(name.count % 10), count: 64),
+                endpoints: ["lan://192.168.1.24:47800"],
+                pairedAtUnixSeconds: 1000,
+                lastConnectedAtUnixSeconds: nil
+            )
+        }
+        try await withThisMac(at: .large, macs: macs) { store, page in
+            #expect(store.macChoices.count == (count == 1 ? 0 : count))
+            let scroll = try #require(page.firstScrollView)
+            try await waitForClientCondition(timeout: .seconds(5), label: "the whole page") {
+                scroll.contentSize.height > 600 && scroll.hiddenHeight <= 1
+            }
+        }
+    }
+
     private func withThisMac(
         at size: DynamicTypeSize,
         on screen: CGSize = CGSize(width: 402, height: 874),
         measured: MeasuredPage = MeasuredPage(),
+        macs: [PairedHostRecord] = [],
         _ body: @MainActor (WorkspaceStore, UIView) async throws -> Void
     ) async throws {
         let store = ApprovalFixture.makeConnectedStore()
+        if !macs.isEmpty {
+            store.sessionStateMachine = try FixtureSession.agreed()
+            for mac in macs {
+                try await store.hostStore.saveHost(mac)
+            }
+            store.activeConnectedHostPublicKeyHex = macs.first?.publicKeyHex
+            await store.loadPairedHosts()
+        }
         try await TestWindowLease.withWindow(frame: CGRect(origin: .zero, size: screen)) { window in
             window.overrideUserInterfaceStyle = .light
             measured.screenHeight = screen.height - window.safeAreaInsets.top - window.safeAreaInsets.bottom
@@ -160,7 +189,7 @@ private struct ThisMacPage: View {
             MacPanelView(
                 store: store,
                 hostName: "Studio Mac",
-                actions: MacPanelActions(openFileImporter: {}, openMacDetails: nil, openSettings: {}),
+                actions: MacPanelActions(openFileImporter: {}, openMacDetails: {}, openSettings: {}),
                 screenHeight: measured.screenHeight,
                 closeThen: { _ in }
             )

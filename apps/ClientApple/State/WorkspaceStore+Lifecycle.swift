@@ -141,6 +141,7 @@ extension WorkspaceStore {
         } else {
             coverMacs(in: targetWindows)
         }
+        if didEnterBackground { forgetHeldPicture() }
         isSceneActive = false
         firstScreen.sample?.follow(didEnterBackground ? .background : .inactive)
         reconcileSurfaceLaunchLifecycle(didEnterBackground: didEnterBackground)
@@ -179,11 +180,15 @@ extension WorkspaceStore {
         }
     }
 
+    var coverCells: Int? {
+        frostCells(privacyChoice.cover, zoom: Double(shownStore.cursorState.zoomScale))
+    }
+
     private func installCovers(in targetWindows: [UIWindow]?, isLockPageOpen: Bool = false) {
         privacy.settleTask?.cancel()
         privacyCoverCoordinator.installCoversSynchronously(
             in: targetWindows,
-            cells: frostCells(privacyChoice.cover, zoom: Double(shownStore.cursorState.zoomScale)),
+            cells: coverCells,
             picture: shownStore.videoRenderer.displayLayer,
             keepsFrost: isLockPageOpen
         )

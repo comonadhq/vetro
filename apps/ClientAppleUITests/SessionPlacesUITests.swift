@@ -7,6 +7,10 @@ final class SessionPlacesUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    override func tearDown() async throws {
+        XCUIDevice.shared.orientation = .portrait
+    }
+
     func testNavigationActionsAreVisibleWithoutOpeningAnotherMenu() {
         let app = XCUIApplication()
         app.launchArguments = ["--vetro-ui-test-screen", "lobby-home"]
@@ -19,7 +23,7 @@ final class SessionPlacesUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(button.frame.width, 44)
             XCTAssertGreaterThanOrEqual(button.frame.height, 44)
             if app.frame.width >= 600 {
-                XCTAssertGreaterThan(button.frame.midX, app.frame.midX)
+                XCTAssertLessThan(button.frame.midX, app.frame.midX, name)
             }
         }
     }
@@ -27,6 +31,9 @@ final class SessionPlacesUITests: XCTestCase {
     func testLargestTextKeepsControlNamesClearOfTheirIcons() {
         let app = largeText("workspace-fan")
         XCTAssertTrue(app.buttons["workspace.tool.keyboard"].waitForExistence(timeout: 10))
+        let full = app.buttons["workspace.tool.full"]
+        XCTAssertTrue(full.exists)
+        XCTAssertGreaterThanOrEqual(full.frame.height, 44)
         for item in ["pointer", "touch", "split", "keyboard", "commands", "windows", "mac"] {
             let button = app.buttons["workspace.tool.\(item)"]
             let title = button.staticTexts.firstMatch
@@ -83,7 +90,7 @@ final class SessionPlacesUITests: XCTestCase {
             keyboard.label,
             UIDevice.current.userInterfaceIdiom == .pad ? "iPad Keyboard" : "iPhone Keyboard"
         )
-        for item in ["pointer", "touch", "split", "keyboard", "commands", "windows", "mac"] {
+        for item in ["pointer", "touch", "split", "full", "keyboard", "commands", "windows", "mac"] {
             let row = app.buttons["workspace.tool.\(item)"]
             XCTAssertTrue(row.exists)
             XCTAssertGreaterThanOrEqual(row.frame.height, 44)
@@ -124,19 +131,53 @@ final class SessionPlacesUITests: XCTestCase {
         XCTAssertEqual(toolButton.value as? String, "Touch")
     }
 
+    // [control:zoom-pill-hit]
+    func testTheZoomPillGoesToTwoAndBackAtItsPlace() {
+        for screen in ["workspace-split", "workspace-split-trackpad", "workspace-full-touch"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--vetro-ui-test-screen", screen]
+            app.launch()
+            let pill = app.buttons["workspace.zoomButton"]
+            XCTAssertTrue(pill.waitForExistence(timeout: 10), screen)
+            let place = pill.frame
+            XCTAssertGreaterThanOrEqual(place.height, 44, screen)
+            XCTAssertFalse(place.intersects(app.buttons["workspace.toolButton"].frame), screen)
+            for value in ["2x", "1x"] {
+                tapCenter(of: pill)
+                let hasValue = NSPredicate(format: "value == %@", value)
+                let shows = XCTNSPredicateExpectation(predicate: hasValue, object: pill)
+                XCTAssertEqual(XCTWaiter.wait(for: [shows], timeout: 5), .completed, "\(screen) \(value)")
+                XCTAssertEqual(pill.frame.midX, place.midX, accuracy: 1, screen)
+                XCTAssertEqual(pill.frame.midY, place.midY, accuracy: 1, screen)
+            }
+        }
+    }
+
+    // [control:shortcut-bar-first-key-hit]
+    func testCopyIsTheFirstKeyOfTheShortcutBar() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--vetro-ui-test-screen", "workspace-split"]
+        app.launch()
+        let copy = app.buttons["workspace.shortcut.copy"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 10))
+        XCTAssertTrue(copy.isHittable)
+        XCTAssertLessThan(copy.frame.minX, app.buttons["workspace.shortcut.paste"].frame.minX)
+        XCTAssertLessThan(copy.frame.minX, app.buttons["workspace.editShortcutBar"].frame.minX)
+    }
+
     // [control:mac-panel-form]
     func testThisMacHasOneRowHeightAndACloseButtonInTheCorner() {
         let app = XCUIApplication()
         app.launchArguments = ["--vetro-ui-test-screen", "workspace-mac-panel"]
         app.launch()
-        let zoom = app.buttons["workspace.zoomButton"]
-        XCTAssertTrue(zoom.waitForExistence(timeout: 10))
+        let first = app.buttons["Paste to Mac"]
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
         let row = app.scrollViews["workspace.macPanel"].buttons.allElementsBoundByIndex.map(\.frame)
-            .filter { abs($0.midY - zoom.frame.midY) < 8 }
+            .filter { abs($0.midY - first.frame.midY) < 8 }
         XCTAssertGreaterThan(row.count, 2)
         for tile in row {
-            XCTAssertEqual(tile.minY, zoom.frame.minY, accuracy: 0.1)
-            XCTAssertEqual(tile.height, zoom.frame.height, accuracy: 0.1)
+            XCTAssertEqual(tile.minY, first.frame.minY, accuracy: 0.1)
+            XCTAssertEqual(tile.height, first.frame.height, accuracy: 0.1)
         }
 
         app.terminate()
@@ -154,8 +195,8 @@ final class SessionPlacesUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--vetro-ui-test-screen", "workspace-mac-panel", "--vetro-ui-test-full-picture"]
         app.launch()
-        let end = app.buttons["workspace.disconnectButton"]
-        XCTAssertTrue(end.waitForExistence(timeout: 10))
+        let settings = app.buttons["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 10))
         let panel = app.scrollViews["workspace.macPanel"]
         let grabber = app.buttons["Sheet Grabber"]
         if UIDevice.current.userInterfaceIdiom == .pad {
@@ -168,7 +209,26 @@ final class SessionPlacesUITests: XCTestCase {
             let opens = XCTNSPredicateExpectation(predicate: isOpen, object: nil)
             XCTAssertEqual(XCTWaiter().wait(for: [opens], timeout: 10), .completed, "This Mac did not open fully")
         }
-        XCTAssertTrue(end.isHittable)
+        XCTAssertTrue(settings.isHittable)
+    }
+
+    // [control:end-session-two-taps]
+    func testEndSessionNeedsTwoTapsUprightAndOnItsSide() {
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            let app = XCUIApplication()
+            app.launchArguments = ["--vetro-ui-test-screen", "workspace-split"]
+            app.launch()
+            let controls = app.buttons["workspace.toolButton"]
+            XCTAssertTrue(controls.waitForExistence(timeout: 20))
+            tapCenter(of: controls)
+            let end = app.buttons["workspace.disconnectButton"]
+            XCTAssertTrue(end.waitForExistence(timeout: 5))
+            XCTAssertTrue(end.isHittable)
+            XCTAssertLessThan(end.frame.maxY, app.frame.maxY)
+            tapCenter(of: end)
+            XCTAssertTrue(app.buttons["lobby.settingsButton"].waitForExistence(timeout: 10))
+        }
     }
 
     private func tapCenter(of element: XCUIElement) {

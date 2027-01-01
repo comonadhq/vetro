@@ -236,21 +236,23 @@ struct MacChoiceTests {
     }
 
     @Test(
-        "End Session stays in view with five Macs [control:switch-mac-end-visible]",
-        arguments: [DynamicTypeSize.large, .accessibility5]
+        "The closed list is one row with the names of the other Macs [control:mac-choice-closed]",
+        arguments: [false, true]
     )
-    func endSessionStaysInView(size: DynamicTypeSize) async throws {
-        let store = try await store(with: ["A", "B", "C", "D", "E"].map { mac("Mac \($0)") })
-        let panel = MacPanelView(
-            store: store,
-            hostName: "Mac A",
-            actions: MacPanelActions(openFileImporter: {}, openMacDetails: {}, openSettings: {}),
-            closeThen: { $0() }
-        ).environment(\.dynamicTypeSize, size)
-        let lines = try await recognizeRenderedLines(in: panel, size: CGSize(width: 375, height: 600), style: .light)
-        let end = lines.filter { $0.text.contains("End Session") }
-        #expect(!end.isEmpty, "\(lines.map(\.text))")
-        #expect(end.allSatisfy { $0.midYFromTop > 0.8 }, "\(end)")
+    func closedListNamesTheOtherMacs(isOpen: Bool) async throws {
+        let store = try await store(with: [mac("Studio"), mac("Work")])
+        store.connectionState = .connected(hostName: "Studio", displays: [], hostInputEnabled: true)
+        store.activeConnectedHostPublicKeyHex = mac("Studio").publicKeyHex
+        #expect(store.macChoices.filter(\.isPresent).map(\.name) == ["Studio"])
+
+        let list = MacChoiceList(store: store, isOpen: isOpen) { _ in }.frame(width: 366)
+        let text = try await recognizeRenderedLines(in: list, size: CGSize(width: 402, height: 400), style: .light)
+            .map(\.text).joined(separator: " ")
+
+        #expect(text.contains("Switch Mac"), "\(text)")
+        #expect(text.contains("Work"), "\(text)")
+        #expect(text.contains("Studio") == isOpen, "\(text)")
+        #expect(text.contains("No Answer") == isOpen, "\(text)")
     }
 
     @Test("The largest text size keeps each state word whole [control:mac-choice-large-text]")

@@ -13,7 +13,7 @@
         case connectionCheck
 
         var body: some View {
-            TailnetFixtureScreen(fixture: self)
+            MadeOnce { TailnetFixtureScreen(fixture: self) }
         }
     }
 
@@ -69,7 +69,7 @@
                 case .upgrade, .upgradeAfterPairing:
                     PersonalUpgradeSheetView(store: store)
                 case .connectionCheck:
-                    ConnectionCheckSheetView(store: store, host: primaryHost)
+                    MacDetailsSheetView(store: store, host: primaryHost)
                 }
             }
             .task {

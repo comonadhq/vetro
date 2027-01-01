@@ -100,7 +100,7 @@ This document gives the rules for one finger on the Mac picture in the Touch mod
 
 | Screen | State |
 |---|---|
-| `workspace-hold` | The ring over the picture, with the practice step for a drag. |
+| `workspace-hold` | The ring over the picture, with no card. |
 | `workspace-hold-corner` | The ring at the corner of the picture, with the practice step for a scroll. |
 
 ## Report of 10 apps

@@ -47,6 +47,7 @@ struct ClientScreenState {
     var isLeftHanded = false
     var keyFeedback = KeyFeedback.systemClick
     var topRow: CGFloat = 0
+    var settledZoom: CGFloat = 1
     var waitingHardwareInput: Bool?
 }
 

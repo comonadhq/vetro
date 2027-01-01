@@ -36,19 +36,34 @@ struct SessionMessageTests {
             let places = places(on: size, store: store)
             let area = try #require(places.frame(of: .message))
             let button = try #require(places.frame(of: .toolButton))
-            try await show(store, size: size) { window in
-                try await waitForClientCondition(timeout: .seconds(8), label: "the message that scrolls") {
+            try await show(store, size: size) { window, frames in
+                try await waitForClientCondition(timeout: .seconds(8), label: "the message") {
                     window.layoutIfNeeded()
-                    return longScroll(in: window) != nil
+                    return frames().statusBannerFrame.height >= 70
                 }
-                let scroll = try #require(longScroll(in: window))
-                let shown = scroll.convert(scroll.bounds, to: nil)
+                let shown = frames().statusBannerFrame
+                #expect(message != .passwordField || longScroll(in: window) != nil, "\(view): \(shown)")
                 #expect(area.insetBy(dx: -1, dy: -1).contains(shown), "\(view): \(shown) in \(area)")
                 #expect(!shown.intersects(button), "\(view): \(shown) and \(button)")
                 #expect(shown.height >= 70, "\(view): \(shown)")
             }
             await store.disconnect(reason: "test complete")
         }
+    }
+
+    @Test("During the practice, a message shows first, and the card returns [control:message-before-guide]")
+    func messageComesBeforeTheCard() async throws {
+        let suite = "vetro.test.message-guide.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = try await FirstPracticeTests.connect(defaults)
+        let place = MessagePlace.workspace(isCovered: false, showsGuide: true)
+        #expect(store.messages(in: place).map(\.id.kind) == [.guide])
+        store.productivity.menus.notice = "Letter did not run the command."
+        #expect(store.messages(in: place).map(\.id.kind) == [.menuNotice])
+        store.dismissMenuNotice()
+        #expect(store.messages(in: place).map(\.id.kind) == [.guide])
+        await store.disconnect(reason: "test complete")
     }
 
     @Test("A message stays longer when VoiceOver reads it or when it scrolls [control:banner-long-time]")
@@ -66,10 +81,10 @@ struct SessionMessageTests {
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = try await FirstPracticeTests.connect(defaults)
-        store.applyScreenSetup(ScreenSetup(model: .touch, view: .full, isKeyboardShown: true))
+        store.applyScreenSetup(ScreenSetup(model: .touch, view: .full, isKeyboardShown: false))
         #expect(store.visibleGuideCard != nil)
         let area = try #require(places(on: size, store: store).frame(of: .message))
-        try await show(store, size: size) { window in
+        try await show(store, size: size) { window, _ in
             @MainActor func reachesThePicture(_ point: CGPoint) -> Bool {
                 window.hitTest(point, with: nil) is IndirectPointerCaptureUIView
             }
@@ -100,31 +115,35 @@ struct SessionMessageTests {
         let snapshot = FoldGeometrySnapshot(
             containerSize: size,
             view: store.screenSetup.view,
+            isKeyboardShown: store.shownKeyboard == .mac,
             pictureAspect: video.height > 0 ? video.width / video.height : 16.0 / 10.0,
             showsShortcutBar: store.isShortcutBarVisible
         )
         return SessionPlaces(
             layout: FoldGeometryAdapter.computeLayout(for: snapshot),
             snapshot: snapshot,
-            canSwapKeyboard: store.canSwapKeyboard
+            canSwapKeyboard: store.canSwapKeyboard,
+            messageHeight: .infinity
         )
     }
 
     private func show(
         _ store: WorkspaceStore,
         size: CGSize,
-        _ body: @MainActor (UIWindow) async throws -> Void
+        _ body: @MainActor (UIWindow, () -> WorkspaceMeasuredFrames) async throws -> Void
     ) async throws {
         try await TestWindowLease.withWindow(frame: CGRect(origin: .zero, size: size)) { window in
+            var measured = WorkspaceMeasuredFrames()
             let host = UIHostingController(rootView: WorkspaceRootView(
                 store: store,
                 isPadOverride: false,
-                observesHardwareInput: false
+                observesHardwareInput: false,
+                onMeasuredFramesChange: { measured = $0 }
             ).dynamicTypeSize(.accessibility5))
             host.safeAreaRegions = []
             window.rootViewController = host
             window.makeKeyAndVisible()
-            try await body(window)
+            try await body(window) { measured }
         }
     }
 

@@ -78,16 +78,8 @@ struct PrivacyLockOverlayView: View {
                     .transition(.opacity)
             }
             if showsPlate {
-                GeometryReader { proxy in
-                    ScrollView {
-                        plate
-                            .frame(maxWidth: 340)
-                            .padding(24)
-                            .frame(maxWidth: .infinity, minHeight: proxy.size.height)
-                    }
-                    .scrollBounceBehavior(.basedOnSize)
-                }
-                .transition(.opacity)
+                plate
+                    .transition(.opacity)
             }
         }
         .kitAnimation(.quick, value: showsPlate)
@@ -98,7 +90,7 @@ struct PrivacyLockOverlayView: View {
     }
 
     private var plate: some View {
-        KitPlate {
+        FrostPlate {
             VStack(spacing: 10) {
                 if store.approvals.inbox.isWaitingForAnswer {
                     Text("A Mac waits for your answer. Unlock Vetro to see it.")
@@ -122,11 +114,7 @@ struct PrivacyLockOverlayView: View {
                     passcodeButton
                 }
             }
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(24)
         }
-        .shadow(color: .black.opacity(0.14), radius: 24, y: 10)
         .task {
             try? await Task.sleep(for: .milliseconds(400))
             isReasonFocused = true

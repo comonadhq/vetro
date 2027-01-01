@@ -15,8 +15,8 @@ final class FunctionHomesUITests: XCTestCase {
 
         openThisMac(in: app)
         tap("Mac Details", in: app)
-        XCTAssertTrue(app.staticTexts["Routes"].waitForExistence(timeout: 10))
-        button("Connection Check", in: app).tap()
+        XCTAssertTrue(app.staticTexts["Ways to Studio Mac"].waitForExistence(timeout: 10))
+        tap("Set Up", in: app)
         XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Mac Icon"].exists)
         tap("Back", in: app)
@@ -30,12 +30,12 @@ final class FunctionHomesUITests: XCTestCase {
         let app = launch("workspace-mac-panel-simulator")
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         let wanted = [
-            "Send Clipboard", "Send Photos", "Send File", "Lock Mac", "Sleep Mac", "Zoom", "Tracking Speed", "Gamepad"
+            "Paste to Mac", "Send Photos", "Send File", "Lock Mac", "Sleep Mac", "Tracking Speed", "Gestures",
+            "Gamepad"
         ] + (isPad ? ["Draw With Pencil"] : []) + [
-            "Simulator Fingers", "Mac Resources", "Free Up Space", "Remove App", "Update Vetro on this Mac",
-            "Mac Details", "Settings"
+            "Simulator Fingers", "Care", "Mac Details", "Settings"
         ]
-        let first = app.buttons["Send Clipboard"]
+        let first = app.buttons["Paste to Mac"]
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         let tiles = app.scrollViews["workspace.macPanel"].buttons.allElementsBoundByIndex
             .map { (name: $0.label, frame: $0.frame) }
@@ -169,14 +169,55 @@ final class FunctionHomesUITests: XCTestCase {
     // [control:view-only-keeps-tools]
     func testThisMacKeepsItsToolsInViewOnlyAndSaysWhy() {
         let app = launch("workspace-mac-panel-view-only")
-        for name in ["Send Clipboard", "Send File", "Free Up Space", "Remove App", "Lock Mac", "Sleep Mac"] {
+        for name in ["Paste to Mac", "Send File", "Lock Mac", "Sleep Mac"] {
             let tool = app.buttons[name]
             XCTAssertTrue(tool.waitForExistence(timeout: 10), name)
             XCTAssertFalse(tool.isEnabled, name)
         }
-        XCTAssertTrue(app.buttons["Mac Resources"].isEnabled)
-        let reason = NSPredicate(format: "label CONTAINS %@", "View-Only is on. Turn it off in Vetro on the Mac.")
+        let sentence = "View-Only is on. Turn it off in Vetro on the Mac."
+        let reason = NSPredicate(format: "label CONTAINS %@", sentence)
         XCTAssertTrue(app.descendants(matching: .any).matching(reason).firstMatch.exists)
+
+        tap("workspace.care", in: app)
+        XCTAssertTrue(button("Mac Resources", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(button("Mac Resources", in: app).isEnabled)
+        for name in ["Free Up Space", "Remove App", "Update Vetro on this Mac"] {
+            let tool = button(name, in: app)
+            XCTAssertTrue(tool.exists, name)
+            XCTAssertFalse(tool.isEnabled, name)
+            XCTAssertTrue(tool.label.contains(sentence), tool.label)
+        }
+    }
+
+    // [control:mac-care-page]
+    func testCareOpensItsPageAndBackShowsTheTiles() throws {
+        let app = launch("workspace-mac-panel")
+        tap("workspace.care", in: app)
+        let clean = button("Free Up Space", in: app)
+        XCTAssertTrue(clean.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Settings"].exists)
+        tap("Back", in: app)
+        XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 10))
+        XCTAssertFalse(clean.exists)
+
+        let care = launch("workspace-mac-care", extraArguments: AuditFixture.sheetArguments)
+        XCTAssertTrue(button("Free Up Space", in: care).waitForExistence(timeout: 10))
+        try performSheetAudit(on: care, screen: "workspace-mac-care")
+    }
+
+    // [control:dictation-in-controls]
+    func testControlsStartDictationOnlyWithNoKeyboard() {
+        for (screen, hasRow) in [("workspace-full-touch", true), ("workspace-split", false)] {
+            let app = launch(screen)
+            tap("workspace.toolButton", in: app)
+            XCTAssertTrue(app.buttons["workspace.tool.commands"].waitForExistence(timeout: 10))
+            let row = app.buttons["workspace.dictate"]
+            XCTAssertEqual(row.exists, hasRow, screen)
+            if hasRow {
+                XCTAssertEqual(row.label, "Dictation")
+                XCTAssertTrue(row.isEnabled)
+            }
+        }
     }
 
     // [control:commands-open-homes]

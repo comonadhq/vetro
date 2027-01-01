@@ -23,11 +23,10 @@ struct MacTileTests {
         #expect(MacTile.allCases == [
             .sendClipboard, .sendPhotos, .sendFile,
             .lockMac, .sleepMac,
-            .zoom, .trackingSpeed, .gamepad, .pencil, .simulatorFingers,
-            .macResources, .freeUpSpace, .removeApp,
-            .macAppUpdate, .macDetails, .settings
+            .trackingSpeed, .gestures, .gamepad, .pencil, .simulatorFingers,
+            .care, .macDetails, .settings
         ])
-        let elsewhere: [VetroFunction] = [.switchMac, .macSound, .clipboardSync, .shortcutBar, .endSession]
+        let elsewhere = [.switchMac, .macSound, .clipboardSync, .shortcutBar] + VetroFunction.care
         let functions = MacTile.allCases.compactMap(\.function)
         #expect(Set(functions.map(\.id)).count == functions.count)
         #expect(Set((functions + elsewhere).map(\.id)) == Set(VetroFunction.thisMac.map(\.id)))
@@ -46,7 +45,7 @@ struct MacTileTests {
         #expect(!store.macTiles(hasMacDetails: false).contains(.macDetails))
         store.shownFunction = .simulatorFingers
         #expect(store.macTiles(hasMacDetails: true).contains(.simulatorFingers))
-        for tile in store.macTiles(hasMacDetails: true) where ![.sendPhotos, .sendFile, .zoom].contains(tile) {
+        for tile in store.macTiles(hasMacDetails: true) where ![.sendPhotos, .sendFile].contains(tile) {
             #expect(store.macAction(of: tile)?.function == tile.function, "\(tile)")
         }
         await store.disconnect(reason: "test complete")

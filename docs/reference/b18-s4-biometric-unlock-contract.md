@@ -26,7 +26,8 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 - `apps/ClientApple/State/WorkspaceStore+MacUnlock.swift` handles tags `46`, `48`, and `50` and reports cancelled or failed biometrics back to the Host. It cancels a pending unlock on disconnect, view-only, background, privacy lock, or the end of a plan.
 - `apps/ClientApple/Security/ClientKeychainStore.swift` saves the biometric state of the iPhone at each Pairing (ADR 0017). `WorkspaceStore+MacUnlock.swift` compares it with the present state before each unlock request.
 - `apps/ClientApple/Security/FaceIDLockController.swift` keeps Vetro open when the unlock prompt ends while the app is not active. After a match the picture stays, and after each other end the cover shows. The background locks at once (ADR 0034).
-- `apps/ClientApple/UI/WorkspaceMacUnlockBannerView.swift` and `WorkspaceRootView+Workspace.swift` show the locked-Mac banner and Unlock button on iPhone only and hide it on iPad or during privacy lock.
+- `apps/ClientApple/UI/BlockedPanelView.swift` shows the locked Mac in the place of the controls. The button Unlock is there on an iPhone only. App Lock hides the panel, and an iPad says that the unlock needs an iPhone.
+- The panel also shows the result of a failed unlock. It adds no new way to unlock: the button calls `requestBiometricMacUnlock`, and the Host still decides.
 - `apps/ClientApple/Localizable.xcstrings` provides all new unlock strings across all 9 locales without forbidden App Store terms.
 
 - The setting has the name Unlock With iPhone on the Mac, and each text on the phone uses this name in nine languages.

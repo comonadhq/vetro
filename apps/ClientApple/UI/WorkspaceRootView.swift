@@ -4,14 +4,6 @@ import UniformTypeIdentifiers
 
 private let palette = KitPalette.standard
 
-enum PendingRootSheet: Equatable, Sendable {
-    case connect(PairedHostRecord)
-    case planPage
-    case tailnetSignIn(TailnetSignInSheet)
-    case connectionCheck(PairedHostRecord)
-    case endOfSample
-}
-
 struct WorkspaceRootView: View {
     let store: WorkspaceStore
     var foldObservationOverride: FoldObservation?
@@ -67,7 +59,7 @@ struct WorkspaceRootView: View {
     }
 
     @ViewBuilder private var firstScreen: some View {
-        if let attempt = store.pendingConnectAttempt, attempt.hasPlan {
+        if let attempt = store.pendingConnectAttempt, attempt.hasPlan, !attempt.staysInList {
             ConnectingView(store: store, attempt: attempt)
         } else {
             WorkspaceLobbyView(
@@ -84,20 +76,27 @@ struct WorkspaceRootView: View {
 
     var body: some View {
         ZStack {
-            if case let .connected(hostName, _, _) = store.connectionState {
-                connectedWorkspace(hostName: hostName)
-                    .allowsHitTesting(!isPrivacyLocked)
-            } else if !isPrivacyLocked, let sample = store.firstScreen.sample {
-                SampleMacView(
-                    visit: sample,
-                    foldObservationOverride: foldObservationOverride,
-                    isPadOverride: isPadOverride,
-                    observesHardwareInput: observesHardwareInput
-                )
-            } else if !isPrivacyLocked {
-                firstScreen
-                    .messagesAtTheBottom(of: store, isCovered: !isStripOnTheWorkspace)
+            let page = store.sessionPage
+            switch page {
+            case .workspace, .arriving:
+                connectedWorkspace(hostName: connectedHostDisplayName)
+                    .allowsHitTesting(page == .workspace && !isPrivacyLocked)
+            case .macs:
+                if let sample = store.firstScreen.sample {
+                    SampleMacView(
+                        visit: sample,
+                        foldObservationOverride: foldObservationOverride,
+                        isPadOverride: isPadOverride,
+                        observesHardwareInput: observesHardwareInput
+                    )
+                } else {
+                    firstScreen
+                        .messagesAtTheBottom(of: store, isCovered: !isStripOnTheWorkspace)
+                }
+            case .held, .locked:
+                EmptyView()
             }
+            HeldMacLayer(store: store, isCovered: !isStripOnTheWorkspace)
 
             #if DEBUG
                 if showPrivacySnapshotSentinel {
@@ -128,10 +127,12 @@ struct WorkspaceRootView: View {
             case .settings:
                 SettingsSheetView(
                     store: store,
-                    initialDestination: store.shownFunction?.place.settingsDestination,
-                    onCheckConnection: { closePage(thenOpen: .connectionCheck($0)) },
+                    initialDestination: store.shownFunction?.place.settingsDestination ?? store.leftPages.settings,
+                    onOpenMac: { closePage(thenOpen: .macDetails($0)) },
                     onOpenPlanPage: { closePage(thenOpen: .planPage) }
                 )
+            case .gestures:
+                gesturesPage
             case let .macDetails(host):
                 MacDetailsSheetView(store: store, host: host) { closePage(thenOpen: .tailnetSignIn($0)) }
             case let .macDetailsPage(host, page):
@@ -143,6 +144,7 @@ struct WorkspaceRootView: View {
         .closingSheet(item: unlockedItemSheetBinding(pairingEntryBinding), onDismiss: pairingSheetDidClose) { entry in
             PairingSheetView(store: store, macName: entry.macName) { record in
                 pendingSheet = .connect(record)
+                store.leftPages.pairing = nil
                 store.pairingEntry = nil
             }
         }
@@ -190,7 +192,7 @@ struct WorkspaceRootView: View {
             isPresented: Binding(
                 get: { !isPrivacyLocked && store.tailnetSignInSheet != nil },
                 set: { presented in
-                    if !presented {
+                    if !presented, !isPrivacyLocked {
                         store.tailnetSignInSheet = nil
                     }
                 }
@@ -405,7 +407,7 @@ private extension WorkspaceRootView {
         Binding(
             get: { store.faceIDLockController.shouldBlockVideoFrames ? nil : item.wrappedValue },
             set: { next in
-                if next == nil {
+                if next == nil, !isPrivacyLocked {
                     item.wrappedValue = nil
                 }
             }
@@ -426,66 +428,9 @@ private extension WorkspaceRootView {
     }
 
     func dismissAllSheetsForLock() {
-        store.pairingEntry = nil
-        dismissSheetsExceptPairing(keepsPlanPage: false, keepsCleanup: true, keepsPhotos: true)
-    }
-}
-
-extension WorkspaceRootView {
-    func dismissSheetsExceptPairing(keepsPlanPage: Bool, keepsCleanup: Bool = false, keepsPhotos: Bool = false) {
-        store.openPage = nil
-        isToolFanOpen = false
-        isMacPanelPresented = false
-        store.closeMenuSearch()
-        store.closeShortcutEditor()
-        store.setGamepadSheet(isPresented: false)
-        if !keepsPhotos {
-            store.closePhotos()
+        if store.leftPages.pairing == nil {
+            store.pairingEntry = nil
         }
-        pendingSheet = nil
-        showingFileImporter = false
-        store.tailnetSignInSheet = nil
-        store.displayFocusState.isDisplayFocusSheetPresented = false
-        Task { await store.closeResourceSheet() }
-        store.closeHostUpdateSheet()
-        if !keepsCleanup {
-            Task { await store.closeOpenCareSheet() }
-        }
-        store.dismissSleepConfirmation()
-        if !keepsPlanPage {
-            store.replacePlanPage()
-        }
-    }
-}
-
-private extension WorkspaceRootView {
-    func pairingSheetDidClose() {
-        store.pendingTailnetPairing = nil
-        presentPendingSheet()
-    }
-
-    func presentPendingSheet() {
-        guard !store.faceIDLockController.shouldBlockVideoFrames, let next = pendingSheet else {
-            pendingSheet = nil
-            return
-        }
-        pendingSheet = nil
-        switch next {
-        case let .connect(host):
-            Task {
-                guard !store.faceIDLockController.shouldBlockVideoFrames else {
-                    return
-                }
-                store.openMac(host)
-            }
-        case .planPage:
-            store.openPlanPageAfterSettings()
-        case let .tailnetSignIn(sheet):
-            store.openTailnetSignIn(sheet)
-        case let .connectionCheck(host):
-            store.openPage = .macDetailsPage(host, .connectionCheck)
-        case .endOfSample:
-            store.sampleReceiver?.end()
-        }
+        dismissSheetsExceptPairing(keepsPlanPage: false, keepsCleanup: true, keepsPhotos: true, keepsPages: true)
     }
 }

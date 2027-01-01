@@ -1,7 +1,8 @@
 import CoreGraphics
 
 extension FoldGeometryAdapter {
-    private static let minimumTrackpadHeight: CGFloat = 120
+    static let minimumTrackpadHeight: CGFloat = 120
+    private static let trackpadWorthShowing: CGFloat = 160
     private static let halvesAspect: CGFloat = 1.3
     private static let wideKeyboardWidth: CGFloat = 600
     private static let resizableWidth: CGFloat = 1000
@@ -66,7 +67,7 @@ extension FoldGeometryAdapter {
         guard regions.controls.height >= minimumTrackpadHeight, regions.controls.width >= minimumTrackpadHeight else {
             return WorkspaceLayoutRects(pose: .split, videoFrame: bounds, creaseFrame: crease)
         }
-        return withControls(
+        let layout = withControls(
             in: regions.controls,
             snapshot: snapshot,
             layout: WorkspaceLayoutRects(
@@ -76,6 +77,7 @@ extension FoldGeometryAdapter {
                 canResizePicture: regions.canResize
             )
         )
+        return grownWithZoom(layout, snapshot: snapshot)
     }
 
     static func withControls(
@@ -200,8 +202,12 @@ extension FoldGeometryAdapter {
         in screen: CGRect,
         snapshot: FoldGeometrySnapshot
     ) -> WorkspaceLayoutRects {
-        let controls = splitRegions(in: belowTopInset(snapshot), crease: nil, snapshot: snapshot).controls
+        let bounds = belowTopInset(snapshot)
+        let controls = splitRegions(in: bounds, crease: nil, snapshot: snapshot).controls
         let keyboard = stackedKeyboard(in: controls, snapshot: snapshot)
+        guard !leavesTrackpad(above: keyboard.frame.minY, snapshot: snapshot) else {
+            return splitLayout(in: bounds, crease: nil, snapshot: snapshot)
+        }
         let free = CGRect(x: 0, y: 0, width: screen.width, height: keyboard.frame.minY)
         let (bar, picture) = free.divided(
             atDistance: snapshot.showsShortcutBar ? shortcutBarHeight : 0,
@@ -213,6 +219,12 @@ extension FoldGeometryAdapter {
             keyboard: keyboard,
             shortcutBarFrame: snapshot.showsShortcutBar ? bar : nil
         )
+    }
+
+    static func leavesTrackpad(above keysTop: CGFloat, snapshot: FoldGeometrySnapshot) -> Bool {
+        let picture = snapshot.containerSize.width / max(snapshot.pictureAspect, 0.1)
+        return activeClippedCrease(from: snapshot) == nil
+            && keysTop - snapshot.safeArea.top - picture >= trackpadWorthShowing
     }
 
     private static func halfWidth(for snapshot: FoldGeometrySnapshot) -> CGFloat {

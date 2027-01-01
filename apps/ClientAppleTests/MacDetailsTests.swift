@@ -7,7 +7,7 @@ import TransportCore
 @MainActor
 @Suite("Mac Details")
 struct MacDetailsTests {
-    @Test("Details model lists each saved route of a paired Mac with its state word")
+    @Test("Mac Details lists each saved address of a paired Mac below its way")
     func detailsShowsEachSavedRouteWithState() async throws {
         let host = PairedHostRecord(
             hostName: "Studio Mac",
@@ -37,18 +37,15 @@ struct MacDetailsTests {
         )
         await store.loadPairedHosts()
 
-        let rows = MacDetailsModel.routeRows(for: host, in: store)
+        let rows = store.ways(to: host).rows
 
-        #expect(rows.map(\.title) == ["Wi-Fi", "Tailscale", "Cloudflare"])
-        #expect(rows.map(\.address) == [
-            "192.168.1.24:47800",
-            "studio-vetro.tail1a2b3.ts.net",
-            "mac.example.com"
+        #expect(rows.map { String(localized: $0.way.name) } == ["Wi-Fi", "Tailscale", "Cloudflare"])
+        #expect(rows.map { $0.addresses.map(\.route.shownAddress) } == [
+            ["192.168.1.24:47800"],
+            ["studio-vetro.tail1a2b3.ts.net"],
+            ["mac.example.com"]
         ])
-        #expect(rows[0].stateWord == "Saved")
-        #expect(rows[1].stateWord == TailnetReachSummary(reach: store.tailnetReach(for: host), hostName: host.hostName)
-            .word)
-        #expect(rows[2].stateWord == "Saved")
+        #expect(rows.allSatisfy { $0.state != .works })
     }
 
     @Test("Remove asks confirmation first and deletes only the confirmed Mac out of two")

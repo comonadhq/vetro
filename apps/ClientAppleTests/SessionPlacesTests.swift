@@ -25,6 +25,7 @@ struct SessionPlacesTests {
         "shortcutBar": Row(rule: .leavesTheButtonsFree),
         "splitDivider": Row(rule: .leavesTheButtonsFree),
         "answerPanel": Row(rule: .takesTheirPlace),
+        "blockedPanel": Row(rule: .holdsTheButtons),
         "guideCard": Row(rule: .leavesTheButtonsFree),
         "message": Row(rule: .leavesTheButtonsFree),
         "speedCard": Row(rule: .leavesTheButtonsFree),
@@ -34,6 +35,8 @@ struct SessionPlacesTests {
         "secondHandle": Row(rule: .leavesTheButtonsFree),
         "keyboardSwap": Row(rule: .isAButton),
         "toolButton": Row(rule: .isAButton),
+        "zoomPill": Row(rule: .leavesTheButtonsFree),
+        "fitPill": Row(rule: .leavesTheButtonsFree),
         "openTools": Row(rule: .opensFromTheButton),
         "gamepad": Row(rule: .leavesTheButtonsFree),
         "microphoneBadge": Row(rule: .leavesTheButtonsFree)
@@ -208,10 +211,13 @@ struct SessionPlacesTests {
             let message = try #require(frames(in: places).first { $0.part == "message" }).frames
             let badge = places.frame(of: .microphoneBadge) ?? .null
             #expect(!message.contains(where: badge.intersects), "\(name): \(message) and \(badge)")
-            for (part, frames) in frames(in: places) where ["keys", "shortcutBar", "trackpad"].contains(part) {
-                let covered = frames.filter { message.contains(where: $0.intersects) }
+            let spot = places.messageSpot
+            let shown = message.map { $0.divided(atDistance: spot.start, from: .minYEdge).remainder }
+            let kept = ["keys", "shortcutBar", "splitDivider"] + (spot.isOnTrackpad ? [] : ["trackpad"])
+            for (part, frames) in frames(in: places) where kept.contains(part) {
+                let covered = frames.filter { shown.contains(where: $0.intersects) }
                 let hasRoomAbove = covered.allSatisfy { $0.minY - message[0].minY >= 78 }
-                #expect(covered.isEmpty || !hasRoomAbove, "\(name): \(message) and \(part) \(covered)")
+                #expect(covered.isEmpty || !spot.isOnTrackpad && !hasRoomAbove, "\(name): \(shown) and \(part)")
             }
         }
     }
@@ -293,19 +299,6 @@ struct SessionPlacesTests {
         gamepad.frames.values + [gamepad.topBarFrame, gamepad.movingBarFrame]
     }
 
-    private func safeFrame(of screen: Screen) -> CGRect {
-        CGRect(
-            x: screen.safeArea.leading,
-            y: screen.safeArea.top,
-            width: screen.size.width - screen.safeArea.leading - screen.safeArea.trailing,
-            height: screen.size.height - screen.safeArea.top - screen.safeArea.bottom
-        )
-    }
-
-    func touchesTheFold(_ frame: CGRect, of screen: Screen) -> Bool {
-        screen.crease?.intersects(frame) == true
-    }
-
     private func frames(in places: SessionPlaces) -> [(part: String, frames: [CGRect])] {
         SessionSurface.allCases.map { surface in
             let isKeys = surface == .keys
@@ -326,6 +319,19 @@ struct SessionPlacesTests {
 }
 
 extension SessionPlacesTests {
+    func safeFrame(of screen: Screen) -> CGRect {
+        CGRect(
+            x: screen.safeArea.leading,
+            y: screen.safeArea.top,
+            width: screen.size.width - screen.safeArea.leading - screen.safeArea.trailing,
+            height: screen.size.height - screen.safeArea.top - screen.safeArea.bottom
+        )
+    }
+
+    func touchesTheFold(_ frame: CGRect, of screen: Screen) -> Bool {
+        screen.crease?.intersects(frame) == true
+    }
+
     @Test("The password bar stays visible, clear of the buttons and fold across screens", arguments: screens)
     func passwordBarStaysClearOfButtonsAndFold(screen: Screen) throws {
         for (basePlaces, name) in setups(of: screen) {

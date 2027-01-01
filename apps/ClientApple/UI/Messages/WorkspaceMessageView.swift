@@ -32,12 +32,12 @@ struct WorkspaceMessageView: View {
         case .approvalAsks, .approvalWaits, .approvalResult, .fingerStep, .askRuns, .askEnded, .jobAsks, .jobEnded,
              .jobRuns:
             strip
-        case .unlock, .inputBlock, .passwordField, .fileTransfer, .openMicrophone, .dictation, .guide:
+        case .inputBlock, .passwordField, .fileTransfer, .openMicrophone, .dictation, .guide:
             stateMessage
-        case .microphoneAsks, .controllerOffer, .pictureMode, .awayAccess:
+        case .microphoneAsks, .controllerOffer, .pencilOffer, .pictureMode, .awayAccess:
             deviceMessage
-        case .surfaceNotice, .unlockNotice, .passwordFillNotice, .biometricReconfirm, .macPrompt, .menuNotice,
-             .clipboard, .hostClipboard, .power, .hostUpdate:
+        case .surfaceNotice, .displayFitted, .unlockNotice, .passwordFillNotice, .biometricReconfirm, .macPrompt,
+             .menuNotice, .clipboard, .hostClipboard, .power, .hostUpdate:
             notice
         }
     }
@@ -69,6 +69,8 @@ struct WorkspaceMessageView: View {
             #endif
         case .controllerOffer:
             GamepadOffer(store: store)
+        case .pencilOffer:
+            PencilOffer(store: store)
         case .awayAccess:
             AwayMessage(store: store)
         default:
@@ -89,8 +91,6 @@ struct WorkspaceMessageView: View {
 
     @ViewBuilder private var stateMessage: some View {
         switch kind {
-        case .unlock:
-            WorkspaceMacUnlockBannerView(store: store)
         case .fileTransfer:
             if let text = store.fileTransferText {
                 fileTransferBanner(text)
@@ -125,6 +125,8 @@ struct WorkspaceMessageView: View {
                 tint: store.isSample ? .blue : .caution,
                 onDismiss: store.dismissSurfaceNotice
             )
+        case .displayFitted:
+            FitMessage(store: store)
         case .unlockNotice:
             biometricAwareStatusBanner(
                 store.macUnlockState.noticeMessage,
@@ -149,7 +151,13 @@ struct WorkspaceMessageView: View {
                 macPromptBanner(prompt)
             }
         case .menuNotice:
-            dismissibleStatusBanner(store.menus.notice, systemImage: "command", onDismiss: store.dismissMenuNotice)
+            let isSent = store.menus.notice == nil
+            dismissibleStatusBanner(
+                isSent ? store.menus.sentText : store.menus.notice,
+                systemImage: isSent ? "checkmark.circle.fill" : "command",
+                tint: isSent ? .green : .blue,
+                onDismiss: store.dismissMenuNotice
+            )
         case .clipboard:
             if let text = store.clipboardPushStatus.noticeText {
                 clipboardBanner(text)
@@ -240,6 +248,10 @@ struct WorkspaceMessageView: View {
                 KitBannerButton(title: "Send as File") {
                     Task { await store.sendLargeClipboardImageAsFile() }
                 }
+            }
+            if store.clipboardPushStatus == .applied {
+                KitBannerButton(title: "Paste") { Task { await store.pasteOnTheMac() } }
+                    .accessibilityIdentifier("workspace.pasteOnTheMac")
             }
             KitBannerButton(title: "Dismiss", action: store.dismissClipboardPushStatus)
         }

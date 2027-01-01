@@ -341,7 +341,8 @@ extension WorkspaceStore {
         }
         refreshConnectionActivity()
         if wasConnected != connectionState.isConnected {
-            history.record(connectionState.isConnected ? .connected : .disconnected)
+            let event: SessionEvent = connectionState.isConnected ? .connected : .disconnected
+            history.record(event, of: activeConnectedHostPublicKeyHex)
         }
     }
 

@@ -58,6 +58,7 @@ extension WorkspaceStore {
         if case .reconnecting = connectionState {
             connectionState = .disconnected
         }
+        releasePlace()
     }
 
     func handleNetworkPathChange(_ next: NetworkPathSnapshot) async {
@@ -389,6 +390,7 @@ extension WorkspaceStore {
             displays: session.welcome.displays,
             hostInputEnabled: session.welcome.inputEnabled
         )
+        settlePlace()
         recordWidgetHostPowerState(forHostPublicKeyHex: record.publicKeyHex, powerState: .awake)
         lastErrorMessage = nil
         supportDetail = nil
@@ -444,6 +446,7 @@ extension WorkspaceStore {
         if !isSceneActive {
             forgetLeftOpenMac(record.publicKeyHex)
         }
+        releasePlace()
         connectionState = .failed(end.message(macName: record.hostName))
         showSessionEnd(end, of: record)
     }
@@ -457,6 +460,7 @@ extension WorkspaceStore {
         if !isSceneActive {
             forgetLeftOpenMac(record.publicKeyHex)
         }
+        releasePlace()
         connectionState = .failed(end.message(macName: record.hostName))
         showSessionEnd(end, of: record)
     }

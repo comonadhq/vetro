@@ -1,13 +1,4 @@
 import SwiftUI
-import TransportCore
-
-private let palette = KitPalette.standard
-
-extension MacDetailsPage {
-    static func signIn(to host: PairedHostRecord) -> Self? {
-        host.cloudflareNamedHostname.map { .cloudflareSignIn(hostname: $0) }
-    }
-}
 
 struct MacDetailsPageView: View {
     let store: WorkspaceStore
@@ -17,8 +8,6 @@ struct MacDetailsPageView: View {
 
     var body: some View {
         switch page {
-        case .connectionCheck:
-            ConnectionCheckSheetView(store: store, host: host, onBack: onBack)
         case let .cloudflareSignIn(hostname):
             CloudflareAuthSheetView(store: store, hostname: hostname, onCredentialsUpdated: {}, onBack: onBack)
         case .awayAccess:
@@ -42,110 +31,27 @@ struct MacDetailsSections: View {
     let onOpenPage: (MacDetailsPage) -> Void
     var onLeave: () -> Void = {}
 
-    @State private var isSignedInToCloudflare: Bool?
-
     var body: some View {
         let columns = hasTwoColumns
             ? AnyLayout(HStackLayout(alignment: .top, spacing: 20))
             : AnyLayout(VStackLayout(alignment: .leading, spacing: KitMetrics.sectionSpacing))
         columns {
             VStack(alignment: .leading, spacing: KitMetrics.sectionSpacing) {
-                reachSection
-                routesSection
-                connectionSection
+                WaysSection(
+                    store: store,
+                    host: host,
+                    isPageOpen: isPageOpen,
+                    isAskingForAccount: isAskingForAccount,
+                    onOpenTailnetSignIn: onOpenTailnetSignIn,
+                    onOpenPage: onOpenPage,
+                    onLeave: onLeave
+                )
+                wakeSection
             }
             VStack(alignment: .leading, spacing: KitMetrics.sectionSpacing) {
                 detailsSection
                 MacStartSection(store: store, host: host)
                 removeSection
-            }
-        }
-        .task(id: isPageOpen) {
-            isSignedInToCloudflare = await store.isSignedInToCloudflare(of: host)
-        }
-    }
-
-    @ViewBuilder
-    private var reachSection: some View {
-        let reach = store.tailnetReach(for: host)
-        if store.awayStep(of: host) == .setUpMac {
-            KitSection(header: "Reach") {
-                KitRow(glyph: KitRowGlyph(systemImage: "wifi", tint: .blue), title: "On the same Wi-Fi") {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.title3)
-                        .foregroundStyle(KitTint.green.color)
-                        .accessibilityLabel(Text("Ready"))
-                }
-                .accessibilityElement(children: .combine)
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "point.3.connected.trianglepath.dotted", tint: .gray),
-                    title: "From anywhere else"
-                ) {
-                    Text("Not set up").foregroundStyle(palette.textSecondary.color)
-                }
-                .accessibilityElement(children: .combine)
-                KitActionRow(title: "Set Up") { onOpenPage(.awayAccess) }
-                    .accessibilityIdentifier("details.setUpAway")
-            }
-        } else if let row = MacReachRow(reach: reach, state: store.macState(of: host), hostName: host.hostName) {
-            KitSection(header: "Reach") {
-                KitRow(
-                    glyph: KitRowGlyph(
-                        systemImage: "point.3.connected.trianglepath.dotted",
-                        tint: row.isReady ? .green : .teal
-                    ),
-                    title: row.title,
-                    subtitle: row.line
-                ) {
-                    if row.isReady {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.title3)
-                            .foregroundStyle(KitTint.green.color)
-                            .accessibilityLabel(row.title)
-                    }
-                }
-            }
-        } else if TailnetJoinCard(reach: reach, hostName: host.hostName, isStalled: false) != nil {
-            VStack(alignment: .leading, spacing: 8) {
-                KitSectionHeader(title: "Reach")
-                TailnetJoinCardView(
-                    store: store,
-                    reach: reach,
-                    hostName: host.hostName,
-                    retryHost: host,
-                    onOpenSignIn: onOpenTailnetSignIn,
-                    isAsking: isAskingForAccount
-                )
-            }
-        }
-    }
-
-    private var routesSection: some View {
-        let routes = MacDetailsModel.routeRows(for: host, in: store)
-        return KitSection(header: "Routes") {
-            if routes.isEmpty {
-                KitRow(title: "This Mac has no saved address. Pair it again.")
-            } else {
-                ForEach(routes) { row in
-                    KitRow(
-                        glyph: KitRowGlyph(systemImage: row.systemImage, tint: row.tint),
-                        title: row.title,
-                        verbatimSubtitle: row.address
-                    ) {
-                        VStack(alignment: .trailing) {
-                            Text(row.stateWord)
-                                .font(.subheadline)
-                                .lineLimit(1)
-                            if let added = row.added {
-                                Text(added)
-                                    .font(.caption)
-                                    .multilineTextAlignment(.trailing)
-                            }
-                        }
-                        .foregroundStyle(palette.textSecondary.color)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
             }
         }
     }
@@ -221,16 +127,10 @@ struct MacDetailsSections: View {
         .labelsHidden()
     }
 
-    private var connectionSection: some View {
-        KitCard {
-            FunctionRow(.connectionCheck) { onOpenPage(.connectionCheck) }
-            if let signIn = MacDetailsPage.signIn(to: host) {
-                FunctionRow(
-                    .cloudflareSignIn,
-                    value: isSignedInToCloudflare.map { $0 ? "Signed in" : "Signed out" }
-                ) { onOpenPage(signIn) }
-            }
-            if store.canWakeMacs {
+    @ViewBuilder
+    private var wakeSection: some View {
+        if store.canWakeMacs {
+            KitCard {
                 FunctionRow(.wakeMac, block: store.block(of: .wakeMac, mac: host), opensPage: false) {
                     onLeave()
                     Task { _ = await store.wakeHost(host) }

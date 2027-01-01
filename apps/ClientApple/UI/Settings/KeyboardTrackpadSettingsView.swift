@@ -28,7 +28,7 @@ struct KeyboardTrackpadSettingsView: View {
             keyFeedback
         }
         .sheet(isPresented: $showingGestureList) {
-            GestureGuideSheetView {
+            GestureGuideSheetView(store: store) {
                 showingGestureList = false
             }
         }

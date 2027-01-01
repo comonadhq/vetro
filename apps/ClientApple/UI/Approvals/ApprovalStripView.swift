@@ -13,6 +13,7 @@ struct ApprovalStripView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private static let shortResultTime = Duration.seconds(6)
+    private static let answerHeight: CGFloat = 44
     static let maxInlineTitleLength = 90
     static let maxInlineMessageLength = 180
 
@@ -128,7 +129,7 @@ struct ApprovalStripView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(palette.textAction.color)
                         .padding(.horizontal, 8)
-                        .frame(minWidth: 44, minHeight: 32)
+                        .frame(minWidth: 44, minHeight: Self.answerHeight)
                         .contentShape(.rect)
                 }
                 .accessibilityIdentifier("approval.review")
@@ -166,7 +167,7 @@ struct ApprovalStripView: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(palette.textPrimary.color)
                 .lineLimit(1)
-                .frame(maxWidth: .infinity, minHeight: 38)
+                .frame(maxWidth: .infinity, minHeight: Self.answerHeight)
                 .padding(.horizontal, 10)
                 .background(.quaternary, in: .capsule)
                 .contentShape(.capsule)
@@ -188,7 +189,7 @@ struct ApprovalStripView: View {
                     .lineLimit(1)
             }
             .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: 38)
+            .frame(maxWidth: .infinity, minHeight: Self.answerHeight)
             .padding(.horizontal, 10)
             .background(KitButtonFill.consent.color(pressed: true), in: .capsule)
         } else if case .refused = store.biometricDecisionForMacAction {
@@ -209,7 +210,7 @@ struct ApprovalStripView: View {
                     .lineLimit(1)
             }
             .foregroundStyle(palette.textSecondary.color)
-            .frame(maxWidth: .infinity, minHeight: 38)
+            .frame(maxWidth: .infinity, minHeight: Self.answerHeight)
             .padding(.horizontal, 10)
             .background(.quaternary, in: .capsule)
         } else if store.canOfferBiometricReconfirm {
@@ -224,7 +225,7 @@ struct ApprovalStripView: View {
                         .lineLimit(1)
                 }
                 .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, minHeight: 38)
+                .frame(maxWidth: .infinity, minHeight: Self.answerHeight)
                 .padding(.horizontal, 10)
                 .background(KitButtonFill.action.color(), in: .capsule)
                 .contentShape(.capsule)
@@ -237,7 +238,7 @@ struct ApprovalStripView: View {
                 Text("Review")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(palette.textAction.color)
-                    .frame(maxWidth: .infinity, minHeight: 38)
+                    .frame(maxWidth: .infinity, minHeight: Self.answerHeight)
                     .padding(.horizontal, 10)
                     .background(.quaternary, in: .capsule)
                     .contentShape(.capsule)
@@ -263,7 +264,7 @@ struct ApprovalStripView: View {
                     .lineLimit(1)
             }
             .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: 38)
+            .frame(maxWidth: .infinity, minHeight: Self.answerHeight)
             .padding(.horizontal, 10)
             .background(KitButtonFill.consent.color(), in: .capsule)
             .contentShape(.capsule)

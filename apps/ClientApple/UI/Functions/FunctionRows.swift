@@ -12,8 +12,8 @@ extension View {
     }
 
     @ViewBuilder
-    func home(ofTool tool: ScreenTool, shape: some Shape, tint: Color) -> some View {
-        if let function = tool.function {
+    func home(of function: VetroFunction?, shape: some Shape, tint: Color) -> some View {
+        if let function {
             modifier(FunctionHome(function: function, shape: AnyShape(shape), tint: tint))
         } else {
             self

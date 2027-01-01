@@ -25,6 +25,10 @@ extension WorkspaceRootView {
         )
     }
 
+    var gesturesPage: some View {
+        GestureGuideSheetView(store: store) { store.openPage = nil }
+    }
+
     func functionFacts(in snapshot: FoldGeometrySnapshot) -> FunctionFacts {
         var facts = store.functionFacts
         facts.canSplit = FoldGeometryAdapter.canSplit(snapshot)
@@ -39,10 +43,10 @@ extension WorkspaceRootView {
         }
         let sendFile = VetroAction(.sendFile) { showingFileImporter = true }
         let sendPhotos = VetroAction(.sendPhotos) { store.openPhotoPicker() }
-        let endSession = VetroAction(.endSession) { await store.disconnect(reason: "user disconnected") }
+        let end = VetroAction(.endSession) { endSession() }
         let editKeys = VetroAction(.editShortcutBar) { store.openShortcutEditor() }
         return tools + store.macSwitches + store.macModes + [store.sendClipboardAction, sendFile, sendPhotos]
-            + store.macToolActions + [editKeys, endSession]
+            + store.macToolActions + [editKeys, end]
     }
 
     func commandsSheet(facts: FunctionFacts) -> some View {
@@ -97,8 +101,9 @@ extension WorkspaceRootView {
             isMacPanelPresented = true
         case .windows:
             store.displayFocusState.isDisplayFocusSheetPresented = true
-        case .controls:
-            isToolFanOpen = true
+        case .controls, .zoomPill:
+            store.closeSpeedCard()
+            isToolFanOpen = hit.function.place == .controls
         case .macKeyboard:
             showKeyboard(with: hit.function)
         case .shortcutBar:

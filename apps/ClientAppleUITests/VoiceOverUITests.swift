@@ -51,6 +51,7 @@ final class VoiceOverUITests: XCTestCase {
             "pointer": "Pointer",
             "touch": "Touch",
             "split": "Split View",
+            "full": "Full Picture",
             "keyboard": "Keyboard",
             "commands": "Commands",
             "windows": "Windows",
@@ -63,6 +64,10 @@ final class VoiceOverUITests: XCTestCase {
         }
         XCTAssertTrue(app.buttons["workspace.tool.pointer"].isSelected)
         XCTAssertFalse(app.buttons["workspace.tool.touch"].isSelected)
+        let end = app.buttons["workspace.disconnectButton"]
+        XCTAssertEqual(end.label, "End Session")
+        XCTAssertEqual(end.value as? String, "Studio Mac · Connected on this network")
+        XCTAssertTrue(end.isHittable)
         try performStrictAudit(on: app, screen: "workspace-fan", types: .vetro.subtracting(.elementDetection))
 
         tapCenter(of: app.buttons["workspace.tool.touch"])
@@ -77,10 +82,8 @@ final class VoiceOverUITests: XCTestCase {
         let list = app.scrollViews.containing(.button, identifier: "workspace.tool.mac").firstMatch
         if list.exists, !list.frame.contains(mac.frame) { list.swipeUp() }
         tapCenter(of: mac)
-        XCTAssertTrue(app.buttons["workspace.disconnectButton"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons["workspace.disconnectButton"].label, "End Session")
-        XCTAssertTrue(app.buttons["workspace.disconnectButton"].isHittable)
-        for name in ["Mac Sound", "Clipboard Sync", "Shortcut Bar"] {
+        XCTAssertTrue(app.scrollViews["workspace.macPanel"].waitForExistence(timeout: 5))
+        for name in ["Mac Sound", "Copy From Mac", "Shortcut Bar"] {
             let row = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
             XCTAssertTrue(row.exists, "no \(name) switch")
         }
@@ -162,15 +165,16 @@ final class VoiceOverUITests: XCTestCase {
         try performStrictAudit(on: app, screen: "lobby-asleep")
 
         try show("workspace-locked", in: app)
-        let locked = app.descendants(matching: .any)["workspace.inputBlockBanner"]
+        let locked = app.descendants(matching: .any)["workspace.blockedPanel.title"]
         XCTAssertTrue(locked.waitForExistence(timeout: 5))
-        XCTAssertEqual(locked.label, "The Mac is locked.")
-        XCTAssertEqual(
-            locked.value as? String,
+        XCTAssertEqual(locked.label, "Studio Mac is locked.")
+        XCTAssertTrue(app.staticTexts[
             UIDevice.current.userInterfaceIdiom == .pad
                 ? "To unlock it with Vetro, use an iPhone."
-                : "Turn on Unlock With iPhone in Vetro for Mac."
-        )
+                : "Your iPhone cannot unlock it yet. Next time you are at the Mac, open Vetro there and "
+                + "turn on Unlock With iPhone."
+        ].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["workspace.blockedPanel.endSession"].label, "End Session")
 
         try show("lobby-waiting", in: app)
         let waiting = app.descendants(matching: .any)["lobby.reconnection"]
@@ -206,19 +210,17 @@ final class VoiceOverUITests: XCTestCase {
     }
 
     func testViewOnlyAndForcedReadOnlySessionVoiceOverAudit() throws {
-        let viewOnly = launch(
-            "workspace-split",
-            extraArguments: ["--vetro-ui-test-view-only", "--vetro-ui-test-shortcut-bar"]
-        )
+        let viewOnly = launch("workspace-split", extraArguments: ["--vetro-ui-test-view-only"])
         let toolButton = viewOnly.buttons["workspace.toolButton"]
         XCTAssertTrue(toolButton.waitForExistence(timeout: 10))
         XCTAssertEqual(toolButton.value as? String, "View-Only is on.")
-        XCTAssertFalse(viewOnly.buttons["workspace.key.dictation"].isEnabled)
-        XCTAssertTrue(viewOnly.buttons["workspace.shortcut.copy"].isEnabled)
-        let message = viewOnly.descendants(matching: .any)["workspace.inputBlockBanner"]
-        XCTAssertEqual(message.label, "View-Only is on.")
+        XCTAssertFalse(viewOnly.buttons["workspace.key.dictation"].exists)
+        XCTAssertFalse(viewOnly.buttons["workspace.shortcut.copy"].exists)
+        XCTAssertTrue(viewOnly.buttons["workspace.zoomButton"].isHittable)
+        let title = viewOnly.descendants(matching: .any)["workspace.blockedPanel.title"]
+        XCTAssertEqual(title.label, "You can only watch.")
         try performStrictAudit(on: viewOnly, screen: "workspace-split-view-only")
-        XCTAssertTrue(message.exists, "The message left during the audit")
+        XCTAssertTrue(title.exists, "The panel left during the audit")
     }
 
     func testTailnetCardReadsReadyOnceAndKeepsTheAccountActions() throws {
@@ -234,8 +236,8 @@ final class VoiceOverUITests: XCTestCase {
     func testMacDetailsReadsTheReachInstructionsAndKeepsSignInSeparate() throws {
         let app = launch("mac-details")
         XCTAssertTrue(app.staticTexts["Studio Mac"].waitForExistence(timeout: 10))
-        let instructions = "Use Studio Mac from anywhere, Sign in to Tailscale to reach Studio Mac from here."
-        XCTAssertTrue(app.staticTexts[instructions].waitForExistence(timeout: 10))
+        let instructions = "Tailscale, Sign in to Tailscale to reach Studio Mac from here."
+        XCTAssertTrue(app.buttons[instructions].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Sign In to Tailscale"].isHittable)
         try performStrictAudit(on: app, screen: "mac-details")
     }
@@ -257,7 +259,8 @@ final class VoiceOverUITests: XCTestCase {
 
         try show("display-focus", in: app)
         XCTAssertTrue(app.staticTexts["Windows"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.switches["function.vetroDisplay"].label, "Vetro Display")
+        let fit = UIDevice.current.userInterfaceIdiom == .pad ? "Fit to iPad" : "Fit to iPhone"
+        XCTAssertEqual(app.switches["function.vetroDisplay"].label, fit)
         for (size, name) in [("large", "Large"), ("standard", "Standard"), ("moreSpace", "More Space")] {
             let option = app.buttons["windows.textSize.\(size)"]
             XCTAssertEqual(option.label, name)
@@ -277,12 +280,6 @@ final class VoiceOverUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(min(details.frame.width, details.frame.height), Self.minTargetPoints)
         }
         try performStrictAudit(on: app, screen: "lobby")
-
-        try show("connection-check", in: app)
-        let connect = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Connect via")).firstMatch
-        XCTAssertTrue(connect.waitForExistence(timeout: 10))
-        XCTAssertGreaterThanOrEqual(connect.frame.height, Self.minTargetPoints)
-        try performStrictAudit(on: app, screen: "connection-check")
 
         try show("settings-start", in: app)
         XCTAssertTrue(app.staticTexts["When Vetro Opens"].waitForExistence(timeout: 10))
@@ -316,7 +313,7 @@ final class VoiceOverUITests: XCTestCase {
     }
 
     private func expandSheet(in app: XCUIApplication) {
-        XCTAssertTrue(app.buttons["workspace.disconnectButton"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.scrollViews["workspace.macPanel"].waitForExistence(timeout: 5))
         let grabber = app.buttons["Sheet Grabber"]
         if grabber.exists {
             grabber.tap()
@@ -364,7 +361,7 @@ extension VoiceOverUITests {
         XCTAssertTrue(status.firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(status.count, 1)
         XCTAssertTrue(status.firstMatch.label.contains("Studio Mac"))
-        XCTAssertEqual(status.firstMatch.value as? String, "Attempt 2 of 5")
+        XCTAssertEqual(status.firstMatch.value as? String, "Still looking. Your windows on the Mac stay open.")
         XCTAssertTrue(app.buttons["lobby.reconnection.cancel"].isHittable)
         let macs = app.buttons.matching(identifier: "lobby.mac")
         if !macs.allElementsBoundByIndex.contains(where: \.isSelected) {
@@ -403,7 +400,7 @@ extension VoiceOverUITests {
         let confirm = app.buttons["Clear History"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 4))
         confirm.tap()
-        XCTAssertTrue(app.staticTexts["No notifications yet"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["Nothing yet"].waitForExistence(timeout: 4))
         app.buttons["Done"].tap()
         XCTAssertTrue(bell.waitForExistence(timeout: 4))
         XCTAssertNotEqual(bell.value as? String, "Unread")

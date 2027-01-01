@@ -75,15 +75,48 @@ extension WorkspaceStore {
         touchAndToolbar.practice = touchAndToolbar.practice ?? FirstPractice()
     }
 
+    private var canPractice: Bool {
+        inputBlockReason == nil && isEffectiveInputEnabled && !screenSetup.hasGamepad
+    }
+
     func notePractice(_ event: InputEvent) {
-        guard let practice = touchAndToolbar.practice, !touchAndToolbar.hasEndedPractice else {
+        guard touchAndToolbar.practice != nil, !touchAndToolbar.hasEndedPractice else {
             return
         }
-        guard inputBlockReason == nil, isEffectiveInputEnabled, isWorkspaceFocused, !screenSetup.hasGamepad else {
+        guard canPractice, isWorkspaceFocused else {
             guide.reader = PracticeReader()
             return
         }
-        guard let step = guide.reader.read(event), !practice.done.contains(step) else {
+        if let step = guide.reader.read(event) {
+            finishPractice(step)
+        }
+    }
+
+    func notePictureZoom() {
+        if canPractice, cursorState.zoomScale > PracticeReader.biggerScale {
+            finishPractice(.bigger)
+        }
+    }
+
+    var practicesThePicture: Bool {
+        if case .practice(.step(.bigger, _, _)) = visibleGuideCard { true } else { false }
+    }
+
+    func practiceAgain() {
+        touchAndToolbar.hasEndedPractice = false
+        guideDefaults?.set(false, forKey: TouchGestureGuidePreference.dismissedStorageKey)
+        touchAndToolbar.practice = nil
+        touchAndToolbar.waitingHint = nil
+        if connectionState.isConnected {
+            openPage = nil
+            startPracticeIfNeeded()
+        }
+    }
+
+    private func finishPractice(_ step: PracticeStep) {
+        guard let practice = touchAndToolbar.practice, !touchAndToolbar.hasEndedPractice,
+              !practice.done.contains(step)
+        else {
             return
         }
         touchAndToolbar.practice = practice.finishing(step)

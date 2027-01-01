@@ -259,9 +259,8 @@ struct MacSwitchTests {
                 way: .wifi
             )
             let page = WorkspaceRootView(store: rig.store, observesHardwareInput: false)
-            let text = try await recognizeRenderedLines(in: page, style: .light).map(\.text)
-            #expect(text.contains { $0.contains("Connecting to Work Mac") }, "\(text)")
-            #expect(text.contains { $0.contains("Home Mac") }, "\(text)")
+            let text = try await recognizeRenderedLines(in: page, style: .light).map(\.text).joined(separator: " ")
+            #expect(["Home Mac", "Work Mac", "Connecting", "Cancel"].allSatisfy { text.contains($0) }, "\(text)")
             rig.store.pendingConnectAttempt = nil
         }
     }

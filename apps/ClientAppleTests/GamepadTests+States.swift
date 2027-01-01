@@ -133,6 +133,44 @@ extension GamepadTests {
         #expect(store.gamepad.settings.moves.isEmpty)
     }
 
+    @Test("Windows and This Mac open over the form, and a held part waits for its lift [control:client-gamepad-pages]")
+    func pagesOpenOverTheForm() async throws {
+        let (phone, _) = try await openPad()
+        let store = phone.store
+        defer { Task { await store.disconnect(reason: "test complete") } }
+        let root = WorkspaceRootView(store: store, observesHardwareInput: false)
+        root.selectTool(.mac)
+        #expect(store.screenSetup.hasGamepad)
+        root.selectTool(.windows)
+        #expect(store.screenSetup.hasGamepad)
+        #expect(store.displayFocusState.isDisplayFocusSheetPresented)
+        store.displayFocusState.isDisplayFocusSheetPresented = false
+
+        store.controllerConnected(true)
+        store.useGamepad { $0.controller = GamepadState(buttons: .a) }
+        await store.sendQueueTail?.value
+        await store.setModalPresented(true)
+        await store.setModalPresented(false)
+        store.useGamepad { $0.controller = GamepadState(buttons: .a) }
+        await store.sendQueueTail?.value
+        let press = [true, false].map { InputEvent.key(scancode: MacKeycodeMap.space, isDown: $0, modifiers: []) }
+        #expect(await inputs(of: phone) == press)
+        store.useGamepad { $0.controller = .neutral }
+        store.useGamepad { $0.controller = GamepadState(buttons: .a) }
+        store.useGamepad { $0.controller = .neutral }
+        await store.sendQueueTail?.value
+        #expect(await inputs(of: phone) == press + press)
+    }
+
+    @Test("Tracking Speed ends the form, because its card needs the trackpad [control:client-gamepad-speed-card]")
+    func trackingSpeedEndsTheForm() async throws {
+        let (phone, _) = try await openPad()
+        phone.store.openSpeedCard()
+        #expect(!phone.store.screenSetup.hasGamepad)
+        #expect(phone.store.screenState.isSpeedCardOpen)
+        await phone.store.disconnect(reason: "test complete")
+    }
+
     @Test("A controller that connects during a block gets its offer after it [control:client-gamepad-late-offer]")
     func lateControllerGetsItsOffer() async throws {
         let (phone, _) = try await openPad()

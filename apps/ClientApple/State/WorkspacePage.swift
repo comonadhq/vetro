@@ -1,7 +1,6 @@
 import Foundation
 
 enum MacDetailsPage: Equatable, Sendable {
-    case connectionCheck
     case cloudflareSignIn(hostname: String)
     case awayAccess
     #if VETRO_WORD_LINE
@@ -10,7 +9,6 @@ enum MacDetailsPage: Equatable, Sendable {
 
     var id: String {
         switch self {
-        case .connectionCheck: "connectionCheck"
         case let .cloudflareSignIn(hostname): hostname
         case .awayAccess: "awayAccess"
         #if VETRO_WORD_LINE
@@ -22,6 +20,7 @@ enum MacDetailsPage: Equatable, Sendable {
 
 enum WorkspacePage: Equatable, Identifiable, Sendable {
     case settings
+    case gestures
     case macDetails(PairedHostRecord)
     case macDetailsPage(PairedHostRecord, MacDetailsPage)
     case ownMac
@@ -29,9 +28,22 @@ enum WorkspacePage: Equatable, Identifiable, Sendable {
     var id: String {
         switch self {
         case .settings: "settings"
+        case .gestures: "gestures"
         case let .macDetails(host): host.publicKeyHex
         case let .macDetailsPage(host, page): host.publicKeyHex + page.id
         case .ownMac: "ownMac"
         }
     }
+}
+
+struct PairingDraft: Equatable, Sendable {
+    var input = ManualPairingInput()
+    var showsValues = false
+}
+
+struct LeftPages: Equatable, Sendable {
+    var settings: SettingsDestination?
+    var macDetails: MacDetailsPage?
+    var pairing: PairingDraft?
+    var cloudflareClientIDs: [String: String] = [:]
 }

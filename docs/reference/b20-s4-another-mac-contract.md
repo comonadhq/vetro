@@ -6,7 +6,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 ## The list
 
 - This Mac shows Switch Mac at the top, when a person paired two Macs or more (`MacChoiceList`).
-- With 3 Macs or fewer, the list is open. With more Macs, or at an accessibility text size, one row opens it in place.
+- One closed row shows at first, with the names of the other Macs. A tap opens the list in place. A search for Switch Mac opens the page with the open list.
 - The Device Groups come first in the order of their names. Macs with no group come last.
 - Two Macs with the same name also show their addresses.
 - Each row has the name, one route or reason, and one state. The first rule that fits wins (`MacChoice`):
@@ -33,9 +33,9 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 
 - The change uses the one connection path (`WorkspaceStore.connect(to:)`). There is no second handshake.
 - The old Mac gets each release first. Then its connection closes, and only then the phone dials the new Mac.
-- The connecting page shows from the end of the old Session until the welcome of the new Mac. The first page never shows between two Macs. While the phone reads the plan, the first page stays and shows a small card.
+- The connecting page shows from the end of the old Session until the welcome of the new Mac. The first page never shows between two Macs. While the phone reads the plan, the first page stays. The Mac says Connecting there, with Cancel. With no old Session, a Mac that sleeps or gives no answer keeps the first page (`docs/reference/b20-s10-first-screen-macs-contract.md`).
 - The button of this page goes back to the old Mac. With no old Mac, it is Cancel. For 0.6 seconds after a new dial, the button takes no tap, so a double tap on Back does not cancel the way back.
-- After a failure, the first page shows the reason and one row that goes back to the old Mac. Nothing connects by itself.
+- After a failure, the first page shows the reason and one row that goes back to the old Mac. Nothing connects by itself. Only when this device has no network, Vetro connects to the new Mac after the network returns.
 - The way back is only in memory. A welcome, End Session or the removal of that Mac clears it. It stays when the way back itself stops or fails.
 - App Lock or the background stops the attempt, and the phone shows nothing of the new Mac. The first page then says why the attempt stopped.
 
@@ -43,7 +43,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 
 - A different Mac starts at the size 1x. The same Mac keeps its zoom.
 - The view, the keyboard, the display choice, the keys of the Shortcut Bar and View Only belong to the Mac.
-- Mac Sound, Clipboard Sync and the settings of the hand belong to the device.
+- Mac Sound, Copy From Mac and the settings of the hand belong to the device.
 - A Mac that said that it sleeps stays Asleep after the change.
 - A file message belongs to its Mac and names it. The phone asks no question about a file before the change. `docs/reference/b05-s2-audio-filedrop-lanes-contract.md` gives the rules.
 
@@ -73,7 +73,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 | MAC-SWITCH-1 | `switch-ends-first`, `connecting-page`, `connecting-page-needs-plan` | `apps/ClientAppleTests/MacSwitchTests.swift` |
 | MAC-SWITCH-1 | `switch-with-no-session` | `apps/ClientAppleTests/MacSwitchTests+Answers.swift` |
 | MAC-SWITCH-2 | `switch-releases-input` | `apps/ClientAppleTests/MacSwitchTests.swift` |
-| MAC-SWITCH-3 | `mac-choice-words`, `mac-choice-nearby-first`, `mac-choice-groups`, `switch-stale-status`, `switch-mac-end-visible`, `mac-choice-same-name`, `mac-choice-large-text`, `mac-choice-answered`, `mac-choice-commands-time`, `mac-choice-known-state` | `apps/ClientAppleTests/MacChoiceTests.swift` |
+| MAC-SWITCH-3 | `mac-choice-words`, `mac-choice-nearby-first`, `mac-choice-groups`, `switch-stale-status`, `mac-choice-closed`, `mac-choice-same-name`, `mac-choice-large-text`, `mac-choice-answered`, `mac-choice-commands-time`, `mac-choice-known-state` | `apps/ClientAppleTests/MacChoiceTests.swift` |
 | MAC-SWITCH-3 | `switch-mac-unreachable` | `apps/ClientAppleUITests/MacSwitchUITests.swift` |
 | MAC-SWITCH-3 | `switch-local-answer`, `switch-closed-mac`, `switch-refused-mac` | `apps/ClientAppleTests/MacSwitchTests+Answers.swift` |
 | MAC-SWITCH-3 | `mac-check-again`, `mac-check-offline`, `mac-check-renew`, `mac-check-local`, `mac-check-old-answer`, `mac-check-asleep` | `apps/ClientAppleTests/MacCheckTests+LocalAnswers.swift` |

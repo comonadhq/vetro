@@ -90,7 +90,7 @@ _Avoid_: Demo Mode, sample Host
 _Code_: `SampleMac`
 
 **Vetro Display**:
-A software display on the Host in the shape of the Client device, with a Mac text size that the person selects.
+A software display on the Host in the shape of the Client device, with a Mac text size that the person selects. The Client calls it Fit to iPhone or Fit to iPad, and the list of displays calls it Vetro Display.
 _Avoid_: Dummy screen, fake monitor
 
 **Only This Display**:
@@ -109,7 +109,7 @@ _Avoid_: App stream, single-app mode
 _Code_: `WindowIdentity`
 
 **Window Arrangement**:
-One, Two or Bring Here. The Host moves real Mac windows on the shown display and puts them back at the end of the Session.
+One window, two windows or Bring Here. The Host moves real Mac windows on the shown display and puts them back at the end of the Session.
 _Avoid_: Tiling, window manager
 _Code_: `WindowArrangement`
 

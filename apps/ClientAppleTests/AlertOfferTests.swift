@@ -22,10 +22,10 @@ struct AlertOfferTests {
         let phone = try await Self.phone()
         #expect(!phone.store.offersAlerts)
         for event in [SessionEvent.connected, .requested, .expired, .withdrawn] {
-            phone.store.history.record(event)
+            phone.store.history.record(event, of: nil)
             #expect(!phone.store.offersAlerts, "\(event)")
         }
-        phone.store.history.record(.denied)
+        phone.store.history.record(.denied, of: nil)
         #expect(phone.store.offersAlerts)
         phone.store.alerts.turn(true)
         #expect(!phone.store.offersAlerts)
@@ -37,7 +37,7 @@ struct AlertOfferTests {
         let phone = try await Self.phone()
         let preferences = InMemoryClientPreferenceBackend()
         phone.store.alerts = ClientAlerts(receiver: FixtureAlertReceiver(), preferences: preferences)
-        phone.store.history.record(.approved)
+        phone.store.history.record(.approved, of: nil)
         #expect(phone.store.offersAlerts)
         phone.store.closeAlertOffer()
         #expect(!phone.store.offersAlerts)
@@ -72,7 +72,7 @@ struct AlertOfferTests {
     @Test("A build with no alerts offers nothing [control:alert-offer-no-build]")
     func buildWithNoAlertsOffersNothing() async throws {
         let phone = try await Self.phone(route: false)
-        phone.store.history.record(.approved)
+        phone.store.history.record(.approved, of: nil)
         #expect(!phone.store.offersAlerts && !phone.store.canTurnOnAlerts)
         await phone.stop()
     }
@@ -92,7 +92,7 @@ struct AlertOfferTests {
                 .map(\.text).joined(separator: " ")
         }
         #expect(try await !words().contains("Turn On Alerts"))
-        phone.store.history.record(.approved)
+        phone.store.history.record(.approved, of: nil)
         #expect(try await words().contains("Turn On Alerts"))
         await phone.stop()
     }

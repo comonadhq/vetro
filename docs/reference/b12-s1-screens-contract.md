@@ -29,7 +29,7 @@ The references are input only. This document uses a neutral key for each referen
 
 | App | Screen | Reference | Target |
 |---|---|---|---|
-| Client | `workspace-split` | W2 | The Mac picture at full width, the Mac keyboard and a dark trackpad with a reactive dot matrix under each touch. |
+| Client | `workspace-split` | W2 | The Mac picture at full width, the Mac keyboard and a dark trackpad with still, weak dots and a reactive dot matrix under each touch. |
 | Client | `workspace-split-trackpad` | W1 | The Mac picture and a large trackpad, with the keyboard hidden. |
 | Client | `workspace-split-touch`, `workspace-split-touch-keyboard` | `#198` | Split View with direct touch and no arrow, without and with the keyboard. The store pictures use them. |
 | Client | `workspace-function-keys` | W1 | The same keyboard with the `fn` layer: F1 to F12, marks, system and media keys. |
@@ -37,14 +37,28 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `workspace-tabletop` | W3 | The keyboard in the bottom half, and the bar at the bottom edge. |
 | Client | `workspace-full-touch` | W4 | The Mac picture on the whole screen with direct touch and one floating button. |
 | Client | `surface-notice` | W1 | The surface notice as rounded glass with a glyph, as many lines as the text needs and one action. |
-| Client | `workspace-blocked` | W1 | The banner names an open password field and the next step, and the button has an orange mark. |
+| Client | `workspace-blocked` | W1 | With an older Mac app: the banner names an open password field and the next step, and the button has an orange mark. |
+| Client | `workspace-password` | `S8` | A password field with a present Mac app: the password bar above the keyboard of the phone, and no block. |
+| Client | `mac-prompt` | `S8` | A password question of macOS: the high password bar with the button Mac Password. |
 | Client | `workspace-simulator` | `#163` | The badge of Simulator Fingers over the Mac picture. |
-| Client | `workspace-gamepad` | `#247` | The gamepad on the Mac picture. Upright, the picture is above it. |
+| Client | `workspace-fan` | W1 | The V menu: two choices, the switch Keyboard, three pages and End Session. |
+| Client | `workspace-practice-bigger` | `SE-6` | The practice step for a bigger picture, with the blue edge of the picture. |
+| Client | `workspace-pencil-offer` | `SE-15` | The offer to draw, after a Pencil touched the picture. |
+| Client | `clipboard-ready` | `SE-10` | The message after Paste to Mac, with the button Paste. |
+| Client | `workspace-commands-empty` | `SE-8` | Commands with no kept and no recent command, with the keyboard open. |
+| Client | `workspace-command-sent` | `SE-8` | The message with the name of the command that ran. |
+| Client | `workspace-gamepad` | `#247` | The gamepad on the Mac picture. Upright, the picture is above it. The V button is the only control of Vetro. |
+| Client | `workspace-gamepad-fan` | `#247` | The list of the V button in the form, with Leave Gamepad first. |
 | Client | `workspace-gamepad-places` | `#247` | The controls while a person moves them. |
 | Client | `workspace-gamepad-settings` | `#247` | The keys, the speed and the tilt of the gamepad. |
 | Client | `workspace-pencil` | `#165` | The badge of Draw With Pencil over the Mac picture. |
+| Client | `workspace-mac-care` | P1 | The page Care in This Mac, with 4 rows and a Back button. |
 | Client | `workspace-mac-panel-simulator` | `#163` | This Mac with a mode that is on: a filled tile with a check mark. |
-| Client | `workspace-locked` | `#238` | The banner names a locked Mac and the setting Unlock With iPhone. |
+| Client | `workspace-locked` | `#238` | The panel names a locked Mac and the setting Unlock With iPhone. |
+| Client | `workspace-locked-ready`, `workspace-locked-missed` | `SE-2`, `TR-11` | The panel with the button Unlock, before and after a failed unlock. An iPad says that the unlock needs an iPhone. |
+| Client | `workspace-view-only`, `workspace-stopped`, `workspace-no-screen-access` | `SE-2` | The panel in View-Only, after a stop of the sharing and without Screen Recording. |
+| Client | `workspace-fan-blocked` | `SE-2` | The open V menu with the reason and the next step in its first row. |
+| Client | `approval-mac-prompt` | `TR-11` | A permission question of macOS with its two answers, 44 points high. |
 | Client | `pair-mac` | P5, M1 | The scanner fills the sheet, with a rounded viewfinder and "Enter Details Instead". |
 | Client | `pair-mac-found`, `pair-mac-digits`, `pair-mac-paired` | `PF-11` | The square after a read code: the name of the Mac, its 6 digits and the end. |
 | Client | `pair-mac-camera-off`, `pair-mac-no-camera` | `PF-7` | The square with no camera, with one button that helps. |
@@ -52,7 +66,8 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `tailnet-sign-in` | P5, `PF-9` | The sheet asks the Mac by itself and names the one click there. |
 | Client | `tailnet-signed-in` | `RE-11` | The end of the sign-in for a ready way. |
 | Client | `away-access`, `away-access-here` | `PF-1` | The page with both ways, away from the Mac and at the Mac. |
-| Client | `display-focus` | P1, P3 | Grouped cards for Vetro Display, the displays and the Focus Window rows. |
+| Client | `display-focus` | P1, P3 | Windows with the fit on: Text Size, the pictures of the windows, the list and the displays. |
+| Client | `display-focus-off` | `SE-7` | Windows with the fit off. The switch is first, and Text Size is dim with no sizes. |
 | Client | `cloudflare-access` | P3 | Grouped cards with short titles and footnotes. |
 | Client | `privacy-lock` | P1 | The blurred screen with a small card: one title, one line and one button. |
 | Client | `settings` | P1 | Grouped Settings cards with glyph tiles, values, and close button. |
@@ -67,7 +82,9 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `settings-diagnostics` | P3 | The Diagnostics page with build mode, protocol, session, Input Check and video decoder rows. |
 | Client | `settings-about` | P1 | The About page with version, build mode and open-source licenses, with 0 web addresses. |
 | Client | `settings-device-groups` | `#262` | The Device Groups page with each group, its count of Macs and an Add row. |
-| Client | `mac-details` | P5 | The Mac details sheet with reach card, saved routes, Connection Check, Cloudflare Sign-In, Wake Mac, Mac Icon, group and Remove Mac. |
+| Client | `mac-details` | P5 | The Mac details sheet with the ways to the Mac, Mac Icon, group and Remove Mac. This device is signed out of Tailscale and Cloudflare. |
+| Client | `mac-ways-asleep` | `RE-5` | The same sheet for a Mac known as asleep. No check runs until the person asks. |
+| Client | `mac-ways-away` | `RE-5` | The same sheet on cellular. Tailscale answers, and Wi-Fi says Away from its Wi-Fi. |
 | Client | `tailscale-page` | P3 | The Tailscale page with signed-in card, the switch Use Tailscale, device name, Connection, Paired Macs and Sign Out. |
 | Client | `tailnet-join-card` | P5 | The reach cards for Sign In, account mismatch and Ready states. |
 | Client | `upgrade` | P1, `#267` | The payment page with the 3 free days, both prices, the first payment date and one button. |
@@ -77,20 +94,36 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `upgrade-ended` | `#267` | The same page after the end of a plan, with its date. |
 | Client | `upgrade-cancel` | `#267` | The page after a one-time purchase while a subscription still renews. |
 | Client | `upgrade-payment-failed` | `#267` | The page while the App Store tries a failed payment again. |
-| Client | `connection-check` | P5 | The Connection Check sheet with the Tailnet reach card, grouped route diagnostics and Run Again. |
+| Client | `connection-check` | P5 | The Mac details sheet with an answer over each of the three ways. The name stays, because the website uses its picture. |
 | Client | `lobby` | P2 | The lobby with Settings and Add Mac buttons and one card of Macs. |
 | Client | `lobby-search`, `lobby-search-empty` | `#262` | The results of the search on the first screen, and the card for no result. |
 | Client | `lobby-narrow` | `#262` | The first screen of an iPad in a narrow window. |
 | Client | `workspace-full-display` | `#262` | An upright phone with the full picture of the Vetro Display. Only the Mac shows. |
+| Client | `workspace-full-display-keyboard` | none | The same picture with the Mac keys. It sits above the keys, because it leaves no room for a trackpad. |
+| Client | `workspace-zoomed` | none | The Mac picture at 2x with the Mac keys. The picture is higher, and the zoom pill shows 2x. |
+| Client | `workspace-zoomed-trackpad` | none | The Mac picture at 2x with no keyboard. It ends at the middle of the screen. |
+| Client | `workspace-fit-offer` | `SE-1` | An upright phone in Split with the pill Fit to iPhone beside the zoom pill. |
+| Client | `workspace-fitting` | `SE-1` | The same pill while the Mac makes the display. |
+| Client | `workspace-fitted` | `SE-1` | The fitted Mac picture in Full, with the message and Undo. |
+| Client | `workspace-trackpad-word` | none | The trackpad at rest, with its still dots and the word Trackpad. |
 | Client | `lobby-checking` | `#240` | Two paired Macs wait for Tailscale. Each row keeps its name and state. |
 | Client | `lobby-home` | `#262` | The first screen for the store pictures, with the local network only. |
 | Client | `free-up-space-home` | `#262` | Free Up Space for a person with no developer tools. |
 | Client | `mac-status-home` | `#262` | One medium and one small status widget of a Mac with no battery. |
 | Client | `lobby-found` | `#241` | The first screen with a Mac that the Client finds on the network. |
 | Client | `lobby-asleep` | `#238` | The first screen after the Mac went to sleep, with Wake Mac. |
+| Client | `lobby-asleep-no-wake` | none | The same screen in a build that cannot wake a Mac, with the key to press and Connect Again. |
+| Client | `lobby-trying` | none | The list during a try of a sleeping Mac, with Connecting and Cancel in its card. |
+| Client | `lobby-pair-again` | none | The card of a Mac that does not know this device, with Scan the Code. |
+| Client | `lobby-tailscale-off` | none | The card of a silent Mac while Tailscale is off on this device, with Turn On. |
 | Client | `lobby-no-network` | `#238` | The first screen after all reconnect tries failed, with Connect Again. |
 | Client | `lobby-waiting` | `#238` | The first screen while this device has no network. |
-| Client | `lobby-reconnecting` | `#238` | The first screen while the phone connects again after a lost Session. |
+| Client | `lobby-reconnecting` | `#238` | The first screen while the phone connects again, after Show My Macs. |
+| Client | `workspace-held` | none | The blurred last screen while Vetro looks for the Mac again. |
+| Client | `workspace-held-long` | none | The same page after 10 seconds. |
+| Client | `workspace-held-offline` | none | The same page while this device has no network. |
+| Client | `workspace-held-plain` | none | The same page with the plain cover of Strict. |
+| Client | `notifications` | none | The list of notifications with two rows that wait, one Session, one answer and one request with no result. |
 | Client | `lobby-empty` | P2 | The first screen with two steps and the Scan the Code button. |
 | Client | `sample-mac`, `sample-notice` | `AR-1` | The sample Mac with its badge and a practice card, and the line about a thing that needs a real Mac. |
 | Client | `sample-own-mac` | `AR-1` | The page that names the functions of a real Mac, with one button for the setup. |
@@ -117,7 +150,7 @@ The references are input only. This document uses a neutral key for each referen
 | Host | `pair-device-busy` | `#241` | The same sheet during a Session, with End Session and no code. |
 | Host | `sign-in-approval` | M1 | The sign-in approval panel with a header glyph, a title, one line and 2 buttons. |
 | Host | `general` | M3 | The General pane with the update card, the channel picker and Start With the Mac. |
-| Host | `devices` | P2, M2 | The Devices pane with each paired Client and Revoke. |
+| Host | `devices` | P2, M2 | The Devices pane. Each paired device has one plain state line and Remove. |
 | Host | `ask`, `ask-off` | `UT-5` | The Ask pane with its five rows and Advanced, with Ask on and off. |
 | Host | `ask-sheet` | `UT-4` | The page with the nine facts before Turn On. |
 | Host | `ask-microphone`, `ask-skipped-apps` | `UT-5` | The two small pages of the Ask pane, which the Ask bar also opens. |
@@ -174,6 +207,7 @@ The references are input only. This document uses a neutral key for each referen
 - In the tabletop pose, the bar sits below the input. In each other pose, it sits above the input.
 - `docs/reference/b20-s1-screen-models-contract.md` gives the keys, the `fn` layer and the arrangements of the keyboard. It replaces the function rows and the symbol pages of this contract.
 - `TrackpadSurfaceView` renders a reactive dot matrix on a dark rounded panel through `TrackpadDotField` and `TrackpadDotFieldRenderer` (`apps/ClientApple/UI/TrackpadSurfaceView.swift`).
+- At rest, the panel shows still dots with 8 to 18 percent of white (`TrackpadRest` in `apps/ClientApple/UI/TrackpadRest.swift`). They are one layer that never moves, so they cost no frame. They go away while the Mac refuses input.
 
 ## Client sheets and banners
 
@@ -181,8 +215,8 @@ The references are input only. This document uses a neutral key for each referen
 - `CameraAccess` gives the state of the camera, and `PairingScannerView` gives the text and the button for a camera that is off or missing (`apps/ClientApple/UI/PairingScannerView.swift`).
 - The tailnet sign-in, Windows and Cloudflare Sign-In sheets use the kit cards (`apps/ClientApple/UI/`).
 - `PrivacyLockOverlayView` shows the blurred screen. After a failed check, a small card has one title, one line and one button (`apps/ClientApple/UI/PrivacyLockOverlayView.swift`). The Vetro mark shows only at a cold launch, when there is no screen to blur.
-- Each message on the Mac picture is a `KitBanner`: rounded glass, all lines of its text and buttons of 44 points. Only the live text of a dictation stops at 2 lines (`apps/ClientApple/UI/Kit/KitBanner.swift`).
-- A reconnection has a card on the first screen, so nothing covers Settings and Add Mac (`apps/ClientApple/UI/ReconnectionCardView.swift`).
+- Each message in the Session is a `KitBanner`: rounded glass, all lines of its text and buttons of 44 points. Only the live text of a dictation stops at 2 lines (`apps/ClientApple/UI/Kit/KitBanner.swift`).
+- A reconnection keeps the blurred last screen with one card (`apps/ClientApple/UI/HeldMacView.swift`). After Show My Macs, the first screen has its card, so nothing covers Settings and Add Mac (`apps/ClientApple/UI/ReconnectionCardView.swift`).
 
 ## Client Settings, lobby, iPad full-screen pose and biometry (B12/S2)
 
@@ -191,8 +225,8 @@ The references are input only. This document uses a neutral key for each referen
 - `ClientAppearancePreference` stores System, Light or Dark and applies it at app launch (`apps/ClientApple/VetroClientApp.swift`).
 - `AboutSettingsContent` holds the version, build mode and open-source licenses, with 0 web addresses (`apps/ClientApple/UI/Settings/AboutSettingsView.swift`).
 - `docs/reference/b20-s8-function-homes-contract.md` gives the place of each function. It replaces the Macs page and the Cloudflare page of this contract.
-- `MacDetailsSections` and `MacDetailsModel` show each saved route, Mac Icon, group picker and confirmation-gated removal (`apps/ClientApple/UI/Macs/`).
-- `TailnetPageView`, `TailnetJoinCardView`, `PersonalUpgradeSheetView` and `ConnectionCheckSheetView` use the grouped kit cards and system glyphs (`apps/ClientApple/UI/`).
+- `MacDetailsSections` shows the ways to the Mac (`WaysSection`), Mac Icon, group picker and confirmation-gated removal (`apps/ClientApple/UI/Macs/`).
+- `TailnetPageView`, `TailnetJoinCardView` and `PersonalUpgradeSheetView` use the grouped kit cards and system glyphs (`apps/ClientApple/UI/`).
 - `WorkspaceLobbyView` shows Settings and Add Mac buttons, one card for each Mac and the found Macs. `docs/reference/b20-s10-first-screen-macs-contract.md` gives the state of a Mac. With no paired Mac, it shows two steps and Scan the Code (`apps/ClientApple/UI/WorkspaceLobbyView.swift`). `docs/reference/b20-s15-ipad-first-screen-contract.md` gives the two columns of an iPad.
 - `RemoteAccessSection.swift` is deleted, and `WorkspaceRootView` presents Settings and Mac Details sheets cleanly (`apps/ClientApple/UI/WorkspaceRootView.swift`).
 - `FoldGeometryAdapter` resolves `.fullScreen` on an iPad with a hardware keyboard or pointer, so the video fills the safe area (`apps/ClientApple/Layout/FoldGeometryAdapter.swift`).
@@ -230,7 +264,7 @@ The references are input only. This document uses a neutral key for each referen
 - Each text token on each of its surfaces has a contrast ratio of 4.5:1 or more in light and in dark. A text token set to its card color fails [criterion:KIT-1].
 - The Client, the Host and the website have each color of the table in `docs/brand.md`, and no app has a second copy. The accent color and the launch color come from the same table. No text of the Host has a system color, and each of its sheets stands on the canvas [criterion:KIT-2].
 - A step shows 01, 02, 03 and says "Step 2 of 3". A done step shows a check mark and says "done". The edge light has the 3 colors of the brand, and it is plain with no glass. Nothing moves with Reduce Motion [criterion:KIT-3].
-- Copper is on each button that lets the Mac act or gives a right, and on no button that only goes to the next page. "Confirm on Mac" is Cobalt, because it gives no right to act [criterion:KIT-4].
+- Copper is on each button that lets the Mac act or gives a right, and on no button that only goes to the next page. "Confirm on Mac" is Cobalt, because it gives no right to act. On the phone, each button for an answer has a target of 44 points [criterion:KIT-4].
 - Both apps give the 3 ways in the same order, with the same names, lines and symbols. Each address belongs to 1 way [criterion:WAY-1].
 - In the drawing, the Mac is at the left of the phone. Only the Wi-Fi house holds the phone. Only a broken way has a gap [criterion:WAY-2].
 - The connecting page draws the way that the Client dials. On cellular, it never draws Wi-Fi for a Mac with a different way [criterion:WAY-3].
@@ -239,7 +273,7 @@ The references are input only. This document uses a neutral key for each referen
 - A QR detector reads the same pairing URI from the rendered tile with the mark, in light and in dark. A blank tile decodes to nothing [criterion:QR-1].
 - Settings has 3 groups with a title, and it shows a row only when the row can do something. Each page has a row or a page that leads to it. About holds 0 web addresses [criterion:SETTINGS-1].
 - Face ID, Touch ID, Optic ID and no biometry map to their own label and glyph. The overlay and the messages read that function [criterion:BIOMETRY-1].
-- The trackpad stays blank at rest, lights a dot matrix under touches, pulls dots on springs, and fades to idle on lift. Its display link stops when idle or detached, and Reduced Motion clears displacement [criterion:TRACKPAD-DOTS-1].
+- The trackpad shows still dots at rest and none while the Mac refuses input. It lights a dot matrix under touches, pulls dots on springs, and fades to idle on lift. Its display link stops when idle or detached, and Reduced Motion clears displacement [criterion:TRACKPAD-DOTS-1].
 
 ## Controls
 
@@ -260,6 +294,7 @@ The references are input only. This document uses a neutral key for each referen
 | KIT-4 | `consent-buttons` | `apps/SharedTests/ConsentButtonTests.swift` | "Copper is on each button that lets the Mac act or gives a right" |
 | KIT-4 | `navigation-buttons` | `apps/SharedTests/ConsentButtonTests.swift` | "A button that only goes to the next page has no Copper" |
 | KIT-4 | `consent-buttons-count` | `apps/SharedTests/ConsentButtonTests.swift` | "A new Copper button gets its row in the table" |
+| KIT-4 | `consent-button-target` | `apps/ClientAppleUITests/AnswerVoiceOverUITests.swift` | `testEachButtonThatLetsTheMacActHasItsTarget` |
 | WAY-1 | `mac-way-table` | `apps/SharedTests/MacWayTests.swift` | "The three ways keep their order, names, lines and symbols on both apps" |
 | WAY-1 | `mac-way-of-route` | `apps/SharedTests/MacWayTests.swift` | "Each address belongs to one way, and a Quick Tunnel is Cloudflare" |
 | WAY-2 | `way-diagram-places` | `apps/SharedTests/MacWayTests.swift` | "The Mac is at the left, and only the Wi-Fi house holds the phone" |
@@ -274,13 +309,16 @@ The references are input only. This document uses a neutral key for each referen
 | SETTINGS-1 | `settings-rows` | `apps/ClientAppleTests/SettingsIndexTests.swift` | "Settings shows a row only when the row can do something" |
 | SETTINGS-1 | `settings-pages-reached` | `apps/ClientAppleTests/SettingsIndexTests.swift` | "Each page of Settings has a row or a page that leads to it" |
 | BIOMETRY-1 | `biometry-presentation-maps-all-types` | `apps/ClientAppleTests/BiometryPresentationTests.swift` | "Biometry types map to their own labels and glyphs" |
-| TRACKPAD-DOTS-1 | `trackpad-dot-matrix` | `apps/ClientAppleTests/TrackpadDotFieldTests.swift` | "Idle field renders zero dots and touch illuminates a smooth radial gradient" |
+| TRACKPAD-DOTS-1 | `trackpad-dot-matrix` | `apps/ClientAppleTests/TrackpadDotFieldTests.swift` | "An idle field lights no dot and touch illuminates a smooth radial gradient" |
+| TRACKPAD-DOTS-1 | `trackpad-dots-rest`, `trackpad-dots-visible` | `apps/ClientAppleTests/TrackpadRestTests.swift` | "Still dots cost no frame and stay after a touch" |
+| TRACKPAD-DOTS-1 | `trackpad-rest-opacity` | `apps/ClientAppleTests/TrackpadRestTests.swift` | "The still dots follow the appearance and go away while the Mac is blocked" |
+| TRACKPAD-DOTS-1 | `trackpad-word-three-sessions`, `trackpad-word-room` | `apps/ClientAppleTests/TrackpadRestTests.swift` | "The word shows until the first touch in three Sessions" |
 
 These tests also guard the screens, with no marker:
 
 - "The Pair Device code renews on the local network path when its ticket expires" in `apps/HostMacTests/HostRemoteSetupTests.swift`.
 - "Opening the General pane refreshes startup status changed in System Settings" in `apps/HostMacTests/HostReleaseLifecycleTests.swift`.
-- `MacDetailsTests` in `apps/ClientAppleTests/MacDetailsTests.swift` checks saved route rows, confirmation-gated Mac removal and Mac Icon inference.
+- `MacDetailsTests` in `apps/ClientAppleTests/MacDetailsTests.swift` checks the saved addresses below each way, confirmation-gated Mac removal and Mac Icon inference.
 - `FoldablePoseLayoutTests+HardwareInput` in `apps/ClientAppleTests/FoldablePoseLayoutTests+HardwareInput.swift` checks full-screen iPad layout and the overlay More bar.
 - `PrivacySnapshotUITests` in `apps/ClientAppleUITests/PrivacySnapshotUITests.swift` makes sure that the privacy lock covers the App Switcher snapshot.
 

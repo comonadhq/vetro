@@ -36,7 +36,7 @@ enum ScannerFace: Equatable {
 }
 
 struct PairingScannerView: View {
-    static let markSide: CGFloat = 132
+    nonisolated static let markSide: CGFloat = 132
 
     let face: ScannerFace
     let hasPicture: Bool

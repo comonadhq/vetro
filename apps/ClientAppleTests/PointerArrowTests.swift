@@ -1,3 +1,4 @@
+import CoreProtocol
 import SwiftUI
 import Testing
 import UIKit
@@ -44,6 +45,41 @@ struct PointerArrowTests {
             #expect(await isShown(true), "Pointer")
             store.applyScreenSetup(Self.split)
             #expect(await isShown(false), "Touch again")
+        }
+    }
+
+    @Test("In Full with keys, the trackpad shows the arrow and the picture hides it [control:full-keys-touch-arrow]")
+    func arrowShowsInFullWithKeys() async throws {
+        let store = makeStore()
+        store.connectionState = .connected(
+            hostName: "Studio Mac",
+            displays: [DisplayDescriptor(id: 1, name: "Studio", width: 2560, height: 1600, scaleFactor: 2)],
+            hostInputEnabled: true
+        )
+        store.applyScreenSetup(ScreenSetup(model: .touch, view: .full, isKeyboardShown: true))
+        let screen = CGRect(x: 0, y: 0, width: 402, height: 874)
+        try await TestWindowLease.withWindow(frame: screen) { window in
+            window.rootViewController = UIHostingController(rootView: WorkspaceRootView(
+                store: store,
+                foldObservationOverride: .unavailable,
+                isPadOverride: false,
+                observesHardwareInput: false
+            ))
+            window.makeKeyAndVisible()
+            @MainActor func shows(_ isShown: Bool, _ label: String) async throws {
+                try await waitForClientCondition(label: label) {
+                    window.layoutIfNeeded()
+                    return hasArrow(window) == isShown
+                }
+            }
+            _ = store.trackpadEngine.touchesBegan(
+                [TrackpadTouchSample(id: 1, location: CGPoint(x: 40, y: 40))],
+                at: 1,
+                cursor: &store.cursorState
+            )
+            try await shows(true, "the arrow after the trackpad")
+            store.pictureTouched()
+            try await shows(false, "no arrow after the picture")
         }
     }
 

@@ -27,12 +27,23 @@ This document gives the state of each Mac on the first screen, the cover in the 
 - The first screen checks each Mac with no valid fact, and all Macs at the same time (`WorkspaceStore.checkMacs()`).
 - A check first asks the Mac at its address on this network, as a connection does. Then it does one handshake for each saved route, until one route answers. It starts no Session.
 - Each answer that the Mac signs with its key proves that it is awake. This holds also when the Mac is busy, refuses this device or has another version of Vetro. Another Mac at the saved address proves nothing. A refusal by Tailscale or by a Quick Tunnel arrives before the key, so it proves nothing.
-- A route that needs a Cloudflare sign-in gives no proof. The row then asks for the sign-in, and a tap opens the details of the Mac. After the sign-in, the check starts again.
+- A route that needs a Cloudflare sign-in gives no proof. The row then asks for the sign-in, and a tap opens the sign-in. After the sign-in, the check starts again.
 - When Tailscale is off on this device, the row says that the Mac is out of reach. With no network, the phone asks no Mac, and each row says so. The known states return with the network.
 - With no answer, the row says so and names sleep as a possible cause. For a Mac with only a local address, the row also names another Wi-Fi. When this device is on cellular, the row says `Away from its Wi-Fi` (`MissedMac.named(isOnlyLocal:network:)`).
 - The check always asks the Mac first, also on cellular. A Mac on the hotspot of the phone and a Mac behind a VPN answer on a local address, so they are not away. The next check waits 30, 60, 120 and then 300 seconds.
 - The checks start again with no wait when the network, the found Macs, the paired Macs or Tailscale change. A pull on the list checks each Mac again. An answer keeps a valid Locked and a valid battery.
 - A hidden first screen, a Session, a running connection and a reconnection stop the checks. The checks start again at their end.
+- The page of a Mac asks all its addresses at the same time when it opens, except for a Mac known as asleep (`WorkspaceStore.checkWays(of:for:)`). It also asks a Mac that is Ready. `docs/reference/b20-s8-function-homes-contract.md` gives the rules of the page.
+- The first screen and the page write the same state (`WorkspaceStore.note(_:of:seenBefore:)`). An answer from an earlier network changes no state. Two checks at the same time count one silence one time.
+
+## A tap on a Mac that sleeps or gives no answer
+
+- With no open Session, the list stays during the try (`PendingConnectAttempt.staysInList`). The row says Connecting, and Cancel is below it. VoiceOver reads the name of the Mac.
+- The try has the full time of a connection. When it fails, the age of Asleep stays the same.
+- A second tap on the same Mac does nothing. A tap on another Mac ends the try and opens that Mac.
+- The end of the try is in the card of the same Mac (`docs/reference/session-end-contract.md`).
+- In one column, the row of a sleeping Mac says `Asleep · Tap to try`. VoiceOver reads Asleep and the hint of the row. In the sidebar, a tap selects the Mac, so the row says only Asleep.
+- The windows of such a Mac do not show (`WorkspaceStore.windowsInReach(of:)`). They return when the Mac answers.
 
 ## A Mac away from its Wi-Fi
 
@@ -47,6 +58,7 @@ This document gives the state of each Mac on the first screen, the cover in the 
 - After the first Session on the local network, this device shows one offer below the last Mac. A Mac with an answered reminder gets no offer. It never shows during the practice, and Not Now ends it for good.
 - A Tailscale state of this device, such as an expired sign-in, shows one card below the last Mac and not one card for each Mac. A state of one Mac, such as another account, shows in the card of this Mac.
 - When Tailscale is off or signed out on this device, the card returns only for a Mac that does not answer.
+- When the card of a Mac shows an end, its help card does not show. A step of Tailscale is then in the card of the end. With such a step, the card below the last Mac goes away too, so one card gives the step and not two.
 - The sign-in sheet asks a Mac by itself only when the person chose this Mac. It compares the key of the connected Mac with the key of the chosen one. For another Mac, and for a sign-in from Settings, the person taps Approve first. Whoever opens the sign-in page decides which Tailscale network this device joins.
 - The saved wish belongs to one Mac. The end of the Pairing deletes it.
 
@@ -75,8 +87,8 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 
 ## Acceptance criteria
 
-- Given a Mac that answers, then its row says Ready, Locked or Asleep. It shows the battery when the sample is younger than 5 minutes [criterion:MACS-1].
-- Given a Mac with no answer, then its row says so, and the checks wait longer each time [criterion:MACS-2].
+- Given a Mac that answers, then its row says Ready, Locked or Asleep. It shows the battery when the sample is younger than 5 minutes. A Mac that sleeps, gives no answer or refuses this device shows 0 windows [criterion:MACS-1].
+- Given a Mac with no answer, then its row says so, and the checks wait longer each time. A tap on it keeps the list and shows the end in its card [criterion:MACS-2].
 - Given the end of a Session, then the row and the widget show the same state [criterion:MACS-3].
 - Given the app switcher, then 0 readable names and 0 readable texts of a Mac show, with App Lock on and off. The colors of the screen can show [criterion:MACS-4].
 - Given a Session that shows the Mac, then the screen stays on. Given its end or App Lock, then the Auto-Lock of iOS works [criterion:MACS-5].
@@ -94,6 +106,8 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 | MACS-1 | `mac-state-table`, `mac-answer`, `battery-one-sample`, `mac-order` | `apps/ClientAppleTests/MacStateTests.swift` |
 | MACS-1 | `battery-age` | `apps/ClientAppleTests/MacCheckTests.swift` |
 | MACS-2 | `mac-check-scope`, `mac-check-pull`, `mac-check-route`, `mac-check-reconnect`, `mac-check-old` | `apps/ClientAppleTests/MacCheckTests.swift` |
+| MACS-1 | `mac-windows-hide` | `apps/ClientAppleTests/AsleepTryTests.swift` |
+| MACS-2 | `asleep-try-in-list`, `asleep-try-other-mac`, `asleep-try-from-session`, `asleep-try-row` | `apps/ClientAppleTests/AsleepTryTests.swift` |
 | MACS-3 | `session-end-state`, `session-end-older-mac` | `apps/ClientAppleTests/MacStateTests.swift` |
 | MACS-3 | `mac-state-restart` | `apps/ClientAppleTests/MacCheckTests.swift` |
 | MACS-4 | `app-switcher-cover`, `app-switcher-waiting-mac`, `app-switcher-pair-page` | `apps/ClientAppleTests/AppSwitcherCoverTests.swift` |

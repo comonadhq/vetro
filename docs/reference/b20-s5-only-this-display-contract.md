@@ -35,7 +35,7 @@ This document gives the rules of `Only This Display` (`#242`). It moves all Mac 
 
 ## Client
 
-- The switch is in Windows below Text Size (`docs/reference/b20-s8-function-homes-contract.md`). With no feature bit 32, Windows and the search do not show it.
+- The switch is in the last card of Windows (`docs/reference/b20-s8-function-homes-contract.md`). With no feature bit 32, Windows and the search do not show it.
 - With no Vetro Display, the switch is dim and gives the reason. View-Only and a stop at the Mac do the same, but `Off` always works.
 - A refusal says: "Your Mac kept its own screens. Try again."
 - Each Session starts with the function off, so a fault cannot repeat itself.

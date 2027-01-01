@@ -19,6 +19,7 @@ final class PhonePasswordInputView: UITextField, UITextFieldDelegate, PhonePassw
         tintColor = .tintColor
         font = .preferredFont(forTextStyle: .callout)
         adjustsFontForContentSizeCategory = true
+        maximumContentSizeCategory = .extraExtraExtraLarge
         returnKeyType = .default
         clearButtonMode = .never
         autocorrectionType = .no

@@ -28,19 +28,20 @@ This document gives the first screen on an iPad and an open iPhone Duo (`#262`).
 - When the Mac needs Cloudflare, the button is Cloudflare Sign-In.
 - The last windows are large cards below the top. A tap opens the window, as on the iPhone.
 - The other parts are the same as in Mac Details, because both use `MacDetailsSections`. A wide page has two columns.
-- Connection Check and Cloudflare Sign-In open as sheets over the page. `WorkspacePage` names them, so App Lock closes them.
-- Some pages open over another page, for example Gestures over Settings. App Lock closes them together with the lower page, also while they still open. So they keep the plain form of iOS.
+- The ways to the Mac are on the page, and the check starts when the page shows. Cloudflare Sign-In and Use This Mac from Anywhere open as sheets over the page. `WorkspacePage` names them, so App Lock closes them. After the unlock, the page opens again (`docs/reference/privacy-level-contract.md`).
+- Some pages open over another page, for example Gestures over Settings. App Lock closes them together with the lower page, also while they still open. So they keep the plain form of iOS. Only the lower page opens again after the unlock.
 - During a Session, Mac Details opens as a sheet, as on the iPhone.
 
 ## Cards
 
 - `FirstScreenNotice` names each card, and `WorkspaceStore.notices(onPageOf:)` gives its place. A card that names a paired Mac shows only on the page of this Mac. Each other card shows on the page that is open.
-- The card is below Connect and above the windows. It has no Connect Again, because Connect is there. Wake Mac and the close button stay.
+- The card is below Connect and above the windows. It has no Connect Again, because Connect is there. When Connect is Cloudflare Sign-In, the card has no second Cloudflare Sign-In. Each other button and the close button stay.
 - The row and the page of a Mac say Waking or Connecting during this work, also in the results of the search.
 - When the card is on a page that does not show, the row of its Mac has an orange mark. VoiceOver reads "Has a message" with the row. When a Session ends for such a Mac, VoiceOver reads the sentence once, with the name of the Mac.
 - A group keeps the row of a Mac with a card in the list (`macsInTheSidebar`).
 - A tap on another Mac keeps the card. A tap on the marked row shows it.
-- In one column, all cards show above the list.
+- In one column, the card of an ended Session is in the card of its Mac (`noticesInCard(of:)`). Cancel of a wake or of a connection is there too. Each other card shows above the list (`noticesAboveTheList(of:)`).
+- When the search or a group hides the Mac, its card shows above the list. So each card shows one time.
 
 ## Search
 
@@ -68,9 +69,9 @@ This document gives the first screen on an iPad and an open iPhone Duo (`#262`).
 - Given the largest text size, then the name, Connect and each window keep whole words. The dot of a state is on its first line [criterion:PAD-5].
 - Given VoiceOver, then the sidebar and the page have 0 audit issues at 2 text sizes [criterion:PAD-6].
 
-- Given a card of one Mac, then it shows only on the page of this Mac, and another tap keeps it. The row of this Mac has a mark while the card is on another page [criterion:PAD-7].
-- Given a Mac that gives no answer, is out of reach or has no network, then its page says Ready 0 times [criterion:PAD-8].
-- Given a wait for the network, then no request for this Mac ends the wait or starts a try. Its button, row and windows are off. When the network returns, 1 try starts [criterion:PAD-9].
+- Given a card of one Mac, then it shows only on the page of this Mac, and another tap keeps it. The row of this Mac has a mark while the card is on another page. In one column, the card is in the card of its Mac, and it shows 1 time [criterion:PAD-7].
+- Given a Mac that gives no answer, is out of reach or has no network, then its page says Ready 0 times. Only an answer makes a way work [criterion:PAD-8].
+- Given a wait for the network, then no request for this Mac ends the wait or starts a try. Its button, row and windows are off. When the network returns, 1 try starts. The blurred page of a lost Session has no row and no Connect button [criterion:PAD-9].
 - Given an unfinished file or a Mac to return to, then the page of each Mac shows it [criterion:PAD-10].
 - Given a page that still opens, when it closes or App Lock starts, then it is gone at the end of its opening. The person can be in the search at the same time. A page over that page is gone too [criterion:PAD-11].
 
@@ -89,6 +90,7 @@ This document gives the first screen on an iPad and an open iPhone Duo (`#262`).
 | PAD-6 | `ipad-voiceover` | `apps/ClientAppleUITests/SidebarUITests.swift` |
 | PAD-7 | `ipad-card-place`, `ipad-card-kept` | `apps/ClientAppleTests/SidebarTests.swift` |
 | PAD-7 | `ipad-card-mark`, `ipad-card-connect` | `apps/ClientAppleUITests/SidebarUITests.swift` |
+| PAD-7 | `card-in-its-mac`, `ipad-card-sign-in` | `apps/ClientAppleTests/EndCardTests.swift` |
 | PAD-8 | `mac-reach-state` | `apps/ClientAppleTests/MacPageStateTests.swift` |
 | PAD-5 | `mac-state-dot` | `apps/ClientAppleTests/MacPageStateTests.swift` |
 | PAD-9 | `mac-connect-waits`, `mac-connect-other` | `apps/ClientAppleTests/MacPageStateTests.swift` |

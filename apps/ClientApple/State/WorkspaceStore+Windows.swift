@@ -1,5 +1,6 @@
 import CoreProtocol
 import Foundation
+import TransportCore
 
 enum MacTarget: Equatable, Sendable {
     case desktop
@@ -28,11 +29,22 @@ extension WorkspaceStore {
         firstScreen.windows[host.publicKeyHex].flatMap { $0.isFresh(at: firstScreen.now) ? $0 : nil }
     }
 
-    func openMac(_ host: PairedHostRecord, at target: MacTarget = .desktop) {
+    func windowsInReach(of host: PairedHostRecord) -> [RecentWindow] {
+        guard !macState(of: host).isUnlikelyToAnswer, !firstScreen.refusals.contains(host.publicKeyHex) else {
+            return []
+        }
+        return recentWindows(of: host)?.shown ?? []
+    }
+
+    func openMac(
+        _ host: PairedHostRecord,
+        at target: MacTarget = .desktop,
+        over route: TransportRoute? = nil
+    ) {
         let token = UUID()
         firstScreen.wanted = target == .desktop ? nil : WantedPlace(connectToken: token, target: target)
         Task {
-            try? await connect(to: host, replacePendingConnect: true, connectToken: token)
+            try? await connect(to: host, preferredRoute: route, replacePendingConnect: true, connectToken: token)
             if activeConnectToken != token, activeSessionToken != token {
                 dropWantedPlace(of: token)
             }
@@ -124,6 +136,10 @@ extension WorkspaceStore {
     }
 
     func surfaceRequestStarts(_ kind: PendingSurfaceRequestKind) {
+        switch kind {
+        case .selectDisplay, .focusWindow: advanceFit(.otherPicture)
+        case .configureVirtualDisplay, .onlyThisDisplay, .surfaceSync: break
+        }
         guard let wanted = firstScreen.wanted, kind != wanted.identity.map(PendingSurfaceRequestKind.focusWindow) else {
             return
         }
@@ -134,7 +150,8 @@ extension WorkspaceStore {
 
     func askForRecentWindows() async {
         guard !displayFocusState.isDisplayFocusSheetPresented, displayFocusState.pendingRequestID == nil,
-              firstScreen.wanted == nil, !Self.blocksWithNoList.contains(inputBlockReason)
+              firstScreen.wanted == nil, !Self.blocksWithNoList.contains(inputBlockReason),
+              !deviceDisplay.fitting.isWorking
         else {
             return
         }

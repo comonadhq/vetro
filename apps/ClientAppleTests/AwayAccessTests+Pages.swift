@@ -34,14 +34,14 @@ extension AwayAccessTests {
         }
     }
 
-    @Test("Mac Details shows both ways of a Mac with only a local address [control:away-details]")
-    func detailsShowBothWays() async throws {
+    @Test("Mac Details shows each way of a Mac with only a local address [control:away-details]")
+    func detailsShowEachWay() async throws {
         let phone = try await SessionPhone.start()
         let words = try await recognizeRenderedLines(
             in: MacDetailsSheetView(store: phone.store, host: phone.studio),
             style: .light
         ).map(\.text).joined(separator: " ")
-        for text in ["On the same Wi-Fi", "From anywhere else", "Not set up", "Set Up"] {
+        for text in ["Ways to Studio Mac", "Wi-Fi", "Tailscale", "Cloudflare", "Not Set Up", "Set Up"] {
             #expect(words.contains(text), "\(text) in \(words)")
         }
     }

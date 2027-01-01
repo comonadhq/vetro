@@ -60,7 +60,14 @@ struct DeviceReachCard: View {
 
     var body: some View {
         if let host = store.macOfDeviceReach {
-            ReachHelpCard(store: store, reach: store.tailnetReach(for: host), host: host, onOpenSignIn: onOpenSignIn)
+            if !store.hasTailscaleStepInEndCard {
+                ReachHelpCard(
+                    store: store,
+                    reach: store.tailnetReach(for: host),
+                    host: host,
+                    onOpenSignIn: onOpenSignIn
+                )
+            }
         } else if let host = store.macToOfferAway {
             KitCard {
                 KitRow(

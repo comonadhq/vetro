@@ -5,7 +5,7 @@ private let palette = KitPalette.standard
 struct SettingsSheetView: View {
     let store: WorkspaceStore
     var onOpenPlanPage: () -> Void = {}
-    var onCheckConnection: (PairedHostRecord) -> Void = { _ in }
+    var onOpenMac: (PairedHostRecord) -> Void = { _ in }
     var aboutContent: AboutSettingsContent = .live()
 
     @Environment(\.dismiss) private var dismiss
@@ -19,13 +19,13 @@ struct SettingsSheetView: View {
         initialDestination: SettingsDestination? = nil,
         initialShowingThirdPartyNotices: Bool = false,
         aboutContent: AboutSettingsContent = .live(),
-        onCheckConnection: @escaping (PairedHostRecord) -> Void = { _ in },
+        onOpenMac: @escaping (PairedHostRecord) -> Void = { _ in },
         onOpenPlanPage: @escaping () -> Void = {}
     ) {
         self.store = store
         self.aboutContent = aboutContent
         self.onOpenPlanPage = onOpenPlanPage
-        self.onCheckConnection = onCheckConnection
+        self.onOpenMac = onOpenMac
         _activeDestination = State(initialValue: initialDestination == .appearance ? nil : initialDestination)
         _showingThirdPartyNotices = State(initialValue: initialShowingThirdPartyNotices)
     }
@@ -61,6 +61,7 @@ struct SettingsSheetView: View {
                 }
             }
         )
+        .onChange(of: activeDestination, initial: true) { store.leftPages.settings = activeDestination }
     }
 
     private var settingsList: some View {
@@ -147,7 +148,7 @@ struct SettingsSheetView: View {
         case .appearance:
             EmptyView()
         case .help:
-            HelpSettingsView(store: store, onCheckConnection: onCheckConnection) { activeDestination = .diagnostics }
+            HelpSettingsView(store: store, onOpenMac: onOpenMac) { activeDestination = .diagnostics }
         case .start:
             StartSettingsView(store: store) { activeDestination = .startScreen }
         case .startScreen:

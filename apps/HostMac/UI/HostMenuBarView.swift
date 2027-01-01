@@ -200,7 +200,7 @@ struct HostMenuBarView: View {
                         ClearHistoryButton(history: controller.history)
                     }
                     .padding(.horizontal)
-                    NotificationList(history: controller.history)
+                    NotificationList(history: controller.history, names: deviceNames)
                 }
                 .padding(.vertical)
                 .frame(width: 320, height: 380)
@@ -210,6 +210,10 @@ struct HostMenuBarView: View {
             }
             .buttonStyle(.kit())
         }
+    }
+
+    private var deviceNames: [String: String] {
+        Dictionary(controller.pairedPeers.map { ($0.publicKeyHex, $0.name) }, uniquingKeysWith: { first, _ in first })
     }
 
     private func openSettings(_ route: HostSettingsRoute) {

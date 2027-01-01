@@ -105,6 +105,18 @@ extension WorkspaceStore {
         await sendControlMessage(.clipboardPush(requestID: requestID, text: text))
     }
 
+    func pasteOnTheMac() async {
+        guard clipboardPushStatus == .applied else {
+            return
+        }
+        clearClipboardPush()
+        guard inputBlockReason == nil else {
+            showInputBlockNotice()
+            return
+        }
+        await triggerShortcut(ShortcutPreset.universal.keyStroke(for: .paste))
+    }
+
     func showClipboardPause() {
         if screenState.macPrompt?.pausesHostClipboardSync == true {
             screenState.isMacPromptNoticeVisible = true

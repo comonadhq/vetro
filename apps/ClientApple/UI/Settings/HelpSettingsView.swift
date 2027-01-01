@@ -2,7 +2,7 @@ import SwiftUI
 
 struct HelpSettingsView: View {
     let store: WorkspaceStore
-    let onCheckConnection: (PairedHostRecord) -> Void
+    let onOpenMac: (PairedHostRecord) -> Void
     let onOpenDiagnostics: () -> Void
 
     var body: some View {
@@ -13,7 +13,7 @@ struct HelpSettingsView: View {
                         KitRow(
                             glyph: store.macGlyph(for: host),
                             verbatimTitle: host.hostName,
-                            action: { onCheckConnection(host) },
+                            action: { onOpenMac(host) },
                             trailing: { KitChevron() }
                         )
                     }

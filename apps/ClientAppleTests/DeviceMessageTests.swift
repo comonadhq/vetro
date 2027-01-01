@@ -54,6 +54,26 @@ struct DeviceMessageTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("The offer to draw waits for its turn and then ends by itself [control:client-message-pencil]")
+    func offerToDrawWaitsForItsTurn() async throws {
+        let store = try await makeDisplayFocusClientFixture(features: .v1Baseline).store
+        store.touchAndToolbar.practice = nil
+        let request = try ApprovalRequest.sample()
+        store.applyApprovalControl(.approvalRequest(request))
+        store.offerPencil()
+        #expect(kinds(on: store) == [.approvalAsks])
+        store.endMessages(store.messagesThatEnd(in: place))
+        #expect(store.productivity.devices.offersPencil)
+
+        store.applyApprovalControl(.approvalEnded(id: request.id, .withdrawn))
+        store.closeApproval(request.id)
+        #expect(store.messagesThatEnd(in: place).map(\.kind) == [.pencilOffer])
+        #expect(store.takeWords(in: place) == String(localized: PencilOffer.question))
+        store.endMessages(store.messagesThatEnd(in: place))
+        #expect(!store.productivity.devices.offersPencil)
+        await store.disconnect(reason: "test complete")
+    }
+
     @Test(
         "The badge of a mode shows its words only in the first 4 seconds [control:mode-badge-small]",
         arguments: [(Duration.zero, true), (.seconds(5), false)]

@@ -3,9 +3,11 @@ import CryptoNoise
 import Foundation
 import Network
 import NetworkAdapters
+import SwiftUI
 import Synchronization
 import Testing
 import TransportCore
+import UIKit
 @testable import VetroClient
 
 @MainActor
@@ -83,16 +85,11 @@ struct ClientCloudflareSettingsTests {
 
         #expect(store.diagnosticHost?.publicKeyHex == hostB.publicKeyHex)
         #expect(store.diagnosticResults.count == 1)
-        #expect(ConnectionCheckSheetView.displayedDiagnosticResults(
-            for: hostA,
-            diagnosticHost: store.diagnosticHost,
-            results: store.diagnosticResults
-        ).isEmpty)
-        #expect(ConnectionCheckSheetView.displayedDiagnosticResults(
-            for: hostB,
-            diagnosticHost: store.diagnosticHost,
-            results: store.diagnosticResults
-        ).count == 1)
+        func statuses(of mac: PairedHostRecord) -> [RouteDiagnosticStatus] {
+            store.ways(to: mac).rows.flatMap(\.addresses).compactMap(\.status)
+        }
+        #expect(statuses(of: hostA).isEmpty)
+        #expect(statuses(of: hostB) == [.reachable(latencyMs: 42)])
     }
 
     @Test("Explicit Cloudflare route selection replaces a stuck connecting dial")
@@ -148,6 +145,42 @@ struct ClientCloudflareSettingsTests {
         #expect(store.connectionState.isConnected)
         #expect(store.operationState == .idle)
         await store.disconnect(reason: "test complete")
+    }
+
+    @Test("After the unlock, the Client ID is there and the Secret is not [control:cloudflare-lock-keeps-id]")
+    func clientIDReturnsAfterTheUnlock() async throws {
+        let store = try await privacyStore(with: privacyLock(isOn: false))
+        let (id, secret) = ("left.access", "typed-secret")
+        for isSecondVisit in [false, true] {
+            try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+                window.rootViewController = UIHostingController(
+                    rootView: CloudflareAuthSheetView(store: store, hostname: "mac.example.com") {}
+                )
+                window.makeKeyAndVisible()
+                window.layoutIfNeeded()
+                try await waitForClientCondition(label: "both fields") { fields(in: window).count == 2 }
+                try await Task.sleep(for: .milliseconds(300))
+                let (clientID, clientSecret) = (fields(in: window)[0], fields(in: window)[1])
+                #expect(clientID.text == (isSecondVisit ? id : ""))
+                #expect(clientSecret.text?.isEmpty != false)
+                type(id, into: clientID)
+                type(secret, into: clientSecret)
+                try await waitForClientCondition(label: "the typed ID") {
+                    store.leftPages.cloudflareClientIDs == ["mac.example.com": id]
+                }
+            }
+        }
+        #expect(!String(describing: store.leftPages).contains(secret))
+    }
+
+    private func fields(in view: UIView) -> [UITextField] {
+        ((view as? UITextField).map { [$0] } ?? []) + view.subviews.flatMap(fields)
+    }
+
+    private func type(_ text: String, into field: UITextField) {
+        field.becomeFirstResponder()
+        field.selectAll(nil)
+        field.insertText(text)
     }
 
     private func makeHost(_ name: String, hex: String, endpoints: [String]) -> PairedHostRecord {

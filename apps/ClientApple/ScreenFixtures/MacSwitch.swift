@@ -94,6 +94,7 @@
                 endpoint: .service(name: macs[1].hostName, type: "_vetro._udp", domain: "local.", interface: nil)
             )])
             FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2560, height: 1600))
+            store.shownFunction = .switchMac
             return store
         }
     }

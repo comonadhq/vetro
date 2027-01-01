@@ -3,6 +3,7 @@ import SwiftUI
 
 private struct OpenPanel: Equatable {
     let content: PanelContent?
+    let blocked: BlockedPanel?
     let isBelowTheBadge: Bool
 }
 
@@ -15,20 +16,26 @@ extension WorkspaceRootView {
         guard isStripOnTheWorkspace else {
             return .page
         }
-        let hidesPicture = store.isAnswerPanelOpen
+        let hidesPicture = store.showsAnswerPanel
             && (!store.isJobPanelOpen || store.isApprovalPanelOpen || dynamicTypeSize.isAccessibilitySize)
         return hidesPicture ? .panel : .workspace(isCovered: false, showsGuide: true)
     }
 
     func touchRests(after frames: WorkspaceMeasuredFrames) -> some View {
-        ZStack {
+        let blocked = store.blockedPanel
+        let hasPanel = (blocked != nil || store.showsAnswerPanel) && !frames.panelFrame.isEmpty
+        return ZStack {
             TouchRestView(
                 content: frames.statusBannerFrame.isEmpty ? [] : store.messages(in: messagePlace).map(\.id),
                 frame: frames.statusBannerFrame.isEmpty ? nil : frames.statusBannerFrame
             )
             TouchRestView(
-                content: OpenPanel(content: store.panelContent, isBelowTheBadge: store.isMicrophoneRunning),
-                frame: store.isAnswerPanelOpen && !frames.panelFrame.isEmpty ? frames.panelFrame : nil
+                content: OpenPanel(
+                    content: store.panelContent,
+                    blocked: blocked,
+                    isBelowTheBadge: store.isMicrophoneRunning
+                ),
+                frame: hasPanel ? frames.panelFrame : nil
             )
         }
     }
@@ -37,7 +44,7 @@ extension WorkspaceRootView {
         for layout: WorkspaceLayoutRects,
         snapshot: FoldGeometrySnapshot
     ) -> ApprovalPlacement? {
-        guard store.isAnswerPanelOpen else {
+        guard store.showsAnswerPanel else {
             return nil
         }
         return FoldGeometryAdapter.approvalPlacement(
@@ -110,7 +117,12 @@ private struct MessageNews: ViewModifier {
 
     private struct Shown: Equatable {
         let open: [MessageID]
+        let block: MessageID?
         let place: MessagePlace
+    }
+
+    private var shown: Shown {
+        Shown(open: store.openMessages.map(\.id), block: store.blockedMessage?.id, place: place)
     }
 
     func body(content: Content) -> some View {
@@ -122,7 +134,7 @@ private struct MessageNews: ViewModifier {
                     AccessibilityNotification.Announcement(words).post()
                 }
             }
-            .onChange(of: Shown(open: store.openMessages.map(\.id), place: place), initial: true) {
+            .onChange(of: shown, initial: true) {
                 if let words = store.takeWords(in: place) {
                     AccessibilityNotification.Announcement(words).post()
                 }

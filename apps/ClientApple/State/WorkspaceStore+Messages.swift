@@ -40,8 +40,9 @@ extension WorkspaceStore {
     }
 
     func takeWords(in place: MessagePlace) -> String? {
-        let (visible, open) = (messages(in: place), openMessages)
-        let words = screenState.voice.take(visible, of: open)
+        let block = [blockedMessage].compactMap(\.self)
+        let visible = (place.showsBlockedPanel ? block : []) + messages(in: place)
+        let words = screenState.voice.take(visible, of: openMessages + block)
         return words.isEmpty ? nil : words.joined(separator: " ")
     }
 
@@ -59,10 +60,20 @@ extension WorkspaceStore {
             case .biometricReconfirm: dismissBiometricReconfirmNotice()
             case .clipboard: dismissClipboardPushStatus()
             case .power: clearPowerActionNotice()
-            case .controllerOffer: endControllerOffer()
+            case .menuNotice: dismissMenuNotice()
+            case .controllerOffer, .pencilOffer, .displayFitted: endOffer(id.kind)
             case .dictation: dismissDictationBanner()
             default: break
             }
+        }
+    }
+
+    private func endOffer(_ kind: MessageKind) {
+        switch kind {
+        case .controllerOffer: endControllerOffer()
+        case .pencilOffer: endPencilOffer()
+        case .displayFitted: advanceFit(.messageEnded)
+        default: break
         }
     }
 
@@ -150,6 +161,7 @@ extension WorkspaceStore {
 
     private var menuMessage: OpenMessage? {
         menus.notice.map { Self.notice(.menuNotice, $0, number: menus.noticeCount) }
+            ?? menus.sentText.map { Self.notice(.menuNotice, $0, number: menus.pressCount, endsByItself: true) }
     }
 
     private var macMessages: [OpenMessage?] {
@@ -157,7 +169,8 @@ extension WorkspaceStore {
             displayFocusState.surfaceNoticeBanner.map {
                 Self.notice(.surfaceNotice, $0, number: displayFocusState.noticeCount, endsByItself: isSample)
             },
-            macUnlockState.noticeMessage.map {
+            fitMessage,
+            blockedPanel?.reason == .screenLocked ? nil : macUnlockState.noticeMessage.map {
                 Self.notice(
                     .unlockNotice,
                     $0,
@@ -174,8 +187,6 @@ extension WorkspaceStore {
                 )
             },
             biometricReconfirmMessage,
-            canOfferBiometricMacUnlock
-                ? OpenMessage(.unlock, words: String(localized: "Mac is locked")) : nil,
             blockMessage,
             visibleMacPrompt.flatMap { prompt -> OpenMessage? in
                 guard !isMacPromptHandledInPasswordBar(prompt) else {
@@ -226,6 +237,8 @@ extension WorkspaceStore {
                 words: Self.sentences(fieldNotice.title, fieldNotice.nextStep),
                 endsByItself: !isLeavingField
             )
+        case _? where blockOfTheWholeMac != nil:
+            return nil
         case let reason?:
             return OpenMessage(
                 .inputBlock,
@@ -299,6 +312,8 @@ extension WorkspaceStore {
             gamepad.offersController && canOfferController
                 ? OpenMessage(.controllerOffer, words: String(localized: GamepadOffer.question), endsByItself: true)
                 : nil,
+            productivity.devices.offersPencil && canOfferPencil
+                ? OpenMessage(.pencilOffer, words: String(localized: PencilOffer.question), endsByItself: true) : nil,
             macToFinishInSession.map { mac in
                 OpenMessage(.awayAccess, key: mac.publicKeyHex, words: String(localized: AwayMessage.text))
             },

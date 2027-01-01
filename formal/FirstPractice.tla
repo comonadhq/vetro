@@ -76,6 +76,16 @@ CloseCard ==
     /\ saved' = TRUE
     /\ UNCHANGED <<connected, hidden, stepsLeft, waiting, hintShows, events, startedAgain, coveredPractice, onScreen>>
 
+PracticeAgain ==
+    /\ events < EventLimit
+    /\ saved
+    /\ saved' = FALSE
+    /\ stepsLeft' = Steps
+    /\ practice' = connected
+    /\ waiting' = FALSE
+    /\ events' = events + 1
+    /\ UNCHANGED <<connected, hidden, hintShows, startedAgain, coveredPractice, onScreen>>
+
 UseTool ==
     /\ events < EventLimit
     /\ connected
@@ -114,6 +124,7 @@ Next ==
     \/ EndOfLockOrBlock
     \/ SendInput
     \/ CloseCard
+    \/ PracticeAgain
     \/ UseTool
     \/ ShowHint
     \/ HintTimeEnds

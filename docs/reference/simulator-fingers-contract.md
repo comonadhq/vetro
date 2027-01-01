@@ -35,7 +35,7 @@ The front app of the Mac decides if the mode works. `SimulatorInFront` holds the
 - In the mode, one finger on the picture is one finger in the Simulator, also with Pointer. A tap taps, a finger that rests touches after 80 ms, and a drag drags.
 - The Client waits 80 ms for a second finger before it touches. So two fingers that land together give no tap.
 - A third finger does nothing. The Simulator has no gesture with three fingers.
-- A pinch does not zoom the picture in this mode. Zoom in This Mac still works.
+- A pinch does not zoom the picture in this mode. The zoom pill still works.
 
 ## Client
 

@@ -69,7 +69,7 @@ extension WorkspaceStore {
         case let .jobState(state):
             let earlier = jobs.board.dialog
             changeJobBoard { $0.receive(state) }
-            if jobs.board.state == state { history.recordJob(state) }
+            if jobs.board.state == state { history.recordJob(state, of: activeConnectedHostPublicKeyHex) }
             let dialog = jobs.board.dialog
             guard dialog != earlier else {
                 return

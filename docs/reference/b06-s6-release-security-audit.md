@@ -58,6 +58,7 @@ For commits after `8f669da2c` through `25382676c` (password input, biometric per
 ### Phone, secrets and App Lock
 
 - At the time of the audit, App Lock locked at each inactive moment. Since ADR 0034 it locks in the background, and each inactive moment shows a cover with App Lock on and off (`apps/ClientApple/Security/WindowPrivacyCoverCoordinator.swift`).
+- After a lost Session, the phone keeps only the color cells of the last screen. It deletes them in the background, at a lock and at the end of the tries (`apps/ClientApple/State/HeldPlace.swift`).
 - All secrets of the phone need an unlocked device and never move to another device (`apps/ClientApple/Security/ClientKeychainStore.swift`).
 - An approval goes out only for the open request that the person read to its end, after a fresh match (`apps/ClientApple/State/WorkspaceStore+Approvals.swift`).
 - Each Siri action and each control needs an unlocked phone (`apps/ClientApple/WidgetShared/VetroControlIntents.swift`).

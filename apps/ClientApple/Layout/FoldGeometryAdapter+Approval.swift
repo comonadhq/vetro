@@ -81,10 +81,11 @@ extension FoldGeometryAdapter {
         snapshot: FoldGeometrySnapshot
     ) -> ApprovalPlacement? {
         var split = layout
-        if layout.pose == .full || snapshot.phoneKeyboardHeight != nil {
+        if layout.pose == .full || snapshot.phoneKeyboardHeight != nil || snapshot.zoom > 1 {
             var other = snapshot
             other.view = .split
             other.phoneKeyboardHeight = nil
+            other.zoom = 1
             split = computeLayout(for: other)
         }
         let controls = split.controlFrames + [split.shortcutBarFrame].compactMap(\.self)

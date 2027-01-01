@@ -80,6 +80,7 @@ final class WorkspaceStore {
     var isModalPresented = false
     var isResponderFocused = true
     var endedSession: EndedSession?
+    var heldPlace: HeldPlace?
     var lastErrorMessage: LocalizedStringResource? {
         didSet { endedSession = nil }
     }
@@ -179,8 +180,7 @@ final class WorkspaceStore {
     @ObservationIgnored var wakeRuntime = WakeOnLANRuntimeState()
     @ObservationIgnored var pendingTransportTeardownsByHost: [String: PendingTransportTeardown] = [:]
     @ObservationIgnored var pendingTransportTeardownGeneration: UInt64 = 0
-    @ObservationIgnored var connectionCheckGeneration: UInt64 = 0
-    @ObservationIgnored var connectionCheckTask: Task<Void, Never>?
+    @ObservationIgnored var connectionCheck = ConnectionCheckRuntime()
     @ObservationIgnored var failoverGeneration: UInt64 = 0
     @ObservationIgnored var failoverTask: Task<Void, Never>?
     var failoverTargetHost: PairedHostRecord?
@@ -199,6 +199,7 @@ final class WorkspaceStore {
     var pendingTailnetPairing: PendingTailnetPairing?
     var pairingEntry: PairingEntry?
     var openPage: WorkspacePage?
+    @ObservationIgnored var leftPages = LeftPages()
     var shownFunction: VetroFunction? {
         didSet {
             if shownFunction != nil {

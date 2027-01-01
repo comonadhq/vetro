@@ -56,12 +56,20 @@ struct WorkspaceLobbyView: View {
             .onChange(of: navigation != nil && !store.pairedHosts.isEmpty, initial: true) { store.useSidebar($1) }
         }
         .kitSpeaking(store.isWaitingForPlan ? [PlanWait.text] : [])
+        .kitAnnouncing(tryInTheList)
         .onChange(of: store.isSceneActive, initial: true) { _, isActive in
             if isActive { store.searchAgainAfterRefusal() }
         }
         .task(id: store.macCheckReason) {
             await store.followMacs()
         }
+    }
+
+    private var tryInTheList: LocalizedStringResource? {
+        guard let attempt = store.pendingConnectAttempt, attempt.staysInList else {
+            return nil
+        }
+        return "Connecting to \(attempt.hostName)..."
     }
 
     private func bar(vertical: Bool = false) -> FirstScreenBar {
@@ -99,7 +107,11 @@ struct WorkspaceLobbyView: View {
 
     private var page: some View {
         KitScrollPage {
-            FirstScreenNotices(store: store, showsReconnection: reconnectingInList == nil)
+            FirstScreenNotices(
+                store: store,
+                macsInList: isSearching ? [] : store.orderedMacs(inGroupID: store.selectedGroupID),
+                showsReconnection: reconnectingInList == nil
+            )
             if isSearching {
                 FirstScreenResults(store: store, query: query, onOpen: open, onOpenHome: onOpenHome)
             } else {

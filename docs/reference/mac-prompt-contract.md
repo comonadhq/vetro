@@ -15,11 +15,11 @@ This document gives the rules for the prompts of macOS during a Session and whil
 - For `.password` and `.touchID` prompts, `HostPasswordPromptFillCoordinator` runs opt-in biometric password fill on Tag 111 (bit 45) using `HostUnlockPasswordStore`. It enforces 30-second single-use nonces, 3 attempts per 60 seconds, fsync audit logging before typing, and `VirtualKeyboardPort` with single-scalar `CGEvent` fallback.
 - A question that names Vetro for Mac gives no approval card (`OwnNames`). A phone with control can still tap on the picture of the Mac, and the password fill does not change.
 - A password prompt comes before Touch ID, Touch ID comes before permission, and permission comes before question, when two are open.
-- A locked Mac reports no prompt. The Lock Screen has its own message.
+- A locked Mac reports no prompt. The panel of a locked Mac says what to do (`b20-s1-screen-models-contract.md`).
 
 ## Phone
 
-- A message on the Mac picture names the prompt and shows the next action. `.password` and `.touchID` offer biometric fill when ready, and `.permission` and `.question` show the approval card.
+- A message in the Session names the prompt and shows the next action. In an open password field, the password bar takes the place of this message. `.password` and `.touchID` offer biometric fill when ready, and `.permission` and `.question` show the approval card.
 - Manual typing, pointer taps, Client-to-Host text paste, and the iOS `PhonePasswordInputView` password manager bar stay available on unlocked password prompts.
 - Background Host-to-Client clipboard polling and Watch-and-Learn Skill recording stay paused or blocked while Secure Input or a sensitive macOS prompt is active. Ask, Menus, Jobs, and Companion also stay blocked.
 - Remote `CloudAlert` notifications and local `SessionNotice` notifications use the `vetro.mac.prompt` category with foreground `Allow`, `Don't Allow`, and `Show Mac` actions. `Allow` still requires fresh `PairingBiometrics` inside the encrypted Session before any Mac action runs.

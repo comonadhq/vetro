@@ -45,7 +45,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 
 ## Images from the phone
 
-- Send Clipboard sends the copied PNG, JPEG or HEIC when the clipboard has one, and the copied text when it has none.
+- The tile Paste to Mac sends the copied PNG, JPEG or HEIC when the clipboard has one. With none, it sends the copied text.
 - The phone reads only the types of the clipboard before the tap. iOS can ask the person after the tap.
 - PNG, JPEG and HEIC go with their own bytes. The Mac writes an upright PNG first and the original format second, as one item.
 - An image has 16 MB and 50 million pixels at most. For a larger image, the phone gives the limit and offers Send as File.
@@ -54,7 +54,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 
 ## Images from the Mac
 
-- With Clipboard Sync on, a copied PNG, JPEG or HEIC goes to the phone with its own bytes. A TIFF becomes a PNG.
+- With Copy From Mac on, a copied PNG, JPEG or HEIC goes to the phone with its own bytes. A TIFF becomes a PNG.
 - Text wins when a copy has text and a picture of this text. A copied web image has a link and a picture, and then the picture wins.
 - A copy with a private mark never leaves the Mac, also not as text. The Mac looks for the mark before and after it reads the copy (`ClipboardTypes.privateMarks` in `apps/HostMac/Productivity/HostClipboardChoice.swift`).
 - A copy that came from another device of the person does not go again.
@@ -76,7 +76,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 ## Limits
 
 - The Mac cannot send a file to the phone. So a copied image over 16 MB stays on the Mac, and the message says so.
-- An app that sets no private mark on a password still shares it. Clipboard Sync is off until a person turns it on.
+- An app that sets no private mark on a password still shares it. Copy From Mac is off until a person turns it on.
 - iOS stops Vetro some seconds after the person opens a different app. The item on its way and each later one then fail. The sheet says to keep Vetro open.
 - The test of the full path sends 512 MB, because a slow test Mac needs too much time for 2 GB. A run with 2 GB passed on 25 December 2026 in 45 seconds.
 - 2 GB are approximately 5 minutes of video with 4K and 60 pictures for each second.
@@ -155,8 +155,8 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 | 1 | On an iPhone, tap Send Photos and select 3 photos. | Downloads on the Mac has 3 files with their names. |
 | 2 | Send 1 Live Photo. | Downloads has 1 photo and 1 video. |
 | 3 | Send 1 video that is only in iCloud. Tap Cancel during the download, then send it again. | The first try stops. The second try shows the download and then the transfer. |
-| 4 | Copy a photo in Photos on the iPhone. Tap Send Clipboard. Paste it into Notes, Preview and a browser on the Mac. | Each app shows the photo one time. |
-| 5 | Turn on Clipboard Sync. Copy an image in a browser on the Mac. Paste it into Messages on the iPhone. | The image shows. |
+| 4 | Copy a photo in Photos on the iPhone. Tap Paste to Mac. Paste it into Notes, Preview and a browser on the Mac. | Each app shows the photo one time. |
+| 5 | Turn on Copy From Mac. Copy an image in a browser on the Mac. Paste it into Messages on the iPhone. | The image shows. |
 | 6 | Copy a password in a password manager on the Mac. | The phone clipboard does not change. |
 
 ## Formal model

@@ -93,6 +93,22 @@ final class WindowPrivacyCoverCoordinator {
         pruneOrphanedCovers()
     }
 
+    func frostOfTheScreen(
+        cells: Int?,
+        picture: AVSampleBufferDisplayLayer?,
+        in windows: [UIWindow]? = nil
+    ) -> PrivacyFrost? {
+        guard !hasInstalledCover else {
+            return frost
+        }
+        guard !hidesShapes(), let cells,
+              let window = (windows ?? activeApplicationWindows()).first(where: \.isKeyWindow)
+        else {
+            return nil
+        }
+        return PrivacyFrostSampler.frost(of: window.rootViewController?.view ?? window, cells: cells, picture: picture)
+    }
+
     func removeCovers() {
         let covers = coversByWindowID.values
         coversByWindowID.removeAll()

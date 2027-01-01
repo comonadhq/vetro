@@ -15,7 +15,7 @@
         case lost
 
         var body: some View {
-            AskFixtureScreen(fixture: self)
+            MadeOnce { AskFixtureScreen(fixture: self) }
         }
 
         fileprivate var state: AskState? {

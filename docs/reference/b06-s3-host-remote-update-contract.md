@@ -36,10 +36,10 @@ The ADR in `docs/adr/0011-protocol-versions-for-v1-features.md` records the wire
 
 ## Client UI, auto-reconnect, and localization
 
-- This Mac always shows `Update Vetro on this Mac`. It works only when the Session negotiates bit 9 and has full control. At other times it is dim and gives the reason.
+- The page Care in This Mac always shows `Update Vetro on this Mac`. It works only when the Session negotiates bit 9 and has full control. At other times it is dim and gives the reason.
 - `HostUpdateSheetView` has one card with the current version and the state, and one button that follows the state. It also shows sanitized release notes, progress and typed errors.
 - `Install & Restart` stays disabled in view-only Sessions and when the plan ended.
-- When the Host relaunches, `WorkspaceStore` enters bounded updating-and-reconnecting retries and tolerates transient `.hostUpdating` revocations.
+- When the Host relaunches, `WorkspaceStore` enters bounded updating-and-reconnecting retries and tolerates transient `.hostUpdating` revocations. The last screen stays as a blur during this time.
 - User Disconnect, app backgrounding, and Privacy Lock cancel post-update auto-reconnect immediately.
 - `apps/ClientApple/Localizable.xcstrings` provides all new strings in 9 languages with zero self-build words or web URLs.
 

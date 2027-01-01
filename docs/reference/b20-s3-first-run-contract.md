@@ -49,7 +49,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 - The sheet closes. With an open plan or in a self-build, the Session then opens with no tap (`PairingAttempt`, `WorkspaceRootView.presentPendingSheet`).
 - With no plan, the payment page opens in place of the Session. It first says that the Mac is paired. After the purchase, the Session opens with no tap (`docs/reference/b11-s3-payment-page-contract.md`).
 - When the person closes the sheet during the pairing, no Session opens later. The Mac can stay in the list, because the pairing can end first.
-- When App Lock starts, the sheet closes, and no Session opens behind the lock.
+- When App Lock starts, the sheet closes, and no Session opens behind the lock. After the unlock, Enter Details opens again with its values, and it pairs only after a tap. The scanner does not open again (`docs/reference/privacy-level-contract.md`).
 - A code that waits for Tailscale ends with the sheet. The next sheet starts with no code.
 - The card of the Mac has the quiet line about its Wi-Fi from the pairing on. The offer of the device waits for the first Session (`docs/reference/b20-s10-first-screen-macs-contract.md`).
 
@@ -115,6 +115,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 | FIRST-OPEN-1 | `client-pair-root` | `apps/ClientAppleTests/PairingSheetTests.swift` |
 | FIRST-STOP-1 | `client-pair-close-no-session` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-STOP-1 | `client-pair-close-forgets`, `client-pair-lock` | `apps/ClientAppleTests/PairingSheetTests.swift` |
+| FIRST-STOP-1 | `client-pair-lock-typed` | `apps/ClientAppleTests/PagesOverLockTests.swift` |
 | FIRST-STOP-1 | `client-pair-ends-session` | `apps/ClientAppleTests/FirstPracticeTests+OpenSession.swift` |
 | FIRST-WORDS-1 | `client-setup-plain-words`, `client-setup-plain-texts`, `client-typed-words`, `client-mac-button-name` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-WORDS-1 | `client-pair-answer`, `client-pair-reason-shows` | `apps/ClientAppleTests/PairingSheetTests.swift` |
@@ -147,4 +148,4 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 
 ## Formal model
 
-`formal/FirstRun.tla` has the sheet, the camera, the pairing, its failure, the lock, the Session and the code on the Mac.
+`formal/FirstRun.tla` has the sheet, the camera, the typed details, the pairing, its failure, the lock, the Session and the code on the Mac.

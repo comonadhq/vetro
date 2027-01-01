@@ -10,6 +10,7 @@ extension FoldGeometrySnapshot {
         next.isKeyboardShown = false
         next.phoneKeyboardHeight = nil
         next.showsShortcutBar = false
+        next.zoom = 1
         return next
     }
 

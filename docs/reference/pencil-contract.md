@@ -29,6 +29,8 @@ This document gives the rules of `Draw With Pencil` (`#165`). With it, an Apple 
 ## Mode
 
 - The tile is in This Mac on an iPad, and the page closes with the tap. The choice stays on the device. An iPhone has no tile, and the search gives the reason.
+- A Pencil that touches the picture with the mode off gets one offer: "Draw with pressure and tilt?" Draw turns the mode on. The touch still counts as a click. The offer shows one time in a Session, and no more after the first use of the mode. It does not show with an older Mac, in View-Only, during a block, in the `Gamepad` form or during the practice.
+- The app has no sentence about the double tap, because iOS does not say which Pencil is there.
 - A double tap on the Pencil changes the mode, but not during a stroke, not during a locked drag and not in the `Gamepad` form. The Client does nothing when the person set the double tap to off or to a shortcut.
 - A blue badge shows the mode, with the same rules as `docs/reference/simulator-fingers-contract.md`.
 - With the mode off, the Pencil is a finger. Before this change, iPadOS sent one old hover place at the end of a drag, and the pointer jumped to it. The Client now ignores a hover while the Pencil touches.
@@ -44,6 +46,7 @@ This document gives the rules of `Draw With Pencil` (`#165`). With it, an Apple 
 - Given a stroke, then the Mac app reads the path, the pressure and the tilt of each sample in order [criterion:PEN-STROKE-1].
 - Given a palm on the picture or on the trackpad, then the Host gets 0 messages from it [criterion:PEN-PALM-1].
 - Given the mode off, then the Pencil is a finger. Given a double tap, then the mode changes [criterion:PEN-MODE-1].
+- Given a Pencil on the picture with the mode off, then 1 offer shows in the Session. A tap on Draw starts the mode [criterion:PEN-OFFER-1].
 - Given View-Only, then the Host posts 0 events. Given each end, then no pen stays near or down [criterion:PEN-END-1].
 - Given the messages, then each one keeps its bytes, its limit and bit 35 [criterion:PEN-WIRE-1].
 
@@ -58,6 +61,8 @@ This document gives the rules of `Draw With Pencil` (`#165`). With it, an Apple 
 | PEN-PALM-1 | `client-pencil-palm` | `apps/ClientAppleTests/PencilTests.swift` |
 | PEN-PALM-1 | `client-pencil-other-hand`, `client-pencil-old-finger`, `client-pencil-zoom` | `apps/ClientAppleTests/PencilTests+Hand.swift` |
 | PEN-MODE-1 | `client-pencil-off`, `client-pencil-tap` | `apps/ClientAppleTests/PencilTests.swift` |
+| PEN-OFFER-1 | `client-pencil-offer`, `client-pencil-offer-quiet` | `apps/ClientAppleTests/PencilTests+Hand.swift` |
+| PEN-OFFER-1 | `client-message-pencil` | `apps/ClientAppleTests/DeviceMessageTests.swift` |
 | PEN-END-1 | `pencil-gate`, `pencil-laws` | `Tests/InputEngineTests/PencilStrokeTests.swift` |
 | PEN-END-1 | `pencil-engine-cancel` | `apps/ClientAppleTests/PencilStrokeEngineTests.swift` |
 | PEN-END-1 | `client-pencil-release` | `apps/ClientAppleTests/PencilTests.swift` |

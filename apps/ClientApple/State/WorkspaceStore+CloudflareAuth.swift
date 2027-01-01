@@ -37,11 +37,13 @@ extension WorkspaceStore {
         await cloudflareAuthStore.auth(forHostname: hostname)
     }
 
-    func isSignedInToCloudflare(of host: PairedHostRecord) async -> Bool? {
-        guard let hostname = host.cloudflareNamedHostname else {
-            return nil
+    func signedInTunnels(of host: PairedHostRecord) async -> Set<String> {
+        var signedIn: Set<String> = []
+        for hostname in host.cloudflareNamedHostnames
+            where await storedCloudflareCredential(forHostname: hostname) != nil {
+            signedIn.insert(hostname)
         }
-        return await storedCloudflareCredential(forHostname: hostname) != nil
+        return signedIn
     }
 
     func storedCloudflareCredential(forHostname hostname: String) async -> StoredCloudflareCredential? {
@@ -118,7 +120,7 @@ extension WorkspaceStore {
         if activeConnectedHostPublicKeyHex == record.publicKeyHex {
             await disconnect(reason: "host removed")
         }
-        history.clear()
+        history.forget(record.publicKeyHex)
         forgetMac(record.publicKeyHex)
         if let attempt = pendingConnectAttempt, attempt.hostPublicKeyHex == record.publicKeyHex {
             await cancelPendingConnect(token: attempt.token, reason: "host removed")

@@ -64,6 +64,7 @@ extension WorkspaceStore {
     func handleIncomingInputBlock(_ reason: InputBlockReason?) {
         let question = sessionQuestion
         let wasStopped = blockOfThePointer != nil
+        if reason != screenState.reportedBlock { screenState.isBlockNoticeVisible = false }
         screenState.reportedBlock = reason
         if inputBlockReason == .screenLocked {
             screenState.passwordPromptNoticeID = nil
@@ -193,7 +194,7 @@ extension WorkspaceStore {
             updateSessionNotice(after: question)
             return
         }
-        history.record(event, reference: screenState.handoff.id ?? previous)
+        history.record(event, of: activeConnectedHostPublicKeyHex, reference: screenState.handoff.id ?? previous)
         if event == .needsMac {
             productivity.clipboardHandoffGeneration &+= 1
             pauseJobForMac()

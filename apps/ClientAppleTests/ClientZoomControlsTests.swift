@@ -48,6 +48,7 @@ struct ClientZoomControlsTests {
                 try await waitUntilMainActor {
                     window.layoutIfNeeded()
                     return abs(displayLayer.bounds.width - measured.videoFrame.width * scale) <= 2
+                        && abs(displayContainer.bounds.height - measured.videoFrame.height) <= 2
                 }
 
                 let containerFrameInWindow = displayContainer.convert(displayContainer.bounds, to: window)
@@ -107,6 +108,26 @@ struct ClientZoomControlsTests {
         captureView.handlePinch(state: .ended, scale: 0.408, location: anchorScreenPoint, touchCount: 2)
         #expect(store.cursorState.zoomScale == 1.0)
         #expect(store.cursorState.viewportOffset == .zero)
+    }
+
+    @Test("The picture region waits for the end of a pinch [control:zoom-moves-after-the-pinch]")
+    func regionWaitsForTheEndOfThePinch() {
+        let store = makeConnectedStore()
+        let captureView = IndirectPointerCaptureUIView(store: store)
+        captureView.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        let point = CGPoint(x: 160, y: 90)
+        for end in [UIGestureRecognizer.State.ended, .cancelled] {
+            store.setZoomScale(1)
+            #expect(store.cursorState.settledZoom == 1)
+            captureView.handlePinch(state: .began, scale: 1, location: point, touchCount: 2)
+            for scale in [1.4, 2.2, 3] as [CGFloat] {
+                captureView.handlePinch(state: .changed, scale: scale, location: point, touchCount: 2)
+                #expect(store.cursorState.zoomScale == scale)
+                #expect(store.cursorState.settledZoom == 1, "\(scale)")
+            }
+            captureView.handlePinch(state: end, scale: 3, location: point, touchCount: 0)
+            #expect(store.cursorState.settledZoom == 3)
+        }
     }
 
     @Test("Scrubbing after an off-center pinch skips unchanged activation and scales around viewport center")
@@ -262,22 +283,14 @@ struct ClientZoomControlsTests {
 @MainActor
 @Suite("Client Zoom Policy", .serialized, .timeLimit(.minutes(1)))
 struct ClientZoomPolicyTests {
-    @Test("Scale button tap cycles 1 -> 2 -> 4 -> 8 -> 1 and advances from granular values")
-    func scaleButtonTapCyclesThroughExpectedStops() {
-        var scale: CGFloat = 1.0
-        var visited: [CGFloat] = [scale]
-        for _ in 0 ..< 4 {
-            scale = ClientZoomPolicy.nextTapZoomScale(from: scale)
-            visited.append(scale)
-        }
-        #expect(visited == [1.0, 2.0, 4.0, 8.0, 1.0])
-
-        #expect(ClientZoomPolicy.nextTapZoomScale(from: 1.3) == 2.0)
-        #expect(ClientZoomPolicy.nextTapZoomScale(from: 1.97) == 4.0)
-        #expect(ClientZoomPolicy.nextTapZoomScale(from: 3.1) == 4.0)
-        #expect(ClientZoomPolicy.nextTapZoomScale(from: 5.4) == 8.0)
-        #expect(ClientZoomPolicy.nextTapZoomScale(from: 7.96) == 1.0)
+    @Test("A tap on the zoom pill goes to 2x and back, and from each other zoom to 1x [control:zoom-pill-tap]")
+    func pillTapGoesToTwoAndBack() {
+        #expect(ClientZoomPolicy.nextTapZoomScale(from: 1.0) == 2.0)
+        #expect(ClientZoomPolicy.nextTapZoomScale(from: 1.04) == 2.0)
         #expect(ClientZoomPolicy.nextTapZoomScale(from: .nan) == 2.0)
+        for scale in [1.1, 1.3, 2.0, 3.1, 8.0] as [CGFloat] {
+            #expect(ClientZoomPolicy.nextTapZoomScale(from: scale) == 1.0, "\(scale)")
+        }
 
         #expect(ClientZoomPolicy.formatZoomLabel(1.0) == "1x")
         #expect(ClientZoomPolicy.formatZoomLabel(1.3) == "1.3x")

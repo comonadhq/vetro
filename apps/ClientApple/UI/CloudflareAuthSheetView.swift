@@ -57,6 +57,7 @@ struct CloudflareAuthSheetView: View {
                 """)
             }
         })
+        .onChange(of: clientID) { store.leftPages.cloudflareClientIDs[hostname] = clientID }
         .task(id: hostname) {
             await loadExisting()
         }
@@ -110,8 +111,10 @@ struct CloudflareAuthSheetView: View {
             clientSecret = secret
             statusMessage = "The Service Token is saved on this device."
         case .accessJWT:
+            clientID = store.leftPages.cloudflareClientIDs[hostname] ?? clientID
             statusMessage = "You are signed in to Cloudflare."
         case nil:
+            clientID = store.leftPages.cloudflareClientIDs[hostname] ?? clientID
             statusMessage = nil
         }
     }

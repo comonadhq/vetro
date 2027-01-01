@@ -47,11 +47,25 @@ enum LockedMacStep: CaseIterable, Equatable, Sendable {
 
     var sentence: LocalizedStringResource {
         switch self {
-        case .unlockHere: "Tap Unlock on the Mac picture."
+        case .unlockHere: "Go back to the Mac picture and tap Unlock."
         case .needsIPhone: "To unlock it with Vetro, use an iPhone."
         case .turnOnRemoteUnlock: "Turn on Unlock With iPhone in Vetro for Mac."
         case .finishRemoteUnlock: "Set up Unlock With iPhone again in Vetro for Mac."
         case .unlockAtTheMac: "Unlock it on the Mac to continue."
+        }
+    }
+
+    var wayOut: LocalizedStringResource {
+        switch self {
+        case .turnOnRemoteUnlock: """
+            Your iPhone cannot unlock it yet. Next time you are at the Mac, open Vetro there and turn on \
+            Unlock With iPhone.
+            """
+        case .finishRemoteUnlock: """
+            Your iPhone cannot unlock it now. Next time you are at the Mac, open Vetro there and set up \
+            Unlock With iPhone again.
+            """
+        case .unlockHere, .needsIPhone, .unlockAtTheMac: sentence
         }
     }
 }

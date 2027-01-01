@@ -104,7 +104,7 @@ final class SidebarUITests: XCTestCase {
         XCTAssertTrue(status.waitForExistence(timeout: 10))
         XCTAssertTrue(cancel.isHittable)
         XCTAssertGreaterThanOrEqual(cancel.frame.minY, status.frame.maxY)
-        XCTAssertEqual(status.value as? String, "Attempt 2 of 5")
+        XCTAssertEqual(status.value as? String, "Still looking. Your windows on the Mac stay open.")
     }
 
     // [control:ipad-voiceover]

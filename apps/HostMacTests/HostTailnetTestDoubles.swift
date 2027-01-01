@@ -281,13 +281,13 @@ func makeRunningTailnetStatus(
     )
 }
 
-func makePairedPeer(name: String, tailnetNodeID: TailnetStableNodeID?) -> PairedPeer {
+func makePairedPeer(name: String, tailnetNodeID: TailnetStableNodeID?, pairedAt: Int64 = 1) -> PairedPeer {
     let publicKey = NoisePrivateKey().publicKey
     return PairedPeer(
         id: String(publicKey.hexString.prefix(16)),
         name: name,
         publicKey: publicKey,
-        pairedAtUnixSeconds: 1,
+        pairedAtUnixSeconds: pairedAt,
         tailnetNodeID: tailnetNodeID
     )
 }

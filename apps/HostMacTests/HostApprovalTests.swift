@@ -17,6 +17,7 @@ struct HostApprovalTests {
         let test = Task { await harness.controller.sendTestApproval() }
         let request = try await harness.nextApprovalRequest()
         #expect(harness.controller.history.entries.first?.event == .requested)
+        #expect(harness.controller.history.entries.first?.peer == harness.clientKey.publicKey.hexString)
         #expect(request.subject == .test)
         #expect(request.secondsLeft == 120)
         #expect(harness.controller.approvalTest == .waiting(deviceName: "Owner iPhone"))

@@ -23,7 +23,7 @@ struct AskStripView: View {
         layout {
             HStack(spacing: 12) {
                 if ask.isRunning {
-                    ProgressView().frame(width: 30, height: 30)
+                    ProgressView().frame(width: 30, height: 30).accessibilityHidden(true)
                 } else if !isShort {
                     KitGlyphTile(systemImage: "sparkle.magnifyingglass", tint: .blue, size: 30)
                 }

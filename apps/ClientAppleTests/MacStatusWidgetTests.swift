@@ -16,12 +16,12 @@ struct MacStatusWidgetTests {
 
     @Test("Numbers and No Answer get old after 30 minutes [control:widget-status-state]", arguments: [
         AgeCase(age: 1799, isOld: false, note: .none),
-        AgeCase(age: 1800, isOld: true, note: .oldNumbers),
+        AgeCase(age: 1800, isOld: true, note: .none),
         AgeCase(age: -60, isOld: false, note: .none),
-        AgeCase(age: -61, isOld: true, note: .oldNumbers),
+        AgeCase(age: -61, isOld: true, note: .none),
         AgeCase(age: 100, failureAge: 50, isOld: false, note: .noAnswer),
         AgeCase(age: 2000, failureAge: 1900, isOld: true, note: .noAnswer),
-        AgeCase(age: 4000, failureAge: 1900, isOld: true, note: .oldNumbers)
+        AgeCase(age: 4000, failureAge: 1900, isOld: true, note: .none)
     ])
     func states(sample: AgeCase) {
         var record = WidgetMacStatusRecord()
@@ -188,14 +188,14 @@ struct MacStatusWidgetTests {
             kind: .laptop,
             reading: Self.reading(),
             isOld: true,
-            note: .oldNumbers
+            note: .none
         )
         let time = WidgetMacNumbers.time(of: Self.reading(), at: date)
         let spoken = MacStatusSpeech.reading(of: status, at: date, hasDetails: true)
-        #expect(spoken.hasPrefix("MacBook. Old Numbers. Disk, 212 gigabytes free of 848 gigabytes. Memory Available, "))
+        #expect(spoken.hasPrefix("MacBook. Disk, 212 gigabytes free of 848 gigabytes. Memory Available, "))
         #expect(spoken.contains("CPU Load, 12%. Battery, 80%. Charging. "))
         #expect(spoken.hasSuffix("Updated \(time)"))
-        #expect(MacStatusSpeech.note(of: status, at: date) == "Old Numbers. Updated \(time)")
+        #expect(MacStatusSpeech.note(of: status, at: date) == "Updated \(time)")
         #expect(!MacStatusSpeech.reading(of: status, at: date, hasDetails: false).contains("CPU"))
         let failed = WidgetMacStatus(
             hostID: Self.hostID,
